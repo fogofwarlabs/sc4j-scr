@@ -4,9 +4,12 @@ import org.fogofwarlabs.sc4j.scr.game.extension.simulation.SimulationDecision;
 import org.fogofwarlabs.sc4j.scr.game.extension.simulation.SimulationEvent;
 import org.fogofwarlabs.sc4j.scr.game.player.Player;
 import org.fogofwarlabs.sc4j.scr.game.presentation.InterfaceLink;
+import org.fogofwarlabs.sc4j.scr.game.session.NativePauseRule;
+import org.fogofwarlabs.sc4j.scr.game.session.PauseRule;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * The per-game state of a {@link ScrSimulationExtension}. A plugin reads and changes the game through the {@link Game} it was created for; its
@@ -119,5 +122,17 @@ public interface ScrSimulationPlugin {
      */
     default boolean allowsSave() {
         return true;
+    }
+
+    /**
+     * Finds the rule that decides the Pause and Resume commands of the game instead of the native rule ({@link NativePauseRule}). A live game
+     * asks once, when its session starts; the rule of the first plugin in extension order that returns one decides, before the rules the
+     * extensions create without a plugin ({@link ScrSimulationExtension#createPauseRule}). Its decisions take part in the simulation as the
+     * plugin's own ({@link PauseRule}).
+     *
+     * @return the rule, or {@code null} for the native rule
+     */
+    default @Nullable PauseRule findPauseRule() {
+        return null;
     }
 }

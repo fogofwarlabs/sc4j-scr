@@ -5,18 +5,24 @@ import org.fogofwarlabs.sc4j.engine.resource.dialog.DialogDefinition;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.ScrDialog;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrControlType;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrDialogControlUtils;
+import org.fogofwarlabs.sc4j.scr.game.extension.ScrGamePlugin;
+import org.fogofwarlabs.sc4j.scr.game.extension.ScrNetworkRequester;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
+import org.fogofwarlabs.sc4j.scr.game.session.WaitingLink;
+import org.fogofwarlabs.sc4j.scr.game.session.WaitingPlayer;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.LocalInterfaceState;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 
 /**
- * Checks waiting player lines, countdown visibility, drop eligibility and local waiting stamps.
+ * Checks waiting player lines, countdown visibility, drop eligibility, local waiting stamps and the presses that go to the plugins.
  */
 final class NetworkWaitDialogTest {
     private static final int COUNTDOWN = -30;
@@ -37,6 +43,12 @@ final class NetworkWaitDialogTest {
     private static final int NAME_PITCH = 15;
     private static final int NAME_WIDTH = 220;
     private static final int NAME_HEIGHT = 14;
+
+    /**
+     * A button a mod adds to the dialog, and a control no plugin takes.
+     */
+    private static final int LEAVE_CONTROL = 3;
+    private static final int UNUSED_CONTROL = 4;
 
     private static final int NOT_WAITING = -1;
     private static final int WAIT_SECONDS = 45;
@@ -109,5 +121,93 @@ final class NetworkWaitDialogTest {
 
         Assertions.assertNull(wait.getOpenDialog());
         Assertions.assertEquals(CLOSE_CLOCK, local.getStallStamp());
+    }
+
+    @Test
+    void press_should_drop_with_drop_players_and_give_other_controls_to_the_plugins() {
+        NetworkWaitDialog wait = new NetworkWaitDialog(createTimeoutDialogDefinition());
+        List<Integer> pressed = new ArrayList<>();
+        int[] drops = {0};
+        int[] leaves = {0};
+        ScrNetworkRequester requester = new ScrNetworkRequester() {
+            @Override
+            public void leaveGame() {
+                leaves[0]++;
+            }
+
+            @Override
+            public void dropWaitingPlayers() {
+                drops[0]++;
+            }
+        };
+        ScrGamePlugin ignoring = new ScrGamePlugin() {
+            @Override
+            public boolean onWaitDialogPress(int control, @NotNull ScrNetworkRequester networkRequester) {
+                pressed.add(-control);
+
+                return false;
+            }
+        };
+        ScrGamePlugin leaving = new ScrGamePlugin() {
+            @Override
+            public boolean onWaitDialogPress(int control, @NotNull ScrNetworkRequester networkRequester) {
+                pressed.add(control);
+
+                if (control != LEAVE_CONTROL) {
+                    return false;
+                }
+
+                networkRequester.leaveGame();
+
+                return true;
+            }
+        };
+        ScrGamePlugin[] plugins = {ignoring, leaving};
+
+        Assertions.assertTrue(wait.press(NetworkWaitDialog.DROP, plugins, requester));
+        Assertions.assertEquals(1, drops[0]);
+        Assertions.assertEquals(List.of(), pressed, "Drop Players is the dialog's own");
+
+        Assertions.assertTrue(wait.press(LEAVE_CONTROL, plugins, requester));
+        Assertions.assertEquals(List.of(-LEAVE_CONTROL, LEAVE_CONTROL), pressed, "the plugins see the press in extension order");
+        Assertions.assertEquals(1, leaves[0]);
+
+        Assertions.assertFalse(wait.press(UNUSED_CONTROL, plugins, requester), "a control no plugin takes");
+        Assertions.assertEquals(1, drops[0]);
+    }
+
+    @Test
+    void describe_players_should_take_the_first_plugin_line_or_the_name() {
+        ScrGamePlugin states = new ScrGamePlugin() {
+            @Override
+            public @Nullable String findWaitingPlayerText(@NotNull String name, @NotNull WaitingLink link, @NotNull Locale target) {
+                return link == WaitingLink.CONNECTED ? null : name + " (" + link + ")";
+            }
+        };
+        List<WaitingPlayer> players = List.of(new WaitingPlayer("Player B", WaitingLink.CONNECTING),
+                                              new WaitingPlayer("Player C", WaitingLink.CONNECTED));
+
+        Assertions.assertEquals(List.of("Player B", "Player C"), NetworkWaitDialog.describePlayers(players, new ScrGamePlugin[0], Locale.US),
+                                "the native lines are the names");
+        Assertions.assertEquals(List.of("Player B (CONNECTING)", "Player C"),
+                                NetworkWaitDialog.describePlayers(players, new ScrGamePlugin[]{states}, Locale.US));
+    }
+
+    @Test
+    void describe_players_should_give_the_plugins_the_text_language_of_the_client() {
+        List<Locale> targets = new ArrayList<>();
+        ScrGamePlugin recording = new ScrGamePlugin() {
+            @Override
+            public @Nullable String findWaitingPlayerText(@NotNull String name, @NotNull WaitingLink link, @NotNull Locale target) {
+                targets.add(target);
+
+                return null;
+            }
+        };
+        List<WaitingPlayer> players = List.of(new WaitingPlayer("Player B", WaitingLink.NO_CONNECTION));
+
+        NetworkWaitDialog.describePlayers(players, new ScrGamePlugin[]{recording}, Locale.KOREA);
+
+        Assertions.assertEquals(List.of(Locale.KOREA), targets);
     }
 }

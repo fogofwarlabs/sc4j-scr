@@ -1,8 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.session;
 
-import org.fogofwarlabs.sc4j.engine.lockstep.LockstepTransport;
-import org.fogofwarlabs.sc4j.engine.lockstep.PeerTurn;
-import org.fogofwarlabs.sc4j.engine.lockstep.TurnRate;
+import org.fogofwarlabs.sc4j.engine.lockstep.*;
 import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
@@ -16,6 +14,7 @@ import org.fogofwarlabs.sc4j.scr.game.replay.ReplayRuntime;
 import org.fogofwarlabs.sc4j.scr.game.replay.ReplaySession;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.MeleeGameSetup;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
+import org.fogofwarlabs.sc4j.scr.game.state.GameEnd;
 import org.fogofwarlabs.sc4j.scr.game.test.LockstepMapGameScenario;
 import org.fogofwarlabs.sc4j.scr.game.test.RunningGameScenario;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitPool;
@@ -34,7 +33,8 @@ import java.util.List;
 
 /**
  * Checks multiplayer frame waits, turns in transit, sender identifiers, the frames that exchange turns and the drawing values their Sync records take
- * with an in-memory {@link LockstepTransport}, and a game of several human peers in one process ({@link LockstepMapGameScenario}).
+ * with an in-memory {@link LockstepTransport}, the end of a game the local participant left, and a game of several human peers in one process
+ * ({@link LockstepMapGameScenario}).
  */
 @RequiresInstallation
 final class LiveGameNetworkTest {
@@ -100,6 +100,7 @@ final class LiveGameNetworkTest {
         private final @NotNull List<byte[]> sent;
 
         private int received;
+        private @Nullable PeerDeparture localDeparture;
 
         /**
          * Creates a {@link SlowLoopback} instance with an empty ordered turn list.
@@ -107,7 +108,16 @@ final class LiveGameNetworkTest {
         private SlowLoopback() {
             this.sent = new ArrayList<>();
 
-            this.received = 0;
+            this.received       = 0;
+            this.localDeparture = null;
+        }
+
+        /**
+         * @return the local participant's departure once the session ended for it, or {@code null} while it takes part
+         */
+        @Override
+        public @Nullable PeerDeparture getLocalDeparture() {
+            return this.localDeparture;
         }
 
         /**
@@ -350,6 +360,55 @@ final class LiveGameNetworkTest {
 
             // Frame 3's record takes the camera of frame 1's drawing, the first after the turn step of frame 0.
             Assertions.assertEquals(CAMERA_ROW_BASE + FIRST_DRAWING_FRAME * CAMERA_ROW_STEP - FIRST_ROW_MARGIN, sync[SYNC_FIRST_ROW_BYTE]);
+        }
+    }
+
+    @Test
+    void local_departure_ends_the_game_and_no_frame_runs_after_it() throws IOException {
+        byte[] mapData = LiveSessionScenario.readBottleneckScenario();
+
+        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
+            LiveGame game = new LiveGame(MeleeGameSetup.createUseMapSettings(mapData, PLAYER_NAME, ScrRaceIds.TERRAN, 0, GameSpeed.FASTEST), 1);
+            SlowLoopback network = new SlowLoopback();
+
+            game.attachNetwork(network, LOOPBACK_TURNS_IN_TRANSIT, true);
+
+            ReplayRuntime live = ReplayRuntime.createLiveGame(game.getReplay(), ChkFile.parseTolerant(mapData), gameData,
+                                                              game.getLocalPlayer(),
+                                                              RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT,
+                                                              RunningGameScenario.INSTRUCTION_LIMIT);
+
+            live.start(0, 0);
+            game.startSession(live.getGame(), live.getFrameTiming());
+
+            Assertions.assertTrue(game.exchangeTurn(live.getGame().getCurrentFrame()));
+            Assertions.assertTrue(live.step(GameSpeed.FASTEST_DURATION, GameSpeed.FASTEST_DURATION));
+
+            // The local player leaves the session: the next turn step's receive finds the departure and ends the game.
+            PeerDeparture departure = new PeerDeparture(NetworkPeerUtils.getPeer(LiveGame.HUMAN_PLAYER_ID), DepartureKind.LEFT,
+                                                        LiveGame.LEAVE_REASON);
+            boolean exchanged = true;
+
+            network.localDeparture = departure;
+
+            for (int iteration = 1; iteration < SCHEDULED_FRAMES && exchanged; iteration++) {
+                exchanged = game.exchangeTurn(live.getGame().getCurrentFrame());
+
+                if (exchanged) {
+                    Assertions.assertTrue(live.step(GameSpeed.FASTEST_DURATION, (iteration + 1) * GameSpeed.FASTEST_DURATION));
+                }
+            }
+
+            Assertions.assertFalse(exchanged, "a turn step's receive finds the departure");
+            Assertions.assertEquals(GameEnd.LEFT_NETWORK, live.getGame().getEnd());
+            Assertions.assertSame(departure, game.getLocalDeparture());
+            Assertions.assertEquals(-1, game.getWaitCountdown());
+
+            int endFrame = live.getGame().getCurrentFrame();
+
+            Assertions.assertFalse(game.exchangeTurn(endFrame));
+            Assertions.assertFalse(live.step(GameSpeed.FASTEST_DURATION, SCHEDULED_FRAMES * GameSpeed.FASTEST_DURATION));
+            Assertions.assertEquals(endFrame, live.getGame().getCurrentFrame(), "no frame runs after the departure");
         }
     }
 

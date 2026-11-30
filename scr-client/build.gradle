@@ -42,6 +42,9 @@ dependencies {
     nativeLibraries "org.bytedeco:ffmpeg:7.1-1.5.11:$JAVACPP_NATIVES"
 }
 
+// The service files of the tests (src/test/services), outside the test resources folder that other builds use.
+sourceSets.test.resources.srcDir 'src/test/services'
+
 application {
     // The start scripts and the distribution (build/install/sc4j) carry the product name, not the module name.
     applicationName = 'sc4j'

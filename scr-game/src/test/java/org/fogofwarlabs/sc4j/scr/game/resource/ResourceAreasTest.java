@@ -210,7 +210,7 @@ final class ResourceAreasTest {
             Assertions.assertNotNull(gameData);
 
             LcgRandom random = new LcgRandom(0);
-            UnitCreationContext creationContext = new UnitCreationContext(false, true, true, false, true, 0);
+            UnitCreationContext creationContext = new UnitCreationContext(false, true, true, true, 0);
 
             Game game = ReplayLoaderUtils.createInitializedReplayWorld(creationContext,
                                                                        replay, mapFile,

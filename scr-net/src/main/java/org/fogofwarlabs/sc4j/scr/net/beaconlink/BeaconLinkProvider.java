@@ -5,6 +5,7 @@ import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.engine.net.DatagramLink;
 import org.fogofwarlabs.sc4j.engine.net.beaconlink.*;
 import org.fogofwarlabs.sc4j.engine.net.lobby.JoinRefusal;
+import org.fogofwarlabs.sc4j.scr.game.session.WaitingLink;
 import org.fogofwarlabs.sc4j.scr.net.discovery.LanDiscovery;
 import org.fogofwarlabs.sc4j.scr.net.discovery.LanGameInformation;
 import org.fogofwarlabs.sc4j.scr.net.discovery.LanRecord;
@@ -37,7 +38,11 @@ import java.util.*;
  * the member list as the whole truth: it adds every listed member to its overlay (a full mesh, in which a pair without a direct path finds a
  * relay among the members) and removes the members the host no longer lists. Every member reports to the host the members its channels are
  * open to, and the host's game may start only when every member pair is connected, directly or through a relay ({@link #isReadyToStart()}).
- * A joiner's host is reachable once its channel is open and its record arrived. The provider owns the session and closes it; it is used
+ * A joiner's host is reachable once its channel is open and its record arrived.
+ * <p>
+ * In the lobby a member whose channel closed leaves the game. Once the game started ({@link #onGameStarted()}) until the game socket closes,
+ * the overlay keeps every participant of the game ({@link LinkOverlay#keepParticipant}): a closed channel is opened again, and only the game's
+ * report of a player's departure ({@link #onPlayerDeparted}) releases the player. The provider owns the session and closes it; it is used
  * under the client's lock.
  */
 public final class BeaconLinkProvider implements NetworkProvider {
@@ -277,6 +282,10 @@ public final class BeaconLinkProvider implements NetworkProvider {
      */
     private final @NotNull Deque<@NotNull InetSocketAddress> departures;
     private long announceTime;
+    /**
+     * Whether the game of the open game socket started ({@link #onGameStarted()}): its participants are kept until it reports their departure.
+     */
+    private boolean gameRunning;
 
     private @Nullable FoundRoom joinedRoom;
     private @Nullable ParticipantChannel hostChannel;
@@ -309,6 +318,7 @@ public final class BeaconLinkProvider implements NetworkProvider {
         this.reports      = new LinkedHashMap<>();
         this.departures   = new ArrayDeque<>();
         this.announceTime = 0L;
+        this.gameRunning  = false;
 
         this.joinedRoom        = null;
         this.hostChannel       = null;
@@ -651,12 +661,114 @@ public final class BeaconLinkProvider implements NetworkProvider {
      * Takes the address of the next player of the hosted game whose connection the network saw end, in the order the network saw them.
      *
      * @return the player's address in the game, or {@code null} if none is waiting or the network does not see connections end
-     * @implSpec Returns the address of the next member whose channel to the host closed; the datagrams the member sent before were taken for
-     *         the game socket first.
+     * @implSpec Returns the address of the next member whose channel to the host closed in the lobby; the datagrams the member sent before were
+     *         taken for the game socket first. A started game reports none.
      */
     @Override
     public synchronized @Nullable InetSocketAddress pollDeparture() {
         return this.departures.pollFirst();
+    }
+
+    /**
+     * Tells the network that the game of the lobby started: from then on until the game socket closes, an ended connection of one of the
+     * game's players is not a departure ({@link #pollDeparture()}); the network keeps the player reachable until the game reports the
+     * player's departure ({@link #onPlayerDeparted}). A network whose connections never end ignores it.
+     *
+     * @implSpec Keeps every participant of the game in the overlay ({@link LinkOverlay#keepParticipant}), the host of a joined game included;
+     *         calling it again does nothing more.
+     */
+    @Override
+    public synchronized void onGameStarted() {
+        if (this.link == null || this.gameRunning) {
+            return;
+        }
+
+        this.gameRunning = true;
+
+        for (LinkParticipant participant : this.book.getParticipants()) {
+            this.keepParticipant(participant);
+        }
+
+        LOGGER.info("BEACON.LINK GAME STARTED: keeping " + this.book.getParticipants().size() + " participants");
+    }
+
+    /**
+     * Tells the network that the started game reported a player's departure: the network may forget the player. A network whose
+     * connections never end ignores it.
+     *
+     * @param address the player's address in the game
+     * @implSpec In a started game, releases the participant of the address ({@link LinkOverlay#releaseParticipant}): its channel is no longer
+     *         opened again but stays until it closes, so that the participant's last datagrams still arrive; the game's close removes it.
+     */
+    @Override
+    public synchronized void onPlayerDeparted(@NotNull InetSocketAddress address) {
+        LinkParticipant participant = this.book.findParticipant(address);
+
+        if (!this.gameRunning || participant == null) {
+            return;
+        }
+
+        LOGGER.info("BEACON.LINK PARTICIPANT DEPARTED: " + participant);
+        this.session.getOverlay().releaseParticipant(participant);
+    }
+
+    /**
+     * @return {@code true} if the local machine has lost the network (no other machine of the network answers it), {@code false} while it reaches one or for a network that cannot tell
+     * @implSpec With a game socket open: no node of the session is registered and no channel to a participant of the game is open (an open
+     *         channel received something within its idle time).
+     */
+    @Override
+    public synchronized boolean isLocalOffline() {
+        if (this.link == null) {
+            return false;
+        }
+
+        for (LinkNode node : this.session.getNodes()) {
+            if (node.getState() == LinkNodeState.REGISTERED) {
+                return false;
+            }
+        }
+
+        for (LinkParticipant participant : this.book.getParticipants()) {
+            ParticipantChannel channel = this.session.getOverlay().getChannel(participant);
+
+            if (channel != null && channel.getState() == ChannelState.OPEN) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * Tells the state of the connection to a participant of the started game, which the waiting-for-players dialog may show for an awaited
+     * player.
+     *
+     * @param address the participant's address, as the provider session knows its peers
+     * @return the state, {@link WaitingLink#CONNECTED} for a network that cannot tell
+     * @implSpec From the overlay's channel to the participant the address names: {@link WaitingLink#CONNECTED} while it is open,
+     *         {@link WaitingLink#CONNECTING} while it connects (a kept participant's channel opens again), {@link WaitingLink#NO_CONNECTION}
+     *         while it is closed or missing; {@link WaitingLink#CONNECTED} for an address of no participant.
+     */
+    @Override
+    public synchronized @NotNull WaitingLink getWaitingLink(@NotNull InetSocketAddress address) {
+        LinkParticipant participant = this.book.findParticipant(address);
+
+        if (participant == null) {
+            return WaitingLink.CONNECTED;
+        }
+
+        ParticipantChannel channel = this.session.getOverlay().getChannel(participant);
+
+        if (channel == null) {
+            return WaitingLink.NO_CONNECTION;
+        }
+
+        return switch (channel.getState()) {
+            case OPEN -> WaitingLink.CONNECTED;
+            case CONNECTING -> WaitingLink.CONNECTING;
+            case CLOSED -> WaitingLink.NO_CONNECTION;
+        };
     }
 
     private void updateSearch(long now) {
@@ -688,13 +800,54 @@ public final class BeaconLinkProvider implements NetworkProvider {
 
     private void updateHostedRoom(@NotNull GameLink game, long now) {
         HostedRoom room = this.hostedRoom;
-        boolean changed = false;
 
         if (room == null) {
             return;
         }
 
-        // A member whose channel to the host closed leaves the room, before a new channel of the same participant joins it again.
+        // A started game keeps its members until it reports their departure.
+        boolean changed = !this.gameRunning && this.removeClosedMembers(game);
+
+        for (ParticipantChannel accepted = room.acceptChannel(); accepted != null; accepted = room.acceptChannel()) {
+            LinkParticipant peer = accepted.getPeer();
+
+            if (this.members.contains(peer)) {
+                continue;
+            }
+
+            // A started game takes no new member.
+            InetSocketAddress address = this.gameRunning ? null : this.book.findFreeAddress(peer, getAddress(this.session.getParticipant()));
+
+            if (this.members.size() >= StormRoomMessage.MAXIMUM_MEMBERS || address == null || !this.addParticipant(peer, address)) {
+                accepted.close();
+
+                continue;
+            }
+
+            LOGGER.info("BEACON.LINK MEMBER JOINED: " + peer);
+            this.members.add(peer);
+
+            changed = true;
+        }
+
+        this.drainRoomPort(game, null);
+
+        if (changed || now - this.announceTime >= ANNOUNCE_INTERVAL_MILLISECONDS) {
+            this.announceTime = now;
+            this.announce(game);
+        }
+    }
+
+    /**
+     * Removes the members of the lobby whose channel to the host closed: each leaves the room ({@link #pollDeparture()}), before a new channel
+     * of the same participant joins it again.
+     *
+     * @param game the game link
+     * @return {@code true} if a member left, {@code false} otherwise
+     */
+    private boolean removeClosedMembers(@NotNull GameLink game) {
+        boolean changed = false;
+
         for (LinkParticipant member : List.copyOf(this.members)) {
             ParticipantChannel channel = this.session.getOverlay().getChannel(member);
 
@@ -724,33 +877,7 @@ public final class BeaconLinkProvider implements NetworkProvider {
             changed = true;
         }
 
-        for (ParticipantChannel accepted = room.acceptChannel(); accepted != null; accepted = room.acceptChannel()) {
-            LinkParticipant peer = accepted.getPeer();
-
-            if (this.members.contains(peer)) {
-                continue;
-            }
-
-            InetSocketAddress address = this.book.findFreeAddress(peer, getAddress(this.session.getParticipant()));
-
-            if (this.members.size() >= StormRoomMessage.MAXIMUM_MEMBERS || address == null || !this.addParticipant(peer, address)) {
-                accepted.close();
-
-                continue;
-            }
-
-            LOGGER.info("BEACON.LINK MEMBER JOINED: " + peer);
-            this.members.add(peer);
-
-            changed = true;
-        }
-
-        this.drainRoomPort(game, null);
-
-        if (changed || now - this.announceTime >= ANNOUNCE_INTERVAL_MILLISECONDS) {
-            this.announceTime = now;
-            this.announce(game);
-        }
+        return changed;
     }
 
     /**
@@ -795,9 +922,15 @@ public final class BeaconLinkProvider implements NetworkProvider {
 
     private void updateJoinedRoom(@NotNull GameLink game, long now) {
         FoundRoom room = this.joinedRoom;
-        ParticipantChannel channel = this.hostChannel;
 
-        if (room == null || channel == null) {
+        if (room == null) {
+            return;
+        }
+
+        // A started game's channel to the host is the overlay's, which the overlay opens again when it closes.
+        ParticipantChannel channel = this.gameRunning ? this.session.getOverlay().getChannel(room.getHost()) : this.hostChannel;
+
+        if (channel == null) {
             return;
         }
 
@@ -896,8 +1029,9 @@ public final class BeaconLinkProvider implements NetworkProvider {
     }
 
     /**
-     * Takes the host's member list as the whole truth: removes the members it no longer lists, moves a member to the address the host gives
-     * it, and adds the listed members this joiner does not have yet.
+     * Takes the host's member list as the whole truth: removes the members it no longer lists (in the lobby only; a started game keeps them
+     * until it reports their departure), moves a member to the address the host gives it, and adds the listed members this joiner does not
+     * have yet.
      *
      * @param members the members with their addresses
      * @param host    the host, which stays
@@ -906,7 +1040,7 @@ public final class BeaconLinkProvider implements NetworkProvider {
         LinkParticipant self = this.session.getParticipant();
 
         for (LinkParticipant known : this.book.getParticipants()) {
-            if (!known.equals(host) && !members.containsKey(known)) {
+            if (!this.gameRunning && !known.equals(host) && !members.containsKey(known)) {
                 LOGGER.info("BEACON.LINK MEMBER LEFT: " + known);
                 this.removeParticipant(known);
             }
@@ -955,7 +1089,7 @@ public final class BeaconLinkProvider implements NetworkProvider {
     }
 
     /**
-     * Adds a participant to the game: to the overlay and to the game socket's addresses.
+     * Adds a participant to the game: to the overlay (kept in a started game) and to the game socket's addresses.
      *
      * @param participant the participant
      * @param address     the participant's address in the game
@@ -971,7 +1105,11 @@ public final class BeaconLinkProvider implements NetworkProvider {
         }
 
         try {
-            this.session.getOverlay().addParticipant(participant);
+            if (this.gameRunning) {
+                this.session.getOverlay().keepParticipant(participant);
+            } else {
+                this.session.getOverlay().addParticipant(participant);
+            }
         } catch (IllegalArgumentException | IllegalStateException exception) {
             LOGGER.warning("BEACON.LINK PARTICIPANT IGNORED: " + participant + ": " + exception.getMessage());
 
@@ -981,6 +1119,20 @@ public final class BeaconLinkProvider implements NetworkProvider {
         this.book.put(participant, address);
 
         return true;
+    }
+
+    /**
+     * Keeps a participant of the started game in the overlay: its channel is opened again whenever it closes.
+     *
+     * @param participant the participant
+     */
+    private void keepParticipant(@NotNull LinkParticipant participant) {
+        try {
+            // noinspection resource
+            this.session.getOverlay().keepParticipant(participant);
+        } catch (IllegalArgumentException | IllegalStateException exception) {
+            LOGGER.warning("BEACON.LINK PARTICIPANT NOT KEPT: " + participant + ": " + exception.getMessage());
+        }
     }
 
     private void removeParticipant(@NotNull LinkParticipant participant) {
@@ -1015,7 +1167,8 @@ public final class BeaconLinkProvider implements NetworkProvider {
             LOGGER.debug("BEACON.LINK PORT CLOSE FAILED: " + exception.getMessage());
         }
 
-        this.link = null;
+        this.link        = null;
+        this.gameRunning = false;
 
         game.held.clear();
 

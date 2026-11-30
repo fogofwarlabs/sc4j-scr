@@ -139,7 +139,7 @@ public final class ProductionScenario {
         game.initializeExecutionScope();
         game.initializeUnitSpatialIndex();
         game.setUnitStrengthTable(new UnitStrengthTable(gameData.getUnitTypes(), gameData.getWeaponTypes()));
-        game.getUnitSystem().setUnitCreationContext(new UnitCreationContext(false, false, false, false, true, LOCAL_PLAYER));
+        game.getUnitSystem().setUnitCreationContext(new UnitCreationContext(false, false, false, true, LOCAL_PLAYER));
         game.getPlayerTable().setPlayerUpgrades(PlayerProgressTestUtils.createPlayerUpgrades(true));
         game.getPlayerTable().setPlayerRelations(new PlayerRelations(playerTypes, false, false, false));
 
@@ -207,7 +207,7 @@ public final class ProductionScenario {
             unit.setRemainingBuildTime(0);
             game.getUnitTerranConstruction().resumeBuilding(unit, INSTRUCTION_LIMIT);
         } else {
-            game.getUnitCompletion().completeAfterPlacement(new UnitCreationContext(false, false, false, false, false, PLAYER),
+            game.getUnitCompletion().completeAfterPlacement(new UnitCreationContext(false, false, false, false, PLAYER),
                                                             unit,
                                                             PlayerTypes.HUMAN,
                                                             INSTRUCTION_LIMIT);

@@ -252,7 +252,7 @@ final class UnitMorphingTest {
         Assertions.assertNotNull(gameData);
 
         game.setUnitStrengthTable(new UnitStrengthTable(gameData.getUnitTypes(), gameData.getWeaponTypes()));
-        game.getUnitSystem().setUnitCreationContext(new UnitCreationContext(false, false, false, false, false, LOCAL_PLAYER));
+        game.getUnitSystem().setUnitCreationContext(new UnitCreationContext(false, false, false, false, LOCAL_PLAYER));
 
         UnitAccounting accounting = PlayerProgressTestUtils.createUnitAccounting();
 
@@ -307,7 +307,7 @@ final class UnitMorphingTest {
         Assertions.assertNotNull(gameData);
 
         game.setUnitStrengthTable(new UnitStrengthTable(gameData.getUnitTypes(), gameData.getWeaponTypes()));
-        game.getUnitSystem().setUnitCreationContext(new UnitCreationContext(false, false, false, false, false, LOCAL_PLAYER));
+        game.getUnitSystem().setUnitCreationContext(new UnitCreationContext(false, false, false, false, LOCAL_PLAYER));
 
         UnitAccounting accounting = PlayerProgressTestUtils.createUnitAccounting();
 

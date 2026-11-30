@@ -14,6 +14,7 @@ import org.fogofwarlabs.sc4j.scr.game.movement.FlingyMotionUtils;
 import org.fogofwarlabs.sc4j.scr.game.movement.MovementCollision;
 import org.fogofwarlabs.sc4j.scr.game.player.Player;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerRelations;
+import org.fogofwarlabs.sc4j.scr.game.presentation.LocalInterfaceMode;
 import org.fogofwarlabs.sc4j.scr.game.presentation.NotificationEvents;
 import org.fogofwarlabs.sc4j.scr.game.sprite.Sprite;
 import org.fogofwarlabs.sc4j.scr.game.sprite.script.IscriptExecutor;
@@ -228,7 +229,8 @@ public final class UnitTerranConstruction {
      * Moves the SCV to the site, charges construction costs and creates the incomplete building.
      * <p>
      * The cost is charged only when the SCV can move, is within {@code 128} pixels of the site, and supply, resources and placement permit the
-     * building. The SCV clears its ground-unit flag, raises sprite elevation and continues with {@link ScrOrderIds#CONSTRUCTING_BUILDING}.
+     * building. The SCV clears its ground-unit flag, raises sprite elevation and continues with {@link ScrOrderIds#CONSTRUCTING_BUILDING}; then the
+     * local building placement is checked again ({@link LocalInterfaceMode#recheckPlacement}).
      *
      * @param builder          the SCV executing {@link ScrOrderIds#PLACE_BUILDING}
      * @param instructionLimit the order, creation, ownership, morph and image budget
@@ -347,6 +349,9 @@ public final class UnitTerranConstruction {
         builder.setPrimaryOrder(ScrOrderIds.CONSTRUCTING_BUILDING);
         builder.setPrimaryOrderState(CONSTRUCT_STATE_ENTERING);
         builder.setOrderTargetUnit(building);
+
+        // A constructing builder may no longer take the local player's building placement.
+        this.game.getInterfaceLink().getLocalInterfaceMode().recheckPlacement();
         this.game.getOrders().issueUntargeted(building, ScrOrderIds.INCOMPLETE_BUILDING, instructionLimit);
         this.game.getComputerUnits().notifyCreated(builder, building, instructionLimit);
     }
@@ -646,7 +651,9 @@ public final class UnitTerranConstruction {
     }
 
     /**
-     * Repairs a damaged completed Terran mechanical unit. Incomplete targets end the repair order.
+     * Repairs a damaged completed Terran mechanical unit. Incomplete targets end the repair order; at the start the SCV resumes the construction of an
+     * incomplete target instead ({@link ScrOrderIds#CONSTRUCTING_BUILDING}), and the local building placement is checked again
+     * ({@link LocalInterfaceMode#recheckPlacement}).
      * <p>
      * Startup checks resources without charging and ignores the availability result before storing its deciding state and a timer of {@code 0}.
      * Repair decrements the unsigned WORD timer before testing its old value. An old value of {@code 0} that cannot afford the charge remains
@@ -713,6 +720,7 @@ public final class UnitTerranConstruction {
                 worker.setPrimaryOrderState(REPAIR_STATE_FOLLOWING);
             } else {
                 this.game.getOrders().issue(worker, ScrOrderIds.CONSTRUCTING_BUILDING, target, 0, 0, ScrUnitIds.NONE, false, instructionLimit);
+                this.game.getInterfaceLink().getLocalInterfaceMode().recheckPlacement();
             }
         } else if (phase == REPAIR_STATE_FOLLOWING) {
             if (!this.game.getEngineGame().getMovement().isAtDestination(worker)) {

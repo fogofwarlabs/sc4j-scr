@@ -378,7 +378,7 @@ final class MapUnitLoaderTest {
             ChkSection section = startRecords.getSections(UNIT_SECTION).getFirst();
             List<ChkUnit> occurrenceRecords = startRecords.getUnits();
 
-            Assertions.assertTrue(MapUnitLoader.load(new UnitCreationContext(false, false, false, false, true, UNIT_SECTION_LOCAL_PLAYER), game,
+            Assertions.assertTrue(MapUnitLoader.load(new UnitCreationContext(false, false, false, true, UNIT_SECTION_LOCAL_PLAYER), game,
                                                      section,
                                                      occurrenceRecords,
                                                      settings,
@@ -419,7 +419,7 @@ final class MapUnitLoaderTest {
 
         GameData resources = gameData;
         LcgRandom random = new LcgRandom(0);
-        UnitCreationContext creationContext = new UnitCreationContext(false, true, true, false, true, 0);
+        UnitCreationContext creationContext = new UnitCreationContext(false, true, true, true, 0);
 
         Game game = ReplayLoaderUtils.createInitializedReplayWorld(creationContext,
                                                                    replay, mapFile,
@@ -622,7 +622,7 @@ final class MapUnitLoaderTest {
         Assertions.assertNotNull(replayRegistry);
 
         replayRegistry.populateReplayOwners(game, FRAME_DURATION);
-        game.getUnitSystem().setUnitCreationContext(new UnitCreationContext(false, true, true, false, true, 0));
+        game.getUnitSystem().setUnitCreationContext(new UnitCreationContext(false, true, true, true, 0));
 
         CreepRecession recession = new CreepRecession(0, CreepRecession.RECORD_COUNT, new int[CreepRecession.LIST_COUNT]);
 
@@ -650,8 +650,7 @@ final class MapUnitLoaderTest {
         GameFrame frame = new GameFrame(phaseContext, new UnitMovement.Context(0, 0), projectileContext, secondarySpriteEffects, visibility);
 
         game.setFrame(frame);
-        frame.update(game, 0, false, false, new int[]{0, 0, RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT},
-                     INSTRUCTION_LIMIT);
+        frame.update(game, 0, new int[]{0, 0, RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT}, INSTRUCTION_LIMIT);
 
         Assertions.assertEquals(1, frame.getPhaseIndex());
         ResourceAreaAssert.assertKnownFields(Arrays.copyOfRange(expectedAreas, RESOURCE_AREA_TABLE_SIZE + CREATED_UNIT_COUNT, expectedAreas.length),
@@ -724,8 +723,7 @@ final class MapUnitLoaderTest {
 
         Assertions.assertFalse(expectedCollision.hasRemaining());
 
-        frame.update(game, 0, false, false, new int[]{0, 0, RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT},
-                     INSTRUCTION_LIMIT);
+        frame.update(game, 0, new int[]{0, 0, RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT}, INSTRUCTION_LIMIT);
 
         byte[] expectedLocalCollision = GameTestResources.readNativeCapture(GameTestResources.CAPTURE_LOCAL_COLLISION_COLLECTED);
 
@@ -823,8 +821,7 @@ final class MapUnitLoaderTest {
 
         Files.writeString(movingOutput, movingVertical + movingSprite.getFlags() + "}\n");
 
-        frame.update(game, 0, false, false, new int[]{0, 0, RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT},
-                     INSTRUCTION_LIMIT);
+        frame.update(game, 0, new int[]{0, 0, RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT}, INSTRUCTION_LIMIT);
 
         Unit adjustedUnit = units.getUnit(ADJUSTED_UNIT_POOL_INDEX);
 
@@ -842,8 +839,7 @@ final class MapUnitLoaderTest {
 
         for (int phaseIndex = LOOP_START_PHASE_INDEX; phaseIndex < FINAL_PHASE_INDEX; phaseIndex++) {
             try {
-                frame.update(game, 0, false, false, new int[]{0, 0, RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT},
-                             INSTRUCTION_LIMIT);
+                frame.update(game, 0, new int[]{0, 0, RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT}, INSTRUCTION_LIMIT);
             } catch (UnsupportedOperationException exception) {
                 Files.write(snapshotPath.resolveSibling("native-movement-failure-adjusted-unit.bin"),
                             UnitMemoryScenario.of(units.getUnit(ADJUSTED_UNIT_POOL_INDEX)).exportMemoryBytes());

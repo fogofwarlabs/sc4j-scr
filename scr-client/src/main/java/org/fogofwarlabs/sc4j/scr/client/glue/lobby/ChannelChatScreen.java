@@ -993,7 +993,7 @@ public final class ChannelChatScreen extends GlueScreen {
     @Override
     protected void drawControl(@NotNull GlueCanvas canvas, @NotNull DialogControl control, float left, float top) throws IOException {
         switch (control.getId()) {
-            case CHAT_PAGE -> this.chatLog.draw(canvas, left, top, control.getWidth(), control.getHeight());
+            case CHAT_PAGE -> this.chatLog.draw(canvas, left, top, control.getWidth(), control.getHeight(), this.getTooltip());
             case USER_PAGE -> this.drawUsers(canvas, control, left, top);
             default -> super.drawControl(canvas, control, left, top);
         }

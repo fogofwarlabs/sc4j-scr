@@ -129,7 +129,7 @@ final class UnitCreationTest {
 
         UnitStorageConstructor storageConstructor = game.getUnitStorageConstructor();
         int creationUnitType = ScrUnitIds.TERRAN_MARINE;
-        UnitCreationContext creationInputs = new UnitCreationContext(false, false, false, false, false, 0);
+        UnitCreationContext creationInputs = new UnitCreationContext(false, false, false, false, 0);
 
         Unit unit = storageConstructor.createStorage(creationInputs, accounting, creationUnitType, CREATION_X, CREATION_Y, OWNER, CREATION_TAG,
                                                      INSTRUCTION_LIMIT);
@@ -182,7 +182,7 @@ final class UnitCreationTest {
 
         UnitStorageConstructor nextStorageConstructor = game.getUnitStorageConstructor();
         int nextCreationUnitType = ScrUnitIds.TERRAN_MARINE;
-        UnitCreationContext nextCreationInputs = new UnitCreationContext(false, false, false, false, false, 0);
+        UnitCreationContext nextCreationInputs = new UnitCreationContext(false, false, false, false, 0);
 
         Assertions.assertNull(nextStorageConstructor.createStorage(nextCreationInputs, accounting, nextCreationUnitType, CREATION_X, CREATION_Y,
                                                                    OWNER, 0, INSTRUCTION_LIMIT));
@@ -203,7 +203,7 @@ final class UnitCreationTest {
 
         UnitStorageConstructor storageConstructor = game.getUnitStorageConstructor();
         int creationUnitType = ScrUnitIds.TERRAN_MARINE;
-        UnitCreationContext creationInputs = new UnitCreationContext(false, false, false, false, false, 0);
+        UnitCreationContext creationInputs = new UnitCreationContext(false, false, false, false, 0);
 
         Unit unit = storageConstructor.create(creationInputs, accounting, creationUnitType, CREATION_X, CREATION_Y, -1, MARINE_CREATION_TAG,
                                               INSTRUCTION_LIMIT);
@@ -224,7 +224,7 @@ final class UnitCreationTest {
 
         UnitStorageConstructor nextStorageConstructor = game.getUnitStorageConstructor();
         int nextCreationUnitType = ScrUnitIds.TERRAN_MARINE;
-        UnitCreationContext nextCreationInputs = new UnitCreationContext(false, false, false, false, false, 0);
+        UnitCreationContext nextCreationInputs = new UnitCreationContext(false, false, false, false, 0);
 
         Assertions.assertNull(nextStorageConstructor.create(nextCreationInputs, accounting, nextCreationUnitType, CREATION_X, CREATION_Y, -1,
                                                             MARINE_CREATION_TAG, INSTRUCTION_LIMIT));
@@ -250,7 +250,7 @@ final class UnitCreationTest {
             game.getPlayerTable().setUnitAccounting(accounting);
 
             UnitStorageConstructor storageConstructor = game.getUnitStorageConstructor();
-            UnitCreationContext creationInputs = new UnitCreationContext(false, false, false, false, false, 0);
+            UnitCreationContext creationInputs = new UnitCreationContext(false, false, false, false, 0);
 
             Unit unit = storageConstructor.create(creationInputs, accounting, unitType, MINERAL_X, MINERAL_Y, PlayerTable.NEUTRAL_PLAYER_ID, unitType,
                                                   INSTRUCTION_LIMIT);

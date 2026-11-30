@@ -270,7 +270,7 @@ final class UnitHarvestingTest {
         Assertions.assertTrue(refinery.isResourceBeingGathered());
 
         game.setSelection(new UnitSelection(pool, false, 0, 0));
-        game.getUnitSystem().setUnitCreationContext(new UnitCreationContext(false, false, false, false, true, 0));
+        game.getUnitSystem().setUnitCreationContext(new UnitCreationContext(false, false, false, true, 0));
 
         UnitAccounting accounting = PlayerProgressTestUtils.createUnitAccounting();
 

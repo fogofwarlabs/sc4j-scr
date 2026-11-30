@@ -1,5 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.extension;
 
+import org.fogofwarlabs.sc4j.scr.game.session.NativePauseRule;
+import org.fogofwarlabs.sc4j.scr.game.session.PauseRule;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameSetup;
 import org.jetbrains.annotations.NotNull;
@@ -7,7 +9,8 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * Extends running games of the SC:R mod with simulation plugins, per-game state that takes part in the simulation: it hears the frames, the
- * events and the mod commands of the game and decides at the decision points of its routines ({@link ScrSimulationPlugin}). A mod built from
+ * events and the mod commands of the game and decides at the decision points of its routines ({@link ScrSimulationPlugin}); and with the rule
+ * of the Pause and Resume commands of a live game ({@link #createPauseRule}), which needs no plugin. A mod built from
  * the SC:R mod's sources adds an implementation with a public no-argument constructor and names it in the resource
  * {@code META-INF/services/org.fogofwarlabs.sc4j.scr.game.extension.ScrSimulationExtension} of its jar; {@link ScrSimulationExtensionUtils}
  * calls the named implementations in the order of that file. The SC:R mod itself names none.
@@ -31,5 +34,21 @@ public interface ScrSimulationExtension {
      * @param game the game, attached and not yet initialized
      * @return the created plugin, or {@code null} if the game needs none
      */
-    @Nullable ScrSimulationPlugin createPlugin(@NotNull Game game);
+    default @Nullable ScrSimulationPlugin createPlugin(@NotNull Game game) {
+        return null;
+    }
+
+    /**
+     * Creates the rule that decides the Pause and Resume commands of a live game instead of the native rule ({@link NativePauseRule}), once,
+     * when the game's session starts. The rule of a simulation plugin of the game ({@link ScrSimulationPlugin#findPauseRule()}) comes first;
+     * otherwise the first extension in extension order that creates a rule decides. The rule's decisions take part in the simulation
+     * ({@link PauseRule}).
+     *
+     * @param setup the creation inputs of the game: the game data, the map, the players, the game options and, for a game started from a map
+     *              file, the map's archive ({@link GameSetup#getMapArchive()})
+     * @return the created rule, or {@code null} for the next extension's rule or the native rule
+     */
+    default @Nullable PauseRule createPauseRule(@NotNull GameSetup setup) {
+        return null;
+    }
 }

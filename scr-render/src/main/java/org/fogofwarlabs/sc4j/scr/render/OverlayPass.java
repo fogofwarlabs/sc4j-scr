@@ -140,6 +140,16 @@ public final class OverlayPass implements AutoCloseable {
                                                            """;
 
     /**
+     * Returns the native level of explored tiles that are not visible: half of the level of visible tiles.
+     *
+     * @param visibleLevel the level of visible tiles, the game's visible level BYTE (default {@code 31})
+     * @return the level of explored tiles, a BYTE
+     */
+    public static int getNativeExploredLevel(int visibleLevel) {
+        return (visibleLevel & BYTE_MASK) >>> 1;
+    }
+
+    /**
      * Uploads RGBA pixels as a texture owned by the caller.
      *
      * @param pixels the row-major RGBA bytes
@@ -337,20 +347,22 @@ public final class OverlayPass implements AutoCloseable {
      * Darkens the world with filtered tile visibility, interpolated fog cells and camera-aligned sampling. Cell levels are clamped to the fog table
      * range, with a separate alpha cap for observers.
      *
-     * @param tileFlags    the current tile flag DWORD for each row-major tile index
-     * @param mapWidth     the map width in tiles
-     * @param mapHeight    the map height in tiles
-     * @param visionMask   the eight-bit mask of players whose vision is shown
-     * @param visibleLevel the level of visible tiles, the game's visible level BYTE (default {@code 31})
-     * @param observer     whether the local human is an observer slot (the observer table)
+     * @param tileFlags     the current tile flag DWORD for each row-major tile index
+     * @param mapWidth      the map width in tiles
+     * @param mapHeight     the map height in tiles
+     * @param visionMask    the eight-bit mask of players whose vision is shown
+     * @param visibleLevel  the level of visible tiles, the game's visible level BYTE (default {@code 31})
+     * @param exploredLevel the level of explored tiles that are not visible, a BYTE (natively {@link #getNativeExploredLevel})
+     * @param observer      whether the local human is an observer slot (the observer table)
      */
-    public void drawFog(@NotNull IntUnaryOperator tileFlags, int mapWidth, int mapHeight, int visionMask, int visibleLevel, boolean observer) {
+    public void drawFog(@NotNull IntUnaryOperator tileFlags, int mapWidth, int mapHeight,
+                        int visionMask, int visibleLevel, int exploredLevel, boolean observer) {
         if (mapWidth <= 0 || mapHeight <= 0) {
             return;
         }
 
         this.flush();
-        this.fogGrid.update(tileFlags, mapWidth, mapHeight, visionMask, visibleLevel, observer);
+        this.fogGrid.update(tileFlags, mapWidth, mapHeight, visionMask, visibleLevel, exploredLevel, observer);
         this.uploadFog(this.fogGrid.getCells(), this.fogGrid.getCellColumns(), this.fogGrid.getCellRows());
     }
 

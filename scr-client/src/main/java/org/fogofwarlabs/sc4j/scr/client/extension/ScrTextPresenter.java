@@ -1,11 +1,9 @@
 package org.fogofwarlabs.sc4j.scr.client.extension;
 
-import org.fogofwarlabs.sc4j.scr.game.presentation.MessageLines;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Locale;
-import java.util.function.IntPredicate;
 
 /**
  * Chooses how the client shows map texts and the texts of other players, such as in another language. The client keeps the texts it shows
@@ -17,6 +15,18 @@ public interface ScrTextPresenter {
      */
     @NotNull ScrTextPresenter UNCHANGED = new ScrTextPresenter() {
     };
+
+    /**
+     * Tells whether every surface shows the original texts for now in place of the shown texts, such as while a key is held. The client asks
+     * each time it draws a presented text: the chat logs, the room chat, the message area, the chat history and the map texts it draws
+     * through the presenter show their original texts while this is {@code true} and their shown texts again after. Only what is drawn
+     * changes; the shown texts stay known.
+     *
+     * @return {@code true} if the surfaces show the original texts, {@code false} otherwise
+     */
+    default boolean showsOriginalTexts() {
+        return false;
+    }
 
     /**
      * Tells whether the presenter changes how map texts are shown, so the client looks for the texts a map changed only when it does.
@@ -39,28 +49,40 @@ public interface ScrTextPresenter {
     }
 
     /**
-     * Returns how a chat text of another player in a chat log is shown.
+     * Returns how a chat text of another player is shown, on every chat surface: the lines, emotes and whispers of other players in a
+     * Beacon.Link channel, the chat of other human players in a game lobby, in a game and in a replay's playback, and the whispers other
+     * players send. The client asks once per written line and shares the answer between every view of the line; it never asks for its own
+     * lines and notices.
      *
-     * @param text            the text
-     * @param protectedLength the length of the start of the text that stays as it is, such as the name an emote starts with, or {@code 0}
-     * @param target          the text language of the client
+     * @param chat the chat text
      * @return the shown text, or {@code null} when the text is shown as it is
      */
-    default @Nullable ScrShownText presentChat(@NotNull String text, int protectedLength, @NotNull Locale target) {
+    default @Nullable ScrShownText presentChat(@NotNull ScrChatText chat) {
         return null;
     }
 
     /**
-     * Creates the presenter of a game's message area, which the client installs as the text listener of its message lines.
+     * Returns how a map text that a line of a game's message area shows is shown, which may come later: a paragraph of trigger text, or the
+     * text a map wrote into a line. The message area asks while {@link #presentsMapTexts} is {@code true} for a text a map wrote, and for
+     * every paragraph of trigger text.
      *
-     * @param lines           the message lines
-     * @param layout          the message area's layout
-     * @param target          the text language of the client
-     * @param otherHumanTexts tells whether the chat texts of a sender slot are those of another human player
-     * @return the created presenter, or {@code null} when the message area shows its lines as they are
+     * @param text   the map text
+     * @param target the text language of the client
+     * @return the shown text, or {@code null} when the text is shown as it is
      */
-    default @Nullable ScrMessageAreaPresenter createMessageArea(@NotNull MessageLines lines, MessageLines.@NotNull TextLayout layout,
-                                                                @NotNull Locale target, @NotNull IntPredicate otherHumanTexts) {
+    default @Nullable ScrShownText presentLineMapText(@NotNull String text, @NotNull Locale target) {
+        return null;
+    }
+
+    /**
+     * Returns the shown text of a map text that a line of a game's message area shows when the presenter has it without new work, such as
+     * a row a map wrote again with other numbers; the message area shows it at once.
+     *
+     * @param text   the map text
+     * @param target the text language of the client
+     * @return the shown text, or {@code null} when the presenter does not have it yet
+     */
+    default @Nullable String findPresentedMapText(@NotNull String text, @NotNull Locale target) {
         return null;
     }
 }

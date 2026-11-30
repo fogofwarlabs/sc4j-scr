@@ -626,7 +626,7 @@ public final class UnitStorageConstructor {
      * @param requestedType    the unsigned WORD constructor type
      * @param creation         the unit creation inputs
      * @param instructionLimit the iscript execution bound
-     * @throws UnsupportedOperationException if a building refresh is requested, the unit sprite is missing or the unit type is past {@link ScrUnitIds#NONE}
+     * @throws UnsupportedOperationException if the unit sprite is missing or the unit type is past {@link ScrUnitIds#NONE}
      * @throws IllegalStateException         if the sprite is absent after construction image initialization or the unit registry is missing
      * @throws NullPointerException          if the world was built without game data
      */
@@ -644,10 +644,6 @@ public final class UnitStorageConstructor {
             }
 
             sprite.setVisibilityFlags(0);
-
-            if (creation.isBuildingRefreshEnabled()) {
-                throw Exceptions.newUnsupportedOperationException("The building refresh after unit storage creation is not modeled.");
-            }
         } else {
             int currentType = unit.getUnitId();
 

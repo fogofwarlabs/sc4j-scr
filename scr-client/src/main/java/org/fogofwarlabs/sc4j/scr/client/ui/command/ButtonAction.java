@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.client.ui.command;
 
+import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayCommandIds;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -204,7 +205,7 @@ public enum ButtonAction {
      */
     RECHARGE_SHIELDS(0x1403a9e50L, Kind.TARGET, -1),
     /**
-     * Places a flag beacon.
+     * Places a flag beacon of the active unit's type.
      */
     PLACE_BEACON(0x1403a9db0L, Kind.PLACEMENT, -1),
     /**
@@ -340,5 +341,21 @@ public enum ButtonAction {
      */
     public int getOpcode() {
         return this.opcode;
+    }
+
+    /**
+     * @return the construction order a {@link Kind#PLACEMENT} action places its building with, or {@code -1} for another action
+     */
+    public int getPlacementOrder() {
+        return switch (this) {
+            case ZERG_BUILD -> ScrOrderIds.DRONE_START_BUILD;
+            case TERRAN_BUILD -> ScrOrderIds.PLACE_BUILDING;
+            case PROTOSS_BUILD -> ScrOrderIds.PLACE_PROTOSS_BUILDING;
+            case BUILD_ADDON -> ScrOrderIds.PLACE_ADDON;
+            case PLACE_NYDUS_EXIT -> ScrOrderIds.BUILD_NYDUS_EXIT;
+            case LAND -> ScrOrderIds.BUILDING_LAND;
+            case PLACE_BEACON -> ScrOrderIds.CTFCOP2;
+            default -> -1;
+        };
     }
 }

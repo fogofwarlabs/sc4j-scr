@@ -260,7 +260,7 @@ final class UnitZergConstructionTest {
         Assertions.assertNotNull(gameData);
 
         game.setUnitStrengthTable(new UnitStrengthTable(gameData.getUnitTypes(), gameData.getWeaponTypes()));
-        game.getUnitSystem().setUnitCreationContext(new UnitCreationContext(false, false, false, false, true, LOCAL_PLAYER));
+        game.getUnitSystem().setUnitCreationContext(new UnitCreationContext(false, false, false, true, LOCAL_PLAYER));
 
         UnitAccounting accounting = PlayerProgressTestUtils.createUnitAccounting();
 

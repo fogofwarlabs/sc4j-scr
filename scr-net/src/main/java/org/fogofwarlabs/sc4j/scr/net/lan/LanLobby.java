@@ -1784,6 +1784,14 @@ public final class LanLobby implements GameLobby {
     }
 
     /**
+     * @param playerIdentifier the provider player id
+     * @return {@code true} if the player is this machine's player, {@code false} otherwise
+     */
+    public boolean isLocalPlayer(int playerIdentifier) {
+        return playerIdentifier == this.session.getLocalIdentifier();
+    }
+
+    /**
      * @return {@code true} if no lobby turn completed for {@link #TIMEOUT} milliseconds, {@code false} otherwise
      */
     public boolean isTimedOut() {

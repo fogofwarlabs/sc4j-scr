@@ -533,7 +533,8 @@ public final class GlueInterface implements AutoCloseable {
 
     /**
      * Sets the place of the drawn cursor without moving the pointer of the screens (for example on the first frame after a
-     * game, and while the window hides the system cursor); it is shown while the pointer is over the window.
+     * game, and while the window hides the system cursor); it is shown while the pointer is over the window, and the screens show
+     * tooltips only then ({@link GlueContext#isPointerInside}).
      *
      * @param screenX the framebuffer x
      * @param screenY the framebuffer y
@@ -543,6 +544,8 @@ public final class GlueInterface implements AutoCloseable {
         this.pointerX      = screenX;
         this.pointerY      = screenY;
         this.pointerInside = inside;
+
+        this.context.setPointerInside(inside);
     }
 
     /**

@@ -16,7 +16,7 @@ import java.util.Arrays;
 
 /**
  * Tests that {@link WorldRenderer} numbers its creep edge frames, takes the unit images, frame counts and frozen placement of the loaded map and
- * rejects missing frames, unlit glow images and draws outside a frame on a hidden context.
+ * rejects missing frames, unlit glow images and draws outside a frame on a hidden context, and keeps the paused game's gray until the resume.
  */
 final class WorldRendererTest {
     /**
@@ -35,6 +35,10 @@ final class WorldRendererTest {
     private static final int BADLANDS_TILESET = 0;
     private static final int JUNGLE_TILESET = 4;
     private static final int TILE = 0x20;
+    /**
+     * The render scale limit of the HD graphics.
+     */
+    private static final int HD_SCALE_LIMIT = 2;
 
     /**
      * The Marine shadow image.
@@ -129,6 +133,38 @@ final class WorldRendererTest {
                 Assertions.assertThrows(IllegalStateException.class,
                                         () -> renderer.drawShadowImage(MARINE_SHADOW, 0, REJECTED_DRAW_X, REJECTED_DRAW_Y, false),
                                         "a shadow after the finished world is rejected");
+            }
+        });
+    }
+
+    @RequiresInstallation
+    @Test
+    void set_palette_grayscale_should_gray_the_hd_world_until_the_resume_or_a_new_map() throws IOException {
+        Assumptions.assumeTrue(Boolean.getBoolean(RENDER_SMOKE_PROPERTY), RENDER_SMOKE_MESSAGE);
+
+        HiddenContextScenario.run(WIDTH, HEIGHT, "Pause gray verification", () -> {
+            try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath()); WorldRenderer renderer = new WorldRenderer()) {
+                renderer.setPaletteGrayscale(true);
+
+                Assertions.assertFalse(renderer.isPaletteGrayscale(), "no gray before a map is loaded");
+
+                renderer.loadMap(ScrResourceProvider.borrow(storage), BADLANDS_TILESET, 1, 1, new int[]{TILE});
+                renderer.setRenderScaleLimit(HD_SCALE_LIMIT);
+                renderer.setPaletteGrayscale(true);
+
+                Assertions.assertTrue(renderer.isPaletteGrayscale());
+
+                // The HD world frame is composed gray.
+                renderer.beginFrame(WIDTH, HEIGHT, WIDTH, HEIGHT, 0, 0, 1);
+                renderer.endFrame();
+                renderer.setPaletteGrayscale(false);
+
+                Assertions.assertFalse(renderer.isPaletteGrayscale(), "the resume clears the gray");
+
+                renderer.setPaletteGrayscale(true);
+                renderer.loadMap(ScrResourceProvider.borrow(storage), JUNGLE_TILESET, 1, 1, new int[]{TILE});
+
+                Assertions.assertFalse(renderer.isPaletteGrayscale(), "a new map starts without the gray");
             }
         });
     }

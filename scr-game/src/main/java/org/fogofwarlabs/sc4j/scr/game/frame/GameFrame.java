@@ -64,8 +64,6 @@ public final class GameFrame {
     private int phaseIndex;
 
     private int elapsedHostTicks;
-    private boolean buildingRefreshEnabled;
-    private boolean statusRefreshEnabled;
     private int @NotNull [] viewport;
     private int instructionLimit;
     private int buildingPowerRefresh;
@@ -95,12 +93,10 @@ public final class GameFrame {
 
         this.phaseIndex = 0;
 
-        this.elapsedHostTicks       = 0;
-        this.buildingRefreshEnabled = false;
-        this.statusRefreshEnabled   = false;
-        this.viewport               = new int[VIEWPORT_LENGTH];
-        this.instructionLimit       = 0;
-        this.buildingPowerRefresh   = 0;
+        this.elapsedHostTicks     = 0;
+        this.viewport             = new int[VIEWPORT_LENGTH];
+        this.instructionLimit     = 0;
+        this.buildingPowerRefresh = 0;
     }
 
     /**
@@ -167,20 +163,6 @@ public final class GameFrame {
     }
 
     /**
-     * @return {@code true} if the caller's building refresh is enabled for the current frame, {@code false} otherwise
-     */
-    public boolean isBuildingRefreshEnabled() {
-        return this.buildingRefreshEnabled;
-    }
-
-    /**
-     * @return {@code true} if the caller's status refresh is enabled for the current frame, {@code false} otherwise
-     */
-    public boolean isStatusRefreshEnabled() {
-        return this.statusRefreshEnabled;
-    }
-
-    /**
      * @return the viewport of the current frame: horizontal and vertical tile, width and height in pixels; the caller's array of the last {@link #update}, not a copy
      */
     public int @NotNull [] getViewport() {
@@ -206,20 +188,14 @@ public final class GameFrame {
      * Runs one game frame with explicit caller controls and host elapsed ticks: prepares the controls ({@link #prepare}) and runs the frame
      * ({@link #run}).
      *
-     * @param game                   the initialized game world
-     * @param elapsedHostTicks       the measured DWORD difference used by the unit phase
-     * @param buildingRefreshEnabled whether the caller's building refresh is enabled
-     * @param statusRefreshEnabled   whether the caller's status refresh is enabled
-     * @param viewport               the horizontal/vertical tile WORDs and width/height pixel DWORDs, kept without a copy
-     * @param instructionLimit       the per-invocation movement and script budget
+     * @param game             the initialized game world
+     * @param elapsedHostTicks the measured DWORD difference used by the unit phase
+     * @param viewport         the horizontal/vertical tile WORDs and width/height pixel DWORDs, kept without a copy
+     * @param instructionLimit the per-invocation movement and script budget
      * @throws UnsupportedOperationException if a phase is not ready, required frame state is missing or the viewport does not hold {@code 4} values
      */
-    public void update(@NotNull Game game,
-                       int elapsedHostTicks,
-                       boolean buildingRefreshEnabled, boolean statusRefreshEnabled,
-                       int @NotNull [] viewport,
-                       int instructionLimit) {
-        this.prepare(elapsedHostTicks, buildingRefreshEnabled, statusRefreshEnabled, viewport, instructionLimit);
+    public void update(@NotNull Game game, int elapsedHostTicks, int @NotNull [] viewport, int instructionLimit) {
+        this.prepare(elapsedHostTicks, viewport, instructionLimit);
         this.run(game);
     }
 
@@ -227,21 +203,14 @@ public final class GameFrame {
      * Sets the caller controls and host elapsed ticks of the next frames that {@link #run} runs, as the world step of the engine frame
      * ({@link FrameSequence.Step#WORLD}) does.
      *
-     * @param elapsedHostTicks       the measured DWORD difference used by the unit phase
-     * @param buildingRefreshEnabled whether the caller's building refresh is enabled
-     * @param statusRefreshEnabled   whether the caller's status refresh is enabled
-     * @param viewport               the horizontal/vertical tile WORDs and width/height pixel DWORDs; the frame keeps this array (no copy) for its phases
-     * @param instructionLimit       the per-invocation movement and script budget
+     * @param elapsedHostTicks the measured DWORD difference used by the unit phase
+     * @param viewport         the horizontal/vertical tile WORDs and width/height pixel DWORDs; the frame keeps this array (no copy) for its phases
+     * @param instructionLimit the per-invocation movement and script budget
      */
-    public void prepare(int elapsedHostTicks,
-                        boolean buildingRefreshEnabled, boolean statusRefreshEnabled,
-                        int @NotNull [] viewport,
-                        int instructionLimit) {
-        this.elapsedHostTicks       = elapsedHostTicks;
-        this.buildingRefreshEnabled = buildingRefreshEnabled;
-        this.statusRefreshEnabled   = statusRefreshEnabled;
-        this.viewport               = viewport;
-        this.instructionLimit       = instructionLimit;
+    public void prepare(int elapsedHostTicks, int @NotNull [] viewport, int instructionLimit) {
+        this.elapsedHostTicks = elapsedHostTicks;
+        this.viewport         = viewport;
+        this.instructionLimit = instructionLimit;
     }
 
     /**

@@ -575,6 +575,7 @@ public final class HdSceneRenderer implements SceneRenderer {
     private boolean fogRequested;
     private int fogVisionMask;
     private int fogVisibleLevel;
+    private int fogExploredLevel;
     private boolean fogObserver;
 
     private boolean sceneActive;
@@ -715,6 +716,7 @@ public final class HdSceneRenderer implements SceneRenderer {
         this.fogRequested       = false;
         this.fogVisionMask      = 0;
         this.fogVisibleLevel    = OverlayPass.DEFAULT_VISIBLE_LEVEL;
+        this.fogExploredLevel   = OverlayPass.getNativeExploredLevel(OverlayPass.DEFAULT_VISIBLE_LEVEL);
         this.fogObserver        = false;
 
         this.sceneActive        = false;
@@ -2264,26 +2266,29 @@ public final class HdSceneRenderer implements SceneRenderer {
     }
 
     /**
-     * Darkens the world by the fog of war with the game's level of visible tiles; this is the last world drawing of a scene.
+     * Darkens the world by the fog of war with the levels of visible and explored tiles; this is the last world drawing of a scene. Unexplored
+     * tiles are black.
      * <p>
      * An observer slot darkens through the observer table, whose alpha stops at {@code 218}, so unexplored ground stays faintly visible. The replay
      * viewer is not an observer (its local human is a player slot).
      * <p>
      * This backend applies the fog to the resolved scene in {@link #finishScene()}, with the calculation of {@link OverlayPass}.
      *
-     * @param tileFlags    the current tile flag DWORD for each row-major tile index (low byte: not visible per player, second byte: not explored per player)
-     * @param visionMask   the eight-bit mask of players whose vision is shown
-     * @param visibleLevel the fog level of visible tiles, the game's visible level BYTE (default {@code 31}); explored tiles get half of it
-     * @param observer     whether the local human is an observer slot ({@code 0x80..0x83})
+     * @param tileFlags     the current tile flag DWORD for each row-major tile index (low byte: not visible per player, second byte: not explored per player)
+     * @param visionMask    the eight-bit mask of players whose vision is shown
+     * @param visibleLevel  the fog level of visible tiles, the game's visible level BYTE (default {@code 31})
+     * @param exploredLevel the fog level of explored tiles that are not visible, a BYTE (natively {@link OverlayPass#getNativeExploredLevel})
+     * @param observer      whether the local human is an observer slot ({@code 0x80..0x83})
      */
     @Override
-    public void drawFog(@NotNull IntUnaryOperator tileFlags, int visionMask, int visibleLevel, boolean observer) {
+    public void drawFog(@NotNull IntUnaryOperator tileFlags, int visionMask, int visibleLevel, int exploredLevel, boolean observer) {
         this.beginScene();
-        this.fogTileFlags    = tileFlags;
-        this.fogVisionMask   = visionMask;
-        this.fogVisibleLevel = visibleLevel;
-        this.fogObserver     = observer;
-        this.fogRequested    = true;
+        this.fogTileFlags     = tileFlags;
+        this.fogVisionMask    = visionMask;
+        this.fogVisibleLevel  = visibleLevel;
+        this.fogExploredLevel = exploredLevel;
+        this.fogObserver      = observer;
+        this.fogRequested     = true;
     }
 
     private void drawFrame(int imageIndex, int frameIndex, int mode, float parameter, int worldX, int worldY, boolean flipped, int warpFrame) throws IOException {
@@ -2616,6 +2621,7 @@ public final class HdSceneRenderer implements SceneRenderer {
                                  this.world.getMapHeight(),
                                  this.fogVisionMask,
                                  this.fogVisibleLevel,
+                                 this.fogExploredLevel,
                                  this.fogObserver);
             this.overlay.end(true);
             this.fogTileFlags = null;

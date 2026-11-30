@@ -151,6 +151,10 @@ public final class WorldRenderer implements AutoCloseable {
      * A bicubic copy of a texture.
      */
     private static final int MODE_BICUBIC = 12;
+    /**
+     * The world color with the shadow composite, gray by the luminance weights of the paused game's palette ({@link PaletteGrayscaleUtils}).
+     */
+    private static final int MODE_GRAY_COMPOSITE = 13;
 
     /**
      * The palette row of the opaque terrain draw, which writes every target pixel.
@@ -394,10 +398,16 @@ public final class WorldRenderer implements AutoCloseable {
                                                                    resultEffect = vec4(0.0);
                                                                    return;
                                                                }
-                                                               if (indexed == 2) {
+                                                               if (indexed == 2 || indexed == 13) {
                                                                    float shadow = texture(paletteTexture, sampleCoordinates).r;
                                                                    resultColor = vec4(sampled.rgb * (1.0 - shadow * 0.5), sampled.a);
                                                                    resultEffect = vec4(0.0);
+                                                                   if (indexed == 13) {
+                                                                       // The paused game's gray: the palette's luminance weights 0x4D, 0x97 and 0x1C.
+                                                                       ivec3 channels = ivec3(resultColor.rgb * 255.0 + 0.5);
+                                                                       int gray = (channels.r * 0x4D >> 8) + (channels.g * 0x97 >> 8) + (channels.b * 0x1C >> 8);
+                                                                       resultColor.rgb = vec3(float(gray) / 255.0);
+                                                                   }
                                                                    return;
                                                                }
                                                                if (indexed == 4) {
@@ -2090,9 +2100,19 @@ public final class WorldRenderer implements AutoCloseable {
     }
 
     /**
-     * Sets whether the screen palette is gray while retaining remapping indices.
+     * @return {@code true} if the paused game's gray applies ({@link #setPaletteGrayscale}), {@code false} otherwise
+     */
+    public boolean isPaletteGrayscale() {
+        return this.paletteGrayscale;
+    }
+
+    /**
+     * Sets whether the paused game's gray applies: the screen palette and the player rows are gray while retaining remapping indices, so every
+     * drawing from the palette is gray; with a render scale limit above {@code 1} (the HD graphics) the world frame is also composed gray, so the
+     * terrain, units, effects and fog drawn in direct colors are gray too. The interface art drawn in direct colors keeps its colors. A newly
+     * loaded map clears it.
      *
-     * @param grayscale whether the gray palette applies
+     * @param grayscale whether the gray applies
      */
     public void setPaletteGrayscale(boolean grayscale) {
         byte[] base = this.basePaletteRow;
@@ -2652,7 +2672,8 @@ public final class WorldRenderer implements AutoCloseable {
                 this.presentSd();
             }
         } else {
-            this.selectTexture(this.worldColorTexture, MODE_COMPOSITE);
+            // The HD world is drawn in direct colors: the paused game's gray applies to the whole world frame here.
+            this.selectTexture(this.worldColorTexture, this.paletteGrayscale ? MODE_GRAY_COMPOSITE : MODE_COMPOSITE);
             this.appendQuad(0, 0, this.framebufferWidth, this.framebufferHeight, 0, 1, 1, 0, OPAQUE_WHITE, 0);
             this.flush();
         }

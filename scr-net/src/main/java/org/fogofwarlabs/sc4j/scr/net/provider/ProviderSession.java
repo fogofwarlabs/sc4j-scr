@@ -313,11 +313,17 @@ public final class ProviderSession {
         private final int type;
         private final int playerIdentifier;
         private final byte @NotNull [] data;
+        private final @Nullable InetSocketAddress address;
 
         private Event(int type, int playerIdentifier, byte @NotNull [] data) {
+            this(type, playerIdentifier, data, null);
+        }
+
+        private Event(int type, int playerIdentifier, byte @NotNull [] data, @Nullable InetSocketAddress address) {
             this.type             = type;
             this.playerIdentifier = playerIdentifier;
             this.data             = data;
+            this.address          = address;
         }
 
         /**
@@ -339,6 +345,13 @@ public final class ProviderSession {
          */
         public byte @NotNull [] getData() {
             return this.data.clone();
+        }
+
+        /**
+         * @return the address of the player that left ({@link #EVENT_PLAYER_LEFT}), or {@code null} for another event or when another player took the address
+         */
+        public @Nullable InetSocketAddress getAddress() {
+            return this.address;
         }
     }
 
@@ -1263,7 +1276,7 @@ public final class ProviderSession {
                 continue;
             }
 
-            this.events.addLast(new Event(EVENT_PLAYER_LEFT, peer.getIdentifier(), createInt32Bytes(peer.getDepartureReason())));
+            this.events.addLast(new Event(EVENT_PLAYER_LEFT, peer.getIdentifier(), createInt32Bytes(peer.getDepartureReason()), peer.getAddress()));
             peer.clearIdentifier();
 
             if (this.localIdentifier != ProviderPeer.UNKNOWN_IDENTIFIER && !this.self.isHost()) {

@@ -16,5 +16,10 @@ public enum GameEnd {
      * loop complete, and the frame does not run. A replay's restart then reloads its scenario from the replay file, which
      * fails, so replay playback ends at that frame and the menus show the scenario load error.
      */
-    RESTART
+    RESTART,
+    /**
+     * The local participant is no longer in the network session of the game (its own leave, or a drop by the others): the turn step whose
+     * receive found the departure runs no command, and the game takes no further frame.
+     */
+    LEFT_NETWORK
 }

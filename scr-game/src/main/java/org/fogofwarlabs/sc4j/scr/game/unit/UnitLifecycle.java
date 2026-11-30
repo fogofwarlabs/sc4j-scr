@@ -377,7 +377,7 @@ public final class UnitLifecycle {
         ScrOrderSystem.setSecondaryOrder(unit, ScrOrderIds.NOTHING);
 
         this.game.requireSelection().removeUnit(this.game, unit);
-        this.game.getInterfaceLink().getLocalSelection().removeUnit(unit);
+        this.game.getInterfaceLink().deselectUnit(unit);
         this.game.getSelectionImages().hideSelectionCircle(sprite);
         this.game.getPlayerTable().requireUnitAccounting().update(unit,
                                                                   units,
@@ -390,6 +390,11 @@ public final class UnitLifecycle {
                                                                                -1,
                                                                                false,
                                                                                this.game.getPlayerTable().getProductionStatistics());
+        }
+
+        // The local player's building placement may depend on the unit: the builder, or a building its requirements name.
+        if (!this.game.isReplayPlayback() && unit.getOwnerIndex() == this.game.getUnitSystem().requireUnitCreationContext().getLocalPlayer()) {
+            this.game.getInterfaceLink().getLocalInterfaceMode().recheckPlacement();
         }
 
         this.game.getUnitSystem().requireUnitPool().transferUnitToDead(unit, hidden);
@@ -622,7 +627,7 @@ public final class UnitLifecycle {
 
         if (deselect) {
             this.game.requireSelection().removeUnit(this.game, unit);
-            this.game.getInterfaceLink().getLocalSelection().removeUnit(unit);
+            this.game.getInterfaceLink().deselectUnit(unit);
         }
     }
 

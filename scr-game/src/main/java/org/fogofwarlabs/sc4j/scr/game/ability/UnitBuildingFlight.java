@@ -17,6 +17,7 @@ import org.fogofwarlabs.sc4j.scr.game.movement.UnitSpeed;
 import org.fogofwarlabs.sc4j.scr.game.order.OrderPool;
 import org.fogofwarlabs.sc4j.scr.game.order.UnitSelection;
 import org.fogofwarlabs.sc4j.scr.game.path.PathPool;
+import org.fogofwarlabs.sc4j.scr.game.presentation.LocalInterfaceMode;
 import org.fogofwarlabs.sc4j.scr.game.presentation.NotificationEvents;
 import org.fogofwarlabs.sc4j.scr.game.production.UnitProduction;
 import org.fogofwarlabs.sc4j.scr.game.sprite.Sprite;
@@ -427,7 +428,8 @@ public final class UnitBuildingFlight {
 
     /**
      * Finishes a landing: the building becomes a grounded building at the site, raises landing dust, kills the units it buries, keeps or replaces its
-     * queued orders, lifts off again when a grounded unit still blocks it, and connects a neutral add-on.
+     * queued orders, lifts off again when a grounded unit still blocks it, and connects a neutral add-on. Then the local building placement is
+     * checked again ({@link LocalInterfaceMode#recheckPlacement}).
      *
      * @param building         the landing building
      * @param units            the unit type table
@@ -540,6 +542,9 @@ public final class UnitBuildingFlight {
 
         this.game.getOrders().completeOrder(building, instructionLimit);
         this.game.getUnitAddons().findAndConnect(building, instructionLimit);
+
+        // A landed building no longer takes the local player's landing placement.
+        this.game.getInterfaceLink().getLocalInterfaceMode().recheckPlacement();
     }
 
     /**

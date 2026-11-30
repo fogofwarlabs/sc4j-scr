@@ -190,7 +190,7 @@ final class MapSpriteEffectLoaderTest {
             List<ChkThingy> occurrenceRecords = records.subList(recordIndex, recordIndex + recordCount);
             GameSettings occurrenceSettings = replay.getHeader().getSettings();
 
-            events.addAll(MapSpriteEffectLoader.load(new UnitCreationContext(false, false, false, false, true, 0), game,
+            events.addAll(MapSpriteEffectLoader.load(new UnitCreationContext(false, false, false, true, 0), game,
                                                      section,
                                                      occurrenceRecords,
                                                      occurrenceSettings,
@@ -333,7 +333,7 @@ final class MapSpriteEffectLoaderTest {
         ChkSection firstSection = mapFile.getSections(THINGY_SECTION).getFirst();
         List<ChkThingy> firstRecords = mapFile.getThingies().subList(0, SYNTHETIC_SECTION_RECORD_COUNT);
 
-        List<MapSpriteEffectLoader.Creation> first = MapSpriteEffectLoader.load(new UnitCreationContext(false, false, false, false, true, 0), game,
+        List<MapSpriteEffectLoader.Creation> first = MapSpriteEffectLoader.load(new UnitCreationContext(false, false, false, true, 0), game,
                                                                                 firstSection,
                                                                                 firstRecords,
                                                                                 settings,
@@ -346,7 +346,7 @@ final class MapSpriteEffectLoaderTest {
         ChkSection secondSection = mapFile.getSections(THINGY_SECTION).get(1);
         List<ChkThingy> secondRecords = mapFile.getThingies().subList(SYNTHETIC_SECTION_RECORD_COUNT, SYNTHETIC_RECORD_COUNT);
 
-        List<MapSpriteEffectLoader.Creation> second = MapSpriteEffectLoader.load(new UnitCreationContext(false, false, false, false, true, 0), game,
+        List<MapSpriteEffectLoader.Creation> second = MapSpriteEffectLoader.load(new UnitCreationContext(false, false, false, true, 0), game,
                                                                                  secondSection,
                                                                                  secondRecords,
                                                                                  settings,
@@ -368,7 +368,7 @@ final class MapSpriteEffectLoaderTest {
             ChkSection failureSection = mapFile.getSections(THINGY_SECTION).getFirst();
             List<ChkThingy> failureRecords = mapFile.getThingies().subList(SYNTHETIC_SECTION_RECORD_COUNT, SYNTHETIC_RECORD_COUNT);
 
-            MapSpriteEffectLoader.load(new UnitCreationContext(false, false, false, false, true, 0), game,
+            MapSpriteEffectLoader.load(new UnitCreationContext(false, false, false, true, 0), game,
                                        failureSection,
                                        failureRecords,
                                        settings,

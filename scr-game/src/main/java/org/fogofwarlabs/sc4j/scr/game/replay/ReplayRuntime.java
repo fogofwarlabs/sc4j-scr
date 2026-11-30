@@ -609,7 +609,7 @@ public final class ReplayRuntime {
             game.requireFoliage().finishInitialization();
             game.requireCreepField().finishInitialization();
 
-            frame.prepare(elapsedHostTicks, false, false, this.viewport, this.instructionLimit);
+            frame.prepare(elapsedHostTicks, this.viewport, this.instructionLimit);
 
             for (int phaseIndex = 0; phaseIndex < STARTUP_PHASE_COUNT; phaseIndex++) {
                 this.phase = "startup game phase " + phaseIndex;
@@ -631,8 +631,6 @@ public final class ReplayRuntime {
                                                                   units,
                                                                   triggers,
                                                                   this.initialization.getFrameTiming(), this.replay.getHeader().getSpeed(),
-                                                                  false,
-                                                                  false,
                                                                   true,
                                                                   this.viewport,
                                                                   this.instructionLimit,

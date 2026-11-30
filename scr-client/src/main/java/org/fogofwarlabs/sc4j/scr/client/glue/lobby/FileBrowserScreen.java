@@ -526,7 +526,8 @@ public abstract class FileBrowserScreen extends GlueScreen {
                                          map,
                                          this.preview,
                                          left, top,
-                                         control.getWidth(), control.getHeight());
+                                         control.getWidth(), control.getHeight(),
+                                         this.getTooltip());
             } else if (replay != null) {
                 MapInformationPanel.drawReplay(canvas, this.getContext().getGluText(), replay, left, top, control.getWidth(), control.getHeight());
             }

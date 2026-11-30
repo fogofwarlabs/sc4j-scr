@@ -2,13 +2,16 @@ package org.fogofwarlabs.sc4j.scr.client.extension;
 
 import org.fogofwarlabs.sc4j.engine.mod.ModContext;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.ServiceLoader;
 
 /**
- * Creates the text presenter of the {@link ScrClientExtension} implementations that the jar of the running mod names. They are found once per
- * class loader, with the class loader of {@link ScrClientExtension}, so a mod jar in its own class loader finds its own implementations.
+ * Creates the text presenter and finds the texts of the {@link ScrClientExtension} implementations that the jar of the running mod names. They
+ * are found once per class loader, with the class loader of {@link ScrClientExtension}, so a mod jar in its own class loader finds its own
+ * implementations.
  */
 public final class ScrClientExtensionUtils {
     private static final @NotNull List<@NotNull ScrClientExtension> EXTENSIONS = ServiceLoader.load(ScrClientExtension.class,
@@ -33,6 +36,25 @@ public final class ScrClientExtensionUtils {
         }
 
         return ScrTextPresenter.UNCHANGED;
+    }
+
+    /**
+     * Finds a keyed text of the mod in a language: that of the first extension that has one ({@link ScrClientExtension#findText}).
+     *
+     * @param key    the text key
+     * @param target the text language of the client
+     * @return the text, or {@code null} when no extension has one
+     */
+    public static @Nullable String findText(@NotNull String key, @NotNull Locale target) {
+        for (ScrClientExtension extension : EXTENSIONS) {
+            String text = extension.findText(key, target);
+
+            if (text != null) {
+                return text;
+            }
+        }
+
+        return null;
     }
 
     private ScrClientExtensionUtils() {

@@ -150,9 +150,14 @@ final class GameClientState implements InputListener {
     private final @NotNull GamePluginInput pluginInput;
 
     /**
-     * Whether a minimap press drags the camera.
+     * The running drag of the game interface: button releases go to it first, and a modal dialog over the game or the window's focus loss
+     * cancels it.
      */
-    private boolean minimapDragging;
+    private final @NotNull PointerCapture capture;
+    private final @NotNull MinimapDrag minimapDrag;
+    private final @NotNull SelectionBoxDrag selectionBoxDrag;
+    private final @NotNull CameraPanDrag cameraPanDrag;
+
     /**
      * Whether the game view's current left press was a double press.
      */
@@ -171,16 +176,6 @@ final class GameClientState implements InputListener {
      * Whether a middle or right press over the game view drags the camera ({@code /pan on}, a client feature; off by default).
      */
     private boolean dragPan;
-    /**
-     * Whether a middle or right press over the game view is dragging the camera now.
-     */
-    private boolean dragging;
-
-    /**
-     * The pointer position the camera drag last moved from, in framebuffer pixels.
-     */
-    private float dragX;
-    private float dragY;
 
     /**
      * Creates a {@link GameClientState} instance.
@@ -195,16 +190,16 @@ final class GameClientState implements InputListener {
         this.chatPrompt  = new ChatPrompt();
         this.pluginInput = new GamePluginInput();
 
-        this.minimapDragging    = false;
+        this.capture          = new PointerCapture();
+        this.minimapDrag      = new MinimapDrag(this::followMinimapDrag);
+        this.selectionBoxDrag = new SelectionBoxDrag(this::selectWithBox, this::closeSelectionBox);
+        this.cameraPanDrag    = new CameraPanDrag(this::panCamera);
+
         this.pendingDoubleClick = false;
         this.lastPressDouble    = false;
 
         this.wheelZoom = null;
         this.dragPan   = false;
-        this.dragging  = false;
-
-        this.dragX = 0.0f;
-        this.dragY = 0.0f;
     }
 
     /**
@@ -222,10 +217,19 @@ final class GameClientState implements InputListener {
     }
 
     /**
-     * @return {@code true} if a minimap press drags the camera, {@code false} otherwise
+     * @return {@code true} if the running drag confines the pointer (the minimap drag or the selection box), {@code false} otherwise
      */
-    boolean isMinimapDragging() {
-        return this.minimapDragging;
+    boolean isPointerConfined() {
+        PointerDrag drag = this.capture.getDrag();
+
+        return drag == this.minimapDrag || drag == this.selectionBoxDrag;
+    }
+
+    /**
+     * Cancels the running drag of the game interface without its release action; a cancelled selection box selects nothing.
+     */
+    void cancelPointerCapture() {
+        this.capture.cancel();
     }
 
     /**
@@ -263,14 +267,17 @@ final class GameClientState implements InputListener {
      * @param dragPan whether a middle or right drag pans the camera
      */
     void setDragPan(boolean dragPan) {
-        this.dragPan  = dragPan;
-        this.dragging = this.dragging && dragPan;
+        this.dragPan = dragPan;
+
+        if (!dragPan) {
+            this.cancelDrag(this.cameraPanDrag);
+        }
     }
 
 
     /**
      * Handles one input event: a key event goes to {@link #onKeyEvent}, a typed character to {@link #onCharacterTyped}, a pointer movement to
-     * {@link #onPointerMoved}, a button event to {@link #onPointerButton} and a wheel movement to {@link #onScrolled}.
+     * {@link #moveInterfacePointer}, a button event to {@link #onPointerButton} and a wheel movement to {@link #onScrolled}.
      *
      * @param event the event
      */
@@ -279,12 +286,12 @@ final class GameClientState implements InputListener {
         switch (event.getType()) {
             case KEY_PRESSED, KEY_REPEATED, KEY_RELEASED -> this.onKeyEvent(event);
             case CHARACTER_TYPED -> this.onCharacterTyped(event.getCodePoint());
-            case POINTER_MOVED -> this.onPointerMoved(event.getX(), event.getY());
+            case POINTER_MOVED -> this.moveInterfacePointer();
             case BUTTON_PRESSED, BUTTON_RELEASED -> {
                 PointerButton button = event.getButton();
 
                 if (button != null) {
-                    this.onPointerButton(button, event.getType() == InputEvent.Type.BUTTON_PRESSED, event.getModifiers(), event.isDoublePress());
+                    this.onPointerButton(event, button);
                 }
             }
             case WHEEL_SCROLLED -> this.onScrolled(event.getVerticalOffset());
@@ -418,35 +425,17 @@ final class GameClientState implements InputListener {
     }
 
     /**
-     * Handles a pointer movement.
+     * Handles a mouse button change: a release goes to the running drag first, wherever the pointer is.
      *
-     * @param x the framebuffer x
-     * @param y the framebuffer y
+     * @param event  the button press or release
+     * @param button the button
      */
-    void onPointerMoved(float x, float y) {
-        ClientSession session = this.main.session;
+    private void onPointerButton(@NotNull InputEvent event, @NotNull PointerButton button) {
+        boolean pressed = event.getType() == InputEvent.Type.BUTTON_PRESSED;
+        int modifiers = event.getModifiers();
 
-        if (this.dragging && session != null) {
-            session.getCamera().pan(this.dragX - x, this.dragY - y);
-        }
-
-        this.moveInterfacePointer();
-
-        this.dragX = this.main.pointerHorizontal;
-        this.dragY = this.main.pointerVertical;
-    }
-
-    /**
-     * Handles a mouse button change.
-     *
-     * @param button      the button
-     * @param pressed     whether the button went down, else up
-     * @param modifiers   the modifier mask ({@link KeyModifier#getMask()} bits)
-     * @param doublePress whether the game's double-press detector reports a double press
-     */
-    void onPointerButton(@NotNull PointerButton button, boolean pressed, int modifiers, boolean doublePress) {
         if (pressed) {
-            this.lastPressDouble = doublePress;
+            this.lastPressDouble = event.isDoublePress();
         }
 
         if (button == PointerButton.LEFT && this.main.consoleView != null) {
@@ -458,6 +447,15 @@ final class GameClientState implements InputListener {
             return;
         }
 
+        // A modal dialog that opened during the drag cancels it before the drag sees the event.
+        if (this.capture.isCaptured()) {
+            this.syncDialogs();
+        }
+
+        if (this.capture.handleInput(event)) {
+            return;
+        }
+
         if (this.handleInterfaceButton(button, pressed, modifiers)) {
             return;
         }
@@ -465,10 +463,11 @@ final class GameClientState implements InputListener {
         // With /pan on, the middle button drags the camera (a client feature); the right button only without the game console:
         // with the console, a right press the interface did not take has no action on the console panel.
         if (this.dragPan && (button == PointerButton.MIDDLE || button == PointerButton.RIGHT && !this.main.isConsoleShown())) {
-            this.dragging = pressed && this.main.pointerHorizontal < this.main.gameViewport.getWindowWidth() &&
-                            this.main.pointerVertical < this.main.gameViewport.getWindowHeight();
-            this.dragX    = this.main.pointerHorizontal;
-            this.dragY    = this.main.pointerVertical;
+            if (pressed && this.main.pointerHorizontal < this.main.gameViewport.getWindowWidth() &&
+                this.main.pointerVertical < this.main.gameViewport.getWindowHeight()) {
+                this.cameraPanDrag.start(button, this.main.pointerHorizontal, this.main.pointerVertical);
+                this.beginDrag(this.cameraPanDrag);
+            }
         } else if (button == PointerButton.LEFT && pressed) {
             if (this.main.debugView && this.main.seekOnTimeline()) {
                 return;
@@ -688,8 +687,8 @@ final class GameClientState implements InputListener {
 
         ClientCamera camera = session.getCamera();
         boolean consumed = this.pluginInput.pressButton(plugins, pluginButton, toPluginModifiers(modifiers),
-                                                        Math.round(camera.screenToWorldX(this.main.pointerHorizontal)),
-                                                        Math.round(camera.screenToWorldY(this.main.pointerVertical)));
+                                                        camera.getMapPixelX(this.main.pointerHorizontal),
+                                                        camera.getMapPixelY(this.main.pointerVertical));
 
         this.main.applyLocalViewWrite();
 
@@ -719,8 +718,8 @@ final class GameClientState implements InputListener {
 
         ClientCamera camera = session.getCamera();
         boolean consumed = this.pluginInput.releaseButton(plugins, pluginButton, toPluginModifiers(modifiers),
-                                                          Math.round(camera.screenToWorldX(this.main.pointerHorizontal)),
-                                                          Math.round(camera.screenToWorldY(this.main.pointerVertical)));
+                                                          camera.getMapPixelX(this.main.pointerHorizontal),
+                                                          camera.getMapPixelY(this.main.pointerVertical));
 
         this.main.applyLocalViewWrite();
 
@@ -731,10 +730,10 @@ final class GameClientState implements InputListener {
      * Starts over for a new game: no minimap or camera drag, no pending double press, the chat line closed.
      */
     void resetGameInterface() {
-        this.minimapDragging    = false;
+        this.capture.cancel();
+
         this.pendingDoubleClick = false;
         this.lastPressDouble    = false;
-        this.dragging           = false;
 
         this.chatPrompt.close();
         this.pluginInput.reset();
@@ -756,10 +755,32 @@ final class GameClientState implements InputListener {
     }
 
     /**
-     * Updates the camera from an active minimap drag; the pointer clip keeps the pointer on the minimap bitmap ({@link #getPointerClip}).
+     * Starts a drag in the pointer capture; a drag that holds the capture already keeps it.
+     *
+     * @param drag the drag
      */
-    private void dragMinimap() {
-        if (!this.minimapDragging || this.main.consoleView == null || this.main.session == null) {
+    private void beginDrag(@NotNull PointerDrag drag) {
+        if (this.capture.getDrag() != drag) {
+            this.capture.begin(drag);
+        }
+    }
+
+    /**
+     * Cancels a drag if it holds the pointer capture.
+     *
+     * @param drag the drag
+     */
+    private void cancelDrag(@NotNull PointerDrag drag) {
+        if (this.capture.getDrag() == drag) {
+            this.capture.cancel();
+        }
+    }
+
+    /**
+     * Updates the camera from the minimap drag; the pointer clip keeps the pointer on the minimap bitmap ({@link #getPointerClip}).
+     */
+    private void followMinimapDrag() {
+        if (this.main.consoleView == null || this.main.session == null) {
             return;
         }
 
@@ -767,28 +788,44 @@ final class GameClientState implements InputListener {
     }
 
     /**
-     * Returns the clip of the captured pointer: the minimap bitmap during a minimap drag, the play view of the game screen while a selection box is
-     * open, the game screen otherwise.
+     * Moves the session's camera by a screen distance; nothing happens without a session.
+     *
+     * @param horizontal the horizontal distance in framebuffer pixels
+     * @param vertical   the vertical distance in framebuffer pixels
+     */
+    private void panCamera(float horizontal, float vertical) {
+        ClientSession session = this.main.session;
+
+        if (session != null) {
+            session.getCamera().pan(horizontal, vertical);
+        }
+    }
+
+    /**
+     * Returns the clip of the captured pointer: the minimap bitmap during a minimap drag, the play view of the game screen during a selection box,
+     * the game screen otherwise.
      *
      * @param screenClip the game screen's clip
      * @return the clip in screen pixels
      */
     @NotNull PointerClip getPointerClip(@NotNull PointerClip screenClip) {
-        PointerClip minimapClip = this.minimapDragging && this.main.consoleView != null ? this.main.consoleView.getMinimapClip() : null;
+        PointerDrag drag = this.capture.getDrag();
+        PointerClip minimapClip = drag == this.minimapDrag && this.main.consoleView != null ? this.main.consoleView.getMinimapClip() : null;
 
         if (minimapClip != null) {
             return minimapClip;
         }
 
-        return this.main.worldInterface != null && this.main.worldInterface.isDragSelecting() ? this.main.gameViewport.getPlayClip() : screenClip;
+        return drag == this.selectionBoxDrag ? this.main.gameViewport.getPlayClip() : screenClip;
     }
 
     /**
-     * Follows the minimap pointer with the camera, rounding view dimensions up and snapping its target to whole tiles.
+     * Follows the minimap pointer with the camera, rounding view dimensions up and snapping its target to whole tiles; a Center View scroll ends
+     * the minimap drag.
      */
     private void followMinimap() {
         if (this.main.centerViewScroll.isActive()) {
-            this.minimapDragging = false;
+            this.cancelDrag(this.minimapDrag);
 
             return;
         }
@@ -817,18 +854,21 @@ final class GameClientState implements InputListener {
     }
 
     /**
-     * Updates minimap dragging, dialog hover and the map pointer from the current client coordinates.
+     * Updates dialog hover, the running drag and the map pointer from the current client coordinates; the dialog update comes first, so a modal
+     * dialog that opened cancels the drag before it follows the pointer.
      */
     void moveInterfacePointer() {
         this.main.supplyInterfacePointer();
-        this.dragMinimap();
 
         if (this.main.consoleView != null) {
             this.main.consoleView.setPointer(this.main.pointerHorizontal, this.main.pointerVertical);
+            this.updateDialogHover();
         }
 
-        if (this.main.consoleView != null) {
-            this.updateDialogHover();
+        PointerDrag drag = this.capture.getDrag();
+
+        if (drag != null) {
+            drag.move(this.main.pointerHorizontal, this.main.pointerVertical);
         }
 
         WorldInterface world = this.main.worldInterface;
@@ -856,7 +896,7 @@ final class GameClientState implements InputListener {
                 pointerY = Math.max(play.getTop(), Math.min(pointerY, play.getBottom() - 1));
             }
 
-            world.handlePointerMove(Math.round(camera.screenToWorldX(pointerX)), Math.round(camera.screenToWorldY(pointerY)), pointerX, -1);
+            world.handlePointerMove(camera.getMapPixelX(pointerX), camera.getMapPixelY(pointerY), pointerX, -1);
         } catch (IOException exception) {
             this.main.setAssetWarning(POINTER_WARNING_PREFIX + exception.getMessage());
         }
@@ -926,14 +966,7 @@ final class GameClientState implements InputListener {
 
         ClientCamera camera = this.main.requireSession().getCamera();
 
-        // Handles a press or release over the minimap.
-        if ((button == PointerButton.LEFT || button == PointerButton.RIGHT) && !pressed &&
-            this.minimapDragging) {
-            this.minimapDragging = false;
-
-            return true;
-        }
-
+        // Handles a press over the minimap; the minimap drag takes its release (MinimapDrag).
         int[] minimap = this.main.consoleView.getMinimapGeometry(this.main.pointerHorizontal, this.main.pointerVertical);
         boolean onMinimap = ConsoleView.isInsideMinimap(minimap);
 
@@ -957,7 +990,7 @@ final class GameClientState implements InputListener {
                 LOGGER.debug("UI MINIMAP PING: " + this.main.worldInterface.handleMinimapPing(pointX, pointY));
             } else if (button == PointerButton.LEFT || targeting || placing) {
                 // A navigation press follows the pointer while the button is held.
-                this.minimapDragging = true;
+                this.beginDrag(this.minimapDrag);
                 this.followMinimap();
             } else if (this.main.worldInterface != null) {
                 LOGGER.debug("UI MINIMAP ORDER: " + this.main.worldInterface.handleMinimapRightClick(pointX, pointY, shift));
@@ -966,8 +999,8 @@ final class GameClientState implements InputListener {
             return true;
         }
 
-        int mapX = Math.round(camera.screenToWorldX(this.main.pointerHorizontal));
-        int mapY = Math.round(camera.screenToWorldY(this.main.pointerVertical));
+        int mapX = camera.getMapPixelX(this.main.pointerHorizontal);
+        int mapY = camera.getMapPixelY(this.main.pointerVertical);
 
         try {
             if (button == PointerButton.LEFT && pressed && this.main.isOnMapView()) {
@@ -975,36 +1008,12 @@ final class GameClientState implements InputListener {
 
                 LOGGER.debug("UI LEFT PRESS: " + this.main.requireWorldInterface().handleLeftPress(mapX, mapY, shift));
 
-                // Keeps whether the current game-view press was a double press.
+                // Keeps whether the current game-view press was a double press; the selection box drag takes the release (SelectionBoxDrag).
                 this.pendingDoubleClick = this.main.worldInterface.isDragSelecting() && doublePress;
 
-                return true;
-            }
-
-            if (button == PointerButton.LEFT && !pressed && this.main.requireWorldInterface().isDragSelecting()) {
-                boolean doubleClick = this.pendingDoubleClick;
-
-                this.pendingDoubleClick = false;
-
-                // The selection is limited to the game view (GameViewport); the box ends at the pointer held inside the play view.
-                GameViewport viewport = this.main.gameViewport;
-                PointerClip play = viewport.getPlayClip();
-                float pointerX = Math.max(play.getLeft(), Math.min(this.main.pointerHorizontal, play.getRight() - 1));
-                float pointerY = Math.max(play.getTop(), Math.min(this.main.pointerVertical, play.getBottom() - 1));
-                int left = Math.round(camera.screenToWorldX(viewport.getGameLeft()));
-                int top = Math.round(camera.getY());
-                CommandInput.Result result = this.main.worldInterface.handleLeftRelease(Math.round(camera.screenToWorldX(pointerX)),
-                                                                                        Math.round(camera.screenToWorldY(pointerY)),
-                                                                                        shift,
-                                                                                        KeyModifier.CONTROL.isIn(modifiers),
-                                                                                        KeyModifier.ALT.isIn(modifiers),
-                                                                                        doubleClick,
-                                                                                        left,
-                                                                                        top,
-                                                                                        left + viewport.getViewTileWidth(camera.getZoom()),
-                                                                                        top + viewport.getViewTileHeight(camera.getZoom()));
-
-                LOGGER.debug("UI SELECT: " + result);
+                if (this.main.worldInterface.isDragSelecting()) {
+                    this.beginDrag(this.selectionBoxDrag);
+                }
 
                 return true;
             }
@@ -1024,7 +1033,81 @@ final class GameClientState implements InputListener {
     }
 
     /**
-     * Refreshes the dialog stack in drawing order, placing open game and glue popups above the console layers.
+     * Selects with the open selection box at a left release: the box ends at the pointer held inside the play view, and the selection is limited
+     * to the game view ({@link GameViewport}).
+     *
+     * @param event the left button release
+     */
+    private void selectWithBox(@NotNull InputEvent event) {
+        boolean doubleClick = this.pendingDoubleClick;
+        ClientSession session = this.main.session;
+        WorldInterface world = this.main.worldInterface;
+
+        this.pendingDoubleClick = false;
+
+        if (session == null || world == null || !world.isDragSelecting()) {
+            return;
+        }
+
+        int modifiers = event.getModifiers();
+        ClientCamera camera = session.getCamera();
+        GameViewport viewport = this.main.gameViewport;
+        PointerClip play = viewport.getPlayClip();
+        float pointerX = Math.max(play.getLeft(), Math.min(this.main.pointerHorizontal, play.getRight() - 1));
+        float pointerY = Math.max(play.getTop(), Math.min(this.main.pointerVertical, play.getBottom() - 1));
+        int left = camera.getMapPixelX(viewport.getGameLeft());
+        int top = camera.getMapPixelY(0);
+
+        try {
+            CommandInput.Result result = world.handleLeftRelease(camera.getMapPixelX(pointerX),
+                                                                 camera.getMapPixelY(pointerY),
+                                                                 KeyModifier.SHIFT.isIn(modifiers),
+                                                                 KeyModifier.CONTROL.isIn(modifiers),
+                                                                 KeyModifier.ALT.isIn(modifiers),
+                                                                 doubleClick,
+                                                                 left,
+                                                                 top,
+                                                                 left + viewport.getViewTileWidth(camera.getZoom()),
+                                                                 top + viewport.getViewTileHeight(camera.getZoom()));
+
+            LOGGER.debug("UI SELECT: " + result);
+        } catch (IOException exception) {
+            this.main.setAssetWarning(POINTER_WARNING_PREFIX + exception.getMessage());
+        }
+    }
+
+    /**
+     * Closes the open selection box without a selection or a command.
+     */
+    private void closeSelectionBox() {
+        WorldInterface world = this.main.worldInterface;
+
+        this.pendingDoubleClick = false;
+
+        if (world != null) {
+            world.cancelDragSelection();
+        }
+    }
+
+    /**
+     * Rebuilds the game's dialog list ({@link #syncGameDialogs}) while the console is shown, which cancels the running drag under a modal dialog.
+     */
+    private void syncDialogs() {
+        if (this.main.consoleView == null || this.main.consoleView.getLayout() == null || this.main.worldInterface == null ||
+            !this.main.isConsoleShown()) {
+            return;
+        }
+
+        try {
+            this.syncGameDialogs();
+        } catch (IOException exception) {
+            this.main.setAssetWarning(DIALOGS_WARNING_PREFIX + exception.getMessage());
+        }
+    }
+
+    /**
+     * Refreshes the dialog stack in drawing order, placing open game and glue popups above the console layers; a modal layer in the stack cancels
+     * the running drag.
      *
      * @return the current dialog stack, or {@code null} when the client context is absent
      * @throws IOException if a dialog asset cannot be loaded
@@ -1097,6 +1180,12 @@ final class GameClientState implements InputListener {
 
         for (ScrDialogLayer layer : this.gameDialogLayers) {
             stack.push(layer);
+        }
+
+        // A modal dialog over the game (a popup, the network wait dialog, a glue popup) ends the running drag; a button still held does not
+        // resume it.
+        if (stack.getModal() != null) {
+            this.capture.cancel();
         }
 
         return stack;
@@ -1332,9 +1421,9 @@ final class GameClientState implements InputListener {
                 NetworkWaitDialog waiting = this.main.networkWaitDialog;
 
                 if (waiting != null && waiting.getOpenDialog() != null && layer.getDialog() == waiting.getOpenDialog()) {
-                    // Drops waiting players through the active session.
-                    if (control == NetworkWaitDialog.DROP && this.main.session != null) {
-                        this.main.requireSession().dropWaitingPlayers();
+                    // Drop Players drops the waiting players through the active session; the other controls go to the game's plugins.
+                    if (this.main.session != null) {
+                        waiting.press(control, this.main.requireSession().getGame().getPlugins(), this.main.getNetworkRequester());
                     }
 
                     return true;
@@ -1466,7 +1555,9 @@ final class GameClientState implements InputListener {
             case OPEN_DIPLOMACY -> this.main.openVisionDialog();
             case OPEN_MENU -> this.main.openGameMenuPage(GameMenu.Page.GAME);
             case TOGGLED -> {
-                this.minimapDragging = this.minimapDragging && this.main.requireConsoleView().getReplaySideBar().isShown(ReplaySideBar.Pane.MINIMAP);
+                if (!this.main.requireConsoleView().getReplaySideBar().isShown(ReplaySideBar.Pane.MINIMAP)) {
+                    this.cancelDrag(this.minimapDrag);
+                }
 
                 LOGGER.debug("UI SIDE BAR: panes changed");
             }

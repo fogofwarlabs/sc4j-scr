@@ -141,15 +141,17 @@ final class FogCellGrid {
      * Reads the tile levels from the tile flags and rebuilds the cells of the tiles whose filtered level may have changed; a new map size or
      * table rebuilds every cell.
      *
-     * @param tileFlags    the current tile flag DWORD for each row-major tile index
-     * @param mapWidth     the map width in tiles, above {@code 0}
-     * @param mapHeight    the map height in tiles, above {@code 0}
-     * @param visionMask   the eight-bit mask of players whose vision is shown
-     * @param visibleLevel the level of visible tiles, the game's visible level BYTE (default {@code 31})
-     * @param observer     whether the observer table is used
+     * @param tileFlags     the current tile flag DWORD for each row-major tile index
+     * @param mapWidth      the map width in tiles, above {@code 0}
+     * @param mapHeight     the map height in tiles, above {@code 0}
+     * @param visionMask    the eight-bit mask of players whose vision is shown
+     * @param visibleLevel  the level of visible tiles, the game's visible level BYTE (default {@code 31})
+     * @param exploredLevel the level of explored tiles that are not visible, a BYTE (natively half of the visible level)
+     * @param observer      whether the observer table is used
      * @return {@code true} if a cell was rebuilt, {@code false} otherwise
      */
-    boolean update(@NotNull IntUnaryOperator tileFlags, int mapWidth, int mapHeight, int visionMask, int visibleLevel, boolean observer) {
+    boolean update(@NotNull IntUnaryOperator tileFlags, int mapWidth, int mapHeight,
+                   int visionMask, int visibleLevel, int exploredLevel, boolean observer) {
         int tileCount = mapWidth * mapHeight;
         boolean rebuilt = mapWidth != this.mapWidth || mapHeight != this.mapHeight || observer != this.observer;
 
@@ -167,6 +169,7 @@ final class FogCellGrid {
 
         int mask = visionMask & BYTE_MASK;
         int visible = visibleLevel & BYTE_MASK;
+        int explored = exploredLevel & BYTE_MASK;
         int changedLeft = mapWidth;
         int changedTop = mapHeight;
         int changedRight = -1;
@@ -177,7 +180,7 @@ final class FogCellGrid {
 
             for (int column = 0; column < mapWidth; column++) {
                 int flags = tileFlags.applyAsInt(rowIndex + column);
-                int level = (~flags & mask) != 0 ? visible : (~(flags >>> UNEXPLORED_FLAGS_SHIFT) & mask) != 0 ? visible >>> 1 : 0;
+                int level = (~flags & mask) != 0 ? visible : (~(flags >>> UNEXPLORED_FLAGS_SHIFT) & mask) != 0 ? explored : 0;
 
                 if (level != this.levels[rowIndex + column]) {
                     this.levels[rowIndex + column] = level;

@@ -66,6 +66,7 @@ final class CommandInputTest {
     private static final int TRAIN_OPCODE = 0x1F;
     private static final int CANCEL_TRAIN_OPCODE = 0x20;
     private static final int STOP_OPCODE = 0x1A;
+    private static final int BUILD_OPCODE = 0x0C;
     private static final byte QUEUED_FLAG = 1;
     /**
      * The targeted order payload: x and y WORDs, the target handle DWORD, the fog type WORD, the order and the queue flag.
@@ -79,6 +80,13 @@ final class CommandInputTest {
      * The unit-type word of a target command without a remembered building under the click.
      */
     private static final int NO_TARGET_UNIT_TYPE = 0xe4;
+    /**
+     * The tile of the placement clicks, and the orders of a Nydus exit and of a flag beacon.
+     */
+    private static final int PLACEMENT_TILE_X = 100;
+    private static final int PLACEMENT_TILE_Y = 80;
+    private static final int BUILD_NYDUS_EXIT_ORDER = 46;
+    private static final int CTFCOP2_ORDER = 155;
     private static final int SELECTED_COUNT_OFFSET = 0;
     private static final int SELECTED_HANDLE_OFFSET = 1;
     /**
@@ -167,16 +175,16 @@ final class CommandInputTest {
         return console;
     }
 
-    private static int findUnloadAllSlot(@NotNull CommandCard card) {
+    private static int findSlot(@NotNull CommandCard card, @NotNull ButtonAction action) {
         for (int slot = 0; slot < CommandCard.SLOT_COUNT; slot++) {
             ButtonDefinition button = card.getButton(slot);
 
-            if (button != null && button.getAction() == ButtonAction.UNLOAD_ALL) {
+            if (button != null && button.getAction() == action) {
                 return slot;
             }
         }
 
-        return Assertions.fail("The command card has no Unload All button.");
+        return Assertions.fail("The command card has no " + action + " button.");
     }
 
     private static int readInteger(byte @NotNull [] payload, int offset, int width) {
@@ -220,7 +228,7 @@ final class CommandInputTest {
             CommandInput input = new CommandInput(console, sink);
 
             Assertions.assertNotNull(pool);
-            Assertions.assertEquals(CommandInput.Result.INTERFACE, input.pressSlot(findUnloadAllSlot(console.getCommandCard()), false));
+            Assertions.assertEquals(CommandInput.Result.INTERFACE, input.pressSlot(findSlot(console.getCommandCard(), ButtonAction.UNLOAD_ALL), false));
             Assertions.assertTrue(submitted.isEmpty(), "the press sends no command");
 
             InterfaceMode mode = console.getMode();
@@ -353,7 +361,7 @@ final class CommandInputTest {
             ConsoleModel console = createConsole(game, bunker);
             CommandInput input = new CommandInput(console, sink);
 
-            Assertions.assertEquals(CommandInput.Result.COMMAND, input.pressSlot(findUnloadAllSlot(console.getCommandCard()), true));
+            Assertions.assertEquals(CommandInput.Result.COMMAND, input.pressSlot(findSlot(console.getCommandCard(), ButtonAction.UNLOAD_ALL), true));
             Assertions.assertTrue(console.getMode().getUnitTargetOrder() < 0, "a Bunker does not enter targeting");
         });
 
@@ -382,6 +390,46 @@ final class CommandInputTest {
     @Test
     void press_slot_should_target_move_unload_at_a_unit_when_an_overlord_is_active() {
         assertUnloadAllTargetsMoveUnload(ScrUnitIds.ZERG_OVERLORD, true);
+    }
+
+    @Test
+    void click_placement_should_send_nydus_exit_and_flag_beacon_placements() {
+        RecordingCommandSink sink = new RecordingCommandSink();
+        List<RecordingCommandSink.Command> submitted = sink.getCommands();
+
+        RunningGameScenario.runInCommandDispatch(runtime, () -> {
+            Assertions.assertNotNull(runtime);
+
+            Game game = runtime.getGame();
+            Unit nydus = RunningGameScenario.createUnit(game, ScrUnitIds.ZERG_NYDUS_CANAL, TRANSPORT_X, TRANSPORT_Y, HUMAN);
+            ConsoleModel console = createConsole(game, nydus);
+            CommandInput input = new CommandInput(console, sink);
+
+            console.getMode().startPlacement(ButtonAction.PLACE_NYDUS_EXIT, ScrUnitIds.ZERG_NYDUS_CANAL, nydus);
+
+            Assertions.assertEquals(CommandInput.Result.COMMAND, input.clickPlacement(PLACEMENT_TILE_X, PLACEMENT_TILE_Y));
+            Assertions.assertEquals(-1, console.getMode().getPlacementType(), "a sent placement ends the mode");
+
+            Unit beacon = RunningGameScenario.createUnit(game, ScrUnitIds.SPECIAL_TERRAN_FLAG_BEACON, TARGET_X, TARGET_Y, HUMAN);
+            ConsoleModel beaconConsole = createConsole(game, beacon);
+            CommandInput beaconInput = new CommandInput(beaconConsole, sink);
+
+            Assertions.assertEquals(CommandInput.Result.INTERFACE,
+                                    beaconInput.pressSlot(findSlot(beaconConsole.getCommandCard(), ButtonAction.PLACE_BEACON), false));
+            Assertions.assertEquals(ScrUnitIds.SPECIAL_TERRAN_FLAG_BEACON, beaconConsole.getMode().getPlacementType(),
+                                    "a flag beacon places its own type");
+            Assertions.assertEquals(CommandInput.Result.COMMAND, beaconInput.clickPlacement(PLACEMENT_TILE_X, PLACEMENT_TILE_Y));
+        });
+
+        Assertions.assertEquals(2, submitted.size());
+        Assertions.assertEquals(BUILD_OPCODE, submitted.get(0).getOpcode());
+        Assertions.assertArrayEquals(new byte[]{BUILD_NYDUS_EXIT_ORDER, PLACEMENT_TILE_X, 0, PLACEMENT_TILE_Y, 0, (byte) ScrUnitIds.ZERG_NYDUS_CANAL, 0},
+                                     submitted.get(0).getPayload());
+        Assertions.assertEquals(BUILD_OPCODE, submitted.get(1).getOpcode());
+        Assertions.assertArrayEquals(new byte[]{(byte) CTFCOP2_ORDER, PLACEMENT_TILE_X, 0, PLACEMENT_TILE_Y, 0,
+                                                (byte) ScrUnitIds.SPECIAL_TERRAN_FLAG_BEACON, 0},
+                                     submitted.get(1).getPayload());
+        Assertions.assertEquals(HUMAN, submitted.get(1).getPlayer());
     }
 
     @Test

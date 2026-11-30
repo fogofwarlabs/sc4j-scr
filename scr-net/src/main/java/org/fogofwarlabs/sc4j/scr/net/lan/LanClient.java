@@ -964,6 +964,10 @@ public final class LanClient implements AutoCloseable {
                 this.network.withdraw(game.getName());
                 this.network.setPresence(LanPresenceInformation.create(this.playerName, null, this.guid).toRecord(PRESENCE_REVISION_WITHDRAWN));
             }
+
+            if (currentLobby.getState() == LanLobby.STATE_GAME) {
+                this.network.onGameStarted();
+            }
         }
     }
 

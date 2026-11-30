@@ -4,19 +4,25 @@ import org.fogofwarlabs.sc4j.engine.resource.dialog.DialogDefinition;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.ScrDialog;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.CascStorage;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrDialogImportUtils;
+import org.fogofwarlabs.sc4j.scr.game.extension.ScrGamePlugin;
+import org.fogofwarlabs.sc4j.scr.game.extension.ScrNetworkRequester;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.presentation.TimerTextUtils;
+import org.fogofwarlabs.sc4j.scr.game.session.WaitingPlayer;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.LocalInterfaceState;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * Updates the waiting-for-players dialog from the transport countdown and overdue player names.
  * While open it publishes the countdown to local interface state. Closing after a wait records the supplied host clock.
- * Drop Players is enabled at zero; the caller handles its action.
+ * Drop Players is enabled at zero; a press of it, or of another control a mod adds to the dialog through its overlay of the dialog file
+ * ({@link ScrDialogImportUtils}), goes through {@link #press}.
  */
 public final class NetworkWaitDialog {
     /**
@@ -30,6 +36,32 @@ public final class NetworkWaitDialog {
     private static final int COUNTDOWN = -30;
     private static final int FIRST_NAME = -10;
     private static final int NAME_LINES = PlayerTable.PLAYER_SLOTS;
+
+    /**
+     * Describes the name lines of the awaited players: the line of the first game plugin in extension order that has one
+     * ({@link ScrGamePlugin#findWaitingPlayerText}), otherwise the player's name.
+     *
+     * @param players the awaited players
+     * @param plugins the game's plugins
+     * @param target  the text language of the client
+     * @return the lines in the players' order
+     */
+    public static @NotNull List<@NotNull String> describePlayers(@NotNull List<@NotNull WaitingPlayer> players,
+                                                                 @NotNull ScrGamePlugin @NotNull [] plugins, @NotNull Locale target) {
+        List<String> lines = new ArrayList<>(players.size());
+
+        for (WaitingPlayer player : players) {
+            String line = null;
+
+            for (int index = 0; index < plugins.length && line == null; index++) {
+                line = plugins[index].findWaitingPlayerText(player.getName(), player.getLink(), target);
+            }
+
+            lines.add(line == null ? player.getName() : line);
+        }
+
+        return lines;
+    }
 
     private final @NotNull ScrDialog dialog;
     private boolean open;
@@ -59,6 +91,31 @@ public final class NetworkWaitDialog {
      */
     public @Nullable ScrDialog getOpenDialog() {
         return this.open ? this.dialog : null;
+    }
+
+    /**
+     * Runs the press of a dialog control: Drop Players presses the requester's drop ({@link ScrNetworkRequester#dropWaitingPlayers()}); any
+     * other control goes to the game plugins in extension order until one consumes it ({@link ScrGamePlugin#onWaitDialogPress}).
+     *
+     * @param control   the pressed control's identifier
+     * @param plugins   the game's plugins
+     * @param requester the network actions of the local player
+     * @return {@code true} if Drop Players or a plugin took the press, {@code false} otherwise
+     */
+    public boolean press(int control, @NotNull ScrGamePlugin @NotNull [] plugins, @NotNull ScrNetworkRequester requester) {
+        if (control == DROP) {
+            requester.dropWaitingPlayers();
+
+            return true;
+        }
+
+        for (ScrGamePlugin plugin : plugins) {
+            if (plugin.onWaitDialogPress(control, requester)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

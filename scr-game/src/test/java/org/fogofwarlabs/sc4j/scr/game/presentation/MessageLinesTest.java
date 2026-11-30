@@ -371,7 +371,7 @@ final class MessageLinesTest {
         MessageLines lines = createChatLines();
         List<String> written = new ArrayList<>();
 
-        lines.setChatListener((line, style, color) -> written.add(new String(line, StandardCharsets.UTF_8)));
+        lines.setChatListener((line, style, color, sender, textStart, source) -> written.add(new String(line, StandardCharsets.UTF_8)));
 
         lines.writeWhisper("<To: %s>", "Zeratul#abcd12", "en taro".getBytes(StandardCharsets.UTF_8), false);
 
@@ -380,6 +380,57 @@ final class MessageLinesTest {
         Assertions.assertEquals(NO_PLAYER_COLOR, lines.getColor(FIRST_LINE));
         Assertions.assertEquals(ONE_SOUND, lines.takeTransmissionSounds());
         Assertions.assertEquals(List.of("<To: Zeratul#abcd12> en taro"), written);
+    }
+
+    /**
+     * Checks that the chat listener receives the sender, the text start and the source of each kind of chat line, before the text listener
+     * receives the same line.
+     */
+    @Test
+    void chat_listener_should_receive_the_sender_text_start_and_source_of_each_chat_line() {
+        MessageLines lines = createChatLines();
+        List<String> written = new ArrayList<>();
+        List<byte[]> chatLines = new ArrayList<>();
+        List<byte[]> textLines = new ArrayList<>();
+
+        lines.setLocalPlayer(SECOND_PLAYER);
+        lines.setChatListener((line, style, color, sender, textStart, source) -> {
+            chatLines.add(line);
+            written.add(sender + " " + textStart + " " + source + " " + new String(line, textStart, line.length - textStart, StandardCharsets.UTF_8));
+        });
+        lines.setTextListener(new MessageLines.TextListener() {
+            @Override
+            public void onTextWritten(MessageLines.@NotNull TextSource source, int sender, byte @NotNull [] line, int textStart, int firstLine,
+                                      int lineCount) {
+                Assertions.assertSame(chatLines.getLast(), line, "The chat listener receives the same line first.");
+
+                textLines.add(line);
+            }
+
+            @Override
+            public void onLineWritten(int line) {
+            }
+
+            @Override
+            public void onLineMemoryWritten(int line) {
+            }
+        });
+
+        lines.writeChat(FIRST_PLAYER, "hi".getBytes(StandardCharsets.UTF_8));
+        lines.writeChat(SECOND_PLAYER, "mine".getBytes(StandardCharsets.UTF_8));
+        lines.writeWhisper("<%s>", FIRST_PLAYER, "psst".getBytes(StandardCharsets.UTF_8));
+        lines.writeWhisper("<From: %s>", "Zeratul#abcd12", "en taro".getBytes(StandardCharsets.UTF_8), true);
+        lines.writeWhisper("<To: %s>", "Zeratul#abcd12", "sent".getBytes(StandardCharsets.UTF_8), false);
+        lines.writeChat(UNNAMED_PLAYER, "unnamed".getBytes(StandardCharsets.UTF_8));
+
+        Assertions.assertEquals(List.of("0 8 CHAT hi",
+                                        "1 8 null mine",
+                                        "0 8 WHISPER psst",
+                                        MessageLines.NO_SENDER_SLOT + " 23 WHISPER en taro",
+                                        MessageLines.NO_SENDER_SLOT + " 21 null sent",
+                                        UNNAMED_PLAYER + " 0 null unnamed"),
+                                written);
+        Assertions.assertEquals(3, textLines.size(), "The text listener receives the lines with a source.");
     }
 
     /**

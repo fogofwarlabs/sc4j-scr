@@ -154,7 +154,7 @@ final class StartingUnitLoaderTest {
         GameSettings startingSettings = new GameSettings(0, 0, STARTING_MINERALS, DEPOT_AND_WORKERS_MODE,
                                                          new boolean[PlayerTable.PLAYABLE_PLAYER_SLOTS], 0);
 
-        List<StartingUnitLoader.Creation> creations = StartingUnitLoader.create(new UnitCreationContext(false, true, true, false, true, 0), game,
+        List<StartingUnitLoader.Creation> creations = StartingUnitLoader.create(new UnitCreationContext(false, true, true, true, 0), game,
                                                                                 startingSettings,
                                                                                 positions,
                                                                                 null,
@@ -249,7 +249,7 @@ final class StartingUnitLoaderTest {
 
         GameSettings startingSettings = new GameSettings(0, 0, STARTING_MINERALS, WORKERS_MODE, new boolean[PlayerTable.PLAYABLE_PLAYER_SLOTS], 0);
 
-        StartingUnitLoader.create(new UnitCreationContext(false, true, true, false, true, 0), game,
+        StartingUnitLoader.create(new UnitCreationContext(false, true, true, true, 0), game,
                                   startingSettings,
                                   positions,
                                   null,
@@ -344,7 +344,7 @@ final class StartingUnitLoaderTest {
         GameSettings startingSettings = new GameSettings(0, 0, STARTING_MINERALS, DEPOT_AND_WORKERS_MODE,
                                                          new boolean[PlayerTable.PLAYABLE_PLAYER_SLOTS], 0);
 
-        StartingUnitLoader.create(new UnitCreationContext(false, true, true, false, true, 0), game,
+        StartingUnitLoader.create(new UnitCreationContext(false, true, true, true, 0), game,
                                   startingSettings,
                                   positions,
                                   null,
@@ -392,7 +392,7 @@ final class StartingUnitLoaderTest {
         GameSettings startingSettings = new GameSettings(0, 0, STARTING_MINERALS, DEPOT_AND_WORKERS_MODE,
                                                          new boolean[PlayerTable.PLAYABLE_PLAYER_SLOTS], 0);
 
-        StartingUnitLoader.create(new UnitCreationContext(false, true, true, false, true, 0), game,
+        StartingUnitLoader.create(new UnitCreationContext(false, true, true, true, 0), game,
                                   startingSettings,
                                   positions,
                                   null,

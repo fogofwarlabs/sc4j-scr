@@ -168,7 +168,6 @@ final class ReplayInitializationTest {
         Assertions.assertEquals(FAST_FRAME_DURATION, initialization.getFrameTiming().getFrameDuration());
         Assertions.assertEquals(NO_LOCAL_PLAYER, initialization.getCreationContext().getLocalPlayer());
         Assertions.assertTrue(initialization.getCreationContext().isCompletionRefreshSuppressed());
-        Assertions.assertFalse(initialization.getCreationContext().isBuildingRefreshEnabled());
         Assertions.assertSame(random, initialization.getRandom());
         Assertions.assertEquals(establishedState, random.getState());
         Assertions.assertEquals(1, random.getCallCount(ESTABLISHED_SOURCE));

@@ -209,18 +209,22 @@ public final class MessageLines {
     }
 
     /**
-     * Receives every chat and whisper line as it is written.
+     * Receives every chat and whisper line as it is written, before the {@link TextListener} receives it.
      */
     @FunctionalInterface
     public interface ChatListener {
         /**
          * Called when a formatted chat or whisper line is written.
          *
-         * @param line  the formatted line bytes
-         * @param style the line's color code ({@link #STYLE_CHAT_TEXT} or {@link #STYLE_WHISPER})
-         * @param color the packed {@code 0xRRGGBBAA} starting color (the sender's player color), or {@code 0}
+         * @param line      the formatted line bytes, the same array the {@link TextListener} receives next
+         * @param style     the line's color code ({@link #STYLE_CHAT_TEXT} or {@link #STYLE_WHISPER})
+         * @param color     the packed {@code 0xRRGGBBAA} starting color (the sender's player color), or {@code 0}
+         * @param sender    the sender slot, or {@link #NO_SENDER_SLOT} for a whisper of a player outside the game
+         * @param textStart the index of the text in the line, after the sender prefix
+         * @param source    the kind of the text the {@link TextListener} receives, or {@code null} for a line it does not receive, such as the
+         *                  local player's own line, a sent whisper or a line of a slot without a prefix
          */
-        void onChatWritten(byte @NotNull [] line, int style, int color);
+        void onChatWritten(byte @NotNull [] line, int style, int color, int sender, int textStart, @Nullable TextSource source);
     }
 
     /**
@@ -1075,7 +1079,7 @@ public final class MessageLines {
         ChatListener listener = this.chatListener;
 
         if (listener != null) {
-            listener.onChatWritten(line, style, color);
+            listener.onChatWritten(line, style, color, sender, textStart, source);
         }
 
         TextListener textListener = this.textListener;

@@ -264,7 +264,7 @@ public final class ReplayInitialization {
         this.frameTiming     = this.live
                                ? new GameSpeed(header.getSpeed(), 1, 0, speedOverrideIndex)
                                : GameSpeed.createPristineReplay(speedOverrideIndex);
-        this.creationContext = new UnitCreationContext(false, true, true, false, !this.live, this.localPlayer);
+        this.creationContext = new UnitCreationContext(false, true, true, !this.live, this.localPlayer);
 
         this.multiplayerSession = multiplayerSession;
         this.teamSlotRaces      = null;

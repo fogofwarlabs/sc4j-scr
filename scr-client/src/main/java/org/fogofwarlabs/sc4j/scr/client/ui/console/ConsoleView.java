@@ -13,8 +13,6 @@ import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteFrame;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet;
 import org.fogofwarlabs.sc4j.scr.client.ChatPrompt;
 import org.fogofwarlabs.sc4j.scr.client.cursor.GameCursor;
-import org.fogofwarlabs.sc4j.scr.client.extension.ScrMessageAreaPresenter;
-import org.fogofwarlabs.sc4j.scr.client.extension.ScrMessageSubstitute;
 import org.fogofwarlabs.sc4j.scr.client.extension.ScrTextPresenter;
 import org.fogofwarlabs.sc4j.scr.client.glue.GlueCanvas;
 import org.fogofwarlabs.sc4j.scr.client.ui.PictureTextureCache;
@@ -37,6 +35,7 @@ import org.fogofwarlabs.sc4j.scr.client.ui.portrait.PortraitPlayer;
 import org.fogofwarlabs.sc4j.scr.client.ui.portrait.PortraitStatic;
 import org.fogofwarlabs.sc4j.scr.client.ui.status.*;
 import org.fogofwarlabs.sc4j.scr.client.ui.text.GluText;
+import org.fogofwarlabs.sc4j.scr.client.ui.text.ShownTextUtils;
 import org.fogofwarlabs.sc4j.scr.client.ui.text.StatText;
 import org.fogofwarlabs.sc4j.scr.client.world.ClientCamera;
 import org.fogofwarlabs.sc4j.scr.client.world.GameViewport;
@@ -74,7 +73,6 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
 import java.util.function.Function;
-import java.util.function.IntPredicate;
 
 /**
  * Draws console and replay panes from the console model, game state and installed interface assets.
@@ -890,7 +888,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
     private @Nullable DialogLayout chatLayout;
     private @Nullable ConsoleDialog textBox;
     private @Nullable MessageLines messageLines;
-    private @Nullable ScrMessageAreaPresenter messageArea;
+    private @Nullable MessageAreaTexts messageArea;
     private @NotNull ScrTextPresenter textPresenter;
     private @NotNull Locale textTarget;
     private boolean minimapBlinkPhase;
@@ -2662,7 +2660,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         }
 
         if (this.leaderboard.isMapLabel()) {
-            label = this.textPresenter.presentMapText(label, this.textTarget);
+            label = ShownTextUtils.presentMapText(this.textPresenter, label, this.textTarget);
         }
 
         DialogLayout.Control value = dialog.getControl(Leaderboard.FIRST_VALUE);
@@ -4079,20 +4077,20 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
 
     /**
      * Supplies the game's message-line model with the local text layout ({@code font10} word wrap against the interface width minus
-     * {@code 20}) and draws its lines from now on, with what the presenter's message area shows in place of their bytes
-     * ({@link ScrTextPresenter#createMessageArea}). The leaderboard label of the map is a map text of the same presenter. The localized
-     * texts, host clock and subtitle option are session inputs that {@code ClientSession} installs before the first frame.
+     * {@code 20}) and draws its lines from now on, with the shown texts of other players' chat and of the map's texts in place of their
+     * bytes ({@link MessageAreaTexts}). The leaderboard label of the map is a map text of the same presenter. The localized texts, host clock
+     * and subtitle option are session inputs that {@code ClientSession} installs before the first frame.
      *
-     * @param presentation    the presentation state of the game whose message lines are drawn
-     * @param presenter       how the client shows map texts and the texts of other players
-     * @param target          the text language of the client
-     * @param otherHumanTexts tells whether the chat texts of a sender slot are those of another human player
+     * @param presentation the presentation state of the game whose message lines are drawn
+     * @param presenter    how the client shows map texts and the texts of other players
+     * @param target       the text language of the client
+     * @param chatTexts    the shown texts of the game's chat lines, the chat listener of its message lines
      */
     public void installMessageLines(@NotNull ScrPresentation presentation, @NotNull ScrTextPresenter presenter, @NotNull Locale target,
-                                    @NotNull IntPredicate otherHumanTexts) {
+                                    @NotNull GameChatTexts chatTexts) {
         MessageLines lines = presentation.getInterfaceLink().getMessageLines();
         MessageLines.TextLayout layout = this.getMessageLayout();
-        ScrMessageAreaPresenter area = presenter.createMessageArea(lines, layout, target, otherHumanTexts);
+        MessageAreaTexts area = new MessageAreaTexts(lines, layout, presenter, target, chatTexts);
 
         lines.setLayout(layout);
         lines.setTextListener(area);
@@ -4108,7 +4106,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
      */
     private void drawMessages(@NotNull ConsoleLayout console) {
         MessageLines lines = this.messageLines;
-        ScrMessageAreaPresenter area = this.messageArea;
+        MessageAreaTexts area = this.messageArea;
         InterfaceFont font = this.normalFont;
 
         if (lines == null) {
@@ -4131,8 +4129,8 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
                 continue;
             }
 
-            // The presenter's message area may show another text in place of the line's bytes, which the line keeps.
-            ScrMessageSubstitute substitute = area == null ? null : area.findSubstitute(line, bytes, hostTime);
+            // The message area may show another text in place of the line's bytes, which the line keeps.
+            MessageSubstitute substitute = area == null ? null : area.findSubstitute(line, bytes, hostTime);
             String text = substitute == null ? LegacyTextUtils.decode(bytes, 0, bytes.length) : substitute.getText();
 
             if (text.isEmpty()) {
@@ -4163,7 +4161,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
 
         if (status.length > 0) {
             // The system line may show another text too, as the rotating lines do.
-            ScrMessageSubstitute substitute = area == null ? null : area.findSubstitute(MessageLines.SYSTEM_LINE, status, hostTime);
+            MessageSubstitute substitute = area == null ? null : area.findSubstitute(MessageLines.SYSTEM_LINE, status, hostTime);
 
             InterfaceText.draw(this.renderer, console,
                                font, substitute == null ? LegacyTextUtils.decode(status, 0, status.length) : substitute.getText(),
@@ -5232,7 +5230,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
 
         // The tooltip is laid out in interface pixels: one CSS pixel is pageScale screen pixels.
         float css = pageScale / console.getScale();
-        int slot = WebPanelStyleUtils.getFontSlot(TrueTypeText.WEB_REGULAR_FAMILY, ReplaySideBar.TOOLTIP_FONT * css, 0);
+        int slot = WebTooltip.getFontSlot(css);
         float contentWidth = ReplaySideBar.TOOLTIP_WIDTH * css;
         float headerGap = ReplaySideBar.TOOLTIP_HEADER_GAP * css;
 
@@ -5243,7 +5241,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
                                                                             contentWidth,
                                                                             headerGap);
         float lineHeight = this.painter.getLineHeight(slot);
-        float inset = (ReplaySideBar.TOOLTIP_PADDING + ReplaySideBar.TOOLTIP_BORDER) * css;
+        float inset = WebTooltip.getInset(css);
         float boxWidth = contentWidth + 2 * inset;
         float boxHeight = lines.size() * lineHeight + 2 * inset;
         float boxLeft = console.toInterfaceX(bar[SIDEBAR_LEFT_INDEX] + ReplaySideBar.WIDTH * pageScale) - ReplaySideBar.TOOLTIP_RIGHT * css -
@@ -5253,12 +5251,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
                                 (ReplaySideBar.getButtonTop(hovered) + ReplaySideBar.TOOLTIP_TOP) * css,
                                 ConsoleLayout.INTERFACE_HEIGHT - boxHeight);
 
-        WebPanelStyleUtils.drawBox(this.painter,
-                                   boxLeft, boxTop, boxWidth, boxHeight,
-                                   ReplaySideBar.TOOLTIP_RADIUS * css,
-                                   WebPanelStyleUtils.BORDER, WebPanelStyleUtils.BACKGROUND,
-                                   true, true,
-                                   true, true);
+        WebTooltip.drawBox(this.painter, boxLeft, boxTop, boxWidth, boxHeight, css);
 
         for (int line = 0; line < lines.size(); line++) {
             float x = boxLeft + inset + (contentWidth - lines.get(line).getWidth()) / 2;

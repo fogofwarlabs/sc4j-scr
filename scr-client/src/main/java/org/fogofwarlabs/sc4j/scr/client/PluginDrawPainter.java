@@ -5,6 +5,7 @@ import org.fogofwarlabs.sc4j.engine.client.render.Texture;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.Picture;
 import org.fogofwarlabs.sc4j.scr.client.extension.ScrTextPresenter;
 import org.fogofwarlabs.sc4j.scr.client.ui.PictureTextureCache;
+import org.fogofwarlabs.sc4j.scr.client.ui.text.ShownTextUtils;
 import org.fogofwarlabs.sc4j.scr.game.extension.ScrDrawList;
 import org.fogofwarlabs.sc4j.scr.game.presentation.LocalDisplay;
 import org.fogofwarlabs.sc4j.scr.render.ui.InterfaceFonts;
@@ -202,7 +203,7 @@ final class PluginDrawPainter implements ScrDrawList.Painter, LocalDisplay.TextM
             return 0;
         }
 
-        String shown = this.textPresenter.presentMapText(text, this.textTarget);
+        String shown = ShownTextUtils.presentMapText(this.textPresenter, text, this.textTarget);
 
         return InterfaceText.measureAligned(shownFonts.getFont(font.ordinal()), shown, InterfaceText.LEFT);
     }
@@ -358,7 +359,7 @@ final class PluginDrawPainter implements ScrDrawList.Painter, LocalDisplay.TextM
             case RIGHT -> InterfaceText.RIGHT;
         };
 
-        String shown = this.textPresenter.presentMapText(text, this.textTarget);
+        String shown = ShownTextUtils.presentMapText(this.textPresenter, text, this.textTarget);
 
         this.textTransform.set(this.toScreenX(x), this.toScreenY(y), this.unitScale);
         InterfaceText.drawAligned(this.canvas, this.textTransform, shownFonts.getFont(font.ordinal()), shown, 0, 0, format, toCanvasColor(color),

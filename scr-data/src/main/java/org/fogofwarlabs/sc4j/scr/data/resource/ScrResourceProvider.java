@@ -449,7 +449,8 @@ public final class ScrResourceProvider implements ResourceProvider, AutoCloseabl
     }
 
     /**
-     * Loads a dialog definition: an interface file of {@code SD/rez}.
+     * Loads a dialog definition: an interface file of {@code SD/rez}, with the running mod's overlay of it
+     * ({@link ScrDialogImportUtils#applyOverlay}).
      *
      * @param key the key of the dialog ({@link ScrResourceKeys#ofDialog})
      * @return the dialog definition
@@ -462,8 +463,9 @@ public final class ScrResourceProvider implements ResourceProvider, AutoCloseabl
 
         if (dialog == null) {
             String name = getPath(key, ScrResourceKeys.DIALOG_PREFIX, ResourceType.DIALOG);
+            DialogDefinition installed = ScrDialogImportUtils.parse(this.readFile(key, ScrDialogImportUtils.getPath(name), ResourceType.DIALOG), name);
 
-            dialog = ScrDialogImportUtils.parse(this.readFile(key, ScrDialogImportUtils.getPath(name), ResourceType.DIALOG), name);
+            dialog = ScrDialogImportUtils.applyOverlay(installed, name);
             this.dialogs.put(key, dialog);
         }
 

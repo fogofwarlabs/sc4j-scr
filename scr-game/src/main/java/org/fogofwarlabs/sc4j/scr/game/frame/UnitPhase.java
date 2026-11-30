@@ -9,10 +9,14 @@ import org.fogofwarlabs.sc4j.scr.data.type.constant.UnitGroupFlags;
 import org.fogofwarlabs.sc4j.scr.data.type.constant.UnitTypeFlags;
 import org.fogofwarlabs.sc4j.scr.game.movement.FlingyMotionUtils;
 import org.fogofwarlabs.sc4j.scr.game.movement.UnitMovement;
+import org.fogofwarlabs.sc4j.scr.game.order.UnitOrderEligibility;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTypes;
 import org.fogofwarlabs.sc4j.scr.game.player.UnitAccounting;
 import org.fogofwarlabs.sc4j.scr.game.presentation.GameDisplayState;
+import org.fogofwarlabs.sc4j.scr.game.presentation.InterfaceLink;
+import org.fogofwarlabs.sc4j.scr.game.presentation.LocalInterfaceMode;
+import org.fogofwarlabs.sc4j.scr.game.presentation.LocalSelection;
 import org.fogofwarlabs.sc4j.scr.game.sprite.Sprite;
 import org.fogofwarlabs.sc4j.scr.game.sprite.script.IscriptExecutor;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
@@ -295,29 +299,26 @@ public final class UnitPhase {
     }
 
     /**
-     * Updates the unit lists, visibility, orders, building power and hit history in phase order.
+     * Updates the unit lists, visibility, orders, building power and hit history in phase order. First the local interface's cursor modes end
+     * when no unit of the local selection is enabled.
      *
-     * @param context                the initialized auxiliary lists, lurker hit history and retained timers
-     * @param movementContext        the shared movement control fields supplied by the outer frame
-     * @param ownerPlayerTypes       the original normalized player-type BYTE values
-     * @param buildingRefreshEnabled whether the caller's building refresh is enabled
-     * @param statusRefreshEnabled   whether the caller's status refresh is enabled
-     * @param buildingPowerRefresh   whether the native building power refresh gate DWORD is nonzero
-     * @param elapsedHostTicks       the exact DWORD host tick difference of the frame
-     * @param instructionLimit       the per-invocation script and movement transition bound
-     * @throws UnsupportedOperationException if a caller refresh is enabled, required state is missing or the host tick difference lies in the host-timing diagnostic range
+     * @param context              the initialized auxiliary lists, lurker hit history and retained timers
+     * @param movementContext      the shared movement control fields supplied by the outer frame
+     * @param ownerPlayerTypes     the original normalized player-type BYTE values
+     * @param buildingPowerRefresh whether the native building power refresh gate DWORD is nonzero
+     * @param elapsedHostTicks     the exact DWORD host tick difference of the frame
+     * @param instructionLimit     the per-invocation script and movement transition bound
+     * @throws UnsupportedOperationException if required state is missing or the host tick difference lies in the host-timing diagnostic range
      */
     public void update(@NotNull Context context,
                        UnitMovement.@NotNull Context movementContext,
                        int @NotNull [] ownerPlayerTypes,
-                       boolean buildingRefreshEnabled, boolean statusRefreshEnabled, boolean buildingPowerRefresh,
+                       boolean buildingPowerRefresh,
                        int elapsedHostTicks,
                        int instructionLimit) {
         context.interceptorStatusProcessed = 0;
 
-        if (buildingRefreshEnabled || statusRefreshEnabled) {
-            throw Exceptions.newUnsupportedOperationException("The building and status refresh of the local selection is not represented.");
-        }
+        this.leaveModesOfDisabledSelection();
 
         this.redistributeOrders(context);
         this.clearRestrictionFlags();
@@ -645,6 +646,32 @@ public final class UnitPhase {
             (this.game.requireGameData().getUnitTypes().getFlags(unit.getUnitId()) & UnitTypeFlags.SUBUNIT) == 0) {
             this.updateSubunitMovement(context, unit, subunit, previousTargetHeading, transitionLimit);
         }
+    }
+
+    /**
+     * Ends the local interface's cursor modes ({@link LocalInterfaceMode#leaveModes}) when every unit of the local selection up to its first empty
+     * slot is disabled ({@link UnitOrderEligibility#isDisabled}), also when the local selection is empty.
+     *
+     * @throws UnsupportedOperationException if the unit pool is not initialized
+     */
+    private void leaveModesOfDisabledSelection() {
+        InterfaceLink link = this.game.getInterfaceLink();
+        LocalSelection selection = link.getLocalSelection();
+        UnitPool pool = this.game.getUnitSystem().requireUnitPool();
+
+        for (int position = 0; position < LocalSelection.CAPACITY; position++) {
+            int poolIndex = selection.getSelectedPoolIndex(position);
+
+            if (poolIndex == LocalSelection.EMPTY_SLOT) {
+                break;
+            }
+
+            if (!UnitOrderEligibility.isDisabled(pool.getUnit(poolIndex))) {
+                return;
+            }
+        }
+
+        link.getLocalInterfaceMode().leaveModes();
     }
 
     /**

@@ -31,6 +31,7 @@ import org.fogofwarlabs.sc4j.scr.client.configuration.*;
 import org.fogofwarlabs.sc4j.scr.client.cursor.GameCursor;
 import org.fogofwarlabs.sc4j.scr.client.cursor.PointerSpeed;
 import org.fogofwarlabs.sc4j.scr.client.debug.*;
+import org.fogofwarlabs.sc4j.scr.client.extension.ScrChatSurface;
 import org.fogofwarlabs.sc4j.scr.client.extension.ScrTextPresenter;
 import org.fogofwarlabs.sc4j.scr.client.glue.GlueCanvas;
 import org.fogofwarlabs.sc4j.scr.client.glue.GlueGameRequest;
@@ -56,6 +57,7 @@ import org.fogofwarlabs.sc4j.scr.client.ui.overlay.StatusOverlay;
 import org.fogofwarlabs.sc4j.scr.client.ui.portrait.PortraitPlayer;
 import org.fogofwarlabs.sc4j.scr.client.ui.text.ForceNamesUtils;
 import org.fogofwarlabs.sc4j.scr.client.ui.text.GluText;
+import org.fogofwarlabs.sc4j.scr.client.ui.text.ShownTextUtils;
 import org.fogofwarlabs.sc4j.scr.client.ui.text.StatText;
 import org.fogofwarlabs.sc4j.scr.client.world.*;
 import org.fogofwarlabs.sc4j.scr.content.ScrAddedGraphics;
@@ -74,10 +76,7 @@ import org.fogofwarlabs.sc4j.scr.data.format.text.LegacyTextUtils;
 import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceProvider;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrDialogControlUtils;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
-import org.fogofwarlabs.sc4j.scr.game.extension.ScrConsolePlacement;
-import org.fogofwarlabs.sc4j.scr.game.extension.ScrDrawList;
-import org.fogofwarlabs.sc4j.scr.game.extension.ScrGamePlugin;
-import org.fogofwarlabs.sc4j.scr.game.extension.ScrScreenOverlay;
+import org.fogofwarlabs.sc4j.scr.game.extension.*;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
 import org.fogofwarlabs.sc4j.scr.game.map.MapStringSection;
 import org.fogofwarlabs.sc4j.scr.game.player.Player;
@@ -144,6 +143,7 @@ import java.nio.file.StandardOpenOption;
 import java.util.*;
 import java.util.List;
 import java.util.function.IntBinaryOperator;
+import java.util.function.IntPredicate;
 
 /**
  * Runs the development client, its menus, rendering resources, game sessions and replay controls.
@@ -375,6 +375,11 @@ public final class Main {
      * The auto-close timer identifier used by a defeat box.
      */
     private static final int OUTCOME_CLOSE_TIMER = 0;
+    /**
+     * Whether a network game the local player left ({@link GameEnd#LEFT_NETWORK}) shows the victory box instead of the defeat box; either
+     * shows the disconnected text, and its default button goes on to the score screen.
+     */
+    private static final boolean DISCONNECTED_BOX_VICTORY = false;
 
     /**
      * The default presentation limit while a game screen runs.
@@ -770,6 +775,18 @@ public final class Main {
         };
     }
 
+    /**
+     * Returns the path that names the session of a glue game: the map or the saved game, or {@code campaign-<mission>} for a campaign mission.
+     *
+     * @param request the glue's game
+     * @return the session path
+     */
+    private static @NotNull Path getSessionPath(@NotNull GlueGameRequest request) {
+        Path path = request.getPath();
+
+        return path != null ? path : Path.of("campaign-" + request.getCampaignMission());
+    }
+
     private static @NotNull String describeUnit(@Nullable Unit unit) {
         return unit == null ? "none"
                             : String.format(Locale.ROOT, "unit %d type %d at %d,%d", unit.getIndex(), unit.getUnitId(), unit.getPositionX(),
@@ -842,6 +859,29 @@ public final class Main {
     private static void addHudLine(@NotNull List<String> lines, @NotNull List<Integer> colors, @NotNull String line, int color) {
         lines.add(line);
         colors.add(color);
+    }
+
+    /**
+     * Finds the game message of an executed pause or resume that a game's plugins show instead of the native one
+     * ({@link ScrGamePlugin#findPauseNoticeText}).
+     *
+     * @param plugins the game's plugins
+     * @param notice  the executed pause or resume
+     * @param name    the name of the player whose command executed, empty for none
+     * @param target  the text language of the client
+     * @return the first plugin's message in extension order, or {@code null} for the native one
+     */
+    static @Nullable String findPauseNoticeText(@NotNull ScrGamePlugin @NotNull [] plugins, @NotNull PauseNotice notice, @NotNull String name,
+                                                @NotNull Locale target) {
+        for (ScrGamePlugin plugin : plugins) {
+            String text = plugin.findPauseNoticeText(notice, name, target);
+
+            if (text != null) {
+                return text;
+            }
+        }
+
+        return null;
     }
 
     /**
@@ -926,6 +966,10 @@ public final class Main {
      * The network waiting dialog, created with the game menu.
      */
     @Nullable NetworkWaitDialog networkWaitDialog;
+    /**
+     * The network actions of the local player of a live network game, which its game's interface link offers to the plugins.
+     */
+    private final @NotNull ScrNetworkRequester networkRequester;
 
     int endPhase;
     private boolean outcomeVictory;
@@ -1131,6 +1175,11 @@ public final class Main {
      * The pointer clip last set on the window ({@link #updatePointerClip}), or {@code null} for none.
      */
     private @Nullable PointerClip pointerClip;
+    /**
+     * Whether the window had the focus at the last placed game cursor ({@link #placeGameCursor}); always {@code false} in hidden and input-script
+     * runs.
+     */
+    private boolean windowFocused;
 
     private final @NotNull List<PlayingSound> triggerSounds;
     /**
@@ -1320,6 +1369,7 @@ public final class Main {
         this.gameMenu = null;
 
         this.networkWaitDialog = null;
+        this.networkRequester  = new GameNetworkRequester(this::applyNetworkMenuResult, this::dropWaitingPlayers);
 
         this.endPhase       = 0;
         this.outcomeVictory = false;
@@ -1430,8 +1480,9 @@ public final class Main {
         this.scrollRate   = new SteppedScrollRate(scrollSteps);
         this.cameraScroll = new CameraScroll(SCROLL_EDGE_WIDTH, this.scrollRate);
 
-        this.pointerMode = PointerMode.NORMAL;
-        this.pointerClip = null;
+        this.pointerMode   = PointerMode.NORMAL;
+        this.pointerClip   = null;
+        this.windowFocused = false;
 
         this.triggerSounds      = new ArrayList<>();
         this.appliedEffectsGain = -1;
@@ -2817,10 +2868,8 @@ public final class Main {
         if (request != null) {
             // A replay loads as any replay; for the other games loadReplay starts the request, and the pending path only names the session (the map,
             // or the mission index).
-            Path path = request.getPath();
-
             this.glueRequest        = request.getKind() == GlueGameRequest.Kind.REPLAY ? null : request;
-            this.pendingReplay      = path != null ? path : Path.of("campaign-" + request.getCampaignMission());
+            this.pendingReplay      = getSessionPath(request);
             this.sessionGlueRequest = request;
         }
 
@@ -3043,11 +3092,26 @@ public final class Main {
             this.showEudFailureNotice(false, ~triggers.getEudFailureAddress());
         }
 
+        if (this.requireSession().getEnd() == GameEnd.RESTART && this.requireSession().isLive()) {
+            this.restartLiveGame();
+
+            return;
+        }
+
         if (this.requireSession().getEnd() == GameEnd.RESTART) {
             // A Restart Game command ended the replay: its scenario reload from the replay file fails, so the main menu shows the
             // scenario load error.
             this.returnToGlue(GlueResume.createAfterFatalNotice(this.sessionGlueRequest));
             this.glueState.showReplayLoadError();
+
+            return;
+        }
+
+        if (this.requireSession().getEnd() == GameEnd.LEFT_NETWORK) {
+            // The local player is no longer in the network session (the waiting dialog's drop left it): the game runs no further frame, and
+            // the disconnected box leads to the score screen.
+            this.openDisconnectedBox();
+            this.playback.resetClock();
 
             return;
         }
@@ -4518,20 +4582,31 @@ public final class Main {
         }
 
         Locale textTarget = GameLocaleUtils.toLocale(this.requireSession().getLocale());
+        boolean livePlay = this.requireSession().isLive();
+        IntPredicate humanSenders = sender -> {
+            Player player = state.getPlayerTable().getPlayer(sender);
+
+            return player != null && player.getType() == PlayerTypes.HUMAN;
+        };
 
         state.setTextPresenter(this.textPresenter, textTarget);
 
-        if (this.consoleView != null) {
-            // The message area presents the chat texts of the other human players and the whispers from outside the game.
-            this.consoleView.installMessageLines(this.consoleModel.getPresentation(), this.textPresenter, textTarget,
-                                                 sender -> {
-                                                     Player player = state.getPlayerTable().getPlayer(sender);
-
-                                                     return player != null && player.getType() == PlayerTypes.HUMAN;
-                                                 });
+        if (livePlay) {
+            this.chatHistory = new ChatHistory();
         }
 
-        if (this.requireSession().isLive()) {
+        // The chat of the other human players and the whispers they and players outside the game send show as the presenter chooses, in
+        // the chat history and the message area alike.
+        GameChatTexts chatTexts = new GameChatTexts(this.textPresenter, textTarget, livePlay ? ScrChatSurface.GAME : ScrChatSurface.REPLAY,
+                                                    humanSenders, livePlay ? this.chatHistory : null);
+
+        this.consoleModel.getPresentation().getInterfaceLink().getMessageLines().setChatListener(chatTexts);
+
+        if (this.consoleView != null) {
+            this.consoleView.installMessageLines(this.consoleModel.getPresentation(), this.textPresenter, textTarget, chatTexts);
+        }
+
+        if (livePlay) {
             // Live play: commands go into the session's turn buffer and execute on the next frame.
             ClientSession live = this.requireSession();
 
@@ -4542,19 +4617,13 @@ public final class Main {
             }, true);
             this.worldInterface.setViewJumps(this.viewJumps);
             live.getPresentation().getInterfaceLink().setLocalSelection(this.worldInterface);
+            live.getPresentation().getInterfaceLink().setLocalInterfaceMode(this.worldInterface);
+            live.getGame().getInterfaceLink().setNetworkRequester(live.isNetworkGame() ? this.networkRequester : null);
             this.consoleModel.setOwnLocalSelection(live.getLocalPlayer());
             this.worldInterface.setAltKey(() -> this.isWindowKeyDown(Key.LEFT_ALT) || this.isWindowKeyDown(Key.RIGHT_ALT));
             this.installUnitSpeech(live);
             this.worldInterface.getCommandInput().setErrorOutput((statTextIdentifier, soundName, race) ->
                                                                          this.showCommandError(live, statTextIdentifier, soundName, race));
-
-            this.chatHistory = new ChatHistory();
-
-            ChatHistory history = this.chatHistory;
-
-            live.getPresentation().getInterfaceLink().getMessageLines().setChatListener(
-                    (line, style, color) -> history.add(new String(line, StandardCharsets.UTF_8), style, color)
-            );
 
             try {
                 this.gameMenu          = new GameMenu(live.getStorage(), live.isNetworkGame() ? GameMenu.Mode.MULTIPLAYER : GameMenu.Mode.SINGLE_PLAYER,
@@ -4587,6 +4656,7 @@ public final class Main {
         this.worldInterface.setViewJumps(this.viewJumps);
         // The replay viewer's selection is the local array EUD reads see; hatching adds nothing (no commands).
         this.requireSession().getPresentation().getInterfaceLink().setLocalSelection(this.worldInterface);
+        this.requireSession().getPresentation().getInterfaceLink().setLocalInterfaceMode(this.worldInterface);
         this.worldInterface.getCommandInput().setReplayControls(new CommandInput.ReplayControls() {
             /**
              * Toggles replay playback.
@@ -4952,6 +5022,14 @@ public final class Main {
      * arrow. The present draws the placed cursor ({@link #composeFrame}).
      */
     private void placeGameCursor() {
+        // The window's focus loss ends the running drag; hidden and input-script runs have no window focus.
+        boolean focused = !this.options.isHidden() && this.inputScript == null && this.isWindowFocused();
+
+        if (this.windowFocused && !focused) {
+            this.gameClientState.cancelPointerCapture();
+        }
+
+        this.windowFocused = focused;
         this.gameClientState.moveInterfacePointer();
 
         boolean inView = (this.pointerFixed || this.inputScript != null || this.requireHostWindow().isPointerInside()) &&
@@ -6226,6 +6304,11 @@ public final class Main {
                     this.endWithoutScore();
                 }
             }
+            case RESTART_MISSION -> {
+                if (this.session != null && this.requireSession().isLive()) {
+                    this.requireSession().requestRestartGame();
+                }
+            }
             case EXIT_PROGRAM -> this.endLiveGame();
             case OPTIONS -> this.openOptionsOverGame();
             // Pause or resume through the turn buffer; the menu page stays open.
@@ -6452,7 +6535,7 @@ public final class Main {
             }
 
             /**
-             * @return {@code true} if the local player may pause (a human with pauses left), {@code false} otherwise
+             * @return {@code true} if the game's pause rule lets the local player pause, {@code false} otherwise
              */
             @Override
             public boolean canLocalPlayerPause() {
@@ -6465,6 +6548,33 @@ public final class Main {
                 return Main.this.session == null ? null : Main.this.requireSession().getLiveGame();
             }
         };
+    }
+
+    /**
+     * @return the network actions of the local player of a live network game, which the waiting dialog's controls run
+     */
+    @NotNull ScrNetworkRequester getNetworkRequester() {
+        return this.networkRequester;
+    }
+
+    /**
+     * Applies a game menu result of the network requester ({@link ScrNetworkRequester#leaveGame()}) to a running live network game.
+     *
+     * @param result the game menu result
+     */
+    private void applyNetworkMenuResult(GameMenu.@NotNull Result result) {
+        if (this.session != null && this.requireSession().isLive() && this.requireSession().isNetworkGame()) {
+            this.applyMenuResult(result);
+        }
+    }
+
+    /**
+     * Presses the waiting dialog's Drop Players for the running game ({@link ClientSession#dropWaitingPlayers()}).
+     */
+    private void dropWaitingPlayers() {
+        if (this.session != null) {
+            this.requireSession().dropWaitingPlayers();
+        }
     }
 
     /**
@@ -6506,8 +6616,13 @@ public final class Main {
             }
 
             String name = notice.getSlot() < 0 ? "" : this.getPlayerName(notice.getSlot());
-            String text = notice.isPaused() ? String.format(Locale.ROOT, this.consoleView.getNetworkText(PAUSED_TEXT), name, notice.getPausesLeft())
-                                            : String.format(Locale.ROOT, this.consoleView.getNetworkText(RESUMED_TEXT), name);
+            String text = findPauseNoticeText(this.requireSession().getGame().getPlugins(), notice, name,
+                                              GameLocaleUtils.toLocale(this.requireSession().getLocale()));
+
+            if (text == null) {
+                text = notice.isPaused() ? String.format(Locale.ROOT, this.consoleView.getNetworkText(PAUSED_TEXT), name, notice.getPausesLeft())
+                                         : String.format(Locale.ROOT, this.consoleView.getNetworkText(RESUMED_TEXT), name);
+            }
 
             this.requireSession().getPresentation().getInterfaceLink().getMessageLines().writeGameMessage(text.getBytes(StandardCharsets.UTF_8), 0);
         }
@@ -6772,6 +6887,35 @@ public final class Main {
     }
 
     /**
+     * Starts the live game that a Restart Game command ended again with the same request: the glue's game, or the game of the launch options.
+     * The ended game's replay is saved first; a game without either request ends as Quit Mission does.
+     */
+    private void restartLiveGame() {
+        GlueGameRequest played = this.sessionGlueRequest;
+        ClientOptions.Melee melee = this.options.getMelee();
+        Path restarted = played != null ? getSessionPath(played) : melee != null ? melee.getMap() : null;
+
+        if (restarted == null) {
+            this.endWithoutScore();
+
+            return;
+        }
+
+        LOGGER.info("RESTART GAME: " + restarted);
+
+        if (this.gameMenu != null) {
+            this.gameMenu.close();
+        }
+
+        this.stopTriggerSounds();
+        this.replayWriter.saveAtEnd(this.session);
+
+        this.glueRequest   = played;
+        this.pendingReplay = restarted;
+        this.playing       = false;
+    }
+
+    /**
      * Reopens the game page when requested and the running game still allows it.
      *
      * @param reopen whether the game page is requested
@@ -6927,14 +7071,41 @@ public final class Main {
         }
 
         int outcome = current.getLiveOutcome();
+        boolean draw = outcome == TriggerPlayerResults.DRAW;
 
-        this.outcomeVictory = outcome == TriggerPlayerResults.VICTORY || outcome == TriggerPlayerResults.DRAW;
+        this.openOutcomeBox(current, outcome == TriggerPlayerResults.VICTORY || draw, draw, false);
+    }
+
+    /**
+     * Opens the outcome box of a network game the local player left ({@link GameEnd#LEFT_NETWORK}) once, with the disconnected text, unless an
+     * outcome box is open already.
+     */
+    private void openDisconnectedBox() {
+        ClientSession current = this.session;
+
+        if (current == null || !current.isLive() || this.endPhase != END_NONE) {
+            return;
+        }
+
+        LOGGER.info("LIVE LEFT NETWORK: " + current.getLocalDeparture());
+        this.openOutcomeBox(current, DISCONNECTED_BOX_VICTORY, false, true);
+    }
+
+    /**
+     * Opens the victory or defeat box of a live game and arms the defeat-box close timer.
+     *
+     * @param current      the live session
+     * @param victory      whether to open the victory box instead of the defeat box
+     * @param draw         whether the local result is a draw
+     * @param disconnected whether the game ended because the local player is no longer in the network session
+     */
+    private void openOutcomeBox(@NotNull ClientSession current, boolean victory, boolean draw, boolean disconnected) {
+        this.outcomeVictory = victory;
 
         try {
-            // The unrepresented game-end marker uses its default value.
             this.outcomeBox = OutcomeBox.open(current.getStorage(),
-                                              this.outcomeVictory, outcome == TriggerPlayerResults.DRAW,
-                                              current.isNetworkGame(), false,
+                                              victory, draw,
+                                              current.isNetworkGame(), disconnected,
                                               this.consoleView == null ? key -> "" : this.consoleView::getControlString);
         } catch (IOException exception) {
             this.setAssetWarning("Outcome box: " + exception.getMessage());
@@ -7178,6 +7349,8 @@ public final class Main {
             this.consoleView.closePopupList();
         }
 
+        this.chatHistory.update();
+
         if (this.keystrokeHelpList != null && (menu == null || menu.getPage() != GameMenu.Page.KEYSTROKE_HELP)) {
             this.keystrokeHelpList = null;
             this.consoleView.closePopupList();
@@ -7191,8 +7364,8 @@ public final class Main {
             ScrControl objectives = menu.getDialog().findControl(OBJECTIVES_TEXT_CONTROL);
 
             if (objectives != null) {
-                String text = this.textPresenter.presentMapText(this.requireSession().getMapString(index),
-                                                                GameLocaleUtils.toLocale(this.requireSession().getLocale()));
+                String text = ShownTextUtils.presentMapText(this.textPresenter, this.requireSession().getMapString(index),
+                                                            GameLocaleUtils.toLocale(this.requireSession().getLocale()));
 
                 objectives.setReplacedText(StatText.stripColors(text));
             }
@@ -7207,7 +7380,11 @@ public final class Main {
         NetworkWaitDialog wait = this.networkWaitDialog;
 
         if (wait != null) {
-            wait.update(this.requireSession().getNetworkWaitCountdown(), this.requireSession().getNetworkWaitingPlayers(),
+            List<String> waitingLines = NetworkWaitDialog.describePlayers(this.requireSession().getNetworkWaitingPlayers(),
+                                                                          this.requireSession().getGame().getPlugins(),
+                                                                          GameLocaleUtils.toLocale(this.requireSession().getLocale()));
+
+            wait.update(this.requireSession().getNetworkWaitCountdown(), waitingLines,
                         this.requireSession().getPresentation().getInterfaceLink().getLocalInterface(),
                         (int) UiClockUtils.getHostTimeMilliseconds());
 
@@ -7746,7 +7923,7 @@ public final class Main {
         ConsoleLayout layout = this.consoleView == null ? null : this.consoleView.getLayout();
 
         if (layout == null || this.requireSession().isLive() && this.isGamePopupOpen() || this.centerViewScroll.isActive() ||
-            this.worldInterface != null && this.worldInterface.isDragSelecting() || this.gameClientState.isMinimapDragging()) {
+            this.gameClientState.isPointerConfined()) {
             this.cameraScroll.clearEdge();
 
             return;

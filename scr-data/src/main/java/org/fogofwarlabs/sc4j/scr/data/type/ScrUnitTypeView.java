@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.data.type;
 
+import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUpgradeIds;
 import org.fogofwarlabs.sc4j.scr.data.type.constant.TriggerUnitGroups;
@@ -25,7 +26,7 @@ import java.util.function.IntUnaryOperator;
  * <p>
  * Next to the DAT fields, the view reads the trait columns ({@link TraitColumn}): per-type values of the SC:R rules that no {@code units.dat}
  * field holds, which the content importer derives. A game's trait columns are extension columns of its engine content; a type outside a trait
- * column has no trait.
+ * column has no trait. A mod changes the sightless mark of a type ({@link #setSightless(int, boolean)}).
  */
 public final class ScrUnitTypeView {
     /**
@@ -1524,6 +1525,35 @@ public final class ScrUnitTypeView {
      */
     public boolean isSightless(int unitTypeIdentifier) {
         return (this.getTraits(unitTypeIdentifier) & UnitTraitFlags.SIGHTLESS) != 0;
+    }
+
+    /**
+     * Marks a unit type as sightless ({@link UnitTraitFlags#SIGHTLESS}) or clears the mark, in the trait column of this view: a unit of a sightless
+     * type reveals no tile, also not to its owner, whatever its sight range. The mark changes only the game whose columns this view reads, and a
+     * saved game does not hold it.
+     *
+     * @param unitTypeIdentifier the units.dat entry, a native or an added unit type
+     * @param sightless          {@code true} to mark the type sightless, {@code false} to clear the mark
+     * @throws IndexOutOfBoundsException if the id is neither a native nor an added unit type
+     */
+    public void setSightless(int unitTypeIdentifier, boolean sightless) {
+        int added = unitTypeIdentifier - FIRST_ADDED_TYPE;
+        DatColumn values;
+        int element;
+
+        if (unitTypeIdentifier >= 0 && unitTypeIdentifier < this.traits.getLength()) {
+            values  = this.traits;
+            element = unitTypeIdentifier;
+        } else if (added >= 0 && added < this.addedCount) {
+            values  = this.addedTraitColumns[TraitColumn.TRAITS.ordinal()];
+            element = added;
+        } else {
+            throw Exceptions.newIndexOutOfBoundsException("The unit type {0} is neither a native nor an added unit type.", unitTypeIdentifier);
+        }
+
+        int traits = values.get(element);
+
+        values.set(element, sightless ? traits | UnitTraitFlags.SIGHTLESS : traits & ~UnitTraitFlags.SIGHTLESS);
     }
 
     /**

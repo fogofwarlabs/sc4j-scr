@@ -7,11 +7,14 @@ import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.data.format.dat.UnitsDat;
+import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
+import org.fogofwarlabs.sc4j.scr.game.combat.CombatGameScenario;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerUpgrades;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.fogofwarlabs.sc4j.scr.game.terrain.GameMap;
+import org.fogofwarlabs.sc4j.scr.game.terrain.MapTileFlags;
 import org.fogofwarlabs.sc4j.scr.game.test.PlayerProgressTestUtils;
 import org.fogofwarlabs.sc4j.scr.game.test.UnitTestUtils;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
@@ -32,7 +35,7 @@ import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
 
 /**
- * Checks sight ranges, sharing masks and visibility of flag carriers.
+ * Checks sight ranges, sharing masks, visibility of flag carriers and the sight of sightless unit types.
  */
 @RequiresInstallation
 final class UnitVisibilityTest {
@@ -149,6 +152,14 @@ final class UnitVisibilityTest {
      * The digest algorithm of the sight range digest.
      */
     private static final @NotNull String DIGEST_ALGORITHM = "SHA-256";
+    /**
+     * The vision bit of player {@code 0}, the owner of the first unit of the duel world.
+     */
+    private static final int FIRST_PLAYER_BIT = 1;
+    /**
+     * The distance from the unit's tile of the tiles every reveal writes, the {@code 3x3} central tiles.
+     */
+    private static final int CENTRAL_TILE_RADIUS = 1;
 
     private static @Nullable GameData gameData;
 
@@ -162,6 +173,24 @@ final class UnitVisibilityTest {
         if (gameData != null) {
             gameData.close();
         }
+    }
+
+    private static void hideEveryTile(@NotNull GameMap map) {
+        for (int tileIndex = 0; tileIndex < map.getTileFlagCount(); tileIndex++) {
+            map.applyMask(tileIndex, MapTileFlags.NOT_VISIBLE);
+        }
+    }
+
+    private static int countVisibleTiles(@NotNull GameMap map) {
+        int count = 0;
+
+        for (int tileIndex = 0; tileIndex < map.getTileFlagCount(); tileIndex++) {
+            if ((map.getTileFlags(tileIndex) & FIRST_PLAYER_BIT) == 0) {
+                count++;
+            }
+        }
+
+        return count;
     }
 
 
@@ -299,5 +328,51 @@ final class UnitVisibilityTest {
         unit.setCarriedPowerup(flag);
 
         Assertions.assertEquals(EVERY_PLAYER_MASK, game.getUnitVisibility().calculateMask(unit), "a worker carrying a Flag is seen by everyone");
+    }
+
+    @Test
+    void update_fog_of_a_sightless_type_should_reveal_no_tile() {
+        Assertions.assertNotNull(gameData);
+
+        Game game = CombatGameScenario.createDuelGame(gameData, ScrUnitIds.TERRAN_MARINE, ScrUnitIds.TERRAN_MARINE);
+        Unit unit = game.getUnitSystem().requireUnitPool().getUnit(CombatGameScenario.FIRST_UNIT_INDEX);
+
+        game.requireGameData().getUnitTypes().setSightless(ScrUnitIds.TERRAN_MARINE, true);
+        hideEveryTile(game.getMap());
+        game.getUnitVisibility().updateFog(unit);
+
+        Assertions.assertTrue(game.requireGameData().getUnitTypes().isSightless(ScrUnitIds.TERRAN_MARINE));
+        Assertions.assertFalse(gameData.getUnitTypes().isSightless(ScrUnitIds.TERRAN_MARINE), "the mark changes only the game's own data");
+        Assertions.assertEquals(0, countVisibleTiles(game.getMap()), "a sightless unit reveals no tile, also not to its owner");
+
+        game.requireGameData().getUnitTypes().setSightless(ScrUnitIds.TERRAN_MARINE, false);
+        game.getUnitVisibility().updateFog(unit);
+
+        Assertions.assertNotEquals(0, countVisibleTiles(game.getMap()), "a cleared mark gives the unit its sight again");
+    }
+
+    @Test
+    void update_fog_with_sight_range_zero_should_reveal_the_tiles_around_the_unit() {
+        Assertions.assertNotNull(gameData);
+
+        Game game = CombatGameScenario.createDuelGame(gameData, ScrUnitIds.TERRAN_MARINE, ScrUnitIds.TERRAN_MARINE);
+        Unit unit = game.getUnitSystem().requireUnitPool().getUnit(CombatGameScenario.FIRST_UNIT_INDEX);
+        GameMap map = game.getMap();
+
+        game.requireGameData().getUnits().set(UnitsDat.SIGHT_RANGE, ScrUnitIds.TERRAN_MARINE, 0);
+        hideEveryTile(map);
+        game.getUnitVisibility().updateFog(unit);
+
+        int unitColumn = CombatGameScenario.FIRST_UNIT_X / TerrainTileset.TILE_SIZE;
+        int unitRow = CombatGameScenario.FIRST_UNIT_Y / TerrainTileset.TILE_SIZE;
+
+        for (int row = 0; row < map.getHeight(); row++) {
+            for (int column = 0; column < map.getWidth(); column++) {
+                boolean central = Math.abs(column - unitColumn) <= CENTRAL_TILE_RADIUS && Math.abs(row - unitRow) <= CENTRAL_TILE_RADIUS;
+
+                Assertions.assertEquals(central, (map.getTileFlags(column, row) & FIRST_PLAYER_BIT) == 0,
+                                        "tile " + column + ", " + row + " is visible only around the unit");
+            }
+        }
     }
 }

@@ -8,7 +8,9 @@ import org.fogofwarlabs.sc4j.scr.game.extension.ScrSimulationPlugin;
 import org.fogofwarlabs.sc4j.scr.game.extension.simulation.SimulationDecision;
 import org.fogofwarlabs.sc4j.scr.game.extension.simulation.SimulationEvent;
 import org.fogofwarlabs.sc4j.scr.game.player.Player;
+import org.fogofwarlabs.sc4j.scr.game.session.PauseRule;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
+import org.fogofwarlabs.sc4j.scr.game.state.GameSetup;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -18,14 +20,16 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 import java.util.function.ToIntFunction;
 
 /**
  * A simulation extension of the tests, named by the service file of the tests, that creates a plugin only while a thread records with it
  * ({@link #record}): the plugin keeps the scenarios, map archives and replay sections its games were created with and the events, mod commands
  * and frame starts of the games the thread creates in a {@link Recording}, lets the recording's decider decide and its adjuster adjust, sets the
- * recording's replay section in its game and allows a save as the recording says. Without recording it creates no plugin, so the other tests
- * run without one.
+ * recording's replay section in its game, allows a save and supplies a pause rule as the recording says. It also creates the pause rule of a
+ * live game without a plugin as the recording says, and creates no plugin when the recording says so. Without recording it creates neither
+ * plugin nor rule, so the other tests run without one.
  */
 public final class RecordingSimulationPluginSource implements ScrSimulationExtension {
     /**
@@ -51,10 +55,13 @@ public final class RecordingSimulationPluginSource implements ScrSimulationExten
         private @Nullable String replaySectionTag;
         private byte @Nullable [] writtenReplaySection;
         private boolean saveAllowed;
+        private @Nullable Supplier<@NotNull PauseRule> pauseRules;
+        private @Nullable Supplier<@NotNull PauseRule> createdPauseRules;
+        private boolean pluginCreated;
 
         /**
-         * Creates a {@link Recording} instance without a frame probe, a decider, an adjuster or a replay section tag, whose plugins allow a
-         * save.
+         * Creates a {@link Recording} instance without a frame probe, a decider, an adjuster, a replay section tag or a pause rule, which creates
+         * plugins that allow a save.
          */
         public Recording() {
             this.scenarios         = new ArrayList<>();
@@ -71,6 +78,9 @@ public final class RecordingSimulationPluginSource implements ScrSimulationExten
             this.replaySectionTag     = null;
             this.writtenReplaySection = null;
             this.saveAllowed          = true;
+            this.pauseRules           = null;
+            this.createdPauseRules    = null;
+            this.pluginCreated        = true;
         }
 
         /**
@@ -191,6 +201,34 @@ public final class RecordingSimulationPluginSource implements ScrSimulationExten
         public void setSaveAllowed(boolean saveAllowed) {
             this.saveAllowed = saveAllowed;
         }
+
+        /**
+         * Sets where the plugins take their pause rule ({@link ScrSimulationPlugin#findPauseRule()}): one new rule per created plugin.
+         *
+         * @param pauseRules the rule source, or {@code null} for the native rule
+         */
+        public void setPauseRules(@Nullable Supplier<@NotNull PauseRule> pauseRules) {
+            this.pauseRules = pauseRules;
+        }
+
+        /**
+         * Sets where the extension takes the pause rule it creates without a plugin ({@link ScrSimulationExtension#createPauseRule}): one new
+         * rule per live game session.
+         *
+         * @param createdPauseRules the rule source, or {@code null} for none
+         */
+        public void setCreatedPauseRules(@Nullable Supplier<@NotNull PauseRule> createdPauseRules) {
+            this.createdPauseRules = createdPauseRules;
+        }
+
+        /**
+         * Sets whether the extension creates a plugin for the games.
+         *
+         * @param pluginCreated whether a plugin is created
+         */
+        public void setPluginCreated(boolean pluginCreated) {
+            this.pluginCreated = pluginCreated;
+        }
     }
 
     /**
@@ -220,11 +258,13 @@ public final class RecordingSimulationPluginSource implements ScrSimulationExten
     public @Nullable ScrSimulationPlugin createPlugin(@NotNull Game game) {
         Recording recording = RECORDINGS.get();
 
-        if (recording == null) {
+        if (recording == null || !recording.pluginCreated) {
             return null;
         }
 
         String tag = recording.replaySectionTag;
+        Supplier<PauseRule> pauseRules = recording.pauseRules;
+        PauseRule pauseRule = pauseRules == null ? null : pauseRules.get();
 
         recording.scenarios.add(game.getSetup().getScenario());
         recording.mapArchives.add(game.getSetup().getMapArchive());
@@ -305,6 +345,25 @@ public final class RecordingSimulationPluginSource implements ScrSimulationExten
             public boolean allowsSave() {
                 return recording.saveAllowed;
             }
+
+            @Override
+            public @Nullable PauseRule findPauseRule() {
+                return pauseRule;
+            }
         };
+    }
+
+    /**
+     * Creates the pause rule of a live game while the current thread records with a rule source ({@link Recording#setCreatedPauseRules}).
+     *
+     * @param setup the creation inputs of the game
+     * @return the created rule, or {@code null} while the thread does not record or the recording has no rule source
+     */
+    @Override
+    public @Nullable PauseRule createPauseRule(@NotNull GameSetup setup) {
+        Recording recording = RECORDINGS.get();
+        Supplier<PauseRule> createdPauseRules = recording == null ? null : recording.createdPauseRules;
+
+        return createdPauseRules == null ? null : createdPauseRules.get();
     }
 }

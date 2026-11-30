@@ -89,7 +89,7 @@ public enum ScrFramePhase implements FramePhase {
             game.getUnitPhase().update(frame.getUnits(),
                                        frame.getMovement(),
                                        frame.getOwnerPlayerTypes(),
-                                       frame.isBuildingRefreshEnabled(), frame.isStatusRefreshEnabled(), frame.getBuildingPowerRefresh() != 0,
+                                       frame.getBuildingPowerRefresh() != 0,
                                        frame.getElapsedHostTicks(),
                                        frame.getInstructionLimit());
         }

@@ -8,11 +8,18 @@ import org.fogofwarlabs.sc4j.scr.data.resource.ScrImageAnimation;
 import org.fogofwarlabs.sc4j.scr.data.resource.ScrImageSheet;
 import org.fogofwarlabs.sc4j.scr.game.presentation.InterfaceLink;
 import org.fogofwarlabs.sc4j.scr.game.presentation.SoundEvents;
+import org.fogofwarlabs.sc4j.scr.game.session.NativeWaitRule;
+import org.fogofwarlabs.sc4j.scr.game.session.PauseNotice;
+import org.fogofwarlabs.sc4j.scr.game.session.WaitRule;
+import org.fogofwarlabs.sc4j.scr.game.session.WaitingLink;
 import org.fogofwarlabs.sc4j.scr.game.sprite.SpriteImage;
+import org.fogofwarlabs.sc4j.scr.game.state.GameContext;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicMemoryView;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.LocalView;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+
+import java.util.Locale;
 
 /**
  * The per-game state of a {@link ScrGameExtension}. A plugin reads the game and keeps presentation state of its own; it changes no simulation
@@ -186,6 +193,18 @@ public interface ScrGamePlugin {
     }
 
     /**
+     * Finds the fog level the world view draws explored tiles that are not visible at, in place of the native level, half of the visible level
+     * ({@link GameContext#getVisibleFogLevel()}): {@code 0} draws them black as unexplored tiles, and the visible level draws them as visible
+     * tiles. Only the world view changes: the tile flags, the vision, the minimap and the game state stay the same. The client reads the level
+     * each drawn frame.
+     *
+     * @return the level, {@code 0} to {@code 255}, or {@code -1} for the native level
+     */
+    default int findExploredFogLevel() {
+        return -1;
+    }
+
+    /**
      * Finds the picture the plugin draws over the game screen and its console.
      *
      * @return the overlay, or {@code null} for none
@@ -271,5 +290,55 @@ public interface ScrGamePlugin {
      */
     default @Nullable ScrDrawList findDrawList() {
         return null;
+    }
+
+    /**
+     * Finds the game message an executed pause or resume shows instead of the native one ({@code strPAUSED_sd} or {@code strRESUMED_s}): a pause
+     * and resume of a Pause or Resume command, and a resume by the game's pause rule ({@link PauseNotice#isAutomatic()}). The plugins are asked in
+     * extension order until one returns a text.
+     *
+     * @param notice     the executed pause or resume
+     * @param playerName the name of the player whose command executed, empty for an observer and a resume by the rule
+     * @param target     the text language of the client
+     * @return the message, or {@code null} for the native one
+     */
+    default @Nullable String findPauseNoticeText(@NotNull PauseNotice notice, @NotNull String playerName, @NotNull Locale target) {
+        return null;
+    }
+
+    /**
+     * Finds the rule of the network game's waiting dialog countdown instead of the native rule ({@link NativeWaitRule}). A live network game asks
+     * once, when its session starts; the rule of the first plugin in extension order that returns one decides. The rule changes only the local
+     * countdown, nothing in the turns.
+     *
+     * @return the rule, or {@code null} for the native rule
+     */
+    default @Nullable WaitRule findWaitRule() {
+        return null;
+    }
+
+    /**
+     * Finds the line the waiting-for-players dialog shows for an awaited player instead of the native line, the player's name. The client asks
+     * for every shown line while the dialog is open; the plugins are asked in extension order until one returns a text.
+     *
+     * @param name   the player's name
+     * @param link   the state of the connection to the player
+     * @param target the text language of the client
+     * @return the line, or {@code null} for the player's name
+     */
+    default @Nullable String findWaitingPlayerText(@NotNull String name, @NotNull WaitingLink link, @NotNull Locale target) {
+        return null;
+    }
+
+    /**
+     * Called when the local player presses a control of the waiting-for-players dialog ({@code timeout}) other than its Drop Players button, for
+     * example a button a mod adds to the dialog through its resources. The plugins see a press in extension order until one consumes it.
+     *
+     * @param control   the control identifier
+     * @param requester the network actions of the local player
+     * @return {@code true} if the plugin consumed the press, which then reaches no later plugin, {@code false} otherwise
+     */
+    default boolean onWaitDialogPress(int control, @NotNull ScrNetworkRequester requester) {
+        return false;
     }
 }

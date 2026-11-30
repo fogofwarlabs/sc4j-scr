@@ -411,7 +411,7 @@ public final class UnitOwnership {
             selection.removeUnit(this.game, unit);
         }
 
-        this.game.getInterfaceLink().getLocalSelection().removeUnit(unit);
+        this.game.getInterfaceLink().deselectUnit(unit);
 
         if (UnitQueries.isGroundedBuilding(unit)) {
             if (UnitQueries.hasQueuedUnit(this.game.requireGameData().getUnitTypes(), unit, 0)) {

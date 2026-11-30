@@ -14,7 +14,6 @@ import org.fogofwarlabs.sc4j.scr.game.production.PlacementResult;
 import org.fogofwarlabs.sc4j.scr.game.resource.CarryingFlags;
 import org.fogofwarlabs.sc4j.scr.game.sprite.Sprite;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
-import org.fogofwarlabs.sc4j.scr.game.trigger.TriggerContext;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitQueries;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitStatusFlags;
@@ -39,10 +38,6 @@ public final class UnitCommands {
      */
     private static final int FOOTPRINT_CENTER_DIVISOR = 2;
 
-    /**
-     * The elapsed game seconds until which a flag beacon may still be placed.
-     */
-    private static final int FLAG_BEACON_PLACEMENT_SECONDS = 600;
     /**
      * The RightClickAction order state of a unit that has not started moving to the fog target position.
      */
@@ -130,58 +125,16 @@ public final class UnitCommands {
             return false;
         }
 
-        if (orderId == ScrOrderIds.BUILDING_LAND) {
-            if (builder.getUnitId() != unitType ||
-                !this.game.getUnitOrderEligibility().canReceiveOrder(builder, ScrOrderIds.BUILDING_LAND, owner)) {
-                return false;
-            }
-
-            this.issueAtCommandSite(builder, owner, ScrOrderIds.BUILDING_LAND, unitType, tileX, tileY, instructionLimit);
-
-            return true;
-        }
-
-        if (orderId == ScrOrderIds.BUILD_NYDUS_EXIT) {
-            if (builder.getUnitId() != unitType ||
-                !this.game.getUnitOrderEligibility().canReceiveOrder(builder, ScrOrderIds.BUILD_NYDUS_EXIT, owner)) {
-                return false;
-            }
-
-            this.issueAtCommandSite(builder, owner, ScrOrderIds.BUILD_NYDUS_EXIT, unitType, tileX, tileY, instructionLimit);
-
-            return true;
-        }
-
-        if (orderId == ScrOrderIds.CTFCOP2) {
-            // A flag beacon may be placed until the beacon time has elapsed, then it is checked as BuildingLand; the site
-            // is checked and the order issued at it.
-            TriggerContext triggers = this.game.getTriggerContext();
-            int seconds = triggers == null ? 0 : triggers.getElapsedClockTicks();
-
-            if (Integer.compareUnsigned(seconds, FLAG_BEACON_PLACEMENT_SECONDS) > 0 || builder.getUnitId() != unitType ||
-                !this.game.getUnitOrderEligibility().canReceiveOrder(builder, ScrOrderIds.CTFCOP2, owner)) {
-                return false;
-            }
-
-            this.issueAtCommandSite(builder, owner, ScrOrderIds.CTFCOP2, unitType, tileX, tileY, instructionLimit);
-
-            return true;
-        }
-
-        if (orderId != ScrOrderIds.DRONE_START_BUILD && orderId != ScrOrderIds.PLACE_BUILDING &&
-            orderId != ScrOrderIds.PLACE_PROTOSS_BUILDING && orderId != ScrOrderIds.CREATE_PROTOSS_BUILDING &&
-            orderId != ScrOrderIds.PLACE_ADDON) {
+        if (!this.game.getUnitOrderEligibility().canPlace(builder, orderId, unitType, owner)) {
             // An order outside the construction orders fails the check and only reports the command error.
             return false;
         }
 
-        if (!this.game.getUnitProduction().canBuild(builder, unitType)) {
-            return false;
-        }
+        if (orderId == ScrOrderIds.BUILDING_LAND || orderId == ScrOrderIds.BUILD_NYDUS_EXIT || orderId == ScrOrderIds.CTFCOP2) {
+            // A flag beacon placed in time is checked as BuildingLand: the site is checked and the order issued at it.
+            this.issueAtCommandSite(builder, owner, orderId, unitType, tileX, tileY, instructionLimit);
 
-        // The orders.dat requirement script of the construction order names the builder types; an EUD map may rewrite it.
-        if (!this.game.getUnitOrderEligibility().canReceiveOrder(builder, orderId, owner)) {
-            return false;
+            return true;
         }
 
         int builderType = builder.getUnitId();

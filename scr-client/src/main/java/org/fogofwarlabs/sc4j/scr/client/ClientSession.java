@@ -14,6 +14,7 @@ import org.fogofwarlabs.sc4j.engine.client.host.FrameTiming;
 import org.fogofwarlabs.sc4j.engine.command.CommandSink;
 import org.fogofwarlabs.sc4j.engine.controller.PlayerController;
 import org.fogofwarlabs.sc4j.engine.lockstep.LockstepTransport;
+import org.fogofwarlabs.sc4j.engine.lockstep.PeerDeparture;
 import org.fogofwarlabs.sc4j.scr.client.audio.ClientAudio;
 import org.fogofwarlabs.sc4j.scr.client.audio.ClientSoundPlayback;
 import org.fogofwarlabs.sc4j.scr.client.glue.lobby.FileBrowserScreen;
@@ -51,6 +52,7 @@ import org.fogofwarlabs.sc4j.scr.game.save.*;
 import org.fogofwarlabs.sc4j.scr.game.session.LiveGame;
 import org.fogofwarlabs.sc4j.scr.game.session.LocalCommandSink;
 import org.fogofwarlabs.sc4j.scr.game.session.PauseNotice;
+import org.fogofwarlabs.sc4j.scr.game.session.WaitingPlayer;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.CampaignMissions;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.GameTemplate;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.MeleeGameSetup;
@@ -1424,6 +1426,13 @@ public final class ClientSession implements AutoCloseable {
     }
 
     /**
+     * @return the local participant's departure from the network session, which ended the game ({@link GameEnd#LEFT_NETWORK}), or {@code null} while it takes part or outside a network game
+     */
+    public @Nullable PeerDeparture getLocalDeparture() {
+        return this.liveGame == null ? null : this.liveGame.getLocalDeparture();
+    }
+
+    /**
      * @return the last successfully completed frame, or {@code -1} before successful startup
      */
     public long getLastCompletedFrame() {
@@ -1806,10 +1815,10 @@ public final class ClientSession implements AutoCloseable {
     /**
      * Lists the players the waiting-for-players dialog shows; the shuffle reseeds and advances the game's C runtime generator.
      *
-     * @return the names of the players whose turns are overdue ({@link LiveGame#getWaitingPlayerNames})
+     * @return the players whose turns are overdue, with their connection states ({@link LiveGame#getWaitingPlayers})
      */
-    public @NotNull List<String> getNetworkWaitingPlayers() {
-        return this.liveGame == null ? List.of() : this.liveGame.getWaitingPlayerNames(this.state.getRuntimeRandom());
+    public @NotNull List<@NotNull WaitingPlayer> getNetworkWaitingPlayers() {
+        return this.liveGame == null ? List.of() : this.liveGame.getWaitingPlayers(this.state.getRuntimeRandom());
     }
 
 
@@ -2431,8 +2440,8 @@ public final class ClientSession implements AutoCloseable {
             return null;
         }
 
-        float worldHorizontal = this.camera.screenToWorldX(horizontal);
-        float worldVertical = this.camera.screenToWorldY(vertical);
+        int worldHorizontal = this.camera.getMapPixelX(horizontal);
+        int worldVertical = this.camera.getMapPixelY(vertical);
         float padding = INSPECTION_PADDING_PIXELS / this.camera.getZoom();
         float closestDistance = Float.POSITIVE_INFINITY;
         ScrUnitTypeView units = this.state.requireGameData().getUnitTypes();
@@ -3398,6 +3407,15 @@ public final class ClientSession implements AutoCloseable {
      */
     public void requestResume() {
         this.requireLiveGame().requestResume();
+    }
+
+    /**
+     * Requests a restart of the live game ({@link LiveGame#requestRestartGame}).
+     *
+     * @throws IllegalStateException if this session has no live game
+     */
+    public void requestRestartGame() {
+        this.requireLiveGame().requestRestartGame();
     }
 
     /**

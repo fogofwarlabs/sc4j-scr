@@ -290,7 +290,7 @@ final class ReplaySessionTest {
                                         new SpriteEffectPool(1), new MapVisibility(terrain, new int[MAP_VISIBILITY_CONTROL_COUNT]));
 
         return new ReplayFrameRunner(state, frame, units, new TriggerContext(), GameSpeed.createPristineReplay(),
-                                     GameSpeed.FASTEST, false, false, false,
+                                     GameSpeed.FASTEST, false,
                                      new int[]{0, 0, RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT},
                                      FRAME_RUNNER_INSTRUCTION_LIMIT, 1, 0, 0);
     }

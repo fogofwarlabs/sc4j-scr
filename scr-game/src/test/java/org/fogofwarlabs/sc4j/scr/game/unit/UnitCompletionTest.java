@@ -181,7 +181,7 @@ final class UnitCompletionTest {
         unit.setStatus(UnitStatusFlags.DISABLED);
         unit.setCurrentButtonSet(ScrUnitIds.TERRAN_MARINE);
 
-        game.getUnitCompletion().initializeBeforePlacement(new UnitCreationContext(false, false, false, false, false, 0), unit, 1);
+        game.getUnitCompletion().initializeBeforePlacement(new UnitCreationContext(false, false, false, false, 0), unit, 1);
 
         Assertions.assertEquals(NO_BUTTON_SET, unit.getCurrentButtonSet());
     }
@@ -224,7 +224,7 @@ final class UnitCompletionTest {
                     UnitMemoryScenario.of(unit).writeMemoryByte(STASIS_TIMER_OFFSET, 0);
                     UnitMemoryScenario.of(unit).writeMemoryByte(MAELSTROM_TIMER_OFFSET, 0);
 
-                    game.getUnitCompletion().initializeBeforePlacement(new UnitCreationContext(false, false, false, false, false, 0), unit,
+                    game.getUnitCompletion().initializeBeforePlacement(new UnitCreationContext(false, false, false, false, 0), unit,
                                                                        INSTRUCTION_LIMIT);
 
                     expected.get(expectedUnit);
@@ -256,13 +256,13 @@ final class UnitCompletionTest {
 
             UnitAccounting accounting = PlayerProgressTestUtils.createUnitAccounting();
             UnitStorageConstructor storageConstructor = game.getUnitStorageConstructor();
-            UnitCreationContext creationInputs = new UnitCreationContext(false, false, false, false, false, 0);
+            UnitCreationContext creationInputs = new UnitCreationContext(false, false, false, false, 0);
 
             Unit unit = storageConstructor.create(creationInputs, accounting, unitType, CREATION_X, CREATION_Y, OWNER, 0, INSTRUCTION_LIMIT);
 
             Assertions.assertNotNull(unit);
 
-            game.getUnitCompletion().initializeBeforePlacement(new UnitCreationContext(false, false, false, false, true, OWNER), unit,
+            game.getUnitCompletion().initializeBeforePlacement(new UnitCreationContext(false, false, false, true, OWNER), unit,
                                                                INSTRUCTION_LIMIT);
 
             Assertions.assertNotNull(gameData);
@@ -399,7 +399,7 @@ final class UnitCompletionTest {
                         sprite.setFlags(SPRITE_FLAGS_SAMPLE);
                         unit.setSprite(sprite);
 
-                        game.getUnitCompletion().completeAfterPlacement(new UnitCreationContext(false, false, false, false, false, 0),
+                        game.getUnitCompletion().completeAfterPlacement(new UnitCreationContext(false, false, false, false, 0),
                                                                         unit,
                                                                         playerType,
                                                                         COMPLETION_INSTRUCTION_LIMIT);
@@ -465,14 +465,14 @@ final class UnitCompletionTest {
             game.setUnitStrengthTable(new UnitStrengthTable(gameData.getUnitTypes(), gameData.getWeaponTypes()));
 
             UnitStorageConstructor storageConstructor = game.getUnitStorageConstructor();
-            UnitCreationContext creationInputs = new UnitCreationContext(false, true, true, false, false, 0);
+            UnitCreationContext creationInputs = new UnitCreationContext(false, true, true, false, 0);
 
             Unit unit = storageConstructor.create(creationInputs, accounting, unitType, BUILDING_X, BUILDING_Y, NEUTRAL_OWNER, 0,
                                                   COMPLETION_INSTRUCTION_LIMIT);
 
             Assertions.assertNotNull(unit);
 
-            game.getUnitCompletion().initializeBeforePlacement(new UnitCreationContext(false, true, false, false, true, 0), unit,
+            game.getUnitCompletion().initializeBeforePlacement(new UnitCreationContext(false, true, false, true, 0), unit,
                                                                COMPLETION_INSTRUCTION_LIMIT);
 
             Assertions.assertEquals(gameData.getUnits().get("Hit Points", unitType), unit.getHitPoints());
@@ -484,7 +484,7 @@ final class UnitCompletionTest {
 
             int randomCountBeforeCompletion = game.getRandom().getTotalRandomCounts();
 
-            game.getUnitCompletion().completeAfterPlacement(new UnitCreationContext(false, false, false, false, false, 0), unit, 0,
+            game.getUnitCompletion().completeAfterPlacement(new UnitCreationContext(false, false, false, false, 0), unit, 0,
                                                             COMPLETION_INSTRUCTION_LIMIT);
 
             Assertions.assertEquals(COMPLETED_STATUS, unit.getStatus() & COMPLETED_STATUS);
@@ -545,13 +545,13 @@ final class UnitCompletionTest {
             game.setUnitStrengthTable(new UnitStrengthTable(gameData.getUnitTypes(), gameData.getWeaponTypes()));
 
             UnitStorageConstructor storageConstructor = game.getUnitStorageConstructor();
-            UnitCreationContext creationInputs = new UnitCreationContext(false, true, true, false, false, 0);
+            UnitCreationContext creationInputs = new UnitCreationContext(false, true, true, false, 0);
 
             Unit unit = storageConstructor.create(creationInputs, accounting, unitType, BUILDING_X, BUILDING_Y, NEUTRAL_OWNER, 0,
                                                   COMPLETION_INSTRUCTION_LIMIT);
 
             Assertions.assertNotNull(unit);
-            Assertions.assertTrue(game.getUnitStorageConstructor().tryComplete(new UnitCreationContext(false, true, true, false, false, 0), unit, 0,
+            Assertions.assertTrue(game.getUnitStorageConstructor().tryComplete(new UnitCreationContext(false, true, true, false, 0), unit, 0,
                                                                                COMPLETION_INSTRUCTION_LIMIT));
             Assertions.assertEquals(COMPLETED_STATUS, unit.getStatus() & COMPLETED_STATUS);
             Assertions.assertEquals(gameData.getUnits().get("Hit Points", unitType), unit.getHitPoints());
@@ -644,7 +644,7 @@ final class UnitCompletionTest {
             game.getPlayerTable().setUnitAccounting(accounting);
 
             UnitStorageConstructor storageConstructor = game.getUnitStorageConstructor();
-            UnitCreationContext creationInputs = new UnitCreationContext(false, true, true, false, false, 0);
+            UnitCreationContext creationInputs = new UnitCreationContext(false, true, true, false, 0);
 
             Unit unit = storageConstructor.create(creationInputs, accounting, unitType, BUILDING_X, BUILDING_Y, 0, 0, COMPLETION_INSTRUCTION_LIMIT);
 
@@ -660,7 +660,7 @@ final class UnitCompletionTest {
 
             Assertions.assertNotNull(sprite);
             Assertions.assertEquals(SPRITE_HIDDEN_FLAG, sprite.getFlags() & SPRITE_HIDDEN_FLAG);
-            Assertions.assertTrue(game.getUnitStorageConstructor().tryComplete(new UnitCreationContext(false, true, true, false, true, 0), unit, 0,
+            Assertions.assertTrue(game.getUnitStorageConstructor().tryComplete(new UnitCreationContext(false, true, true, true, 0), unit, 0,
                                                                                COMPLETION_INSTRUCTION_LIMIT));
             Assertions.assertEquals(0, pool.getFirstCreatedIndex(false));
             Assertions.assertEquals(0, pool.getLastCreatedIndex(false));

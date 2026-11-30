@@ -374,7 +374,7 @@ final class LarvaSpawnerTest {
             Assertions.assertNotNull(creationAccounting);
 
             int creationUnitType = ScrUnitIds.ZERG_HATCHERY;
-            UnitCreationContext creationInputs = new UnitCreationContext(false, true, true, false, false, 0);
+            UnitCreationContext creationInputs = new UnitCreationContext(false, true, true, false, 0);
 
             Unit parent = storageConstructor.create(creationInputs,
                                                     creationAccounting,
@@ -386,11 +386,11 @@ final class LarvaSpawnerTest {
 
             Assertions.assertNotNull(parent);
 
-            game.getUnitStorageConstructor().tryComplete(new UnitCreationContext(false, true, true, false, true, 0), parent,
+            game.getUnitStorageConstructor().tryComplete(new UnitCreationContext(false, true, true, true, 0), parent,
                                                          PlayerTypes.HUMAN, SPAWN_INSTRUCTION_LIMIT);
 
             for (int larvaIndex = 0; larvaIndex < INITIAL_LARVA_COUNT; larvaIndex++) {
-                Unit larva = game.getLarvaSpawner().create(new UnitCreationContext(false, true, true, false, true, 0), parent,
+                Unit larva = game.getLarvaSpawner().create(new UnitCreationContext(false, true, true, true, 0), parent,
                                                            PlayerTypes.HUMAN, SPAWN_INSTRUCTION_LIMIT);
 
                 Assertions.assertNotNull(larva);
@@ -436,7 +436,7 @@ final class LarvaSpawnerTest {
             Assertions.assertNotNull(creationAccounting);
 
             int creationUnitType = ScrUnitIds.ZERG_HATCHERY;
-            UnitCreationContext creationInputs = new UnitCreationContext(false, true, true, false, false, 0);
+            UnitCreationContext creationInputs = new UnitCreationContext(false, true, true, false, 0);
 
             Unit parent = storageConstructor.create(creationInputs,
                                                     creationAccounting,
@@ -448,11 +448,11 @@ final class LarvaSpawnerTest {
 
             Assertions.assertNotNull(parent);
 
-            game.getUnitStorageConstructor().tryComplete(new UnitCreationContext(false, true, true, false, true, 0), parent,
+            game.getUnitStorageConstructor().tryComplete(new UnitCreationContext(false, true, true, true, 0), parent,
                                                          PlayerTypes.HUMAN, SPAWN_INSTRUCTION_LIMIT);
 
             for (int larvaIndex = 0; larvaIndex < INITIAL_LARVA_COUNT; larvaIndex++) {
-                Assertions.assertNotNull(game.getLarvaSpawner().create(new UnitCreationContext(false, true, true, false, true, 0), parent,
+                Assertions.assertNotNull(game.getLarvaSpawner().create(new UnitCreationContext(false, true, true, true, 0), parent,
                                                                        PlayerTypes.HUMAN, SPAWN_INSTRUCTION_LIMIT));
             }
 
@@ -462,7 +462,7 @@ final class LarvaSpawnerTest {
 
             Assertions.assertEquals(INITIAL_LARVA_COUNT, spatialIndex.countLarvaeNearParent(parent));
 
-            game.getUnitSystem().setUnitCreationContext(new UnitCreationContext(false, true, true, false, true, 0));
+            game.getUnitSystem().setUnitCreationContext(new UnitCreationContext(false, true, true, true, 0));
             UnitMemoryScenario.of(parent).writeMemoryByte(PRIMARY_ORDER_COUNTDOWN_OFFSET, 0);
             game.getLarvaSpawner().updateIdleHatchery(parent, PlayerTypes.HUMAN, SPAWN_INSTRUCTION_LIMIT);
 

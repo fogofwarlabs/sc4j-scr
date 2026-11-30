@@ -7,6 +7,7 @@ import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.*;
 import org.fogofwarlabs.sc4j.scr.game.order.UnitSelection;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
+import org.fogofwarlabs.sc4j.scr.game.presentation.LocalInterfaceMode;
 import org.fogofwarlabs.sc4j.scr.game.session.LiveGame;
 import org.fogofwarlabs.sc4j.scr.game.session.PauseNotice;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
@@ -63,6 +64,25 @@ public final class ReplayCommandExecutor implements ReplayCommandHandler {
          * @param targetFrame the frame to reach, the replay's frame count at most
          */
         void seekReplay(int targetFrame);
+    }
+
+    /**
+     * Runs Restart Game, recorded or received in a turn: outside a network session it ends the game ({@link GameEnd#RESTART}); in a network
+     * session it does nothing.
+     *
+     * @param game the simulation state
+     * @throws IllegalStateException if the game has no trigger context, which holds the network session BYTE
+     */
+    public static void restartGame(@NotNull Game game) {
+        TriggerContext triggers = game.getTriggerContext();
+
+        if (triggers == null) {
+            throw Exceptions.newIllegalStateException("Restart Game requires the trigger context.");
+        }
+
+        if (triggers.getMultiplayerSession() == 0) {
+            game.end(GameEnd.RESTART);
+        }
     }
 
     /**
@@ -432,25 +452,6 @@ public final class ReplayCommandExecutor implements ReplayCommandHandler {
     }
 
     /**
-     * Runs Restart Game: outside a network session it ends the game ({@link GameEnd#RESTART}); in a network session it
-     * does nothing.
-     *
-     * @param game the simulation state
-     * @throws IllegalStateException if the game has no trigger context, which holds the network session BYTE
-     */
-    void restartGame(@NotNull Game game) {
-        TriggerContext triggers = game.getTriggerContext();
-
-        if (triggers == null) {
-            throw Exceptions.newIllegalStateException("Restart Game requires the trigger context.");
-        }
-
-        if (triggers.getMultiplayerSession() == 0) {
-            game.end(GameEnd.RESTART);
-        }
-    }
-
-    /**
      * Runs Replay Seek: during replay playback the viewer's playback seeks to the frame, the replay's frame count at most
      * (an unsigned comparison); otherwise, or without a viewer, it does nothing.
      *
@@ -466,8 +467,8 @@ public final class ReplayCommandExecutor implements ReplayCommandHandler {
     }
 
     /**
-     * Applies Pause or Resume outside multiplayer, retaining the playback state across the pair. Each command adds a notice
-     * without decrementing the initial pause count.
+     * Applies Pause or Resume outside multiplayer, retaining the playback state across the pair. Each command that pauses or resumes adds a notice
+     * without decrementing the initial pause count and ends the local interface's cursor modes ({@link LocalInterfaceMode#leaveModes}).
      *
      * @param game  the simulation state
      * @param slot  the issuing player slot
@@ -500,6 +501,7 @@ public final class ReplayCommandExecutor implements ReplayCommandHandler {
             }
 
             this.pauseNotices.add(new PauseNotice(slot, true, LiveGame.INITIAL_PAUSES));
+            game.getInterfaceLink().getLocalInterfaceMode().leaveModes();
 
             return;
         }
@@ -513,5 +515,6 @@ public final class ReplayCommandExecutor implements ReplayCommandHandler {
         }
 
         this.pauseNotices.add(new PauseNotice(slot, false, LiveGame.INITIAL_PAUSES));
+        game.getInterfaceLink().getLocalInterfaceMode().leaveModes();
     }
 }

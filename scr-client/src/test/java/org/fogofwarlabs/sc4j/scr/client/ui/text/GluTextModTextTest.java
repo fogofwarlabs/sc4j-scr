@@ -1,0 +1,39 @@
+package org.fogofwarlabs.sc4j.scr.client.ui.text;
+
+import org.fogofwarlabs.sc4j.scr.client.extension.TextGivingClientExtension;
+import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
+import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
+import org.fogofwarlabs.sc4j.scr.data.format.casc.CascStorage;
+import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+
+import java.io.IOException;
+import java.nio.file.Path;
+
+/**
+ * Checks that the installed control strings answer a key they lack with the running mod's text in their own language, and keep their own
+ * strings.
+ */
+@RequiresInstallation
+final class GluTextModTextTest {
+    private static final @NotNull String CONTROL_TABLE = "RC3.json";
+    private static final @NotNull String NATIVE_KEY = "quit2mnu-1";
+
+    @Test
+    void control_strings_should_give_the_mod_text_in_their_language() throws IOException {
+        Path installationPath = ExternalInput.INSTALLATION.getPath();
+
+        Assertions.assertNotNull(installationPath);
+
+        try (CascStorage storage = CascStorage.open(installationPath)) {
+            GluText english = GluText.load(storage, "enUS", CONTROL_TABLE);
+            GluText korean = GluText.load(storage, "koKR", CONTROL_TABLE);
+
+            Assertions.assertEquals(TextGivingClientExtension.ENGLISH_TEXT, english.get(TextGivingClientExtension.TEXT_KEY));
+            Assertions.assertEquals(TextGivingClientExtension.KOREAN_TEXT, korean.get(TextGivingClientExtension.TEXT_KEY));
+            Assertions.assertFalse(english.get(NATIVE_KEY).isEmpty(), "the installed string");
+            Assertions.assertFalse(english.contains(TextGivingClientExtension.TEXT_KEY), "the mod text is not part of the table");
+        }
+    }
+}

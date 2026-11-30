@@ -1,6 +1,8 @@
 package org.fogofwarlabs.sc4j.scr.game.extension;
 
+import org.fogofwarlabs.sc4j.scr.game.session.PauseRule;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
+import org.fogofwarlabs.sc4j.scr.game.state.GameSetup;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -37,6 +39,24 @@ public final class ScrSimulationExtensionUtils {
         }
 
         return plugins.isEmpty() ? null : new ScrSimulationPlugins(game, plugins.toArray(new ScrSimulationPlugin[0]));
+    }
+
+    /**
+     * Creates the pause rule of a live game: that of the first extension that creates one ({@link ScrSimulationExtension#createPauseRule}).
+     *
+     * @param setup the creation inputs of the game, when its session starts
+     * @return the created rule, or {@code null} if no extension creates one
+     */
+    public static @Nullable PauseRule createPauseRule(@NotNull GameSetup setup) {
+        for (ScrSimulationExtension extension : EXTENSIONS) {
+            PauseRule rule = extension.createPauseRule(setup);
+
+            if (rule != null) {
+                return rule;
+            }
+        }
+
+        return null;
     }
 
     /**

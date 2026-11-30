@@ -496,8 +496,9 @@ public final class DoodadOrders {
 
     /**
      * Applies {@link ScrOrderIds#CTFCOP_INIT}: before {@link #FLAG_BEACON_START_SECONDS} elapsed game seconds ({@code 0} before the trigger clock
-     * exists) nothing happens. Afterwards the beacon's button set becomes empty, a Flag of the beacon's owner is constructed at the beacon with its
-     * creation tag, shown and completed, and the beacon switches to {@link ScrOrderIds#CTFCOP_STARTED}.
+     * exists) nothing happens. Afterwards the beacon's button set becomes empty (a selected beacon ends the local building placement), a Flag of the
+     * beacon's owner is constructed at the beacon with its creation tag, shown and completed, and the beacon switches to
+     * {@link ScrOrderIds#CTFCOP_STARTED}.
      * <p>
      * The clock gate returns before the data lookup. Construction and completion can consume random values. A {@code null} result skips reveal and
      * completion but still reaches the final order.
@@ -517,6 +518,11 @@ public final class DoodadOrders {
         }
 
         UnitMorphing.writeButtonSet(this.game.requireGameData().getUnitTypes(), unit, ButtonSetIds.EMPTY);
+
+        // A selected beacon no longer offers its placement.
+        if ((unit.requireSprite().getFlags() & Sprite.FLAG_SELECTED) != 0) {
+            this.game.getInterfaceLink().getLocalInterfaceMode().leavePlacement();
+        }
 
         UnitAccounting accounting = this.game.getPlayerTable().getUnitAccounting();
         UnitCreationContext creation = this.game.getUnitSystem().getUnitCreationContext();

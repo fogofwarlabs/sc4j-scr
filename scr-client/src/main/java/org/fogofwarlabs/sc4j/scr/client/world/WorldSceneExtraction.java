@@ -23,6 +23,7 @@ import org.fogofwarlabs.sc4j.scr.game.unit.UnitPool;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitStatusFlags;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitTypeTraitsUtils;
 import org.fogofwarlabs.sc4j.scr.game.visibility.LocalVision;
+import org.fogofwarlabs.sc4j.scr.render.OverlayPass;
 import org.fogofwarlabs.sc4j.scr.render.SceneRenderer;
 import org.fogofwarlabs.sc4j.scr.render.WorldRenderer;
 import org.jetbrains.annotations.NotNull;
@@ -116,6 +117,17 @@ public final class WorldSceneExtraction {
         }
 
         return modifier;
+    }
+
+    /**
+     * Returns the fog level of explored tiles that are not visible: the level a plugin gives, or the native level, half of the visible level.
+     *
+     * @param visibleLevel the fog level of visible tiles, the game's visible level BYTE
+     * @param pluginLevel  the level a plugin gives ({@link ScrGameView#findExploredFogLevel()}), or {@code -1} for none
+     * @return the level, a BYTE
+     */
+    static int getExploredFogLevel(int visibleLevel, int pluginLevel) {
+        return pluginLevel >= 0 ? pluginLevel & BYTE_MASK : OverlayPass.getNativeExploredLevel(visibleLevel);
     }
 
     /**
@@ -358,7 +370,10 @@ public final class WorldSceneExtraction {
             // A replay that reveals the entire map shows every tile as seen; an observer takes the observer fog table.
             IntUnaryOperator tileFlags = vision.isReplayOrObserver() && vision.isRevealed() ? REVEALED_TILE_FLAGS : gameView.getMap()::getTileFlags;
 
-            scene.drawFog(tileFlags, vision.getViewMask(), gameView.getGameContext().getVisibleFogLevel(), vision.isObserver());
+            int visibleLevel = gameView.getGameContext().getVisibleFogLevel();
+            int exploredLevel = getExploredFogLevel(visibleLevel, gameView.hasPlugins() ? gameView.findExploredFogLevel() : -1);
+
+            scene.drawFog(tileFlags, vision.getViewMask(), visibleLevel, exploredLevel, vision.isObserver());
         }
 
         // Draws ground click markers after the fog.

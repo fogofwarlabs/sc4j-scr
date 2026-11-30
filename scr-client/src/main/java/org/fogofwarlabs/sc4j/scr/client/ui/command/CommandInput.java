@@ -493,21 +493,9 @@ public final class CommandInput {
     public @NotNull Result clickPlacement(int tileX, int tileY) {
         InterfaceMode mode = this.console.getMode();
         int unitType = mode.getPlacementType();
+        int order = mode.getPlacementOrder();
 
-        if (unitType < 0) {
-            return Result.IGNORED;
-        }
-
-        int order = switch (mode.getPlacementAction()) {
-            case ZERG_BUILD -> ScrOrderIds.DRONE_START_BUILD;
-            case TERRAN_BUILD -> ScrOrderIds.PLACE_BUILDING;
-            case PROTOSS_BUILD -> ScrOrderIds.PLACE_PROTOSS_BUILDING;
-            case BUILD_ADDON -> ScrOrderIds.PLACE_ADDON;
-            case LAND -> ScrOrderIds.BUILDING_LAND;
-            default -> -1;
-        };
-
-        if (order < 0) {
+        if (unitType < 0 || order < 0) {
             return Result.IGNORED;
         }
 
@@ -596,7 +584,15 @@ public final class CommandInput {
                 yield Result.INTERFACE;
             }
             case PLACEMENT -> {
-                mode.startPlacement(action, value);
+                Unit active = this.console.getSelection().getActiveUnit();
+                int unitType = value;
+
+                if (action == ButtonAction.PLACE_BEACON) {
+                    // A flag beacon places a beacon of its own type; without an active unit the mode stays normal.
+                    unitType = active != null ? active.getUnitId() : -1;
+                }
+
+                mode.startPlacement(action, unitType, active);
 
                 yield Result.INTERFACE;
             }

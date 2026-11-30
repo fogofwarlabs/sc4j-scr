@@ -336,6 +336,10 @@ public abstract class GlueScreen implements Scene<GlueContext, GlueCanvas> {
      * The modifier mask ({@link KeyModifier#getMask()} bits) of the last key or button press handled ({@link #handleInput}).
      */
     private int modifiers;
+    /**
+     * The tooltip the controls ask for while they draw ({@link #getTooltip}).
+     */
+    private final @NotNull GlueTooltip tooltip;
 
     private @Nullable GlueScreen popup;
     private @Nullable GlueScreen owner;
@@ -390,6 +394,7 @@ public abstract class GlueScreen implements Scene<GlueContext, GlueCanvas> {
         this.pointerY    = 0;
         this.doublePress = false;
         this.modifiers   = 0;
+        this.tooltip     = new GlueTooltip();
 
         this.popup = null;
         this.owner = null;
@@ -669,6 +674,23 @@ public abstract class GlueScreen implements Scene<GlueContext, GlueCanvas> {
         GlueSwish.Phase phase = this.swish.getPhase();
 
         return (phase == GlueSwish.Phase.NONE || phase == GlueSwish.Phase.LOCKED) && this.afterLeave == null;
+    }
+
+    /**
+     * @return the screen's tooltip, which its controls ask for while they draw and which is drawn over them
+     */
+    protected final @NotNull GlueTooltip getTooltip() {
+        return this.tooltip;
+    }
+
+    /**
+     * @return {@code true} if the screen takes the pointer: its controls take input, it takes the keys (no popup is over it), no combo box is
+     *         open and the pointer is over the window; {@code false} otherwise
+     * @throws IllegalStateException if the screen is not open
+     */
+    private boolean takesPointer() {
+        return this.isInteractive() && this.openComboBox == null && this.getContext().getDialogStack().findKeyTarget() == this.layer &&
+               this.getContext().isPointerInside();
     }
 
     /**
@@ -1301,7 +1323,8 @@ public abstract class GlueScreen implements Scene<GlueContext, GlueCanvas> {
     }
 
     /**
-     * Draws the screen; the glue's scene stack draws an open popup over it.
+     * Draws the screen, then the open combo box's list and the tooltip its controls asked for ({@link #getTooltip}); the glue's scene stack
+     * draws an open popup over it.
      *
      * @param canvas the glue canvas
      * @throws IOException if an image cannot be read
@@ -1311,6 +1334,7 @@ public abstract class GlueScreen implements Scene<GlueContext, GlueCanvas> {
         // The shared controls draw their text in the color codes of this screen's palette and in its font set.
         canvas.setPalette(this.getPalette());
         canvas.setGameFontsActive(this.isGameDialog());
+        this.tooltip.begin(this.pointerX, this.pointerY, this.takesPointer());
 
         String backgroundImage = this.getBackgroundPath();
 
@@ -1329,6 +1353,8 @@ public abstract class GlueScreen implements Scene<GlueContext, GlueCanvas> {
 
             this.openComboBox.drawList(canvas, this.getDialogLeft() + control.getX(), this.getDialogTop() + control.getY());
         }
+
+        this.tooltip.draw(canvas);
 
         if (this.owner != null) {
             // What the glue draws after a popup (the next popup sets its own, the loading panel) takes the glue's font set again.

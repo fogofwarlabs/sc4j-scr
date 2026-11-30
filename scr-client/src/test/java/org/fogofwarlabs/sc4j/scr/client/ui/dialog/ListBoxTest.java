@@ -166,7 +166,7 @@ final class ListBoxTest {
         lines.setPlayerNames(new byte[][]{"Own".getBytes(StandardCharsets.UTF_8), "Other".getBytes(StandardCharsets.UTF_8)});
         lines.setNameColors(player -> player == LOCAL_PLAYER ? RED : BLUE);
         lines.setLocalPlayer(LOCAL_PLAYER);
-        lines.setChatListener((line, style, color) -> history.add(new String(line, StandardCharsets.UTF_8), style, color));
+        lines.setChatListener((line, style, color, sender, textStart, source) -> history.add(new String(line, StandardCharsets.UTF_8), style, color));
 
         lines.writeChat(LOCAL_PLAYER, "hello".getBytes(StandardCharsets.UTF_8));
         lines.writeChat(OTHER_PLAYER, "hi".getBytes(StandardCharsets.UTF_8));

@@ -589,7 +589,7 @@ final class UnitPositioningTest {
         UnitAccounting accounting = PlayerProgressTestUtils.createUnitAccounting();
         UnitStorageConstructor storageConstructor = game.getUnitStorageConstructor();
         int creationUnitType = ScrUnitIds.TERRAN_MARINE;
-        UnitCreationContext creationInputs = new UnitCreationContext(false, false, false, false, false, CREATION_LOCAL_PLAYER);
+        UnitCreationContext creationInputs = new UnitCreationContext(false, false, false, false, CREATION_LOCAL_PLAYER);
 
         Unit unit = storageConstructor.createStorage(creationInputs,
                                                      accounting,

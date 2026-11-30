@@ -5,6 +5,7 @@ import org.fogofwarlabs.sc4j.engine.client.command.CommandTarget;
 import org.fogofwarlabs.sc4j.engine.client.command.CommandTranslator;
 import org.fogofwarlabs.sc4j.engine.client.command.TargetingMode;
 import org.fogofwarlabs.sc4j.scr.game.extension.ScrButtonInput;
+import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -13,13 +14,19 @@ import org.jetbrains.annotations.Nullable;
  * <p>
  * Targeting stores separate unit-target, ground-target and alternate orders; the alternate order is kept as supplied. The targeting of a
  * plugin target button ({@link ButtonAction#PLUGIN_TARGET}) stores the press instead of orders: its target goes to the game plugins.
- * Placement stores the pressed button's building type. These modes change only local interface state.
+ * Placement stores the pressed button's building type and the owner of the active unit at the press; the placement checks use that owner for
+ * the whole mode, also after the active unit has left the selection. These modes change only local interface state.
  * <p>
  * A targeting or placement mode is the SC:R action waiting in the engine {@link TargetingMode} ({@link #getTargeting}): the map input's
  * engine {@link CommandTranslator} issues it at the next left press on the map through the {@link TargetHandler} (the map input), and a right
  * press cancels it. The mode is normal while no SC:R action waits there.
  */
 public final class InterfaceMode {
+    /**
+     * The placement owner of a placement started without an active unit.
+     */
+    public static final int NO_BUILDER_OWNER = 0xFF;
+
     private static final int NONE = -1;
 
     /**
@@ -91,6 +98,7 @@ public final class InterfaceMode {
     private int groundTargetOrder;
     private int alternateOrder;
     private int placementType;
+    private int placementOwner;
     private @NotNull ButtonAction placementAction;
     private @Nullable ScrButtonInput pluginButton;
 
@@ -106,6 +114,7 @@ public final class InterfaceMode {
         this.groundTargetOrder = NONE;
         this.alternateOrder    = NONE;
         this.placementType     = NONE;
+        this.placementOwner    = NO_BUILDER_OWNER;
         this.placementAction   = ButtonAction.TERRAN_BUILD;
         this.pluginButton      = null;
     }
@@ -169,10 +178,24 @@ public final class InterfaceMode {
     }
 
     /**
+     * @return the owner of the active unit when the placement started, or {@link #NO_BUILDER_OWNER} for a placement started without one
+     */
+    public int getPlacementOwner() {
+        return this.placementOwner;
+    }
+
+    /**
      * @return the action that started the placement
      */
     public @NotNull ButtonAction getPlacementAction() {
         return this.placementAction;
+    }
+
+    /**
+     * @return the construction order of the placement ({@link ButtonAction#getPlacementOrder}), or {@code -1} outside placement
+     */
+    public int getPlacementOrder() {
+        return this.getPlacementType() >= 0 ? this.placementAction.getPlacementOrder() : NONE;
     }
 
     private boolean isWaiting() {
@@ -217,18 +240,20 @@ public final class InterfaceMode {
     }
 
     /**
-     * Enters building placement. A negative building type leaves the normal mode.
+     * Enters building placement and keeps the owner of the active unit for the placement checks. A negative building type leaves the normal mode.
      *
-     * @param action   the placing action
-     * @param unitType the building type
+     * @param action     the placing action
+     * @param unitType   the building type
+     * @param activeUnit the active unit of the selection, or {@code null} for none
      */
-    public void startPlacement(@NotNull ButtonAction action, int unitType) {
+    public void startPlacement(@NotNull ButtonAction action, int unitType, @Nullable Unit activeUnit) {
         this.unitTargetOrder   = NONE;
         this.groundTargetOrder = NONE;
         this.alternateOrder    = NONE;
 
         this.placementAction = action;
         this.placementType   = unitType;
+        this.placementOwner  = activeUnit != null ? activeUnit.getOwnerIndex() : NO_BUILDER_OWNER;
         this.pluginButton    = null;
 
         if (unitType >= 0) {

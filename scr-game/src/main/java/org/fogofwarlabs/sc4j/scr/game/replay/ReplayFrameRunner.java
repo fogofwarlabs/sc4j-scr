@@ -31,8 +31,6 @@ public final class ReplayFrameRunner {
     private final @NotNull GameSpeed timing;
     private final int recordedFrameDuration;
 
-    private final boolean buildingRefreshEnabled;
-    private final boolean statusRefreshEnabled;
     private final boolean foliageEnabled;
 
     private final int @NotNull [] viewport;
@@ -58,8 +56,6 @@ public final class ReplayFrameRunner {
      * @param triggerContext            the initialized trigger scheduler
      * @param timing                    the established profile speed calculation
      * @param recordedSpeed             the recorded replay header speed
-     * @param buildingRefreshEnabled    whether buildings refresh
-     * @param statusRefreshEnabled      whether status refreshes
      * @param foliageEnabled            the established ShowFoliage setting
      * @param viewport                  the tile coordinates and pixel dimensions
      * @param instructionLimit          the movement and script invocation budget
@@ -73,8 +69,6 @@ public final class ReplayFrameRunner {
                              UnitPhase.@NotNull Context unitContext,
                              @NotNull TriggerContext triggerContext,
                              @NotNull GameSpeed timing, int recordedSpeed,
-                             boolean buildingRefreshEnabled,
-                             boolean statusRefreshEnabled,
                              boolean foliageEnabled,
                              int @NotNull [] viewport,
                              int instructionLimit,
@@ -92,9 +86,7 @@ public final class ReplayFrameRunner {
         this.timing                = timing;
         this.recordedFrameDuration = GameSpeed.getBaseDuration(recordedSpeed);
 
-        this.buildingRefreshEnabled = buildingRefreshEnabled;
-        this.statusRefreshEnabled   = statusRefreshEnabled;
-        this.foliageEnabled         = foliageEnabled;
+        this.foliageEnabled = foliageEnabled;
 
         this.viewport = viewport.clone();
 
@@ -195,7 +187,7 @@ public final class ReplayFrameRunner {
         this.enabledWhileGated     = this.triggerContext.getTriggersEnabledWhileGated() | this.triggersEnabledWhileGated;
 
         this.game.getEngineGame().getClock().setPaused(this.triggerContext.getPhaseGate() != 0);
-        this.frame.prepare(elapsedHostTicks, this.buildingRefreshEnabled, this.statusRefreshEnabled, this.viewport, this.instructionLimit);
+        this.frame.prepare(elapsedHostTicks, this.viewport, this.instructionLimit);
         this.game.getEngineGame().getFrameRunner().runFrame();
     }
 
@@ -281,8 +273,6 @@ public final class ReplayFrameRunner {
         hash = HASH_MULTIPLIER * hash + this.recordedFrameDuration;
         hash = HASH_MULTIPLIER * hash + this.displaySeconds;
         hash = HASH_MULTIPLIER * hash + (this.game.getEngineGame().getFrameRunner().isFailed() ? 1 : 0);
-        hash = HASH_MULTIPLIER * hash + (this.buildingRefreshEnabled ? 1 : 0);
-        hash = HASH_MULTIPLIER * hash + (this.statusRefreshEnabled ? 1 : 0);
         hash = HASH_MULTIPLIER * hash + (this.foliageEnabled ? 1 : 0);
         hash = HASH_MULTIPLIER * hash + this.instructionLimit;
         hash = HASH_MULTIPLIER * hash + this.triggerPhaseGate;

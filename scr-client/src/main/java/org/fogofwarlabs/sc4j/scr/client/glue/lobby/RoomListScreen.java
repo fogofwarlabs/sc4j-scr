@@ -956,7 +956,7 @@ public final class RoomListScreen extends GlueScreen {
                                  left + REFRESH_ICON_INSET, top + REFRESH_ICON_INSET,
                                  control.getWidth() - SIDE_COUNT * REFRESH_ICON_INSET, control.getHeight() - SIDE_COUNT * REFRESH_ICON_INSET);
             }
-            case CHAT_PAGE -> this.chatLog.draw(canvas, left, top, control.getWidth(), control.getHeight());
+            case CHAT_PAGE -> this.chatLog.draw(canvas, left, top, control.getWidth(), control.getHeight(), this.getTooltip());
             default -> super.drawControl(canvas, control, left, top);
         }
     }

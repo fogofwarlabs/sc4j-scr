@@ -371,7 +371,8 @@ public final class CreateGameScreen extends FileBrowserScreen {
     private static @NotNull DialogControl moveControl(@NotNull DialogControl control, int id, int top) {
         return ScrDialogControlUtils.createControl(ScrDialogControlUtils.getType(control), id, control.getX(), top, control.getWidth(),
                                                    control.getHeight(), ScrDialogControlUtils.getFlags(control),
-                                                   ScrDialogControlUtils.getContent(control), control.getChildren());
+                                                   ScrDialogControlUtils.getContent(control), ScrDialogControlUtils.getModTextKey(control),
+                                                   control.getChildren());
     }
 
     /**
@@ -1494,7 +1495,7 @@ public final class CreateGameScreen extends FileBrowserScreen {
             }
             case CHAT_PAGE -> {
                 if (this.chat != null) {
-                    this.chatLog.draw(canvas, left, top, control.getWidth(), control.getHeight());
+                    this.chatLog.draw(canvas, left, top, control.getWidth(), control.getHeight(), this.getTooltip());
                 }
             }
             case FOLDER_BUTTON -> {

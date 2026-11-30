@@ -17,6 +17,9 @@ import java.util.*;
  *     <li>{@value #FLAG_ATTRIBUTE_PREFIX}{@code <name>}: one attribute per flag name, such as {@code flag.WS_VISIBLE};</li>
  *     <li>{@value #FLAG_BITS_ATTRIBUTE}: the decimal OR of the flag bits of {@link #toBits}.</li>
  * </ul>
+ * A control a mod adds to a dialog may also have the attribute {@value #MOD_TEXT_ATTRIBUTE}: the key of a text the mod gives in every
+ * language, which the control shows in place of its content ({@link #getModTextKey}).
+ * <p>
  * The native content (a string key, an image or video path) is the control's text. The engine kind and text alignment
  * follow from the native type ({@link #getKind}).
  */
@@ -33,6 +36,10 @@ public final class ScrDialogControlUtils {
      * The attribute holding the decimal flag bits.
      */
     public static final @NotNull String FLAG_BITS_ATTRIBUTE = "flagBits";
+    /**
+     * The attribute holding the key of the mod text a control shows.
+     */
+    public static final @NotNull String MOD_TEXT_ATTRIBUTE = "modText";
 
     /**
      * The value of a flag attribute.
@@ -128,6 +135,29 @@ public final class ScrDialogControlUtils {
                                                        int x, int y, int width, int height,
                                                        @NotNull Set<@NotNull String> flags, @NotNull String content,
                                                        @NotNull List<@NotNull DialogControl> children) {
+        return createControl(type, id, x, y, width, height, flags, content, null, children);
+    }
+
+    /**
+     * Creates the engine control of an SC:R interface control that may show a mod text.
+     *
+     * @param type       the native type
+     * @param id         the control id
+     * @param x          the left edge
+     * @param y          the top edge
+     * @param width      the width, at least {@code 0}
+     * @param height     the height, at least {@code 0}
+     * @param flags      the flag names
+     * @param content    the content: a string key, an image or video path, or an empty string
+     * @param modTextKey the key of the mod text the control shows in place of its content, or {@code null} for none
+     * @param children   the child elements in drawing order
+     * @return the control
+     * @throws IllegalArgumentException if a size is negative
+     */
+    public static @NotNull DialogControl createControl(@NotNull ScrControlType type, int id,
+                                                       int x, int y, int width, int height,
+                                                       @NotNull Set<@NotNull String> flags, @NotNull String content, @Nullable String modTextKey,
+                                                       @NotNull List<@NotNull DialogControl> children) {
         Map<String, String> attributes = new LinkedHashMap<>();
         TextAlignment alignment = switch (type) {
             case CTEXT -> TextAlignment.CENTER;
@@ -144,6 +174,10 @@ public final class ScrDialogControlUtils {
         }
 
         attributes.put(FLAG_BITS_ATTRIBUTE, Integer.toString(toBits(flags)));
+
+        if (modTextKey != null) {
+            attributes.put(MOD_TEXT_ATTRIBUTE, modTextKey);
+        }
 
         return new DialogControl(id, getKind(type), x, y, width, height, content.isEmpty() ? null : content, alignment, null, attributes, children);
     }
@@ -211,6 +245,16 @@ public final class ScrDialogControlUtils {
         String text = control.getText();
 
         return text == null ? "" : text;
+    }
+
+    /**
+     * Returns the key of the mod text a control shows in place of its content.
+     *
+     * @param control the control
+     * @return the key, or {@code null} for a control that shows its content
+     */
+    public static @Nullable String getModTextKey(@NotNull DialogControl control) {
+        return control.getAttributes().get(MOD_TEXT_ATTRIBUTE);
     }
 
     /**

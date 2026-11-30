@@ -12,6 +12,7 @@ import org.fogofwarlabs.sc4j.engine.resource.graphics.Picture;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet;
 import org.fogofwarlabs.sc4j.engine.terrain.TerrainGrid;
 import org.fogofwarlabs.sc4j.scr.client.extension.ScrTextPresenter;
+import org.fogofwarlabs.sc4j.scr.client.ui.text.ShownTextUtils;
 import org.fogofwarlabs.sc4j.scr.content.ScrResources;
 import org.fogofwarlabs.sc4j.scr.core.GameSettings;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkUnit;
@@ -24,6 +25,7 @@ import org.fogofwarlabs.sc4j.scr.game.combat.ScrShieldLayer;
 import org.fogofwarlabs.sc4j.scr.game.combat.UnitTargeting;
 import org.fogofwarlabs.sc4j.scr.game.extension.*;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameFrame;
+import org.fogofwarlabs.sc4j.scr.game.order.UnitOrderEligibility;
 import org.fogofwarlabs.sc4j.scr.game.order.UnitSelection;
 import org.fogofwarlabs.sc4j.scr.game.path.PathPool;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
@@ -362,6 +364,13 @@ public final class ScrGameView implements GameView {
     }
 
     /**
+     * @return the order eligibility tests of the game
+     */
+    public @NotNull UnitOrderEligibility getUnitOrderEligibility() {
+        return this.game.getUnitOrderEligibility();
+    }
+
+    /**
      * @return the cargo of the game's transports, read only
      */
     public @NotNull TransportCargo getUnitTransport() {
@@ -423,13 +432,13 @@ public final class ScrGameView implements GameView {
     }
 
     /**
-     * Returns the text a map text shows ({@link ScrTextPresenter#presentMapText}).
+     * Returns the text a map text shows ({@link ShownTextUtils#presentMapText}).
      *
      * @param text the map text
      * @return the shown text
      */
     public @NotNull String presentMapText(@NotNull String text) {
-        return this.textPresenter.presentMapText(text, this.textTarget);
+        return ShownTextUtils.presentMapText(this.textPresenter, text, this.textTarget);
     }
 
     /**
@@ -660,6 +669,24 @@ public final class ScrGameView implements GameView {
         }
 
         return null;
+    }
+
+    /**
+     * Finds the fog level of explored tiles that are not visible: the first level a plugin of the game gives
+     * ({@link ScrGamePlugin#findExploredFogLevel}).
+     *
+     * @return the level, {@code 0} to {@code 255}, or {@code -1} for the native level
+     */
+    public int findExploredFogLevel() {
+        for (ScrGamePlugin plugin : this.game.getPlugins()) {
+            int level = plugin.findExploredFogLevel();
+
+            if (level >= 0) {
+                return level;
+            }
+        }
+
+        return -1;
     }
 
     /**

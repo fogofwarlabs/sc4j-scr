@@ -210,7 +210,7 @@ final class PreplacedUnitLoaderUtilsTest {
                 game.getPlayerTable().setUnitAccounting(accounting);
                 game.setUnitStrengthTable(new UnitStrengthTable(gameData.getUnitTypes(), gameData.getWeaponTypes()));
 
-                Unit unit = PreplacedUnitLoaderUtils.create(new UnitCreationContext(false, true, true, false, true, 0), game,
+                Unit unit = PreplacedUnitLoaderUtils.create(new UnitCreationContext(false, true, true, true, 0), game,
                                                             unitType,
                                                             RESOURCE_POSITION_X, RESOURCE_POSITION_Y,
                                                             PlayerTable.NEUTRAL_PLAYER_ID, 0,

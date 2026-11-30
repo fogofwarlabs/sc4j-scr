@@ -244,12 +244,21 @@ public class ScrControl extends Control {
     }
 
     /**
+     * Returns the control's string: the replacement; the mod text of a control that names one ({@link ScrDialogControlUtils#getModTextKey}),
+     * which the control strings give for the key they lack; or the control's content resolved.
+     *
      * @param controlTexts resolves a content key through the control strings, empty when unknown
-     * @return the control's string: the replacement, or its content resolved
+     * @return the control's string
      */
     public @NotNull String getControlString(@NotNull Function<String, String> controlTexts) {
         if (this.replacedText != null) {
             return this.replacedText;
+        }
+
+        String modTextKey = ScrDialogControlUtils.getModTextKey(this.getDefinition());
+
+        if (modTextKey != null) {
+            return controlTexts.apply(modTextKey);
         }
 
         String content = ScrDialogControlUtils.getContent(this.getDefinition());
@@ -265,7 +274,8 @@ public class ScrControl extends Control {
 
     /**
      * Returns the drawn string: the control string without the hotkey character of a {@code WS_HOTKEY} string, a set text too (the first
-     * character of every {@code WS_HOTKEY} control string is skipped), and of a page control's hotkey string ({@link #hasHotkey}).
+     * character of every {@code WS_HOTKEY} control string is skipped), and of the hotkey string of a page control or a mod text
+     * ({@link #hasHotkey}).
      *
      * @param controlTexts resolves a content key through the control strings
      * @return the drawn string
@@ -293,7 +303,8 @@ public class ScrControl extends Control {
 
     /**
      * Tests whether the control's string starts with its hotkey: a dialog control by its {@code WS_HOTKEY} flag, a page control
-     * ({@link WebPanelStyleUtils#FLAG}) by the string itself, as the pages read every installed string ({@link InterfaceText#isHotkeyString}).
+     * ({@link WebPanelStyleUtils#FLAG}) and a control with a mod text ({@link ScrDialogControlUtils#getModTextKey}) by the string itself, as
+     * the pages read every installed string ({@link InterfaceText#isHotkeyString}).
      *
      * @param text the control's string
      * @return {@code true} if the first character is the hotkey, {@code false} otherwise
@@ -303,6 +314,10 @@ public class ScrControl extends Control {
 
         if (text.isEmpty()) {
             return false;
+        }
+
+        if (ScrDialogControlUtils.getModTextKey(definition) != null) {
+            return InterfaceText.isHotkeyString(text);
         }
 
         return ScrDialogControlUtils.hasFlag(definition, HOTKEY_FLAG) ||

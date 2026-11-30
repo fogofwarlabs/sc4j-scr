@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.scr.client.ui.observer;
 
 import org.fogofwarlabs.sc4j.engine.client.input.Key;
 import org.fogofwarlabs.sc4j.engine.client.input.KeyModifier;
+import org.fogofwarlabs.sc4j.scr.client.ui.dialog.WebTooltip;
 import org.fogofwarlabs.sc4j.scr.client.ui.text.GluText;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -51,21 +52,9 @@ public final class ReplaySideBar {
     public static final @NotNull String BACKGROUND_IMAGE = "NavigationBar.png";
 
     /**
-     * The tooltip's content width ({@code min-width} and {@code max-width: 150px}).
+     * The tooltip's content width ({@code min-width} and {@code max-width: 150px}); its box is the pages' tooltip ({@link WebTooltip}).
      */
     public static final float TOOLTIP_WIDTH = 150;
-    /**
-     * The tooltip's padding.
-     */
-    public static final float TOOLTIP_PADDING = 5;
-    /**
-     * The tooltip's border width ({@code 1px solid #6c0000}).
-     */
-    public static final float TOOLTIP_BORDER = 1;
-    /**
-     * The tooltip's corner radius ({@code border-radius: 4px}).
-     */
-    public static final float TOOLTIP_RADIUS = 4;
     /**
      * The distance of the tooltip's right edge from the bar's right edge ({@code right: 30px}).
      */
@@ -75,17 +64,13 @@ public final class ReplaySideBar {
      */
     public static final float TOOLTIP_TOP = -6;
     /**
-     * The tooltip's font size.
-     */
-    public static final float TOOLTIP_FONT = 8;
-    /**
      * The gap after the header ({@code .tooltip_header} {@code margin-right: 2px}).
      */
     public static final float TOOLTIP_HEADER_GAP = 2;
     /**
-     * The header and connective color ({@code .ToolTip} {@code color: #a2b1f5}).
+     * The header and connective color: the tooltip's text color ({@link WebTooltip#TEXT}).
      */
-    public static final int TOOLTIP_TEXT = 0xA2B1F5FF;
+    public static final int TOOLTIP_TEXT = WebTooltip.TEXT;
     /**
      * The hotkey color ({@code .tooltip_hotkey} {@code color: #fff}).
      */

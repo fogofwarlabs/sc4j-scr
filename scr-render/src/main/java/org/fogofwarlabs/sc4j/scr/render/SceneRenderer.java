@@ -487,21 +487,25 @@ public interface SceneRenderer {
      * @param visionMask the eight-bit mask of players whose vision is shown
      */
     default void drawFog(@NotNull IntUnaryOperator tileFlags, int visionMask) {
-        this.drawFog(tileFlags, visionMask, OverlayPass.DEFAULT_VISIBLE_LEVEL, false);
+        int visibleLevel = OverlayPass.DEFAULT_VISIBLE_LEVEL;
+
+        this.drawFog(tileFlags, visionMask, visibleLevel, OverlayPass.getNativeExploredLevel(visibleLevel), false);
     }
 
     /**
-     * Darkens the world by the fog of war with the game's level of visible tiles; this is the last world drawing of a scene.
+     * Darkens the world by the fog of war with the levels of visible and explored tiles; this is the last world drawing of a scene. Unexplored
+     * tiles are black.
      * <p>
      * An observer slot darkens through the observer table, whose alpha stops at {@code 218}, so unexplored ground stays faintly visible. The replay
      * viewer is not an observer (its local human is a player slot).
      *
-     * @param tileFlags    the current tile flag DWORD for each row-major tile index (low byte: not visible per player, second byte: not explored per player)
-     * @param visionMask   the eight-bit mask of players whose vision is shown
-     * @param visibleLevel the fog level of visible tiles, the game's visible level BYTE (default {@code 31}); explored tiles get half of it
-     * @param observer     whether the local human is an observer slot ({@code 0x80..0x83})
+     * @param tileFlags     the current tile flag DWORD for each row-major tile index (low byte: not visible per player, second byte: not explored per player)
+     * @param visionMask    the eight-bit mask of players whose vision is shown
+     * @param visibleLevel  the fog level of visible tiles, the game's visible level BYTE (default {@code 31})
+     * @param exploredLevel the fog level of explored tiles that are not visible, a BYTE (natively {@link OverlayPass#getNativeExploredLevel})
+     * @param observer      whether the local human is an observer slot ({@code 0x80..0x83})
      */
-    void drawFog(@NotNull IntUnaryOperator tileFlags, int visionMask, int visibleLevel, boolean observer);
+    void drawFog(@NotNull IntUnaryOperator tileFlags, int visionMask, int visibleLevel, int exploredLevel, boolean observer);
 
     /**
      * Lets another renderer draw into the scene between the scene's own draws, such as above the terrain and below the sprites: submits the
