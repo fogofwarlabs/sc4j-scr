@@ -10,6 +10,7 @@ import org.fogofwarlabs.sc4j.scr.data.format.casc.CascStorage;
 import org.fogofwarlabs.sc4j.scr.data.format.dat.PortdataDat;
 import org.fogofwarlabs.sc4j.scr.data.resource.ScrModFiles;
 import org.fogofwarlabs.sc4j.scr.data.resource.ScrModPortrait;
+import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceProvider;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -66,7 +67,8 @@ final class PortraitPlayerTest {
         Assertions.assertEquals(PortdataDat.PORTRAIT_COUNT, portrait);
 
         try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath())) {
-            PortraitPlayer player = new PortraitPlayer(storage, PortraitTables.load(storage), decoder);
+            ScrResourceProvider resources = ScrResourceProvider.borrow(storage);
+            PortraitPlayer player = new PortraitPlayer(resources, PortraitTables.load(resources), decoder);
             Object unit = new Object();
 
             player.setAddedGraphics(added);
@@ -75,17 +77,21 @@ final class PortraitPlayerTest {
             Assertions.assertEquals(SD_IDLE + 0 + ScrModPortrait.CLIP_EXTENSION, readShownFile(player, portrait));
 
             player.setPrefix(HD_PREFIX);
+
             Assertions.assertEquals(HD_IDLE + 0 + ScrModPortrait.CLIP_EXTENSION, readShownFile(player, portrait));
 
             player.setPrefix(HD2_PREFIX);
+
             Assertions.assertEquals(SD_IDLE + 0 + ScrModPortrait.CLIP_EXTENSION, readShownFile(player, portrait), "HD2 plays the SD clips");
 
             player.talk(0, TALK_MILLISECONDS);
+
             Assertions.assertTrue(readShownFile(player, portrait).startsWith(SD_TALKING));
 
             player.stopTalking();
             player.setPrefix(SD_PREFIX);
             player.show(unit, MARINE_PORTRAIT, 0);
+
             Assertions.assertNotNull(waitForFrame(player, MARINE_PORTRAIT).getPath());
             Assertions.assertTrue(waitForFrame(player, MARINE_PORTRAIT).getPath().startsWith(SD_PREFIX), "An installed portrait plays installed clips");
 

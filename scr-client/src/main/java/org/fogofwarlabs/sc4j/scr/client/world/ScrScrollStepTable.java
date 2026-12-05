@@ -1,6 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.client.world;
 
-import org.fogofwarlabs.sc4j.engine.client.world.ScrollStepTable;
+import org.fogofwarlabs.sc4j.engine.client.camera.scripted.ScrollStepTable;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.LocalInterfaceState;
 import org.jetbrains.annotations.NotNull;
 

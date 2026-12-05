@@ -2,10 +2,10 @@ package org.fogofwarlabs.sc4j.scr.net.lan;
 
 import org.fogofwarlabs.sc4j.base.binary.LittleEndianUtils;
 import org.fogofwarlabs.sc4j.base.log.Logger;
-import org.fogofwarlabs.sc4j.base.text.TerminatedStringUtils;
-import org.fogofwarlabs.sc4j.engine.net.lobby.MapFileMatch;
-import org.fogofwarlabs.sc4j.engine.net.lobby.MapFolders;
+import org.fogofwarlabs.sc4j.engine.map.storage.MapFileMatch;
+import org.fogofwarlabs.sc4j.engine.map.storage.MapFolders;
 import org.fogofwarlabs.sc4j.scr.core.FileNameUtils;
+import org.fogofwarlabs.sc4j.scr.core.TerminatedStringUtils;
 import org.fogofwarlabs.sc4j.scr.net.provider.ProviderPeer;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -91,7 +91,7 @@ public final class LanMapTransfer {
     /**
      * The offset of the file id in every message.
      */
-    private static final int IDENTIFIER_OFFSET = 1;
+    private static final int ID_OFFSET = 1;
     /**
      * The offset of the owner in the status, chunk, acknowledgement and stop messages.
      */
@@ -181,25 +181,27 @@ public final class LanMapTransfer {
      * A file the local player shares as its owner.
      */
     public static final class SharedFile {
-        private final int identifier;
+        private final int id;
         private final int size;
         private final int checksum;
         private final @NotNull Path path;
+
         private final @NotNull List<PlayerState> players;
 
-        private SharedFile(int identifier, int size, int checksum, @NotNull Path path) {
-            this.identifier = identifier;
-            this.size       = size;
-            this.checksum   = checksum;
-            this.path       = path;
-            this.players    = new ArrayList<>();
+        private SharedFile(int id, int size, int checksum, @NotNull Path path) {
+            this.id       = id;
+            this.size     = size;
+            this.checksum = checksum;
+            this.path     = path;
+
+            this.players = new ArrayList<>();
         }
 
         /**
          * @return the file id
          */
-        public int getIdentifier() {
-            return this.identifier;
+        public int getId() {
+            return this.id;
         }
 
         /**
@@ -229,13 +231,15 @@ public final class LanMapTransfer {
      */
     private static final class PlayerState {
         private final int player;
+
         private int state;
         private int bytes;
 
         private PlayerState(int player) {
             this.player = player;
-            this.state  = STATE_INFORMED;
-            this.bytes  = 0;
+
+            this.state = STATE_INFORMED;
+            this.bytes = 0;
         }
     }
 
@@ -243,15 +247,17 @@ public final class LanMapTransfer {
      * One file a player receives or holds.
      */
     public static final class Transfer {
-        private final int identifier;
+        private final int id;
         private final int owner;
         private final int size;
         private final int checksum;
         private @NotNull String name;
 
         private int flags;
+
         private int sendOffset;
         private int target;
+
         private int source;
         private int bytes;
 
@@ -259,18 +265,20 @@ public final class LanMapTransfer {
         private @Nullable Path file;
         private boolean downloading;
 
-        private Transfer(int identifier, int owner, int size, int checksum) {
-            this.identifier = identifier;
-            this.owner      = owner;
-            this.size       = size;
-            this.checksum   = checksum;
-            this.name       = "";
+        private Transfer(int id, int owner, int size, int checksum) {
+            this.id       = id;
+            this.owner    = owner;
+            this.size     = size;
+            this.checksum = checksum;
+            this.name     = "";
 
-            this.flags      = FLAG_READY;
+            this.flags = FLAG_READY;
+
             this.sendOffset = 0;
             this.target     = 0;
-            this.source     = 0;
-            this.bytes      = 0;
+
+            this.source = 0;
+            this.bytes  = 0;
 
             this.data        = new byte[size];
             this.file        = null;
@@ -280,8 +288,8 @@ public final class LanMapTransfer {
         /**
          * @return the file id
          */
-        public int getIdentifier() {
-            return this.identifier;
+        public int getId() {
+            return this.id;
         }
 
         /**
@@ -403,12 +411,14 @@ public final class LanMapTransfer {
 
 
     private final int localPlayer;
+
     private final @NotNull Sender sender;
     private final int chunkSize;
 
     private final @NotNull List<SharedFile> sharedFiles;
     private final @NotNull List<Transfer> transfers;
-    private int nextIdentifier;
+
+    private int nextId;
 
     private @NotNull MapFolders folders;
     private @Nullable LanMapDownloader downloader;
@@ -422,12 +432,14 @@ public final class LanMapTransfer {
      */
     public LanMapTransfer(int localPlayer, @NotNull Sender sender, int messageSize) {
         this.localPlayer = localPlayer;
-        this.sender      = sender;
-        this.chunkSize   = messageSize - CHUNK_HEADER;
 
-        this.sharedFiles    = new ArrayList<>();
-        this.transfers      = new ArrayList<>();
-        this.nextIdentifier = 0;
+        this.sender    = sender;
+        this.chunkSize = messageSize - CHUNK_HEADER;
+
+        this.sharedFiles = new ArrayList<>();
+        this.transfers   = new ArrayList<>();
+
+        this.nextId = 0;
 
         this.folders    = new MapFolders(List.of(), null);
         this.downloader = null;
@@ -504,7 +516,7 @@ public final class LanMapTransfer {
     public @Nullable SharedFile share(@NotNull Path path) {
         String name = getFileName(path);
 
-        if (name.getBytes(StandardCharsets.UTF_8).length >= NAME_LIMIT || this.localPlayer == ProviderPeer.UNKNOWN_IDENTIFIER) {
+        if (name.getBytes(StandardCharsets.UTF_8).length >= NAME_LIMIT || this.localPlayer == ProviderPeer.UNKNOWN_ID) {
             return null;
         }
 
@@ -522,7 +534,7 @@ public final class LanMapTransfer {
             return null;
         }
 
-        SharedFile shared = new SharedFile(this.nextIdentifier++ & BYTE_MASK, contents.length, calculateChecksum(contents, contents.length), path);
+        SharedFile shared = new SharedFile(this.nextId++ & BYTE_MASK, contents.length, calculateChecksum(contents, contents.length), path);
 
         this.sharedFiles.add(shared);
 
@@ -560,7 +572,7 @@ public final class LanMapTransfer {
 
         ByteBuffer information = ByteBuffer.allocate(INFORMATION_NAME_OFFSET + encoded.length + 1).order(ByteOrder.LITTLE_ENDIAN);
 
-        information.put((byte) INFORMATION).put((byte) shared.identifier).putInt(shared.size).putInt(shared.checksum).put(encoded).put((byte) 0);
+        information.put((byte) INFORMATION).put((byte) shared.id).putInt(shared.size).putInt(shared.checksum).put(encoded).put((byte) 0);
         this.sender.send(player, information.array());
     }
 
@@ -667,7 +679,7 @@ public final class LanMapTransfer {
             return;
         }
 
-        SharedFile shared = this.findShared(data[IDENTIFIER_OFFSET] & BYTE_MASK);
+        SharedFile shared = this.findShared(data[ID_OFFSET] & BYTE_MASK);
 
         if (shared == null) {
             return;
@@ -714,9 +726,9 @@ public final class LanMapTransfer {
 
             ByteBuffer order = ByteBuffer.allocate(SEND_SIZE).order(ByteOrder.LITTLE_ENDIAN);
 
-            order.put((byte) SEND).put((byte) shared.identifier).put((byte) needer.player).putInt(needer.bytes);
+            order.put((byte) SEND).put((byte) shared.id).put((byte) needer.player).putInt(needer.bytes);
             this.sender.send(holder.player, order.array());
-            LOGGER.info("LAN MAP TRANSFER ORDER: file " + shared.identifier + ", player " + holder.player +
+            LOGGER.info("LAN MAP TRANSFER ORDER: file " + shared.id + ", player " + holder.player +
                         " sends to player " + needer.player + " from byte " + Integer.toUnsignedString(needer.bytes));
 
             needer.state = FLAG_RECEIVING;
@@ -762,13 +774,13 @@ public final class LanMapTransfer {
         }
 
         if (size < 0) {
-            LOGGER.warning("LAN MAP TRANSFER: file " + (data[IDENTIFIER_OFFSET] & BYTE_MASK) + " of " + Integer.toUnsignedString(size) +
+            LOGGER.warning("LAN MAP TRANSFER: file " + (data[ID_OFFSET] & BYTE_MASK) + " of " + Integer.toUnsignedString(size) +
                            " bytes refused");
 
             return;
         }
 
-        Transfer transfer = new Transfer(data[IDENTIFIER_OFFSET] & BYTE_MASK, sender,
+        Transfer transfer = new Transfer(data[ID_OFFSET] & BYTE_MASK, sender,
                                          size, LittleEndianUtils.readInt32(data, INFORMATION_CHECKSUM_OFFSET));
 
         this.transfers.addFirst(transfer);
@@ -821,7 +833,7 @@ public final class LanMapTransfer {
             return;
         }
 
-        Transfer transfer = this.findTransfer(data[IDENTIFIER_OFFSET] & BYTE_MASK, sender);
+        Transfer transfer = this.findTransfer(data[ID_OFFSET] & BYTE_MASK, sender);
 
         if (transfer == null || (transfer.flags & FLAG_SENDING) != 0) {
             return;
@@ -847,7 +859,7 @@ public final class LanMapTransfer {
             return;
         }
 
-        Transfer transfer = this.findTransfer(data[IDENTIFIER_OFFSET] & BYTE_MASK, sender);
+        Transfer transfer = this.findTransfer(data[ID_OFFSET] & BYTE_MASK, sender);
 
         if (transfer != null) {
             this.transfers.remove(transfer);
@@ -874,7 +886,7 @@ public final class LanMapTransfer {
             return;
         }
 
-        Transfer transfer = this.findTransfer(data[IDENTIFIER_OFFSET] & BYTE_MASK, data[OWNER_OFFSET] & BYTE_MASK);
+        Transfer transfer = this.findTransfer(data[ID_OFFSET] & BYTE_MASK, data[OWNER_OFFSET] & BYTE_MASK);
 
         if (transfer == null || transfer.downloading) {
             return;
@@ -883,7 +895,7 @@ public final class LanMapTransfer {
         int offset = LittleEndianUtils.readInt32(data, CHUNK_START_OFFSET);
 
         if (offset == transfer.size || Integer.compareUnsigned(offset + length, transfer.size) > 0 || offset != transfer.bytes) {
-            this.sender.send(sender, new byte[]{STOP, (byte) transfer.identifier, (byte) transfer.owner});
+            this.sender.send(sender, new byte[]{STOP, (byte) transfer.id, (byte) transfer.owner});
             this.sendStatus(transfer);
 
             return;
@@ -896,7 +908,7 @@ public final class LanMapTransfer {
 
         ByteBuffer acknowledgement = ByteBuffer.allocate(ACKNOWLEDGE_SIZE).order(ByteOrder.LITTLE_ENDIAN);
 
-        acknowledgement.put((byte) ACKNOWLEDGE).put((byte) transfer.identifier).put((byte) transfer.owner).putInt(transfer.bytes);
+        acknowledgement.put((byte) ACKNOWLEDGE).put((byte) transfer.id).put((byte) transfer.owner).putInt(transfer.bytes);
         this.sender.send(transfer.source, acknowledgement.array());
 
         if (transfer.bytes != transfer.size) {
@@ -904,7 +916,7 @@ public final class LanMapTransfer {
         }
 
         if (calculateChecksum(transfer.data, transfer.size) != transfer.checksum) {
-            LOGGER.warning("LAN MAP TRANSFER: file " + transfer.identifier + " checksum mismatch, starting over");
+            LOGGER.warning("LAN MAP TRANSFER: file " + transfer.id + " checksum mismatch, starting over");
             transfer.flags &= ~FLAG_RECEIVING;
             transfer.bytes = 0;
             this.sendStatus(transfer);
@@ -933,7 +945,7 @@ public final class LanMapTransfer {
             return;
         }
 
-        Transfer transfer = this.findTransfer(data[IDENTIFIER_OFFSET] & BYTE_MASK, data[OWNER_OFFSET] & BYTE_MASK);
+        Transfer transfer = this.findTransfer(data[ID_OFFSET] & BYTE_MASK, data[OWNER_OFFSET] & BYTE_MASK);
 
         if (transfer == null || (transfer.flags & FLAG_SENDING) == 0) {
             return;
@@ -959,7 +971,7 @@ public final class LanMapTransfer {
             return;
         }
 
-        Transfer transfer = this.findTransfer(data[IDENTIFIER_OFFSET] & BYTE_MASK, data[OWNER_OFFSET] & BYTE_MASK);
+        Transfer transfer = this.findTransfer(data[ID_OFFSET] & BYTE_MASK, data[OWNER_OFFSET] & BYTE_MASK);
 
         if (transfer == null) {
             return;
@@ -995,7 +1007,7 @@ public final class LanMapTransfer {
 
         ByteBuffer chunk = ByteBuffer.allocate(CHUNK_HEADER + length).order(ByteOrder.LITTLE_ENDIAN);
 
-        chunk.put((byte) CHUNK).put((byte) transfer.identifier).put((byte) transfer.owner).putInt(offset).putShort((short) length);
+        chunk.put((byte) CHUNK).put((byte) transfer.id).put((byte) transfer.owner).putInt(offset).putShort((short) length);
         chunk.put(transfer.data, offset, length);
         this.sender.send(transfer.target, chunk.array());
 
@@ -1028,7 +1040,7 @@ public final class LanMapTransfer {
         }
 
         if (contents.length != transfer.size || calculateChecksum(contents, contents.length) != transfer.checksum) {
-            LOGGER.warning("LAN MAP DOWNLOAD: file " + transfer.identifier + " does not match its information, downloading it in chunks");
+            LOGGER.warning("LAN MAP DOWNLOAD: file " + transfer.id + " does not match its information, downloading it in chunks");
             this.downloadNatively(transfer);
 
             return false;
@@ -1083,7 +1095,7 @@ public final class LanMapTransfer {
     private void sendStatus(@NotNull Transfer transfer) {
         ByteBuffer status = ByteBuffer.allocate(STATUS_SIZE).order(ByteOrder.LITTLE_ENDIAN);
 
-        status.put((byte) STATUS).put((byte) transfer.identifier).put((byte) transfer.owner).put((byte) transfer.flags).putInt(transfer.bytes);
+        status.put((byte) STATUS).put((byte) transfer.id).put((byte) transfer.owner).put((byte) transfer.flags).putInt(transfer.bytes);
         this.sender.send(transfer.owner, status.array());
     }
 
@@ -1096,7 +1108,7 @@ public final class LanMapTransfer {
      */
     private @Nullable Path findLocalFile(@NotNull Transfer transfer) {
         if (transfer.owner == this.localPlayer) {
-            SharedFile shared = this.findShared(transfer.identifier);
+            SharedFile shared = this.findShared(transfer.id);
 
             return shared == null ? null : shared.path;
         }
@@ -1129,9 +1141,9 @@ public final class LanMapTransfer {
         return true;
     }
 
-    private @Nullable SharedFile findShared(int identifier) {
+    private @Nullable SharedFile findShared(int id) {
         for (SharedFile shared : this.sharedFiles) {
-            if (shared.identifier == identifier) {
+            if (shared.id == id) {
                 return shared;
             }
         }
@@ -1139,9 +1151,9 @@ public final class LanMapTransfer {
         return null;
     }
 
-    private @Nullable Transfer findTransfer(int identifier, int owner) {
+    private @Nullable Transfer findTransfer(int id, int owner) {
         for (Transfer transfer : this.transfers) {
-            if (transfer.identifier == identifier && transfer.owner == owner) {
+            if (transfer.id == id && transfer.owner == owner) {
                 return transfer;
             }
         }
@@ -1159,7 +1171,7 @@ public final class LanMapTransfer {
     public void close(@Nullable SharedFile lobbyMap) {
         if (lobbyMap != null) {
             for (PlayerState state : lobbyMap.players) {
-                this.sender.send(state.player, new byte[]{CANCEL, (byte) lobbyMap.identifier});
+                this.sender.send(state.player, new byte[]{CANCEL, (byte) lobbyMap.id});
             }
         }
 

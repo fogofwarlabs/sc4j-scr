@@ -218,17 +218,22 @@ public final class CreditsScreen extends GlueScreen {
 
     private final @NotNull List<String> names;
     private final @NotNull List<Integer> styles;
+
     private final @NotNull List<Block> blocks;
     private float contentHeight;
 
     private float scrollTop;
     private float scrollValue;
+
     private boolean upHeld;
     private boolean downHeld;
     private boolean keyScrolling;
+
     private boolean autoScrolling;
     private long autoScrollAt;
+
     private long lastFrameTime;
+
     private boolean ended;
 
     /**
@@ -243,20 +248,25 @@ public final class CreditsScreen extends GlueScreen {
         this.music    = music;
         this.finished = finished;
 
-        this.names         = new ArrayList<>();
-        this.styles        = new ArrayList<>();
+        this.names  = new ArrayList<>();
+        this.styles = new ArrayList<>();
+
         this.blocks        = new ArrayList<>();
         this.contentHeight = -1;
 
-        this.scrollTop     = 0;
-        this.scrollValue   = 0;
-        this.upHeld        = false;
-        this.downHeld      = false;
-        this.keyScrolling  = false;
+        this.scrollTop   = 0;
+        this.scrollValue = 0;
+
+        this.upHeld       = false;
+        this.downHeld     = false;
+        this.keyScrolling = false;
+
         this.autoScrolling = false;
         this.autoScrollAt  = -1;
+
         this.lastFrameTime = -1;
-        this.ended         = false;
+
+        this.ended = false;
     }
 
     /**
@@ -273,7 +283,7 @@ public final class CreditsScreen extends GlueScreen {
         }
 
         try {
-            parseEntries(new String(glueContext.getCanvas().getStorage().readFile(PAGE_SCRIPT), StandardCharsets.UTF_8), this.names, this.styles);
+            parseEntries(new String(glueContext.getCanvas().getResources().readFile(PAGE_SCRIPT), StandardCharsets.UTF_8), this.names, this.styles);
         } catch (IOException exception) {
             LOGGER.warning("CREDITS UNAVAILABLE: " + exception.getMessage());
         }

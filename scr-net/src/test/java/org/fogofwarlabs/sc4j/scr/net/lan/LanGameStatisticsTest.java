@@ -32,9 +32,9 @@ final class LanGameStatisticsTest {
     private static final int OBSERVER_LIMIT = 3;
     private static final int CLOSED_SLOT_COUNT = 1;
     /**
-     * Statistics whose fields all hold their defaults but the saved game identifier and the replay flag.
+     * Statistics whose fields all hold their defaults but the saved game ID and the replay flag.
      */
-    private static final int SAVE_GAME_IDENTIFIER = 0x9ABCDEF0;
+    private static final int SAVE_GAME_ID = 0x9ABCDEF0;
     private static final int DEFAULT_MAP_SIZE = 256;
     private static final int DEFAULT_MAXIMUM_PLAYERS = 8;
     private static final int DEFAULT_SPEED = 4;
@@ -103,7 +103,7 @@ final class LanGameStatisticsTest {
 
     @Test
     void encode_should_leave_every_default_field_empty_and_parse_should_restore_the_defaults() {
-        LanGameStatistics statistics = new LanGameStatistics(SAVE_GAME_IDENTIFIER,
+        LanGameStatistics statistics = new LanGameStatistics(SAVE_GAME_ID,
                                                              DEFAULT_MAP_SIZE, DEFAULT_MAP_SIZE,
                                                              1, DEFAULT_MAXIMUM_PLAYERS,
                                                              DEFAULT_SPEED, 0,
@@ -117,7 +117,7 @@ final class LanGameStatisticsTest {
         LanGameStatistics parsed = LanGameStatistics.parse(DEFAULT_STATISTICS);
 
         Assertions.assertNotNull(parsed);
-        Assertions.assertEquals(SAVE_GAME_IDENTIFIER, parsed.getSaveGameId());
+        Assertions.assertEquals(SAVE_GAME_ID, parsed.getSaveGameId());
         Assertions.assertEquals(DEFAULT_MAP_SIZE, parsed.getMapWidth());
         Assertions.assertEquals(DEFAULT_MAXIMUM_PLAYERS, parsed.getMaximumPlayers());
         Assertions.assertEquals(DEFAULT_SPEED, parsed.getSpeed());

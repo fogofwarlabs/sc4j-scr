@@ -41,7 +41,7 @@ final class ProductionTooltipUtilsTest {
         try (ClientSession session = ClientSession.startCampaign(ExternalInput.INSTALLATION.getPath(),
                                                                  "bw-terran-1", "Tester", FASTEST_SPEED, ClientSessionScenario.GAME_SEED,
                                                                  "enUS")) {
-            StatText text = StatText.load(session.getStorage(), "enUS");
+            StatText text = StatText.load(session.getResources(), "enUS");
             StatusPanel.Icon icon = new StatusPanel.Icon(UPGRADE_ICON_FRAME, StatusPanel.Icon.UPGRADE, INFANTRY_ARMOR);
             Game game = session.getGame();
             GameData gameData = game.getGameData();
@@ -61,7 +61,7 @@ final class ProductionTooltipUtilsTest {
     void production_tooltips_name_canceled_item() throws IOException {
         try (ClientSession session = ClientReplayScenario.start(REPLAY, REPLAY_START_FRAME)) {
             Game game = session.getGame();
-            StatText text = StatText.load(session.getStorage(), "enUS");
+            StatText text = StatText.load(session.getResources(), "enUS");
             Unit commandCenter = ClientReplayScenario.findCompletedUnits(game, 0, ScrUnitIds.TERRAN_COMMAND_CENTER).getFirst();
             StatusPanel.Icon worker = new StatusPanel.Icon(ScrUnitIds.TERRAN_SCV, StatusPanel.Icon.UNIT, ScrUnitIds.TERRAN_SCV);
             StatusPanel.Icon emptySlot = new StatusPanel.Icon(EMPTY_QUEUE_ICON_FRAME, StatusPanel.Icon.EMPTY_QUEUE_SLOT, 0);
@@ -70,9 +70,9 @@ final class ProductionTooltipUtilsTest {
                                     ProductionTooltipUtils.buildQueue(new ScrGameView(game), text, commandCenter, worker));
             Assertions.assertEquals("", ProductionTooltipUtils.buildQueue(new ScrGameView(game), text, commandCenter, emptySlot));
 
-            int technologyIdentifier = 0;
+            int technologyId = 0;
             String research = ProductionTooltipUtils.buildCancel(new ScrGameView(game), text,
-                                                                 new StatusPanel.Icon(0, StatusPanel.Icon.TECHNOLOGY, technologyIdentifier));
+                                                                 new StatusPanel.Icon(0, StatusPanel.Icon.TECHNOLOGY, technologyId));
 
             GameData gameData = game.getGameData();
 
@@ -81,7 +81,7 @@ final class ProductionTooltipUtilsTest {
             DatTable technologies = gameData.getTechdata();
 
             Assertions.assertNotNull(technologies);
-            Assertions.assertEquals("Cancel Research" + LINE_BREAK + "(" + text.getString(technologies.get("Label", technologyIdentifier)) + ")",
+            Assertions.assertEquals("Cancel Research" + LINE_BREAK + "(" + text.getString(technologies.get("Label", technologyId)) + ")",
                                     research);
 
             String upgrade = ProductionTooltipUtils.buildCancel(new ScrGameView(game), text, new StatusPanel.Icon(0, StatusPanel.Icon.UPGRADE, 0));

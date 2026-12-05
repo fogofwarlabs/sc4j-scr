@@ -1,6 +1,5 @@
 package org.fogofwarlabs.sc4j.scr.game.replay;
 
-import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
 import org.fogofwarlabs.sc4j.scr.game.player.Player;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTypes;
@@ -26,7 +25,7 @@ final class ReplayCommandScenario {
      * @return the created {@link Game} instance
      */
     static @NotNull Game createGame(@Nullable GameData gameData) {
-        Game state = Game.create(gameData, new GameMap(1, 1, 0, new int[1]), new LcgRandom(1));
+        Game state = Game.create(gameData, new GameMap(1, 1, 0, new int[1]), 1);
 
         for (int recordIndex = 0; recordIndex < PlayerTable.PLAYER_SLOTS; recordIndex++) {
             state.getPlayerTable().setPlayer(recordIndex, new Player(recordIndex, UNMATCHED_ISSUER_ID_BASE + recordIndex, PlayerTypes.NONE, 0, 0));

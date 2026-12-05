@@ -1,7 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.production;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.content.requirement.RequirementResult;
+import org.fogofwarlabs.sc4j.engine.rules.requirement.RequirementResult;
 import org.jetbrains.annotations.NotNull;
 
 /**

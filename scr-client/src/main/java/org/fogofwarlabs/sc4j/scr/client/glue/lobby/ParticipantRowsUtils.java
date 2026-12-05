@@ -1,7 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.client.glue.lobby;
 
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.community.PlayerPresence;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.community.PlayerStatus;
+import org.fogofwarlabs.sc4j.beaconlink.api.community.PlayerPresence;
+import org.fogofwarlabs.sc4j.beaconlink.api.community.PlayerStatus;
 import org.fogofwarlabs.sc4j.scr.client.glue.GlueCanvas;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.WebPanelStyleUtils;
 import org.fogofwarlabs.sc4j.scr.render.ui.TrueTypeText;

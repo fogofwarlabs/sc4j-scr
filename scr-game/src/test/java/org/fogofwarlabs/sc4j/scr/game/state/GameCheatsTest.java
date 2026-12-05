@@ -2,7 +2,6 @@ package org.fogofwarlabs.sc4j.scr.game.state;
 
 import org.fogofwarlabs.sc4j.scr.content.ScrTechIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
-import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameFrame;
@@ -106,11 +105,11 @@ final class GameCheatsTest {
      * @throws IOException if the fixture terrain records cannot be parsed
      */
     private static @NotNull Game createGame(int mode) throws IOException {
-        Game game = Game.create(gameData, new GameMap(MAP_WIDTH, MAP_HEIGHT, 0, new int[TILE_COUNT], new int[TILE_COUNT]), new LcgRandom(1));
+        Game game = Game.create(gameData, new GameMap(MAP_WIDTH, MAP_HEIGHT, 0, new int[TILE_COUNT], new int[TILE_COUNT]), 1);
 
         game.getPlayerTable().setPlayer(FIRST_PLAYER, new Player(FIRST_PLAYER, FIRST_PLAYER, PlayerTypes.HUMAN, 0, 0));
         game.getPlayerTable().setPlayer(SECOND_PLAYER, new Player(SECOND_PLAYER, SECOND_PLAYER, PlayerTypes.COMPUTER, 0, 0));
-        game.setFrame(GameCheatsScenario.createFrame(mode));
+        game.setFrame(GameCheatsScenario.createFrame(game, mode));
 
         return game;
     }

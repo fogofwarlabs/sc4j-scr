@@ -261,7 +261,7 @@ public final class LockstepMapGameScenario {
             int frame = game.getCurrentFrame();
 
             game.getInterfaceLink().getMessageLines().expire(frame * GameSpeed.FASTEST_DURATION);
-            runtime.step(GameSpeed.FASTEST_DURATION, frame * GameSpeed.FASTEST_DURATION);
+            runtime.step(GameSpeed.FASTEST_DURATION);
             this.liveGames.get(peer).updateOutcome(game);
 
             if (runtime.getFailure() != null) {

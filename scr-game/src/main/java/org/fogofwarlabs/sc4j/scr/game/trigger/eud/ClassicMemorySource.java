@@ -11,6 +11,9 @@ import org.jetbrains.annotations.NotNull;
  * have no native region either, where an access fails the game, and over regions of the emulation's own storage
  * ({@link ClassicRegion#isEmulatorStorage()}), which hold zero, a write-protected value or the emulation's own bytes and no state of the game.
  * Every address a game state region serves stays as it is.
+ * <p>
+ * A provided region whose bytes the region itself holds writes them to state snapshots ({@link ClassicRegion#writeSnapshot}), so a restored
+ * game reads the same bytes; a region over bytes another part of the game holds writes nothing.
  */
 public interface ClassicMemorySource {
     /**

@@ -14,7 +14,7 @@ public final class PathPoolAssert {
      * The names and the saved record offsets of the DWORD fields.
      */
     private static final @NotNull String @NotNull [] INTEGER_FIELDS = {
-            "sourcePositionOrFreeLink", "waypointPositionOrIdentifier", "destinations", "creationFrames", "savedSpeeds"
+            "sourcePositionOrFreeLink", "waypointPositionOrId", "destinations", "creationFrames", "savedSpeeds"
     };
     private static final int @NotNull [] INTEGER_OFFSETS = {0, 4, 8, 12, 20};
 

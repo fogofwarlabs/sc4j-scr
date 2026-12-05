@@ -70,7 +70,9 @@ public final class VisionDialog {
 
     private final @NotNull List<Row> rows;
     private @Nullable LocalVision vision;
+
     private boolean open;
+
     private int pendingMask;
     private boolean pendingReveal;
 
@@ -78,9 +80,11 @@ public final class VisionDialog {
      * Creates a {@link VisionDialog} instance that is closed and edits no vision.
      */
     public VisionDialog() {
-        this.rows          = new ArrayList<>();
-        this.vision        = null;
-        this.open          = false;
+        this.rows   = new ArrayList<>();
+        this.vision = null;
+
+        this.open = false;
+
         this.pendingMask   = 0;
         this.pendingReveal = false;
     }

@@ -1,9 +1,12 @@
 package org.fogofwarlabs.sc4j.scr.game.trigger.eud.region;
 
 import org.fogofwarlabs.sc4j.base.binary.LittleEndianUtils;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicRegion;
 import org.jetbrains.annotations.NotNull;
 
+import java.io.IOException;
 import java.util.List;
 import java.util.function.IntSupplier;
 
@@ -107,10 +110,34 @@ public final class ClassicShadowedHostRegion implements ClassicRegion {
     @Override
     public void writeByte(int offset, int value) {
         int shift = offset * Byte.SIZE;
-
         int previous = this.shadowed ? this.shadow : this.host.getAsInt();
 
         this.shadow   = LittleEndianUtils.replaceByte(previous, shift, value);
         this.shadowed = true;
+    }
+
+    /**
+     * Writes this part of the simulation state.
+     * <p>
+     * Writes whether a write shadowed the host DWORD and the shadow.
+     *
+     * @param writer the writer of the snapshot
+     */
+    @Override
+    public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
+        writer.writeBoolean(this.shadowed);
+        writer.writeInt(this.shadow);
+    }
+
+    /**
+     * Reads this part of the simulation state back, replacing the current values.
+     *
+     * @param reader the reader of the snapshot
+     * @throws IOException if the snapshot ends early
+     */
+    @Override
+    public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+        this.shadowed = reader.readBoolean();
+        this.shadow   = reader.readInt();
     }
 }

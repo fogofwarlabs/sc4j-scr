@@ -13,7 +13,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.function.IntSupplier;
 
 /**
- * Supplies message-line wrapping and the host clock used by the in-game message model.
+ * Supplies message-line wrapping used by the in-game message model.
  * The layout retains byte offsets for decoded text; the message model truncates a piece longer than a line ({@link MessageLines#write}).
  */
 public final class MessageAreaUtils {
@@ -39,15 +39,6 @@ public final class MessageAreaUtils {
     private static final int TWO_BYTE_LENGTH = 2;
     private static final int THREE_BYTE_LENGTH = 3;
     private static final int SURROGATE_PAIR_BYTES = 4;
-
-    /**
-     * Creates an {@link IntSupplier} instance that reads the millisecond host clock of the message deadlines.
-     *
-     * @return the created {@link IntSupplier} instance
-     */
-    public static @NotNull IntSupplier createHostClock() {
-        return () -> (int) UiClockUtils.getHostTimeMilliseconds();
-    }
 
     /**
      * Creates a {@link MessageLines.TextLayout} instance that wraps messages by bytes for the supplied font and width.

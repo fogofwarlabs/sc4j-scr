@@ -3,8 +3,7 @@ package org.fogofwarlabs.sc4j.scr.render.hd;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
 import org.fogofwarlabs.sc4j.base.log.Logger;
-import org.fogofwarlabs.sc4j.engine.client.render.GraphicsDevice;
-import org.fogofwarlabs.sc4j.engine.client.render.ShaderProgram;
+import org.fogofwarlabs.sc4j.engine.client.render.*;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.Picture;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteFrame;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet;
@@ -18,17 +17,14 @@ import org.fogofwarlabs.sc4j.scr.data.resource.ScrImageSheet;
 import org.fogofwarlabs.sc4j.scr.render.*;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import org.lwjgl.opengl.GL;
-import org.lwjgl.system.MemoryUtil;
 
 import java.io.IOException;
 import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
 import java.nio.FloatBuffer;
 import java.util.*;
 import java.util.function.IntFunction;
 import java.util.function.IntUnaryOperator;
-
-import static org.lwjgl.opengl.GL33C.*;
 
 /**
  * Draws HD or HD2 terrain, images and overlays into color and effect targets, then resolves them into the world frame.
@@ -86,9 +82,13 @@ public final class HdSceneRenderer implements SceneRenderer {
      */
     private static final int SLOT_LAYER_MASK = (1 << SLOT_ARRAY_SHIFT) - 1;
     /**
-     * The draw buffers of the scene framebuffer without the deferred G-buffer: color and effect.
+     * The value of a cleared lighting target.
      */
-    private static final int SCENE_TARGET_COUNT = WorldRenderer.EFFECT_TARGET + 1;
+    private static final float @NotNull [] CLEAR_LIGHTING = {0, 0, 0, 0};
+    /**
+     * The red, green, blue and alpha bytes of a texel in a {@link #DEFAULT_LIGHTING_COLORS} value, lowest byte first.
+     */
+    private static final int TEXEL_BYTES = 4;
 
     /**
      * The texture units of the sprite program's samplers; the lighting layers follow {@link #FIRST_LIGHTING_UNIT}.
@@ -103,7 +103,6 @@ public final class HdSceneRenderer implements SceneRenderer {
      * The upload time after which a streaming frame defers further new images to the next frame.
      */
     private static final long UPLOAD_BUDGET_NANOSECONDS = 3_000_000;
-    private static final long NANOSECONDS_PER_MILLISECOND = 1_000_000L;
     /**
      * Prints draw-call statistics every {@code 600} frames when the system property {@code sc4j.hdStatistics} is {@code true}.
      */
@@ -478,30 +477,45 @@ public final class HdSceneRenderer implements SceneRenderer {
                                                                      }
                                                                      """;
 
-    private static @NotNull ShaderProgram compileProgram(@NotNull String fragmentSource) {
-        ShaderProgram program = GraphicsDevice.getCurrent().createShaderProgram(SHADER_PROGRAM_NAME, VERTEX_SHADER, fragmentSource);
+    private static @NotNull ShaderProgram compileProgram(@NotNull GraphicsDevice device, @NotNull String fragmentSource) {
+        ShaderSource source = new ShaderSource(ShaderLanguage.GLSL_330, VERTEX_SHADER, fragmentSource);
+        ShaderProgram program = device.createShaderProgram(SHADER_PROGRAM_NAME, source);
 
-        program.use();
-        glUniform1i(program.getUniformLocation("spriteTex"), SPRITE_UNIT);
-        glUniform1i(program.getUniformLocation("teamcolorTex"), TEAM_COLOR_UNIT);
-        glUniform1i(program.getUniformLocation("tileTex"), TILE_UNIT);
-        glUniform1i(program.getUniformLocation("emissiveTex"), FIRST_LIGHTING_UNIT);
-        glUniform1i(program.getUniformLocation("normalTex"), FIRST_LIGHTING_UNIT + HdImageLoader.LIGHTING_NORMAL);
-        glUniform1i(program.getUniformLocation("specularTex"), FIRST_LIGHTING_UNIT + HdImageLoader.LIGHTING_SPECULAR);
-        glUniform1i(program.getUniformLocation("ao_depthTex"), FIRST_LIGHTING_UNIT + HdImageLoader.LIGHTING_AO_DEPTH);
-        glUniform1i(program.getUniformLocation("maskTex"), MASK_UNIT);
+        program.getIntUniform("spriteTex").set(SPRITE_UNIT);
+        program.getIntUniform("teamcolorTex").set(TEAM_COLOR_UNIT);
+        program.getIntUniform("tileTex").set(TILE_UNIT);
+        program.getIntUniform("emissiveTex").set(FIRST_LIGHTING_UNIT);
+        program.getIntUniform("normalTex").set(FIRST_LIGHTING_UNIT + HdImageLoader.LIGHTING_NORMAL);
+        program.getIntUniform("specularTex").set(FIRST_LIGHTING_UNIT + HdImageLoader.LIGHTING_SPECULAR);
+        program.getIntUniform("ao_depthTex").set(FIRST_LIGHTING_UNIT + HdImageLoader.LIGHTING_AO_DEPTH);
+        program.getIntUniform("maskTex").set(MASK_UNIT);
 
         return program;
     }
 
-    private static void deleteTextures(int @NotNull [] textures) {
-        for (int texture : textures) {
-            if (texture != 0) {
+    private static void closeTextures(@Nullable Texture @NotNull [] textures) {
+        for (Texture texture : textures) {
+            if (texture != null) {
                 IgnoreException.execute(
-                        () -> glDeleteTextures(texture)
+                        texture::close
                 );
             }
         }
+    }
+
+    /**
+     * Creates a one-texel texture of a color.
+     *
+     * @param device the graphics device
+     * @param color  the texel, its red byte lowest ({@code 0xAABBGGRR})
+     * @return the created {@link Texture} instance
+     */
+    private static @NotNull Texture createColorTexture(@NotNull GraphicsDevice device, int color) {
+        Texture texture = device.createTexture(1, 1, TextureFormat.RGBA8, TextureSampling.NEAREST);
+
+        texture.write(0, 0, 1, 1, ByteBuffer.allocate(TEXEL_BYTES).order(ByteOrder.LITTLE_ENDIAN).putInt(0, color));
+
+        return texture;
     }
 
 
@@ -521,16 +535,24 @@ public final class HdSceneRenderer implements SceneRenderer {
     private boolean smoothTurning;
     private boolean environmentEffects;
     private boolean streaming;
+
+    /**
+     * The scene time of the drawn frame in milliseconds, which the terrain effect animates by ({@link #setSceneTime}).
+     */
+    private long sceneTime;
     private @Nullable ImageOverlayOffsets imageOverlayOffsets;
+
     private boolean preloading;
     private int @NotNull [] preloadMegatiles;
     private int preloadMegatile;
 
     private int megatileCount;
+
     private int @NotNull [] tileSlots;
     private int @NotNull [] tileWaterFrames;
     private boolean @NotNull [] tileCreep;
     private float @NotNull [] maskedTileRectangles;
+
     private final float @NotNull [] teamColor;
     /**
      * The team colors of the live player color rows.
@@ -541,38 +563,43 @@ public final class HdSceneRenderer implements SceneRenderer {
     private @Nullable HdFoliage foliage;
     private @Nullable Object foliageMap;
     private int foliageSeed;
-    private int @Nullable [] foliageTextures;
+    private @Nullable Texture @Nullable [] foliageTextures;
     private float @Nullable [] foliageTextureSizes;
 
-    private @Nullable IntUnaryOperator fogTileFlags;
     /**
      * Images drawn after the fog of a scene (click markers), drawn over the fogged world: image, frame, modifier, data, color, x, y, flipped.
      */
     private final @NotNull List<int @NotNull []> postFogImages;
+
     /**
      * The RGBA textures of the override sheets' frames ({@link #drawImageSheet}) per one-frame sheet and palette selection, {@code 0} until drawn;
      * the frame drawn least recently first.
      */
-    private final @NotNull SequencedMap<SpriteSheet, int @NotNull []> sheetTextures;
+    private final @NotNull SequencedMap<SpriteSheet, @Nullable Texture @NotNull []> sheetTextures;
+
     /**
      * The textures of the override anim drawn by {@link #drawImageAnimation} instead of the image's installed anim, and the override sheet that
      * places its frames without a canvas placement; {@code null} outside that draw.
      */
     private @Nullable HdImageTextures animationTextures;
     private @Nullable ScrImageSheet animationPlacement;
+
     /**
      * The RGBA textures of replaced megatile pictures ({@link #drawTerrain(IntUnaryOperator, IntFunction, IntFunction)}) by megatile index, and the
      * classic picture or the picture each one holds.
      */
-    private final @NotNull Map<Integer, Integer> megatileTextures;
+    private final @NotNull Map<Integer, Texture> megatileTextures;
     private final @NotNull Map<Integer, Object> megatilePictures;
+
     /**
      * The classic megatile pictures and the megatile pictures of the last terrain draw, which the foliage of the frame leaves out, or {@code null}
      * for none.
      */
     private @Nullable IntFunction<byte @Nullable []> terrainMegatiles;
     private @Nullable IntFunction<@Nullable Picture> terrainPictures;
+
     private boolean fogRequested;
+    private @Nullable IntUnaryOperator fogTileFlags;
     private int fogVisionMask;
     private int fogVisibleLevel;
     private int fogExploredLevel;
@@ -582,36 +609,43 @@ public final class HdSceneRenderer implements SceneRenderer {
     private float cameraX;
     private float cameraY;
     private float scale;
+
     private int batchMode;
-    private int batchTexture;
-    private int batchSecondTexture;
-    private int @Nullable [] batchLayers;
+    private @Nullable SampledTexture batchTexture;
+    private @Nullable Texture batchSecondTexture;
+    private @Nullable Texture @Nullable [] batchLayers;
+
     private float vertexFlip;
     private float vertexLighting;
 
     private long vertexRingOffset;
+
     private long drawCalls;
     private final long @NotNull [] modeDrawCalls;
     private long frameCounter;
 
+    private final @NotNull GraphicsDevice device;
+
     private final @NotNull ShaderProgram program;
-    private final int modeUniform;
-    private final int deferredUniform;
-    private final int framebufferUniform;
+    private final @NotNull IntUniform modeUniform;
+    private final @NotNull IntUniform deferredUniform;
+    private final @NotNull Vector2Uniform framebufferUniform;
 
     private final @NotNull ShaderProgram compositeProgram;
-    private final int compositeFramebufferUniform;
-    private final int spriteWidthUniform;
+    private final @NotNull Vector2Uniform compositeFramebufferUniform;
+    private final @NotNull FloatUniform spriteWidthUniform;
 
-    private final int vertexArray;
-    private final int vertexBuffer;
-    private final @Nullable FloatBuffer vertices;
+    /**
+     * The vertex ring: each flush writes behind the previous one and the storage is replaced only when it wraps.
+     */
+    private final @NotNull VertexBuffer vertexBuffer;
+    private final @NotNull FloatBuffer vertices;
 
-    private final int blackTexture;
+    private final @NotNull Texture blackTexture;
     /**
      * The {@link #DEFAULT_LIGHTING_COLORS} textures, in {@link #LIGHTING_LAYERS} order.
      */
-    private final int @Nullable [] defaultLightingTextures;
+    private final @Nullable Texture @Nullable [] defaultLightingTextures;
 
     private @Nullable HdLighting lighting;
 
@@ -619,40 +653,51 @@ public final class HdSceneRenderer implements SceneRenderer {
     /**
      * The megatile texture arrays, {@link #megatileArrayCount} of them created so far.
      */
-    private final int @Nullable [] megatileArrays;
+    private final @Nullable TextureArray @Nullable [] megatileArrays;
     private int megatileArrayCount;
+
     private final @Nullable OverlayPass overlay;
     private final @Nullable HdTerrainEffect water;
+
     private final @NotNull HealthBarLayout barLayout;
     /**
      * Receives the rectangles of {@link #barLayout} for the bar placed at {@link #barLeft} and {@link #barTop} by {@link #drawHealthBar}.
      */
     private final HealthBarLayout.@NotNull RectangleSink barSink;
+
     private int barLeft;
     private int barTop;
 
-    private final int @Nullable [] creepEdgeTextures;
+    private final @Nullable Texture @Nullable [] creepEdgeTextures;
 
-    private int sceneFramebuffer;
-    private int sceneColorTexture;
-    private int sceneEffectTexture;
+    private @Nullable RenderTarget sceneTarget;
+    private @Nullable Texture sceneColorTexture;
+    private @Nullable Texture sceneEffectTexture;
+
+    /**
+     * The target the flushes draw into: the scene target, or the world target for the images after the fog.
+     */
+    private @Nullable RenderTarget drawTarget;
+    private boolean postFog;
+
     private int sceneWidth;
     private int sceneHeight;
+
     private boolean closed;
 
     /**
-     * Creates an {@link HdSceneRenderer} instance on the current OpenGL 3.3 context.
+     * Creates an {@link HdSceneRenderer} instance on the world renderer's graphics device.
      *
      * @param world  the world renderer whose frame receives the resolved scene
      * @param assets the loaded HD assets of the map's tileset
      * @throws IOException if the creep-edge textures cannot be decoded
      */
     public HdSceneRenderer(@NotNull WorldRenderer world, @NotNull HdRenderAssets assets) throws IOException {
-        this(world, assets, new HdImageSet(assets.getAnimations(), false), true);
+        this(world, assets, new HdImageSet(assets.getAnimations(), false, world.getDevice()), true);
     }
 
     /**
-     * Creates an {@link HdSceneRenderer} instance on the current OpenGL 3.3 context that draws the images of a shared image set; closing the renderer
+     * Creates an {@link HdSceneRenderer} instance on the world renderer's graphics device that draws the images of a shared image set; closing the renderer
      * leaves the set open.
      *
      * @param world    the world renderer whose frame receives the resolved scene
@@ -675,27 +720,32 @@ public final class HdSceneRenderer implements SceneRenderer {
         this.assets             = assets;
         this.imageSet           = imageSet;
         this.ownsImageSet       = ownsImageSet;
-        this.compressedTextures = GL.getCapabilities().GL_EXT_texture_compression_s3tc;
+        this.compressedTextures = world.getDevice().getCapabilities().isSupported(TextureFormat.BC1);
 
         this.imageUploadPreparation = this::beforeImageUpload;
 
-        this.lightingEnabled     = imageSet.isLighting();
-        this.lightingDebugView   = 0;
-        this.smoothTurning       = true;
-        this.environmentEffects  = true;
-        this.streaming           = false;
-        this.imageOverlayOffsets = null;
-        this.preloading          = false;
-        this.preloadMegatiles    = new int[0];
-        this.preloadMegatile     = 0;
+        this.lightingEnabled    = imageSet.isLighting();
+        this.lightingDebugView  = 0;
+        this.smoothTurning      = true;
+        this.environmentEffects = true;
+        this.streaming          = false;
 
-        this.megatileCount        = 0;
+        this.sceneTime           = 0L;
+        this.imageOverlayOffsets = null;
+
+        this.preloading       = false;
+        this.preloadMegatiles = new int[0];
+        this.preloadMegatile  = 0;
+
+        this.megatileCount = 0;
+
         this.tileSlots            = new int[0];
         this.tileWaterFrames      = new int[0];
         this.tileCreep            = new boolean[0];
         this.maskedTileRectangles = new float[0];
-        this.teamColor            = new float[HdRenderAssets.COLOR_COMPONENTS];
-        this.playerTeamColors     = new float[PLAYER_COLOR_ROWS * HdRenderAssets.COLOR_COMPONENTS];
+
+        this.teamColor        = new float[HdRenderAssets.COLOR_COMPONENTS];
+        this.playerTeamColors = new float[PLAYER_COLOR_ROWS * HdRenderAssets.COLOR_COMPONENTS];
 
         this.foliageLoaded       = false;
         this.foliage             = null;
@@ -704,111 +754,112 @@ public final class HdSceneRenderer implements SceneRenderer {
         this.foliageTextures     = null;
         this.foliageTextureSizes = null;
 
-        this.fogTileFlags       = null;
-        this.postFogImages      = new ArrayList<>();
-        this.sheetTextures      = new LinkedHashMap<>();
+        this.postFogImages = new ArrayList<>();
+
+        this.sheetTextures = new LinkedHashMap<>();
+
         this.animationTextures  = null;
         this.animationPlacement = null;
-        this.megatileTextures   = new HashMap<>();
-        this.megatilePictures   = new HashMap<>();
-        this.terrainMegatiles   = null;
-        this.terrainPictures    = null;
-        this.fogRequested       = false;
-        this.fogVisionMask      = 0;
-        this.fogVisibleLevel    = OverlayPass.DEFAULT_VISIBLE_LEVEL;
-        this.fogExploredLevel   = OverlayPass.getNativeExploredLevel(OverlayPass.DEFAULT_VISIBLE_LEVEL);
-        this.fogObserver        = false;
 
-        this.sceneActive        = false;
-        this.cameraX            = 0;
-        this.cameraY            = 0;
-        this.scale              = 0;
+        this.megatileTextures = new HashMap<>();
+        this.megatilePictures = new HashMap<>();
+
+        this.terrainMegatiles = null;
+        this.terrainPictures  = null;
+
+        this.fogRequested     = false;
+        this.fogTileFlags     = null;
+        this.fogVisionMask    = 0;
+        this.fogVisibleLevel  = OverlayPass.DEFAULT_VISIBLE_LEVEL;
+        this.fogExploredLevel = OverlayPass.getNativeExploredLevel(OverlayPass.DEFAULT_VISIBLE_LEVEL);
+        this.fogObserver      = false;
+
+        this.sceneActive = false;
+        this.cameraX     = 0;
+        this.cameraY     = 0;
+        this.scale       = 0;
+
         this.batchMode          = 0;
-        this.batchTexture       = 0;
-        this.batchSecondTexture = 0;
+        this.batchTexture       = null;
+        this.batchSecondTexture = null;
         this.batchLayers        = null;
-        this.vertexFlip         = 0;
-        this.vertexLighting     = 0;
+
+        this.vertexFlip     = 0;
+        this.vertexLighting = 0;
 
         this.vertexRingOffset = 0L;
-        this.drawCalls        = 0L;
-        this.modeDrawCalls    = new long[MODE_COUNT];
-        this.frameCounter     = 0L;
+
+        this.drawCalls     = 0L;
+        this.modeDrawCalls = new long[MODE_COUNT];
+        this.frameCounter  = 0L;
 
         // A failing step closes the renderer, which releases what the steps before it created.
         try {
-            this.program            = compileProgram(FRAGMENT_SHADER);
-            this.modeUniform        = this.program.getUniformLocation("mode");
-            this.deferredUniform    = this.program.getUniformLocation("deferred");
-            this.framebufferUniform = this.program.getUniformLocation("framebufferSize");
+            this.device = world.getDevice();
 
-            this.compositeProgram            = compileProgram(COMPOSITE_FRAGMENT_SHADER);
-            this.compositeFramebufferUniform = this.compositeProgram.getUniformLocation("framebufferSize");
-            this.spriteWidthUniform          = this.compositeProgram.getUniformLocation("spriteWidth");
+            this.program            = compileProgram(this.device, FRAGMENT_SHADER);
+            this.modeUniform        = this.program.getIntUniform("mode");
+            this.deferredUniform    = this.program.getIntUniform("deferred");
+            this.framebufferUniform = this.program.getVector2Uniform("framebufferSize");
 
-            this.vertexArray  = glGenVertexArrays();
-            this.vertexBuffer = glGenBuffers();
-            this.vertices     = MemoryUtil.memAllocFloat(MAXIMUM_VERTICES * VERTEX_FLOATS);
-            glBindVertexArray(this.vertexArray);
-            glBindBuffer(GL_ARRAY_BUFFER, this.vertexBuffer);
-            glBufferData(GL_ARRAY_BUFFER, (long) this.vertices.capacity() * Float.BYTES * VERTEX_RING_BATCHES, GL_STREAM_DRAW);
+            this.compositeProgram            = compileProgram(this.device, COMPOSITE_FRAGMENT_SHADER);
+            this.compositeFramebufferUniform = this.compositeProgram.getVector2Uniform("framebufferSize");
+            this.spriteWidthUniform          = this.compositeProgram.getFloatUniform("spriteWidth");
 
-            long offset = 0;
+            this.vertexBuffer = this.device.createVertexBuffer(VertexLayout.of(ATTRIBUTE_SIZES), VertexBufferUsage.STREAM);
+            this.vertexBuffer.allocate(MAXIMUM_VERTICES * VERTEX_RING_BATCHES);
+            this.vertices = ByteBuffer.allocateDirect(MAXIMUM_VERTICES * VERTEX_FLOATS * Float.BYTES)
+                                      .order(ByteOrder.nativeOrder())
+                                      .asFloatBuffer();
 
-            for (int attribute = 0; attribute < ATTRIBUTE_SIZES.length; attribute++) {
-                glEnableVertexAttribArray(attribute);
-                glVertexAttribPointer(attribute, ATTRIBUTE_SIZES[attribute], GL_FLOAT, false, VERTEX_FLOATS * Float.BYTES, offset * Float.BYTES);
-                offset += ATTRIBUTE_SIZES[attribute];
-            }
-
-            this.blackTexture = glGenTextures();
-            glBindTexture(GL_TEXTURE_2D, this.blackTexture);
-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-            glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, 1, 1, 0, GL_RGBA, GL_UNSIGNED_BYTE, new int[]{0});
-            this.defaultLightingTextures = new int[DEFAULT_LIGHTING_COLORS.length];
+            this.blackTexture            = createColorTexture(this.device, 0);
+            this.defaultLightingTextures = new Texture[DEFAULT_LIGHTING_COLORS.length];
 
             for (int layer = 0; layer < DEFAULT_LIGHTING_COLORS.length; layer++) {
-                this.defaultLightingTextures[layer] = glGenTextures();
-                glBindTexture(GL_TEXTURE_2D, this.defaultLightingTextures[layer]);
-                glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-                glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-                glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, 1, 1, 0, GL_RGBA, GL_UNSIGNED_BYTE, new int[]{DEFAULT_LIGHTING_COLORS[layer]});
+                this.defaultLightingTextures[layer] = createColorTexture(this.device, DEFAULT_LIGHTING_COLORS[layer]);
             }
 
             this.lighting = null;
 
             if (this.lightingEnabled) {
-                this.lighting = new HdLighting();
+                this.lighting = new HdLighting(this.device);
                 this.lighting.setDebugView(this.lightingDebugView);
             }
 
             this.megatileSlots = new int[assets.getMegatiles().getFrameCount()];
             Arrays.fill(this.megatileSlots, -1);
-            this.megatileArrays     = new int[Math.ceilDiv(this.megatileSlots.length, ARRAY_LAYERS)];
+            this.megatileArrays     = new TextureArray[Math.ceilDiv(this.megatileSlots.length, ARRAY_LAYERS)];
             this.megatileArrayCount = 0;
-            this.overlay            = new OverlayPass(world);
-            this.water              = assets.hasTerrainEffect() ? assets.createTerrainEffect(this.compressedTextures) : null;
-            this.barLayout          = new HealthBarLayout();
-            this.barSink            = (left, top, width, height, colorIndex) ->
+
+            this.overlay = new OverlayPass(world);
+            this.water   = assets.hasTerrainEffect() ? assets.createTerrainEffect(this.device, this.compressedTextures) : null;
+
+            this.barLayout = new HealthBarLayout();
+            this.barSink   = (left, top, width, height, colorIndex) ->
                     this.fillBarRectangle(this.barLeft + left,
                                           this.barTop + top,
                                           width,
                                           height,
                                           this.assets.getOverlayAssets().getBarColor(colorIndex));
-            this.barLeft            = 0;
-            this.barTop             = 0;
+
+            this.barLeft = 0;
+            this.barTop  = 0;
 
             DdsGrpFile creepEdges = assets.getCreepEdges();
 
-            this.creepEdgeTextures = new int[creepEdges.getFrameCount()];
+            this.creepEdgeTextures = new Texture[creepEdges.getFrameCount()];
 
-            this.sceneFramebuffer   = 0;
-            this.sceneColorTexture  = 0;
-            this.sceneEffectTexture = 0;
-            this.sceneWidth         = 0;
-            this.sceneHeight        = 0;
-            this.closed             = false;
+            this.sceneTarget        = null;
+            this.sceneColorTexture  = null;
+            this.sceneEffectTexture = null;
+
+            this.drawTarget = null;
+            this.postFog    = false;
+
+            this.sceneWidth  = 0;
+            this.sceneHeight = 0;
+
+            this.closed = false;
 
             for (int frame = 0; frame < this.creepEdgeTextures.length; frame++) {
                 this.creepEdgeTextures[frame] = this.uploadTexture(creepEdges.getFrame(frame));
@@ -933,6 +984,15 @@ public final class HdSceneRenderer implements SceneRenderer {
     }
 
     /**
+     * Sets the scene time of the frame to draw, which the water and heat effect of the terrain animates by.
+     *
+     * @param milliseconds the scene time of the client's frame in milliseconds
+     */
+    public void setSceneTime(long milliseconds) {
+        this.sceneTime = milliseconds;
+    }
+
+    /**
      * Sets whether the deferred lighting path with bloom is active. Switching releases the uploaded anim textures because the deferred path also
      * uploads the emissive, normal, specular and AO/depth layers.
      *
@@ -958,7 +1018,7 @@ public final class HdSceneRenderer implements SceneRenderer {
         }
 
         if (enabled && this.lighting == null) {
-            this.lighting = new HdLighting();
+            this.lighting = new HdLighting(this.device);
             this.lighting.setDebugView(this.lightingDebugView);
         }
     }
@@ -999,9 +1059,9 @@ public final class HdSceneRenderer implements SceneRenderer {
      * by {@link #continuePreload(long)}; afterwards the images stay resident, so no image appears late. Changing the lighting path
      * ({@link #setLightingEnabled(boolean)}) starts the image load again.
      *
-     * @param tileIdentifiers the row-major tile identifier for each tile index of the loaded map extent
+     * @param tileIds the row-major tile ID for each tile index of the loaded map extent
      */
-    public void startPreload(@NotNull IntUnaryOperator tileIdentifiers) {
+    public void startPreload(@NotNull IntUnaryOperator tileIds) {
         boolean[] used = new boolean[this.megatileSlots.length];
         int usedCount = 0;
         int tileCount = this.world.getMapWidth() * this.world.getMapHeight();
@@ -1010,7 +1070,7 @@ public final class HdSceneRenderer implements SceneRenderer {
             int megatile;
 
             try {
-                megatile = this.assets.getMegatile(tileIdentifiers.applyAsInt(tile));
+                megatile = this.assets.getMegatile(tileIds.applyAsInt(tile));
             } catch (IOException ignored) {
                 // An invalid tile is reported when the terrain is drawn.
                 continue;
@@ -1061,84 +1121,70 @@ public final class HdSceneRenderer implements SceneRenderer {
             return this.getPreloadProgress();
         }
 
-        int activeTexture = glGetInteger(GL_ACTIVE_TEXTURE);
-
-        glActiveTexture(GL_TEXTURE0);
-
-        int previousTexture2d = glGetInteger(GL_TEXTURE_BINDING_2D);
-        int previousTextureArray = glGetInteger(GL_TEXTURE_BINDING_2D_ARRAY);
-
-        try {
-            while (this.preloadMegatile < this.preloadMegatiles.length) {
-                try {
-                    this.getMegatileSlot(this.preloadMegatiles[this.preloadMegatile]);
-                } catch (IOException exception) {
-                    LOGGER.warning("HD megatile {0} is unavailable: {1}", this.preloadMegatiles[this.preloadMegatile], exception.getMessage());
-                }
-
-                this.preloadMegatile++;
-
-                if (System.nanoTime() >= deadline) {
-                    return this.getPreloadProgress();
-                }
+        while (this.preloadMegatile < this.preloadMegatiles.length) {
+            try {
+                this.getMegatileSlot(this.preloadMegatiles[this.preloadMegatile]);
+            } catch (IOException exception) {
+                LOGGER.warning("HD megatile {0} is unavailable: {1}", this.preloadMegatiles[this.preloadMegatile], exception.getMessage());
             }
 
-            this.preloading = false;
+            this.preloadMegatile++;
 
-            return 1;
-        } finally {
-            glActiveTexture(GL_TEXTURE0);
-            glBindTexture(GL_TEXTURE_2D, previousTexture2d);
-            glBindTexture(GL_TEXTURE_2D_ARRAY, previousTextureArray);
-            glActiveTexture(activeTexture);
+            if (System.nanoTime() >= deadline) {
+                return this.getPreloadProgress();
+            }
         }
+
+        this.preloading = false;
+
+        return 1;
     }
 
 
     /**
-     * Draws the visible terrain from the current game tile identifiers, including creep edges.
+     * Draws the visible terrain from the current game tile IDs, including creep edges.
      * <p>
      * A tile whose CV5 group is {@code 1} is creep; each other visible tile receives the HD creep-edge frame selected by its eight neighbors exactly
      * as the classic renderer selects the GRP frame ({@link WorldRenderer#getCreepEdgeFrame}).
      *
-     * @param tileIdentifiers the current row-major tile identifier for each tile index of the loaded map extent
-     * @throws IOException if a tile identifier is outside the installed assets
+     * @param tileIds the current row-major tile ID for each tile index of the loaded map extent
+     * @throws IOException if a tile ID is outside the installed assets
      */
     @Override
-    public void drawTerrain(@NotNull IntUnaryOperator tileIdentifiers) throws IOException {
-        this.drawTerrainTiles(tileIdentifiers, null, null);
+    public void drawTerrain(@NotNull IntUnaryOperator tileIds) throws IOException {
+        this.drawTerrainTiles(tileIds, null, null);
     }
 
     /**
-     * Draws the visible terrain from the current game tile identifiers, including creep edges, with megatile pictures that replace installed ones:
+     * Draws the visible terrain from the current game tile IDs, including creep edges, with megatile pictures that replace installed ones:
      * a replaced tile draws its classic picture in the classic palette at world size, opaque, with nearest filtering, over the HD tile.
      *
-     * @param tileIdentifiers the current row-major tile identifier for each tile index of the loaded map extent
-     * @param megatiles       the picture of a megatile index, the same array while it is unchanged, or {@code null} for the installed picture
-     * @throws IOException if a tile identifier is outside the installed assets
+     * @param tileIds   the current row-major tile ID for each tile index of the loaded map extent
+     * @param megatiles the picture of a megatile index, the same array while it is unchanged, or {@code null} for the installed picture
+     * @throws IOException if a tile ID is outside the installed assets
      */
     @Override
-    public void drawTerrain(@NotNull IntUnaryOperator tileIdentifiers, @NotNull IntFunction<byte @Nullable []> megatiles) throws IOException {
-        this.drawTerrainTiles(tileIdentifiers, megatiles, null);
+    public void drawTerrain(@NotNull IntUnaryOperator tileIds, @NotNull IntFunction<byte @Nullable []> megatiles) throws IOException {
+        this.drawTerrainTiles(tileIds, megatiles, null);
     }
 
     /**
-     * Draws the visible terrain from the current game tile identifiers, including creep edges, with megatile pictures that replace installed ones:
+     * Draws the visible terrain from the current game tile IDs, including creep edges, with megatile pictures that replace installed ones:
      * a megatile with a picture draws the picture stretched over the tile with linear filtering and its alpha, over the HD tile; another replaced
      * megatile draws its classic picture in the classic palette at world size, opaque, with nearest filtering, over the HD tile.
      *
-     * @param tileIdentifiers  the current row-major tile identifier for each tile index of the loaded map extent
+     * @param tileIds          the current row-major tile ID for each tile index of the loaded map extent
      * @param megatiles        the classic picture of a megatile index, the same array while it is unchanged, or {@code null} for the installed one
      * @param megatilePictures the picture of a megatile index, the same instance while it is unchanged, or {@code null} for none
-     * @throws IOException if a tile identifier is outside the installed assets
+     * @throws IOException if a tile ID is outside the installed assets
      */
     @Override
-    public void drawTerrain(@NotNull IntUnaryOperator tileIdentifiers, @NotNull IntFunction<byte @Nullable []> megatiles,
+    public void drawTerrain(@NotNull IntUnaryOperator tileIds, @NotNull IntFunction<byte @Nullable []> megatiles,
                             @NotNull IntFunction<@Nullable Picture> megatilePictures) throws IOException {
-        this.drawTerrainTiles(tileIdentifiers, megatiles, megatilePictures);
+        this.drawTerrainTiles(tileIds, megatiles, megatilePictures);
     }
 
-    private void drawTerrainTiles(@NotNull IntUnaryOperator tileIdentifiers, @Nullable IntFunction<byte @Nullable []> megatiles,
+    private void drawTerrainTiles(@NotNull IntUnaryOperator tileIds, @Nullable IntFunction<byte @Nullable []> megatiles,
                                   @Nullable IntFunction<@Nullable Picture> megatilePictures) throws IOException {
         this.beginScene();
 
@@ -1165,11 +1211,11 @@ public final class HdSceneRenderer implements SceneRenderer {
 
         for (int row = firstRow; row < lastRow; row++) {
             for (int column = firstColumn; column < lastColumn; column++) {
-                int tileIdentifier = tileIdentifiers.applyAsInt(row * mapWidth + column);
-                int megatile = this.assets.getMegatile(tileIdentifier);
+                int tileId = tileIds.applyAsInt(row * mapWidth + column);
+                int megatile = this.assets.getMegatile(tileId);
                 int visibleIndex = (row - firstRow) * visibleColumns + column - firstColumn;
 
-                this.tileCreep[visibleIndex] = TerrainTileset.isCreepTile(tileIdentifier);
+                this.tileCreep[visibleIndex] = TerrainTileset.isCreepTile(tileId);
                 this.tileSlots[visibleIndex] = this.getMegatileSlot(megatile);
                 // A replaced megatile draws as land: its picture is drawn over the tile, without the water effect.
                 boolean replaced = this.isMegatileReplaced(megatile);
@@ -1184,8 +1230,8 @@ public final class HdSceneRenderer implements SceneRenderer {
 
         if (!effectTerrain) {
             this.drawTiles(firstColumn, firstRow, visibleColumns, visibleTiles, TILES_ALL);
-            this.drawMegatilePictures(tileIdentifiers, firstColumn, firstRow, lastColumn, lastRow);
-            this.drawCreepEdges(tileIdentifiers, mapWidth, mapHeight, firstColumn, firstRow, lastColumn, lastRow, MODE_EDGE);
+            this.drawMegatilePictures(tileIds, firstColumn, firstRow, lastColumn, lastRow);
+            this.drawCreepEdges(tileIds, mapWidth, mapHeight, firstColumn, firstRow, lastColumn, lastRow, MODE_EDGE);
 
             return;
         }
@@ -1194,20 +1240,24 @@ public final class HdSceneRenderer implements SceneRenderer {
 
         int maskedTiles = this.drawTiles(firstColumn, firstRow, visibleColumns, visibleTiles, TILES_MASKED);
 
-        this.drawMegatilePictures(tileIdentifiers, firstColumn, firstRow, lastColumn, lastRow);
+        this.drawMegatilePictures(tileIds, firstColumn, firstRow, lastColumn, lastRow);
+        this.drawCreepEdges(tileIds, mapWidth, mapHeight, firstColumn, firstRow, lastColumn, lastRow, MODE_EDGE_EFFECT);
 
-        this.drawCreepEdges(tileIdentifiers, mapWidth, mapHeight, firstColumn, firstRow, lastColumn, lastRow, MODE_EDGE_EFFECT);
         this.flush();
-        this.water.update(System.nanoTime() / NANOSECONDS_PER_MILLISECOND);
-        this.water.draw(this.sceneWidth, this.sceneHeight,
+        this.water.update(this.sceneTime);
+        this.water.draw(this.requireSceneTarget(),
+                        this.sceneWidth, this.sceneHeight,
                         this.world.getViewWidth(), this.world.getViewHeight(),
                         this.cameraX, this.cameraY, this.scale, mapWidth * (float) TerrainTileset.TILE_SIZE,
-                        GL_COLOR_ATTACHMENT1, this.lightingEnabled && this.lighting != null,
+                        WorldRenderer.EFFECT_TARGET, this.lightingEnabled && this.lighting != null,
                         this.maskedTileRectangles, maskedTiles);
 
-        glClearBufferfv(GL_COLOR, WorldRenderer.EFFECT_TARGET, CLEAR_EFFECT);
-        this.program.use();
-        glBindVertexArray(this.vertexArray);
+        RenderPass clearPass = this.device.beginPass(this.requireSceneTarget());
+
+        clearPass.setScissor(0, 0, this.world.getViewWidth(), this.world.getViewHeight());
+        clearPass.clear(WorldRenderer.EFFECT_TARGET, CLEAR_EFFECT[0], CLEAR_EFFECT[1], CLEAR_EFFECT[2], CLEAR_EFFECT[3]);
+        clearPass.end();
+
         this.batchMode = -1;
 
         this.drawTiles(firstColumn, firstRow, visibleColumns, visibleTiles, TILES_CREEP);
@@ -1271,7 +1321,7 @@ public final class HdSceneRenderer implements SceneRenderer {
                     this.maskedTileRectangles[drawn * HdTerrainEffect.TILE_VALUES + HdTerrainEffect.TILE_EXTENT] = size;
                 }
 
-                this.selectBatch(mode, this.megatileArrays[arrayIndex], 0, null);
+                this.selectBatch(mode, this.megatileArrays[arrayIndex], null, null);
                 this.appendQuad(left, top, left + size, top + size, 0, 0, 1, 1, waterFrame, 0, waterFrame, 0, 0, slot & SLOT_LAYER_MASK);
                 drawn++;
             }
@@ -1294,14 +1344,14 @@ public final class HdSceneRenderer implements SceneRenderer {
     /**
      * Draws the replacing pictures of the visible tiles whose megatile has one ({@link #terrainPictures}, else {@link #terrainMegatiles}).
      *
-     * @param tileIdentifiers the current row-major tile identifier for each tile index of the loaded map extent
-     * @param firstColumn     the first visible tile column
-     * @param firstRow        the first visible tile row
-     * @param lastColumn      the column after the last visible one
-     * @param lastRow         the row after the last visible one
+     * @param tileIds     the current row-major tile ID for each tile index of the loaded map extent
+     * @param firstColumn the first visible tile column
+     * @param firstRow    the first visible tile row
+     * @param lastColumn  the column after the last visible one
+     * @param lastRow     the row after the last visible one
      * @throws IOException if no map is loaded or a classic picture is not {@code 32x32} palette indices
      */
-    private void drawMegatilePictures(@NotNull IntUnaryOperator tileIdentifiers, int firstColumn, int firstRow, int lastColumn, int lastRow) throws IOException {
+    private void drawMegatilePictures(@NotNull IntUnaryOperator tileIds, int firstColumn, int firstRow, int lastColumn, int lastRow) throws IOException {
         IntFunction<byte @Nullable []> megatiles = this.terrainMegatiles;
         IntFunction<@Nullable Picture> pictures = this.terrainPictures;
 
@@ -1314,9 +1364,9 @@ public final class HdSceneRenderer implements SceneRenderer {
 
         for (int row = firstRow; row < lastRow; row++) {
             for (int column = firstColumn; column < lastColumn; column++) {
-                int megatile = this.assets.getMegatile(tileIdentifiers.applyAsInt(row * mapWidth + column));
+                int megatile = this.assets.getMegatile(tileIds.applyAsInt(row * mapWidth + column));
                 Picture picture = pictures != null ? pictures.apply(megatile) : null;
-                int texture;
+                Texture texture;
 
                 if (picture != null) {
                     texture = this.acquireMegatileTexture(megatile, picture);
@@ -1352,8 +1402,8 @@ public final class HdSceneRenderer implements SceneRenderer {
      * @return the texture
      * @throws IOException if no map is loaded or the picture is not {@code 32x32} palette indices
      */
-    private int acquireMegatileTexture(int megatile, byte @NotNull [] picture) throws IOException {
-        Integer existing = this.megatileTextures.get(megatile);
+    private @NotNull Texture acquireMegatileTexture(int megatile, byte @NotNull [] picture) throws IOException {
+        Texture existing = this.megatileTextures.get(megatile);
 
         if (existing != null && this.megatilePictures.get(megatile) == picture) {
             return existing;
@@ -1369,19 +1419,16 @@ public final class HdSceneRenderer implements SceneRenderer {
             throw Exceptions.newIOException("The megatile picture needs a loaded map palette.");
         }
 
-        ByteBuffer upload = MemoryUtil.memAlloc(picture.length * OverlayPass.RGBA_BYTES);
+        ByteBuffer upload = ByteBuffer.allocate(picture.length * OverlayPass.RGBA_BYTES);
 
-        try {
-            for (byte value : picture) {
-                upload.put(palette, (value & BYTE_MASK) * OverlayPass.RGBA_BYTES, OverlayPass.RGBA_BYTES - 1).put(OverlayPass.OPAQUE_ALPHA);
-            }
-
-            upload.flip();
-
-            return this.uploadMegatileTexture(megatile, picture, existing, TerrainTileset.TILE_SIZE, TerrainTileset.TILE_SIZE, GL_NEAREST, upload);
-        } finally {
-            MemoryUtil.memFree(upload);
+        for (byte value : picture) {
+            upload.put(palette, (value & BYTE_MASK) * OverlayPass.RGBA_BYTES, OverlayPass.RGBA_BYTES - 1).put(OverlayPass.OPAQUE_ALPHA);
         }
+
+        upload.flip();
+
+        return this.uploadMegatileTexture(megatile, picture, existing, TerrainTileset.TILE_SIZE, TerrainTileset.TILE_SIZE,
+                                          TextureSampling.NEAREST, upload);
     }
 
     /**
@@ -1392,30 +1439,26 @@ public final class HdSceneRenderer implements SceneRenderer {
      * @param picture  the picture
      * @return the texture
      */
-    private int acquireMegatileTexture(int megatile, @NotNull Picture picture) {
-        Integer existing = this.megatileTextures.get(megatile);
+    private @NotNull Texture acquireMegatileTexture(int megatile, @NotNull Picture picture) {
+        Texture existing = this.megatileTextures.get(megatile);
 
         if (existing != null && this.megatilePictures.get(megatile) == picture) {
             return existing;
         }
 
         int pixels = picture.getWidth() * picture.getHeight();
-        ByteBuffer upload = MemoryUtil.memAlloc(pixels * OverlayPass.RGBA_BYTES);
+        ByteBuffer upload = ByteBuffer.allocate(pixels * OverlayPass.RGBA_BYTES);
 
-        try {
-            for (int index = 0; index < pixels; index++) {
-                int color = picture.getColor().getValue(index);
+        for (int index = 0; index < pixels; index++) {
+            int color = picture.getColor().getValue(index);
 
-                upload.put((byte) (color >>> COLOR_RED_SHIFT)).put((byte) (color >>> COLOR_GREEN_SHIFT)).put((byte) color)
-                      .put((byte) (color >>> COLOR_ALPHA_SHIFT));
-            }
-
-            upload.flip();
-
-            return this.uploadMegatileTexture(megatile, picture, existing, picture.getWidth(), picture.getHeight(), GL_LINEAR, upload);
-        } finally {
-            MemoryUtil.memFree(upload);
+            upload.put((byte) (color >>> COLOR_RED_SHIFT)).put((byte) (color >>> COLOR_GREEN_SHIFT)).put((byte) color)
+                  .put((byte) (color >>> COLOR_ALPHA_SHIFT));
         }
+
+        upload.flip();
+
+        return this.uploadMegatileTexture(megatile, picture, existing, picture.getWidth(), picture.getHeight(), TextureSampling.LINEAR, upload);
     }
 
     /**
@@ -1423,48 +1466,45 @@ public final class HdSceneRenderer implements SceneRenderer {
      *
      * @param megatile the megatile index
      * @param source   the classic picture or the picture the texture shows
-     * @param existing the megatile's texture, or {@code null} for none
+     * @param existing the megatile's texture, which the new one replaces, or {@code null} for none
      * @param width    the width in texels
      * @param height   the height in texels
-     * @param filter   the minification and magnification filter
+     * @param sampling the minification and magnification filter
      * @param texels   the RGBA texels, rows from the top
      * @return the texture
      */
-    private int uploadMegatileTexture(int megatile, @NotNull Object source, @Nullable Integer existing, int width, int height, int filter,
-                                      @NotNull ByteBuffer texels) {
+    private @NotNull Texture uploadMegatileTexture(int megatile, @NotNull Object source, @Nullable Texture existing, int width, int height,
+                                                   @NotNull TextureSampling sampling, @NotNull ByteBuffer texels) {
         this.flush();
 
-        int name = existing != null ? existing : glGenTextures();
+        if (existing != null) {
+            existing.close();
+        }
 
-        glBindTexture(GL_TEXTURE_2D, name);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, filter);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, filter);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL, 0);
-        glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
-        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, texels);
+        Texture texture = this.device.createTexture(width, height, TextureFormat.RGBA8, sampling);
 
-        this.megatileTextures.put(megatile, name);
+        texture.write(0, 0, width, height, texels);
+
+        this.megatileTextures.put(megatile, texture);
         this.megatilePictures.put(megatile, source);
-        this.batchTexture = 0;
+        this.batchTexture = null;
 
-        return name;
+        return texture;
     }
 
     private void deleteMegatileTextures() {
-        for (int texture : this.megatileTextures.values()) {
+        for (Texture texture : this.megatileTextures.values()) {
             IgnoreException.execute(
-                    () -> glDeleteTextures(texture)
+                    texture::close
             );
         }
 
         this.megatileTextures.clear();
         this.megatilePictures.clear();
-        this.batchTexture = 0;
+        this.batchTexture = null;
     }
 
-    private void drawCreepEdges(@NotNull IntUnaryOperator tileIdentifiers,
+    private void drawCreepEdges(@NotNull IntUnaryOperator tileIds,
                                 int mapWidth, int mapHeight,
                                 int firstColumn, int firstRow, int lastColumn, int lastRow,
                                 int mode) throws IOException {
@@ -1473,7 +1513,7 @@ public final class HdSceneRenderer implements SceneRenderer {
 
         for (int row = firstRow; row < lastRow; row++) {
             for (int column = firstColumn; column < lastColumn; column++) {
-                if (TerrainTileset.isCreepTile(tileIdentifiers.applyAsInt(row * mapWidth + column))) {
+                if (TerrainTileset.isCreepTile(tileIds.applyAsInt(row * mapWidth + column))) {
                     continue;
                 }
 
@@ -1487,7 +1527,7 @@ public final class HdSceneRenderer implements SceneRenderer {
                         continue;
                     }
 
-                    if (TerrainTileset.isCreepTile(tileIdentifiers.applyAsInt(neighborRow * mapWidth + neighborColumn))) {
+                    if (TerrainTileset.isCreepTile(tileIds.applyAsInt(neighborRow * mapWidth + neighborColumn))) {
                         neighborMask |= 1 << direction;
                     }
                 }
@@ -1526,18 +1566,18 @@ public final class HdSceneRenderer implements SceneRenderer {
      * ({@code canvas - x}, doubled with the frame coordinates in HD2). The divisor {@code 8} is the quad builder's rectangle divisor, the same at
      * render scales {@code 1}, {@code 2} and {@code 4}.
      *
-     * @param map             the loaded map; another object places the foliage again
-     * @param gameSeed        the game seed
-     * @param gameFrame       the current game frame
-     * @param tileIdentifiers the current row-major tile identifier for each tile index of the loaded map extent
-     * @param resources       the tile footprints of the resource units, four values each (column, row, columns, rows)
-     * @param resourceCount   the number of resources in {@code resources}
+     * @param map           the loaded map; another object places the foliage again
+     * @param gameSeed      the game seed
+     * @param gameFrame     the current game frame
+     * @param tileIds       the current row-major tile ID for each tile index of the loaded map extent
+     * @param resources     the tile footprints of the resource units, four values each (column, row, columns, rows)
+     * @param resourceCount the number of resources in {@code resources}
      * @throws IOException if the foliage assets are malformed
      */
     @Override
     public void drawFoliage(@NotNull Object map,
                             int gameSeed, int gameFrame,
-                            @NotNull IntUnaryOperator tileIdentifiers,
+                            @NotNull IntUnaryOperator tileIds,
                             int @NotNull [] resources, int resourceCount) throws IOException {
         this.beginScene();
 
@@ -1557,7 +1597,7 @@ public final class HdSceneRenderer implements SceneRenderer {
 
         if (!foliage.isPlaced() || this.foliageMap != map || this.foliageSeed != gameSeed ||
             foliage.getWidth() != mapWidth || foliage.getHeight() != mapHeight) {
-            foliage.place(gameSeed, mapWidth, mapHeight, tile -> this.assets.getCv5Megatile(tileIdentifiers.applyAsInt(tile)));
+            foliage.place(gameSeed, mapWidth, mapHeight, tile -> this.assets.getCv5Megatile(tileIds.applyAsInt(tile)));
             this.foliageMap  = map;
             this.foliageSeed = gameSeed;
         }
@@ -1583,7 +1623,7 @@ public final class HdSceneRenderer implements SceneRenderer {
         AnimFile animations = foliage.getAnimations();
 
         if (this.foliageTextures == null) {
-            this.foliageTextures     = new int[animations.getEntryCount()];
+            this.foliageTextures     = new Texture[animations.getEntryCount()];
             this.foliageTextureSizes = new float[animations.getEntryCount() * FOLIAGE_SIZE_VALUES];
         }
 
@@ -1612,7 +1652,7 @@ public final class HdSceneRenderer implements SceneRenderer {
                 }
 
                 // A tile whose megatile picture is replaced has no foliage.
-                if (this.isMegatileReplaced(this.assets.getMegatile(tileIdentifiers.applyAsInt(tile)))) {
+                if (this.isMegatileReplaced(this.assets.getMegatile(tileIds.applyAsInt(tile)))) {
                     continue;
                 }
 
@@ -1625,7 +1665,7 @@ public final class HdSceneRenderer implements SceneRenderer {
                     throw Exceptions.newIOException("The foliage anim entry {0} has no frame {1}", entryIndex, frame);
                 }
 
-                int texture = this.getFoliageTexture(entry, entryIndex);
+                Texture texture = this.getFoliageTexture(entry, entryIndex);
                 float canvasWidth = foliage.getCanvasWidth(type);
                 float canvasHeight = foliage.getCanvasHeight(type);
                 float scale = foliage.getScale(tile);
@@ -1681,15 +1721,17 @@ public final class HdSceneRenderer implements SceneRenderer {
         }
     }
 
-    private int getFoliageTexture(AnimFile.@NotNull Entry entry, int entryIndex) throws IOException {
-        int[] textures = this.foliageTextures;
+    private @NotNull Texture getFoliageTexture(AnimFile.@NotNull Entry entry, int entryIndex) throws IOException {
+        Texture[] textures = this.foliageTextures;
         float[] sizes = this.foliageTextureSizes;
 
         if (textures == null || sizes == null) {
             throw Exceptions.newIllegalStateException("The foliage textures are not prepared.");
         }
 
-        if (textures[entryIndex] == 0) {
+        Texture texture = textures[entryIndex];
+
+        if (texture == null) {
             DdsFile diffuse = entry.getLayerTexture(FOLIAGE_DIFFUSE_LAYER);
 
             if (diffuse == null) {
@@ -1698,18 +1740,19 @@ public final class HdSceneRenderer implements SceneRenderer {
 
             // The upload rebinds textures and resets the batch texture: draw the pending terrain batch first.
             this.flush();
-            textures[entryIndex]                        = this.uploadTexture(diffuse);
+            texture                                     = this.uploadTexture(diffuse);
+            textures[entryIndex]                        = texture;
             sizes[entryIndex * FOLIAGE_SIZE_VALUES]     = diffuse.getWidth();
             sizes[entryIndex * FOLIAGE_SIZE_VALUES + 1] = diffuse.getHeight();
         }
 
-        return textures[entryIndex];
+        return texture;
     }
 
     /**
      * Draws one image of a sprite.
      *
-     * @param imageIndex   the image identifier
+     * @param imageIndex   the image ID
      * @param frameIndex   the image frame
      * @param modifier     the image draw modifier
      * @param modifierData the image modifier data
@@ -1740,7 +1783,7 @@ public final class HdSceneRenderer implements SceneRenderer {
      * the installed graphics.
      *
      * @param sheet        the indexed frames the image draws, their canvas centered on the image position
-     * @param imageIndex   the image identifier
+     * @param imageIndex   the image ID
      * @param frameIndex   the image frame, a frame of the sheet
      * @param modifier     the image draw modifier
      * @param modifierData the image modifier data
@@ -1800,7 +1843,7 @@ public final class HdSceneRenderer implements SceneRenderer {
      *
      * @param animation    the texture sheet of the anim, prepared at the backend's asset scale or the other one ({@link #getAssetScale()})
      * @param sheet        the indexed frames the image draws in the classic graphics, or {@code null} for its installed graphics
-     * @param imageIndex   the image identifier
+     * @param imageIndex   the image ID
      * @param frameIndex   the image frame, a frame of the anim
      * @param modifier     the image draw modifier
      * @param modifierData the image modifier data
@@ -1881,7 +1924,7 @@ public final class HdSceneRenderer implements SceneRenderer {
             return;
         }
 
-        int texture = this.acquireSheetTexture(sheet, playerColor);
+        Texture texture = this.acquireSheetTexture(sheet, playerColor);
         boolean litSprite = this.lightingEnabled && (mode == MODE_SPRITE || mode == MODE_TRANSLUCENT);
 
         this.copyTeamColor(playerColor);
@@ -1905,27 +1948,28 @@ public final class HdSceneRenderer implements SceneRenderer {
      * @return the texture
      * @throws IOException if no map is loaded
      */
-    private int acquireSheetTexture(@NotNull SpriteSheet sheet, int playerColor) throws IOException {
-        int[] textures = this.sheetTextures.get(sheet);
+    private @NotNull Texture acquireSheetTexture(@NotNull SpriteSheet sheet, int playerColor) throws IOException {
+        Texture[] textures = this.sheetTextures.get(sheet);
 
         if (textures == null) {
             if (this.sheetTextures.size() >= MAXIMUM_SHEET_FRAMES) {
                 this.flush();
-                deleteTextures(this.sheetTextures.pollFirstEntry().getValue());
+                closeTextures(this.sheetTextures.pollFirstEntry().getValue());
 
-                this.batchTexture = 0;
+                this.batchTexture = null;
             }
 
-            textures = new int[SHEET_PALETTE_SELECTIONS];
+            textures = new Texture[SHEET_PALETTE_SELECTIONS];
             this.sheetTextures.put(sheet, textures);
         } else {
             this.sheetTextures.putLast(sheet, textures);
         }
 
         int slot = Math.clamp(playerColor, 0, SHEET_PALETTE_SELECTIONS - 1);
+        Texture existing = textures[slot];
 
-        if (textures[slot] != 0) {
-            return textures[slot];
+        if (existing != null) {
+            return existing;
         }
 
         byte[] palette = this.world.copyPlayerColorPalette(playerColor);
@@ -1937,52 +1981,40 @@ public final class HdSceneRenderer implements SceneRenderer {
         SpriteFrame frame = sheet.getFrame(0);
         int pixelCount = frame.getWidth() * frame.getHeight();
         byte[] indices = new byte[pixelCount];
-        ByteBuffer upload = MemoryUtil.memAlloc(pixelCount * OverlayPass.RGBA_BYTES);
+        ByteBuffer upload = ByteBuffer.allocate(pixelCount * OverlayPass.RGBA_BYTES);
 
         sheet.getColor().copyBytes(frame.getPixelOffset(), indices, 0, pixelCount);
 
-        try {
-            for (byte value : indices) {
-                int index = value & BYTE_MASK;
+        for (byte value : indices) {
+            int index = value & BYTE_MASK;
 
-                if (index == 0) {
-                    upload.putInt(0);
-                } else {
-                    upload.put(palette, index * OverlayPass.RGBA_BYTES, OverlayPass.RGBA_BYTES - 1).put(OverlayPass.OPAQUE_ALPHA);
-                }
+            if (index == 0) {
+                upload.putInt(0);
+            } else {
+                upload.put(palette, index * OverlayPass.RGBA_BYTES, OverlayPass.RGBA_BYTES - 1).put(OverlayPass.OPAQUE_ALPHA);
             }
-
-            upload.flip();
-            this.flush();
-
-            int name = glGenTextures();
-
-            glBindTexture(GL_TEXTURE_2D, name);
-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL, 0);
-            glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
-            glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, frame.getWidth(), frame.getHeight(), 0, GL_RGBA, GL_UNSIGNED_BYTE, upload);
-
-            textures[slot] = name;
-
-            this.batchTexture = 0;
-
-            return name;
-        } finally {
-            MemoryUtil.memFree(upload);
         }
+
+        upload.flip();
+        this.flush();
+
+        Texture texture = this.device.createTexture(frame.getWidth(), frame.getHeight(), TextureFormat.RGBA8, TextureSampling.NEAREST);
+
+        texture.write(0, 0, frame.getWidth(), frame.getHeight(), upload);
+        textures[slot] = texture;
+
+        this.batchTexture = null;
+
+        return texture;
     }
 
     private void deleteSheetTextures() {
-        for (int[] textures : this.sheetTextures.values()) {
-            deleteTextures(textures);
+        for (Texture[] textures : this.sheetTextures.values()) {
+            closeTextures(textures);
         }
 
         this.sheetTextures.clear();
-        this.batchTexture = 0;
+        this.batchTexture = null;
     }
 
     private void drawSceneImage(int imageIndex, int frameIndex,
@@ -2072,7 +2104,7 @@ public final class HdSceneRenderer implements SceneRenderer {
      * This backend draws stacked shadows as solid black at alpha {@code 0.5} per shadow. Otherwise it writes the effect-target shadow with the
      * warp-frame multiply alpha.
      *
-     * @param imageIndex       the image identifier
+     * @param imageIndex       the image ID
      * @param frameIndex       the image frame
      * @param primaryWarpFrame the primary image's modifier data when its draw function is {@code 12}, else {@code -1}
      * @param worldX           the canvas center world coordinate
@@ -2112,7 +2144,7 @@ public final class HdSceneRenderer implements SceneRenderer {
      * The ghost is draw function {@code 14}; draw functions above {@code 10} are drawn in pass {@code 0}, unlit, which samples the anim's
      * {@code diffuse} layer even when the lit pass is on (where sprites sample {@code bright}). The placement cells are drawn over it.
      *
-     * @param imageIndex  the unit's image identifier
+     * @param imageIndex  the unit's image ID
      * @param frameIndex  the image frame
      * @param playerColor the local player's color index
      * @param worldX      the canvas center world coordinate
@@ -2153,7 +2185,7 @@ public final class HdSceneRenderer implements SceneRenderer {
      * <p>
      * This backend draws the HD frame alpha in the relation color.
      *
-     * @param imageIndex the image identifier
+     * @param imageIndex the image ID
      * @param frameIndex the image frame
      * @param relation   {@link #RELATION_OWN}, {@link #RELATION_NEUTRAL} or {@link #RELATION_ENEMY}
      * @param worldX     the canvas center world coordinate
@@ -2176,7 +2208,7 @@ public final class HdSceneRenderer implements SceneRenderer {
      * Draws the frame rectangle of draw function {@code 15} as a one-pixel outline in {@link #UPDATE_RECTANGLE_COLOR}. The frame image itself is not
      * drawn.
      *
-     * @param imageIndex the image identifier
+     * @param imageIndex the image ID
      * @param frameIndex the image frame
      * @param worldX     the canvas center world coordinate
      * @param worldY     the canvas center world coordinate
@@ -2346,7 +2378,7 @@ public final class HdSceneRenderer implements SceneRenderer {
         float textureRight = (geometry.getFrameX(frameIndex) + frameWidth) / textures.textureWidth;
         float textureTop = geometry.getFrameY(frameIndex) / textures.textureHeight;
         float textureBottom = (geometry.getFrameY(frameIndex) + frameHeight) / textures.textureHeight;
-        int secondTexture = textures.teamColorTexture != 0 ? textures.teamColorTexture : this.blackTexture;
+        Texture secondTexture = textures.teamColorTexture != null ? textures.teamColorTexture : this.blackTexture;
         float mapLeft = 0;
         float mapTop = 0;
         float mapRight = 0;
@@ -2371,14 +2403,13 @@ public final class HdSceneRenderer implements SceneRenderer {
         }
 
         boolean litSprite = this.lightingEnabled && (mode == MODE_SPRITE || mode == MODE_PART_SOLID || mode == MODE_TRANSLUCENT);
-        int spriteTexture = textures.diffuseTexture;
-        int[] lightingLayers = litSprite ? textures.lightingTextures : null;
+        Texture spriteTexture = textures.diffuseTexture;
+        Texture[] lightingLayers = litSprite ? textures.lightingTextures : null;
 
         if (litSprite && (!textures.lightingData || (geometry.getFrameFlags(frameIndex) & HdImageLoader.FRAME_UNLIT) != 0)) {
-            // Uses the diffuse texture and default lighting layers when a frame has no complete lighting data. A native frame drops its team
-            // color mask there; an image a mod adds and an override anim keep it, so a mod unit without lighting layers keeps its team color.
+            // Uses the diffuse texture and default lighting layers when a frame has no complete lighting data; the draw's team color keeps the
+            // frame's team color mask.
             spriteTexture  = textures.unlitTexture;
-            secondTexture  = textures.keepsTeamColor ? secondTexture : this.blackTexture;
             lightingLayers = this.defaultLightingTextures;
         }
 
@@ -2404,7 +2435,7 @@ public final class HdSceneRenderer implements SceneRenderer {
      * from the image's map position, the top-left corner of its classic GRP frame rectangle.
      *
      * @param geometry   the image's HD frame geometry
-     * @param imageIndex the image identifier
+     * @param imageIndex the image ID
      * @param frameIndex the frame
      * @param worldX     the image position (canvas center) in world pixels
      * @param worldY     the image position (canvas center) in world pixels
@@ -2469,7 +2500,7 @@ public final class HdSceneRenderer implements SceneRenderer {
     /**
      * Adds the image frame light at coordinates relative to the frame rectangle, with its radius and intensity.
      *
-     * @param imageIndex    the image identifier
+     * @param imageIndex    the image ID
      * @param frameIndex    the image frame
      * @param rectangleLeft the left edge of the frame rectangle in scale-{@code 4} world pixels
      * @param rectangleTop  the top edge of the frame rectangle in scale-{@code 4} world pixels
@@ -2522,28 +2553,11 @@ public final class HdSceneRenderer implements SceneRenderer {
         this.beginScene();
         this.flush();
 
-        for (int attachment = WorldRenderer.EFFECT_TARGET; attachment < GraphicsDevice.MAXIMUM_COLOR_TARGETS; attachment++) {
-            glColorMaski(attachment, false, false, false, false);
-        }
-
-        glColorMaski(WorldRenderer.COLOR_TARGET, true, true, true, true);
-
         try {
-            drawing.draw(this.sceneFramebuffer, this.sceneWidth, this.sceneHeight);
+            drawing.draw(this.requireSceneTarget(), this.sceneWidth, this.sceneHeight);
         } finally {
-            for (int attachment = 0; attachment < GraphicsDevice.MAXIMUM_COLOR_TARGETS; attachment++) {
-                glColorMaski(attachment, true, true, true, true);
-            }
-
-            glBindFramebuffer(GL_FRAMEBUFFER, this.sceneFramebuffer);
-            glViewport(0, 0, this.sceneWidth, this.sceneHeight);
-            glEnable(GL_SCISSOR_TEST);
-            glScissor(0, this.sceneHeight - this.world.getViewHeight(), this.world.getViewWidth(), this.world.getViewHeight());
-            this.program.use();
-            glBindVertexArray(this.vertexArray);
-
             this.batchMode    = -1;
-            this.batchTexture = 0;
+            this.batchTexture = null;
         }
     }
 
@@ -2570,46 +2584,38 @@ public final class HdSceneRenderer implements SceneRenderer {
 
         this.sceneActive = false;
 
-        for (int attachment = 0; attachment < HdLighting.ATTACHMENT_COUNT; attachment++) {
-            glColorMaski(attachment, true, true, true, true);
+        Texture sceneColor = this.sceneColorTexture;
+        Texture sceneEffect = this.sceneEffectTexture;
+        RenderTarget worldTarget = this.world.getWorldTarget();
+
+        if (sceneColor == null || sceneEffect == null) {
+            throw Exceptions.newIllegalStateException("The HD scene has no target.");
         }
 
         if (this.lightingEnabled && this.lighting != null) {
-            this.lighting.resolve(this.sceneColorTexture,
-                                  this.sceneEffectTexture,
-                                  this.world.getWorldFramebuffer(),
-                                  this.world.getViewWidth(),
-                                  this.world.getViewHeight(),
-                                  this.scale);
-            glBindVertexArray(this.vertexArray);
+            this.lighting.resolve(sceneColor, sceneEffect, worldTarget, this.world.getViewWidth(), this.world.getViewHeight(), this.scale);
             this.finishFog();
 
             return;
         }
 
-        glBindFramebuffer(GL_FRAMEBUFFER, this.world.getWorldFramebuffer());
-        glViewport(0, 0, this.sceneWidth, this.sceneHeight);
-        glColorMaski(WorldRenderer.INDEX_TARGET, false, false, false, false);
-        glColorMaski(WorldRenderer.COLOR_TARGET, true, true, true, true);
-        glColorMaski(WorldRenderer.EFFECT_TARGET, true, true, true, true);
-        glDisable(GL_BLEND);
-        glEnable(GL_SCISSOR_TEST);
-        glScissor(0, this.sceneHeight - this.world.getViewHeight(), this.world.getViewWidth(), this.world.getViewHeight());
-        this.compositeProgram.use();
-        glUniform2f(this.compositeFramebufferUniform, this.sceneWidth, this.sceneHeight);
-        glUniform1f(this.spriteWidthUniform, 1.0f / this.sceneWidth);
-        glActiveTexture(GL_TEXTURE0 + TEAM_COLOR_UNIT);
-        glBindTexture(GL_TEXTURE_2D, this.sceneEffectTexture);
-        glActiveTexture(GL_TEXTURE0 + SPRITE_UNIT);
-        glBindTexture(GL_TEXTURE_2D, this.sceneColorTexture);
+        this.compositeFramebufferUniform.set(this.sceneWidth, this.sceneHeight);
+        this.spriteWidthUniform.set(1.0f / this.sceneWidth);
         this.vertices.clear();
         this.appendQuad(0, 0, this.sceneWidth, this.sceneHeight, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0);
         this.vertices.flip();
-        glBindVertexArray(this.vertexArray);
-        glBindBuffer(GL_ARRAY_BUFFER, this.vertexBuffer);
-        glDrawArrays(GL_TRIANGLES, this.writeVertexRing(), GraphicsDevice.QUAD_VERTICES);
+
+        int firstVertex = this.writeVertexRing();
+        RenderPass pass = this.device.beginPass(worldTarget);
+
+        pass.setColorMask(WorldRenderer.INDEX_TARGET, ColorMask.NONE);
+        pass.setScissor(0, 0, this.world.getViewWidth(), this.world.getViewHeight());
+        pass.setProgram(this.compositeProgram);
+        pass.setTexture(TEAM_COLOR_UNIT, sceneEffect);
+        pass.setTexture(SPRITE_UNIT, sceneColor);
+        pass.draw(this.vertexBuffer, firstVertex, GraphicsDevice.QUAD_VERTICES);
+        pass.end();
         this.vertices.clear();
-        glColorMaski(WorldRenderer.INDEX_TARGET, true, true, true, true);
         this.finishFog();
     }
 
@@ -2640,22 +2646,15 @@ public final class HdSceneRenderer implements SceneRenderer {
             return;
         }
 
-        glBindFramebuffer(GL_FRAMEBUFFER, this.world.getWorldFramebuffer());
-        glViewport(0, 0, this.sceneWidth, this.sceneHeight);
-        glEnable(GL_SCISSOR_TEST);
-        glScissor(0, this.sceneHeight - this.world.getViewHeight(), this.world.getViewWidth(), this.world.getViewHeight());
+        this.drawTarget = this.world.getWorldTarget();
+        this.postFog    = true;
 
-        for (int attachment = WorldRenderer.INDEX_TARGET; attachment < GraphicsDevice.MAXIMUM_COLOR_TARGETS; attachment++) {
-            glColorMaski(attachment, false, false, false, false);
-        }
-
-        this.program.use();
-        glUniform2f(this.framebufferUniform, this.sceneWidth, this.sceneHeight);
-        glUniform1i(this.deferredUniform, 0);
-        glBindVertexArray(this.vertexArray);
+        this.framebufferUniform.set(this.sceneWidth, this.sceneHeight);
+        this.deferredUniform.set(0);
         this.vertices.clear();
+
         this.batchMode    = -1;
-        this.batchTexture = 0;
+        this.batchTexture = null;
 
         boolean lit = this.lightingEnabled;
 
@@ -2676,10 +2675,8 @@ public final class HdSceneRenderer implements SceneRenderer {
         } finally {
             this.lightingEnabled = lit;
             this.postFogImages.clear();
-
-            for (int attachment = 0; attachment < GraphicsDevice.MAXIMUM_COLOR_TARGETS; attachment++) {
-                glColorMaski(attachment, true, true, true, true);
-            }
+            this.postFog    = false;
+            this.drawTarget = this.sceneTarget;
         }
     }
 
@@ -2706,66 +2703,85 @@ public final class HdSceneRenderer implements SceneRenderer {
         int width = this.world.getFramebufferWidth();
         int height = this.world.getFramebufferHeight();
 
-        if (this.sceneFramebuffer == 0) {
-            this.sceneFramebuffer   = glGenFramebuffers();
-            this.sceneColorTexture  = glGenTextures();
-            this.sceneEffectTexture = glGenTextures();
+        RenderTarget target = this.sceneTarget;
+
+        if (target == null) {
+            target           = this.device.createRenderTarget();
+            this.sceneTarget = target;
         }
 
-        glBindFramebuffer(GL_FRAMEBUFFER, this.sceneFramebuffer);
-
         if (width != this.sceneWidth || height != this.sceneHeight) {
-            for (int texture : new int[]{this.sceneColorTexture, this.sceneEffectTexture}) {
-                glBindTexture(GL_TEXTURE_2D, texture);
-                glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-                glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-                glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-                glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-                glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, (ByteBuffer) null);
+            this.deleteSceneTextures();
+
+            Texture color = this.device.createTexture(width, height, TextureFormat.RGBA8, TextureSampling.NEAREST);
+            Texture effect = this.device.createTexture(width, height, TextureFormat.RGBA8, TextureSampling.NEAREST);
+
+            this.sceneColorTexture  = color;
+            this.sceneEffectTexture = effect;
+
+            // The color targets of one target share one size: the old ones go before the resized ones are attached.
+            for (int attachment = WorldRenderer.EFFECT_TARGET; attachment < HdLighting.ATTACHMENT_COUNT; attachment++) {
+                target.setColorTarget(attachment, null);
             }
 
-            glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, this.sceneColorTexture, 0);
-            glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT1, GL_TEXTURE_2D, this.sceneEffectTexture, 0);
-
-            if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
-                throw Exceptions.newIllegalStateException("The HD scene framebuffer is incomplete.");
-            }
+            target.setColorTarget(WorldRenderer.COLOR_TARGET, color);
+            target.setColorTarget(WorldRenderer.EFFECT_TARGET, effect);
 
             this.sceneWidth  = width;
             this.sceneHeight = height;
         }
 
-        glViewport(0, 0, width, height);
-        glDisable(GL_SCISSOR_TEST);
-        glColorMask(true, true, true, true);
+        boolean deferred = this.lightingEnabled && this.lighting != null;
 
-        if (this.lightingEnabled && this.lighting != null) {
-            this.lighting.attachTargets(width, height);
+        if (deferred) {
+            this.lighting.attachTargets(target, width, height);
         } else {
             for (int attachment = HdLighting.EMISSIVE_ATTACHMENT; attachment < HdLighting.ATTACHMENT_COUNT; attachment++) {
-                glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0 + attachment, GL_TEXTURE_2D, 0, 0);
+                target.setColorTarget(attachment, null);
             }
-
-            GraphicsDevice.getCurrent().selectColorTargets(SCENE_TARGET_COUNT);
         }
 
-        glClearBufferfv(GL_COLOR, WorldRenderer.COLOR_TARGET, CLEAR_COLOR);
-        glClearBufferfv(GL_COLOR, WorldRenderer.EFFECT_TARGET, CLEAR_EFFECT);
-        glEnable(GL_SCISSOR_TEST);
-        glScissor(0, height - this.world.getViewHeight(), this.world.getViewWidth(), this.world.getViewHeight());
-        this.program.use();
-        glUniform2f(this.framebufferUniform, width, height);
-        glUniform1i(this.deferredUniform, this.lightingEnabled ? 1 : 0);
-        glBindVertexArray(this.vertexArray);
+        RenderPass clearPass = this.device.beginPass(target);
+
+        if (deferred) {
+            for (int attachment = HdLighting.EMISSIVE_ATTACHMENT; attachment < HdLighting.ATTACHMENT_COUNT; attachment++) {
+                clearPass.clear(attachment, CLEAR_LIGHTING[0], CLEAR_LIGHTING[1], CLEAR_LIGHTING[2], CLEAR_LIGHTING[3]);
+            }
+        }
+
+        clearPass.clear(WorldRenderer.COLOR_TARGET, CLEAR_COLOR[0], CLEAR_COLOR[1], CLEAR_COLOR[2], CLEAR_COLOR[3]);
+        clearPass.clear(WorldRenderer.EFFECT_TARGET, CLEAR_EFFECT[0], CLEAR_EFFECT[1], CLEAR_EFFECT[2], CLEAR_EFFECT[3]);
+        clearPass.end();
+
+        this.drawTarget = target;
+        this.postFog    = false;
+
+        this.framebufferUniform.set(width, height);
+        this.deferredUniform.set(this.lightingEnabled ? 1 : 0);
         this.vertices.clear();
+
         this.batchMode    = -1;
-        this.batchTexture = 0;
+        this.batchTexture = null;
+    }
+
+    /**
+     * @return the scene target
+     * @throws IllegalStateException if no scene created it yet
+     */
+    private @NotNull RenderTarget requireSceneTarget() {
+        RenderTarget target = this.sceneTarget;
+
+        if (target == null) {
+            throw Exceptions.newIllegalStateException("The HD scene target exists from the first scene on.");
+        }
+
+        return target;
     }
 
     /**
      * Acquires an image with the scene's streaming budget and flushes pending vertices before an upload.
      *
-     * @param imageIndex the image identifier
+     * @param imageIndex the image ID
      * @return the prepared texture set, or {@code null} while streaming or when the image is absent
      * @throws IOException if image preparation or upload fails
      */
@@ -2775,7 +2791,7 @@ public final class HdSceneRenderer implements SceneRenderer {
 
     private void beforeImageUpload() {
         this.flush();
-        this.batchTexture = 0;
+        this.batchTexture = null;
     }
 
     private int getMegatileSlot(int megatile) throws IOException {
@@ -2790,120 +2806,65 @@ public final class HdSceneRenderer implements SceneRenderer {
         int arrayIndex = this.megatileCount / ARRAY_LAYERS;
         int layer = this.megatileCount % ARRAY_LAYERS;
         DdsFile texture = this.assets.getMegatiles().getFrame(megatile);
-        int format = HdImageLoader.getInternalFormat(texture, this.compressedTextures);
+        TextureFormat format = HdImageLoader.getInternalFormat(texture, this.compressedTextures);
+        TextureArray[] arrays = this.megatileArrays;
+
+        if (arrays == null) {
+            throw Exceptions.newIllegalStateException("The HD renderer has no megatile arrays.");
+        }
 
         if (arrayIndex == this.megatileArrayCount) {
-            int arrayTexture = glGenTextures();
-
-            glBindTexture(GL_TEXTURE_2D_ARRAY, arrayTexture);
-            glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-            glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-            glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-            glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-            glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAX_LEVEL, 0);
-
-            if (format != GL_RGBA8) {
-                int layerSize = texture.getLevelSize(0);
-
-                glCompressedTexImage3D(GL_TEXTURE_2D_ARRAY,
-                                       0,
-                                       format,
-                                       texture.getWidth(),
-                                       texture.getHeight(),
-                                       ARRAY_LAYERS,
-                                       0,
-                                       layerSize * ARRAY_LAYERS,
-                                       0L);
-            } else {
-                glTexImage3D(GL_TEXTURE_2D_ARRAY,
-                             0,
-                             GL_RGBA8,
-                             texture.getWidth(),
-                             texture.getHeight(),
-                             ARRAY_LAYERS,
-                             0,
-                             GL_RGBA,
-                             GL_UNSIGNED_BYTE,
-                             (ByteBuffer) null);
-            }
-
-            this.megatileArrays[arrayIndex] = arrayTexture;
+            arrays[arrayIndex] = this.device.createTextureArray(texture.getWidth(), texture.getHeight(), ARRAY_LAYERS, format, TextureSampling.LINEAR);
             this.megatileArrayCount++;
         }
 
-        glBindTexture(GL_TEXTURE_2D_ARRAY, this.megatileArrays[arrayIndex]);
+        TextureArray array = arrays[arrayIndex];
 
-        if (format != GL_RGBA8) {
-            ByteBuffer upload = MemoryUtil.memAlloc(texture.getLevelSize(0));
-
-            try {
-                texture.copyLevel(0, upload);
-                upload.flip();
-                glCompressedTexSubImage3D(GL_TEXTURE_2D_ARRAY, 0, 0, 0, layer, texture.getWidth(), texture.getHeight(), 1, format, upload);
-            } finally {
-                MemoryUtil.memFree(upload);
-            }
-        } else {
-            byte[] pixels = texture.decodeRgba();
-            ByteBuffer upload = MemoryUtil.memAlloc(pixels.length);
-
-            try {
-                upload.put(pixels).flip();
-                glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
-                glTexSubImage3D(GL_TEXTURE_2D_ARRAY, 0, 0, 0, layer, texture.getWidth(), texture.getHeight(), 1, GL_RGBA, GL_UNSIGNED_BYTE, upload);
-            } finally {
-                MemoryUtil.memFree(upload);
-            }
+        if (array == null) {
+            throw Exceptions.newIllegalStateException("The megatile array {0} is missing.", arrayIndex);
         }
+
+        array.writeLayer(layer, this.readLevel(texture, format));
 
         slot                         = arrayIndex << SLOT_ARRAY_SHIFT | layer;
         this.megatileSlots[megatile] = slot;
         this.megatileCount++;
-        this.batchTexture = 0;
+        this.batchTexture = null;
 
         return slot;
     }
 
-    private int uploadTexture(@NotNull DdsFile texture) {
-        int format = HdImageLoader.getInternalFormat(texture, this.compressedTextures);
-        int name = glGenTextures();
-
-        glBindTexture(GL_TEXTURE_2D, name);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL, 0);
-
-        if (format != GL_RGBA8) {
-            ByteBuffer upload = MemoryUtil.memAlloc(texture.getLevelSize(0));
-
-            try {
-                texture.copyLevel(0, upload);
-                upload.flip();
-                glCompressedTexImage2D(GL_TEXTURE_2D, 0, format, texture.getWidth(), texture.getHeight(), 0, upload);
-            } finally {
-                MemoryUtil.memFree(upload);
-            }
-        } else {
-            byte[] pixels = texture.decodeRgba();
-            ByteBuffer upload = MemoryUtil.memAlloc(pixels.length);
-
-            try {
-                upload.put(pixels).flip();
-                glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
-                glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, texture.getWidth(), texture.getHeight(), 0, GL_RGBA, GL_UNSIGNED_BYTE, upload);
-            } finally {
-                MemoryUtil.memFree(upload);
-            }
+    /**
+     * Reads level {@code 0} of a DDS texture in an upload format: its compressed blocks, or its decoded RGBA pixels.
+     *
+     * @param texture the texture
+     * @param format  the upload format ({@link HdImageLoader#getInternalFormat(DdsFile, boolean)})
+     * @return the texels
+     */
+    private @NotNull ByteBuffer readLevel(@NotNull DdsFile texture, @NotNull TextureFormat format) {
+        if (format == TextureFormat.RGBA8) {
+            return ByteBuffer.wrap(texture.decodeRgba());
         }
 
-        this.batchTexture = 0;
+        ByteBuffer upload = ByteBuffer.allocateDirect(texture.getLevelSize(0));
 
-        return name;
+        texture.copyLevel(0, upload);
+        upload.flip();
+
+        return upload;
     }
 
-    private void selectBatch(int mode, int texture, int secondTexture, int @Nullable [] layers) {
+    private @NotNull Texture uploadTexture(@NotNull DdsFile texture) {
+        TextureFormat format = HdImageLoader.getInternalFormat(texture, this.compressedTextures);
+        Texture uploaded = this.device.createTexture(texture.getWidth(), texture.getHeight(), format, TextureSampling.LINEAR);
+
+        uploaded.write(0, 0, texture.getWidth(), texture.getHeight(), this.readLevel(texture, format));
+        this.batchTexture = null;
+
+        return uploaded;
+    }
+
+    private void selectBatch(int mode, @Nullable SampledTexture texture, @Nullable Texture secondTexture, @Nullable Texture @Nullable [] layers) {
         if (this.batchMode == mode && this.batchTexture == texture && this.batchSecondTexture == secondTexture && this.batchLayers == layers) {
             return;
         }
@@ -2953,92 +2914,96 @@ public final class HdSceneRenderer implements SceneRenderer {
         // The deferred brighten writes only the emissive target.
         boolean emissiveOnly = colorOnly && this.lightingEnabled;
 
-        glColorMaski(WorldRenderer.COLOR_TARGET,
-                     !effectOnly && !emissiveOnly,
-                     !effectOnly && !emissiveOnly,
-                     !effectOnly && !emissiveOnly,
-                     !effectOnly && !emissiveOnly);
+        RenderTarget target = this.drawTarget;
+
+        if (target == null) {
+            throw Exceptions.newIllegalStateException("The HD renderer draws within a scene.");
+        }
+
+        int firstVertex = this.writeVertexRing();
+        int vertexCount = this.vertices.remaining() / VERTEX_FLOATS;
+        RenderPass pass = this.device.beginPass(target);
+
+        pass.setScissor(0, 0, this.world.getViewWidth(), this.world.getViewHeight());
+        pass.setColorMask(WorldRenderer.COLOR_TARGET, !effectOnly && !emissiveOnly ? ColorMask.ALL : ColorMask.NONE);
 
         // Writes each distortion or shadow mode only to its own effect channel and alpha.
         if (mode == MODE_SHADOW) {
-            glColorMaski(WorldRenderer.EFFECT_TARGET, false, true, false, true);
+            pass.setColorMask(WorldRenderer.EFFECT_TARGET, ColorMask.GREEN | ColorMask.ALPHA);
         } else if (mode == MODE_CLOAKED) {
-            glColorMaski(WorldRenderer.EFFECT_TARGET, false, false, true, true);
+            pass.setColorMask(WorldRenderer.EFFECT_TARGET, ColorMask.BLUE | ColorMask.ALPHA);
         } else if (mode == MODE_WARPED) {
-            glColorMaski(WorldRenderer.EFFECT_TARGET, true, false, false, true);
+            pass.setColorMask(WorldRenderer.EFFECT_TARGET, ColorMask.RED | ColorMask.ALPHA);
         } else {
-            glColorMaski(WorldRenderer.EFFECT_TARGET, !colorOnly, !colorOnly, !colorOnly, !colorOnly);
+            pass.setColorMask(WorldRenderer.EFFECT_TARGET, !colorOnly ? ColorMask.ALL : ColorMask.NONE);
         }
 
-        glEnable(GL_BLEND);
+        // The images after the fog write only the world's color target and its effect target.
+        if (this.postFog) {
+            for (int attachment = WorldRenderer.INDEX_TARGET; attachment < GraphicsDevice.MAXIMUM_COLOR_TARGETS; attachment++) {
+                pass.setColorMask(attachment, ColorMask.NONE);
+            }
+        }
 
         if (mode == MODE_TILE || mode == MODE_TILE_EFFECT || mode == MODE_TILE_LAND) {
-            glDisable(GL_BLEND);
+            pass.setBlendMode(BlendMode.REPLACE);
         } else if (mode == MODE_EDGE_EFFECT) {
             // Scales the destination alpha by one minus the edge alpha: the water mask of the effect target (the color target alpha is not read).
-            glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ZERO, GL_ONE_MINUS_SRC_ALPHA);
+            pass.setBlendMode(BlendMode.separate(BlendFactor.SOURCE_ALPHA, BlendFactor.ONE_MINUS_SOURCE_ALPHA,
+                                                 BlendFactor.ZERO, BlendFactor.ONE_MINUS_SOURCE_ALPHA));
         } else {
-            glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+            pass.setBlendMode(BlendMode.ALPHA);
         }
 
-        glUniform1i(this.modeUniform, mode);
+        this.modeUniform.set(mode);
+        pass.setProgram(this.program);
 
         if (mode == MODE_TILE || mode == MODE_TILE_EFFECT || mode == MODE_TILE_LAND) {
-            glActiveTexture(GL_TEXTURE0 + TILE_UNIT);
-            glBindTexture(GL_TEXTURE_2D_ARRAY, this.batchTexture);
+            pass.setTexture(TILE_UNIT, this.batchTexture);
 
             if (this.water != null) {
-                glActiveTexture(GL_TEXTURE0 + MASK_UNIT);
-                glBindTexture(GL_TEXTURE_2D_ARRAY, this.water.getMaskTexture());
+                pass.setTexture(MASK_UNIT, this.water.getMaskTexture());
             }
         } else {
-            glActiveTexture(GL_TEXTURE0 + TEAM_COLOR_UNIT);
-            glBindTexture(GL_TEXTURE_2D, this.batchSecondTexture != 0 ? this.batchSecondTexture : this.blackTexture);
-            glActiveTexture(GL_TEXTURE0 + SPRITE_UNIT);
-            glBindTexture(GL_TEXTURE_2D, this.batchTexture);
+            pass.setTexture(TEAM_COLOR_UNIT, this.batchSecondTexture != null ? this.batchSecondTexture : this.blackTexture);
+            pass.setTexture(SPRITE_UNIT, this.batchTexture);
         }
 
         if (this.lightingEnabled) {
             for (int layer = 0; layer < LIGHTING_LAYERS.length; layer++) {
-                int texture = this.batchLayers != null && layer < this.batchLayers.length ? this.batchLayers[layer] : 0;
+                Texture texture = this.batchLayers != null && layer < this.batchLayers.length ? this.batchLayers[layer] : null;
 
-                glActiveTexture(GL_TEXTURE0 + FIRST_LIGHTING_UNIT + layer);
-                glBindTexture(GL_TEXTURE_2D, texture != 0 ? texture : this.blackTexture);
+                pass.setTexture(FIRST_LIGHTING_UNIT + layer, texture != null ? texture : this.blackTexture);
             }
         }
 
-        glActiveTexture(GL_TEXTURE0);
-        glBindBuffer(GL_ARRAY_BUFFER, this.vertexBuffer);
-
-        int vertexCount = this.vertices.remaining() / VERTEX_FLOATS;
-        int firstVertex = this.writeVertexRing();
-
         this.drawCalls++;
         this.modeDrawCalls[mode]++;
-        glDrawArrays(GL_TRIANGLES, firstVertex, vertexCount);
+        pass.draw(this.vertexBuffer, firstVertex, vertexCount);
+        pass.end();
         this.vertices.clear();
     }
 
     /**
-     * Appends the pending vertices to the vertex ring of the bound array buffer, orphaning the buffer when it wraps.
+     * Appends the pending vertices to the vertex ring, replacing the ring's storage when it wraps.
      *
      * @return the first vertex of the written range
      */
     private int writeVertexRing() {
-        long bytes = (long) this.vertices.remaining() * Float.BYTES;
-        long ringBytes = (long) this.vertices.capacity() * Float.BYTES * VERTEX_RING_BATCHES;
+        int vertexCount = this.vertices.remaining() / VERTEX_FLOATS;
+        int ringVertices = this.vertexBuffer.getCapacity();
 
-        if (this.vertexRingOffset + bytes > ringBytes) {
-            glBufferData(GL_ARRAY_BUFFER, ringBytes, GL_STREAM_DRAW);
+        if (this.vertexRingOffset + vertexCount > ringVertices) {
+            this.vertexBuffer.allocate(ringVertices);
             this.vertexRingOffset = 0;
         }
 
-        long offset = this.vertexRingOffset;
+        int firstVertex = (int) this.vertexRingOffset;
 
-        glBufferSubData(GL_ARRAY_BUFFER, offset, this.vertices);
-        this.vertexRingOffset += bytes;
+        this.vertexBuffer.write(firstVertex, this.vertices);
+        this.vertexRingOffset += vertexCount;
 
-        return (int) (offset / ((long) VERTEX_FLOATS * Float.BYTES));
+        return firstVertex;
     }
 
 
@@ -3069,43 +3034,57 @@ public final class HdSceneRenderer implements SceneRenderer {
 
     private void deleteSceneTarget() {
         IgnoreException.execute(
-                () -> glDeleteTextures(this.sceneEffectTexture),
-                () -> glDeleteTextures(this.sceneColorTexture),
-                () -> glDeleteFramebuffers(this.sceneFramebuffer)
+                this::deleteSceneTextures,
+                () -> {
+                    if (this.sceneTarget != null) {
+                        this.sceneTarget.close();
+                    }
+                }
+        );
+    }
+
+    private void deleteSceneTextures() {
+        Texture effect = this.sceneEffectTexture;
+        Texture color = this.sceneColorTexture;
+
+        this.sceneEffectTexture = null;
+        this.sceneColorTexture  = null;
+
+        IgnoreException.execute(
+                () -> {
+                    if (effect != null) {
+                        effect.close();
+                    }
+                },
+                () -> {
+                    if (color != null) {
+                        color.close();
+                    }
+                }
         );
     }
 
     private void deleteTileTextures() {
         if (this.foliageTextures != null) {
-            for (int index = this.foliageTextures.length - 1; index >= 0; index--) {
-                int texture = this.foliageTextures[index];
-
-                IgnoreException.execute(
-                        () -> glDeleteTextures(texture)
-                );
-            }
+            closeTextures(this.foliageTextures.clone());
         }
 
         if (this.megatileArrays != null) {
             for (int index = this.megatileArrayCount - 1; index >= 0; index--) {
-                int texture = this.megatileArrays[index];
+                TextureArray texture = this.megatileArrays[index];
 
-                IgnoreException.execute(
-                        () -> glDeleteTextures(texture)
-                );
+                if (texture != null) {
+                    IgnoreException.execute(
+                            texture::close
+                    );
+                }
             }
 
             this.megatileArrayCount = 0;
         }
 
         if (this.creepEdgeTextures != null) {
-            for (int index = this.creepEdgeTextures.length - 1; index >= 0; index--) {
-                int texture = this.creepEdgeTextures[index];
-
-                IgnoreException.execute(
-                        () -> glDeleteTextures(texture)
-                );
-            }
+            closeTextures(this.creepEdgeTextures);
         }
     }
 
@@ -3131,20 +3110,12 @@ public final class HdSceneRenderer implements SceneRenderer {
 
     private void deleteDrawObjects() {
         if (this.defaultLightingTextures != null) {
-            for (int index = this.defaultLightingTextures.length - 1; index >= 0; index--) {
-                int texture = this.defaultLightingTextures[index];
-
-                IgnoreException.execute(
-                        () -> glDeleteTextures(texture)
-                );
-            }
+            closeTextures(this.defaultLightingTextures);
         }
 
         IgnoreException.execute(
-                () -> glDeleteTextures(this.blackTexture),
-                () -> MemoryUtil.memFree(this.vertices),
-                () -> glDeleteBuffers(this.vertexBuffer),
-                () -> glDeleteVertexArrays(this.vertexArray),
+                () -> this.blackTexture.close(),
+                () -> this.vertexBuffer.close(),
                 () -> this.compositeProgram.close(),
                 () -> this.program.close()
         );

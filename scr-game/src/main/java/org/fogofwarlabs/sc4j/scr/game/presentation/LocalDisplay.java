@@ -44,7 +44,7 @@ public final class LocalDisplay {
          * Finds the rectangle of a control of a console dialog.
          *
          * @param dialog    the dialog
-         * @param control   the control's identifier in the dialog's definition
+         * @param control   the control's ID in the dialog's definition
          * @param rectangle receives the left, top, width and height
          * @return {@code true} if the client drew the dialog with the control, {@code false} if the dialog or the control is hidden or unknown, the rectangle then unchanged
          */
@@ -70,9 +70,10 @@ public final class LocalDisplay {
     private int interfaceHeight;
     private float scale;
     private AssetResolver.@NotNull AssetSet graphics;
+    private boolean known;
+
     private @Nullable TextMeasure textMeasure;
     private @Nullable ConsoleRectangles consoleRectangles;
-    private boolean known;
 
     private boolean pointerKnown;
     private float pointerX;
@@ -82,13 +83,14 @@ public final class LocalDisplay {
      * Creates a {@link LocalDisplay} instance with the classic screen, not yet supplied.
      */
     public LocalDisplay() {
-        this.interfaceWidth    = CLASSIC_WIDTH;
-        this.interfaceHeight   = CLASSIC_HEIGHT;
-        this.scale             = 1;
-        this.graphics          = AssetResolver.AssetSet.SD;
+        this.interfaceWidth  = CLASSIC_WIDTH;
+        this.interfaceHeight = CLASSIC_HEIGHT;
+        this.scale           = 1;
+        this.graphics        = AssetResolver.AssetSet.SD;
+        this.known           = false;
+
         this.textMeasure       = null;
         this.consoleRectangles = null;
-        this.known             = false;
 
         this.pointerKnown = false;
         this.pointerX     = 0;
@@ -219,7 +221,7 @@ public final class LocalDisplay {
      * Finds the rectangle of a control of a console dialog as the client last drew it ({@link ConsoleRectangles#findControlRectangle}).
      *
      * @param dialog    the dialog
-     * @param control   the control's identifier in the dialog's definition
+     * @param control   the control's ID in the dialog's definition
      * @param rectangle receives the left, top, width and height in interface units
      * @return {@code true} if the client drew the dialog with the control, {@code false} otherwise
      */

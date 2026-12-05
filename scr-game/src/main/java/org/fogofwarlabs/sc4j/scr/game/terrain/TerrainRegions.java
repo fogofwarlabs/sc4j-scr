@@ -1,7 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.terrain;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.path.RegionGraph;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
 import org.jetbrains.annotations.NotNull;
 
@@ -21,7 +20,7 @@ public final class TerrainRegions implements RegionGraph {
      */
     public static final int REGION_COUNT = 5000;
     /**
-     * The region count limit: the merge passes repeat while at least this many regions are live, so the identifiers of the built regions stay below
+     * The region count limit: the merge passes repeat while at least this many regions are live, so the IDs of the built regions stay below
      * it.
      */
     public static final int REGION_LIMIT = 2500;
@@ -51,7 +50,7 @@ public final class TerrainRegions implements RegionGraph {
      */
     static final int MINI_GRID_WIDTH = MINI_TILES_PER_ROW * GRID_WIDTH;
     /**
-     * Region identifiers from this base name split (partially walkable) tiles; the rest is the split record index.
+     * Region IDs from this base name split (partially walkable) tiles; the rest is the split record index.
      */
     static final int PARTIAL_REGION_BASE = 0x2000;
     /**
@@ -335,6 +334,7 @@ public final class TerrainRegions implements RegionGraph {
     private final byte @NotNull [] neighborCounts;
     private final byte @NotNull [] neighboringComponentCounts;
     private final byte @NotNull [] zeroNeighborCounts;
+
     private final short @NotNull [] inlineNeighborRegions;
     private final short @NotNull [] sharedNeighborRegions;
     /**
@@ -370,9 +370,10 @@ public final class TerrainRegions implements RegionGraph {
         this.neighborCounts             = new byte[REGION_COUNT];
         this.neighboringComponentCounts = new byte[REGION_COUNT];
         this.zeroNeighborCounts         = new byte[REGION_COUNT];
-        this.inlineNeighborRegions      = new short[REGION_COUNT * INLINE_NEIGHBOR_COUNT];
-        this.sharedNeighborRegions      = new short[SHARED_NEIGHBOR_CAPACITY];
-        this.neighborStarts             = new int[REGION_COUNT];
+
+        this.inlineNeighborRegions = new short[REGION_COUNT * INLINE_NEIGHBOR_COUNT];
+        this.sharedNeighborRegions = new short[SHARED_NEIGHBOR_CAPACITY];
+        this.neighborStarts        = new int[REGION_COUNT];
         Arrays.fill(this.neighborStarts, -1);
         this.sharedNeighborEnd = 0;
 
@@ -584,16 +585,16 @@ public final class TerrainRegions implements RegionGraph {
         this.tileRegions[tileIndex] = (short) region;
     }
 
-    int getPartialTileMask(int regionIdentifier) {
-        return Short.toUnsignedInt(this.partialTileMasks[regionIdentifier - PARTIAL_REGION_BASE]);
+    int getPartialTileMask(int regionId) {
+        return Short.toUnsignedInt(this.partialTileMasks[regionId - PARTIAL_REGION_BASE]);
     }
 
-    int getPartialFirstRegion(int regionIdentifier) {
-        return Short.toUnsignedInt(this.partialFirstRegions[regionIdentifier - PARTIAL_REGION_BASE]);
+    int getPartialFirstRegion(int regionId) {
+        return Short.toUnsignedInt(this.partialFirstRegions[regionId - PARTIAL_REGION_BASE]);
     }
 
-    int getPartialSecondRegion(int regionIdentifier) {
-        return Short.toUnsignedInt(this.partialSecondRegions[regionIdentifier - PARTIAL_REGION_BASE]);
+    int getPartialSecondRegion(int regionId) {
+        return Short.toUnsignedInt(this.partialSecondRegions[regionId - PARTIAL_REGION_BASE]);
     }
 
     void setPartialTile(int index, int mask, int firstRegion, int secondRegion) {

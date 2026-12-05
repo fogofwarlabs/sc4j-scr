@@ -1,13 +1,23 @@
 package org.fogofwarlabs.sc4j.scr.game.state;
 
-import org.fogofwarlabs.sc4j.engine.content.definition.UnitTrait;
+import org.fogofwarlabs.sc4j.engine.column.IntColumn;
+import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
+import org.fogofwarlabs.sc4j.engine.content.definition.VisualProperties;
+import org.fogofwarlabs.sc4j.engine.content.property.IntProperty;
+import org.fogofwarlabs.sc4j.engine.content.registry.ContentDefinition;
 import org.fogofwarlabs.sc4j.engine.content.registry.ContentRegistry;
 import org.fogofwarlabs.sc4j.engine.content.table.GameContent;
 import org.fogofwarlabs.sc4j.engine.content.table.TypeTable;
-import org.fogofwarlabs.sc4j.engine.content.type.ContentType;
-import org.fogofwarlabs.sc4j.engine.entity.column.IntColumn;
+import org.fogofwarlabs.sc4j.engine.content.type.UnitTag;
+import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
+import org.fogofwarlabs.sc4j.engine.content.type.VisualType;
+import org.fogofwarlabs.sc4j.engine.game.GameDefinition;
+import org.fogofwarlabs.sc4j.engine.resource.ResourceTypes;
+import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet;
+import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.scr.content.*;
 import org.fogofwarlabs.sc4j.scr.content.load.ScrContentImporter;
+import org.fogofwarlabs.sc4j.scr.content.table.ScrDatBindingUtils;
 import org.fogofwarlabs.sc4j.scr.content.table.ScrDatKind;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
@@ -18,9 +28,12 @@ import org.fogofwarlabs.sc4j.scr.data.format.dat.UnitsDat;
 import org.fogofwarlabs.sc4j.scr.data.format.dat.WeaponsDat;
 import org.fogofwarlabs.sc4j.scr.data.format.image.ImageFileWriterUtils;
 import org.fogofwarlabs.sc4j.scr.data.format.text.TblFile;
+import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceProvider;
 import org.fogofwarlabs.sc4j.scr.data.type.constant.ImageIds;
 import org.fogofwarlabs.sc4j.scr.data.type.constant.UnitGroupFlags;
 import org.fogofwarlabs.sc4j.scr.data.type.constant.UnitTypeFlags;
+import org.fogofwarlabs.sc4j.scr.game.test.SnapshotRoundTripScenario;
+import org.fogofwarlabs.sc4j.scr.game.test.SystemSnapshotScenario;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
@@ -35,18 +48,12 @@ import java.util.HexFormat;
 import java.util.List;
 
 /**
- * Checks installed game data loading: console textures, image and unit tables, image file lookups, special overlay offsets, table copies and
- * the files one game copy is given.
+ * Checks installed game data loading: image and unit tables, image file lookups, special overlay offsets, table copies and the content they
+ * start from, the files one game copy is given, the registration of its content in a run's game definition, the sprite sheet every image names
+ * and the state snapshot of a game copy.
  */
 @RequiresInstallation
 final class GameDataTest {
-    private static final int TEXTURES_PER_RACE = 2;
-    /**
-     * The console textures of the three races and the bytes of a full and of an empty progress bar texture.
-     */
-    private static final int CONSOLE_TEXTURE_COUNT = 6;
-    private static final int FULL_TEXTURE_SIZE = 776;
-    private static final int EMPTY_TEXTURE_SIZE = 4016;
     /**
      * The number of units whose target acquisition range the loading changes.
      */
@@ -89,7 +96,13 @@ final class GameDataTest {
      */
     private static final int IMAGE_WITHOUT_SPECIAL_OVERLAY = 956;
 
-    private static final @NotNull String CONSOLE_DIRECTORY = "SD/game/consoles/";
+    /**
+     * The image whose damage-overlay count the snapshot checks write, and the written count: an odd count, which no installed damage overlay
+     * gives.
+     */
+    private static final int WRITTEN_OVERLAY_IMAGE = 0;
+    private static final int WRITTEN_OVERLAY_COUNT = 45;
+
     private static final @NotNull String TARGET_ACQUISITION_RANGE = "Target Acquisition Range";
     private static final @NotNull String HASH_ALGORITHM = "SHA-256";
     /**
@@ -98,9 +111,9 @@ final class GameDataTest {
     private static final @NotNull String DAMAGE_OVERLAY_COUNTS_HASH = "be5b5dce5c4c05a59e05dfba0e08eed8336709e570a4e9f3ec030dd7a6ddba4f";
     private static final @NotNull String TARGET_ACQUISITION_RANGES_HASH = "8612a62ef04f60071841e1a6a44146eb590ba5020bfb616064f90168f85a254e";
 
-    private static void assertExtensionColumns(@NotNull ScrDatKind kind, @NotNull DatTable installed, @NotNull TypeTable table) {
-        for (String field : kind.getExtensionFields()) {
-            IntColumn column = table.getExtensionColumns().get(kind.getExtensionKey(field));
+    private static void assertPropertyColumns(@NotNull ScrDatKind kind, @NotNull DatTable installed, @NotNull TypeTable<?> table) {
+        for (String field : kind.getPropertyFields()) {
+            IntColumn column = (IntColumn) table.getColumn(kind.getProperty(field));
 
             for (int element = 0; element < installed.getCount(field); element++) {
                 Assertions.assertEquals(installed.get(field, element), column.get(element + kind.getFirstType(field)),
@@ -142,30 +155,35 @@ final class GameDataTest {
         }
     }
 
+    /**
+     * Writes the installed values of every DAT table into a content through tables bound over it, field by field.
+     *
+     * @param installed the installed game data whose tables are read
+     * @param content   the content to write the values into
+     */
+    private static void writeInstalledValues(@NotNull GameData installed, @NotNull GameContent content) {
+        DatTable[] tables = {
+                installed.getUnits(), installed.getWeapons(), installed.getFlingy(), installed.getSprites(), installed.getImages(),
+                installed.getUpgrades(), installed.getTechdata(), installed.getOrders(), installed.getSfxdata()
+        };
+        ScrDatKind[] kinds = {
+                ScrDatKind.UNITS, ScrDatKind.WEAPONS, ScrDatKind.FLINGY, ScrDatKind.SPRITES, ScrDatKind.IMAGES,
+                ScrDatKind.UPGRADES, ScrDatKind.TECHDATA, ScrDatKind.ORDERS, ScrDatKind.SOUNDS
+        };
 
-    @Test
-    void load_replay_progress_resources_should_return_copies_of_all_race_console_textures() throws IOException {
-        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath()); GameData gameData = GameData.load(storage)) {
-            byte[][] resources = gameData.loadReplayProgressResources();
-
-            Assertions.assertEquals(CONSOLE_TEXTURE_COUNT, resources.length);
-
-            String[] consoleRaces = {"zerg", "terran", "protoss"};
-
-            for (int raceIndex = 0; raceIndex < consoleRaces.length; raceIndex++) {
-                Assertions.assertArrayEquals(storage.readFile(CONSOLE_DIRECTORY + consoleRaces[raceIndex] + "/pbrfull.DDS"),
-                                             resources[raceIndex * TEXTURES_PER_RACE]);
-                Assertions.assertArrayEquals(storage.readFile(CONSOLE_DIRECTORY + consoleRaces[raceIndex] + "/pbrempt.DDS"),
-                                             resources[raceIndex * TEXTURES_PER_RACE + 1]);
-                Assertions.assertEquals(FULL_TEXTURE_SIZE, resources[raceIndex * TEXTURES_PER_RACE].length);
-                Assertions.assertEquals(EMPTY_TEXTURE_SIZE, resources[raceIndex * TEXTURES_PER_RACE + 1].length);
-            }
-
-            resources[0][0] = 0;
-
-            Assertions.assertEquals('D', gameData.loadReplayProgressResources()[0][0]);
+        for (int index = 0; index < tables.length; index++) {
+            ScrDatBindingUtils.bind(kinds[index], content, tables[index]).copyValuesFrom(tables[index]);
         }
     }
+
+    private static long hash(@NotNull GameContent content) {
+        StateHash hash = new StateHash();
+
+        content.contributeStateHash(hash);
+
+        return hash.getValue();
+    }
+
 
     @Test
     void image_damage_overlay_counts_match_native_table_hash() throws IOException, NoSuchAlgorithmException {
@@ -294,8 +312,10 @@ final class GameDataTest {
     @Test
     void game_copy_writes_reach_the_game_content_and_its_views() throws IOException {
         try (GameData installed = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
-            GameContent content = GameContent.create(installed.getGameDefinition().getContent(), ScrContentImporter.PLAYER_COUNT);
+            GameContent content = GameContent.create(installed.getGameDefinition().getContentDefinition(), ScrContentImporter.PLAYER_COUNT);
             GameData copy = installed.createGameCopy(content);
+            TypeTable<UnitType> units = content.getTable(UnitType.KIND);
+            IntProperty groundWeapon = (IntProperty) ScrDatKind.UNITS.getProperty(UnitsDat.GROUND_WEAPON);
             int marine = ScrUnitIds.TERRAN_MARINE;
             int hitPoints = installed.getUnitTypes().getHitPoints(marine);
 
@@ -304,13 +324,13 @@ final class GameDataTest {
             copy.getUnits().set(UnitsDat.FLAGS, marine, UnitTypeFlags.BUILDING);
             copy.getUnits().set(UnitsDat.GROUP_FLAGS, marine, UnitGroupFlags.ZERG);
 
-            Assertions.assertEquals(hitPoints + GAME_COPY_HIT_POINT_INCREASE, content.getUnitTypes().getHitPoints(marine));
+            Assertions.assertEquals(hitPoints + GAME_COPY_HIT_POINT_INCREASE, units.get(UnitProperties.HIT_POINTS, ScrUnits.TERRAN_MARINE));
             Assertions.assertEquals(hitPoints + GAME_COPY_HIT_POINT_INCREASE, copy.getUnitTypes().getHitPoints(marine));
-            Assertions.assertEquals(ContentType.NO_INDEX, content.getUnitTypes().getGroundWeaponIndex(marine));
+            Assertions.assertEquals(ScrWeapons.NATIVE_NONE, units.get(groundWeapon, ScrUnits.TERRAN_MARINE));
             Assertions.assertEquals(ScrWeapons.NATIVE_NONE, copy.getUnitTypes().getGroundWeapon(marine));
-            Assertions.assertTrue(content.getUnitTypes().hasTrait(marine, UnitTrait.BUILDING));
+            Assertions.assertTrue(units.has(UnitProperties.TAGS, ScrUnits.TERRAN_MARINE, UnitTag.STRUCTURE));
             Assertions.assertEquals(UnitTypeFlags.BUILDING, copy.getUnitTypes().getFlags(marine));
-            Assertions.assertEquals(ScrRaces.ZERG.getIndex(), content.getUnitTypes().getFactionIndex(marine));
+            Assertions.assertSame(ScrRaces.ZERG, units.get(UnitProperties.FACTION, ScrUnits.TERRAN_MARINE));
             Assertions.assertEquals(hitPoints, installed.getUnitTypes().getHitPoints(marine));
             Assertions.assertThrows(IllegalArgumentException.class,
                                     () -> installed.createGameCopy(GameContent.create(new ContentRegistry().build(),
@@ -321,32 +341,31 @@ final class GameDataTest {
     @Test
     void game_definition_content_starts_with_the_installed_dat_values() throws IOException {
         try (GameData installed = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
-            GameContent content = GameContent.create(installed.getGameDefinition().getContent(), ScrContentImporter.PLAYER_COUNT);
+            GameContent content = GameContent.create(installed.getGameDefinition().getContentDefinition(), ScrContentImporter.PLAYER_COUNT);
             DatTable units = installed.getUnits();
+            TypeTable<UnitType> unitTable = content.getTable(UnitType.KIND);
 
             Assertions.assertSame(installed.getGameDefinition(), installed.createGameCopy().getGameDefinition());
 
-            assertExtensionColumns(ScrDatKind.UNITS, units, content.getUnitTypes());
-            assertExtensionColumns(ScrDatKind.WEAPONS, installed.getWeapons(), content.getWeaponTypes());
-            assertExtensionColumns(ScrDatKind.FLINGY, installed.getFlingy(), content.getMotionProfiles());
-            assertExtensionColumns(ScrDatKind.SPRITES, installed.getSprites(), content.getSpriteTypes());
-            assertExtensionColumns(ScrDatKind.IMAGES, installed.getImages(), content.getImageTypes());
-            assertExtensionColumns(ScrDatKind.UPGRADES, installed.getUpgrades(), content.getUpgradeTypes());
-            assertExtensionColumns(ScrDatKind.TECHDATA, installed.getTechdata(), content.getTechTypes());
-            assertExtensionColumns(ScrDatKind.ORDERS, installed.getOrders(), content.getOrderTypes());
-            assertExtensionColumns(ScrDatKind.SOUNDS, installed.getSfxdata(), content.getSoundTypes());
+            assertPropertyColumns(ScrDatKind.UNITS, units, content.getTable(ScrDatKind.UNITS.getContentKind()));
+            assertPropertyColumns(ScrDatKind.WEAPONS, installed.getWeapons(), content.getTable(ScrDatKind.WEAPONS.getContentKind()));
+            assertPropertyColumns(ScrDatKind.FLINGY, installed.getFlingy(), content.getTable(ScrDatKind.FLINGY.getContentKind()));
+            assertPropertyColumns(ScrDatKind.SPRITES, installed.getSprites(), content.getTable(ScrDatKind.SPRITES.getContentKind()));
+            assertPropertyColumns(ScrDatKind.IMAGES, installed.getImages(), content.getTable(ScrDatKind.IMAGES.getContentKind()));
+            assertPropertyColumns(ScrDatKind.UPGRADES, installed.getUpgrades(), content.getTable(ScrDatKind.UPGRADES.getContentKind()));
+            assertPropertyColumns(ScrDatKind.TECHDATA, installed.getTechdata(), content.getTable(ScrDatKind.TECHDATA.getContentKind()));
+            assertPropertyColumns(ScrDatKind.ORDERS, installed.getOrders(), content.getTable(ScrDatKind.ORDERS.getContentKind()));
+            assertPropertyColumns(ScrDatKind.SOUNDS, installed.getSfxdata(), content.getTable(ScrDatKind.SOUNDS.getContentKind()));
 
             for (int type = 0; type < UnitsDat.UNIT_COUNT; type++) {
-                Assertions.assertEquals(units.get(UnitsDat.HIT_POINTS, type), content.getUnitTypes().getHitPoints(type));
-                Assertions.assertEquals(units.get(UnitsDat.MINERAL_COST, type),
-                                        content.getUnitTypes().getCost(type, ScrResources.MINERALS.getIndex()));
-                Assertions.assertEquals(units.get(UnitsDat.GAS_COST, type), content.getUnitTypes().getCost(type, ScrResources.GAS.getIndex()));
-                Assertions.assertEquals(units.get(UnitsDat.GROUND_WEAPON, type),
-                                        ScrNativeIds.toNativeWeapon(content.getUnitTypes().getGroundWeaponIndex(type)));
-                Assertions.assertEquals(units.get(UnitsDat.AIR_WEAPON, type),
-                                        ScrNativeIds.toNativeWeapon(content.getUnitTypes().getAirWeaponIndex(type)));
-                Assertions.assertEquals(units.get(UnitsDat.TARGET_ACQUISITION_RANGE, type), content.getUnitTypes().getTargetAcquisitionRange(type));
-                Assertions.assertEquals(units.get(UnitsDat.BUILD_TIME, type), content.getUnitTypes().getBuildTime(type));
+                UnitType unitType = ScrUnits.get(type);
+
+                Assertions.assertEquals(units.get(UnitsDat.HIT_POINTS, type), unitTable.get(UnitProperties.HIT_POINTS, unitType));
+                Assertions.assertEquals(units.get(UnitsDat.MINERAL_COST, type), unitTable.get(UnitProperties.COST, unitType, ScrResources.MINERALS));
+                Assertions.assertEquals(units.get(UnitsDat.GAS_COST, type), unitTable.get(UnitProperties.COST, unitType, ScrResources.GAS));
+                Assertions.assertEquals(units.get(UnitsDat.TARGET_ACQUISITION_RANGE, type),
+                                        unitTable.get(UnitProperties.TARGET_ACQUISITION_RANGE, unitType));
+                Assertions.assertEquals(units.get(UnitsDat.BUILD_TIME, type), unitTable.get(UnitProperties.BUILD_TIME, unitType));
             }
         }
     }
@@ -377,6 +396,36 @@ final class GameDataTest {
             Assertions.assertEquals(damage, installed.getWeaponTypes().getDamageAmount(0));
             Assertions.assertEquals(hitPoints + GAME_COPY_HIT_POINT_INCREASE, first.getUnitTypes().getHitPoints(marine));
             Assertions.assertEquals(damage, first.getWeaponTypes().getDamageAmount(0));
+        }
+    }
+
+    @Test
+    void create_game_copy_should_hold_the_content_that_the_installed_tables_write() throws IOException {
+        try (GameData installed = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
+            ContentDefinition definition = installed.getGameDefinition().getContentDefinition();
+            GameContent copied = GameContent.create(definition, ScrContentImporter.PLAYER_COUNT);
+            GameContent written = GameContent.create(definition, ScrContentImporter.PLAYER_COUNT);
+
+            installed.createGameCopy(copied);
+            writeInstalledValues(installed, written);
+
+            Assertions.assertEquals(hash(written), hash(copied));
+        }
+    }
+
+    @Test
+    void create_game_copy_should_start_with_the_base_values_when_the_base_is_a_game_copy() throws IOException {
+        try (GameData installed = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
+            int marine = ScrUnitIds.TERRAN_MARINE;
+            int hitPoints = installed.getUnitTypes().getHitPoints(marine);
+            GameData game = installed.createGameCopy();
+
+            game.getUnits().set(UnitsDat.HIT_POINTS, marine, hitPoints + GAME_COPY_HIT_POINT_INCREASE);
+
+            GameData copy = game.createGameCopy();
+
+            Assertions.assertEquals(hitPoints + GAME_COPY_HIT_POINT_INCREASE, copy.getUnitTypes().getHitPoints(marine));
+            Assertions.assertEquals(hitPoints, installed.createGameCopy().getUnitTypes().getHitPoints(marine));
         }
     }
 
@@ -417,6 +466,90 @@ final class GameDataTest {
             Assertions.assertEquals(GAME_FILE_OVERLAY_X, (short) gameOffset);
             Assertions.assertEquals(GAME_FILE_OVERLAY_Y, (short) (gameOffset >>> Short.SIZE));
             Assertions.assertEquals(nativeOffset, second.getImageSpecialOverlayOffset(ImageIds.VESPENE_GEYSER, 0, 0));
+        }
+    }
+
+    @Test
+    void register_content_should_bind_the_games_to_the_definition_built_from_it() throws IOException {
+        try (GameData installed = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
+            GameDefinition.Builder builder = Game.register(new GameDefinition.Builder());
+
+            installed.registerContent(builder);
+
+            Assertions.assertThrows(IllegalStateException.class, installed::getGameDefinition);
+            Assertions.assertThrows(IllegalStateException.class, () -> installed.registerContent(Game.register(new GameDefinition.Builder())));
+            Assertions.assertTrue(installed.getAddedGraphics().isFrozen());
+
+            GameDefinition definition = builder.build();
+            GameDefinition other = Game.register(new GameDefinition.Builder()).build();
+
+            installed.setGameDefinition(definition);
+            installed.setGameDefinition(definition);
+
+            Assertions.assertSame(definition, installed.getGameDefinition());
+            Assertions.assertSame(definition, installed.createGameCopy().getGameDefinition());
+            Assertions.assertSame(installed.getIscriptLibrary(), definition.getContentDefinition().getAnimations());
+            Assertions.assertEquals(ImagesDat.IMAGE_COUNT, definition.getContentDefinition().getTypes(VisualType.KIND).getCount());
+            Assertions.assertThrows(IllegalStateException.class, () -> installed.setGameDefinition(other));
+        }
+    }
+
+    @Test
+    void set_game_definition_should_refuse_a_definition_without_the_registered_content() throws IOException {
+        try (GameData installed = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
+            GameDefinition other = Game.register(new GameDefinition.Builder()).build();
+
+            installed.registerContent(Game.register(new GameDefinition.Builder()));
+
+            Assertions.assertThrows(IllegalArgumentException.class, () -> installed.setGameDefinition(other));
+        }
+    }
+
+    @Test
+    void get_game_definition_should_name_a_loadable_sprite_sheet_for_every_installed_image() throws IOException {
+        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath())) {
+            ScrResourceProvider resources = ScrResourceProvider.borrow(storage);
+            ContentDefinition content = GameData.load(storage).getGameDefinition().getContentDefinition();
+
+            for (int image = 0; image < ImagesDat.IMAGE_COUNT; image++) {
+                VisualType type = content.getTypes(VisualType.KIND).get(image);
+                String sheetName = content.getDefinition(type).get(VisualProperties.SPRITE_SHEET);
+
+                Assertions.assertNotNull(sheetName, "image " + image);
+
+                SpriteSheet sheet = resources.load(ResourceTypes.SPRITE_SHEET, VisualProperties.getSpriteSheetKey(type, sheetName));
+
+                Assertions.assertTrue(sheet.getFrameCount() > 0, "image " + image);
+            }
+        }
+    }
+
+    @Test
+    void read_snapshot_should_restore_the_written_damage_overlay_counts_or_read_through_to_the_installed_data() throws IOException {
+        try (GameData installed = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
+            GameData written = installed.createGameCopy();
+            GameData target = installed.createGameCopy();
+            int installedCount = installed.getImageDamageOverlayCount(WRITTEN_OVERLAY_IMAGE);
+
+            written.setImageDamageOverlayCount(WRITTEN_OVERLAY_IMAGE, WRITTEN_OVERLAY_COUNT);
+
+            SystemSnapshotScenario.copySnapshot(written, target);
+
+            Assertions.assertEquals(WRITTEN_OVERLAY_COUNT, target.getImageDamageOverlayCount(WRITTEN_OVERLAY_IMAGE));
+
+            SystemSnapshotScenario.copySnapshot(installed.createGameCopy(), target);
+
+            Assertions.assertEquals(installedCount, target.getImageDamageOverlayCount(WRITTEN_OVERLAY_IMAGE));
+            Assertions.assertThrows(IllegalStateException.class, () -> SystemSnapshotScenario.captureSnapshot(installed));
+        }
+    }
+
+    @Test
+    void read_snapshot_should_restore_equal_state_and_ticks() throws IOException {
+        try (GameData installed = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
+            SnapshotRoundTripScenario.checkRoundTrip(installed, Game::requireGameData, target -> {
+                target.getGame().requireGameData().setImageDamageOverlayCount(WRITTEN_OVERLAY_IMAGE, WRITTEN_OVERLAY_COUNT);
+            });
         }
     }
 }

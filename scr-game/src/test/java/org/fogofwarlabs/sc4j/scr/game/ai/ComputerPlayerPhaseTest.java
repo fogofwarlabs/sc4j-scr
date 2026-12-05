@@ -1,6 +1,5 @@
 package org.fogofwarlabs.sc4j.scr.game.ai;
 
-import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.CascStorage;
@@ -228,24 +227,30 @@ final class ComputerPlayerPhaseTest {
     private static final class ComputerSaveBuffers {
         private final @NotNull ByteBuffer military;
         private final @NotNull ByteBuffer @NotNull [] regions;
+
         private final @NotNull ByteBuffer guards;
         private final @NotNull ByteBuffer guardHeads;
+
         private final @NotNull ByteBuffer workers;
         private final @NotNull ByteBuffer buildings;
         private final @NotNull ByteBuffer towns;
         private final @NotNull ByteBuffer townHeads;
+
         private final @NotNull ByteBuffer scripts;
         private final @NotNull ByteBuffer scriptHead;
 
         private ComputerSaveBuffers(boolean direct, byte fill) {
-            this.military   = createBuffer(ComputerPlayerPhase.SAVED_MILITARY_SIZE, direct, fill);
-            this.regions    = new ByteBuffer[PlayerTable.PLAYABLE_PLAYER_SLOTS];
+            this.military = createBuffer(ComputerPlayerPhase.SAVED_MILITARY_SIZE, direct, fill);
+            this.regions  = new ByteBuffer[PlayerTable.PLAYABLE_PLAYER_SLOTS];
+
             this.guards     = createBuffer(ComputerPlayerPhase.SAVED_GUARDS_SIZE, direct, fill);
             this.guardHeads = createBuffer(ComputerPlayerPhase.SAVED_GUARD_HEADS_SIZE, direct, fill);
-            this.workers    = createBuffer(ComputerPlayerPhase.SAVED_WORKERS_SIZE, direct, fill);
-            this.buildings  = createBuffer(ComputerPlayerPhase.SAVED_BUILDINGS_SIZE, direct, fill);
-            this.towns      = createBuffer(ComputerPlayerPhase.SAVED_TOWNS_SIZE, direct, fill);
-            this.townHeads  = createBuffer(ComputerPlayerPhase.SAVED_TOWN_HEADS_SIZE, direct, fill);
+
+            this.workers   = createBuffer(ComputerPlayerPhase.SAVED_WORKERS_SIZE, direct, fill);
+            this.buildings = createBuffer(ComputerPlayerPhase.SAVED_BUILDINGS_SIZE, direct, fill);
+            this.towns     = createBuffer(ComputerPlayerPhase.SAVED_TOWNS_SIZE, direct, fill);
+            this.townHeads = createBuffer(ComputerPlayerPhase.SAVED_TOWN_HEADS_SIZE, direct, fill);
+
             this.scripts    = createBuffer(ComputerPlayerPhase.SAVED_SCRIPTS_SIZE, direct, fill);
             this.scriptHead = createBuffer(ComputerPlayerPhase.SAVED_SCRIPT_HEAD_SIZE, direct, fill);
 
@@ -323,7 +328,7 @@ final class ComputerPlayerPhaseTest {
      */
     private void createPhase() throws IOException {
         GameData installed = getGameData();
-        Game game = Game.create(installed, new GameMap(1, 1, 0, new int[1]), new LcgRandom(0));
+        Game game = Game.create(installed, new GameMap(1, 1, 0, new int[1]), 0);
 
         game.getUnitSystem().initializeUnitPool(1);
         game.getSpriteSystem().initializeSpritePool(1);
@@ -372,7 +377,7 @@ final class ComputerPlayerPhaseTest {
 
             for (int regionCount : SCHEDULER_REGION_COUNTS) {
                 for (int caseIndex = 0; caseIndex < SCHEDULER_CASE_COUNT; caseIndex++) {
-                    Game game = Game.create(gameData, map, new LcgRandom(0));
+                    Game game = Game.create(gameData, map, 0);
 
                     game.getUnitSystem().initializeUnitPool(SCHEDULER_UNIT_CAPACITY);
                     game.getPathSystem().setTerrainContours(collision);
@@ -449,7 +454,7 @@ final class ComputerPlayerPhaseTest {
     @Test
     void scheduler_state_does_not_share_constructor_or_snapshot_arrays() {
         int[] counters = {60, 15, 6, 0, 1, 2499, 3, 4};
-        ComputerPlayerPhase schedulerPhase = new ComputerPlayerPhase(Game.create(null, new GameMap(1, 1, 0, new int[1]), new LcgRandom(0)),
+        ComputerPlayerPhase schedulerPhase = new ComputerPlayerPhase(Game.create(null, new GameMap(1, 1, 0, new int[1]), 0),
                                                                      1,
                                                                      counters,
                                                                      new int[PlayerTable.PLAYABLE_PLAYER_SLOTS]);

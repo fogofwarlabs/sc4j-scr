@@ -1,6 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.client.ui.menu;
 
-import org.fogofwarlabs.sc4j.engine.resource.dialog.DialogControl;
+import org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.ListBox;
 import org.fogofwarlabs.sc4j.scr.client.ui.text.ShownChatText;
 import org.fogofwarlabs.sc4j.scr.render.ui.InterfaceFont;
@@ -37,8 +37,10 @@ public final class ChatHistory {
     private static final class Entry {
         private final @NotNull String prefix;
         private final @NotNull ShownChatText text;
+
         private final int code;
         private final int color;
+
         private final int index;
 
         private @NotNull String wrappedText;
@@ -46,9 +48,11 @@ public final class ChatHistory {
         private Entry(@NotNull String prefix, @NotNull ShownChatText text, int code, int color, int index) {
             this.prefix = prefix;
             this.text   = text;
-            this.code   = code;
-            this.color  = color;
-            this.index  = index;
+
+            this.code  = code;
+            this.color = color;
+
+            this.index = index;
 
             this.wrappedText = text.getText();
         }
@@ -74,7 +78,7 @@ public final class ChatHistory {
      * @param control the list control
      * @return the row width in interface pixels
      */
-    public static float getRowWidth(@NotNull DialogControl control) {
+    public static float getRowWidth(@NotNull ControlDefinition control) {
         return control.getX() + control.getWidth() - 1 - ROW_RIGHT_MARGIN;
     }
 

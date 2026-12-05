@@ -7,6 +7,7 @@ import org.fogofwarlabs.sc4j.scr.data.format.casc.CascStorage;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayCommandIds;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayFile;
+import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceProvider;
 import org.fogofwarlabs.sc4j.scr.data.type.constant.UnitTypeFlags;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameFrame;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
@@ -18,7 +19,7 @@ import org.fogofwarlabs.sc4j.scr.game.session.LiveGame;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.fogofwarlabs.sc4j.scr.game.test.RunningGameScenario;
-import org.fogofwarlabs.sc4j.scr.game.trigger.TriggerContext;
+import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerContext;
 import org.fogofwarlabs.sc4j.scr.game.trigger.TriggerEvents;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitPool;
@@ -149,13 +150,14 @@ final class CampaignMissionsTest {
     @Test
     void brood_war_terran_one_is_winnable_with_player_commands() throws IOException {
         try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath()); GameData gameData = GameData.load(storage)) {
-            CampaignMissions missions = CampaignMissions.load(storage);
+            ScrResourceProvider resources = ScrResourceProvider.borrow(storage);
+            CampaignMissions missions = CampaignMissions.load(resources);
             int mission = missions.resolve(BROOD_WAR_TERRAN_ONE);
 
             Assertions.assertEquals(BROOD_WAR_TERRAN_ONE_MISSION, mission);
             Assertions.assertTrue(missions.isExpansion(mission));
 
-            byte[] mapData = missions.readScenario(storage, mission, null);
+            byte[] mapData = missions.readScenario(resources, mission, null);
             LiveGame game = new LiveGame(MeleeGameSetup.createCampaign(mapData, PLAYER_NAME, mission, GameSpeed.FASTEST, true), GAME_SEED);
             int human = game.getLocalPlayer();
             ReplayRuntime live = ReplayRuntime.createLiveGame(game.getReplay(), ChkFile.parseTolerant(mapData), gameData,
@@ -163,7 +165,7 @@ final class CampaignMissionsTest {
                                                               RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT,
                                                               RunningGameScenario.INSTRUCTION_LIMIT);
 
-            live.start(0, 0);
+            live.start(0);
 
             Assertions.assertNull(live.getFailure());
 
@@ -188,9 +190,9 @@ final class CampaignMissionsTest {
 
                 game.exchangeTurn(state.getCurrentFrame());
 
-                Assertions.assertTrue(live.step(GameSpeed.FASTEST_DURATION, frame * GameSpeed.FASTEST_DURATION));
+                Assertions.assertTrue(live.step(GameSpeed.FASTEST_DURATION));
 
-                TriggerContext triggers = state.getTriggerContext();
+                ScrTriggerContext triggers = state.getTriggerContext();
 
                 Assertions.assertNotNull(triggers);
 
@@ -237,16 +239,17 @@ final class CampaignMissionsTest {
     @Test
     void cow_level_cheat_wins_the_mission_but_not_for_the_replay_observer() throws IOException {
         try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath()); GameData gameData = GameData.load(storage)) {
-            CampaignMissions missions = CampaignMissions.load(storage);
+            ScrResourceProvider resources = ScrResourceProvider.borrow(storage);
+            CampaignMissions missions = CampaignMissions.load(resources);
             int mission = missions.resolve(BROOD_WAR_TERRAN_ONE);
-            byte[] mapData = missions.readScenario(storage, mission, null);
+            byte[] mapData = missions.readScenario(resources, mission, null);
             LiveGame game = new LiveGame(MeleeGameSetup.createCampaign(mapData, PLAYER_NAME, mission, GameSpeed.FASTEST, true), GAME_SEED);
             ReplayRuntime live = ReplayRuntime.createLiveGame(game.getReplay(), ChkFile.parseTolerant(mapData), gameData,
                                                               game.getLocalPlayer(),
                                                               RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT,
                                                               RunningGameScenario.INSTRUCTION_LIMIT);
 
-            live.start(0, 0);
+            live.start(0);
 
             Assertions.assertNull(live.getFailure());
 
@@ -266,7 +269,7 @@ final class CampaignMissionsTest {
 
                 game.exchangeTurn(state.getCurrentFrame());
 
-                Assertions.assertTrue(live.step(GameSpeed.FASTEST_DURATION, frame * GameSpeed.FASTEST_DURATION));
+                Assertions.assertTrue(live.step(GameSpeed.FASTEST_DURATION));
             }
 
             Assertions.assertEquals(OUTCOME_VICTORY, game.getLocalOutcome(), "no victory by loop " + frame);
@@ -286,13 +289,11 @@ final class CampaignMissionsTest {
                                                        RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT,
                                                        RunningGameScenario.INSTRUCTION_LIMIT);
 
-            playback.start(0, 0);
+            playback.start(0);
 
             Assertions.assertNull(playback.getFailure());
 
-            int step = 0;
-
-            while (playback.step(GameSpeed.FASTEST_DURATION, step++ * GameSpeed.FASTEST_DURATION)) {
+            while (playback.step(GameSpeed.FASTEST_DURATION)) {
             }
 
             Assertions.assertNull(playback.getFailure());
@@ -313,13 +314,14 @@ final class CampaignMissionsTest {
     @Test
     void original_terran_one_starts_without_expansion_and_replays_identically() throws IOException {
         try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath()); GameData gameData = GameData.load(storage)) {
-            CampaignMissions missions = CampaignMissions.load(storage);
+            ScrResourceProvider resources = ScrResourceProvider.borrow(storage);
+            CampaignMissions missions = CampaignMissions.load(resources);
             int mission = missions.resolve(ORIGINAL_TERRAN_ONE);
 
             Assertions.assertEquals(ORIGINAL_TERRAN_ONE_MISSION, mission);
             Assertions.assertFalse(missions.isExpansion(mission));
 
-            byte[] mapData = missions.readScenario(storage, mission, null);
+            byte[] mapData = missions.readScenario(resources, mission, null);
             LiveGame game = new LiveGame(MeleeGameSetup.createCampaign(mapData, PLAYER_NAME, mission, GameSpeed.FASTEST, false), GAME_SEED);
 
             Assertions.assertEquals(ORIGINAL_ENGINE, game.getReplay().getHeader().getEngine());
@@ -329,7 +331,7 @@ final class CampaignMissionsTest {
                                                               RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT,
                                                               RunningGameScenario.INSTRUCTION_LIMIT);
 
-            live.start(0, 0);
+            live.start(0);
 
             Assertions.assertNull(live.getFailure());
 
@@ -344,7 +346,7 @@ final class CampaignMissionsTest {
             for (int frame = 0; frame < ORIGINAL_MISSION_FRAMES; frame++) {
                 game.exchangeTurn(state.getCurrentFrame());
 
-                Assertions.assertTrue(live.step(GameSpeed.FASTEST_DURATION, frame * GameSpeed.FASTEST_DURATION));
+                Assertions.assertTrue(live.step(GameSpeed.FASTEST_DURATION));
             }
 
             ReplayFile saved = ReplayFile.parse(game.writeReplay(state.getCurrentFrame(), 0L));
@@ -359,13 +361,11 @@ final class CampaignMissionsTest {
                                                        RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT,
                                                        RunningGameScenario.INSTRUCTION_LIMIT);
 
-            playback.start(0, 0);
+            playback.start(0);
 
             Assertions.assertNull(playback.getFailure());
 
-            int step = 0;
-
-            while (playback.step(GameSpeed.FASTEST_DURATION, step++ * GameSpeed.FASTEST_DURATION)) {
+            while (playback.step(GameSpeed.FASTEST_DURATION)) {
             }
 
             Assertions.assertEquals(state.getCurrentFrame(), playback.getGame().getCurrentFrame());

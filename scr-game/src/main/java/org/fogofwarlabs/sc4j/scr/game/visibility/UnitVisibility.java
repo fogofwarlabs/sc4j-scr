@@ -1,8 +1,8 @@
 package org.fogofwarlabs.sc4j.scr.game.visibility;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.content.modifier.Stat;
-import org.fogofwarlabs.sc4j.engine.content.type.ContentType;
+import org.fogofwarlabs.sc4j.engine.content.type.Stat;
+import org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
@@ -123,7 +123,7 @@ public final class UnitVisibility {
         int unitType = unit.getUnitId();
         int sightRange = this.game.requireGameData().getUnitTypes().getSightRange(unitType);
 
-        return this.game.applyModifiers(Stat.SIGHT_RANGE, unit.getOwnerIndex(), unitType, ContentType.NO_INDEX, sightRange);
+        return this.game.applyModifiers(Stat.SIGHT_RANGE, unit.getOwnerIndex(), unitType, TypeRegistry.NO_INDEX, sightRange);
     }
 
     /**

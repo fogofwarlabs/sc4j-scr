@@ -17,7 +17,7 @@ import java.security.NoSuchAlgorithmException;
  * Computes the canonical digest of one sample, exactly as a {@code DIGEST} observation stores it.
  * <p>
  * The digest is SHA-256 over the ASCII domain {@code SCREC-STATE}, the format major and minor versions (u16 each),
- * the sample identifier (u32) and the canonical {@code VALUES} payload of the sample. A program that builds the same sample
+ * the sample ID (u32) and the canonical {@code VALUES} payload of the sample. A program that builds the same sample
  * values, for example from a simulation, obtains byte-identical digests and can compare them with a recording.
  * <p>
  * Instances reuse their buffers and are confined to one thread.
@@ -94,7 +94,7 @@ public final class SampleDigester {
         ByteBuffer header = ByteBuffer.wrap(this.prefix).order(ByteOrder.LITTLE_ENDIAN);
 
         header.position(DIGEST_DOMAIN.length);
-        header.putShort(RecordFormatUtils.FORMAT_MAJOR_VERSION).putShort(RecordFormatUtils.FORMAT_MINOR_VERSION).putInt(definition.getIdentifier());
+        header.putShort(RecordFormatUtils.FORMAT_MAJOR_VERSION).putShort(RecordFormatUtils.FORMAT_MINOR_VERSION).putInt(definition.getId());
 
         this.digest.reset();
         this.digest.update(this.prefix);

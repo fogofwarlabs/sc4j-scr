@@ -1,9 +1,12 @@
 package org.fogofwarlabs.sc4j.scr.game.trigger.eud;
 
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.game.presentation.HostButtonSets;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -158,11 +161,13 @@ public final class ClassicButtonSets {
      */
     private static final class Table implements ClassicRegion {
         private final byte @NotNull [] bytes;
+        private final @NotNull ClassicStorageChanges changes;
 
         private boolean modified;
 
         Table(byte @NotNull [] bytes) {
-            this.bytes = bytes;
+            this.bytes   = bytes;
+            this.changes = new ClassicStorageChanges(bytes);
 
             this.modified = false;
         }
@@ -203,8 +208,35 @@ public final class ClassicButtonSets {
          */
         @Override
         public void writeByte(int offset, int value) {
+            this.changes.prepareWrite();
+
             this.bytes[offset] = (byte) value;
             this.modified      = true;
+        }
+
+        /**
+         * Writes this part of the simulation state.
+         * <p>
+         * Writes the table bytes ({@link ClassicStorageChanges#writeSnapshot}) and whether a write marked the table for commit.
+         *
+         * @param writer the writer of the snapshot
+         */
+        @Override
+        public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
+            this.changes.writeSnapshot(writer);
+            writer.writeBoolean(this.modified);
+        }
+
+        /**
+         * Reads this part of the simulation state back, replacing the current values.
+         *
+         * @param reader the reader of the snapshot
+         * @throws IOException if the snapshot ends early or holds a table that does not fit this region
+         */
+        @Override
+        public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+            this.changes.readSnapshot(reader);
+            this.modified = reader.readBoolean();
         }
     }
 
@@ -215,10 +247,13 @@ public final class ClassicButtonSets {
         private final int base;
 
         private final byte @NotNull [] bytes;
+        private final @NotNull ClassicStorageChanges changes;
 
         ButtonArray(int base, byte @NotNull [] bytes) {
-            this.base  = base;
-            this.bytes = bytes;
+            this.base = base;
+
+            this.bytes   = bytes;
+            this.changes = new ClassicStorageChanges(bytes);
         }
 
         /**
@@ -257,8 +292,33 @@ public final class ClassicButtonSets {
          */
         @Override
         public void writeByte(int offset, int value) {
+            this.changes.prepareWrite();
+
             this.bytes[offset]                    = (byte) value;
             ClassicButtonSets.this.table.modified = true;
+        }
+
+        /**
+         * Writes this part of the simulation state.
+         * <p>
+         * Writes the array bytes ({@link ClassicStorageChanges#writeSnapshot}).
+         *
+         * @param writer the writer of the snapshot
+         */
+        @Override
+        public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
+            this.changes.writeSnapshot(writer);
+        }
+
+        /**
+         * Reads this part of the simulation state back, replacing the current values.
+         *
+         * @param reader the reader of the snapshot
+         * @throws IOException if the snapshot ends early or holds an array that does not fit this region
+         */
+        @Override
+        public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+            this.changes.readSnapshot(reader);
         }
     }
 

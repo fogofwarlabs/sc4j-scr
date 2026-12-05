@@ -1,6 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.client.glue.popup;
 
-import org.fogofwarlabs.sc4j.engine.resource.dialog.DialogControl;
+import org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition;
 import org.fogofwarlabs.sc4j.scr.client.glue.GlueCanvas;
 import org.fogofwarlabs.sc4j.scr.client.glue.GlueContext;
 import org.fogofwarlabs.sc4j.scr.client.glue.GluePopup;
@@ -109,10 +109,10 @@ public final class GlueFatalPopup extends GluePopup {
      * @throws IllegalStateException if the screen is not open
      */
     @Override
-    protected void drawControl(@NotNull GlueCanvas canvas, @NotNull DialogControl control, float left, float top) throws IOException {
-        int identifier = control.getId();
+    protected void drawControl(@NotNull GlueCanvas canvas, @NotNull ControlDefinition control, float left, float top) throws IOException {
+        int id = control.getId();
 
-        if (identifier != OK && identifier != MESSAGE && identifier != DETAIL) {
+        if (id != OK && id != MESSAGE && id != DETAIL) {
             super.drawControl(canvas, control, left, top);
 
             return;
@@ -126,11 +126,11 @@ public final class GlueFatalPopup extends GluePopup {
 
         // The text procedure keeps the control's color: the button's (3, hovered 4) and the texts' (2, highlighted 6), in
         // the game's font set and color table (tfontgam), as the box is a game dialog.
-        int code = !this.requireDialogState().requireControl(identifier).isEnabled()
+        int code = !this.requireDialogState().requireControl(id).isEnabled()
                    ? DialogPainter.CODE_DISABLED
-                   : identifier == OK
-                     ? identifier == this.requireDialogState().getHoveredId() ? DialogPainter.CODE_HIGHLIGHT : DialogPainter.CODE_BUTTON
-                     : this.requireDialogState().requireControl(identifier).isHighlighted() ? DialogPainter.CODE_WHITE : DialogPainter.CODE_TEXT;
+                   : id == OK
+                     ? id == this.requireDialogState().getHoveredId() ? DialogPainter.CODE_HIGHLIGHT : DialogPainter.CODE_BUTTON
+                     : this.requireDialogState().requireControl(id).isHighlighted() ? DialogPainter.CODE_WHITE : DialogPainter.CODE_TEXT;
         InterfaceFont font = this.fonts.getFont(canvas.getControlFontSlot(control));
 
         canvas.drawText(font,

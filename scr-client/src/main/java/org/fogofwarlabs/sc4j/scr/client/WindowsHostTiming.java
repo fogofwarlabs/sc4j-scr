@@ -9,8 +9,8 @@ import java.lang.foreign.ValueLayout;
 import java.util.Locale;
 
 /**
- * Reads the Windows host clocks: the host uptime clock from the engine host clock ({@link HostTickClock}) and the elapsed tick difference against
- * the tick count of the Windows shared user data.
+ * Reads the host clock of a game's frames on Windows x64: the elapsed tick difference of the host uptime clock ({@link HostTickClock}) against the
+ * tick count of the Windows shared user data.
  */
 public final class WindowsHostTiming implements HostTiming {
     private static final @NotNull String OPERATING_SYSTEM_PROPERTY = "os.name";
@@ -50,16 +50,17 @@ public final class WindowsHostTiming implements HostTiming {
      * Creates a {@link WindowsHostTiming} instance bound to the Windows x64 uptime clock.
      * Native access must be enabled for this module to bind the shared memory.
      *
+     * @param clock the host uptime clock of the client platform
      * @throws UnsupportedOperationException if the current host is not Windows x64
      */
     @SuppressWarnings("restricted")
-    public WindowsHostTiming() {
+    public WindowsHostTiming(@NotNull HostTickClock clock) {
         if (!isSupported()) {
             throw Exceptions.newUnsupportedOperationException("The native shared-data timing layout requires Windows x64.");
         }
 
         this.sharedUserData = MemorySegment.ofAddress(SHARED_USER_DATA_ADDRESS).reinterpret(SHARED_USER_DATA_BYTE_SIZE).asReadOnly();
-        this.clock          = HostTickClock.getDefault();
+        this.clock          = clock;
     }
 
     /**
@@ -80,17 +81,6 @@ public final class WindowsHostTiming implements HostTiming {
                            : Integer.toUnsignedLong(this.sharedUserData.get(ValueLayout.JAVA_INT, LEGACY_TICKS_OFFSET));
         int convertedTicks = (int) ((sharedTicks * Integer.toUnsignedLong(multiplier)) >>> TICK_MULTIPLIER_SHIFT);
 
-        return this.readHostTicks() - convertedTicks;
-    }
-
-    /**
-     * Reads the host uptime clock used by host display scheduling.
-     *
-     * @return the current {@code GetTickCount} DWORD, wrapping every {@code 49.7} days
-     * @throws IllegalStateException if the {@code GetTickCount} call fails
-     */
-    @Override
-    public int readHostTicks() {
-        return this.clock.readTicks();
+        return this.clock.readTicks() - convertedTicks;
     }
 }

@@ -1,5 +1,8 @@
 package org.fogofwarlabs.sc4j.scr.game.player;
 
+import org.fogofwarlabs.sc4j.engine.game.PlayerRelation;
+import org.fogofwarlabs.sc4j.scr.game.state.Game;
+import org.fogofwarlabs.sc4j.scr.game.terrain.GameMap;
 import org.fogofwarlabs.sc4j.scr.game.test.GameTestResources;
 import org.fogofwarlabs.sc4j.scr.game.visibility.SightCoverage;
 import org.jetbrains.annotations.NotNull;
@@ -12,7 +15,8 @@ import java.nio.ByteOrder;
 
 /**
  * Checks the alliance bytes and shared-vision masks of initialized player relations (melee players, map-settings forces, Top vs Bottom teams and
- * allied computers), the alliance and shared-vision commands of an issuer and the game options that allow alliances.
+ * allied computers), the alliance and shared-vision commands of an issuer, the game options that allow alliances and the engine relations that
+ * mirror the relations of a game.
  */
 final class PlayerRelationsTest {
     /**
@@ -207,6 +211,10 @@ final class PlayerRelationsTest {
      * The second computer player slot of the allied-computer game.
      */
     private static final int SECOND_COMPUTER_SLOT = 2;
+    /**
+     * The tileset of the one-tile map of the mirror test.
+     */
+    private static final int TILESET = 0;
 
     private static @NotNull PlayerRelations createRelations() {
         int[] playerTypes = new int[PlayerTable.PLAYER_SLOTS];
@@ -372,5 +380,36 @@ final class PlayerRelationsTest {
         PlayerRelations apart = new PlayerRelations(types, new int[PlayerTable.PLAYER_SLOTS], false, null, false);
 
         Assertions.assertEquals(ENEMY, apart.getAlliance(FIRST_COMPUTER_SLOT, SECOND_COMPUTER_SLOT));
+    }
+
+    @Test
+    void installed_relations_mirror_alliances_and_shared_vision_into_the_engine_relations() {
+        Game game = Game.create(null, new GameMap(1, 1, TILESET, new int[1]), 0);
+        org.fogofwarlabs.sc4j.engine.game.Game engineGame = game.getEngineGame();
+        org.fogofwarlabs.sc4j.engine.game.PlayerRelations mirror = engineGame.getRelations();
+        PlayerRelations relations = createRelations();
+
+        relations.setSharedVision(FIRST_PLAYER, FIRST_PLAYER_VISION | 1 << ISSUER);
+        game.getPlayerTable().setPlayerRelations(relations);
+
+        Assertions.assertEquals(PlayerRelation.ENEMY, mirror.getRelation(engineGame.getPlayer(FIRST_PLAYER), engineGame.getPlayer(ISSUER)));
+        Assertions.assertEquals(PlayerRelation.ALLY, mirror.getRelation(engineGame.getPlayer(FIRST_PLAYER), engineGame.getPlayer(NEUTRAL_PLAYER)));
+        Assertions.assertTrue(mirror.sharesVision(engineGame.getPlayer(FIRST_PLAYER), engineGame.getPlayer(ISSUER)));
+        Assertions.assertFalse(mirror.sharesVision(engineGame.getPlayer(ISSUER), engineGame.getPlayer(FIRST_PLAYER)));
+
+        relations.writeContextByte(PlayerRelations.ALLIANCE_OFFSET + ISSUER * PlayerTable.PLAYER_SLOTS + FIRST_PLAYER, ALLIED_VICTORY);
+        relations.setAlliances(FIRST_PLAYER, new int[PlayerTable.PLAYER_SLOTS]);
+        relations.writeContextByte(PlayerRelations.SHARED_VISION_OFFSET + ISSUER * Integer.BYTES, 1 << FIRST_PLAYER | 1 << ISSUER);
+
+        Assertions.assertEquals(PlayerRelation.ALLY, mirror.getRelation(engineGame.getPlayer(ISSUER), engineGame.getPlayer(FIRST_PLAYER)));
+        Assertions.assertEquals(PlayerRelation.ENEMY, mirror.getRelation(engineGame.getPlayer(FIRST_PLAYER), engineGame.getPlayer(NEUTRAL_PLAYER)));
+        Assertions.assertTrue(mirror.sharesVision(engineGame.getPlayer(ISSUER), engineGame.getPlayer(FIRST_PLAYER)));
+        Assertions.assertTrue(mirror.isAlly(engineGame.getPlayer(FIRST_PLAYER), engineGame.getPlayer(FIRST_PLAYER)), "The diagonal stays allied.");
+
+        game.getPlayerTable().setPlayerRelations(createRelations());
+        relations.setAlliance(FIRST_PLAYER, ISSUER, ALLIED);
+
+        Assertions.assertEquals(PlayerRelation.ENEMY, mirror.getRelation(engineGame.getPlayer(FIRST_PLAYER), engineGame.getPlayer(ISSUER)),
+                                "Replaced relations are no longer mirrored.");
     }
 }

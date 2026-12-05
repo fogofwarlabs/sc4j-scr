@@ -1,6 +1,5 @@
 package org.fogofwarlabs.sc4j.scr.game.movement;
 
-import org.fogofwarlabs.sc4j.engine.movement.MovementFlags;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
 import org.fogofwarlabs.sc4j.scr.game.path.PathObstacleCollector;
@@ -429,7 +428,7 @@ public final class UnitUnstacking {
         }
 
         if (((short) unit.getMovementDestinationX() == horizontal && (short) unit.getMovementDestinationY() == vertical) ||
-            (unit.getMovementFlags() & MovementFlags.BRAKING) != 0) {
+            (unit.getMovementFlags() & FlingyMovementFlags.BRAKING) != 0) {
             game.getUnitPositioning().setMovementDestination(unit, destinationX, destinationY);
         } else {
             unit.setDirectionTargetX(destinationX);
@@ -438,7 +437,7 @@ public final class UnitUnstacking {
             if (unit.getMovementWaypointX() != (destinationX & WORD_MASK) || unit.getMovementWaypointY() != (destinationY & WORD_MASK)) {
                 unit.setMovementWaypointX(destinationX);
                 unit.setMovementWaypointY(destinationY);
-                unit.setMovementFlags(unit.getMovementFlags() | MovementFlags.ORDERED);
+                unit.setMovementFlags(unit.getMovementFlags() | FlingyMovementFlags.ORDERED);
             }
         }
 

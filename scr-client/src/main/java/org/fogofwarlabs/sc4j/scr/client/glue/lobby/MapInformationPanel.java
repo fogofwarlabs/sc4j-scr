@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.client.glue.lobby;
 
+import org.fogofwarlabs.sc4j.engine.client.render.Texture;
 import org.fogofwarlabs.sc4j.scr.client.glue.GlueCanvas;
 import org.fogofwarlabs.sc4j.scr.client.glue.GlueContext;
 import org.fogofwarlabs.sc4j.scr.client.glue.GlueTooltip;
@@ -137,11 +138,11 @@ public final class MapInformationPanel {
     private static final int PLAYER_COUNT_PREFIX_LENGTH = 3;
 
     /**
-     * The replay player race identifiers selecting the race labels and colors.
+     * The replay player race IDs selecting the race labels and colors.
      */
-    private static final int ZERG_RACE_IDENTIFIER = 0;
-    private static final int TERRAN_RACE_IDENTIFIER = 1;
-    private static final int PROTOSS_RACE_IDENTIFIER = 2;
+    private static final int ZERG_RACE_ID = 0;
+    private static final int TERRAN_RACE_ID = 1;
+    private static final int PROTOSS_RACE_ID = 2;
     /**
      * The player race label colors, with white reserved for a random race.
      */
@@ -207,9 +208,9 @@ public final class MapInformationPanel {
         int getHeight();
 
         /**
-         * @return the preview texture
+         * @return the preview texture, or {@code null} without an image
          */
-        int getTexture();
+        @Nullable Texture getTexture();
     }
 
     /**
@@ -505,15 +506,15 @@ public final class MapInformationPanel {
 
         for (ReplayInformation.Player player : replay.getPlayers()) {
             String race = switch (player.getRace()) {
-                case ZERG_RACE_IDENTIFIER -> strings.get("scr.common.race.zerg");
-                case TERRAN_RACE_IDENTIFIER -> strings.get("scr.common.race.terran");
-                case PROTOSS_RACE_IDENTIFIER -> strings.get("scr.common.race.protoss");
+                case ZERG_RACE_ID -> strings.get("scr.common.race.zerg");
+                case TERRAN_RACE_ID -> strings.get("scr.common.race.terran");
+                case PROTOSS_RACE_ID -> strings.get("scr.common.race.protoss");
                 default -> strings.get("lobbyScreen_random");
             };
             int color = switch (player.getRace()) {
-                case ZERG_RACE_IDENTIFIER -> ZERG_COLOR;
-                case TERRAN_RACE_IDENTIFIER -> TERRAN_COLOR;
-                case PROTOSS_RACE_IDENTIFIER -> PROTOSS_COLOR;
+                case ZERG_RACE_ID -> ZERG_COLOR;
+                case TERRAN_RACE_ID -> TERRAN_COLOR;
+                case PROTOSS_RACE_ID -> PROTOSS_COLOR;
                 default -> WHITE;
             };
             float rowHeight = Math.max(canvas.getLineHeight(REPLAY_VALUE, player.getName()), canvas.getLineHeight(REPLAY_VALUE, race));
@@ -685,15 +686,18 @@ public final class MapInformationPanel {
      * @param boxTop  the top edge of the image box
      * @return {@code true} if a preview was drawn, {@code false} otherwise
      */
-    private static boolean drawImageBox(@NotNull GlueCanvas canvas, @NotNull GluText strings, @Nullable Preview preview, float boxLeft, float boxTop) {
-        if (preview != null && preview.getWidth() > 0 && preview.getHeight() > 0) {
+    private static boolean drawImageBox(@NotNull GlueCanvas canvas, @NotNull GluText strings, @Nullable Preview preview,
+                                        float boxLeft, float boxTop) {
+        Texture texture = preview != null ? preview.getTexture() : null;
+
+        if (preview != null && texture != null && preview.getWidth() > 0 && preview.getHeight() > 0) {
             float fit = Math.min(IMAGE_SIZE / (float) preview.getWidth(), IMAGE_SIZE / (float) preview.getHeight());
             float imageWidth = preview.getWidth() * fit;
             float imageHeight = preview.getHeight() * fit;
             float imageLeft = boxLeft + (IMAGE_SIZE - imageWidth) / CENTER_DIVISOR;
             float imageTop = boxTop + (IMAGE_SIZE - imageHeight) / CENTER_DIVISOR;
 
-            canvas.drawTexture(preview.getTexture(), imageLeft, imageTop, imageWidth, imageHeight, WHITE);
+            canvas.drawTexture(texture, imageLeft, imageTop, imageWidth, imageHeight, WHITE);
 
             // A border thinner than a device pixel is drawn one device pixel wide.
             float border = Math.max(IMAGE_BORDER_WIDTH, 1 / canvas.getScale());

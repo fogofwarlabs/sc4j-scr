@@ -1,10 +1,10 @@
 package org.fogofwarlabs.sc4j.scr.game.path;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.movement.MovementFlags;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrFlingyTypeView;
 import org.fogofwarlabs.sc4j.scr.game.movement.FlingyMotionUtils;
+import org.fogofwarlabs.sc4j.scr.game.movement.FlingyMovementFlags;
 import org.fogofwarlabs.sc4j.scr.game.movement.MovementStates;
 import org.fogofwarlabs.sc4j.scr.game.movement.ScrFlingyProperties;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
@@ -86,7 +86,7 @@ public final class UnitPath {
 
         if ((short) unit.requireSprite().getX() == (short) getPackedMovementDestination(unit) &&
             (short) unit.requireSprite().getY() == (short) (getPackedMovementDestination(unit) >>> WORD_BITS) ||
-            (unit.getMovementFlags() & MovementFlags.BRAKING) != 0) {
+            (unit.getMovementFlags() & FlingyMovementFlags.BRAKING) != 0) {
             nextState = MovementStates.AT_MOVE_TARGET;
         } else if ((unit.getStatus() & (UnitStatusFlags.COLLISION | UnitStatusFlags.GROUND_UNIT)) ==
                    (UnitStatusFlags.COLLISION | UnitStatusFlags.GROUND_UNIT)) {
@@ -174,7 +174,7 @@ public final class UnitPath {
         Unit target = unit.getMovementTargetUnit();
         int unitDestination = destination;
 
-        if (target != null && (target.getMovementFlags() & MovementFlags.ACCELERATING) != 0) {
+        if (target != null && (target.getMovementFlags() & FlingyMovementFlags.ACCELERATING) != 0) {
             long prediction = calculateTargetPrediction(unit, target.getTargetHeading(), flingyTypes);
             int horizontal = (short) target.requireSprite().getX() + ((int) prediction >> FIXED_POINT_SHIFT);
             int vertical = (short) target.requireSprite().getY() +
@@ -186,7 +186,7 @@ public final class UnitPath {
         }
 
         if (getPackedMovementDestination(unit) != unitDestination) {
-            unit.setMovementFlags(unit.getMovementFlags() & ~MovementFlags.BRAKING | MovementFlags.ORDERED);
+            unit.setMovementFlags(unit.getMovementFlags() & ~FlingyMovementFlags.BRAKING | FlingyMovementFlags.ORDERED);
             unit.setMovementDestinationX(unitDestination);
             unit.setMovementDestinationY(unitDestination >>> WORD_BITS);
             unit.setMovementWaypointX(unitDestination);
@@ -325,7 +325,7 @@ public final class UnitPath {
             return true;
         }
 
-        unit.setMovementFlags(unit.getMovementFlags() & ~MovementFlags.BRAKE_ON_PATH_STEP | MovementFlags.MOVING);
+        unit.setMovementFlags(unit.getMovementFlags() & ~FlingyMovementFlags.BRAKE_ON_PATH_STEP | FlingyMovementFlags.MOVING);
 
         LocalPathSearch search = game.getPathSystem().getLocalPathSearch();
         boolean continued = false;
@@ -511,17 +511,17 @@ public final class UnitPath {
         pool.setWaypointPosition(pathIndex, waypoint);
 
         if (waypoint == getPackedMovementDestination(unit)) {
-            unit.setMovementFlags(unit.getMovementFlags() & ~MovementFlags.MOVING);
+            unit.setMovementFlags(unit.getMovementFlags() & ~FlingyMovementFlags.MOVING);
         } else if (RegionPathSearch.calculateDistance((short) waypoint, (short) destination,
                                                       (short) (waypoint >>> WORD_BITS), (short) (destination >>> WORD_BITS)) < BRAKE_DISTANCE) {
-            unit.setMovementFlags(unit.getMovementFlags() | MovementFlags.BRAKE_ON_PATH_STEP);
+            unit.setMovementFlags(unit.getMovementFlags() | FlingyMovementFlags.BRAKE_ON_PATH_STEP);
         }
 
         unit.setDirectionTargetX(waypoint);
         unit.setDirectionTargetY(waypoint >>> WORD_BITS);
 
         if ((unit.getMovementWaypointX() | unit.getMovementWaypointY() << WORD_BITS) != waypoint) {
-            unit.setMovementFlags(unit.getMovementFlags() | MovementFlags.ORDERED);
+            unit.setMovementFlags(unit.getMovementFlags() | FlingyMovementFlags.ORDERED);
             unit.setMovementWaypointX(waypoint);
             unit.setMovementWaypointY(waypoint >>> WORD_BITS);
         }

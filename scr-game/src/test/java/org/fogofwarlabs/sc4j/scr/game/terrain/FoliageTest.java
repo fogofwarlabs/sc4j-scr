@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.scr.game.terrain;
 
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
+import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.fogofwarlabs.sc4j.scr.game.test.GameTestResources;
 import org.junit.jupiter.api.Assertions;
@@ -45,9 +46,8 @@ final class FoliageTest {
     private static final int MUTATED_DEFINITION_COUNT = 2;
     private static final int STATE_HASH_SEED = 123;
     /**
-     * The tilesets, the map width and the blocked foliage flag of the installed foliage cases.
+     * The map width and the blocked foliage flag of the installed foliage cases.
      */
-    private static final int TILESET_COUNT = 8;
     private static final int FOLIAGE_MAP_WIDTH = 128;
     private static final int BLOCKED_FOLIAGE_FLAG = 0x4;
     private static final int FOLIAGE_POPULATION_CASES = 32;
@@ -142,7 +142,7 @@ final class FoliageTest {
     @Test
     void create_foliage_should_return_cleared_context_for_every_installed_tileset() throws IOException {
         try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
-            for (int tileset = 0; tileset < TILESET_COUNT; tileset++) {
+            for (int tileset = 0; tileset < TerrainTileset.TILESET_COUNT; tileset++) {
                 Foliage foliage = gameData.createFoliage(FOLIAGE_MAP_WIDTH, tileset);
 
                 Assertions.assertTrue(foliage.isInitializationActive());
@@ -172,10 +172,10 @@ final class FoliageTest {
                 int width = cases.getInt();
                 int height = cases.getInt();
                 int seed = cases.getInt();
-                int[] tileIdentifiers = new int[width * height];
+                int[] tileIds = new int[width * height];
 
-                for (int tileIndex = 0; tileIndex < tileIdentifiers.length; tileIndex++) {
-                    tileIdentifiers[tileIndex] = Short.toUnsignedInt(cases.getShort());
+                for (int tileIndex = 0; tileIndex < tileIds.length; tileIndex++) {
+                    tileIds[tileIndex] = Short.toUnsignedInt(cases.getShort());
                 }
 
                 Foliage foliage = gameData.createFoliage(width, tileset);
@@ -184,7 +184,7 @@ final class FoliageTest {
 
                 foliage.markResourceFootprint(1, 1, 2, 2);
 
-                GameMap populationMap = new GameMap(width, height, tileset, tileIdentifiers);
+                GameMap populationMap = new GameMap(width, height, tileset, tileIds);
 
                 foliage.populate(populationMap, seed);
 
@@ -196,14 +196,14 @@ final class FoliageTest {
                         foliage.markResourceFootprint(2, 2, 2, 2);
                     }
 
-                    for (int tileIndex = 0; tileIndex < tileIdentifiers.length; tileIndex++) {
-                        Assertions.assertEquals(Short.toUnsignedInt(cases.getShort()), foliage.getIdentifier(tileIndex));
+                    for (int tileIndex = 0; tileIndex < tileIds.length; tileIndex++) {
+                        Assertions.assertEquals(Short.toUnsignedInt(cases.getShort()), foliage.getId(tileIndex));
                         Assertions.assertEquals(Short.toUnsignedInt(cases.getShort()), foliage.getAnchor(tileIndex));
                         Assertions.assertEquals(Short.toUnsignedInt(cases.getShort()), foliage.getFlags(tileIndex));
                     }
 
-                    for (int tileIndex = tileIdentifiers.length; tileIndex < Foliage.SAVED_CELL_COUNT; tileIndex++) {
-                        Assertions.assertEquals(0, foliage.getIdentifier(tileIndex));
+                    for (int tileIndex = tileIds.length; tileIndex < Foliage.SAVED_CELL_COUNT; tileIndex++) {
+                        Assertions.assertEquals(0, foliage.getId(tileIndex));
                         Assertions.assertEquals(0, foliage.getAnchor(tileIndex));
                         Assertions.assertEquals(0, foliage.getFlags(tileIndex));
                     }
@@ -213,15 +213,15 @@ final class FoliageTest {
 
                 foliage.finishInitialization();
 
-                int[] flagsBeforeLaterMark = new int[tileIdentifiers.length];
+                int[] flagsBeforeLaterMark = new int[tileIds.length];
 
-                for (int tileIndex = 0; tileIndex < tileIdentifiers.length; tileIndex++) {
+                for (int tileIndex = 0; tileIndex < tileIds.length; tileIndex++) {
                     flagsBeforeLaterMark[tileIndex] = foliage.getFlags(tileIndex);
                 }
 
                 foliage.markResourceFootprint(2, 2, 2, 2);
 
-                for (int tileIndex = 0; tileIndex < tileIdentifiers.length; tileIndex++) {
+                for (int tileIndex = 0; tileIndex < tileIds.length; tileIndex++) {
                     Assertions.assertEquals(flagsBeforeLaterMark[tileIndex], foliage.getFlags(tileIndex));
                 }
             }

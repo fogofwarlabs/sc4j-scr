@@ -4,6 +4,7 @@ import org.fogofwarlabs.sc4j.engine.animation.*;
 import org.fogofwarlabs.sc4j.engine.animation.instruction.Jump;
 import org.fogofwarlabs.sc4j.engine.animation.instruction.ShowFrame;
 import org.fogofwarlabs.sc4j.engine.animation.instruction.Wait;
+import org.fogofwarlabs.sc4j.engine.content.type.AnimationKind;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.data.format.iscript.IscriptFile;
@@ -220,15 +221,16 @@ final class ScrIscriptImporterTest {
             IscriptFile iscript = gameData.getIscript();
             AnimationLibrary library = gameData.getIscriptLibrary();
 
-            Assertions.assertEquals(IscriptHeader.ANIMATION_TYPE_NAMES.length, library.getKinds().size());
+            Assertions.assertEquals(AnimationKind.getEngineKinds().size() + IscriptHeader.ANIMATION_TYPE_NAMES.length, library.getKinds().getCount());
 
-            for (int scriptIdentifier = 0; scriptIdentifier < library.getSets().size(); scriptIdentifier++) {
-                AnimationSet set = library.getSet(scriptIdentifier);
-                IscriptHeader header = iscript.findHeader(scriptIdentifier);
+            for (int scriptId = 0; scriptId < library.getSets().getCount(); scriptId++) {
+                AnimationSet set = library.getSets().get(scriptId);
+                IscriptHeader header = iscript.findHeader(scriptId);
 
-                for (AnimationKind kind : library.getKinds()) {
-                    int offset = header == null || kind.getIndex() > header.getType() ? 0 : header.getAnimationOffset(kind.getIndex());
-                    String context = "script " + scriptIdentifier + ", " + kind;
+                for (int nativeType = 0; nativeType < ScrAnimationKinds.COUNT; nativeType++) {
+                    AnimationKind kind = ScrAnimationKinds.get(nativeType);
+                    int offset = header == null || nativeType > header.getType() ? 0 : header.getAnimationOffset(nativeType);
+                    String context = "script " + scriptId + ", " + kind;
 
                     if (offset == 0) {
                         Assertions.assertFalse(set.contains(kind), context);
@@ -240,7 +242,7 @@ final class ScrIscriptImporterTest {
             }
 
             for (IscriptHeader header : iscript.getHeaders()) {
-                Assertions.assertTrue(header.getId() < library.getSets().size(), "script " + header.getId());
+                Assertions.assertTrue(header.getId() < library.getSets().getCount(), "script " + header.getId());
             }
         }
     }

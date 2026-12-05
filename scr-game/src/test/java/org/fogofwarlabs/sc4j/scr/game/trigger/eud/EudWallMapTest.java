@@ -85,9 +85,11 @@ final class EudWallMapTest {
      */
     private static final class WallGame implements AutoCloseable {
         private final @NotNull GameData gameData;
+
         private final @NotNull LiveGame live;
         private final @NotNull ReplayRuntime runtime;
         private final @NotNull Game game;
+
         private final int player;
 
         private WallGame() throws IOException {
@@ -96,10 +98,12 @@ final class EudWallMapTest {
             MeleeGameSetup setup = MeleeGameSetup.createUseMapSettings(mapData, PLAYER_NAME, ScrRaceIds.TERRAN, HUMAN_LOBBY_SLOT, GameSpeed.FASTEST);
 
             this.gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath());
-            this.live     = new LiveGame(setup, GAME_SEED);
-            this.runtime  = LiveMapGameScenario.startLive(this.gameData, this.live, mapPath);
-            this.game     = this.runtime.getGame();
-            this.player   = this.live.getLocalPlayer();
+
+            this.live    = new LiveGame(setup, GAME_SEED);
+            this.runtime = LiveMapGameScenario.startLive(this.gameData, this.live, mapPath);
+            this.game    = this.runtime.getGame();
+
+            this.player = this.live.getLocalPlayer();
             this.runTo(START_FRAME);
         }
 

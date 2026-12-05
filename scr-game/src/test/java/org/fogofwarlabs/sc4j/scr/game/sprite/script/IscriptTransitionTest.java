@@ -45,7 +45,7 @@ final class IscriptTransitionTest {
      */
     private static final int ANIMATION_BYTE_RANGE = 256;
     /**
-     * A script identifier that no iscript uses.
+     * A script ID that no iscript uses.
      */
     private static final int MISSING_SCRIPT = 99999;
     /**
@@ -242,7 +242,7 @@ final class IscriptTransitionTest {
 
     @Test
     void run_image_preview_animation_should_ignore_non_init_non_death_without_full_iscript() {
-        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, TILESET, new int[MAP_TILE_COUNT]), new LcgRandom(RANDOM_SEED));
+        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, TILESET, new int[MAP_TILE_COUNT]), RANDOM_SEED);
         Sprite sprite = SpriteScenario.createSprite(game, SPRITE_TYPE, 0, 0, 0);
         SpriteImage image = SpriteScenario.createImage(game, IMAGE_TYPE, 0, 0);
 
@@ -264,7 +264,7 @@ final class IscriptTransitionTest {
 
     @Test
     void run_image_preview_animation_should_ignore_repeated_death_walking_and_working() {
-        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, TILESET, new int[MAP_TILE_COUNT]), new LcgRandom(RANDOM_SEED));
+        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, TILESET, new int[MAP_TILE_COUNT]), RANDOM_SEED);
         Sprite sprite = SpriteScenario.createSprite(game, SPRITE_TYPE, 0, 0, 0);
         SpriteImage image = SpriteScenario.createImage(game, IMAGE_TYPE, 0, 0);
 
@@ -293,7 +293,7 @@ final class IscriptTransitionTest {
 
     @Test
     void run_image_preview_animation_should_remap_attack_repeat_when_attack_category_differs() throws IOException {
-        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, TILESET, new int[MAP_TILE_COUNT]), new LcgRandom(RANDOM_SEED));
+        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, TILESET, new int[MAP_TILE_COUNT]), RANDOM_SEED);
         Sprite sprite = SpriteScenario.createSprite(game, SPRITE_TYPE, 0, 0, 0);
         SpriteImage image = SpriteScenario.createImage(game, IMAGE_TYPE, 0, 0);
 
@@ -345,7 +345,7 @@ final class IscriptTransitionTest {
 
     @Test
     void run_image_preview_animation_should_restart_init_and_permit_death_without_full_iscript() throws IOException {
-        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, TILESET, new int[MAP_TILE_COUNT]), new LcgRandom(RANDOM_SEED));
+        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, TILESET, new int[MAP_TILE_COUNT]), RANDOM_SEED);
         Sprite sprite = SpriteScenario.createSprite(game, SPRITE_TYPE, 0, 0, 0);
         SpriteImage image = SpriteScenario.createImage(game, IMAGE_TYPE, 0, 0);
 
@@ -371,7 +371,7 @@ final class IscriptTransitionTest {
 
     @Test
     void run_image_preview_animation_should_emit_death_sound_then_continue_at_next_instruction() throws IOException {
-        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, TILESET, new int[MAP_TILE_COUNT]), new LcgRandom(RANDOM_SEED));
+        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, TILESET, new int[MAP_TILE_COUNT]), RANDOM_SEED);
         Sprite sprite = SpriteScenario.createSprite(game, SPRITE_TYPE, 0, 0, 0);
         SpriteImage image = SpriteScenario.createImage(game, IMAGE_TYPE, 0, 0);
 
@@ -401,15 +401,15 @@ final class IscriptTransitionTest {
 
         Assertions.assertTrue(exception.getMessage().contains("instruction limit"));
         Assertions.assertEquals(entryOffset + gameData.getIscript().getInstructionSize(entryOffset), image.getProgramCounter());
-        Assertions.assertEquals(SOUND_EVENT_COUNT, game.getInterfaceLink().getSoundEvents().getCount());
-        Assertions.assertEquals(expectedSound, game.getInterfaceLink().getSoundEvents().getSoundId(FIRST_EVENT));
+        Assertions.assertEquals(SOUND_EVENT_COUNT, game.getUnitSounds().getCount());
+        Assertions.assertEquals(expectedSound, game.getUnitSounds().getValues(FIRST_EVENT).getSoundId());
         Assertions.assertEquals(SINGLE_IMAGE_COUNT, sprite.getImages().size());
         Assertions.assertEquals(expectedRandom.getTotalRandomCounts(), game.getRandom().getTotalRandomCounts());
     }
 
     @Test
     void limited_invocation_resumes_at_its_first_unexecuted_instruction() throws IOException {
-        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, TILESET, new int[MAP_TILE_COUNT]), new LcgRandom(RANDOM_SEED));
+        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, TILESET, new int[MAP_TILE_COUNT]), RANDOM_SEED);
         Sprite sprite = SpriteScenario.createSprite(game, SPRITE_TYPE, 0, 0, 0);
         SpriteImage image = SpriteScenario.createImage(game, IMAGE_TYPE, 0, 0);
 

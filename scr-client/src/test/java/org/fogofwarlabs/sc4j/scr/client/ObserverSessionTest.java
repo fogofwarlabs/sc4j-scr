@@ -5,7 +5,6 @@ import org.fogofwarlabs.sc4j.engine.lockstep.PeerTurn;
 import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
-import org.fogofwarlabs.sc4j.scr.data.format.casc.CascStorage;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
 import org.fogofwarlabs.sc4j.scr.data.format.mpq.MpqArchive;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayCommandIds;
@@ -16,7 +15,6 @@ import org.fogofwarlabs.sc4j.scr.game.session.NetworkPeerUtils;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.GameTemplate;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.LobbyResolution;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.MeleeGameSetup;
-import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.fogofwarlabs.sc4j.scr.game.test.RunningGameScenario;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -110,8 +108,8 @@ final class ObserverSessionTest {
         MeleeGameSetup setup = MeleeGameSetup.createNetwork(mapData, HOST_NAME, createTable(), MELEE, GameTemplate.MELEE, GameSpeed.FASTEST, true);
         ObserverTransport transport = new ObserverTransport();
 
-        try (CascStorage storage = CascStorage.open(gameDirectory); GameData gameData = GameData.load(storage);
-             ClientSession session = ClientSession.startNetwork(gameDirectory, storage, gameData, mapPath, setup, GAME_SEED, OBSERVER_PLAYER,
+        try (ScrInstallation installation = ScrInstallation.open(gameDirectory);
+             ClientSession session = ClientSession.startNetwork(gameDirectory, installation, mapPath, setup, GAME_SEED, OBSERVER_PLAYER,
                                                                 transport, TURNS_IN_TRANSIT, false, null)) {
             LiveGame live = session.getLiveGame();
 

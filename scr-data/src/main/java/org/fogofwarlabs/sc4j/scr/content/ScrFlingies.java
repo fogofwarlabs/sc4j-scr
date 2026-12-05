@@ -23,7 +23,7 @@ public final class ScrFlingies {
 
     static {
         for (int nativeId = 0; nativeId < COUNT; nativeId++) {
-            TYPES[nativeId] = new MotionProfile("flingy " + nativeId);
+            TYPES[nativeId] = new MotionProfile(ScrContentIds.of("flingy " + nativeId));
         }
 
         TYPE_LIST = List.of(TYPES);

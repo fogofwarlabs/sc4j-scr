@@ -4,12 +4,12 @@ import org.fogofwarlabs.sc4j.scr.client.extension.TextGivingClientExtension;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.CascStorage;
+import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceProvider;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
-import java.nio.file.Path;
 
 /**
  * Checks that the installed control strings answer a key they lack with the running mod's text in their own language, and keep their own
@@ -22,13 +22,10 @@ final class GluTextModTextTest {
 
     @Test
     void control_strings_should_give_the_mod_text_in_their_language() throws IOException {
-        Path installationPath = ExternalInput.INSTALLATION.getPath();
-
-        Assertions.assertNotNull(installationPath);
-
-        try (CascStorage storage = CascStorage.open(installationPath)) {
-            GluText english = GluText.load(storage, "enUS", CONTROL_TABLE);
-            GluText korean = GluText.load(storage, "koKR", CONTROL_TABLE);
+        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath())) {
+            ScrResourceProvider resources = ScrResourceProvider.borrow(storage);
+            GluText english = GluText.load(resources, "enUS", CONTROL_TABLE);
+            GluText korean = GluText.load(resources, "koKR", CONTROL_TABLE);
 
             Assertions.assertEquals(TextGivingClientExtension.ENGLISH_TEXT, english.get(TextGivingClientExtension.TEXT_KEY));
             Assertions.assertEquals(TextGivingClientExtension.KOREAN_TEXT, korean.get(TextGivingClientExtension.TEXT_KEY));

@@ -1,9 +1,10 @@
 package org.fogofwarlabs.sc4j.scr.game.resource;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.entity.column.ColumnKey;
-import org.fogofwarlabs.sc4j.engine.entity.column.ColumnReset;
-import org.fogofwarlabs.sc4j.engine.entity.column.IntColumn;
+import org.fogofwarlabs.sc4j.engine.column.ColumnKey;
+import org.fogofwarlabs.sc4j.engine.column.ColumnReset;
+import org.fogofwarlabs.sc4j.engine.column.IntColumn;
+import org.fogofwarlabs.sc4j.engine.movement.MovementSystem;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
@@ -243,6 +244,20 @@ public final class UnitHarvesting {
                target.getOwnerIndex() == worker.getOwnerIndex();
     }
 
+    /**
+     * Checks whether a worker is within the mining reach of a resource: the pixel distance between its bounds and the resource's bounds at
+     * which a worker moving to minerals stops and starts mining.
+     *
+     * @param worker the worker
+     * @param target the resource
+     * @return {@code true} if the worker is within the mining reach of the resource, {@code false} otherwise
+     * @throws NullPointerException  if the world was built without game data
+     * @throws IllegalStateException if the worker's main unit or the resource has no sprite
+     */
+    public boolean isInMiningReach(@NotNull Unit worker, @NotNull Unit target) {
+        return this.game.getUnitTargetMovement().isTargetInRange(worker, target, MINERAL_REACH);
+    }
+
 
     /**
      * Moves toward a selected or searched mineral field and enters its gathering queue.
@@ -299,8 +314,8 @@ public final class UnitHarvesting {
         }
 
         if (worker.getPrimaryOrderState() == STATE_MOVING) {
-            if (!this.game.getUnitTargetMovement().isTargetInRange(worker, target, MINERAL_REACH) &&
-                !this.game.getEngineGame().getMovement().isAtDestination(worker)) {
+            if (!this.isInMiningReach(worker, target) &&
+                !this.game.getEngineGame().getSystem(MovementSystem.KEY).isAtDestination(worker)) {
                 return;
             }
 
@@ -318,7 +333,7 @@ public final class UnitHarvesting {
             worker.setPrimaryOrderState(STATE_ARRIVING);
         }
 
-        if (worker.getPrimaryOrderState() == STATE_ARRIVING && this.game.getEngineGame().getMovement().isAtDestination(worker)) {
+        if (worker.getPrimaryOrderState() == STATE_ARRIVING && this.game.getEngineGame().getSystem(MovementSystem.KEY).isAtDestination(worker)) {
             if ((worker.getStatus() & UnitStatusFlags.IMMOVABLE) != 0) {
                 Sprite sprite = worker.requireSprite();
                 Unit replacement = this.game.getComputerResources().findNearbyMineral(worker, sprite.getX(), sprite.getY());
@@ -471,7 +486,8 @@ public final class UnitHarvesting {
                 worker.setTargetResource(target, worker.getOrderTargetX(), worker.getOrderTargetY());
                 worker.setPrimaryOrderState(STATE_ARRIVING);
             }
-        } else if (worker.getPrimaryOrderState() == STATE_ARRIVING && this.game.getEngineGame().getMovement().isAtDestination(worker)) {
+        } else if (worker.getPrimaryOrderState() == STATE_ARRIVING &&
+                   this.game.getEngineGame().getSystem(MovementSystem.KEY).isAtDestination(worker)) {
             if (target == null || !this.canGatherGas(worker, target)) {
                 this.stopAndFinishOrder(worker, instructionLimit);
             } else if ((worker.getStatus() & UnitStatusFlags.IMMOVABLE) != 0) {
@@ -525,7 +541,7 @@ public final class UnitHarvesting {
             (target == null ||
              !this.canGatherGas(worker, target) ||
              worker.getCarryingFlags() != 0 && (worker.getCarryingFlags() & CarryingFlags.RESOURCES) == 0)) {
-            this.game.getEngineGame().getMovement().stop(worker);
+            this.game.getEngineGame().getSystem(MovementSystem.KEY).stop(worker);
             this.game.getOrders().completeOrder(worker, instructionLimit);
 
             if (worker.getGatherTarget() != null) {
@@ -799,7 +815,7 @@ public final class UnitHarvesting {
             return;
         }
 
-        if (worker.getPrimaryOrderState() != STATE_MOVING || !this.game.getEngineGame().getMovement().isAtDestination(worker)) {
+        if (worker.getPrimaryOrderState() != STATE_MOVING || !this.game.getEngineGame().getSystem(MovementSystem.KEY).isAtDestination(worker)) {
             return;
         }
 
@@ -1060,7 +1076,7 @@ public final class UnitHarvesting {
      * Removes the first matching queued order while preserving linked-list traversal order.
      *
      * @param worker  the worker holding the queue
-     * @param orderId the order identifier
+     * @param orderId the order ID
      * @throws NullPointerException          if the world was built without game data
      * @throws UnsupportedOperationException if the order pool is not initialized
      */

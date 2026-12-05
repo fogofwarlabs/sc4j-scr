@@ -1,7 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.unit;
 
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
-import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.game.ai.UnitStrengthTable;
@@ -12,7 +11,6 @@ import org.fogofwarlabs.sc4j.scr.game.sprite.SpriteScenario;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.fogofwarlabs.sc4j.scr.game.terrain.GameMap;
-import org.fogofwarlabs.sc4j.scr.game.test.UnitTestUtils;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
@@ -31,7 +29,7 @@ final class UnitHealthTest {
     @Test
     void set_hit_points_should_add_damage_flames_and_recycle_them_on_full_health() throws Exception {
         try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
-            Game game = Game.create(data, new GameMap(MAP_DIMENSION, MAP_DIMENSION, 0, new int[MAP_TILE_COUNT]), new LcgRandom(1));
+            Game game = Game.create(data, new GameMap(MAP_DIMENSION, MAP_DIMENSION, 0, new int[MAP_TILE_COUNT]), 1);
 
             game.getRandom().setEnabled(1);
             game.getSpriteSystem().initializeImagePool(IMAGE_CAPACITY);
@@ -46,7 +44,7 @@ final class UnitHealthTest {
             sprite.insertHeadImage(image);
             sprite.setMainImage(image);
 
-            Unit unit = UnitTestUtils.createUnit(1);
+            Unit unit = UnitPoolScenario.createUnit(game, 1);
 
             unit.setUnitId(unitType);
             unit.setStatus(UnitStatusFlags.COMPLETED);

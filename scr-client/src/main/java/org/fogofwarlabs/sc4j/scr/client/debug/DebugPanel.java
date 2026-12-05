@@ -176,6 +176,7 @@ public final class DebugPanel {
 
     private long windowStartNanoseconds;
     private long lastFrameNanoseconds;
+
     private int windowFrames;
     private long windowFrameNanoseconds;
     private long windowMaximumFrameNanoseconds;
@@ -191,8 +192,9 @@ public final class DebugPanel {
     public DebugPanel() {
         this.page = Page.ALL;
 
-        this.windowStartNanoseconds        = 0;
-        this.lastFrameNanoseconds          = 0;
+        this.windowStartNanoseconds = 0;
+        this.lastFrameNanoseconds   = 0;
+
         this.windowFrames                  = 0;
         this.windowFrameNanoseconds        = 0;
         this.windowMaximumFrameNanoseconds = 0;

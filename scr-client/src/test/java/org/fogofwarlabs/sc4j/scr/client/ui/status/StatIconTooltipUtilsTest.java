@@ -54,9 +54,8 @@ final class StatIconTooltipUtilsTest {
     void build_should_format_weapon_armor_and_unit_icons() throws IOException {
         try (ClientSession session = ClientReplayScenario.start(REPLAY, REPLAY_START_FRAME)) {
             Game game = session.getGame();
-            StatText text = StatText.load(session.getStorage(), "enUS");
-            Unit marine = ClientReplayScenario.findCompletedUnits(game, FIRST_PLAYER,
-                                                                  ScrUnitIds.TERRAN_MARINE).stream().findFirst().orElse(null);
+            StatText text = StatText.load(session.getResources(), "enUS");
+            Unit marine = ClientReplayScenario.findCompletedUnits(game, FIRST_PLAYER, ScrUnitIds.TERRAN_MARINE).stream().findFirst().orElse(null);
 
             Assertions.assertNotNull(marine, "The replay state has a marine.");
 
@@ -103,7 +102,7 @@ final class StatIconTooltipUtilsTest {
     void build_should_add_the_context_byte_as_the_armor_bonus_of_an_owner_past_the_players() throws IOException {
         try (ClientSession session = ClientReplayScenario.start(REPLAY, REPLAY_START_FRAME)) {
             Game game = session.getGame();
-            StatText text = StatText.load(session.getStorage(), "enUS");
+            StatText text = StatText.load(session.getResources(), "enUS");
             Unit marine = ClientReplayScenario.findCompletedUnits(game, FIRST_PLAYER, ScrUnitIds.TERRAN_MARINE).getFirst();
             GameData gameData = game.getGameData();
 

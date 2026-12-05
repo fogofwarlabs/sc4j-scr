@@ -1,7 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.movement;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.movement.MovementFlags;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
 import org.fogofwarlabs.sc4j.scr.data.type.constant.UnitTypeFlags;
 import org.fogofwarlabs.sc4j.scr.game.path.PathPool;
@@ -240,7 +239,7 @@ public final class UnitMovementCollision {
                                     blocker, blocker.getPositionX(), blocker.getPositionY(),
                                     unit, unit.getMovementWaypointX(), unit.getMovementWaypointY(),
                                     0)) {
-                    if ((blocker.getMovementFlags() & MovementFlags.ACCELERATING) != 0) {
+                    if ((blocker.getMovementFlags() & FlingyMovementFlags.ACCELERATING) != 0) {
                         int direction = blocker.getTargetHeading();
                         boolean departing = switch (findBlockerSide(unitTypes, unit, blocker)) {
                             case SIDE_ABOVE -> direction <= FlingyMotionUtils.DIRECTION_RIGHT || direction >= FlingyMotionUtils.DIRECTION_LEFT;
@@ -388,10 +387,10 @@ public final class UnitMovementCollision {
      * @throws IllegalStateException if the unit has no sprite
      */
     void stopWalkingAnimation(@NotNull Unit unit, int instructionLimit) {
-        if ((unit.getMovementFlags() & MovementFlags.ACCELERATING) != 0 &&
+        if ((unit.getMovementFlags() & FlingyMovementFlags.ACCELERATING) != 0 &&
             unit.getPathRecalculationCountdown() > UnitMovement.MOVING_PATH_COUNTDOWN &&
             (unit.getStatus() & (UnitStatusFlags.ORDER_NOT_INTERRUPTIBLE | UnitStatusFlags.ISCRIPT_NO_BREAK)) == 0) {
-            unit.setMovementFlags(unit.getMovementFlags() & ~MovementFlags.ACCELERATING);
+            unit.setMovementFlags(unit.getMovementFlags() & ~FlingyMovementFlags.ACCELERATING);
             this.game.getIscriptExecutor().runSpriteAnimation(unit.requireSprite(),
                                                               unit,
                                                               IscriptExecutor.ANIMATION_WALKING_TO_IDLE,

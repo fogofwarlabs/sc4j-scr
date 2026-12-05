@@ -1,7 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.trigger.eud;
 
 import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
-import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
 import org.fogofwarlabs.sc4j.scr.game.player.Player;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTypes;
@@ -59,7 +58,7 @@ final class GameContextFieldsTest {
 
     private static @NotNull Game createGame() {
         GameMap map = new GameMap(MAP_DIMENSION, MAP_DIMENSION, TILESET, new int[MAP_DIMENSION * MAP_DIMENSION]);
-        Game world = Game.create(null, map, new LcgRandom(RANDOM_SEED));
+        Game world = Game.create(null, map, RANDOM_SEED);
 
         for (int playerIndex = 0; playerIndex < PlayerTable.PLAYABLE_PLAYER_SLOTS; playerIndex++) {
             Player player = new Player(playerIndex, playerIndex, PlayerTypes.HUMAN, ScrRaceIds.TERRAN, PLAYER_TEAM);

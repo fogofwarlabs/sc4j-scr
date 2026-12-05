@@ -1,6 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.net.lan;
 
-import org.fogofwarlabs.sc4j.engine.net.lobby.MapFolders;
+import org.fogofwarlabs.sc4j.engine.map.storage.MapFolders;
 import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
@@ -27,7 +27,7 @@ import java.util.*;
 /**
  * Replays recorded lobby traffic against a joiner's and a host's {@link LanLobby}: each sends the native messages and
  * commands in the native order, the host's lobby rebuilds the recorded game statistics from its slot counts, and the joiner
- * takes the identifier the host assigned and records the host's first command at the native replay frame.
+ * takes the ID the host assigned and records the host's first command at the native replay frame.
  */
 final class LanLobbyTest {
     private static final int CLOCK_BASE = 10_000_000;
@@ -394,10 +394,10 @@ final class LanLobbyTest {
     }
 
     /**
-     * Checks the assigned provider identifier, self and host peers, and corresponding lobby records.
+     * Checks the assigned provider ID, self and host peers, and corresponding lobby records.
      */
     @Test
-    void joiner_identifier_is_the_one_the_captured_host_assigned() throws Exception {
+    void joiner_id_is_the_one_the_captured_host_assigned() throws Exception {
         List<ProviderTestResources.CapturedPacket> capture = ProviderTestResources.readGameStart();
         ProviderPacket information = null;
 
@@ -442,14 +442,14 @@ final class LanLobbyTest {
         }
 
         Assertions.assertEquals(ProviderSession.JoinState.JOINED, session.getJoinState());
-        Assertions.assertEquals(JOINER_PLAYER, session.getLocalIdentifier());
-        Assertions.assertEquals(JOINER_PLAYER, session.getSelf().getIdentifier());
+        Assertions.assertEquals(JOINER_PLAYER, session.getLocalId());
+        Assertions.assertEquals(JOINER_PLAYER, session.getSelf().getId());
         Assertions.assertFalse(session.getSelf().isHost());
 
         List<ProviderPeer> hosts = session.getPeers().stream().filter(ProviderPeer::isHost).toList();
 
         Assertions.assertEquals(1, hosts.size());
-        Assertions.assertEquals(HOST_PLAYER, hosts.getFirst().getIdentifier());
+        Assertions.assertEquals(HOST_PLAYER, hosts.getFirst().getId());
         Assertions.assertNotNull(lobby);
         Assertions.assertEquals(HOST_PLAYER, lobby.getRecord(HOST_PLAYER).getPlayerId());
         Assertions.assertEquals(JOINER_PLAYER, lobby.getRecord(JOINER_PLAYER).getPlayerId());
@@ -505,8 +505,8 @@ final class LanLobbyTest {
             }
 
             if (game == null) {
-                // The joiner's own lobby table resolves with the host's seed; it plays its own record (identifier 1).
-                game = new LiveGame(lobby.createGameSetup(mapData, GameSpeed.FASTEST, true), lobby.getSeed(), session.getLocalIdentifier());
+                // The joiner's own lobby table resolves with the host's seed; it plays its own record (ID 1).
+                game = new LiveGame(lobby.createGameSetup(mapData, GameSpeed.FASTEST, true), lobby.getSeed(), session.getLocalId());
                 game.attachNetwork(new LanTurnTransport(session, () -> {
                 }), GAME_TURNS_IN_TRANSIT, true);
             }

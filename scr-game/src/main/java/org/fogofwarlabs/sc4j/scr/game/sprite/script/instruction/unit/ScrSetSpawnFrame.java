@@ -41,7 +41,7 @@ public final class ScrSetSpawnFrame extends ScrInstruction {
     public @NotNull AnimationStep execute(@NotNull AnimationContext context) {
         ScrImageTarget target = getTarget(context);
 
-        this.checkPreviewSupport(context, target);
+        this.checkPreviewSupport(target);
 
         FlingyMotionUtils.faceFrameDirection(this.requireUnit(target), this.frameDirection);
 

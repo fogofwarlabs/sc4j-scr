@@ -1,18 +1,19 @@
 package org.fogofwarlabs.sc4j.scr.client.glue.lobby;
 
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.community.ChatLineKind;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.community.PlayerPresence;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.community.PlayerStatus;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.community.RecordingCommunitySession;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.community.chat.ChannelChat;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.community.chat.ChatEntry;
-import org.fogofwarlabs.sc4j.engine.resource.dialog.DialogControl;
+import org.fogofwarlabs.sc4j.beaconlink.api.community.ChatLineKind;
+import org.fogofwarlabs.sc4j.beaconlink.api.community.PlayerPresence;
+import org.fogofwarlabs.sc4j.beaconlink.api.community.PlayerStatus;
+import org.fogofwarlabs.sc4j.beaconlink.api.community.RecordingCommunitySession;
+import org.fogofwarlabs.sc4j.beaconlink.chat.ChannelChat;
+import org.fogofwarlabs.sc4j.beaconlink.chat.ChatEntry;
+import org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition;
 import org.fogofwarlabs.sc4j.scr.client.extension.RecordingTextPresenter;
 import org.fogofwarlabs.sc4j.scr.client.extension.ScrChatKind;
 import org.fogofwarlabs.sc4j.scr.client.extension.ScrChatSurface;
 import org.fogofwarlabs.sc4j.scr.client.extension.ScrTextPresenter;
 import org.fogofwarlabs.sc4j.scr.client.glue.GlueScreen;
 import org.fogofwarlabs.sc4j.scr.client.ui.text.ShownChatText;
+import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrControlKinds;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrControlType;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrDialogControlUtils;
 import org.jetbrains.annotations.NotNull;
@@ -81,12 +82,12 @@ final class LobbyChatLogTest {
 
     @Test
     void get_bounds_of_a_field_page_should_fill_the_page_down_to_the_field() {
-        DialogControl page = ScrDialogControlUtils.createControl(ScrControlType.DIALOG, PAGE_ID,
-                                                                 GLOBAL_PAGE_LEFT, GLOBAL_PAGE_TOP, GLOBAL_PAGE_WIDTH, GLOBAL_PAGE_HEIGHT,
-                                                                 Set.of(), "", List.of());
-        DialogControl field = LobbyChatLog.createFieldInputDefinition(LobbyChatLog.Page.GLOBAL, page, INPUT_ID);
-        LobbyChatLog.Bounds bounds = LobbyChatLog.getBounds(LobbyChatLog.Page.GLOBAL, GLOBAL_PAGE_LEFT, GLOBAL_PAGE_TOP, GLOBAL_PAGE_WIDTH,
-                                                            GLOBAL_PAGE_HEIGHT);
+        ControlDefinition page = ScrDialogControlUtils.createControl(ScrControlKinds.of(ScrControlType.DIALOG), PAGE_ID,
+                                                                     GLOBAL_PAGE_LEFT, GLOBAL_PAGE_TOP, GLOBAL_PAGE_WIDTH, GLOBAL_PAGE_HEIGHT,
+                                                                     Set.of(), "", List.of());
+        ControlDefinition field = LobbyChatLog.createFieldInputDefinition(LobbyChatLog.Page.GLOBAL, page, INPUT_ID);
+        LobbyChatLog.Bounds bounds = LobbyChatLog.getBounds(LobbyChatLog.Page.GLOBAL,
+                                                            GLOBAL_PAGE_LEFT, GLOBAL_PAGE_TOP, GLOBAL_PAGE_WIDTH, GLOBAL_PAGE_HEIGHT);
 
         Assertions.assertEquals(GLOBAL_PAGE_LEFT + GLOBAL_PADDING_LEFT, bounds.getLeft());
         Assertions.assertEquals(GLOBAL_PAGE_TOP + LOG_TOP_MARGIN + GLOBAL_PADDING_TOP, bounds.getTop());
@@ -96,10 +97,10 @@ final class LobbyChatLogTest {
 
     @Test
     void create_field_input_definition_should_build_the_screens_framed_text_field() {
-        DialogControl page = ScrDialogControlUtils.createControl(ScrControlType.DIALOG, PAGE_ID,
-                                                                 GLOBAL_PAGE_LEFT, GLOBAL_PAGE_TOP, GLOBAL_PAGE_WIDTH, GLOBAL_PAGE_HEIGHT,
-                                                                 Set.of(), "", List.of());
-        DialogControl field = LobbyChatLog.createFieldInputDefinition(LobbyChatLog.Page.GLOBAL, page, INPUT_ID);
+        ControlDefinition page = ScrDialogControlUtils.createControl(ScrControlKinds.of(ScrControlType.DIALOG), PAGE_ID,
+                                                                     GLOBAL_PAGE_LEFT, GLOBAL_PAGE_TOP, GLOBAL_PAGE_WIDTH, GLOBAL_PAGE_HEIGHT,
+                                                                     Set.of(), "", List.of());
+        ControlDefinition field = LobbyChatLog.createFieldInputDefinition(LobbyChatLog.Page.GLOBAL, page, INPUT_ID);
 
         Assertions.assertEquals(ScrControlType.EDITTEXT, ScrDialogControlUtils.getType(field));
         Assertions.assertTrue(ScrDialogControlUtils.hasFlag(field, GlueScreen.FRAMED_FLAG), "The chat input is the screens' framed text field.");

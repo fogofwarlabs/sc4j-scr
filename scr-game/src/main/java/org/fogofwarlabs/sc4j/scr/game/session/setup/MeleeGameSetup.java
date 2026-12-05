@@ -2,9 +2,9 @@ package org.fogofwarlabs.sc4j.scr.game.session.setup;
 
 import org.fogofwarlabs.sc4j.base.binary.LittleEndianUtils;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.base.text.TerminatedStringUtils;
 import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
 import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
+import org.fogofwarlabs.sc4j.scr.core.TerminatedStringUtils;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkValidatorUtils;
 import org.fogofwarlabs.sc4j.scr.data.format.mpq.MpqArchive;
@@ -44,6 +44,10 @@ public final class MeleeGameSetup {
      * The lobby type of a closed slot.
      */
     public static final int TYPE_CLOSED = LobbyResolution.TYPE_CLOSED;
+    /**
+     * The race entry of a human slot without a computer ({@link #setHumanSlotComputers}).
+     */
+    public static final int NO_COMPUTER = -1;
 
     private static final int MAXIMUM_GAME_SPEED = 6;
     private static final int SCENARIO_VERSION_MASK = 7;
@@ -105,7 +109,7 @@ public final class MeleeGameSetup {
         }
 
         /**
-         * @return the network player identifier, or {@code -1} when none is assigned
+         * @return the network player ID, or {@code -1} when none is assigned
          */
         public int getPlayerId() {
             return this.playerId;
@@ -291,7 +295,7 @@ public final class MeleeGameSetup {
      * Creates a {@link MeleeGameSetup} instance for a single-player Use Map Settings game: the map fixes the computer
      * slots ({@code OWNR} {@code 5}), their races ({@code SIDE}; a selectable race {@code 5} becomes random, inferred) and
      * the forces ({@code FORC}); the human takes one of the human slots ({@code OWNR} {@code 6}), the other human slots are
-     * closed.
+     * closed unless {@link #setHumanSlotComputers} gives them computers.
      *
      * @param mapData        the map's scenario bytes
      * @param humanName      the local player name
@@ -362,9 +366,10 @@ public final class MeleeGameSetup {
                                                   expansion,
                                                   false);
 
+        setup.template = template;
+
         setup.networkTable   = table;
         setup.networkOptions = options;
-        setup.template       = template;
 
         return setup;
     }
@@ -389,12 +394,12 @@ public final class MeleeGameSetup {
                                                       @Nullable Path mapPath) throws IOException {
         MeleeGameSetup setup = new MeleeGameSetup(mapData, header);
 
+        setup.mapPath = mapPath;
+
         setup.classicLimits = classicLimits;
-        setup.mapPath       = mapPath;
 
         if (network) {
             LobbyResolution.Table table = new LobbyResolution.Table();
-            int[] slotRaces = new int[PlayerTable.PLAYER_SLOTS];
 
             for (int slot = 0; slot < PlayerTable.PLAYER_SLOTS; slot++) {
                 PlayerRecord record = readSavedRecord(header, slot);
@@ -407,13 +412,14 @@ public final class MeleeGameSetup {
                 table.templateType[slot] = Byte.toUnsignedInt(lobbyTypes[slot]);
                 table.templateRace[slot] = Byte.toUnsignedInt(lobbyRaces[slot]);
                 table.savedType[slot]    = Byte.toUnsignedInt(lobbyTypes[slot]);
-                slotRaces[slot]          = Byte.toUnsignedInt(lobbyRaces[slot]);
             }
 
-            table.tileset           = setup.map.getTileset();
-            setup.resolvedSlotRaces = slotRaces;
-            setup.networkTable      = table;
-            setup.networkOptions    = new LobbyResolution.Options(true, setup.useMapSettings, 0, false, false);
+            table.tileset = setup.map.getTileset();
+
+            setup.resolvedSlotRaces = Arrays.copyOf(table.race, PlayerTable.PLAYABLE_PLAYER_SLOTS);
+
+            setup.networkTable   = table;
+            setup.networkOptions = new LobbyResolution.Options(true, setup.useMapSettings, 0, false, false);
         }
 
         return setup;
@@ -520,6 +526,7 @@ public final class MeleeGameSetup {
      * The game type template the header records.
      */
     private @NotNull GameTemplate template;
+
     /**
      * The map file the game was loaded from, or {@code null} for scenario bytes without a file.
      */
@@ -528,15 +535,24 @@ public final class MeleeGameSetup {
      * The archive of the map file a live game starts from, or {@code null} for none.
      */
     private @Nullable MpqArchive mapArchive;
+
     /**
      * Whether the lobby option selects the classic resource limits (unit capacity {@code 1700}) instead of the extended ones.
      */
     private boolean classicLimits;
+
+    /**
+     * The races of the computers in the human slots of a single-player Use Map Settings game, in the order of the human slots
+     * ({@link #setHumanSlotComputers}).
+     */
+    private int @NotNull [] humanSlotComputerRaces;
+
     /**
      * A network game's lobby table, or {@code null} for single player.
      */
     private LobbyResolution.@Nullable Table networkTable;
     private LobbyResolution.@Nullable Options networkOptions;
+
     /**
      * The network game information's name, {@code null} until supplied.
      */
@@ -549,12 +565,14 @@ public final class MeleeGameSetup {
      * The speed override selector of the network game's name, {@code 0} for none.
      */
     private int speedOverrideIndex;
+
     private @Nullable BiFunction<String, Integer, String> nationNames;
 
     private final boolean expansion;
     private final boolean mapCompatibility;
     private final boolean useMapSettings;
     private final int campaignMission;
+
     private final byte @NotNull [] mapData;
     private final @NotNull ChkFile map;
     /**
@@ -566,6 +584,7 @@ public final class MeleeGameSetup {
     private final int humanRace;
     private final int @NotNull [] computerRaces;
     private final int humanLobbySlot;
+
     private final int speed;
 
     /**
@@ -599,23 +618,31 @@ public final class MeleeGameSetup {
         this.resolvedCommandSlots = new int[0];
         this.resolvedSlotRaces    = null;
 
-        this.template           = GameTemplate.parse(Arrays.copyOfRange(header, SAVED_TEMPLATE, SAVED_TEMPLATE + GameTemplate.SIZE));
-        this.mapPath            = null;
-        this.mapArchive         = null;
-        this.classicLimits      = false;
-        this.networkTable       = null;
-        this.networkOptions     = null;
+        this.template = GameTemplate.parse(Arrays.copyOfRange(header, SAVED_TEMPLATE, SAVED_TEMPLATE + GameTemplate.SIZE));
+
+        this.mapPath    = null;
+        this.mapArchive = null;
+
+        this.classicLimits = false;
+
+        this.humanSlotComputerRaces = new int[0];
+
+        this.networkTable   = null;
+        this.networkOptions = null;
+
         this.networkGameName    = null;
         this.networkTurnRate    = 0;
         this.speedOverrideIndex = 0;
-        this.nationNames        = null;
+
+        this.nationNames = null;
 
         this.expansion        = header[ReplayHeaderBuilder.ENGINE_OFFSET] != 0;
         this.mapCompatibility = false;
         this.useMapSettings   = this.template.isUseMapSettings();
         this.campaignMission  = LittleEndianUtils.readUnsigned16(header, ReplayHeaderBuilder.CAMPAIGN_MISSION_OFFSET);
-        this.mapData          = mapData.clone();
-        this.map              = ChkFile.parseTolerant(this.mapData);
+
+        this.mapData = mapData.clone();
+        this.map     = ChkFile.parseTolerant(this.mapData);
 
         ChkValidatorUtils.validate(this.map, this.useMapSettings, this.expansion, false);
 
@@ -633,7 +660,8 @@ public final class MeleeGameSetup {
         this.humanRace      = human < 0 ? ScrRaceIds.TERRAN : readSavedRecord(header, human).getRace();
         this.computerRaces  = new int[0];
         this.humanLobbySlot = 0;
-        this.speed          = Byte.toUnsignedInt(header[SAVED_SPEED]);
+
+        this.speed = Byte.toUnsignedInt(header[SAVED_SPEED]);
 
         this.savedHeader = header.clone();
     }
@@ -651,23 +679,31 @@ public final class MeleeGameSetup {
         this.resolvedCommandSlots = new int[0];
         this.resolvedSlotRaces    = null;
 
-        this.template           = useMapSettings ? GameTemplate.USE_MAP_SETTINGS : GameTemplate.MELEE;
-        this.mapPath            = null;
-        this.mapArchive         = null;
-        this.classicLimits      = false;
-        this.networkTable       = null;
-        this.networkOptions     = null;
+        this.template = useMapSettings ? GameTemplate.USE_MAP_SETTINGS : GameTemplate.MELEE;
+
+        this.mapPath    = null;
+        this.mapArchive = null;
+
+        this.classicLimits = false;
+
+        this.humanSlotComputerRaces = new int[0];
+
+        this.networkTable   = null;
+        this.networkOptions = null;
+
         this.networkGameName    = null;
         this.networkTurnRate    = 0;
         this.speedOverrideIndex = 0;
-        this.nationNames        = null;
+
+        this.nationNames = null;
 
         this.expansion        = expansion;
         this.mapCompatibility = mapCompatibility;
         this.useMapSettings   = useMapSettings;
         this.campaignMission  = Math.max(campaignMission, 0);
-        this.mapData          = mapData.clone();
-        this.map              = ChkFile.parseTolerant(this.mapData);
+
+        this.mapData = mapData.clone();
+        this.map     = ChkFile.parseTolerant(this.mapData);
 
         ChkValidatorUtils.validate(this.map, useMapSettings, expansion, mapCompatibility);
 
@@ -677,7 +713,8 @@ public final class MeleeGameSetup {
         this.humanRace      = humanRace;
         this.computerRaces  = computerRaces.clone();
         this.humanLobbySlot = humanLobbySlot;
-        this.speed          = speed;
+
+        this.speed = speed;
 
         this.savedHeader = null;
 
@@ -767,7 +804,7 @@ public final class MeleeGameSetup {
     }
 
     /**
-     * @return a copy of the lobby slots' races of the last network resolution, or {@code null} before one
+     * @return a copy of the eight lobby slot races of the last network resolution or of a saved network game, or {@code null} for none
      */
     public int @Nullable [] getResolvedSlotRaces() {
         return this.resolvedSlotRaces == null ? null : this.resolvedSlotRaces.clone();
@@ -1067,6 +1104,28 @@ public final class MeleeGameSetup {
     }
 
     /**
+     * Sets the computers in the map's other human slots ({@code OWNR} {@code 6}) of a single-player Use Map Settings game; a slot without one
+     * stays empty. A computer takes the slot's map race ({@code SIDE}), or its entry's race where the player chooses the race, and the slot's
+     * force.
+     *
+     * @param races the computer race of each human slot in their order, {@link #NO_COMPUTER} for none; the human's own entry is not read
+     * @throws IllegalArgumentException if the setup is not a single-player Use Map Settings one or an entry is not a race byte
+     */
+    public void setHumanSlotComputers(int @NotNull [] races) {
+        if (!this.useMapSettings || this.campaignMission > 0 || this.networkTable != null || this.savedHeader != null) {
+            throw Exceptions.newIllegalArgumentException("Only a single-player Use Map Settings setup takes computers in its human slots.");
+        }
+
+        for (int race : races) {
+            if (race != NO_COMPUTER) {
+                checkRace(race);
+            }
+        }
+
+        this.humanSlotComputerRaces = races.clone();
+    }
+
+    /**
      * Sets the archive of the map file the game starts from, which the game start offers to the mod's extensions
      * ({@link org.fogofwarlabs.sc4j.scr.game.state.GameSetup#getMapArchive()}).
      *
@@ -1146,9 +1205,10 @@ public final class MeleeGameSetup {
     }
 
     /**
-     * Resolves the final player records and colors of a seed: a saved game returns its header's records, command slots and
-     * colors as they are; a network game resolves its lobby table; a single-player game builds the lobby table from the
-     * map's {@code OWNR}, {@code SIDE} and {@code FORC} sections and resolves it.
+     * Resolves the final player records and colors of a seed: a saved game returns its header's records and colors as they
+     * are, with the command slots of its records ({@link LobbyResolution#findCommandSlots}); a network game resolves its lobby
+     * table; a single-player game builds the lobby table from the map's {@code OWNR}, {@code SIDE} and {@code FORC} sections
+     * and resolves it.
      *
      * @param seed   the game seed
      * @param colors receives the eight color indices in final slot order
@@ -1166,14 +1226,21 @@ public final class MeleeGameSetup {
         if (this.savedHeader != null) {
             ByteBuffer fields = ByteBuffer.wrap(this.savedHeader).order(ByteOrder.LITTLE_ENDIAN);
             PlayerRecord[] records = new PlayerRecord[PlayerTable.PLAYER_SLOTS];
-
-            this.resolvedCommandSlots = new int[PlayerTable.PLAYER_SLOTS];
+            int[] ownSlot = new int[PlayerTable.PLAYER_SLOTS];
+            int[] playerId = new int[PlayerTable.PLAYER_SLOTS];
+            int[] type = new int[PlayerTable.PLAYER_SLOTS];
+            int[] team = new int[PlayerTable.PLAYER_SLOTS];
 
             for (int slot = 0; slot < PlayerTable.PLAYER_SLOTS; slot++) {
-                records[slot]                   = readSavedRecord(this.savedHeader, slot);
-                this.resolvedCommandSlots[slot] = fields.getInt(ReplayHeaderBuilder.PLAYERS_OFFSET + slot * ReplayHeaderBuilder.PLAYER_RECORD_SIZE +
-                                                                SAVED_PLAYER_SLOT);
+                records[slot]  = readSavedRecord(this.savedHeader, slot);
+                ownSlot[slot]  = fields.getInt(ReplayHeaderBuilder.PLAYERS_OFFSET + slot * ReplayHeaderBuilder.PLAYER_RECORD_SIZE +
+                                               SAVED_PLAYER_SLOT);
+                playerId[slot] = records[slot].getPlayerId();
+                type[slot]     = records[slot].getType();
+                team[slot]     = records[slot].getTeam();
             }
+
+            this.resolvedCommandSlots = LobbyResolution.findCommandSlots(ownSlot, playerId, type, team, this.template.hasTeams());
 
             for (int slot = 0; slot < colors.length; slot++) {
                 colors[slot] = fields.getInt(ReplayHeaderBuilder.COLORS_OFFSET + slot * Integer.BYTES);
@@ -1261,6 +1328,11 @@ public final class MeleeGameSetup {
                     race[slot]     = templateRace[slot] == ScrRaceIds.USER_SELECTABLE ? this.humanRace : templateRace[slot];
                     team[slot]     = forces[slot] + 1;
                     name[slot]     = this.humanName;
+                } else if (index < this.humanSlotComputerRaces.length && this.humanSlotComputerRaces[index] != NO_COMPUTER) {
+                    type[slot] = TYPE_COMPUTER;
+                    race[slot] = templateRace[slot] == ScrRaceIds.USER_SELECTABLE ? this.humanSlotComputerRaces[index] : templateRace[slot];
+                    team[slot] = forces[slot] + 1;
+                    name[slot] = COMPUTER_NAME;
                 } else {
                     type[slot] = LobbyResolution.TYPE_OPEN;
                 }

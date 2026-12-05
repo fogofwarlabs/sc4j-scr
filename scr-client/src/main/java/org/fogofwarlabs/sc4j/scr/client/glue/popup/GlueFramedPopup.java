@@ -1,6 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.client.glue.popup;
 
-import org.fogofwarlabs.sc4j.engine.resource.dialog.DialogControl;
+import org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition;
 import org.fogofwarlabs.sc4j.scr.client.glue.GlueCanvas;
 import org.fogofwarlabs.sc4j.scr.client.glue.GlueContext;
 import org.fogofwarlabs.sc4j.scr.client.glue.GluePalette;
@@ -141,7 +141,7 @@ abstract class GlueFramedPopup extends GluePopup {
     protected void onOpen(@NotNull GlueContext glueContext) throws IOException {
         this.requireDialogState().setDefaultButtonFocus(true);
 
-        for (DialogControl control : this.getDialog().getControls()) {
+        for (ControlDefinition control : this.getDialog().getControls()) {
             if (ScrDialogControlUtils.getType(control) == ScrControlType.PUSHBUTTON ||
                 ScrDialogControlUtils.getType(control) == ScrControlType.DEFPUSHBUTTON) {
                 this.requireDialogState().requireControl(control.getId()).setButtonStyle(ScrDialog.POPUP_BUTTON_STYLE);
@@ -163,7 +163,7 @@ abstract class GlueFramedPopup extends GluePopup {
         // A text box with the keyboard focus is the dialog's focused control: the default button then has no focus.
         int focused = ScrDialog.NONE;
 
-        for (DialogControl control : this.getDialog().getControls()) {
+        for (ControlDefinition control : this.getDialog().getControls()) {
             if (ScrDialogControlUtils.getType(control) == ScrControlType.EDITTEXT && this.isFocusedEdit(control)) {
                 focused = control.getId();
             }
@@ -183,13 +183,13 @@ abstract class GlueFramedPopup extends GluePopup {
      * @param control the control
      * @param left    its left edge in interface pixels
      * @param top     its top edge in interface pixels
-     * @throws IOException if an image cannot be read
+     * @throws IOException           if an image cannot be read
+     * @throws IllegalStateException if the screen is not open
      */
     @Override
-    protected void drawControl(@NotNull GlueCanvas canvas, @NotNull DialogControl control, float left, float top) throws IOException {
+    protected void drawControl(@NotNull GlueCanvas canvas, @NotNull ControlDefinition control, float left, float top) throws IOException {
         if (ScrDialogControlUtils.getType(control) == ScrControlType.EDITTEXT) {
-            ControlPainterUtils.drawFieldBorder(canvas, left, top, control.getWidth(), control.getHeight(),
-                                                this.isFocusedEdit(control));
+            ControlPainterUtils.drawFieldBorder(canvas, left, top, control.getWidth(), control.getHeight(), this.isFocusedEdit(control));
         }
 
         super.drawControl(canvas, control, left, top);

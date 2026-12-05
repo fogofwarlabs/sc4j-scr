@@ -1,21 +1,27 @@
 package org.fogofwarlabs.sc4j.scr.game.replay;
 
-import org.fogofwarlabs.sc4j.engine.replay.ReplayFormat;
-import org.fogofwarlabs.sc4j.engine.replay.ReplaySummary;
+import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.file.GameFileFormat;
+import org.fogofwarlabs.sc4j.engine.file.GameFileSummary;
+import org.fogofwarlabs.sc4j.engine.file.GamePlayback;
+import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayFile;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayHeader;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTypes;
+import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
 
 /**
- * Describes the {@code .rep} replay files of StarCraft: Remastered, the SC:R mod's {@link ReplayFormat}: {@link ReplayFile} reads them,
+ * Describes the {@code .rep} replay files of StarCraft: Remastered, the SC:R mod's replay {@link GameFileFormat}: {@link ReplayFile} reads them,
  * {@link org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayWriter} writes them (the live game's replay,
  * {@link org.fogofwarlabs.sc4j.scr.game.session.LiveGame#writeReplay}) with the native bytes, and the replay runtime plays them back with the
- * native command dispatcher. The SC:R mod records no engine replay: its replays stay the native files.
+ * native command dispatcher, also for the engine's playback ({@link #readPlayback}, {@link ScrReplayPlayback}) over the installed data of the
+ * run. The SC:R mod records no engine replay: its replays stay the native files.
  */
-public final class ScrReplayFormat implements ReplayFormat {
+public final class ScrReplayFormat implements GameFileFormat<GameFileSummary> {
     /**
      * The name of the format for people.
      */
@@ -25,10 +31,15 @@ public final class ScrReplayFormat implements ReplayFormat {
      */
     public static final @NotNull String FILE_EXTENSION = "rep";
 
+    private final @Nullable GameData installed;
+
     /**
      * Creates a {@link ScrReplayFormat} instance.
+     *
+     * @param installed the installed data of the run, whose games use the run's definition ({@link GameData#setGameDefinition}) and which the playback reads, or {@code null} for a format that plays no replay back
      */
-    public ScrReplayFormat() {
+    public ScrReplayFormat(@Nullable GameData installed) {
+        this.installed = installed;
     }
 
     /**
@@ -56,19 +67,20 @@ public final class ScrReplayFormat implements ReplayFormat {
      * @return {@code true} if the contents start like a replay of this format, {@code false} otherwise
      */
     @Override
-    public boolean isReplay(byte @NotNull [] contents) {
+    public boolean matches(byte @NotNull [] contents) {
         return ReplayFile.isReplay(contents);
     }
 
     /**
-     * Reads what a replay list shows of a replay: the map title, the length in game frames and the players with a name of its header.
+     * Reads what a replay list shows of a replay: the map title, the length in game frames as its end tick and the players with a name of
+     * its header.
      *
      * @param contents the file contents
-     * @return the created {@link ReplaySummary} instance
+     * @return the created {@link GameFileSummary} instance
      * @throws IOException if the contents are no readable {@code .rep} file
      */
     @Override
-    public @NotNull ReplaySummary readSummary(byte @NotNull [] contents) throws IOException {
+    public @NotNull GameFileSummary readSummary(byte @NotNull [] contents) throws IOException {
         ReplayHeader header = ReplayFile.parse(contents).getHeader();
         int playerCount = 0;
 
@@ -78,6 +90,36 @@ public final class ScrReplayFormat implements ReplayFormat {
             }
         }
 
-        return new ReplaySummary(header.getMap(), header.getFrames(), playerCount);
+        return new GameFileSummary(header.getMap(), (int) Math.min(header.getFrames(), Integer.MAX_VALUE), playerCount);
+    }
+
+    /**
+     * Reads a replay file for playback; a format that records no games, such as a saved game format, plays none back.
+     *
+     * @param contents the file contents
+     * @return the created playback, or {@code null} if the format plays no games back
+     * @throws IOException if the contents are no readable replay of this format for the running mod
+     * @implSpec A fresh replay session of the file over the installed data of the run ({@link ScrReplayPlayback}); none without installed data.
+     */
+    @Override
+    public @Nullable GamePlayback readPlayback(byte @NotNull [] contents) throws IOException {
+        GameData data = this.installed;
+
+        if (data == null) {
+            return null;
+        }
+
+        ReplayFile replay = ReplayFile.parse(contents);
+        byte[] mapData = replay.getMapData();
+
+        if (mapData == null) {
+            throw Exceptions.newIOException("The replay holds no map.");
+        }
+
+        try {
+            return new ScrReplayPlayback(replay, ChkFile.parseTolerant(mapData), data);
+        } catch (UnsupportedOperationException | IllegalArgumentException exception) {
+            throw Exceptions.newIOException(exception, "The replay cannot be played back: {0}", exception.getMessage());
+        }
     }
 }

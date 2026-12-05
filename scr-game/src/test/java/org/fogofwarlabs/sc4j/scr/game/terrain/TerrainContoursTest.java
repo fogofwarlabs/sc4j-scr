@@ -27,7 +27,7 @@ import java.util.stream.Stream;
  */
 final class TerrainContoursTest {
     /**
-     * The terrain groups of the tileset input and the tile identifiers that its groups list.
+     * The terrain groups of the tileset input and the tile IDs that its groups list.
      */
     private static final int TILESET_GROUP_COUNT = 3;
     private static final int TILES_PER_GROUP = 16;
@@ -51,27 +51,27 @@ final class TerrainContoursTest {
 
     private static void verifyContours(int width, int height,
                                        @NotNull String encodedMiniatureFlags,
-                                       @NotNull String encodedTileIdentifiers,
+                                       @NotNull String encodedTileIds,
                                        @NotNull String expectedBoundaryDigest,
                                        @NotNull String expectedPlacementDigest) throws Exception {
         ByteBuffer groups = ByteBuffer.allocate(TILESET_GROUP_COUNT * TerrainTileset.CV5_RECORD_SIZE).order(ByteOrder.LITTLE_ENDIAN);
 
-        for (int tileIdentifier = 0; tileIdentifier < LISTED_TILE_COUNT; tileIdentifier++) {
-            int offset = (tileIdentifier / TILES_PER_GROUP) * TerrainTileset.CV5_RECORD_SIZE + TerrainTileset.CV5_MEGATILES_OFFSET +
-                         (tileIdentifier % TILES_PER_GROUP) * Short.BYTES;
+        for (int tileId = 0; tileId < LISTED_TILE_COUNT; tileId++) {
+            int offset = (tileId / TILES_PER_GROUP) * TerrainTileset.CV5_RECORD_SIZE + TerrainTileset.CV5_MEGATILES_OFFSET +
+                         (tileId % TILES_PER_GROUP) * Short.BYTES;
 
-            groups.putShort(offset, (short) tileIdentifier);
+            groups.putShort(offset, (short) tileId);
         }
 
-        ByteBuffer tileBytes = ByteBuffer.wrap(HexFormat.of().parseHex(encodedTileIdentifiers)).order(ByteOrder.LITTLE_ENDIAN);
-        int[] tileIdentifiers = new int[width * height];
+        ByteBuffer tileBytes = ByteBuffer.wrap(HexFormat.of().parseHex(encodedTileIds)).order(ByteOrder.LITTLE_ENDIAN);
+        int[] tileIds = new int[width * height];
 
-        for (int tileIndex = 0; tileIndex < tileIdentifiers.length; tileIndex++) {
-            tileIdentifiers[tileIndex] = Short.toUnsignedInt(tileBytes.getShort());
+        for (int tileIndex = 0; tileIndex < tileIds.length; tileIndex++) {
+            tileIds[tileIndex] = Short.toUnsignedInt(tileBytes.getShort());
         }
 
         TerrainTileset tileset = TerrainTileset.parse(groups.array(), HexFormat.of().parseHex(encodedMiniatureFlags));
-        GameMap map = new GameMap(width, height, 0, tileIdentifiers, tileset.expandTileFlags(tileIdentifiers));
+        GameMap map = new GameMap(width, height, 0, tileIds, tileset.expandTileFlags(tileIds));
         TerrainContours collision = TerrainContours.create(map, tileset);
         MessageDigest digest = MessageDigest.getInstance(TerrainRegionCheck.DIGEST_ALGORITHM);
 
@@ -277,9 +277,9 @@ final class TerrainContoursTest {
     @MethodSource("getContourCases")
     void matches_native_terrain_contour_and_placement_query_cases(int width, int height,
                                                                   @NotNull String encodedMiniatureFlags,
-                                                                  @NotNull String encodedTileIdentifiers,
+                                                                  @NotNull String encodedTileIds,
                                                                   @NotNull String expectedBoundaryDigest,
                                                                   @NotNull String expectedPlacementDigest) throws Exception {
-        verifyContours(width, height, encodedMiniatureFlags, encodedTileIdentifiers, expectedBoundaryDigest, expectedPlacementDigest);
+        verifyContours(width, height, encodedMiniatureFlags, encodedTileIds, expectedBoundaryDigest, expectedPlacementDigest);
     }
 }

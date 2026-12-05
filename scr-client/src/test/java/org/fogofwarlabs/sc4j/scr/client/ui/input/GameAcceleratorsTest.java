@@ -21,7 +21,7 @@ final class GameAcceleratorsTest {
     private static final int NO_MODIFIERS = 0;
     private static final int CONTROL_ALT = GameAccelerators.CONTROL | GameAccelerators.ALT;
     /**
-     * The accelerator identifiers of the table entries, and the identifier of no entry.
+     * The accelerator IDs of the table entries, and the ID of no entry.
      */
     private static final int NO_ACCELERATOR = -1;
     private static final int GROUP_ADD = 0x3e8;
@@ -44,7 +44,7 @@ final class GameAcceleratorsTest {
     private static int find(@NotNull GameAccelerators.Mode mode, @NotNull Key key, int modifiers) {
         GameAccelerators.Entry entry = GameAccelerators.find(mode, key, modifiers, false);
 
-        return entry == null ? NO_ACCELERATOR : entry.getIdentifier();
+        return entry == null ? NO_ACCELERATOR : entry.getId();
     }
 
     @Test

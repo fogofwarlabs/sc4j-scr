@@ -11,7 +11,7 @@ import org.fogofwarlabs.sc4j.scr.game.session.setup.MeleeGameSetup;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.fogofwarlabs.sc4j.scr.game.test.RunningGameScenario;
-import org.fogofwarlabs.sc4j.scr.game.trigger.TriggerContext;
+import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerContext;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitPool;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -69,7 +69,7 @@ final class LiveGamePauseTest {
         long currentFrame = state.getCurrentFrame();
         int randomState = state.getRandom().getState();
         int totalRandomCounts = state.getRandom().getTotalRandomCounts();
-        TriggerContext triggers = state.getTriggerContext();
+        ScrTriggerContext triggers = state.getTriggerContext();
 
         Assertions.assertNotNull(triggers);
 
@@ -161,7 +161,7 @@ final class LiveGamePauseTest {
                                                               RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT,
                                                               RunningGameScenario.INSTRUCTION_LIMIT);
 
-            live.start(0, 0);
+            live.start(0);
 
             Assertions.assertNull(live.getFailure());
             Assertions.assertEquals(triggerUpdateMilliseconds, live.getFrameDuration());
@@ -174,13 +174,13 @@ final class LiveGamePauseTest {
                 game.exchangeTurn(state.getCurrentFrame());
 
                 long before = state.getCurrentFrame();
-                TriggerContext triggersBeforeStep = state.getTriggerContext();
+                ScrTriggerContext triggersBeforeStep = state.getTriggerContext();
 
                 Assertions.assertNotNull(triggersBeforeStep);
 
                 int gateBefore = triggersBeforeStep.getPhaseGate();
 
-                Assertions.assertTrue(live.step(GameSpeed.FASTEST_DURATION, iteration * GameSpeed.FASTEST_DURATION));
+                Assertions.assertTrue(live.step(GameSpeed.FASTEST_DURATION));
 
                 if (state.getCurrentFrame() == before) {
                     pausedIterations++;
@@ -197,7 +197,7 @@ final class LiveGamePauseTest {
                                   pausedIterations <= WAIT_MILLISECONDS / triggerUpdateMilliseconds + PAUSED_ITERATION_TOLERANCE,
                                   "paused iterations " + pausedIterations);
 
-            TriggerContext triggersAfterPause = state.getTriggerContext();
+            ScrTriggerContext triggersAfterPause = state.getTriggerContext();
 
             Assertions.assertNotNull(triggersAfterPause);
             Assertions.assertEquals(0, triggersAfterPause.getPhaseGate());
@@ -213,12 +213,12 @@ final class LiveGamePauseTest {
                                                        RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT,
                                                        RunningGameScenario.INSTRUCTION_LIMIT);
 
-            playback.start(0, 0);
+            playback.start(0);
 
             Assertions.assertNull(playback.getFailure());
 
             for (int iteration = 0; iteration < ITERATIONS; iteration++) {
-                Assertions.assertTrue(playback.step(GameSpeed.FASTEST_DURATION, iteration * GameSpeed.FASTEST_DURATION), "iteration " + iteration);
+                Assertions.assertTrue(playback.step(GameSpeed.FASTEST_DURATION), "iteration " + iteration);
                 Assertions.assertEquals(liveTrace.get(iteration), createTrace(playback.getGame()), "iteration " + iteration);
             }
         }

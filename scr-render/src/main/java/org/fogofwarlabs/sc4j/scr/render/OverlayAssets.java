@@ -1,7 +1,10 @@
 package org.fogofwarlabs.sc4j.scr.render;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.resource.ResourceTypes;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.Palette;
+import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet;
+import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
 import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceKeys;
 import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceProvider;
 import org.fogofwarlabs.sc4j.scr.data.type.constant.ImageIds;
@@ -57,10 +60,6 @@ public final class OverlayAssets {
      */
     private static final int RGB_MASK = 0xFFFFFF;
 
-    private static final @NotNull String @NotNull [] TILESET_NAMES = {
-            "badlands", "platform", "install", "ashworld", "jungle", "desert", "ice", "twilight"
-    };
-
     /**
      * Creates an {@link OverlayAssets} instance with the color tables of a tileset palette.
      *
@@ -70,13 +69,15 @@ public final class OverlayAssets {
      * @throws IOException if the tileset index is unsupported or a table is missing or malformed
      */
     public static @NotNull OverlayAssets load(@NotNull ScrResourceProvider resources, int tileset) throws IOException {
-        if (tileset < 0 || tileset >= TILESET_NAMES.length) {
+        if (tileset < 0 || tileset >= TerrainTileset.TILESET_COUNT) {
             throw Exceptions.newIOException("Unsupported tileset index: {0}", tileset);
         }
 
-        Palette palette = resources.loadPalette(ScrResourceKeys.ofPalette("tileset/" + TILESET_NAMES[tileset] + ".wpe"));
-        byte[] selection = RenderAssets.copyIndices(resources.loadSpriteSheet(ScrResourceKeys.ofPcx("game/tselect.pcx")), SELECTION_ENTRIES, 1);
-        byte[] bars = RenderAssets.copyIndices(resources.loadSpriteSheet(ScrResourceKeys.ofPcx("game/thpbar.pcx")), BAR_COLOR_COUNT, 1);
+        Palette palette = resources.load(ResourceTypes.PALETTE, ScrResourceKeys.ofTilesetPalette(tileset));
+        SpriteSheet selectionPicture = resources.load(ResourceTypes.SPRITE_SHEET, ScrResourceKeys.ofPcx("game/tselect.pcx"));
+        SpriteSheet barPicture = resources.load(ResourceTypes.SPRITE_SHEET, ScrResourceKeys.ofPcx("game/thpbar.pcx"));
+        byte[] selection = RenderAssets.copyIndices(selectionPicture, SELECTION_ENTRIES, 1);
+        byte[] bars = RenderAssets.copyIndices(barPicture, BAR_COLOR_COUNT, 1);
 
         return new OverlayAssets(palette, selection, bars);
     }

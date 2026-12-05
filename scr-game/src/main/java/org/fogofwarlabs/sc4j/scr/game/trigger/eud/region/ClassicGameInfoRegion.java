@@ -1,10 +1,13 @@
 package org.fogofwarlabs.sc4j.scr.game.trigger.eud.region;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayHeaderBuilder;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicRegion;
 import org.jetbrains.annotations.NotNull;
 
+import java.io.IOException;
 import java.util.Arrays;
 
 /**
@@ -102,5 +105,28 @@ public final class ClassicGameInfoRegion implements ClassicRegion {
         }
 
         this.bytes[offset] = (byte) value;
+    }
+
+    /**
+     * Writes this part of the simulation state.
+     * <p>
+     * Writes the block's bytes.
+     *
+     * @param writer the writer of the snapshot
+     */
+    @Override
+    public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
+        writer.writeBytes(this.bytes);
+    }
+
+    /**
+     * Reads this part of the simulation state back, replacing the current values.
+     *
+     * @param reader the reader of the snapshot
+     * @throws IOException if the snapshot ends early or holds a block of another size
+     */
+    @Override
+    public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+        reader.readBytes(this.bytes);
     }
 }

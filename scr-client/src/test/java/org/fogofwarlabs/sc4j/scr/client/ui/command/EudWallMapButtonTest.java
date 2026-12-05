@@ -10,9 +10,12 @@ import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.core.test.CorpusTest;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.data.format.mpq.MpqArchive;
+import org.fogofwarlabs.sc4j.scr.data.type.button.ButtonAction;
+import org.fogofwarlabs.sc4j.scr.data.type.button.ButtonDefinition;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameExecutionScope;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
 import org.fogofwarlabs.sc4j.scr.game.player.Player;
+import org.fogofwarlabs.sc4j.scr.game.replay.ReplayCommandExecutor;
 import org.fogofwarlabs.sc4j.scr.game.replay.ReplayRuntime;
 import org.fogofwarlabs.sc4j.scr.game.session.LiveGame;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.MeleeGameSetup;
@@ -74,9 +77,10 @@ final class EudWallMapButtonTest {
         private final @NotNull LiveGame live;
         private final @NotNull ReplayRuntime runtime;
         private final @NotNull Game game;
+        private final int player;
+
         private final @NotNull ConsoleModel console;
         private final @NotNull WorldInterface world;
-        private final int player;
 
         private ButtonGame() throws IOException {
             Path mapPath = ExternalInput.MAPS.resolveFile(MAP_NAME);
@@ -88,8 +92,10 @@ final class EudWallMapButtonTest {
             this.runtime  = LiveMapGameScenario.startLive(this.gameData, this.live, mapPath);
             this.game     = this.runtime.getGame();
             this.player   = this.live.getLocalPlayer();
-            this.console  = new ConsoleModel(new ScrGameView(this.game), new ScrPresentation(this.game));
-            this.world    = new WorldInterface(this.console, (owner, opcode, payload) -> this.live.submit(opcode, payload), true);
+
+            this.console = new ConsoleModel(new ScrGameView(this.game), new ScrPresentation(this.game));
+            this.world   = new WorldInterface(this.console, new EncodedCommandSink((owner, opcode, payload) -> this.live.submit(opcode, payload)),
+                                              new ReplayCommandExecutor().getCommandTypes(), true, () -> 0L);
 
             this.game.getInterfaceLink().setLocalSelection(this.world);
             this.console.setOwnLocalSelection(this.player);

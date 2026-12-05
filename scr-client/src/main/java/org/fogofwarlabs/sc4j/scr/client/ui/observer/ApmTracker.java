@@ -78,6 +78,7 @@ public final class ApmTracker {
     private final int @NotNull [] slotOfPlayerId;
 
     private final float @NotNull [] counters;
+
     private int nextCommand;
     private int framesDone;
     private long clock;
@@ -92,7 +93,8 @@ public final class ApmTracker {
         this.commands       = commands;
         this.slotOfPlayerId = slotOfPlayerId.clone();
 
-        this.counters    = new float[PLAYER_SLOTS];
+        this.counters = new float[PLAYER_SLOTS];
+
         this.nextCommand = 0;
         this.framesDone  = 0;
         this.clock       = 0;

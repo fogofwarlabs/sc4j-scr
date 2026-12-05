@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.render;
 
+import org.fogofwarlabs.sc4j.engine.client.render.RenderTarget;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.Picture;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.TextureSheet;
 import org.fogofwarlabs.sc4j.scr.data.resource.ScrImageSheet;
@@ -13,7 +14,7 @@ import java.util.function.IntUnaryOperator;
 /**
  * Draws the world scene extracted from game domain state: terrain tiles and sprite images.
  * <p>
- * The caller extracts the scene once (current tile identifiers, drawable sprites in draw order, their images tail to head, image frame, modifier,
+ * The caller extracts the scene once (current tile IDs, drawable sprites in draw order, their images tail to head, image frame, modifier,
  * modifier data, owner color, position and flip) and submits it unchanged to whichever backend is selected, so the classic and HD backends draw the
  * same state. A backend draws between {@link WorldRenderer#beginFrame} and {@link WorldRenderer#finishWorld} of the {@link WorldRenderer} it was
  * created with, and {@link #finishScene()} must be called before {@link WorldRenderer#finishWorld()}.
@@ -145,13 +146,13 @@ public interface SceneRenderer {
     @FunctionalInterface
     interface ExternalDrawing {
         /**
-         * Draws into the scene's target, whose color target alone takes the drawing.
+         * Draws into the scene's target with a canvas, which draws its color target {@code 0} alone; the device runs no pass meanwhile.
          *
-         * @param framebuffer the framebuffer of the scene's target
-         * @param width       the target width in pixels
-         * @param height      the target height in pixels
+         * @param target the scene's target
+         * @param width  the target width in pixels
+         * @param height the target height in pixels
          */
-        void draw(int framebuffer, int width, int height);
+        void draw(@NotNull RenderTarget target, int width, int height);
     }
 
     /**
@@ -257,62 +258,62 @@ public interface SceneRenderer {
 
 
     /**
-     * Draws the visible terrain from the current game tile identifiers, including creep edges.
+     * Draws the visible terrain from the current game tile IDs, including creep edges.
      *
-     * @param tileIdentifiers the current row-major tile identifier for each tile index of the loaded map extent
-     * @throws IOException if a tile identifier is outside the installed assets
+     * @param tileIds the current row-major tile ID for each tile index of the loaded map extent
+     * @throws IOException if a tile ID is outside the installed assets
      */
-    void drawTerrain(@NotNull IntUnaryOperator tileIdentifiers) throws IOException;
+    void drawTerrain(@NotNull IntUnaryOperator tileIds) throws IOException;
 
     /**
-     * Draws the visible terrain from the current game tile identifiers, including creep edges, with megatile pictures that replace installed ones:
+     * Draws the visible terrain from the current game tile IDs, including creep edges, with megatile pictures that replace installed ones:
      * {@code 32x32} palette indices, rows from the top, drawn in the classic palette at world size. The default ignores the replacements.
      *
-     * @param tileIdentifiers the current row-major tile identifier for each tile index of the loaded map extent
-     * @param megatiles       the picture of a megatile index, the same array while it is unchanged, or {@code null} for the installed picture
-     * @throws IOException if a tile identifier is outside the installed assets
+     * @param tileIds   the current row-major tile ID for each tile index of the loaded map extent
+     * @param megatiles the picture of a megatile index, the same array while it is unchanged, or {@code null} for the installed picture
+     * @throws IOException if a tile ID is outside the installed assets
      */
-    default void drawTerrain(@NotNull IntUnaryOperator tileIdentifiers, @NotNull IntFunction<byte @Nullable []> megatiles) throws IOException {
-        this.drawTerrain(tileIdentifiers);
+    default void drawTerrain(@NotNull IntUnaryOperator tileIds, @NotNull IntFunction<byte @Nullable []> megatiles) throws IOException {
+        this.drawTerrain(tileIds);
     }
 
     /**
-     * Draws the visible terrain from the current game tile identifiers, including creep edges, with megatile pictures that replace installed ones:
+     * Draws the visible terrain from the current game tile IDs, including creep edges, with megatile pictures that replace installed ones:
      * the classic pictures of {@link #drawTerrain(IntUnaryOperator, IntFunction)}, and pictures of any size that the HD backend draws instead,
      * stretched over the tile with their alpha over the HD tile. The default draws the classic pictures only.
      *
-     * @param tileIdentifiers  the current row-major tile identifier for each tile index of the loaded map extent
+     * @param tileIds          the current row-major tile ID for each tile index of the loaded map extent
      * @param megatiles        the classic picture of a megatile index, the same array while it is unchanged, or {@code null} for the installed one
      * @param megatilePictures the picture of a megatile index, the same instance while it is unchanged, or {@code null} for none
-     * @throws IOException if a tile identifier is outside the installed assets
+     * @throws IOException if a tile ID is outside the installed assets
      */
-    default void drawTerrain(@NotNull IntUnaryOperator tileIdentifiers, @NotNull IntFunction<byte @Nullable []> megatiles,
+    default void drawTerrain(@NotNull IntUnaryOperator tileIds, @NotNull IntFunction<byte @Nullable []> megatiles,
                              @NotNull IntFunction<@Nullable Picture> megatilePictures) throws IOException {
-        this.drawTerrain(tileIdentifiers, megatiles);
+        this.drawTerrain(tileIds, megatiles);
     }
 
     /**
      * Draws HD foliage, placed once per map from the game seed with its own generator and animated by the game frame; presentation only. The default
      * draws nothing: the classic graphics have no foliage.
      *
-     * @param map             the loaded map; another object places the foliage again
-     * @param gameSeed        the game seed
-     * @param gameFrame       the current game frame
-     * @param tileIdentifiers the current row-major tile identifier for each tile index of the loaded map extent
-     * @param resources       the tile footprints of the resource units, four values each (column, row, columns, rows)
-     * @param resourceCount   the number of resources in {@code resources}
+     * @param map           the loaded map; another object places the foliage again
+     * @param gameSeed      the game seed
+     * @param gameFrame     the current game frame
+     * @param tileIds       the current row-major tile ID for each tile index of the loaded map extent
+     * @param resources     the tile footprints of the resource units, four values each (column, row, columns, rows)
+     * @param resourceCount the number of resources in {@code resources}
      * @throws IOException if the foliage assets are malformed
      */
     default void drawFoliage(@NotNull Object map,
                              int gameSeed, int gameFrame,
-                             @NotNull IntUnaryOperator tileIdentifiers,
+                             @NotNull IntUnaryOperator tileIds,
                              int @NotNull [] resources, int resourceCount) throws IOException {
     }
 
     /**
      * Draws one image of a sprite.
      *
-     * @param imageIndex   the image identifier
+     * @param imageIndex   the image ID
      * @param frameIndex   the image frame
      * @param modifier     the image draw modifier
      * @param modifierData the image modifier data
@@ -329,7 +330,7 @@ public interface SceneRenderer {
      * The default draws the installed graphics ({@link #drawImage}).
      *
      * @param sheet        the indexed frames the image draws, their canvas centered on the image position
-     * @param imageIndex   the image identifier
+     * @param imageIndex   the image ID
      * @param frameIndex   the image frame, a frame of the sheet
      * @param modifier     the image draw modifier
      * @param modifierData the image modifier data
@@ -353,7 +354,7 @@ public interface SceneRenderer {
      *
      * @param animation    the texture sheet of the anim, prepared at the backend's asset scale or the other one ({@link #getAssetScale()})
      * @param sheet        the indexed frames the image draws in the classic graphics, or {@code null} for its installed graphics
-     * @param imageIndex   the image identifier
+     * @param imageIndex   the image ID
      * @param frameIndex   the image frame, a frame of the anim
      * @param modifier     the image draw modifier
      * @param modifierData the image modifier data
@@ -380,7 +381,7 @@ public interface SceneRenderer {
      * multiply alpha is that image's data (the warp texture frame) over the frame count of the Warp Texture's anim ({@link #getShadowWarpAlpha}). The
      * default draws it as {@link #drawImage} with modifier {@code 10}, without the dimming.
      *
-     * @param imageIndex       the image identifier
+     * @param imageIndex       the image ID
      * @param frameIndex       the image frame
      * @param primaryWarpFrame the primary image's modifier data when its draw function is {@code 12}, else {@code -1}
      * @param worldX           the canvas center world coordinate
@@ -397,7 +398,7 @@ public interface SceneRenderer {
      * {@code images.dat} {@code Color Shift} value copied into the image when the game created it, including tables changed during the game (EUD).
      * The default draws it as {@link #drawImage} with modifier {@code 9}: the HD backend does not remap.
      *
-     * @param imageIndex     the image identifier
+     * @param imageIndex     the image ID
      * @param frameIndex     the image frame
      * @param colorRemapping the image's color remapping ({@code 1} ofire through {@code 7} green)
      * @param playerColor    the owner's player color index
@@ -414,7 +415,7 @@ public interface SceneRenderer {
      * Draws a building placement ghost: one image frame with RGB {@code (1, 1, 1)} at alpha {@code 0.5}, colored with the local player's team color,
      * without a shadow. The default draws the image opaque; both backends override it with the blend at alpha {@code 0.5}.
      *
-     * @param imageIndex  the unit's image identifier
+     * @param imageIndex  the unit's image ID
      * @param frameIndex  the image frame
      * @param playerColor the local player's color index
      * @param worldX      the canvas center world coordinate
@@ -443,7 +444,7 @@ public interface SceneRenderer {
      * Draws an image with draw function {@code 13}: the frame's shape in one solid color, the relation color of the player in the image's modifier
      * data. Selection circles are such images, and EUD maps can give any image this draw function.
      *
-     * @param imageIndex the image identifier
+     * @param imageIndex the image ID
      * @param frameIndex the image frame
      * @param relation   {@link #RELATION_OWN}, {@link #RELATION_NEUTRAL} or {@link #RELATION_ENEMY}
      * @param worldX     the canvas center world coordinate
@@ -457,7 +458,7 @@ public interface SceneRenderer {
      * Draws the frame rectangle of draw function {@code 15} as a one-pixel outline in {@link #UPDATE_RECTANGLE_COLOR}. The frame image itself is not
      * drawn.
      *
-     * @param imageIndex the image identifier
+     * @param imageIndex the image ID
      * @param frameIndex the image frame
      * @param worldX     the canvas center world coordinate
      * @param worldY     the canvas center world coordinate

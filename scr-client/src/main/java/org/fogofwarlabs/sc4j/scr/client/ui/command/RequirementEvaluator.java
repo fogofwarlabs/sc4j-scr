@@ -68,7 +68,7 @@ public final class RequirementEvaluator {
     /**
      * Evaluates whether a unit may use a technology.
      *
-     * @param technology the {@code techdata.dat} identifier
+     * @param technology the {@code techdata.dat} ID
      * @param player     the requesting player
      * @param unit       the unit
      * @return {@link #ENABLED}, {@link #DISABLED} or {@link #HIDDEN}
@@ -80,7 +80,7 @@ public final class RequirementEvaluator {
     /**
      * Evaluates whether a unit may research a technology.
      *
-     * @param technology the {@code techdata.dat} identifier
+     * @param technology the {@code techdata.dat} ID
      * @param player     the requesting player
      * @param unit       the researching building
      * @return {@link #ENABLED}, {@link #DISABLED} or {@link #HIDDEN}
@@ -92,7 +92,7 @@ public final class RequirementEvaluator {
     /**
      * Evaluates whether a unit may start the next level of an upgrade.
      *
-     * @param upgrade the {@code upgrades.dat} identifier
+     * @param upgrade the {@code upgrades.dat} ID
      * @param player  the requesting player
      * @param unit    the upgrading building
      * @return {@link #ENABLED}, {@link #DISABLED} or {@link #HIDDEN}
@@ -104,7 +104,7 @@ public final class RequirementEvaluator {
     /**
      * Evaluates whether a unit may receive an order.
      *
-     * @param order  the {@code orders.dat} identifier
+     * @param order  the {@code orders.dat} ID
      * @param player the requesting player
      * @param unit   the unit
      * @return {@link #ENABLED}, {@link #DISABLED} or {@link #HIDDEN}

@@ -38,8 +38,9 @@ final class ObserverConsoleUtilsTest {
     @Test
     void minimap_lies_inside_its_drawn_frame_with_and_without_the_timer() throws IOException {
         try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath())) {
-            InterfaceAssets assets = InterfaceAssets.load(ScrResourceProvider.borrow(storage), 0);
-            ConsoleLayout replay = ConsoleLayout.load(storage, 0, true);
+            ScrResourceProvider resources = ScrResourceProvider.borrow(storage);
+            InterfaceAssets assets = InterfaceAssets.load(resources, 0);
+            ConsoleLayout replay = ConsoleLayout.load(resources, 0, true);
 
             for (AssetResolver.AssetSet assetSet : AssetResolver.AssetSet.values()) {
                 assets.setAssetSet(assetSet);

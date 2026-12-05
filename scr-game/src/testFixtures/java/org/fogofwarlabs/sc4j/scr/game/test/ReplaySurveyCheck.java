@@ -188,7 +188,7 @@ public final class ReplaySurveyCheck {
 
         runtime.setSourceFile(GameSourceFile.create(replay, contents));
         runtime.setCommandObserver(validity);
-        runtime.start(0, 0);
+        runtime.start(0);
 
         ReplayRunScenario run = new ReplayRunScenario(runtime, 0);
 
@@ -229,12 +229,15 @@ public final class ReplaySurveyCheck {
 
 
     private final int headerFrames;
+
     private final int completedFrames;
     private final @NotNull String failure;
     private final int failureFrame;
     private final @NotNull String end;
+
     private final @NotNull GoldenValues endValues;
     private final @NotNull CommandValidityCheck validity;
+
     private final long elapsedNanoseconds;
 
     private final @NotNull Map<Signal, Integer> signals;
@@ -248,13 +251,16 @@ public final class ReplaySurveyCheck {
      * @param elapsedNanoseconds the nanoseconds the run took
      */
     private ReplaySurveyCheck(int headerFrames, @NotNull GoldenValues endValues, @NotNull CommandValidityCheck validity, long elapsedNanoseconds) {
-        this.headerFrames       = headerFrames;
-        this.completedFrames    = Integer.parseInt(endValues.get(ReplayRunScenario.COMPLETED_FRAMES_KEY, Integer.toString(NO_FRAME)));
-        this.failure            = endValues.get(ReplayRunScenario.FAILURE_KEY, NONE);
-        this.failureFrame       = Integer.parseInt(endValues.get(ReplayRunScenario.FAILURE_FRAME_KEY, Integer.toString(NO_FRAME)));
-        this.end                = endValues.get(ReplayRunScenario.END_KEY, NONE);
-        this.endValues          = endValues;
-        this.validity           = validity;
+        this.headerFrames = headerFrames;
+
+        this.completedFrames = Integer.parseInt(endValues.get(ReplayRunScenario.COMPLETED_FRAMES_KEY, Integer.toString(NO_FRAME)));
+        this.failure         = endValues.get(ReplayRunScenario.FAILURE_KEY, NONE);
+        this.failureFrame    = Integer.parseInt(endValues.get(ReplayRunScenario.FAILURE_FRAME_KEY, Integer.toString(NO_FRAME)));
+        this.end             = endValues.get(ReplayRunScenario.END_KEY, NONE);
+
+        this.endValues = endValues;
+        this.validity  = validity;
+
         this.elapsedNanoseconds = elapsedNanoseconds;
 
         this.signals = new EnumMap<>(Signal.class);

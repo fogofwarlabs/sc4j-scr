@@ -1,9 +1,13 @@
 package org.fogofwarlabs.sc4j.scr.client.ui.dialog;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.client.dialog.*;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
-import org.fogofwarlabs.sc4j.engine.resource.dialog.DialogControl;
+import org.fogofwarlabs.sc4j.engine.client.ui.UiLayer;
+import org.fogofwarlabs.sc4j.engine.client.ui.Widget;
+import org.fogofwarlabs.sc4j.engine.client.ui.WidgetDrawException;
+import org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition;
+import org.fogofwarlabs.sc4j.engine.client.ui.model.CheckModel;
+import org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrControlType;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrDialogControlUtils;
 import org.fogofwarlabs.sc4j.scr.render.ui.InterfaceFonts;
@@ -15,8 +19,9 @@ import java.io.IOException;
 import java.util.function.Function;
 
 /**
- * Holds the live state of one SC:R dialog control on the engine {@link Control}: the engine keeps whether it is shown and
- * enabled and the pointer and focus flags its {@link ScrDialog} routes by; this class adds the native state the dialog
+ * Holds the live state of one SC:R dialog control on the engine {@link Widget}: the engine keeps its id, bounds, whether it is shown and
+ * enabled and the pointer and focus flags its {@link ScrDialog} routes by; this class keeps the control's loaded record
+ * ({@link #getDefinition()}, by which the native dialog procedures address it) and adds the native state the dialog
  * procedures write (the highlight, the replacement string, text format and font slot, the horizontal and vertical shifts, the 3-slice button
  * style, the checked state on an engine {@link CheckModel}) and the native hit test (the {@code HOTBOX} child, the shifts, the pressable
  * control types).
@@ -28,58 +33,78 @@ import java.util.function.Function;
  * <p>
  * Drawing: {@link #drawAt} draws the control natively on an SC:R {@link DialogPainter}. A widget draws itself; a plain control is
  * drawn by its dialog's procedure painter ({@link ScrDialog#setPainter}: the glue screen's per-type draw), which needs the screen's
- * strings, palette and time. The engine draw ({@link #drawControl}) reaches the same native draw on an SC:R painter. The native
+ * strings, palette and time. The engine draw ({@link #drawWidget}) reaches the same native draw on an SC:R painter. The native
  * painters (the glue screens, the console and the game menus) call {@link #drawAt} in the native order themselves.
  */
-public class ScrControl extends Control {
+public class ScrControl extends Widget {
     private static final @NotNull String VISIBLE_FLAG = "WS_VISIBLE";
     private static final @NotNull String HOTKEY_FLAG = "WS_HOTKEY";
+
     /**
      * The first dialog sheet frame of each push button style: the style's disabled bar; normal is {@code 3} frames on, pressed {@code 6}.
      */
     private static final int @NotNull [] BUTTON_STYLE_FRAMES = {3, 83, 0, 103, 112, 121, 130, 140};
     private static final int NO_BUTTON_STYLE = -1;
 
+    private final @NotNull ControlDefinition definition;
     private final @NotNull ScrControlType type;
-    private final @Nullable DialogControl hotBox;
+    private final @Nullable ControlDefinition hotBox;
 
     private final @NotNull CheckModel check;
 
     private boolean hitTestable;
+
     private boolean highlighted;
     private @Nullable String replacedText;
     private @Nullable Integer textFormat;
     private @Nullable Integer fontSlot;
+
     private int shift;
     private int verticalShift;
+
     private int buttonFrame;
 
     /**
-     * Creates a {@link ScrControl} instance, shown when the definition has the {@code WS_VISIBLE} flag.
+     * Creates a {@link ScrControl} instance with the id, name and rectangle of its loaded record, shown when the record has the
+     * {@code WS_VISIBLE} flag.
      *
-     * @param definition the control's definition
+     * @param definition the control's loaded record
      */
-    // The constructor sets the start visibility and enablement through the final engine state setters only.
+    // The constructor sets the start id, bounds, visibility and enablement through the final engine state setters only.
     @SuppressWarnings("this-escape")
-    public ScrControl(@NotNull DialogControl definition) {
-        super(definition);
+    public ScrControl(@NotNull ControlDefinition definition) {
+        super();
 
-        this.type   = ScrDialogControlUtils.getType(definition);
-        this.hotBox = ScrDialogControlUtils.findChild(definition, ScrControlType.HOTBOX);
+        this.definition = definition;
+        this.type       = ScrDialogControlUtils.getType(definition);
+        this.hotBox     = ScrDialogControlUtils.findChild(definition, ScrControlType.HOTBOX);
 
         this.check = new CheckModel(this.type == ScrControlType.RADIOBUTTON);
 
-        this.hitTestable   = false;
-        this.highlighted   = false;
-        this.replacedText  = null;
-        this.textFormat    = null;
-        this.fontSlot      = null;
+        this.hitTestable = false;
+
+        this.highlighted  = false;
+        this.replacedText = null;
+        this.textFormat   = null;
+        this.fontSlot     = null;
+
         this.shift         = 0;
         this.verticalShift = 0;
-        this.buttonFrame   = NO_BUTTON_STYLE;
 
+        this.buttonFrame = NO_BUTTON_STYLE;
+
+        this.setId(definition.getId());
+        this.setName(definition.getName());
+        this.setBounds(definition.getX(), definition.getY(), definition.getWidth(), definition.getHeight());
         this.setVisible(ScrDialogControlUtils.hasFlag(definition, VISIBLE_FLAG));
         this.setEnabled(true);
+    }
+
+    /**
+     * @return the control's loaded record: its native type, flags, content and parts, by which the dialog procedures address it
+     */
+    public final @NotNull ControlDefinition getDefinition() {
+        return this.definition;
     }
 
     /**
@@ -255,13 +280,13 @@ public class ScrControl extends Control {
             return this.replacedText;
         }
 
-        String modTextKey = ScrDialogControlUtils.getModTextKey(this.getDefinition());
+        String modTextKey = ScrDialogControlUtils.getModTextKey(this.definition);
 
         if (modTextKey != null) {
             return controlTexts.apply(modTextKey);
         }
 
-        String content = ScrDialogControlUtils.getContent(this.getDefinition());
+        String content = ScrDialogControlUtils.getContent(this.definition);
 
         if (content.isEmpty()) {
             return "";
@@ -310,7 +335,7 @@ public class ScrControl extends Control {
      * @return {@code true} if the first character is the hotkey, {@code false} otherwise
      */
     private boolean hasHotkey(@NotNull String text) {
-        DialogControl definition = this.getDefinition();
+        ControlDefinition definition = this.definition;
 
         if (text.isEmpty()) {
             return false;
@@ -329,7 +354,7 @@ public class ScrControl extends Control {
      */
     @Override
     public boolean isPressable() {
-        return this.hitTestable || ScrDialog.isPressable(this.getDefinition());
+        return this.hitTestable || ScrDialog.isPressable(this.definition);
     }
 
     /**
@@ -351,12 +376,11 @@ public class ScrControl extends Control {
      */
     @Override
     public boolean contains(float x, float y) {
-        DialogControl definition = this.getDefinition();
-        DialogControl box = this.hotBox;
+        ControlDefinition box = this.hotBox;
         float left = this.shift;
         float top = this.verticalShift;
-        float width = definition.getWidth();
-        float height = definition.getHeight();
+        float width = this.definition.getWidth();
+        float height = this.definition.getHeight();
 
         if (box != null) {
             left += box.getX();
@@ -369,14 +393,20 @@ public class ScrControl extends Control {
     }
 
     /**
-     * Called when the press of the control is released on it: a check box toggles and a radio button becomes checked.
+     * Called when the press of the control is released: a release on the control activates it (a check box toggles and a radio button becomes
+     * checked); a release elsewhere does nothing.
      *
-     * @param x the x relative to the control
-     * @param y the y relative to the control
-     * @return {@code true}: the release activates the control
+     * @param x      the x relative to the control
+     * @param y      the y relative to the control
+     * @param inside {@code true} if the release lies on the control, {@code false} otherwise
+     * @return {@code true} if the release lies on the control and activates it, {@code false} otherwise
      */
     @Override
-    protected boolean onReleased(float x, float y) {
+    protected boolean onReleased(float x, float y, boolean inside) {
+        if (!inside) {
+            return false;
+        }
+
         if (this.type == ScrControlType.CHECKBOX || this.type == ScrControlType.RADIOBUTTON) {
             this.check.activate();
         }
@@ -385,16 +415,16 @@ public class ScrControl extends Control {
     }
 
     /**
-     * Called when this control has taken the place of another control of its dialog ({@link Dialog#replaceControl}), after the
-     * shared live state moved over; a subclass takes over its own state from the replaced control here.
+     * Called when this widget has taken the place of another widget of its layer ({@link UiLayer#replaceWidget}), after the shared state moved
+     * over; a subclass takes over its own state from the replaced widget here.
      * <p>
      * An SC:R control takes over the native state of a replaced SC:R control: the highlight, the checked state, the replacement
      * string, text format and font slot, the shifts, the button style and the hit-test flag.
      *
-     * @param replaced the replaced control, no longer in the dialog
+     * @param replaced the replaced widget, no longer in the layer
      */
     @Override
-    protected void onReplacing(@NotNull Control replaced) {
+    protected void onReplacing(@NotNull Widget replaced) {
         if (!(replaced instanceof ScrControl other)) {
             return;
         }
@@ -412,27 +442,27 @@ public class ScrControl extends Control {
     }
 
     /**
-     * Draws the control itself, without its children: the native draw ({@link #drawAt}) at the control's edge moved by its shifts, on
-     * the SC:R dialog painter the canvas is.
+     * Draws the widget itself, without its children.
+     * <p>
+     * An SC:R control draws natively ({@link #drawAt}) at the control's edge moved by its shifts, on the SC:R dialog painter the canvas is.
      *
      * @param canvas the canvas that draws: an SC:R {@link DialogPainter}
-     * @param theme  the look of the controls
-     * @param x      the control's left edge on the canvas
-     * @param y      the control's top edge on the canvas
-     * @throws ControlDrawException     if a sheet frame or image the control draws cannot be read
+     * @param theme  the look of the widgets
+     * @param x      the widget's left edge on the canvas
+     * @param y      the widget's top edge on the canvas
+     * @throws WidgetDrawException      if a sheet frame or image the control draws cannot be read
      * @throws IllegalArgumentException if the canvas is not an SC:R dialog painter
      */
     @Override
-    protected final void drawControl(@NotNull Canvas canvas, @NotNull DialogTheme theme, float x, float y) {
+    protected final void drawWidget(@NotNull Canvas canvas, @NotNull Theme theme, float x, float y) {
         if (!(canvas instanceof DialogPainter painter)) {
-            throw Exceptions.newIllegalArgumentException("SC:R control {0} draws on an SC:R dialog painter, not on {1}.",
-                                                         this.getDefinition().getId(), canvas);
+            throw Exceptions.newIllegalArgumentException("SC:R control {0} draws on an SC:R dialog painter, not on {1}.", this.getId(), canvas);
         }
 
         try {
             this.drawAt(painter, x + this.shift, y + this.verticalShift);
         } catch (IOException exception) {
-            throw ControlDrawException.create(exception, "SC:R control {0}: {1}", this.getDefinition().getId(), exception.getMessage());
+            throw WidgetDrawException.create(exception, "SC:R control {0}: {1}", this.getId(), exception.getMessage());
         }
     }
 
@@ -446,7 +476,7 @@ public class ScrControl extends Control {
      * @throws IOException if a sheet frame or image the control draws cannot be read
      */
     public void drawAt(@NotNull DialogPainter painter, float x, float y) throws IOException {
-        if (this.getDialog() instanceof ScrDialog dialog) {
+        if (this.getLayer() instanceof ScrDialog dialog) {
             dialog.drawControl(this, x, y);
         }
     }

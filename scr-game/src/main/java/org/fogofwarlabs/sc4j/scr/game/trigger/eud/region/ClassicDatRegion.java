@@ -2,13 +2,17 @@ package org.fogofwarlabs.sc4j.scr.game.trigger.eud.region;
 
 import org.fogofwarlabs.sc4j.base.binary.LittleEndianUtils;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.data.format.dat.DatTable;
 import org.fogofwarlabs.sc4j.scr.data.format.dat.FlingyDat;
 import org.fogofwarlabs.sc4j.scr.data.format.dat.ImagesDat;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicRegion;
+import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicSnapshotUtils;
 import org.jetbrains.annotations.NotNull;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -272,6 +276,7 @@ public final class ClassicDatRegion implements ClassicRegion {
 
     private final int base;
     private final int size;
+
     private final @NotNull DatTable table;
     private final int block;
     private final int kind;
@@ -281,8 +286,9 @@ public final class ClassicDatRegion implements ClassicRegion {
 
 
     private ClassicDatRegion(int base, int size, @NotNull DatTable table, int block, int kind) {
-        this.base  = base;
-        this.size  = size;
+        this.base = base;
+        this.size = size;
+
         this.table = table;
         this.block = block;
         this.kind  = kind;
@@ -377,6 +383,29 @@ public final class ClassicDatRegion implements ClassicRegion {
         }
 
         this.storeValidated(offset / Integer.BYTES, value);
+    }
+
+    /**
+     * Writes this part of the simulation state.
+     * <p>
+     * Writes the flagged shadows of a validated region ({@link ClassicSnapshotUtils#writeShadows}); the DAT values are the game's.
+     *
+     * @param writer the writer of the snapshot
+     */
+    @Override
+    public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
+        ClassicSnapshotUtils.writeShadows(writer, this.shadowValues, this.shadowSet);
+    }
+
+    /**
+     * Reads this part of the simulation state back, replacing the current values.
+     *
+     * @param reader the reader of the snapshot
+     * @throws IOException if the snapshot ends early or holds a shadow outside the region
+     */
+    @Override
+    public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+        ClassicSnapshotUtils.readShadows(reader, this.shadowValues, this.shadowSet);
     }
 
     /**

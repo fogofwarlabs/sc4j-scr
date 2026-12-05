@@ -2,10 +2,7 @@ package org.fogofwarlabs.sc4j.scr.game.ai;
 
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
-import org.fogofwarlabs.sc4j.scr.content.ScrAddedUnitType;
-import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
-import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
-import org.fogofwarlabs.sc4j.scr.content.ScrUnits;
+import org.fogofwarlabs.sc4j.scr.content.*;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
@@ -78,7 +75,9 @@ final class ComputerTargetsTest {
 
 
     private static int addType(@NotNull GameData installedData, @NotNull String name, @NotNull UnitType baseType) {
-        return installedData.getAddedUnitTypes().add(new ScrAddedUnitType.Builder(new UnitType(name), name, baseType, installedData.getUnits()).build());
+        UnitType type = new UnitType(ScrContentIds.of(name));
+
+        return installedData.getAddedUnitTypes().add(new ScrAddedUnitType.Builder(type, name, baseType, installedData.getUnits()).build());
     }
 
     private static @NotNull ReplayRuntime start() throws IOException {
@@ -141,7 +140,7 @@ final class ComputerTargetsTest {
         UnitPool pool = game.getUnitSystem().requireUnitPool();
 
         for (int frame = 0; frame < FIGHT_FRAMES; frame++) {
-            Assertions.assertTrue(runtime.step(0, game.getCurrentFrame() * runtime.getFrameDuration()));
+            Assertions.assertTrue(runtime.step(0));
             Assertions.assertNull(runtime.getFailure());
 
             StringBuilder units = new StringBuilder();

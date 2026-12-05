@@ -43,12 +43,12 @@ public final class ClientReplayScenario {
     /**
      * Lists the completed units of an owner and a type that have a sprite, in pool order.
      *
-     * @param game               the game
-     * @param owner              the owning player
-     * @param unitTypeIdentifier the unit type
+     * @param game       the game
+     * @param owner      the owning player
+     * @param unitTypeId the unit type
      * @return the units
      */
-    public static @NotNull List<Unit> findCompletedUnits(@NotNull Game game, int owner, int unitTypeIdentifier) {
+    public static @NotNull List<Unit> findCompletedUnits(@NotNull Game game, int owner, int unitTypeId) {
         UnitPool pool = game.getUnitSystem().getUnitPool();
 
         Assertions.assertNotNull(pool);
@@ -62,7 +62,7 @@ public final class ClientReplayScenario {
 
             Unit unit = pool.getUnit(index);
 
-            if (unit.getOwnerIndex() == owner && unit.getUnitId() == unitTypeIdentifier && (unit.getStatus() & UnitStatusFlags.COMPLETED) != 0 &&
+            if (unit.getOwnerIndex() == owner && unit.getUnitId() == unitTypeId && (unit.getStatus() & UnitStatusFlags.COMPLETED) != 0 &&
                 unit.getSpriteOrNull() != null) {
                 units.add(unit);
             }

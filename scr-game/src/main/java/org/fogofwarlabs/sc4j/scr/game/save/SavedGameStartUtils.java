@@ -13,7 +13,7 @@ import org.fogofwarlabs.sc4j.scr.game.player.PlayerTechnology;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTypes;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerUpgrades;
 import org.fogofwarlabs.sc4j.scr.game.save.section.GameInformationSection;
-import org.fogofwarlabs.sc4j.scr.game.trigger.TriggerContext;
+import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerContext;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.GameStructureView;
 import org.jetbrains.annotations.NotNull;
 
@@ -127,11 +127,11 @@ public final class SavedGameStartUtils {
         putSection(scenario, ChkFile.FORCE_SECTION, createForces(game));
         putSection(scenario, ChkFile.VERIFICATION_CODE_SECTION, new byte[VCOD_SIZE]);
 
-        byte[] locations = new byte[TriggerContext.LOCATION_COUNT * TriggerContext.LOCATION_RECORD_SIZE];
+        byte[] locations = new byte[ScrTriggerContext.LOCATION_COUNT * ScrTriggerContext.LOCATION_RECORD_SIZE];
 
-        game.get(TriggerContext.LOCATIONS_OFFSET, locations);
+        game.get(ScrTriggerContext.LOCATIONS_OFFSET, locations);
         putSection(scenario, ChkFile.LOCATION_SECTION, locations);
-        putSection(scenario, ChkFile.UNIT_PROPERTIES_SECTION, new byte[TriggerContext.UNIT_PROPERTIES_SIZE]);
+        putSection(scenario, ChkFile.UNIT_PROPERTIES_SECTION, new byte[ScrTriggerContext.UNIT_PROPERTIES_SIZE]);
         putSection(scenario, ChkFile.UNIT_SECTION, createStartLocations(game));
         putSection(scenario, ChkFile.THINGY_SECTION, new byte[0]);
         putSection(scenario, ChkFile.MASK_SECTION, new byte[width * height]);

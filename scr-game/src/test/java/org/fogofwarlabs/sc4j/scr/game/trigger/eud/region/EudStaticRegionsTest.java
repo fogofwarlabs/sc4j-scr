@@ -123,7 +123,7 @@ final class EudStaticRegionsTest {
         ClassicAddressSpace space = new ClassicAddressSpace();
 
         space.add(new ClassicHostValueRegion(LocalInterfaceState.GLUE_PALETTE_ADDRESS, state::getGluePalette, state::writeGluePalette));
-        space.add(new ClassicStorageRegion(LocalInterfaceState.SCROLL_STEPS_ADDRESS, state.getScrollStepBytes()));
+        space.add(ClassicStorageRegion.createHostRegion(LocalInterfaceState.SCROLL_STEPS_ADDRESS, state.getScrollStepBytes()));
         space.add(ClassicHostValueRegion.createSinglePlayerTurnBudgetRegion());
 
         Assertions.assertThrows(UnsupportedOperationException.class, () -> space.readDword(0x50E064), "The glue palette is a local input.");

@@ -1,6 +1,8 @@
 package org.fogofwarlabs.sc4j.scr.client.glue.menu;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.manifest.settings.KeyBindings;
+import org.fogofwarlabs.sc4j.scr.client.configuration.ScrOptions;
 import org.fogofwarlabs.sc4j.scr.client.glue.*;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.WebPanelStyleUtils;
 import org.fogofwarlabs.sc4j.scr.client.ui.input.HotkeyBindingsUtils;
@@ -26,8 +28,6 @@ public final class HotkeysScreen extends GlueScreen {
      * The screen keeps the palette of the main menu it is opened from.
      */
     private static final @NotNull String PALETTE_FOLDER = "glue/palmm";
-    private static final @NotNull String HOTKEYS_KEY = "input.hotkeys";
-    private static final @NotNull String HOTKEY_PROFILE_KEY = "input.hotkeyProfile";
     private static final @NotNull String PREFIX = "bnet119_hotkeysPanel_";
     private static final @NotNull String HEADER_KEY = PREFIX + "header";
     private static final @NotNull String UNITS_LABEL_KEY = PREFIX + "units_label";
@@ -305,19 +305,23 @@ public final class HotkeysScreen extends GlueScreen {
     private static final class Region {
         private final @NotNull Kind kind;
         private final @Nullable Object value;
+
         private final float left;
         private final float top;
         private final float width;
         private final float height;
+
         private final boolean enabled;
 
         private Region(@NotNull Kind kind, @Nullable Object value, float left, float top, float width, float height, boolean enabled) {
-            this.kind    = kind;
-            this.value   = value;
-            this.left    = left;
-            this.top     = top;
-            this.width   = width;
-            this.height  = height;
+            this.kind  = kind;
+            this.value = value;
+
+            this.left   = left;
+            this.top    = top;
+            this.width  = width;
+            this.height = height;
+
             this.enabled = enabled;
         }
 
@@ -348,7 +352,6 @@ public final class HotkeysScreen extends GlueScreen {
         return key == KEY_ENTER || key == KEY_BACKSPACE || key == KEY_DELETE || key >= KEY_LEFT && key <= KEY_DOWN;
     }
 
-    private final @NotNull List<Region> regions;
     private final @NotNull Map<Integer, String> actionNames;
     private final @NotNull Map<Integer, Integer> deviceKeys;
 
@@ -358,9 +361,13 @@ public final class HotkeysScreen extends GlueScreen {
     private HotkeyPanelModel.@NotNull Race race;
     private HotkeyPanelModel.@Nullable Unit unit;
     private HotkeyPanelModel.@Nullable Action action;
+
     private @NotNull PageDialog pageDialog;
+
+    private final @NotNull List<Region> regions;
     private @Nullable Region hovered;
     private @Nullable Region pressed;
+
     private boolean ended;
 
     /**
@@ -369,20 +376,23 @@ public final class HotkeysScreen extends GlueScreen {
     public HotkeysScreen() {
         super(DIALOG, PALETTE_FOLDER, null);
 
-        this.regions     = new ArrayList<>();
         this.actionNames = new HashMap<>();
         this.deviceKeys  = new HashMap<>();
 
         this.editor   = null;
         this.statText = null;
 
-        this.race       = HotkeyPanelModel.Race.TERRAN;
-        this.unit       = null;
-        this.action     = null;
+        this.race   = HotkeyPanelModel.Race.TERRAN;
+        this.unit   = null;
+        this.action = null;
+
         this.pageDialog = PageDialog.NONE;
-        this.hovered    = null;
-        this.pressed    = null;
-        this.ended      = false;
+
+        this.regions = new ArrayList<>();
+        this.hovered = null;
+        this.pressed = null;
+
+        this.ended = false;
     }
 
 
@@ -418,25 +428,25 @@ public final class HotkeysScreen extends GlueScreen {
     @Override
     protected void onOpen(@NotNull GlueContext glueContext) throws IOException {
         GlueCanvas canvas = glueContext.getCanvas();
-        StatText strings = StatText.load(canvas.getStorage(), canvas.getLocale());
-        Object stored = glueContext.getSettings().getOption(HOTKEYS_KEY);
-        Map<Integer, Integer> overrides = stored instanceof String bindingsText ? HotkeyBindingsUtils.parse(bindingsText) : Map.of();
+        StatText strings = StatText.load(canvas.getResources(), canvas.getLocale());
+        KeyBindings stored = glueContext.getSettings().findOption(ScrOptions.HOTKEYS);
+        Map<Integer, Integer> overrides = stored == null ? Map.of() : HotkeyBindingsUtils.fromBindings(stored);
         HotkeyProfile device = new HotkeyProfile(strings, HotkeyProfile.DEVICE, overrides);
         HotkeyProfile defaults = new HotkeyProfile(strings, HotkeyProfile.DEFAULT, Map.of());
         Map<Integer, Integer> pageDevice = new HashMap<>();
         Map<Integer, Integer> pageDefaults = new HashMap<>();
 
         for (int index = 0; index < HotkeyBindingsUtils.COUNT; index++) {
-            int identifier = HotkeyBindingsUtils.getIdentifier(index);
+            int id = HotkeyBindingsUtils.getId(index);
 
-            this.deviceKeys.put(identifier, device.getKey(identifier));
+            this.deviceKeys.put(id, device.getKey(id));
         }
 
-        for (int identifier : HotkeyPanelModel.getActions().keySet()) {
-            pageDevice.put(identifier, device.getKey(identifier));
-            pageDefaults.put(identifier, defaults.getKey(identifier));
+        for (int id : HotkeyPanelModel.getActions().keySet()) {
+            pageDevice.put(id, device.getKey(id));
+            pageDefaults.put(id, defaults.getKey(id));
             // The page shows the name in a block, where its line breaks and tabs collapse to spaces.
-            this.actionNames.put(identifier, defaults.getNameText(identifier).replaceAll(WHITESPACE_RUN, SPACE));
+            this.actionNames.put(id, defaults.getNameText(id).replaceAll(WHITESPACE_RUN, SPACE));
         }
 
         this.statText = strings;
@@ -664,8 +674,8 @@ public final class HotkeysScreen extends GlueScreen {
 
         GlueSettings settings = this.getContext().getSettings();
 
-        settings.setOption(HOTKEY_PROFILE_KEY, HotkeyProfile.DEVICE);
-        settings.setOption(HOTKEYS_KEY, HotkeyBindingsUtils.format(keys));
+        settings.setOption(ScrOptions.HOTKEY_PROFILE, HotkeyProfile.DEVICE);
+        settings.setOption(ScrOptions.HOTKEYS, HotkeyBindingsUtils.toBindings(keys));
         this.end();
     }
 
@@ -1110,7 +1120,7 @@ public final class HotkeysScreen extends GlueScreen {
                             boolean selected, boolean hovered,
                             boolean keyLabelShown) throws IOException {
         HotkeyEditor bindings = this.requireEditor();
-        boolean unbound = bindings.isUnbound(shown.getIdentifier());
+        boolean unbound = bindings.isUnbound(shown.getId());
 
         canvas.fillRectangle(x, y, CELL_SIZE, CELL_SIZE, GlueCanvas.OPAQUE_BLACK);
         this.drawIcon(canvas, canvas.getWebImage(shown.getIcon(owner), ACTION_TINT), x, y);
@@ -1139,7 +1149,7 @@ public final class HotkeysScreen extends GlueScreen {
             return;
         }
 
-        String label = formatKeyText(bindings.getKey(shown.getIdentifier()));
+        String label = formatKeyText(bindings.getKey(shown.getId()));
         float labelWidth = Math.max(KEY_LABEL_SIZE, canvas.measure(KEY_LABEL_FONT, label));
         float labelHeight = Math.max(KEY_LABEL_SIZE, canvas.getLineHeight(KEY_LABEL_FONT));
 
@@ -1217,7 +1227,7 @@ public final class HotkeysScreen extends GlueScreen {
 
         WebPanelStyleUtils.drawText(canvas,
                                     ACTION_TITLE_FONT,
-                                    this.actionNames.getOrDefault(chosen.getIdentifier(), ""),
+                                    this.actionNames.getOrDefault(chosen.getId(), ""),
                                     textLeft, lineTop,
                                     textWidth, titleLine,
                                     InterfaceText.LEFT | InterfaceText.TOP,
@@ -1253,7 +1263,7 @@ public final class HotkeysScreen extends GlueScreen {
 
         WebPanelStyleUtils.drawText(canvas,
                                     ACTION_TITLE_FONT,
-                                    formatKeyText(bindings.getDefaultKey(chosen.getIdentifier())),
+                                    formatKeyText(bindings.getDefaultKey(chosen.getId())),
                                     keyLeft, lineTop,
                                     textLeft + textWidth - keyLeft, titleLine,
                                     InterfaceText.LEFT | InterfaceText.TOP,
@@ -1268,7 +1278,7 @@ public final class HotkeysScreen extends GlueScreen {
                                    true, true);
         WebPanelStyleUtils.drawText(canvas,
                                     KEY_FIELD_FONT,
-                                    formatKeyText(bindings.getKey(chosen.getIdentifier())),
+                                    formatKeyText(bindings.getKey(chosen.getId())),
                                     fieldLeft, contentTop + BORDER_THICKNESS + KEY_FIELD_PADDING,
                                     KEY_FIELD_WIDTH, fieldLine,
                                     InterfaceText.CENTER | InterfaceText.TOP,

@@ -1,9 +1,10 @@
 package org.fogofwarlabs.sc4j.scr.client.ui.command;
 
 import org.fogofwarlabs.sc4j.engine.client.command.CommandAction;
+import org.fogofwarlabs.sc4j.engine.client.command.CommandIssuer;
 import org.fogofwarlabs.sc4j.engine.client.command.CommandTarget;
-import org.fogofwarlabs.sc4j.engine.client.command.CommandTranslator;
 import org.fogofwarlabs.sc4j.engine.client.command.TargetingMode;
+import org.fogofwarlabs.sc4j.scr.data.type.button.ButtonAction;
 import org.fogofwarlabs.sc4j.scr.game.extension.ScrButtonInput;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.jetbrains.annotations.NotNull;
@@ -18,7 +19,7 @@ import org.jetbrains.annotations.Nullable;
  * the whole mode, also after the active unit has left the selection. These modes change only local interface state.
  * <p>
  * A targeting or placement mode is the SC:R action waiting in the engine {@link TargetingMode} ({@link #getTargeting}): the map input's
- * engine {@link CommandTranslator} issues it at the next left press on the map through the {@link TargetHandler} (the map input), and a right
+ * engine {@link CommandIssuer} issues it at the next left press on the map through the {@link TargetHandler} (the map input), and a right
  * press cancels it. The mode is normal while no SC:R action waits there.
  */
 public final class InterfaceMode {
@@ -30,25 +31,28 @@ public final class InterfaceMode {
     private static final int NONE = -1;
 
     /**
-     * Issues the waiting mode at the point the player pressed on the map: the map input's native targeting and placement clicks.
+     * Issues the waiting mode at the point the player pressed on the map: the map input's native targeting and placement clicks, submitted
+     * through the issuer that issues the mode.
      */
     public interface TargetHandler {
         /**
          * Issues the targeting mode's order at a pressed point.
          *
+         * @param issuer the map input's issuer, which submits the order
          * @param target the pressed map point and the unit picked there
          * @param queued whether Shift is held
          * @return {@code true} if the order was sent and the mode ended, {@code false} if the mode stays (for example a refused target)
          */
-        boolean clickTarget(@NotNull CommandTarget target, boolean queued);
+        boolean clickTarget(@NotNull CommandIssuer issuer, @NotNull CommandTarget target, boolean queued);
 
         /**
          * Places the building of the placement mode at a pressed point.
          *
+         * @param issuer the map input's issuer, which submits the placement
          * @param target the pressed map point
          * @return {@code true} if the placement was sent and the mode ended, {@code false} if the mode stays (for example an invalid spot)
          */
-        boolean clickPlacement(@NotNull CommandTarget target);
+        boolean clickPlacement(@NotNull CommandIssuer issuer, @NotNull CommandTarget target);
     }
 
     /**
@@ -70,36 +74,39 @@ public final class InterfaceMode {
         }
 
         /**
-         * Submits the action's commands. A targeted action is still the waiting action of the translator's {@link TargetingMode} while it is
+         * Submits the action's commands. A targeted action is still the waiting action of the issuer's {@link TargetingMode} while it is
          * issued; it may refuse the target (for example a place a building cannot stand on), and then it keeps waiting for another.
          *
-         * @param translator the translator: the local player, the selection and the command sink
-         * @param target     the target the player pointed at, or {@code null} for an action without a target
-         * @param queued     whether the commands queue after the units' current orders (Shift held)
+         * @param issuer the issuer: the local player, the selection and the command sink
+         * @param target the target the player pointed at, or {@code null} for an action without a target
+         * @param queued whether the commands queue after the units' current orders (Shift held)
          * @return {@code true} if the action took the target (or ran without one), {@code false} if it refused the target
          */
         @Override
-        public boolean issue(@NotNull CommandTranslator translator, @Nullable CommandTarget target, boolean queued) {
+        public boolean issue(@NotNull CommandIssuer issuer, @Nullable CommandTarget target, boolean queued) {
             TargetHandler handler = this.mode.handler;
 
             if (handler == null || target == null) {
                 return false;
             }
 
-            return this.mode.placementType >= 0 ? handler.clickPlacement(target) : handler.clickTarget(target, queued);
+            return this.mode.placementType >= 0 ? handler.clickPlacement(issuer, target) : handler.clickTarget(issuer, target, queued);
         }
     }
 
     private final @NotNull TargetingMode targeting;
     private final @NotNull ModeAction action;
+
     private @Nullable TargetHandler handler;
 
     private int unitTargetOrder;
     private int groundTargetOrder;
     private int alternateOrder;
+
     private int placementType;
     private int placementOwner;
     private @NotNull ButtonAction placementAction;
+
     private @Nullable ScrButtonInput pluginButton;
 
     /**
@@ -108,15 +115,18 @@ public final class InterfaceMode {
     public InterfaceMode() {
         this.targeting = new TargetingMode();
         this.action    = new ModeAction(this);
-        this.handler   = null;
+
+        this.handler = null;
 
         this.unitTargetOrder   = NONE;
         this.groundTargetOrder = NONE;
         this.alternateOrder    = NONE;
-        this.placementType     = NONE;
-        this.placementOwner    = NO_BUILDER_OWNER;
-        this.placementAction   = ButtonAction.TERRAN_BUILD;
-        this.pluginButton      = null;
+
+        this.placementType   = NONE;
+        this.placementOwner  = NO_BUILDER_OWNER;
+        this.placementAction = ButtonAction.TERRAN_BUILD;
+
+        this.pluginButton = null;
     }
 
     /**

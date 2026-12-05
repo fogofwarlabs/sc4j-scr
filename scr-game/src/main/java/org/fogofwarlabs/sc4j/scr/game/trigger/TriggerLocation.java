@@ -1,15 +1,28 @@
 package org.fogofwarlabs.sc4j.scr.game.trigger;
 
+import org.fogofwarlabs.sc4j.engine.map.WorldRegion;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
+import org.fogofwarlabs.sc4j.scr.game.map.MapLocation;
+import org.jetbrains.annotations.NotNull;
+
+import java.io.IOException;
+
 /**
- * One map location of the CHK {@code MRGN} section: a pixel rectangle and its elevation flags.
+ * One location of a game: the current pixel rectangle, name string and elevation flags of a map location ({@link MapLocation}), which Move
+ * Location and EUD writes change.
  * <p>
- * Bounds are the raw DWORDs of the record and may be inverted or out of the map; callers apply their masks.
+ * Bounds are the raw DWORDs of the record and may be inverted or out of the map; callers apply their masks. It is the region with its current
+ * bounds ({@link WorldRegion}) that the trigger regions of its game ({@link TriggerLocations#resolve}) resolve the map location of the same index
+ * to, and it reads them on every query.
  */
-public final class TriggerLocation {
+public final class TriggerLocation implements WorldRegion {
     /**
      * The mask of the low WORD.
      */
     private static final int WORD_MASK = 0xFFFF;
+
+    private final int index;
 
     private int left;
     private int top;
@@ -21,8 +34,12 @@ public final class TriggerLocation {
 
     /**
      * Creates a {@link TriggerLocation} instance with empty bounds, string and flags.
+     *
+     * @param index the zero-based index of the location in the {@code MRGN} section
      */
-    TriggerLocation() {
+    TriggerLocation(int index) {
+        this.index = index;
+
         this.left   = 0;
         this.top    = 0;
         this.right  = 0;
@@ -30,6 +47,13 @@ public final class TriggerLocation {
 
         this.stringIndex    = 0;
         this.elevationFlags = 0;
+    }
+
+    /**
+     * @return the zero-based index of the location in the {@code MRGN} section
+     */
+    public int getIndex() {
+        return this.index;
     }
 
     /**
@@ -77,15 +101,17 @@ public final class TriggerLocation {
     }
 
     /**
-     * @return the horizontal center {@code (left + right) / 2}
+     * @return the x coordinate of the point units are created at in the location, its horizontal center {@code (left + right) / 2}
      */
+    @Override
     public int getCenterX() {
         return (this.left + this.right) / 2;
     }
 
     /**
-     * @return the vertical center {@code (top + bottom) / 2}
+     * @return the y coordinate of the point units are created at in the location, its vertical center {@code (top + bottom) / 2}
      */
+    @Override
     public int getCenterY() {
         return (this.top + this.bottom) / 2;
     }
@@ -120,6 +146,19 @@ public final class TriggerLocation {
 
 
     /**
+     * Checks whether a point lies in the location: its current bounds taken as unsigned WORDs, as the location searches take them, with the
+     * edges inside ({@link MapLocation#containsPoint}). An inverted location contains no point.
+     *
+     * @param x the x coordinate of the point
+     * @param y the y coordinate of the point
+     * @return {@code true} if the point lies in the location, {@code false} otherwise
+     */
+    @Override
+    public boolean contains(int x, int y) {
+        return MapLocation.containsPoint(this.left, this.top, this.right, this.bottom, x, y);
+    }
+
+    /**
      * Sets the four bound DWORDs as given, without masking or clamping. Loading the {@code MRGN} section and Move Location
      * ({@link TriggerLocations#moveLocation}) write the bounds here.
      *
@@ -133,5 +172,36 @@ public final class TriggerLocation {
         this.top    = top;
         this.right  = right;
         this.bottom = bottom;
+    }
+
+    /**
+     * Writes the bounds, the string and the elevation flags.
+     *
+     * @param writer the writer of the snapshot
+     */
+    void writeSnapshot(@NotNull StateSnapshotWriter writer) {
+        writer.writeInt(this.left);
+        writer.writeInt(this.top);
+        writer.writeInt(this.right);
+        writer.writeInt(this.bottom);
+
+        writer.writeInt(this.stringIndex);
+        writer.writeInt(this.elevationFlags);
+    }
+
+    /**
+     * Reads the values written by {@link #writeSnapshot} back, replacing the current values.
+     *
+     * @param reader the reader of the snapshot
+     * @throws IOException if the snapshot ends early
+     */
+    void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+        this.left   = reader.readInt();
+        this.top    = reader.readInt();
+        this.right  = reader.readInt();
+        this.bottom = reader.readInt();
+
+        this.stringIndex    = reader.readInt();
+        this.elevationFlags = reader.readInt();
     }
 }

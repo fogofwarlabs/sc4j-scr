@@ -14,11 +14,13 @@ import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.io.IOException;
+
 /**
- * Connects one game to the local interface: the presentation events the simulation raises for the client (sounds, under-attack alerts, command
- * errors, notifications, message lines) and the local inputs it reads (key states, interface state, view, the local selection and cursor modes,
- * the outgoing turn buffer and turn limits of the session), the mod command submitter and the pause requester of a live session's local player, and the network
- * requester of a live network game's local player.
+ * Connects one game to the local interface: the presentation events the simulation raises for the client (under-attack alerts, command errors,
+ * notifications, message lines, display refreshes; the sounds are the game's {@link UnitSounds}) and the local inputs it reads (key states,
+ * interface state, view, the local selection and cursor modes, the outgoing turn buffer and turn limits of the session), the mod command submitter
+ * and the pause requester of a live session's local player, and the network requester of a live network game's local player.
  * <p>
  * None of this is simulation state; the state hash does not cover it.
  */
@@ -32,11 +34,11 @@ public final class InterfaceLink {
      */
     private static final int FIRST_CARGO_CACHE_ENTRY = 1;
 
-    private final @NotNull SoundEvents soundEvents;
     private final @NotNull AttackAlertEvents attackAlertEvents;
     private final @NotNull CommandErrorEvents commandErrorEvents;
     private final @NotNull NotificationEvents notificationEvents;
     private final @NotNull MessageLines messageLines;
+
     private final @NotNull StatTextOverrides statTextOverrides;
     private final @NotNull ScrButtonStates buttonStates;
 
@@ -59,6 +61,7 @@ public final class InterfaceLink {
      * The maximum turn bytes of the session, or {@link #UNSUPPLIED}.
      */
     private int maximumTurnBytes;
+
     /**
      * The mod command submitter of the live session's local player, or {@code null} when no session supplies it.
      */
@@ -71,18 +74,22 @@ public final class InterfaceLink {
      * The network requester of the live network game's local player, or {@code null} when no client supplies it.
      */
     private @Nullable ScrNetworkRequester networkRequester;
+    /**
+     * The listener of the local interface's display panels, or {@code null} when no client shows them.
+     */
+    private @Nullable DisplayRefreshListener displayRefreshListener;
 
     /**
      * Creates an {@link InterfaceLink} instance without a local interface or session.
      */
     public InterfaceLink() {
-        this.soundEvents        = new SoundEvents();
         this.attackAlertEvents  = new AttackAlertEvents();
         this.commandErrorEvents = new CommandErrorEvents();
         this.notificationEvents = new NotificationEvents();
         this.messageLines       = new MessageLines();
-        this.statTextOverrides  = new StatTextOverrides();
-        this.buttonStates       = new ScrButtonStates();
+
+        this.statTextOverrides = new StatTextOverrides();
+        this.buttonStates      = new ScrButtonStates();
 
         this.localKeyStates     = new LocalKeyStates();
         this.localInterface     = new LocalInterfaceState();
@@ -95,16 +102,10 @@ public final class InterfaceLink {
         this.latencyTurns     = UNSUPPLIED;
         this.maximumTurnBytes = UNSUPPLIED;
 
-        this.modCommandSubmitter = null;
-        this.pauseRequester      = null;
-        this.networkRequester    = null;
-    }
-
-    /**
-     * @return the sound events raised since the client last cleared them, excluded from simulation checksums
-     */
-    public @NotNull SoundEvents getSoundEvents() {
-        return this.soundEvents;
+        this.modCommandSubmitter    = null;
+        this.pauseRequester         = null;
+        this.networkRequester       = null;
+        this.displayRefreshListener = null;
     }
 
     /**
@@ -116,7 +117,7 @@ public final class InterfaceLink {
 
     /**
      * Returns the command error messages raised by the commands and the frame of the current game-loop iteration. They are presentation only and
-     * cleared when the next iteration starts ({@link ReplaySession#step}).
+     * cleared when the next iteration starts ({@link ReplaySession#prepare}).
      *
      * @return the command error messages of the current iteration
      */
@@ -125,7 +126,10 @@ public final class InterfaceLink {
     }
 
     /**
-     * @return the unit notifications raised during the current game-loop iteration (presentation only; cleared when the next iteration starts, {@link ReplaySession#step})
+     * Returns the unit notifications raised during the current game-loop iteration. They are presentation only and cleared when the next iteration
+     * starts ({@link ReplaySession#prepare}).
+     *
+     * @return the unit notifications of the current iteration
      */
     public @NotNull NotificationEvents getNotificationEvents() {
         return this.notificationEvents;
@@ -324,6 +328,15 @@ public final class InterfaceLink {
         this.networkRequester = networkRequester;
     }
 
+    /**
+     * Sets the listener of the local interface's display panels, which the client that shows them owns.
+     *
+     * @param displayRefreshListener the listener, or {@code null} when no client shows the panels
+     */
+    public void setDisplayRefreshListener(@Nullable DisplayRefreshListener displayRefreshListener) {
+        this.displayRefreshListener = displayRefreshListener;
+    }
+
 
     /**
      * Removes a unit the lifecycle retires, hides or gives away from the local selection ({@link LocalSelection#removeUnit}); when that leaves the
@@ -340,6 +353,55 @@ public final class InterfaceLink {
 
         if (this.localSelection.getSelectedPoolIndex(0) == LocalSelection.EMPTY_SLOT) {
             this.localInterfaceMode.leaveModes();
+        }
+    }
+
+    /**
+     * Requests fresh display panels of the local interface at the game's start ({@link DisplayRefreshListener#onDisplayStart}); without a
+     * listener nothing happens.
+     *
+     * @param panelOffset the columns the viewport reaches right of the classic console
+     * @param localPlayer the local player
+     * @param speedIndex  the index of the game speed
+     * @throws IOException                   if a resource of the panels cannot be read
+     * @throws UnsupportedOperationException if the listener refuses the start
+     */
+    public void requestDisplayStart(int panelOffset, int localPlayer, int speedIndex) throws IOException {
+        DisplayRefreshListener listener = this.displayRefreshListener;
+
+        if (listener != null) {
+            listener.onDisplayStart(panelOffset, localPlayer, speedIndex);
+        }
+    }
+
+    /**
+     * Requests a refresh of the local interface's display state ({@link DisplayRefreshListener#onDisplayRefresh}); without a listener nothing
+     * happens.
+     *
+     * @throws UnsupportedOperationException if the listener refuses the refresh
+     */
+    public void requestDisplayRefresh() {
+        DisplayRefreshListener listener = this.displayRefreshListener;
+
+        if (listener != null) {
+            listener.onDisplayRefresh();
+        }
+    }
+
+    /**
+     * Requests the end of the local interface's host display frame of a game loop ({@link DisplayRefreshListener#onDisplayFrame}); without a
+     * listener nothing happens.
+     *
+     * @param frame       the game's current frame
+     * @param totalFrames the recorded frame count of the replay
+     * @param framePeriod the frame duration of the recorded speed
+     * @throws UnsupportedOperationException if the listener refuses the frame
+     */
+    public void requestDisplayFrame(int frame, int totalFrames, int framePeriod) {
+        DisplayRefreshListener listener = this.displayRefreshListener;
+
+        if (listener != null) {
+            listener.onDisplayFrame(frame, totalFrames, framePeriod);
         }
     }
 

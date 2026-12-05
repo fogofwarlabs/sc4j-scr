@@ -2,11 +2,13 @@ package org.fogofwarlabs.sc4j.scr.client.ui.text;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.json.JsonReader;
+import org.fogofwarlabs.sc4j.engine.resource.ResourceKey;
 import org.fogofwarlabs.sc4j.scr.client.extension.ScrClientExtension;
 import org.fogofwarlabs.sc4j.scr.client.extension.ScrClientExtensionUtils;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.AssetResolver;
-import org.fogofwarlabs.sc4j.scr.data.format.casc.CascStorage;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.GameLocaleUtils;
+import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceKeys;
+import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceProvider;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -35,35 +37,30 @@ public final class GluText {
     /**
      * Loads the strings of a locale.
      *
-     * @param storage the installed game storage
-     * @param locale  the locale such as {@code enUS}
+     * @param resources the resource provider of the installation
+     * @param locale    the locale such as {@code enUS}
      * @return the loaded strings
      * @throws IOException if the file is missing or malformed
      */
-    public static @NotNull GluText load(@NotNull CascStorage storage, @NotNull String locale) throws IOException {
-        return load(storage, locale, "gluAll.json");
+    public static @NotNull GluText load(@NotNull ScrResourceProvider resources, @NotNull String locale) throws IOException {
+        return load(resources, locale, "gluAll.json");
     }
 
     /**
      * Loads a keyed string file of a locale, for example {@code RC3.json} (the dialog control texts such as {@code stat_f10-1}).
      *
-     * @param storage the installed game storage
-     * @param locale  the locale such as {@code enUS}
-     * @param file    the file name under {@code rez}
+     * @param resources the resource provider of the installation
+     * @param locale    the locale such as {@code enUS}
+     * @param file      the file name under {@code rez}
      * @return the loaded strings, which answer the keys they lack with the running mod's texts in the locale's language
      * @throws IOException if the file is missing or malformed
      */
-    public static @NotNull GluText load(@NotNull CascStorage storage, @NotNull String locale, @NotNull String file) throws IOException {
+    public static @NotNull GluText load(@NotNull ScrResourceProvider resources, @NotNull String locale, @NotNull String file) throws IOException {
         // Parsed once per storage: the glue screens, the console and the message lines share the strings.
-        // The localized resolver (with locales/%s/assets/%s): the locale, then enUS, then the unlocalized file.
-        String path = new AssetResolver(storage, AssetResolver.AssetSet.HD, "", locale).resolveLocalized(REZ_FOLDER + file);
-
-        if (path == null) {
-            throw Exceptions.newIOException("Missing localized {0}{1} for {2}", REZ_FOLDER, file, locale);
-        }
-
+        // The localized asset (with locales/%s/assets/%s): the locale, then enUS, then the unlocalized file.
         Locale target = GameLocaleUtils.toLocale(locale);
-        GluText installed = storage.readParsed(path, GluText.class, contents -> {
+        ResourceKey asset = ScrResourceKeys.ofAsset(AssetResolver.AssetSet.HD, null, locale, REZ_FOLDER + file);
+        GluText installed = resources.readParsed(asset, GluText.class, contents -> {
             if (!(JsonReader.parse(contents) instanceof List<?> entries)) {
                 throw Exceptions.newIOException("{0} must be a list of entries.", file);
             }

@@ -33,10 +33,15 @@ final class LocalViewTest {
      */
     private static final int CENTER_VIEW_SCREEN_WIDTH = 640;
     private static final int CENTER_VIEW_SCREEN_HEIGHT = 480;
+    private static final int CENTER_VIEW_PLAY_VIEW_ROWS = 383;
     private static final int CENTER_VIEW_MAXIMUM = 2000;
     private static final int CENTER_VIEW_POINT = 1000;
     private static final int CENTERED_SCREEN_X = 680;
     private static final int CENTERED_SCREEN_Y = 809;
+    /**
+     * The screen that centers the same point in a play view of the whole screen height: half the 480 rows (240) less.
+     */
+    private static final int FULL_HEIGHT_CENTERED_SCREEN_Y = 760;
     /**
      * The single-player Center View scroll target of the same point on a 2000-pixel map: half the width and half the whole
      * 480-row screen (240) less.
@@ -210,7 +215,7 @@ final class LocalViewTest {
         Assertions.assertEquals(700, space.readDword(LocalView.PREVIOUS_SCREEN_X_ADDRESS));
         Assertions.assertEquals(320, space.readDword(LocalView.PREVIOUS_SCREEN_Y_ADDRESS));
 
-        view.setScreenGeometry(640, 480, 2000, 1000);
+        view.setScreenGeometry(640, 480, LocalView.calculatePlayViewRows(480), 2000, 1000);
 
         Assertions.assertTrue(view.centerScreen(100, 5000), "Centering clamps: negative to 0, past the maximum to the maximum.");
         Assertions.assertEquals(0, view.getScreenX());
@@ -224,11 +229,26 @@ final class LocalViewTest {
         LocalView view = new LocalView();
 
         view.setView(0, 0, 0, 0);
-        view.setScreenGeometry(CENTER_VIEW_SCREEN_WIDTH, CENTER_VIEW_SCREEN_HEIGHT, CENTER_VIEW_MAXIMUM, CENTER_VIEW_MAXIMUM);
+        view.setScreenGeometry(CENTER_VIEW_SCREEN_WIDTH, CENTER_VIEW_SCREEN_HEIGHT, CENTER_VIEW_PLAY_VIEW_ROWS,
+                               CENTER_VIEW_MAXIMUM, CENTER_VIEW_MAXIMUM);
 
+        Assertions.assertEquals(CENTER_VIEW_PLAY_VIEW_ROWS, LocalView.calculatePlayViewRows(CENTER_VIEW_SCREEN_HEIGHT));
         Assertions.assertTrue(view.centerScreen(CENTER_VIEW_POINT, CENTER_VIEW_POINT));
         Assertions.assertEquals(CENTERED_SCREEN_X, view.getScreenX());
         Assertions.assertEquals(CENTERED_SCREEN_Y, view.getScreenY());
+    }
+
+    @Test
+    void center_screen_should_center_the_point_in_the_whole_screen_while_the_play_view_is_full_height() {
+        LocalView view = new LocalView();
+
+        view.setView(0, 0, 0, 0);
+        view.setScreenGeometry(CENTER_VIEW_SCREEN_WIDTH, CENTER_VIEW_SCREEN_HEIGHT, CENTER_VIEW_SCREEN_HEIGHT,
+                               CENTER_VIEW_MAXIMUM, CENTER_VIEW_MAXIMUM);
+
+        Assertions.assertTrue(view.centerScreen(CENTER_VIEW_POINT, CENTER_VIEW_POINT));
+        Assertions.assertEquals(CENTERED_SCREEN_X, view.getScreenX());
+        Assertions.assertEquals(FULL_HEIGHT_CENTERED_SCREEN_Y, view.getScreenY());
     }
 
     @Test
@@ -246,7 +266,7 @@ final class LocalViewTest {
 
         Assertions.assertFalse(view.moveScreen(64, 64), "The display geometry is unknown.");
 
-        view.setScreenGeometry(640, 480, 2000, 1000);
+        view.setScreenGeometry(640, 480, LocalView.calculatePlayViewRows(480), 2000, 1000);
         view.takeWritten();
 
         Assertions.assertTrue(view.moveScreen(96, 5000));
@@ -265,7 +285,8 @@ final class LocalViewTest {
     void center_view_scroll_target_centers_the_point_in_the_whole_screen() {
         LocalView view = new LocalView();
 
-        view.setScreenGeometry(CENTER_VIEW_SCREEN_WIDTH, CENTER_VIEW_SCREEN_HEIGHT, CENTER_VIEW_MAXIMUM, CENTER_VIEW_MAXIMUM);
+        view.setScreenGeometry(CENTER_VIEW_SCREEN_WIDTH, CENTER_VIEW_SCREEN_HEIGHT, CENTER_VIEW_PLAY_VIEW_ROWS,
+                               CENTER_VIEW_MAXIMUM, CENTER_VIEW_MAXIMUM);
 
         Assertions.assertEquals(SCROLL_TARGET_X, view.calculateScrollTargetX(CENTER_VIEW_POINT, CENTER_VIEW_MAP_SIZE));
         Assertions.assertEquals(SCROLL_TARGET_Y, view.calculateScrollTargetY(CENTER_VIEW_POINT, CENTER_VIEW_MAP_SIZE));
@@ -275,7 +296,8 @@ final class LocalViewTest {
     void center_view_scroll_target_stops_before_the_map_end_and_at_zero() {
         LocalView view = new LocalView();
 
-        view.setScreenGeometry(CENTER_VIEW_SCREEN_WIDTH, CENTER_VIEW_SCREEN_HEIGHT, CENTER_VIEW_MAXIMUM, CENTER_VIEW_MAXIMUM);
+        view.setScreenGeometry(CENTER_VIEW_SCREEN_WIDTH, CENTER_VIEW_SCREEN_HEIGHT, CENTER_VIEW_PLAY_VIEW_ROWS,
+                               CENTER_VIEW_MAXIMUM, CENTER_VIEW_MAXIMUM);
 
         Assertions.assertEquals(MAP_END_TARGET_X, view.calculateScrollTargetX(MAP_END_POINT, CENTER_VIEW_MAP_SIZE));
         Assertions.assertEquals(MAP_END_TARGET_Y, view.calculateScrollTargetY(MAP_END_POINT, CENTER_VIEW_MAP_SIZE));

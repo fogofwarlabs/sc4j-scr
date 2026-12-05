@@ -1,7 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.client;
 
-import org.fogofwarlabs.sc4j.engine.client.game.ReplayAutosave;
-import org.fogofwarlabs.sc4j.engine.client.game.SimulationWatchdog;
+import org.fogofwarlabs.sc4j.engine.replay.ReplayAutosave;
+import org.fogofwarlabs.sc4j.engine.session.SimulationWatchdog;
 import org.fogofwarlabs.sc4j.scr.client.configuration.ClientOptions;
 import org.fogofwarlabs.sc4j.scr.game.replay.ScrReplayFormat;
 import org.jetbrains.annotations.NotNull;

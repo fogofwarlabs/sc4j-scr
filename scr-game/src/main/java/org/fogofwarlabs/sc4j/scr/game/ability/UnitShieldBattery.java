@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.ability;
 
+import org.fogofwarlabs.sc4j.engine.movement.MovementSystem;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
@@ -166,7 +167,7 @@ public final class UnitShieldBattery {
 
             unit.setPrimaryOrderState(RECHARGE_STATE_APPROACHING);
         } else if (unit.getPrimaryOrderState() == RECHARGE_STATE_APPROACHING) {
-            if (this.game.getEngineGame().getMovement().isAtDestination(unit)) {
+            if (this.game.getEngineGame().getSystem(MovementSystem.KEY).isAtDestination(unit)) {
                 if ((unit.getStatus() & UnitStatusFlags.IMMOVABLE) != 0) {
                     this.game.getOrders().finishOrder(unit, instructionLimit);
 

@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.net.lan;
 
+import org.fogofwarlabs.sc4j.beaconlink.api.LinkFailure;
 import org.fogofwarlabs.sc4j.scr.net.discovery.LanDiscovery;
 import org.fogofwarlabs.sc4j.scr.net.discovery.LanRecord;
 import org.fogofwarlabs.sc4j.scr.net.provider.ProviderSession;
@@ -75,11 +76,11 @@ public final class LocalNetworkProvider implements NetworkProvider {
     }
 
     /**
-     * @return why the network cannot list, host or join games, as a text to show, or {@code null} while it can or is still trying
+     * @return why the network cannot list, host or join games, or {@code null} while it can or is still trying (the client shows its text)
      * @implSpec Returns {@code null}: a failure of the local network shows when its sockets open.
      */
     @Override
-    public @Nullable String getFailureText() {
+    public @Nullable LinkFailure getFailure() {
         return null;
     }
 

@@ -1,7 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.unit.finder;
 
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
-import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.data.format.dat.OrdersDat;
@@ -9,6 +8,7 @@ import org.fogofwarlabs.sc4j.scr.data.format.dat.UnitsDat;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
 import org.fogofwarlabs.sc4j.scr.game.creep.CreepField;
 import org.fogofwarlabs.sc4j.scr.game.order.OrderPool;
+import org.fogofwarlabs.sc4j.scr.game.order.OrderPoolScenario;
 import org.fogofwarlabs.sc4j.scr.game.player.UnitAccounting;
 import org.fogofwarlabs.sc4j.scr.game.replay.ReplayRuntime;
 import org.fogofwarlabs.sc4j.scr.game.sprite.Sprite;
@@ -46,7 +46,7 @@ import java.util.HexFormat;
 final class UnitPositioningTest {
     private static final int TILE_VARIANTS_PER_GROUP = 16;
     private static final int MAXIMUM_TILE_GROUPS = 2048;
-    private static final int FIRST_TERRAIN_TILE_IDENTIFIER = 32;
+    private static final int FIRST_TERRAIN_TILE_ID = 32;
     private static final int FIRST_MINIATURE_INDEX = 0;
     private static final int LAST_MINIATURE_COLUMN = TerrainTileset.MINI_TILES_PER_ROW - 1;
     private static final int WORD_MASK = 0xFFFF;
@@ -122,6 +122,11 @@ final class UnitPositioningTest {
      */
     private static final int SEARCHER_POOL_INDEX = 5;
     private static final int SEARCHER_POSITION = 64;
+    /**
+     * The position an earlier use leaves on the stand-in unit.
+     */
+    private static final int STALE_STAND_IN_X = 700;
+    private static final int STALE_STAND_IN_Y = 900;
     /**
      * The number of captured placement search cases.
      */
@@ -208,13 +213,19 @@ final class UnitPositioningTest {
         }
     }
 
-    private static void verifyPlacementSearch(boolean regionComparison) throws IOException {
+    /**
+     * Creates a {@link Game} instance on the walkable placement map, with its unit pool, unit spatial index and terrain contours.
+     *
+     * @return the created {@link Game} instance
+     * @throws IOException if the placement tileset cannot be parsed
+     */
+    private static @NotNull Game createPlacementGame() throws IOException {
         int[] flags = new int[PLACEMENT_MAP_TILE_COUNT];
 
         Arrays.fill(flags, WALKABLE_TILE);
 
         GameMap map = new GameMap(PLACEMENT_MAP_DIMENSION, PLACEMENT_MAP_DIMENSION, TILESET, new int[PLACEMENT_MAP_TILE_COUNT], flags);
-        Game game = Game.create(gameData, map, new LcgRandom(0));
+        Game game = Game.create(gameData, map, 0);
 
         game.getUnitSystem().initializeUnitPool(PLACEMENT_UNIT_CAPACITY);
         game.initializeUnitSpatialIndex();
@@ -227,6 +238,11 @@ final class UnitPositioningTest {
 
         game.getPathSystem().setTerrainContours(TerrainContours.create(map, TerrainTileset.parse(new byte[TILE_GROUPS_BYTES], miniatureFlags)));
 
+        return game;
+    }
+
+    private static void verifyPlacementSearch(boolean regionComparison) throws IOException {
+        Game game = createPlacementGame();
         int[][] blockers = {{0, 80, 80, 0}, {176, 160, 128, 2}, {0, 96, 96, 4}, {0, 24, 40, 0}};
         UnitPool unitPool = game.getUnitSystem().getUnitPool();
         UnitSpatialIndex placementIndex = game.getUnitSystem().getUnitSpatialIndex();
@@ -241,7 +257,11 @@ final class UnitPositioningTest {
             UnitMemoryScenario.of(blocker).writeMemoryWord(UNIT_TYPE_OFFSET, blockers[blockerIndex][CASE_TYPE_COLUMN]);
             UnitMemoryScenario.of(blocker).writeMemoryByte(PRIMARY_ORDER_OFFSET, STOP_ORDER);
             UnitMemoryScenario.of(blocker).writeMemoryInteger(STATUS_OFFSET, blockers[blockerIndex][BLOCKER_STATUS_COLUMN]);
-            blocker.setSprite(SpriteScenario.createSprite(0, blockers[blockerIndex][CASE_X_COLUMN], blockers[blockerIndex][CASE_Y_COLUMN], 0));
+            blocker.setSprite(SpriteScenario.createUnitSprite(game,
+                                                              0,
+                                                              blockers[blockerIndex][CASE_X_COLUMN],
+                                                              blockers[blockerIndex][CASE_Y_COLUMN],
+                                                              0));
             placementIndex.insert(blocker, gameData.getUnitTypes());
         }
 
@@ -252,7 +272,7 @@ final class UnitPositioningTest {
 
         if (regionComparison) {
             UnitMemoryScenario.of(unit).writeMemoryByte(PATH_COLLISION_FLAGS_OFFSET, GROUND_ELEVATION_PATH_FLAG);
-            unit.setSprite(SpriteScenario.createSprite(0, SEARCHER_POSITION, SEARCHER_POSITION, 0));
+            unit.setSprite(SpriteScenario.createUnitSprite(game, 0, SEARCHER_POSITION, SEARCHER_POSITION, 0));
 
             TerrainContours placementContours = game.getPathSystem().getTerrainContours();
 
@@ -301,7 +321,7 @@ final class UnitPositioningTest {
 
 
     @Test
-    void partial_walkability_should_use_the_cached_megatile_instead_of_the_tile_identifier() throws IOException {
+    void partial_walkability_should_use_the_cached_megatile_instead_of_the_tile_id() throws IOException {
         Path installationDirectory = ExternalInput.INSTALLATION.getPath();
 
         Assertions.assertNotNull(installationDirectory);
@@ -314,14 +334,14 @@ final class UnitPositioningTest {
             int blockedTile = -1;
             int limit = Math.min(terrain.getGroupCount(), MAXIMUM_TILE_GROUPS) * TILE_VARIANTS_PER_GROUP;
 
-            for (int tileIdentifier = FIRST_TERRAIN_TILE_IDENTIFIER; tileIdentifier < limit && (walkableTile < 0 || blockedTile < 0);
-                 tileIdentifier++) {
-                boolean walkable = (terrain.getMiniatureFlags(tileIdentifier, FIRST_MINIATURE_INDEX) & TerrainTileset.MINI_TILE_WALKABLE) != 0;
+            for (int tileId = FIRST_TERRAIN_TILE_ID; tileId < limit && (walkableTile < 0 || blockedTile < 0);
+                 tileId++) {
+                boolean walkable = (terrain.getMiniatureFlags(tileId, FIRST_MINIATURE_INDEX) & TerrainTileset.MINI_TILE_WALKABLE) != 0;
 
                 if (walkable && walkableTile < 0) {
-                    walkableTile = tileIdentifier;
+                    walkableTile = tileId;
                 } else if (!walkable && blockedTile < 0) {
-                    blockedTile = tileIdentifier;
+                    blockedTile = tileId;
                 }
             }
 
@@ -333,9 +353,9 @@ final class UnitPositioningTest {
             Assertions.assertNotNull(creep);
             Assertions.assertEquals(0, terrain.getMiniatureFlags(blockedTile, FIRST_MINIATURE_INDEX) & TerrainTileset.MINI_TILE_WALKABLE);
 
-            map.restoreTileIdentifier(0, blockedTile);
+            map.restoreTileId(0, blockedTile);
             map.restoreTileFlags(0, MapTileFlags.PARTIALLY_WALKABLE);
-            creep.restoreGraphicsCache(0, terrain.getMegatileIdentifier(walkableTile) | CreepField.GRAPHICS_REFRESH_FLAG);
+            creep.restoreGraphicsCache(0, terrain.getMegatileId(walkableTile) | CreepField.GRAPHICS_REFRESH_FLAG);
 
             int retainedCache = creep.getGraphicsCache(0);
 
@@ -357,12 +377,12 @@ final class UnitPositioningTest {
             int selectedTile = -1;
             int limit = Math.min(terrain.getGroupCount(), MAXIMUM_TILE_GROUPS) * TILE_VARIANTS_PER_GROUP;
 
-            for (int tileIdentifier = FIRST_TERRAIN_TILE_IDENTIFIER; tileIdentifier < limit && selectedTile < 0; tileIdentifier++) {
-                int firstFlags = terrain.getMiniatureFlags(tileIdentifier, FIRST_MINIATURE_INDEX);
-                int lastFlags = terrain.getMiniatureFlags(tileIdentifier, LAST_MINIATURE_COLUMN);
+            for (int tileId = FIRST_TERRAIN_TILE_ID; tileId < limit && selectedTile < 0; tileId++) {
+                int firstFlags = terrain.getMiniatureFlags(tileId, FIRST_MINIATURE_INDEX);
+                int lastFlags = terrain.getMiniatureFlags(tileId, LAST_MINIATURE_COLUMN);
 
                 if (((firstFlags ^ lastFlags) & TerrainTileset.MINI_TILE_WALKABLE) != 0) {
-                    selectedTile = tileIdentifier;
+                    selectedTile = tileId;
                 }
             }
 
@@ -373,9 +393,9 @@ final class UnitPositioningTest {
 
             Assertions.assertNotNull(creep);
 
-            map.restoreTileIdentifier(0, selectedTile);
+            map.restoreTileId(0, selectedTile);
             map.restoreTileFlags(0, MapTileFlags.PARTIALLY_WALKABLE);
-            creep.restoreGraphicsCache(0, terrain.getMegatileIdentifier(selectedTile));
+            creep.restoreGraphicsCache(0, terrain.getMegatileId(selectedTile));
 
             boolean firstWalkable = (terrain.getMiniatureFlags(selectedTile, FIRST_MINIATURE_INDEX) & TerrainTileset.MINI_TILE_WALKABLE) != 0;
             boolean lastWalkable = (terrain.getMiniatureFlags(selectedTile, LAST_MINIATURE_COLUMN) & TerrainTileset.MINI_TILE_WALKABLE) != 0;
@@ -423,7 +443,7 @@ final class UnitPositioningTest {
 
     @Test
     void set_movement_destination_should_apply_first_order_liftability_to_movement_flags() {
-        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, TILESET, new int[MAP_TILE_COUNT]), new LcgRandom(0));
+        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, TILESET, new int[MAP_TILE_COUNT]), 0);
         byte[] expected = HexFormat.of().parseHex(
                 "c1e1e1e1c1c1e1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1e1e1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1e1e1c1c1c1e1c1c1c1c1c1c1c1" +
                 "c1c1c1c1e1e1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1" +
@@ -431,11 +451,12 @@ final class UnitPositioningTest {
         );
 
         for (int orderType = 0; orderType < OrdersDat.ORDER_COUNT; orderType++) {
-            Unit unit = UnitTestUtils.createUnit(UNIT_POOL_INDEX);
+            UnitPool unitPool = new UnitPool(UNIT_POOL_INDEX);
+            Unit unit = unitPool.getUnit(UNIT_POOL_INDEX);
 
             UnitMemoryScenario.of(unit).writeMemoryByte(MOVEMENT_FLAGS_OFFSET, INITIAL_MOVEMENT_FLAGS);
 
-            OrderPool pool = new OrderPool(ORDER_POOL_CAPACITY);
+            OrderPool pool = OrderPoolScenario.createBoundPool(unitPool, ORDER_POOL_CAPACITY);
             OrderPool.Order order = pool.allocate(orderType, 0, 0, 0, null);
 
             unit.setFirstOrder(order);
@@ -459,11 +480,39 @@ final class UnitPositioningTest {
     }
 
     @Test
-    void matches_native_blocks_placement_type_pair_cases() throws NoSuchAlgorithmException {
-        Unit candidate = UnitTestUtils.createUnit(CANDIDATE_POOL_INDEX);
-        Unit incoming = UnitTestUtils.createUnit(INCOMING_POOL_INDEX);
+    void find_placement_should_prepare_and_release_the_stand_in_unit_whatever_an_earlier_use_left() throws IOException {
+        Game freshGame = createPlacementGame();
+        Game game = createPlacementGame();
+        UnitPool unitPool = game.getUnitSystem().requireUnitPool();
+        Unit standIn = unitPool.acquireScratch();
 
-        candidate.setSprite(SpriteScenario.createSprite(0, 0, 0, 0));
+        standIn.setPositionX(STALE_STAND_IN_X);
+        standIn.setPositionY(STALE_STAND_IN_Y);
+        unitPool.releaseScratch(standIn);
+
+        int[] expected = new int[UnitPositioning.POSITION_COORDINATES];
+        int[] result = new int[UnitPositioning.POSITION_COORDINATES];
+
+        Assertions.assertTrue(freshGame.getUnitPositioning().findPlacement(ScrUnitIds.TERRAN_MARINE, SEARCHER_POSITION, SEARCHER_POSITION, expected));
+        Assertions.assertTrue(game.getUnitPositioning().findPlacement(ScrUnitIds.TERRAN_MARINE, SEARCHER_POSITION, SEARCHER_POSITION, result));
+        Assertions.assertArrayEquals(expected, result);
+        Assertions.assertEquals(SEARCHER_POSITION, result[RESULT_X_INDEX]);
+        Assertions.assertEquals(SEARCHER_POSITION, result[RESULT_Y_INDEX]);
+        Assertions.assertEquals(freshGame.getEngineGame().computeStateHash(), game.getEngineGame().computeStateHash());
+        Assertions.assertSame(standIn, unitPool.acquireScratch(), "the search released the stand-in unit");
+        Assertions.assertEquals(0, standIn.getPositionX());
+        Assertions.assertEquals(0, standIn.getPositionY());
+
+        unitPool.releaseScratch(standIn);
+    }
+
+    @Test
+    void matches_native_blocks_placement_type_pair_cases() throws NoSuchAlgorithmException {
+        UnitPool units = new UnitPool(INCOMING_POOL_INDEX);
+        Unit candidate = units.getUnit(CANDIDATE_POOL_INDEX);
+        Unit incoming = units.getUnit(INCOMING_POOL_INDEX);
+
+        candidate.setSprite(SpriteScenario.createSprite(SpriteScenario.createBoundPool(units, 1), 0, 0, 0, 0));
         UnitMemoryScenario.of(candidate).writeMemoryByte(PRIMARY_ORDER_OFFSET, STOP_ORDER);
 
         MessageDigest digest = MessageDigest.getInstance(DIGEST_ALGORITHM);
@@ -550,7 +599,7 @@ final class UnitPositioningTest {
 
         Assertions.assertEquals(inputs.length * UNIT_RECORD_SIZE, captured.length);
 
-        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, TILESET, new int[MAP_TILE_COUNT]), new LcgRandom(0));
+        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, TILESET, new int[MAP_TILE_COUNT]), 0);
 
         for (int caseIndex = 0; caseIndex < inputs.length; caseIndex++) {
             int[] input = inputs[caseIndex];
@@ -579,7 +628,7 @@ final class UnitPositioningTest {
 
     @Test
     void move_should_relocate_constructed_hidden_marine_before_spatial_registration() {
-        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, TILESET, new int[MAP_TILE_COUNT]), new LcgRandom(0));
+        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, TILESET, new int[MAP_TILE_COUNT]), 0);
 
         game.getUnitSystem().initializeUnitPool(MOVE_UNIT_CAPACITY);
         game.getSpriteSystem().initializeSpritePool(MOVE_SPRITE_CAPACITY);
@@ -609,7 +658,6 @@ final class UnitPositioningTest {
         Sprite sprite = unit.getSpriteOrNull();
 
         Assertions.assertNotNull(sprite);
-
         Assertions.assertEquals(MOVED_X, sprite.getX());
         Assertions.assertEquals(MOVED_Y, sprite.getY());
         Assertions.assertEquals(MOVED_X << FIXED_POINT_SHIFT, UnitMemoryScenario.of(unit).readMemoryInteger(FIXED_POSITION_X_OFFSET));
@@ -625,7 +673,6 @@ final class UnitPositioningTest {
         UnitSpatialIndex spatialIndex = game.getUnitSystem().getUnitSpatialIndex();
 
         Assertions.assertNotNull(spatialIndex);
-
         Assertions.assertEquals(0, spatialIndex.getCount());
         Assertions.assertFalse(game.hasInitializedWorldState());
     }
@@ -633,7 +680,7 @@ final class UnitPositioningTest {
     @Test
     void is_terrain_point_walkable_should_keep_tile_flag_precedence_and_signed_division() {
         int[] flags = new int[MAP_TILE_COUNT];
-        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, TILESET, new int[MAP_TILE_COUNT], flags), new LcgRandom(0));
+        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, TILESET, new int[MAP_TILE_COUNT], flags), 0);
 
         GameMapScenario.setFlags(game.getMap(), 0, CREEP_TILE);
 

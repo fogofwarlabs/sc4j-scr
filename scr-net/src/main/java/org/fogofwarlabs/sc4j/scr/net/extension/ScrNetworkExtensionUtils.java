@@ -38,6 +38,16 @@ public final class ScrNetworkExtensionUtils {
         return null;
     }
 
+    /**
+     * Tells whether an extension allows computers in the human slots of a Use Map Settings lobby
+     * ({@link ScrNetworkExtension#allowsComputersInHumanSlots()}).
+     *
+     * @return {@code true} if an extension allows them, {@code false} otherwise
+     */
+    public static boolean allowsComputersInHumanSlots() {
+        return EXTENSIONS.stream().anyMatch(ScrNetworkExtension::allowsComputersInHumanSlots);
+    }
+
     private ScrNetworkExtensionUtils() {
     }
 }

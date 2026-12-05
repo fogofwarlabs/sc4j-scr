@@ -1,6 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.client.glue;
 
-import org.fogofwarlabs.sc4j.engine.net.lobby.MapFolders;
+import org.fogofwarlabs.sc4j.engine.map.storage.MapFolders;
 import org.fogofwarlabs.sc4j.scr.client.ClientPlayer;
 import org.fogofwarlabs.sc4j.scr.net.lan.LanMapTransfer;
 import org.jetbrains.annotations.NotNull;
@@ -11,7 +11,7 @@ import java.util.List;
 /**
  * The install folders and files the glue screens read and write: single player IDs, maps, replays, saved games and the recently hosted maps.
  * The Beacon.Link block list is the run's account's ignore list
- * ({@link org.fogofwarlabs.sc4j.engine.net.beaconlink.community.CommunitySession#getIgnored()}).
+ * ({@link org.fogofwarlabs.sc4j.beaconlink.api.community.CommunitySession#getIgnored()}).
  */
 public final class GlueFolders {
     private final @NotNull Path characterDirectory;

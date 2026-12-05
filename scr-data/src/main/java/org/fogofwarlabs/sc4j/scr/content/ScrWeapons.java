@@ -1,7 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.content;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.content.type.ContentType;
+import org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry;
 import org.fogofwarlabs.sc4j.engine.content.type.WeaponType;
 import org.jetbrains.annotations.NotNull;
 
@@ -17,11 +17,12 @@ public final class ScrWeapons {
      */
     public static final int COUNT = 130;
     /**
-     * The weapons.dat entry that names no weapon type, stored as {@link ContentType#NO_INDEX} in the engine tables.
+     * The weapons.dat entry that names no weapon type, stored as {@link TypeRegistry#NO_INDEX} in the engine reference columns.
      */
     public static final int NATIVE_NONE = 130;
 
     private static final @NotNull WeaponType @NotNull [] TYPES = new WeaponType[COUNT];
+    private static final @NotNull String @NotNull [] NAMES = new String[COUNT];
 
     /**
      * Gauss Rifle (weapons.dat entry {@code 0}).
@@ -566,16 +567,33 @@ public final class ScrWeapons {
     }
 
     /**
+     * Returns the identity name of a weapons.dat entry: the name its content id is made from ({@link ScrContentIds#of}), such as
+     * {@code "Gauss Rifle"} of {@code scr:gauss-rifle}. It is not the name the interface shows.
+     *
+     * @param nativeId the weapons.dat entry, from {@code 0} to {@code COUNT - 1}
+     * @return the identity name
+     * @throws IllegalArgumentException if the entry is outside the table
+     */
+    public static @NotNull String getIdentityName(int nativeId) {
+        if (nativeId < 0 || nativeId >= COUNT) {
+            throw Exceptions.newIllegalArgumentException("Invalid weapons.dat entry: {0}", nativeId);
+        }
+
+        return NAMES[nativeId];
+    }
+
+    /**
      * @return every identity in weapons.dat order, as the mod registers them
      */
     public static @NotNull List<@NotNull WeaponType> getTypes() {
         return TYPE_LIST;
     }
 
-    private static @NotNull WeaponType create(int nativeId, @NotNull String debugName) {
-        WeaponType type = new WeaponType(debugName);
+    private static @NotNull WeaponType create(int nativeId, @NotNull String identityName) {
+        WeaponType type = new WeaponType(ScrContentIds.of(identityName));
 
         TYPES[nativeId] = type;
+        NAMES[nativeId] = identityName;
 
         return type;
     }

@@ -1,30 +1,41 @@
 package org.fogofwarlabs.sc4j.scr.game.state;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.animation.effect.SoundEffects;
 import org.fogofwarlabs.sc4j.engine.collision.CollisionSystem;
+import org.fogofwarlabs.sc4j.engine.column.ColumnKey;
 import org.fogofwarlabs.sc4j.engine.combat.CombatSystem;
 import org.fogofwarlabs.sc4j.engine.computer.ComputerPlayerSystem;
-import org.fogofwarlabs.sc4j.engine.content.modifier.Stat;
-import org.fogofwarlabs.sc4j.engine.content.requirement.RequirementSystem;
+import org.fogofwarlabs.sc4j.engine.content.registry.ContentRegistry;
 import org.fogofwarlabs.sc4j.engine.content.table.GameContent;
-import org.fogofwarlabs.sc4j.engine.content.type.ContentType;
+import org.fogofwarlabs.sc4j.engine.content.type.Stat;
+import org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.economy.EconomySystem;
-import org.fogofwarlabs.sc4j.engine.entity.EntityKind;
-import org.fogofwarlabs.sc4j.engine.game.EngineLimits;
+import org.fogofwarlabs.sc4j.engine.economy.HarvestSystem;
+import org.fogofwarlabs.sc4j.engine.entity.Projectile;
+import org.fogofwarlabs.sc4j.engine.entity.pool.EntityAllocator;
 import org.fogofwarlabs.sc4j.engine.game.GameDefinition;
-import org.fogofwarlabs.sc4j.engine.game.frame.FrameClock;
+import org.fogofwarlabs.sc4j.engine.game.GameFactory;
+import org.fogofwarlabs.sc4j.engine.game.system.ColumnRegistrar;
 import org.fogofwarlabs.sc4j.engine.game.system.GameSystem;
 import org.fogofwarlabs.sc4j.engine.game.system.SystemKey;
-import org.fogofwarlabs.sc4j.engine.map.MapModel;
 import org.fogofwarlabs.sc4j.engine.movement.MovementSystem;
 import org.fogofwarlabs.sc4j.engine.order.OrderSystem;
 import org.fogofwarlabs.sc4j.engine.path.PathfindingSystem;
+import org.fogofwarlabs.sc4j.engine.production.ConstructionSystem;
 import org.fogofwarlabs.sc4j.engine.production.ProductionSystem;
-import org.fogofwarlabs.sc4j.engine.spatial.SearchCounter;
+import org.fogofwarlabs.sc4j.engine.production.RallyPoints;
+import org.fogofwarlabs.sc4j.engine.production.ResearchSystem;
+import org.fogofwarlabs.sc4j.engine.projectile.ProjectileSystem;
+import org.fogofwarlabs.sc4j.engine.rules.requirement.RequirementSystem;
 import org.fogofwarlabs.sc4j.engine.spatial.SpatialIndex;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.LocalStateRebuilder;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.engine.trigger.TriggerSystem;
 import org.fogofwarlabs.sc4j.engine.visibility.VisibilitySystem;
 import org.fogofwarlabs.sc4j.scr.content.ScrAddedUnitTypes;
@@ -38,155 +49,230 @@ import org.fogofwarlabs.sc4j.scr.game.ability.*;
 import org.fogofwarlabs.sc4j.scr.game.ai.*;
 import org.fogofwarlabs.sc4j.scr.game.combat.*;
 import org.fogofwarlabs.sc4j.scr.game.creep.CreepField;
-import org.fogofwarlabs.sc4j.scr.game.creep.CreepFramePhase;
 import org.fogofwarlabs.sc4j.scr.game.creep.CreepRecession;
+import org.fogofwarlabs.sc4j.scr.game.creep.ScrCreepSystem;
 import org.fogofwarlabs.sc4j.scr.game.extension.*;
 import org.fogofwarlabs.sc4j.scr.game.frame.*;
 import org.fogofwarlabs.sc4j.scr.game.map.*;
-import org.fogofwarlabs.sc4j.scr.game.modifier.*;
+import org.fogofwarlabs.sc4j.scr.game.modifier.ScrStatModifierUtils;
+import org.fogofwarlabs.sc4j.scr.game.modifier.ScrStatModifiers;
 import org.fogofwarlabs.sc4j.scr.game.movement.*;
 import org.fogofwarlabs.sc4j.scr.game.order.*;
-import org.fogofwarlabs.sc4j.scr.game.path.*;
+import org.fogofwarlabs.sc4j.scr.game.path.PathSystem;
+import org.fogofwarlabs.sc4j.scr.game.path.ScrPathfindingSystem;
 import org.fogofwarlabs.sc4j.scr.game.player.*;
 import org.fogofwarlabs.sc4j.scr.game.presentation.InterfaceLink;
+import org.fogofwarlabs.sc4j.scr.game.presentation.MessageLines;
 import org.fogofwarlabs.sc4j.scr.game.presentation.StatTextOverrides;
 import org.fogofwarlabs.sc4j.scr.game.presentation.UnitSounds;
 import org.fogofwarlabs.sc4j.scr.game.production.*;
 import org.fogofwarlabs.sc4j.scr.game.replay.ReplayFrameRunner;
-import org.fogofwarlabs.sc4j.scr.game.resource.ResourceAreas;
-import org.fogofwarlabs.sc4j.scr.game.resource.UnitHarvesting;
-import org.fogofwarlabs.sc4j.scr.game.resource.UnitResourceSearch;
+import org.fogofwarlabs.sc4j.scr.game.replay.ReplaySession;
+import org.fogofwarlabs.sc4j.scr.game.replay.WorldStart;
+import org.fogofwarlabs.sc4j.scr.game.resource.*;
 import org.fogofwarlabs.sc4j.scr.game.session.LocalInterfaceEffects;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.PlayerSlots;
 import org.fogofwarlabs.sc4j.scr.game.sprite.*;
 import org.fogofwarlabs.sc4j.scr.game.sprite.script.IscriptExecutor;
 import org.fogofwarlabs.sc4j.scr.game.terrain.Foliage;
 import org.fogofwarlabs.sc4j.scr.game.terrain.GameMap;
-import org.fogofwarlabs.sc4j.scr.game.terrain.TerrainContours;
+import org.fogofwarlabs.sc4j.scr.game.terrain.MapTileFlags;
 import org.fogofwarlabs.sc4j.scr.game.trigger.*;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicMemorySource;
 import org.fogofwarlabs.sc4j.scr.game.unit.*;
+import org.fogofwarlabs.sc4j.scr.game.unit.finder.ScrGameUnitBounds;
 import org.fogofwarlabs.sc4j.scr.game.unit.finder.ScrSpatialIndex;
+import org.fogofwarlabs.sc4j.scr.game.unit.finder.SearchCounter;
 import org.fogofwarlabs.sc4j.scr.game.unit.finder.UnitPositioning;
-import org.fogofwarlabs.sc4j.scr.game.unit.finder.UnitSpatialIndex;
 import org.fogofwarlabs.sc4j.scr.game.visibility.*;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.io.IOException;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
 /**
- * The game: the SC:R game system of an engine game ({@link #SYSTEM_KEY}), created from an explicit {@link GameSetup}
- * ({@link #create(GameSetup)}), it owns the game's systems, one instance each. Data-owning
- * systems hold the state ({@link PlayerTable}, {@link UnitSystem}, {@link SpriteSystem}, {@link PathSystem},
- * {@link GameContext}, {@link InterfaceLink} and the owners installed by world initialization); behavior systems
- * ({@link UnitAttack}, {@link IscriptExecutor}, ...) hold the rules and reach each other through this object.
+ * The game: the SC:R game system of an engine game ({@link #SYSTEM_KEY}), created from an explicit {@link GameSetup} ({@link #create(GameSetup)}),
+ * it owns the game's systems, one instance each. Data-owning systems hold the state ({@link PlayerTable}, {@link UnitSystem}, {@link SpriteSystem},
+ * {@link PathSystem}, {@link GameContext}, {@link InterfaceLink} and the owners installed by world initialization); those that hold the state of
+ * other parts than this game system are engine systems of their own, created with this game and registered under their keys ({@link #register}).
+ * Behavior systems ({@link UnitAttack}, {@link IscriptExecutor}, ...) hold the rules and reach each other through this object.
  * <p>
- * Pool construction and world readiness are separate lifecycle steps; optional execution contexts remain absent until
- * their inputs have been established. The state hash covers the represented game fields. It is a diagnostic hash, not
- * the original multiplayer checksum.
+ * Pool construction and world readiness are separate lifecycle steps; optional execution contexts remain absent until their inputs have been
+ * established. The state hash covers the represented game fields. It is a diagnostic hash, not the original multiplayer checksum.
  * <p>
- * The engine game is the composition root: it holds the random generator (this setup's {@link LcgRandom}) and the frame
- * clock that holds the frame counter. The SC:R mod pools its units, sprites and images itself, so the engine pools of
- * those kinds stay empty. The engine state hash covers this game through {@link #contributeStateHash}.
+ * The engine game is the composition root: it holds the random generator (the {@link LcgRandom} of the setup's random seed) and the tick clock. The
+ * native frame counter is this game's own state ({@link #getCurrentFrame()}): EUD writes store it and only a tick that runs a frame advances it. The
+ * SC:R units, bullets, images, sprites, sprite effects and orders are engine entities in pools of their own layouts ({@link #register}); the
+ * secondary sprite effects of the fog sprites and the selection nodes, which follow the local player, are engine entities in local pools, and the
+ * local interface bytes of the units and the view marks of the sprites are local columns of their pools ({@link UnitInterfaceState},
+ * {@link SpriteViewMarks}); a restore of the game from a snapshot rebuilds the local pools from the restored game ({@link #rebuildLocalState}). The
+ * engine state hash covers the state this game system keeps itself through {@link #contributeStateHash}, and the state of each data-owning engine
+ * system through that system; the state snapshot holds this game system's own part through {@link #writeSnapshot}.
  */
-public final class Game implements GameSystem, StateHashContributor {
-    /**
-     * The initial value of the state hash (the {@code 64}-bit FNV offset basis).
-     */
-    public static final long STATE_HASH_OFFSET_BASIS = 0xcbf29ce484222325L;
-    /**
-     * The multiplier of the state hash mix (the {@code 64}-bit FNV prime).
-     */
-    public static final long STATE_HASH_PRIME = 0x100000001b3L;
-    /**
-     * The right shift folded into the state hash after each mixed value.
-     */
-    public static final int STATE_HASH_FOLD_SHIFT = 29;
-
+public final class Game implements GameSystem, StateHashContributor, SnapshotContributor, LocalStateRebuilder {
     /**
      * The key of the SC:R game system.
      */
     public static final @NotNull SystemKey<Game> SYSTEM_KEY = SystemKey.of("scr.game", Game.class);
-
     /**
-     * The mask of the unsigned DWORD bits of a value.
+     * Creates the engine games of setups that carry an SC:R setup ({@link GameSetup#OPTION}): the engine game of the SC:R game of that setup
+     * ({@link #create(GameSetup)}).
      */
-    private static final long DWORD_MASK = 0xFFFFFFFFL;
+    public static final @NotNull GameFactory FACTORY = setup -> create(setup.getOptions().get(GameSetup.OPTION)).getEngineGame();
+
     /**
      * The cheat option byte that permits cheats.
      */
     private static final int CHEATS_PERMITTED = 1;
     /**
-     * The one-based {@code stat_txt} identifier of the name of unit type {@code 0}; the names of the other types follow.
+     * The one-based {@code stat_txt} ID of the name of unit type {@code 0}; the names of the other types follow.
      */
     private static final int FIRST_UNIT_NAME_STRING = 1;
-
     /**
-     * The definition of SC:R games without game data, as {@link #register} sets it up; games with game data use the
-     * definition of their installed data, which also holds the content ({@link GameData#getGameDefinition()}).
+     * The state snapshot value of a game that did not end.
      */
-    private static final @NotNull GameDefinition DEFINITION = createDefinition();
+    private static final int NO_GAME_END = -1;
 
     /**
-     * Registers the SC:R simulation on a game definition: the SC:R stats after the engine stats ({@link ScrStats}), the SC:R random generator
-     * ({@link LcgRandom#FACTORY}), the SC:R pools of units, sprites and images, the SC:R game system, which a setup's
-     * {@link GameSetup#OPTION} creates, the SC:R order system ({@link ScrOrderSystem}, the game's {@link OrderSystem}), the SC:R requirement
-     * system ({@link ScrRequirementSystem}, the game's {@link RequirementSystem}), the views of the SC:R systems under the engine system keys
-     * (economy, spatial index, visibility, collision, path finding, movement, combat and production, which hold no state), the SC:R trigger
-     * system ({@link ScrTriggerSystem}, the game's {@link TriggerSystem}), the SC:R computer player system ({@link ScrComputerPlayerSystem},
-     * the game's {@link ComputerPlayerSystem}), the SC:R hooks ({@link ScrHooks#register}) and the frame phases in native order: the steps of
-     * its {@link FrameSequence} with the trigger system's phase between the foliage and the display clock steps.
+     * The definition of SC:R games without game data, as {@link #register} sets it up without content; games with game data use the definition
+     * of their installed data, which also holds the content ({@link GameData#getGameDefinition()}).
+     */
+    private static final @NotNull GameDefinition DEFINITION = register(new GameDefinition.Builder()).build();
+
+    /**
+     * Registers the SC:R simulation on a game definition: the SC:R stats after the engine stats ({@link ScrStats}), the SC:R upgrade effects as
+     * engine stat modifiers ({@link ScrStatModifierUtils}), the terrain layers in the tile flags ({@link ScrTerrainLayers}), the SC:R random
+     * generator ({@link LcgRandom#FACTORY}), the tick rate of the fastest game speed ({@link GameSpeed#getTickRate(int)}), no unit counts of the
+     * engine unit lifecycle (the native accounting writes the engine count properties), the SC:R unit pool as the engine unit pool
+     * ({@link UnitPoolLayout}, {@link UnitPool#MAXIMUM_CAPACITY} unit slots unless the setup's unit limit sets them, and a scratch slot for the
+     * stand-in unit, {@link UnitPool#acquireScratch()}), the bullets as the empty engine projectile pool of {@link BulletPoolLayout}, the images, the
+     * sprites, the sprite effects and the orders as the empty pools of their own kinds ({@link SpriteImage#KIND} of {@link SpriteImagePoolLayout},
+     * {@link Sprite#KIND} of {@link SpritePoolLayout}, {@link SpriteEffect#KIND} of {@link SpriteEffectPoolLayout#INSTANCE},
+     * {@link OrderPool.Order#KIND} of {@link OrderPoolLayout}), the state that follows the local player as the empty local pools of their own kinds,
+     * which the state hash and the snapshot leave out (the secondary sprite effects of the fog sprites, {@link SpriteEffect#SECONDARY_KIND} of
+     * {@link SpriteEffectPoolLayout#SECONDARY}, and the selection nodes, {@link SpriteImage#SELECTION_CIRCLE_KIND} and
+     * {@link SpriteImage#HEALTH_BAR_KIND} of {@link SelectionImagePoolLayout}), the SC:R unit bounds ({@link ScrGameUnitBounds#FACTORY}), the SC:R
+     * game system, which a setup's {@link GameSetup#OPTION} creates, the data-owning systems it creates with itself, in the order of their parts in
+     * the state hash: the player table ({@link PlayerTable}), the path system ({@link PathSystem}), the trigger context
+     * ({@link ScrTriggerContextSystem}), the unit registry ({@link ScrUnitRegistrySystem}), the unit system ({@link UnitSystem}), the game context
+     * ({@link GameContext}), the resource areas ({@link ScrResourceAreaSystem}), the sprite system ({@link SpriteSystem}), the creep and the sight
+     * systems ({@link ScrCreepSystem}, {@link ScrSightSystem}), the SC:R order system ({@link ScrOrderSystem}, the game's {@link OrderSystem}), the
+     * SC:R requirement system ({@link ScrRequirementSystem}, the game's {@link RequirementSystem}), the views of the SC:R systems under the engine
+     * system keys (economy, harvesting, spatial index, visibility, collision, path finding, movement, combat, projectiles over the native bullet list
+     * ({@link ScrProjectileSystem}), production, research, rally points and construction, which hold no state), the SC:R trigger system
+     * ({@link ScrTriggerSystem}, the game's {@link TriggerSystem}), the SC:R computer player system ({@link ScrComputerPlayerSystem}, the game's
+     * {@link ComputerPlayerSystem}), the SC:R sound effects ({@link UnitSounds}, the game's {@link SoundEffects}), the SC:R hooks
+     * ({@link ScrHooks#register}), the tick phases in native order: the steps of its {@link FrameSequence}, each world phase a step of its own
+     * between the world brackets, with the trigger system's phase between the foliage and the display clock steps, and the world start of a setup
+     * that has one: the world initialization, which attaches the map ({@link WorldStart#INITIALIZER}), and the map objects
+     * ({@link WorldStart#POPULATOR}).
      *
      * @param definition the open definition builder
      * @return the definition builder
      * @throws IllegalStateException if the definition is built
      */
     public static GameDefinition.@NotNull Builder register(GameDefinition.@NotNull Builder definition) {
-        for (Stat stat : ScrStats.getTypes()) {
-            definition.getContent().getStats().register(stat);
+        for (Stat<UnitType> stat : ScrStats.getTypes()) {
+            definition.getContent().register(stat);
         }
 
+        ScrStatModifierUtils.register(definition.getContent());
+        ScrTerrainLayers.register(definition);
+
         return ScrHooks.register(definition).setRandomFactory(LcgRandom.FACTORY)
-                       .useModPool(EntityKind.UNIT)
-                       .useModPool(EntityKind.SPRITE)
-                       .useModPool(EntityKind.IMAGE)
-                       .useModPool(EntityKind.PROJECTILE)
-                       .useSystem(SYSTEM_KEY, context -> new Game(context.getSetup().getOptions().get(GameSetup.OPTION),
-                                                                  context.getSetup().getLimits()))
+                       .setTickRate(GameSpeed.getTickRate(GameSpeed.FASTEST))
+                       .setCountingUnits(false)
+                       .setPoolCapacity(org.fogofwarlabs.sc4j.engine.entity.Unit.KIND, UnitPool.MAXIMUM_CAPACITY)
+                       .setPoolLayout(org.fogofwarlabs.sc4j.engine.entity.Unit.KIND, UnitPoolLayout.INSTANCE)
+                       .setScratchSlot(org.fogofwarlabs.sc4j.engine.entity.Unit.KIND, true)
+                       .setPoolCapacity(Projectile.KIND, 0)
+                       .setPoolLayout(Projectile.KIND, BulletPoolLayout.INSTANCE)
+                       .addEntityKind(SpriteImage.KIND)
+                       .setPoolCapacity(SpriteImage.KIND, 0)
+                       .setPoolLayout(SpriteImage.KIND, SpriteImagePoolLayout.INSTANCE)
+                       .addEntityKind(Sprite.KIND)
+                       .setPoolCapacity(Sprite.KIND, 0)
+                       .setPoolLayout(Sprite.KIND, SpritePoolLayout.INSTANCE)
+                       .addEntityKind(SpriteEffect.KIND)
+                       .setPoolCapacity(SpriteEffect.KIND, 0)
+                       .setPoolLayout(SpriteEffect.KIND, SpriteEffectPoolLayout.INSTANCE)
+                       .addEntityKind(OrderPool.Order.KIND)
+                       .setPoolCapacity(OrderPool.Order.KIND, 0)
+                       .setPoolLayout(OrderPool.Order.KIND, OrderPoolLayout.INSTANCE)
+                       .addEntityKind(SpriteEffect.SECONDARY_KIND)
+                       .setPoolCapacity(SpriteEffect.SECONDARY_KIND, 0)
+                       .setPoolLayout(SpriteEffect.SECONDARY_KIND, SpriteEffectPoolLayout.SECONDARY)
+                       .setLocalPool(SpriteEffect.SECONDARY_KIND, true)
+                       .addEntityKind(SpriteImage.SELECTION_CIRCLE_KIND)
+                       .setPoolCapacity(SpriteImage.SELECTION_CIRCLE_KIND, 0)
+                       .setPoolLayout(SpriteImage.SELECTION_CIRCLE_KIND, SelectionImagePoolLayout.CIRCLES)
+                       .setLocalPool(SpriteImage.SELECTION_CIRCLE_KIND, true)
+                       .addEntityKind(SpriteImage.HEALTH_BAR_KIND)
+                       .setPoolCapacity(SpriteImage.HEALTH_BAR_KIND, 0)
+                       .setPoolLayout(SpriteImage.HEALTH_BAR_KIND, SelectionImagePoolLayout.HEALTH_BARS)
+                       .setLocalPool(SpriteImage.HEALTH_BAR_KIND, true)
+                       .setUnitBounds(ScrGameUnitBounds.FACTORY)
+                       .useSystem(SYSTEM_KEY, context -> new Game(context.getSetup().getOptions().get(GameSetup.OPTION)))
+                       .useSystem(PlayerTable.KEY, context -> context.require(SYSTEM_KEY).playerTable)
+                       .useSystem(PathSystem.KEY, context -> context.require(SYSTEM_KEY).pathSystem)
+                       .useSystem(ScrTriggerContextSystem.KEY, context -> context.require(SYSTEM_KEY).triggerContextSystem)
+                       .useSystem(ScrUnitRegistrySystem.KEY, context -> context.require(SYSTEM_KEY).unitRegistrySystem)
+                       .useSystem(UnitSystem.KEY, context -> context.require(SYSTEM_KEY).unitSystem)
+                       .useSystem(GameContext.KEY, context -> context.require(SYSTEM_KEY).gameContext)
+                       .useSystem(ScrResourceAreaSystem.KEY, context -> context.require(SYSTEM_KEY).resourceAreaSystem)
+                       .useSystem(SpriteSystem.KEY, context -> context.require(SYSTEM_KEY).spriteSystem)
+                       .useSystem(ScrCreepSystem.KEY, context -> context.require(SYSTEM_KEY).creepSystem)
+                       .useSystem(ScrSightSystem.KEY, context -> context.require(SYSTEM_KEY).sightSystem)
                        .useSystem(OrderSystem.KEY, context -> new ScrOrderSystem())
                        .useSystem(RequirementSystem.KEY, context -> new ScrRequirementSystem())
                        .useSystem(EconomySystem.KEY, context -> new ScrEconomySystem())
+                       .useSystem(HarvestSystem.KEY, context -> new ScrHarvestSystem())
                        .useSystem(SpatialIndex.KEY, context -> new ScrSpatialIndex())
                        .useSystem(VisibilitySystem.KEY, context -> new ScrVisibilitySystem())
                        .useSystem(CollisionSystem.KEY, context -> new ScrCollisionSystem())
                        .useSystem(PathfindingSystem.KEY, context -> new ScrPathfindingSystem())
                        .useSystem(MovementSystem.KEY, context -> new ScrMovementSystem())
                        .useSystem(CombatSystem.KEY, context -> new ScrCombatSystem())
+                       .useSystem(ProjectileSystem.KEY, context -> new ScrProjectileSystem())
                        .useSystem(ProductionSystem.KEY, context -> new ScrProductionSystem())
+                       .useSystem(ResearchSystem.KEY, context -> new ScrResearchSystem())
+                       .useSystem(RallyPoints.KEY, context -> new ScrRallyPoints())
+                       .useSystem(ConstructionSystem.KEY, context -> new ScrConstructionSystem())
                        .useSystem(TriggerSystem.KEY, context -> new ScrTriggerSystem())
                        .useSystem(ComputerPlayerSystem.KEY, context -> new ScrComputerPlayerSystem())
-                       .addFramePhase(SYSTEM_KEY, game -> game.frameSequence.getPhase(FrameSequence.Step.FRAME_START))
-                       .addFramePhase(SYSTEM_KEY, game -> game.frameSequence.getPhase(FrameSequence.Step.PRODUCTION_STATISTICS))
-                       .addFramePhase(SYSTEM_KEY, game -> game.frameSequence.getPhase(FrameSequence.Step.WORLD))
-                       .addFramePhase(SYSTEM_KEY, game -> game.frameSequence.getPhase(FrameSequence.Step.FOLIAGE))
-                       .addFramePhase(TriggerSystem.KEY)
-                       .addFramePhase(SYSTEM_KEY, game -> game.frameSequence.getPhase(FrameSequence.Step.DISPLAY_CLOCK));
+                       .useSystem(SoundEffects.KEY, context -> context.require(SYSTEM_KEY).unitSounds)
+                       .addTickPhase(SYSTEM_KEY, game -> game.frameSequence.getPhase(FrameSequence.Step.FRAME_START))
+                       .addTickPhase(SYSTEM_KEY, game -> game.frameSequence.getPhase(FrameSequence.Step.PRODUCTION_STATISTICS))
+                       .addTickPhase(SYSTEM_KEY, game -> game.frameSequence.getPhase(FrameSequence.Step.WORLD_BEGIN))
+                       .addTickPhase(SYSTEM_KEY, game -> game.frameSequence.getPhase(FrameSequence.Step.CREEP))
+                       .addTickPhase(SYSTEM_KEY, game -> game.frameSequence.getPhase(FrameSequence.Step.COMPUTER_PLAYERS))
+                       .addTickPhase(SYSTEM_KEY, game -> game.frameSequence.getPhase(FrameSequence.Step.VISIBILITY))
+                       .addTickPhase(SYSTEM_KEY, game -> game.frameSequence.getPhase(FrameSequence.Step.UNITS))
+                       .addTickPhase(SYSTEM_KEY, game -> game.frameSequence.getPhase(FrameSequence.Step.BULLETS))
+                       .addTickPhase(SYSTEM_KEY, game -> game.frameSequence.getPhase(FrameSequence.Step.FLINGIES))
+                       .addTickPhase(SYSTEM_KEY, game -> game.frameSequence.getPhase(FrameSequence.Step.SPRITE_EFFECTS))
+                       .addTickPhase(SYSTEM_KEY, game -> game.frameSequence.getPhase(FrameSequence.Step.WORLD_END))
+                       .addTickPhase(SYSTEM_KEY, game -> game.frameSequence.getPhase(FrameSequence.Step.FOLIAGE))
+                       .addTickPhase(TriggerSystem.KEY)
+                       .addTickPhase(SYSTEM_KEY, game -> game.frameSequence.getPhase(FrameSequence.Step.DISPLAY_CLOCK))
+                       .addInitializer(WorldStart.INITIALIZER)
+                       .setMapPopulator(WorldStart.POPULATOR);
     }
 
     /**
-     * Creates a {@link Game} instance from a minimal setup with only the data, the map and the random generator
+     * Creates a {@link Game} instance from a minimal setup with only the data, the map and the random seed
      * ({@link GameSetup#of}), as tests and previews do.
      *
-     * @param gameData the game data tables, or {@code null} for a world built without game data
-     * @param map      the map
-     * @param random   the random generator
+     * @param gameData   the game data tables, or {@code null} for a world built without game data
+     * @param map        the map
+     * @param randomSeed the initial state of the random generator
      * @return the created {@link Game} instance
      */
-    public static @NotNull Game create(@Nullable GameData gameData, @NotNull GameMap map, @NotNull LcgRandom random) {
-        return create(GameSetup.of(gameData, map, random));
+    public static @NotNull Game create(@Nullable GameData gameData, @NotNull GameMap map, int randomSeed) {
+        return create(GameSetup.of(gameData, map, randomSeed));
     }
 
     /**
@@ -201,27 +287,12 @@ public final class Game implements GameSystem, StateHashContributor {
         GameData gameData = setup.getGameData();
         GameDefinition definition = gameData != null ? gameData.getGameDefinition() : DEFINITION;
 
-        return org.fogofwarlabs.sc4j.engine.game.Game.create(definition, setup.createEngineSetup()).getModSystem(SYSTEM_KEY);
+        return org.fogofwarlabs.sc4j.engine.game.Game.create(definition, setup.createEngineSetup()).getSystem(SYSTEM_KEY);
     }
 
     /**
-     * Creates the definition of the games without game data: the SC:R simulation ({@link #register}) without content, with the
-     * {@link PlayerTable#PLAYER_SLOTS} player slots of the SC:R rules, so command issuers resolve to engine players as in games of installed data.
-     *
-     * @return the created {@link GameDefinition} instance
-     */
-    private static @NotNull GameDefinition createDefinition() {
-        GameDefinition.Builder definition = register(new GameDefinition.Builder());
-
-        definition.getContent().setPlayerCount(PlayerTable.PLAYER_SLOTS);
-
-        return definition.build();
-    }
-
-    /**
-     * Creates the definition of the games of installed data: the SC:R simulation ({@link #register}), the SC:R content
-     * imported from the installed DAT tables, animation library, added unit types and added graphics ({@link ScrContentImporter}) and the SC:R
-     * per-player columns ({@link PlayerProgressColumns}).
+     * Creates the definition of the games of installed data without a run: the SC:R simulation ({@link #register}) and the content of the data
+     * ({@link GameData#registerContent}).
      *
      * @param installed the installed game data
      * @return the created {@link GameDefinition} instance
@@ -229,27 +300,29 @@ public final class Game implements GameSystem, StateHashContributor {
     static @NotNull GameDefinition createDefinition(@NotNull GameData installed) {
         GameDefinition.Builder definition = register(new GameDefinition.Builder());
 
-        new ScrContentImporter(installed.getUnits(), installed.getWeapons(), installed.getFlingy(), installed.getSprites(), installed.getImages(),
-                               installed.getOrders(), installed.getUpgrades(), installed.getTechdata(), installed.getSfxdata(),
-                               installed.getIscriptLibrary(), installed.getAddedUnitTypes(), installed.getAddedGraphics())
-                .register(definition.getContent());
-        PlayerProgressColumns.register(definition.getContent());
+        installed.registerContent(definition);
 
         return definition.build();
     }
 
-    private static long mix(long hash, long value) {
-        hash ^= value & DWORD_MASK;
-        hash *= STATE_HASH_PRIME;
-        hash ^= hash >>> STATE_HASH_FOLD_SHIFT;
+    /**
+     * Registers the content of installed data: the SC:R content imported from the installed DAT tables, animation library, image names, added
+     * unit types and added graphics ({@link ScrContentImporter}), the SC:R per-player properties ({@link PlayerProgressColumns}) and the shield
+     * damage layer of every unit type ({@link ScrShieldLayer#INSTANCE}).
+     *
+     * @param installed the installed game data
+     * @param content   the open content registry
+     */
+    static void registerContent(@NotNull GameData installed, @NotNull ContentRegistry content) {
+        new ScrContentImporter(installed.getUnits(), installed.getWeapons(), installed.getFlingy(), installed.getSprites(), installed.getImages(),
+                               installed.getOrders(), installed.getUpgrades(), installed.getTechdata(), installed.getSfxdata(),
+                               installed.getIscriptLibrary(), installed.getImageNames(), installed.getAddedUnitTypes(), installed.getAddedGraphics())
+                .register(content);
+        PlayerProgressColumns.register(content);
 
-        return hash;
-    }
-
-    private static long mixLong(long hash, long value) {
-        hash = mix(hash, value);
-
-        return mix(hash, value >>> Integer.SIZE);
+        for (UnitType type : content.getTypes(UnitType.KIND).getTypes()) {
+            content.addDamageLayer(type, ScrShieldLayer.INSTANCE);
+        }
     }
 
     /* Setup and options. */
@@ -260,33 +333,39 @@ public final class Game implements GameSystem, StateHashContributor {
     private @Nullable GameData gameData;
     private final @NotNull GameMap map;
     private final @NotNull ScrTerrainGrid terrain;
-    private @Nullable MapModel mapModel;
-    private final @NotNull LcgRandom random;
+
+    private @Nullable LcgRandom random;
     private final @NotNull RuntimeRandom runtimeRandom;
+
     private @NotNull GameRulesVersion rulesVersion;
     private @Nullable GameSettings gameSettings;
     private boolean cheatsEnabled;
     private boolean replayPlayback;
     private @Nullable PlayerSlots playerSlots;
 
-    /* The engine game, attached after creation, its frame clock, which holds the frame counter, the hook points the SC:R systems call,
-       the SC:R modifier of each stat, the plugins and memory sources of the mod's game extensions, the plugins of its simulation
-       extensions and the mod sections of the replay written of this game. */
+    /* The engine game, attached after creation, the allocator of its projectile pool, the order storage of its order pool, the hook
+       points the SC:R systems call, the SC:R upgrade effects of the stats, the plugins and memory sources of the mod's game extensions, the
+       plugins of its simulation extensions and the mod sections of the replay written of this game. */
     private org.fogofwarlabs.sc4j.engine.game.@Nullable Game engineGame;
-    private @Nullable FrameClock clock;
+    private @Nullable EntityAllocator<Projectile> bulletAllocator;
+    private @Nullable OrderPool orderStorage;
     private @Nullable ScrHooks hooks;
-    private @Nullable ScrStatModifier @NotNull [] statModifiers;
+    private @Nullable ScrStatModifiers statModifiers;
+
     private @NotNull ScrGamePlugin @NotNull [] plugins;
     private @NotNull ClassicMemorySource @NotNull [] memorySources;
     private @Nullable ScrSimulationPlugins simulationPlugins;
     private final @NotNull Map<String, byte @NotNull []> replaySections;
 
     /* Frame counters and world lifecycle. */
+    private int currentFrame;
     private int turnCount;
     private int commandDispatchMarkerCount;
+
     private int requestedGameSpeed;
     private int updateTilesCountdown;
     private @Nullable Integer buildingPowerRefresh;
+
     private boolean worldInitialized;
     /**
      * The end a command gave the game, or {@code null} while the game runs.
@@ -297,16 +376,12 @@ public final class Game implements GameSystem, StateHashContributor {
     private @Nullable GameExecutionScope executionScope;
     private @Nullable GameFrame frame;
     private @Nullable ReplayFrameRunner replayFrameRunner;
+    private @Nullable ReplaySession replaySession;
     private @Nullable UnitSelection selection;
     private @Nullable OrderPool orderPool;
-    private @Nullable SightCoverage sightCoverage;
-    private @Nullable CreepField creepField;
-    private @Nullable CreepRecession creepRecession;
     private @Nullable Foliage foliage;
-    private @Nullable ResourceAreas resourceAreas;
     private @Nullable UnitStrengthTable unitStrengthTable;
     private @Nullable ComputerPlayerPhase computerPlayerPhase;
-    private @Nullable TriggerContext triggerContext;
 
     /* Rule state created with the game. */
     private final @NotNull UnitPsi psi;
@@ -319,14 +394,18 @@ public final class Game implements GameSystem, StateHashContributor {
 
     /* Data-owning systems. */
     private final @NotNull PlayerTable playerTable;
-    private final @NotNull UnitSystem unitSystem;
-    private final @NotNull SpriteSystem spriteSystem;
     private final @NotNull PathSystem pathSystem;
+    private final @NotNull ScrTriggerContextSystem triggerContextSystem;
+    private final @NotNull ScrUnitRegistrySystem unitRegistrySystem;
+    private final @NotNull UnitSystem unitSystem;
     private final @NotNull GameContext gameContext;
+    private final @NotNull ScrResourceAreaSystem resourceAreaSystem;
+    private final @NotNull SpriteSystem spriteSystem;
+    private final @NotNull ScrCreepSystem creepSystem;
+    private final @NotNull ScrSightSystem sightSystem;
     private final @NotNull InterfaceLink interfaceLink;
 
-    /* Extension points: the frame phases and the orders. */
-    private final @NotNull FramePhaseList framePhases;
+    /* Extension points: the frame steps and the orders. */
     private final @NotNull FrameSequence frameSequence;
     private final @NotNull ScrOrderBehaviors orderBehaviors;
 
@@ -445,63 +524,63 @@ public final class Game implements GameSystem, StateHashContributor {
     /**
      * Creates a {@link Game} instance from an explicit setup, as the SC:R game system of a new engine game.
      * <p>
-     * The setup's rules version, cheat option and players are applied, and its limits create the image, sprite,
-     * sprite-effect, unit and order pools: the engine limits size the unit, sprite, image and order pools and the native
-     * limits the sprite effect pool. Execution contexts and the remaining owners are installed by the ordered world
-     * initialization ({@link GameLoader}). The map update countdown starts at one; order and trigger timers belong to
-     * their retained execution contexts.
+     * The setup's rules version, cheat option and players are applied, and its limits create the sprite-effect and order pools; the image, sprite and
+     * unit pools follow when the engine game lays out their slots. Execution contexts and the remaining owners are installed by the ordered world
+     * initialization ({@link GameLoader}). The map update countdown starts at one; order and trigger timers belong to their retained execution
+     * contexts.
      *
-     * @param setup        the creation inputs
-     * @param engineLimits the engine pool sizes of the setup's limits, or {@code null} when the setup has no limits
+     * @param setup the creation inputs
      */
-    private Game(@NotNull GameSetup setup, @Nullable EngineLimits engineLimits) {
+    private Game(@NotNull GameSetup setup) {
         GameData gameData = setup.getGameData();
         GameMap map = setup.getMap();
         int[] limits = setup.getLimits();
 
-        this.setup          = setup;
-        this.gameData       = gameData;
-        this.map            = map;
-        this.terrain        = new ScrTerrainGrid(this);
-        this.mapModel       = null;
-        this.random         = setup.getRandom();
-        this.runtimeRandom  = setup.getRuntimeRandom();
+        this.setup    = setup;
+        this.gameData = gameData;
+        this.map      = map;
+        this.terrain  = new ScrTerrainGrid(this);
+
+        this.random        = null;
+        this.runtimeRandom = setup.getRuntimeRandom();
+
         this.rulesVersion   = setup.getRulesVersion();
         this.gameSettings   = null;
         this.cheatsEnabled  = setup.getCheatsEnabled() == CHEATS_PERMITTED;
         this.replayPlayback = false;
         this.playerSlots    = null;
 
-        this.engineGame        = null;
-        this.clock             = null;
-        this.hooks             = null;
-        this.statModifiers     = new ScrStatModifier[0];
+        this.engineGame      = null;
+        this.bulletAllocator = null;
+        this.orderStorage    = null;
+        this.hooks           = null;
+        this.statModifiers   = null;
+
         this.plugins           = new ScrGamePlugin[0];
         this.memorySources     = new ClassicMemorySource[0];
         this.simulationPlugins = null;
         this.replaySections    = new LinkedHashMap<>();
 
+        this.currentFrame               = 0;
         this.turnCount                  = 0;
         this.commandDispatchMarkerCount = 0;
-        this.requestedGameSpeed         = -1;
-        this.updateTilesCountdown       = 1;
-        this.buildingPowerRefresh       = null;
-        this.worldInitialized           = false;
-        this.end                        = null;
+
+        this.requestedGameSpeed   = -1;
+        this.updateTilesCountdown = 1;
+        this.buildingPowerRefresh = null;
+
+        this.worldInitialized = false;
+        this.end              = null;
 
         this.executionScope      = null;
         this.frame               = null;
         this.replayFrameRunner   = null;
+        this.replaySession       = null;
         this.selection           = null;
         this.orderPool           = null;
-        this.sightCoverage       = null;
-        this.creepField          = null;
-        this.creepRecession      = null;
         this.foliage             = null;
-        this.resourceAreas       = null;
         this.unitStrengthTable   = null;
         this.computerPlayerPhase = null;
-        this.triggerContext      = null;
 
         this.psi       = new UnitPsi(this);
         this.costTests = new CostTests();
@@ -510,17 +589,18 @@ public final class Game implements GameSystem, StateHashContributor {
         this.mapUnitCreations         = List.of();
         this.startingUnitCreations    = List.of();
 
-        this.playerTable   = new PlayerTable(gameData);
-        this.unitSystem    = new UnitSystem(gameData != null ? gameData.getUnitFinderSearchCounter() : new SearchCounter());
-        this.spriteSystem  = new SpriteSystem();
-        this.pathSystem    = new PathSystem();
-        this.gameContext   = new GameContext(gameData, map);
-        this.interfaceLink = new InterfaceLink();
+        this.playerTable          = new PlayerTable(gameData);
+        this.pathSystem           = new PathSystem();
+        this.triggerContextSystem = new ScrTriggerContextSystem();
+        this.unitRegistrySystem   = new ScrUnitRegistrySystem();
+        this.unitSystem           = new UnitSystem(gameData != null ? gameData.getUnitFinderSearchCounter() : new SearchCounter());
+        this.gameContext          = new GameContext(gameData, map);
+        this.resourceAreaSystem   = new ScrResourceAreaSystem();
+        this.spriteSystem         = new SpriteSystem();
+        this.creepSystem          = new ScrCreepSystem();
+        this.sightSystem          = new ScrSightSystem();
+        this.interfaceLink        = new InterfaceLink();
 
-        this.framePhases    = new FramePhaseList(new CreepFramePhase(), ScrFramePhase.COMPUTER_PLAYERS,
-                                                 ScrFramePhase.VISIBILITY,
-                                                 ScrFramePhase.UNITS, ScrFramePhase.BULLETS, ScrFramePhase.FLINGIES,
-                                                 ScrFramePhase.SPRITE_EFFECTS);
         this.frameSequence  = new FrameSequence(this);
         this.orderBehaviors = new NativeOrderTable(this).createBehaviors();
 
@@ -635,20 +715,15 @@ public final class Game implements GameSystem, StateHashContributor {
 
         this.localInterfaceEffects = new LocalInterfaceEffects(this);
 
-        if (limits != null && engineLimits != null) {
+        if (limits != null) {
             this.gameContext.setLimits(limits);
-            this.unitSystem.initializeUnitPool(engineLimits.getUnits());
-            this.spriteSystem.initializeSpritePool(engineLimits.getSprites());
-            this.spriteSystem.initializeImagePool(engineLimits.getImages());
-            this.initializeOrderPool(engineLimits.getOrders());
-            this.spriteSystem.initializeSpriteEffectPool(limits[GameSetup.SPRITE_EFFECT_LIMIT]);
         }
 
-        for (int slotIdentifier = 0; slotIdentifier < PlayerTable.PLAYER_SLOTS; slotIdentifier++) {
-            Player player = setup.getPlayer(slotIdentifier);
+        for (int slotId = 0; slotId < PlayerTable.PLAYER_SLOTS; slotId++) {
+            Player player = setup.getPlayer(slotId);
 
             if (player != null) {
-                this.playerTable.setPlayer(slotIdentifier, player);
+                this.playerTable.setPlayer(slotId, player);
             }
         }
     }
@@ -658,6 +733,53 @@ public final class Game implements GameSystem, StateHashContributor {
      */
     public @NotNull GameSetup getSetup() {
         return this.setup;
+    }
+
+    /**
+     * @return the allocator of the engine game's projectile pool ({@link BulletPoolLayout}), or {@code null} for a game without an engine game
+     */
+    public @Nullable EntityAllocator<Projectile> findBulletAllocator() {
+        return this.bulletAllocator;
+    }
+
+    /**
+     * Sets the allocator of the engine game's projectile pool, when the engine game creates the pool.
+     *
+     * @param bulletAllocator the allocator of the empty projectile pool
+     */
+    public void setBulletAllocator(@NotNull EntityAllocator<Projectile> bulletAllocator) {
+        this.bulletAllocator = bulletAllocator;
+    }
+
+    /**
+     * Returns the order storage of the engine game's order pool, which the layout created with the pool's factory ({@link OrderPoolLayout}).
+     *
+     * @return the order storage, whose capacity may not be established yet
+     * @throws IllegalStateException if the engine order pool of the game is not laid out yet
+     */
+    public @NotNull OrderPool requireOrderStorage() {
+        OrderPool storage = this.orderStorage;
+
+        if (storage == null) {
+            throw Exceptions.newIllegalStateException("The engine order pool of the game is not laid out yet.");
+        }
+
+        return storage;
+    }
+
+    /**
+     * Sets the order storage of the engine game's order pool before that pool exists, when the layout creates the pool's factory
+     * ({@link OrderPoolLayout#createFactory}); the order pool is established over it ({@link #initializeOrderPool}).
+     *
+     * @param orderStorage the order storage, not bound to its slots yet
+     * @throws IllegalStateException if the game already has order storage
+     */
+    public void setOrderStorage(@NotNull OrderPool orderStorage) {
+        if (this.orderStorage != null || this.orderPool != null) {
+            throw Exceptions.newIllegalStateException("Native order storage is already initialized.");
+        }
+
+        this.orderStorage = orderStorage;
     }
 
     /**
@@ -677,60 +799,70 @@ public final class Game implements GameSystem, StateHashContributor {
     }
 
     /**
+     * Declares the columns this system keeps per entity, such as its per-unit state; the game creates them in its pools after the columns of
+     * the game definition, in system registration order. Called once per game, after every system is created and before the pools exist.
+     * <p>
+     * Declares the unit pool columns ({@link UnitPool#getColumns()}) on the engine unit pool, the flingy motion columns of the bullets
+     * ({@link FlingyMotion#COLUMNS}) on the engine projectile pool, the sprite columns ({@link SpritePool#getColumns()}) on the engine sprite pool
+     * and the visual columns of the images ({@link SpriteImagePool#getVisualColumns()}) on the engine image pool and the local pools of the selection
+     * nodes.
+     *
+     * @param registrar receives the columns
+     */
+    @Override
+    public void declareColumns(@NotNull ColumnRegistrar registrar) {
+        for (ColumnKey<?> key : UnitPool.getColumns()) {
+            registrar.addColumn(org.fogofwarlabs.sc4j.engine.entity.Unit.KIND, key);
+        }
+
+        for (ColumnKey<?> key : FlingyMotion.COLUMNS) {
+            registrar.addColumn(Projectile.KIND, key);
+        }
+
+        for (ColumnKey<?> key : SpritePool.getColumns()) {
+            registrar.addColumn(Sprite.KIND, key);
+        }
+
+        SpriteImagePool.getVisualColumns().declare(registrar, SpriteImage.KIND);
+        SpriteImagePool.getVisualColumns().declare(registrar, SpriteImage.SELECTION_CIRCLE_KIND);
+        SpriteImagePool.getVisualColumns().declare(registrar, SpriteImage.HEALTH_BAR_KIND);
+    }
+
+    /**
      * Resolves what this system uses from the game. Called once, after every system exists.
      * <p>
-     * Binds the engine game, its frame clock, which holds the frame counter of this game, its order and requirement systems, hands the engine players
-     * to the unit system (the engine owners of the native owner BYTEs, {@link UnitSystem#setPlayers}), adds the SC:R upgrade effects
-     * to the game's stat modifiers (package {@code org.fogofwarlabs.sc4j.scr.game.modifier}) and the shield damage layer
-     * ({@link UnitDamage#getShieldLayer}) to every unit type, and replaces the setup's game
-     * data with the game's own copy over the engine content ({@link GameData#createGameCopy(GameContent)}), which starts
-     * with the values of the setup's tables. The systems created with this game read the game data only after it
-     * attaches. Last it creates the plugins and memory sources of the mod's game extensions ({@link ScrGameExtensionUtils}) and the plugins of
-     * its simulation extensions ({@link ScrSimulationExtensionUtils}).
+     * Binds the engine game, its random generator, its order and requirement systems, creates the SC:R upgrade effects of the stats and their
+     * route through the engine rules ({@link ScrStatModifiers}, read by {@link #applyModifiers}), and replaces the setup's game data with the
+     * game's own copy over the engine content ({@link GameData#createGameCopy(GameContent)}), which starts with the values of the setup's tables;
+     * with game data the units also live in the engine unit lifecycle ({@link UnitSystem#setLifecycle}). The systems created with this game read
+     * the game data only after it attaches. Last it creates the plugins and memory sources of the mod's game extensions
+     * ({@link ScrGameExtensionUtils}) and the plugins of its simulation extensions ({@link ScrSimulationExtensionUtils}).
      *
      * @param game the game
+     * @throws IllegalStateException if the engine game's random generator is not the SC:R generator ({@link LcgRandom#FACTORY})
      */
     @Override
     public void attach(org.fogofwarlabs.sc4j.engine.game.@NotNull Game game) {
         GameData setupData = this.gameData;
 
+        if (!(game.getRandom() instanceof LcgRandom lcgRandom)) {
+            throw Exceptions.newIllegalStateException("The SC:R game system needs the SC:R random generator, not {0}.", game.getRandom());
+        }
+
         this.engineGame      = game;
-        this.clock           = game.getClock();
+        this.random          = lcgRandom;
         this.hooks           = new ScrHooks(game);
         this.requirements    = ScrRequirementSystem.of(game);
         this.orders          = ScrOrderSystem.of(game);
         this.triggers        = ScrTriggerSystem.of(game);
         this.computerPlayers = ScrComputerPlayerSystem.of(game);
 
-        org.fogofwarlabs.sc4j.engine.player.Player[] players = new org.fogofwarlabs.sc4j.engine.player.Player[game.getPlayerCount()];
-
-        for (int index = 0; index < players.length; index++) {
-            players[index] = game.getPlayer(index);
-        }
-
-        this.unitSystem.setPlayers(players);
-
-        GameContent content = game.getContent();
-
-        this.statModifiers = new ScrStatModifier[content.getDefinition().getStats().getCount()];
-
-        this.addModifier(content, Stat.ARMOR, new ScrArmorModifier(this));
-        this.addModifier(content, ScrStats.SHIELD_ARMOR, new ScrShieldArmorModifier(this));
-        this.addModifier(content, Stat.WEAPON_DAMAGE, new ScrWeaponDamageModifier(this));
-        this.addModifier(content, Stat.WEAPON_RANGE, new ScrWeaponRangeModifier(this));
-        this.addModifier(content, Stat.TARGET_ACQUISITION_RANGE, new ScrTargetAcquisitionRangeModifier(this));
-        this.addModifier(content, Stat.SIGHT_RANGE, new ScrSightRangeModifier(this));
-        this.addModifier(content, Stat.TOP_SPEED, new ScrSpeedModifier(this));
-        this.addModifier(content, Stat.MAXIMUM_ENERGY, new ScrMaximumEnergyModifier(this));
-        this.addModifier(content, Stat.WEAPON_COOLDOWN, new ScrWeaponCooldownModifier(this));
-        this.addModifier(content, ScrStats.HANGAR_CAPACITY, new ScrHangarCapacityModifier(this));
-
-        for (UnitType type : content.getDefinition().getUnitTypes().getTypes().getTypes()) {
-            content.addDamageLayer(type, this.unitDamage.getShieldLayer());
-        }
+        this.statModifiers = new ScrStatModifiers(this, game);
 
         if (setupData != null) {
             this.gameData = setupData.createGameCopy(game.getContent());
+
+            this.unitSystem.setLifecycle(game.getUnitLifecycle(), game.getContent().getDefinition().getTypes(UnitType.KIND));
         }
 
         this.plugins           = ScrGameExtensionUtils.createPlugins(this);
@@ -738,28 +870,39 @@ public final class Game implements GameSystem, StateHashContributor {
         this.simulationPlugins = ScrSimulationExtensionUtils.createPlugins(this);
     }
 
-    private void addModifier(@NotNull GameContent content, @NotNull Stat stat, @NotNull ScrStatModifier modifier) {
-        content.addModifier(stat, modifier);
-
-        this.statModifiers[stat.getIndex()] = modifier;
-    }
-
     /**
-     * Applies the SC:R modifier of a stat to a value, on the native values ({@link ScrStatModifier#applyNative}): the modifier this game
-     * added to its content for the stat when it attached. The SC:R simulation calls this form, because its owners and type entries may lie
-     * past the player slots and the DAT tables (values EUD wrote); a stat without an SC:R modifier keeps the value.
+     * Applies the modifiers of a stat to a value ({@link ScrStatModifiers#apply}): through the engine rules for a player slot and entries that
+     * name content types, otherwise the SC:R effect on the native values, because the owners and type entries of the SC:R simulation may lie
+     * past the player slots and the DAT tables (values EUD wrote). A stat without an SC:R effect, and every stat before the game attaches, keeps
+     * the value.
      *
      * @param stat            the stat
      * @param player          the player DWORD of the owner
-     * @param unitTypeIndex   the units.dat entry of the unit type, or {@link ContentType#NO_INDEX} for a weapon stat without a unit
-     * @param weaponTypeIndex the weapons.dat entry of the weapon for a weapon stat, otherwise {@link ContentType#NO_INDEX}
+     * @param unitTypeIndex   the units.dat entry of the unit type, or {@link TypeRegistry#NO_INDEX} for a weapon stat without a unit
+     * @param weaponTypeIndex the weapons.dat entry of the weapon for a weapon stat, otherwise {@link TypeRegistry#NO_INDEX}
      * @param value           the table value
      * @return the modified value
      */
-    public int applyModifiers(@NotNull Stat stat, int player, int unitTypeIndex, int weaponTypeIndex, int value) {
-        ScrStatModifier modifier = stat.getIndex() < this.statModifiers.length ? this.statModifiers[stat.getIndex()] : null;
+    public int applyModifiers(@NotNull Stat<?> stat, int player, int unitTypeIndex, int weaponTypeIndex, int value) {
+        ScrStatModifiers modifiers = this.statModifiers;
 
-        return modifier != null ? modifier.applyNative(player, unitTypeIndex, weaponTypeIndex, value) : value;
+        return modifiers != null ? modifiers.apply(stat, player, unitTypeIndex, weaponTypeIndex, value) : value;
+    }
+
+    /**
+     * Returns the SC:R upgrade effects of the stats, which this game created when it attached.
+     *
+     * @return the stat modifiers
+     * @throws IllegalStateException if the game is not attached to its engine game yet
+     */
+    public @NotNull ScrStatModifiers getStatModifiers() {
+        ScrStatModifiers modifiers = this.statModifiers;
+
+        if (modifiers == null) {
+            throw Exceptions.newIllegalStateException("The SC:R game system is not attached to its engine game yet.");
+        }
+
+        return modifiers;
     }
 
     /**
@@ -828,26 +971,17 @@ public final class Game implements GameSystem, StateHashContributor {
     }
 
     /**
-     * @return the engine map model of the game's map, or {@code null} for a world not created from a map file
-     */
-    public @Nullable MapModel getMapModel() {
-        return this.mapModel;
-    }
-
-    /**
-     * Sets the engine map model of the game's map.
-     *
-     * @param mapModel the map model
-     */
-    public void setMapModel(@NotNull MapModel mapModel) {
-        this.mapModel = mapModel;
-    }
-
-    /**
-     * @return the random generator
+     * @return the random generator of the engine game
+     * @throws IllegalStateException if the game system is not attached yet
      */
     public @NotNull LcgRandom getRandom() {
-        return this.random;
+        LcgRandom attached = this.random;
+
+        if (attached == null) {
+            throw Exceptions.newIllegalStateException("The SC:R game system is not attached to its engine game yet.");
+        }
+
+        return attached;
     }
 
     /**
@@ -952,10 +1086,10 @@ public final class Game implements GameSystem, StateHashContributor {
     }
 
     /**
-     * @return the current frame, the counter of the engine frame clock
+     * @return the current frame: the native frame counter DWORD, which a tick that runs a frame advances ({@link #advanceFrame()})
      */
     public int getCurrentFrame() {
-        return this.requireClock().getFrame();
+        return this.currentFrame;
     }
 
     /**
@@ -965,11 +1099,9 @@ public final class Game implements GameSystem, StateHashContributor {
      * @param currentFrame the new current frame
      */
     public void setCurrentFrame(int currentFrame) {
-        // Sound events are not cleared here: the commands of a frame play their sounds at once, and only
-        // the client drains sound events, so a consumer draining after the step sees both.
-        FrameClock frameClock = this.requireClock();
-
-        if (frameClock.getFrame() != currentFrame) {
+        // Sound events are not cleared here: the commands of a frame play their sounds at once, and the replay
+        // session clears them before each loop's commands, so a client that reads them after the loop sees both.
+        if (this.currentFrame != currentFrame) {
             this.interfaceLink.getAttackAlertEvents().clear();
         }
 
@@ -977,7 +1109,7 @@ public final class Game implements GameSystem, StateHashContributor {
             this.finishOwnerInitialization();
         }
 
-        frameClock.setFrame(currentFrame);
+        this.currentFrame = currentFrame;
     }
 
     /**
@@ -988,30 +1120,21 @@ public final class Game implements GameSystem, StateHashContributor {
      * @param currentFrame the new frame counter
      */
     public void storeCurrentFrame(int currentFrame) {
-        this.requireClock().setFrame(currentFrame);
+        this.currentFrame = currentFrame;
     }
 
     /**
-     * Finishes the advance of the frame counter by the engine frame at the start of a frame, as {@link #setCurrentFrame} does for a changed
-     * frame: clears the attack alert events and, after frame {@code 0}, finishes the initialization of the execution scope, the unit
-     * registry, the foliage and the creep.
+     * Advances the frame counter at the start of a frame, as {@link #setCurrentFrame} does for a changed frame: the counter rises by one
+     * (DWORD overflow), the attack alert events are cleared and, after frame {@code 0}, the initialization of the execution scope, the unit
+     * registry, the foliage and the creep is finished.
      */
-    public void finishFrameAdvance() {
+    public void advanceFrame() {
+        this.currentFrame++;
         this.interfaceLink.getAttackAlertEvents().clear();
 
-        if (this.getCurrentFrame() != 0) {
+        if (this.currentFrame != 0) {
             this.finishOwnerInitialization();
         }
-    }
-
-    private @NotNull FrameClock requireClock() {
-        FrameClock frameClock = this.clock;
-
-        if (frameClock == null) {
-            throw Exceptions.newIllegalStateException("The SC:R game system is not attached to its engine game yet.");
-        }
-
-        return frameClock;
     }
 
     /**
@@ -1225,6 +1348,16 @@ public final class Game implements GameSystem, StateHashContributor {
     }
 
     /**
+     * Sets the replay session that runs the game's loops, whose state between ticks the game's snapshot holds ({@link #writeSnapshot}); a new
+     * session replaces the previous one.
+     *
+     * @param replaySession the replay session
+     */
+    public void setReplaySession(@NotNull ReplaySession replaySession) {
+        this.replaySession = replaySession;
+    }
+
+    /**
      * @return the established selection context, or {@code null} when unavailable
      */
     public @Nullable UnitSelection getSelection() {
@@ -1288,7 +1421,7 @@ public final class Game implements GameSystem, StateHashContributor {
      * @return the established fog descriptors and visibility context, or {@code null} before initialization
      */
     public @Nullable SightCoverage getSightCoverage() {
-        return this.sightCoverage;
+        return this.sightSystem.getCoverage();
     }
 
     /**
@@ -1298,7 +1431,7 @@ public final class Game implements GameSystem, StateHashContributor {
      * @throws UnsupportedOperationException if the sight coverage is not initialized
      */
     public @NotNull SightCoverage requireSightCoverage() {
-        SightCoverage sightCoverage = this.sightCoverage;
+        SightCoverage sightCoverage = this.sightSystem.getCoverage();
 
         if (sightCoverage == null) {
             throw Exceptions.newUnsupportedOperationException("The sight coverage is not initialized.");
@@ -1314,18 +1447,14 @@ public final class Game implements GameSystem, StateHashContributor {
      * @throws IllegalStateException if fog storage is already initialized
      */
     public void setSightCoverage(@NotNull SightCoverage sightCoverage) {
-        if (this.sightCoverage != null) {
-            throw Exceptions.newIllegalStateException("Native fog storage is already initialized.");
-        }
-
-        this.sightCoverage = sightCoverage;
+        this.sightSystem.setCoverage(sightCoverage);
     }
 
     /**
      * @return the explicitly initialized creep context, or {@code null} before its producer runs
      */
     public @Nullable CreepField getCreepField() {
-        return this.creepField;
+        return this.creepSystem.getField();
     }
 
     /**
@@ -1335,7 +1464,7 @@ public final class Game implements GameSystem, StateHashContributor {
      * @throws UnsupportedOperationException if the creep field is not initialized
      */
     public @NotNull CreepField requireCreepField() {
-        CreepField creepField = this.creepField;
+        CreepField creepField = this.creepSystem.getField();
 
         if (creepField == null) {
             throw Exceptions.newUnsupportedOperationException("The creep field is not initialized.");
@@ -1351,18 +1480,14 @@ public final class Game implements GameSystem, StateHashContributor {
      * @throws IllegalStateException if the creep context is already installed
      */
     public void setCreepField(@NotNull CreepField creepField) {
-        if (this.creepField != null) {
-            throw Exceptions.newIllegalStateException("Native creep is already initialized.");
-        }
-
-        this.creepField = creepField;
+        this.creepSystem.setField(creepField);
     }
 
     /**
      * @return the established creep recession counters, or {@code null} before initialization
      */
     public @Nullable CreepRecession getCreepRecession() {
-        return this.creepRecession;
+        return this.creepSystem.getRecession();
     }
 
     /**
@@ -1372,7 +1497,7 @@ public final class Game implements GameSystem, StateHashContributor {
      * @throws UnsupportedOperationException if the creep recession is not initialized
      */
     public @NotNull CreepRecession requireCreepRecession() {
-        CreepRecession creepRecession = this.creepRecession;
+        CreepRecession creepRecession = this.creepSystem.getRecession();
 
         if (creepRecession == null) {
             throw Exceptions.newUnsupportedOperationException("The creep recession is not initialized.");
@@ -1388,11 +1513,7 @@ public final class Game implements GameSystem, StateHashContributor {
      * @throws IllegalStateException if the recession context is already installed
      */
     public void setCreepRecession(@NotNull CreepRecession creepRecession) {
-        if (this.creepRecession != null) {
-            throw Exceptions.newIllegalStateException("Native creep recession is already initialized.");
-        }
-
-        this.creepRecession = creepRecession;
+        this.creepSystem.setRecession(creepRecession);
     }
 
     /**
@@ -1436,7 +1557,7 @@ public final class Game implements GameSystem, StateHashContributor {
      * @return the initialized resource-area records, or {@code null} before the map postprocessing
      */
     public @Nullable ResourceAreas getResourceAreas() {
-        return this.resourceAreas;
+        return this.resourceAreaSystem.getAreas();
     }
 
     /**
@@ -1446,7 +1567,7 @@ public final class Game implements GameSystem, StateHashContributor {
      * @throws UnsupportedOperationException if the resource areas are not initialized
      */
     public @NotNull ResourceAreas requireResourceAreas() {
-        ResourceAreas resourceAreas = this.resourceAreas;
+        ResourceAreas resourceAreas = this.resourceAreaSystem.getAreas();
 
         if (resourceAreas == null) {
             throw Exceptions.newUnsupportedOperationException("The resource areas are not initialized.");
@@ -1462,11 +1583,7 @@ public final class Game implements GameSystem, StateHashContributor {
      * @throws IllegalStateException if the resource areas are already installed
      */
     public void setResourceAreas(@NotNull ResourceAreas resourceAreas) {
-        if (this.resourceAreas != null) {
-            throw Exceptions.newIllegalStateException("Native resource areas are already initialized.");
-        }
-
-        this.resourceAreas = resourceAreas;
+        this.resourceAreaSystem.setAreas(resourceAreas);
     }
 
     /**
@@ -1546,17 +1663,17 @@ public final class Game implements GameSystem, StateHashContributor {
     /**
      * @return the trigger scheduling context, or {@code null} before initialization
      */
-    public @Nullable TriggerContext getTriggerContext() {
-        return this.triggerContext;
+    public @Nullable ScrTriggerContext getTriggerContext() {
+        return this.triggerContextSystem.getContext();
     }
 
     /**
-     * Sets the trigger scheduling context and binds it to this world ({@link TriggerContext#setWorld}).
+     * Sets the trigger scheduling context and binds it to this world ({@link ScrTriggerContext#setWorld}).
      *
      * @param triggerContext the trigger scheduling and record state
      */
-    public void setTriggerContext(@NotNull TriggerContext triggerContext) {
-        this.triggerContext = triggerContext;
+    public void setTriggerContext(@NotNull ScrTriggerContext triggerContext) {
+        this.triggerContextSystem.setContext(triggerContext);
 
         triggerContext.setWorld(this);
     }
@@ -1624,35 +1741,56 @@ public final class Game implements GameSystem, StateHashContributor {
     }
 
     /**
-     * @return the player table (players, start locations and per-player tables)
+     * @return the player table (players, start locations and per-player tables), the game's player table under {@link PlayerTable#KEY}
      */
     public @NotNull PlayerTable getPlayerTable() {
         return this.playerTable;
     }
 
     /**
-     * @return the unit storage (pool, finder, registry)
+     * @return the unit storage (pool, finder, creation inputs), the game's unit system under {@link UnitSystem#KEY}
      */
     public @NotNull UnitSystem getUnitSystem() {
         return this.unitSystem;
     }
 
     /**
-     * @return the sprite storage (image, sprite and sprite-effect pools)
+     * @return the unit registry storage, the game's unit registry system under {@link ScrUnitRegistrySystem#KEY}
+     */
+    public @NotNull ScrUnitRegistrySystem getUnitRegistrySystem() {
+        return this.unitRegistrySystem;
+    }
+
+    /**
+     * @return the sprite storage (image, sprite and sprite-effect pools), the game's sprite system under {@link SpriteSystem#KEY}
      */
     public @NotNull SpriteSystem getSpriteSystem() {
         return this.spriteSystem;
     }
 
     /**
-     * @return the path storage (terrain contours, path pool and workspaces)
+     * @return the path storage (terrain contours, path pool and workspaces), the game's path system under {@link PathSystem#KEY}
      */
     public @NotNull PathSystem getPathSystem() {
         return this.pathSystem;
     }
 
     /**
-     * @return the game context values no system owns
+     * @return the creep storage (creep field and creep recession), the game's creep system under {@link ScrCreepSystem#KEY}
+     */
+    public @NotNull ScrCreepSystem getCreepSystem() {
+        return this.creepSystem;
+    }
+
+    /**
+     * @return the shared sight and fog storage (sight coverage), the game's sight system under {@link ScrSightSystem#KEY}
+     */
+    public @NotNull ScrSightSystem getSightSystem() {
+        return this.sightSystem;
+    }
+
+    /**
+     * @return the game context values no other system owns, the game's game context under {@link GameContext#KEY}
      */
     public @NotNull GameContext getGameContext() {
         return this.gameContext;
@@ -1663,13 +1801,6 @@ public final class Game implements GameSystem, StateHashContributor {
      */
     public @NotNull InterfaceLink getInterfaceLink() {
         return this.interfaceLink;
-    }
-
-    /**
-     * @return the phases of a frame of this game, in the order the game fixes; a phase can be replaced at its position
-     */
-    public @NotNull FramePhaseList getFramePhases() {
-        return this.framePhases;
     }
 
     /**
@@ -2499,17 +2630,22 @@ public final class Game implements GameSystem, StateHashContributor {
     }
 
     /**
-     * Creates the order storage with the established runtime capacity.
+     * Initializes the order pool with the established capacity: the order storage of the engine game's order pool.
      *
      * @param capacity the established runtime order capacity
-     * @throws IllegalStateException if order storage is already initialized
+     * @throws IllegalArgumentException if the capacity is not positive
+     * @throws IllegalStateException    if order storage is already initialized or the engine order pool is not laid out yet
      */
     public void initializeOrderPool(int capacity) {
         if (this.orderPool != null) {
             throw Exceptions.newIllegalStateException("Native order storage is already initialized.");
         }
 
-        this.orderPool = new OrderPool(capacity);
+        OrderPool pool = this.requireOrderStorage();
+
+        pool.establishCapacity(capacity);
+
+        this.orderPool = pool;
     }
 
     /**
@@ -2541,7 +2677,9 @@ public final class Game implements GameSystem, StateHashContributor {
             throw Exceptions.newIllegalStateException("Native world initialization requires all native pools and selection context.");
         }
 
-        if (this.unitSystem.getUnitRegistry() != null && this.unitSystem.getUnitRegistry().hasPendingSubscriberEffects()) {
+        UnitRegistry unitRegistry = this.unitRegistrySystem.getRegistry();
+
+        if (unitRegistry != null && unitRegistry.hasPendingSubscriberEffects()) {
             throw Exceptions.newIllegalStateException("Native registry subscriber effects remain pending.");
         }
 
@@ -2558,526 +2696,401 @@ public final class Game implements GameSystem, StateHashContributor {
             this.executionScope.finishInitialization();
         }
 
-        if (this.unitSystem.getUnitRegistry() != null) {
-            this.unitSystem.getUnitRegistry().finishInitialization();
+        UnitRegistry unitRegistry = this.unitRegistrySystem.getRegistry();
+
+        if (unitRegistry != null) {
+            unitRegistry.finishInitialization();
         }
 
         if (this.foliage != null) {
             this.foliage.finishInitialization();
         }
 
-        if (this.creepField != null) {
-            this.creepField.finishInitialization();
+        CreepField creepField = this.creepSystem.getField();
+
+        if (creepField != null) {
+            creepField.finishInitialization();
         }
     }
 
     /**
-     * Mixes this part of the simulation state into the hash: the SC:R state hash of {@link #computeStateHash()}, which the
-     * engine state hash mixes after its clock, random generator and pools.
+     * Brings the local state in line with the shared state the game just read from a snapshot: clears or rebuilds the local values that follow
+     * the shared entities, such as the local entities derived from them.
+     * <p>
+     * Rebuilds the secondary sprite effects from the fog sprites of the restored sprite pool ({@link SpriteSystem#rebuildSecondarySpriteEffects}),
+     * then the selection nodes and the selection flags of the sprites from the local selection ({@link SelectionImages#rebuildNodes}); every new
+     * node runs its Init script.
+     */
+    @Override
+    public void rebuildLocalState() {
+        this.spriteSystem.rebuildSecondarySpriteEffects();
+        this.selectionImages.rebuildNodes();
+    }
+
+    /**
+     * Mixes this part of the simulation state into the hash.
+     * <p>
+     * Mixes the state this game system keeps itself, without the values that follow the local player: the frame and turn counters, the cheat
+     * switch, the first psi provider, the world readiness, the frame ({@link GameFrame#computeStateHash}), the registered map strings, the
+     * execution scope, the foliage ({@link Foliage#computeStateHash}), the command dispatch markers, the random generator with its call counts,
+     * the tile update countdown, the map's dimensions and tileset, its tiles as every client shares them ({@link GameMap#getSharedTileId}: a creep
+     * tile without the variant each client draws from its own runtime random generator) and their flags (without the temporary creep flag, which
+     * marks the creep graphics the local view shows), whether the order pool exists, the building power refresh, the unit strength tables, the
+     * order pool and the selection ({@link UnitSelection#computeStateHash}). The engine state hash mixes it after its clock, random generator and
+     * pools, and before the data-owning systems registered after this one ({@link #register}).
      *
      * @param hash the hash being computed
      */
     @Override
     public void contributeStateHash(@NotNull StateHash hash) {
-        hash.mixLong(this.computeStateHash());
-    }
+        hash.mix(this.getCurrentFrame());
+        hash.mix(this.turnCount);
+        hash.mixBoolean(this.cheatsEnabled);
+        hash.mix(this.psi.getFirstProviderIndex());
+        hash.mixBoolean(this.worldInitialized);
 
-    /**
-     * Computes a deterministic hash over the represented simulation state.
-     *
-     * @return the state hash
-     */
-    public long computeStateHash() {
-        PlayerRelations playerRelations = this.playerTable.getPlayerRelations();
-        PlayerUpgrades playerUpgrades = this.playerTable.getPlayerUpgrades();
-        UnitAccounting unitAccounting = this.playerTable.getUnitAccounting();
-        ProductionStatistics productionStatistics = this.playerTable.getProductionStatistics();
-
-        UnitPool unitPool = this.unitSystem.getUnitPool();
-        UnitSpatialIndex unitSpatialIndex = this.unitSystem.getUnitSpatialIndex();
-        UnitRegistry unitRegistry = this.unitSystem.getUnitRegistry();
-        UnitCreationContext unitCreationContext = this.unitSystem.getUnitCreationContext();
-
-        SpriteImagePool imagePool = this.spriteSystem.getImagePool();
-        SpritePool spritePool = this.spriteSystem.getSpritePool();
-        SpriteEffectPool spriteEffectPool = this.spriteSystem.getSpriteEffectPool();
-        SpriteEffect startupSpriteEffect = this.spriteSystem.getStartupSpriteEffect();
-
-        PathPool pathPool = this.pathSystem.getPathPool();
-        LocalPathSearch localPathSearch = this.pathSystem.getLocalPathSearch();
-        UnitPath unitPath = this.pathSystem.getUnitPath();
-        TerrainContours terrainContours = this.pathSystem.getTerrainContours();
-
-        byte[] lastErrorBytes = this.gameContext.getLastErrorBytes();
-
-        long hash = STATE_HASH_OFFSET_BASIS;
-
-        hash = mix(hash, this.getCurrentFrame());
-        hash = mix(hash, this.turnCount);
-        hash = mix(hash, this.cheatsEnabled ? 1 : 0);
-        hash = mix(hash, this.psi.getFirstProviderIndex());
-        hash = mix(hash, this.worldInitialized ? 1 : 0);
-
-        hash = mix(hash, this.frame == null ? 0 : 1);
+        hash.mixBoolean(this.frame != null);
 
         if (this.frame != null) {
-            hash = mix(hash, this.frame.computeStateHash(0));
-        }
-
-        hash = mix(hash, playerRelations == null ? 0 : 1);
-        hash = mix(hash, pathPool == null ? 0 : 1);
-
-        if (pathPool != null) {
-            hash = mix(hash, pathPool.computeStateHash(0));
-        }
-
-        hash = mix(hash, localPathSearch == null ? 0 : 1);
-
-        if (localPathSearch != null) {
-            hash = mix(hash, localPathSearch.computeStateHash(0));
-        }
-
-        hash = mix(hash, unitPath == null || unitPath.getConsideredCollisionUnit() == null
-                         ? 0
-                         : unitPath.getConsideredCollisionUnit().getIndex());
-
-        if (playerRelations != null) {
-            hash = mix(hash, playerRelations.computeStateHash(0));
-        }
-
-        hash = mix(hash, this.triggerContext == null ? 0 : 1);
-
-        if (this.triggerContext != null) {
-            hash = mix(hash, this.triggerContext.computeStateHash(0));
+            hash.mix(this.frame.computeStateHash(0));
         }
 
         MapStringSection mapStrings = this.interfaceLink.getMessageLines().getMapStringSection();
 
         if (mapStrings != null && mapStrings.getRegisteredStringCount() != 0) {
-            hash = mix(hash, mapStrings.computeRegisteredStringHash(0));
+            hash.mix(mapStrings.computeRegisteredStringHash(0));
         }
 
-        hash = mix(hash, this.executionScope == null ? 0 : 1);
+        hash.mixBoolean(this.executionScope != null);
 
         if (this.executionScope != null) {
-            hash = mix(hash, this.executionScope.isInitializationActive() ? 1 : 0);
-            hash = mix(hash, this.executionScope.getFramePhase());
+            hash.mixBoolean(this.executionScope.isInitializationActive());
+            hash.mix(this.executionScope.getFramePhase());
         }
 
-        hash = mix(hash, playerUpgrades == null ? 0 : 1);
-
-        if (playerUpgrades != null) {
-            hash = mix(hash, playerUpgrades.computeStateHash(0));
-        }
-
-        hash = mix(hash, unitAccounting == null ? 0 : 1);
-
-        if (unitAccounting != null) {
-            hash = unitAccounting.computeStateHash(hash);
-        }
-
-        hash = mix(hash, unitRegistry == null ? 0 : 1);
-
-        if (unitRegistry != null) {
-            hash = mix(hash, unitRegistry.computeStateHash(0));
-        }
-
-        hash = mix(hash, productionStatistics == null ? 0 : 1);
-
-        if (productionStatistics != null) {
-            hash = mix(hash, productionStatistics.computeStateHash(0));
-        }
-
-        hash = mix(hash, this.foliage == null ? 0 : 1);
+        hash.mixBoolean(this.foliage != null);
 
         if (this.foliage != null) {
-            hash = mix(hash, this.foliage.computeStateHash(0));
+            hash.mix(this.foliage.computeStateHash(0));
         }
 
-        hash = mix(hash, unitSpatialIndex == null ? 0 : 1);
+        LcgRandom generator = this.getRandom();
 
-        if (unitSpatialIndex != null) {
-            hash = mix(hash, unitSpatialIndex.hasQueryBounds() ? 1 : 0);
-            hash = mix(hash, unitSpatialIndex.getMinimumQueryDimension(true));
-            hash = mix(hash, unitSpatialIndex.getMinimumQueryDimension(false));
-            hash = mix(hash, unitSpatialIndex.getCount());
-
-            for (int edgeIndex = 0; edgeIndex < unitSpatialIndex.getCount(); edgeIndex++) {
-                hash = mix(hash, unitSpatialIndex.getUnitIndex(true, edgeIndex));
-                hash = mix(hash, unitSpatialIndex.getCoordinate(true, edgeIndex));
-                hash = mix(hash, unitSpatialIndex.getUnitIndex(false, edgeIndex));
-                hash = mix(hash, unitSpatialIndex.getCoordinate(false, edgeIndex));
-            }
-
-            byte[] flyingCounts = unitSpatialIndex.getFlyingUnitCounts();
-
-            hash = mix(hash, flyingCounts == null ? -1 : flyingCounts.length);
-
-            if (flyingCounts != null) {
-                for (byte count : flyingCounts) {
-                    hash = mix(hash, Byte.toUnsignedInt(count));
-                }
-            }
-        }
-
-        hash = mix(hash, this.commandDispatchMarkerCount);
-        hash = mix(hash, this.random.getState());
-        hash = mix(hash, this.random.getEnabled());
-        hash = mix(hash, this.random.getTotalRandomCounts());
-        hash = mix(hash, this.updateTilesCountdown);
+        hash.mix(this.commandDispatchMarkerCount);
+        hash.mix(generator.getState());
+        hash.mix(generator.getEnabled());
+        hash.mix(generator.getTotalRandomCounts());
+        hash.mix(this.updateTilesCountdown);
 
         for (int sourceIndex = 0; sourceIndex < LcgRandom.SOURCE_COUNT; sourceIndex++) {
-            hash = mix(hash, this.random.getCallCount(sourceIndex));
+            hash.mix(generator.getCallCount(sourceIndex));
         }
 
-        for (int playerIndex = 0; playerIndex < PlayerTable.PLAYER_SLOTS; playerIndex++) {
-            Player player = this.playerTable.getPlayer(playerIndex);
+        this.contributeMapHash(hash);
 
-            if (player == null) {
-                hash = mix(hash, -1);
-            } else {
-                hash = mix(hash, player.getCommandPlayerIndex());
-                hash = mix(hash, player.getId());
-                hash = mix(hash, player.getType());
-                hash = mix(hash, player.getRace());
-                hash = mix(hash, player.getTeam());
-                hash = mix(hash, player.getVictoryState());
-                hash = mix(hash, player.getMinerals());
-                hash = mix(hash, player.getGatheredMinerals());
-                hash = mix(hash, player.getGatheredGas());
-                hash = mix(hash, player.getGas());
-            }
+        hash.mixBoolean(this.orderPool != null);
+        hash.mix(this.buildingPowerRefresh == null ? -1 : this.buildingPowerRefresh);
+
+        this.contributeUnitStrengthHash(hash);
+        this.contributeOrderPoolHash(hash);
+
+        hash.mixBoolean(this.selection != null);
+
+        if (this.selection != null) {
+            hash.mixLong(this.selection.computeStateHash());
+        }
+    }
+
+    /**
+     * Writes this part of the simulation state.
+     * <p>
+     * Writes the counters this game system keeps (the frame, the turns, the command dispatch markers, the requested speed, the tile update
+     * countdown, the building power refresh), the cheat switch, the world readiness and the reason the game ended, then whether each of the
+     * execution scope, the frame ({@link GameFrame#writeSnapshot}), the map strings ({@link MapStringSection#writeSnapshot}) and the foliage
+     * ({@link Foliage#writeSnapshot}) exists and its state, then the map's tiles and flags ({@link GameMap#writeSnapshot}) without the temporary
+     * creep flag, then the live tables that EUD writes change: whether the unit strength table exists and its strengths
+     * ({@link UnitStrengthTable#getLiveStrengths}), the flee distances and damage multipliers ({@link UnitDamage}) and the costs the cost tests
+     * last stored ({@link CostTests}), then the psi providers ({@link UnitPsi#writeSnapshot}), whether the selection exists and its state
+     * ({@link UnitSelection#writeSnapshot}), whether each of the game's data copy ({@link GameData#writeSnapshot}), the frame runner
+     * ({@link ReplayFrameRunner#writeSnapshot}) and the replay session ({@link ReplaySession#writeSnapshot}) exists and its state, the local
+     * vision ({@link LocalVision#writeSnapshot}) and the message lines ({@link MessageLines#writeSnapshot}). The random generator and the tick
+     * clock are the engine snapshot's own part; the order pool and the projectiles are their owners' part. Writing changes no state: no psi
+     * provider leaves its list and no selection image is unlinked.
+     *
+     * @param writer the writer of the snapshot
+     */
+    @Override
+    public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
+        Integer powerRefresh = this.buildingPowerRefresh;
+        GameEnd gameEnd = this.end;
+
+        writer.writeInt(this.currentFrame);
+        writer.writeInt(this.turnCount);
+        writer.writeInt(this.commandDispatchMarkerCount);
+        writer.writeInt(this.requestedGameSpeed);
+        writer.writeInt(this.updateTilesCountdown);
+
+        if (writer.writePresence(powerRefresh)) {
+            writer.writeInt(powerRefresh);
         }
 
-        hash = mix(hash, this.map.getWidth());
-        hash = mix(hash, this.map.getHeight());
-        hash = mix(hash, this.map.getTileset());
+        writer.writeBoolean(this.cheatsEnabled);
+        writer.writeBoolean(this.worldInitialized);
+        writer.writeInt(gameEnd == null ? NO_GAME_END : gameEnd.ordinal());
 
-        if (this.gameContext.hasContextTilesetOverride()) {
-            hash = mix(hash, this.gameContext.getContextTileset());
+        GameExecutionScope scope = this.executionScope;
+
+        if (writer.writePresence(scope)) {
+            scope.writeSnapshot(writer);
         }
+
+        GameFrame gameFrame = this.frame;
+
+        if (writer.writePresence(gameFrame)) {
+            gameFrame.writeSnapshot(writer);
+        }
+
+        MapStringSection mapStrings = this.interfaceLink.getMessageLines().getMapStringSection();
+
+        if (writer.writePresence(mapStrings)) {
+            mapStrings.writeSnapshot(writer);
+        }
+
+        Foliage gameFoliage = this.foliage;
+
+        if (writer.writePresence(gameFoliage)) {
+            gameFoliage.writeSnapshot(writer);
+        }
+
+        this.map.writeSnapshot(writer, MapTileFlags.TEMPORARY_CREEP);
+
+        UnitStrengthTable strengths = this.unitStrengthTable;
+
+        if (writer.writePresence(strengths)) {
+            writer.writeInts(strengths.getLiveStrengths());
+        }
+
+        writer.writeInts(this.unitDamage.getFleeDistances());
+        writer.writeInts(this.unitDamage.getDamageMultipliers());
+        writer.writeInts(this.costTests.getMineralCosts());
+        writer.writeInts(this.costTests.getGasCosts());
+        writer.writeInts(this.costTests.getSupplyCosts());
+
+        this.psi.writeSnapshot(writer);
+
+        UnitSelection unitSelection = this.selection;
+
+        if (writer.writePresence(unitSelection)) {
+            unitSelection.writeSnapshot(writer);
+        }
+
+        GameData data = this.gameData;
+
+        if (writer.writePresence(data)) {
+            data.writeSnapshot(writer);
+        }
+
+        ReplayFrameRunner frameRunner = this.replayFrameRunner;
+
+        if (writer.writePresence(frameRunner)) {
+            frameRunner.writeSnapshot(writer);
+        }
+
+        ReplaySession session = this.replaySession;
+
+        if (writer.writePresence(session)) {
+            session.writeSnapshot(writer);
+        }
+
+        this.localVision.writeSnapshot(writer);
+        this.interfaceLink.getMessageLines().writeSnapshot(writer);
+    }
+
+    /**
+     * Reads this part of the simulation state back, replacing the current values. The temporary creep flag of the map tiles, which marks the
+     * creep graphics the local view shows, stays as it is.
+     *
+     * @param reader the reader of the snapshot
+     * @throws IOException if the snapshot ends early, the game and the snapshot differ in which parts exist, or the values do not fit the parts
+     */
+    @Override
+    public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+        this.currentFrame               = reader.readInt();
+        this.turnCount                  = reader.readInt();
+        this.commandDispatchMarkerCount = reader.readInt();
+        this.requestedGameSpeed         = reader.readInt();
+        this.updateTilesCountdown       = reader.readInt();
+        this.buildingPowerRefresh       = reader.readBoolean() ? reader.readInt() : null;
+
+        this.cheatsEnabled    = reader.readBoolean();
+        this.worldInitialized = reader.readBoolean();
+        this.end              = readGameEnd(reader.readInt());
+
+        GameExecutionScope scope = this.executionScope;
+
+        if (reader.readPresence(scope, "execution scope")) {
+            scope.readSnapshot(reader);
+        }
+
+        GameFrame gameFrame = this.frame;
+
+        if (reader.readPresence(gameFrame, "frame")) {
+            gameFrame.readSnapshot(reader, this.unitSystem.getUnitPool());
+        }
+
+        MapStringSection mapStrings = this.interfaceLink.getMessageLines().getMapStringSection();
+
+        if (reader.readPresence(mapStrings, "map string section")) {
+            mapStrings.readSnapshot(reader);
+        }
+
+        Foliage gameFoliage = this.foliage;
+
+        if (reader.readPresence(gameFoliage, "foliage")) {
+            gameFoliage.readSnapshot(reader);
+        }
+
+        this.map.readSnapshot(reader, MapTileFlags.TEMPORARY_CREEP);
+
+        UnitStrengthTable strengths = this.unitStrengthTable;
+
+        if (reader.readPresence(strengths, "unit strength table")) {
+            reader.readInts(strengths.getLiveStrengths());
+        }
+
+        reader.readInts(this.unitDamage.getFleeDistances());
+        reader.readInts(this.unitDamage.getDamageMultipliers());
+        reader.readInts(this.costTests.getMineralCosts());
+        reader.readInts(this.costTests.getGasCosts());
+        reader.readInts(this.costTests.getSupplyCosts());
+
+        this.psi.readSnapshot(reader);
+
+        UnitSelection unitSelection = this.selection;
+
+        if (reader.readPresence(unitSelection, "selection")) {
+            unitSelection.readSnapshot(reader);
+        }
+
+        GameData data = this.gameData;
+
+        if (reader.readPresence(data, "game data")) {
+            data.readSnapshot(reader);
+        }
+
+        ReplayFrameRunner frameRunner = this.replayFrameRunner;
+
+        if (reader.readPresence(frameRunner, "frame runner")) {
+            frameRunner.readSnapshot(reader);
+        }
+
+        ReplaySession session = this.replaySession;
+
+        if (reader.readPresence(session, "replay session")) {
+            session.readSnapshot(reader);
+        }
+
+        this.localVision.readSnapshot(reader);
+        this.interfaceLink.getMessageLines().readSnapshot(reader);
+    }
+
+    /**
+     * Returns the reason a game ended from its state snapshot value.
+     *
+     * @param ordinal the ordinal of the reason, or {@link #NO_GAME_END}
+     * @return the reason, or {@code null} for a game that did not end
+     * @throws IOException if the value names no reason
+     */
+    private static @Nullable GameEnd readGameEnd(int ordinal) throws IOException {
+        if (ordinal == NO_GAME_END) {
+            return null;
+        }
+
+        GameEnd[] reasons = GameEnd.values();
+
+        if (ordinal < 0 || ordinal >= reasons.length) {
+            throw Exceptions.newIOException("Invalid game end {0} in the state snapshot.", ordinal);
+        }
+
+        return reasons[ordinal];
+    }
+
+    private void contributeMapHash(@NotNull StateHash hash) {
+        hash.mix(this.map.getWidth());
+        hash.mix(this.map.getHeight());
+        hash.mix(this.map.getTileset());
 
         for (int tileIndex = 0; tileIndex < this.map.getTileCount(); tileIndex++) {
-            hash = mix(hash, this.map.getTileIdentifier(tileIndex));
+            hash.mix(this.map.getSharedTileId(tileIndex));
         }
 
-        hash = mix(hash, this.map.hasTileFlags() ? 1 : 0);
-        hash = mix(hash, this.map.hasOverlayTiles() ? this.map.getTileCount() : -1);
+        hash.mixBoolean(this.map.hasTileFlags());
+        hash.mix(this.map.hasOverlayTiles() ? this.map.getTileCount() : -1);
 
         if (this.map.hasOverlayTiles()) {
             for (int tileIndex = 0; tileIndex < this.map.getTileCount(); tileIndex++) {
-                hash = mix(hash, this.map.getOverlayTileIdentifier(tileIndex));
+                hash.mix(this.map.getOverlayTileId(tileIndex));
             }
         }
 
         if (this.map.hasTileFlags()) {
             for (int tileIndex = 0; tileIndex < this.map.getTileFlagCount(); tileIndex++) {
-                hash = mix(hash, this.map.getTileFlags(tileIndex));
+                hash.mix(this.map.getTileFlags(tileIndex) & ~MapTileFlags.TEMPORARY_CREEP);
             }
         }
+    }
 
-        for (StartLocation startLocation : this.playerTable.getStartLocations()) {
-            hash = mix(hash, startLocation.getOwner());
-            hash = mix(hash, startLocation.getX());
-            hash = mix(hash, startLocation.getY());
+    private void contributeUnitStrengthHash(@NotNull StateHash hash) {
+        UnitStrengthTable strengths = this.unitStrengthTable;
+
+        hash.mixBoolean(strengths != null);
+
+        if (strengths == null) {
+            return;
         }
 
-        hash = mix(hash, unitPool == null ? 0 : 1);
-
-        if (unitPool != null) {
-            hash = mix(hash, unitPool.getCapacity());
-            hash = mix(hash, unitPool.getFirstFreeIndex());
-            hash = mix(hash, unitPool.getAllocatedCount());
-            hash = mix(hash, unitPool.getFirstCreatedIndex(false));
-            hash = mix(hash, unitPool.getFirstCreatedIndex(true));
-            hash = mix(hash, unitPool.getFirstDeadIndex());
-            hash = mix(hash, unitPool.getLastDeadIndex());
-            hash = mix(hash, unitPool.getLastCreatedIndex(false));
-            hash = mix(hash, unitPool.getLastCreatedIndex(true));
-
-            for (int owner = 0; owner < PlayerTable.PLAYER_SLOTS; owner++) {
-                hash = mix(hash, unitPool.getFirstOwnerIndex(owner));
+        for (int direction = 0; direction < UnitStrengthTable.DIRECTION_COUNT; direction++) {
+            for (int unitType = 0; unitType < ScrUnitIds.NONE; unitType++) {
+                hash.mix(strengths.getStrength(unitType, direction));
             }
 
-            for (int poolIndex = 1; poolIndex <= unitPool.getCapacity(); poolIndex++) {
-                Unit unit = unitPool.getUnit(poolIndex);
-
-                hash = mix(hash, unitPool.getGeneration(poolIndex));
-                hash = mix(hash, unitPool.getNextFreeIndex(poolIndex));
-                hash = mix(hash, unitPool.getPreviousOwnerIndex(poolIndex));
-                hash = mix(hash, unitPool.getNextOwnerIndex(poolIndex));
-                hash = mix(hash, unitPool.getCreationTag(poolIndex));
-                hash = mix(hash, unitPool.getPreviousCreatedIndex(poolIndex));
-                hash = mix(hash, unitPool.getNextCreatedIndex(poolIndex));
-                hash = mix(hash, unitPool.isAllocated(poolIndex) ? 1 : 0);
-                hash = unit.computeStateHash(hash);
-
-                Sprite sprite = unit.getSpriteOrNull();
-                Unit subunit = unit.getSubunit();
-
-                hash = mix(hash, sprite == null ? -1 : sprite.getPoolIndex());
-                hash = mix(hash, subunit == null ? 0 : subunit.getIndex());
-
-                Unit targetUnit = unit.getOrderTargetUnit();
-                Unit parentUnit = unit.getParentUnit();
-                Unit movementTargetUnit = unit.getMovementTargetUnit();
-                OrderPool.Order firstOrder = unit.getFirstOrder();
-                OrderPool.Order lastOrder = unit.getLastOrder();
-
-                hash = mix(hash, targetUnit == null ? 0 : targetUnit.getIndex());
-                hash = mix(hash, parentUnit == null ? 0 : parentUnit.getIndex());
-                hash = mix(hash, movementTargetUnit == null ? 0 : movementTargetUnit.getIndex());
-                hash = mix(hash, unit.getPathIndex());
-                hash = mix(hash, firstOrder == null ? -1 : firstOrder.getPoolIndex());
-                hash = mix(hash, lastOrder == null ? -1 : lastOrder.getPoolIndex());
+            for (int added = 0; added < strengths.getAddedCount(); added++) {
+                hash.mix(strengths.getStrength(ScrAddedUnitTypes.FIRST_ID + added, direction));
             }
         }
+    }
 
-        hash = mix(hash, this.orderPool == null ? 0 : 1);
-        hash = mix(hash, lastErrorBytes == null ? -1 : lastErrorBytes.length);
-        hash = mix(hash, this.buildingPowerRefresh == null ? -1 : this.buildingPowerRefresh);
+    private void contributeOrderPoolHash(@NotNull StateHash hash) {
+        OrderPool orders = this.orderPool;
 
-        if (lastErrorBytes != null) {
-            for (byte value : lastErrorBytes) {
-                hash = mix(hash, Byte.toUnsignedInt(value));
-            }
+        if (orders == null) {
+            return;
         }
 
-        hash = mix(hash, terrainContours == null ? 0 : 1);
+        OrderPool.Order firstFreeOrder = orders.getFirstFreeOrder();
+        OrderPool.Order lastFreeOrder = orders.getLastFreeOrder();
 
-        if (terrainContours != null) {
-            for (int direction = 0; direction < TerrainContours.DIRECTION_COUNT; direction++) {
-                int boundaryCount = terrainContours.getBoundaryCount(direction);
+        hash.mix(orders.getCapacity());
+        hash.mix(orders.getAllocatedCount());
+        hash.mix(firstFreeOrder == null ? -1 : firstFreeOrder.getPoolIndex());
+        hash.mix(lastFreeOrder == null ? -1 : lastFreeOrder.getPoolIndex());
 
-                hash = mix(hash, boundaryCount);
+        for (int poolIndex = 0; poolIndex < orders.getCapacity(); poolIndex++) {
+            OrderPool.Order order = orders.getOrder(poolIndex);
+            OrderPool.Order previousOrder = order.getPrevious();
+            OrderPool.Order nextOrder = order.getNext();
+            Unit owner = order.getOwner();
+            Unit targetUnit = order.getTargetUnit();
 
-                for (int boundaryIndex = 0; boundaryIndex < boundaryCount; boundaryIndex++) {
-                    hash = mixLong(hash, terrainContours.getBoundary(direction, boundaryIndex));
-                }
-            }
-
-            for (int controlIndex = 0; controlIndex < TerrainContours.CONTROL_COUNT; controlIndex++) {
-                hash = mix(hash, terrainContours.getControl(controlIndex));
-            }
-
-            hash = terrainContours.getRegions().computeStateHash(hash);
+            hash.mix(previousOrder == null ? -1 : previousOrder.getPoolIndex());
+            hash.mix(nextOrder == null ? -1 : nextOrder.getPoolIndex());
+            hash.mixBoolean(order.isAllocated());
+            hash.mix(owner == null ? 0 : owner.getIndex());
+            hash.mix(order.getOrderId());
+            hash.mix(order.getUnitType());
+            hash.mix(order.getTargetX());
+            hash.mix(order.getTargetY());
+            hash.mix(targetUnit == null ? 0 : targetUnit.getIndex());
         }
-
-        hash = mix(hash, this.unitStrengthTable == null ? 0 : 1);
-
-        if (this.unitStrengthTable != null) {
-            for (int direction = 0; direction < UnitStrengthTable.DIRECTION_COUNT; direction++) {
-                for (int unitType = 0; unitType < ScrUnitIds.NONE; unitType++) {
-                    hash = mix(hash, this.unitStrengthTable.getStrength(unitType, direction));
-                }
-
-                for (int added = 0; added < this.unitStrengthTable.getAddedCount(); added++) {
-                    hash = mix(hash, this.unitStrengthTable.getStrength(ScrAddedUnitTypes.FIRST_ID + added, direction));
-                }
-            }
-        }
-
-        hash = mix(hash, this.sightCoverage == null ? 0 : 1);
-
-        hash = mix(hash, this.creepField == null ? 0 : 1);
-
-        if (this.creepField != null) {
-            hash = mix(hash, this.creepField.computeStateHash(this.runtimeRandom.computeStateHash(0)));
-        }
-
-        hash = mix(hash, this.creepRecession == null ? 0 : 1);
-
-        if (this.creepRecession != null) {
-            hash = mix(hash, this.creepRecession.computeStateHash(0));
-        }
-
-        hash = mix(hash, this.resourceAreas == null ? 0 : 1);
-
-        if (this.resourceAreas != null) {
-            hash = this.resourceAreas.computeStateHash(hash);
-        }
-
-        hash = mix(hash, this.computerPlayerPhase == null ? 0 : 1);
-
-        if (this.computerPlayerPhase != null) {
-            hash = mix(hash, this.computerPlayerPhase.computeStateHash(0));
-        }
-
-        hash = mix(hash, unitCreationContext == null ? 0 : 1);
-
-        if (unitCreationContext != null) {
-            hash = mix(hash, unitCreationContext.computeStateHash(0));
-        }
-
-        if (this.sightCoverage != null) {
-            for (int playerIndex = 0; playerIndex < PlayerTable.PLAYER_SLOTS; playerIndex++) {
-                hash = mix(hash, this.sightCoverage.getSharedVisionMask(playerIndex));
-            }
-
-            for (int radiusIndex = 0; radiusIndex < SightCoverage.DESCRIPTOR_COUNT; radiusIndex++) {
-                int count = this.sightCoverage.getRecordCount(radiusIndex);
-
-                hash = mix(hash, count);
-
-                for (int recordIndex = 0; recordIndex < count; recordIndex++) {
-                    for (int fieldIndex = 0; fieldIndex < SightCoverage.RECORD_FIELD_COUNT; fieldIndex++) {
-                        hash = mix(hash, this.sightCoverage.getRecordField(radiusIndex, recordIndex, fieldIndex));
-                    }
-                }
-            }
-        }
-
-        if (this.orderPool != null) {
-            hash = mix(hash, this.orderPool.getCapacity());
-            hash = mix(hash, this.orderPool.getAllocatedCount());
-
-            OrderPool.Order firstFreeOrder = this.orderPool.getFirstFreeOrder();
-            OrderPool.Order lastFreeOrder = this.orderPool.getLastFreeOrder();
-
-            hash = mix(hash, firstFreeOrder == null ? -1 : firstFreeOrder.getPoolIndex());
-            hash = mix(hash, lastFreeOrder == null ? -1 : lastFreeOrder.getPoolIndex());
-
-            for (int poolIndex = 0; poolIndex < this.orderPool.getCapacity(); poolIndex++) {
-                OrderPool.Order order = this.orderPool.getOrder(poolIndex);
-                OrderPool.Order previousOrder = order.getPrevious();
-                OrderPool.Order nextOrder = order.getNext();
-                Unit owner = order.getOwner();
-                Unit targetUnit = order.getTargetUnit();
-
-                hash = mix(hash, previousOrder == null ? -1 : previousOrder.getPoolIndex());
-                hash = mix(hash, nextOrder == null ? -1 : nextOrder.getPoolIndex());
-                hash = mix(hash, order.isAllocated() ? 1 : 0);
-                hash = mix(hash, owner == null ? 0 : owner.getIndex());
-                hash = mix(hash, order.getOrderId());
-                hash = mix(hash, order.getUnitType());
-                hash = mix(hash, order.getTargetX());
-                hash = mix(hash, order.getTargetY());
-                hash = mix(hash, targetUnit == null ? 0 : targetUnit.getIndex());
-            }
-        }
-
-        hash = mix(hash, this.selection == null ? 0 : 1);
-
-        if (this.selection != null) {
-            hash = mixLong(hash, this.selection.computeStateHash());
-        }
-
-        hash = mix(hash, startupSpriteEffect == null ? -1 : startupSpriteEffect.getPoolIndex());
-
-        hash = mix(hash, spriteEffectPool == null ? 0 : 1);
-
-        if (spriteEffectPool != null) {
-            hash = mix(hash, spriteEffectPool.getCapacity());
-            hash = mix(hash, spriteEffectPool.getAllocatedCount());
-            hash = mix(hash, spriteEffectPool.getFirstFreeIndex());
-            hash = mix(hash, spriteEffectPool.getLastFreeIndex());
-            hash = mix(hash, spriteEffectPool.getFirstActiveIndex());
-            hash = mix(hash, spriteEffectPool.getLastActiveIndex());
-
-            for (int poolIndex = 0; poolIndex < spriteEffectPool.getCapacity(); poolIndex++) {
-                SpriteEffect spriteEffect = spriteEffectPool.getSpriteEffect(poolIndex);
-                Sprite sprite = spriteEffect.getSpriteOrNull();
-
-                hash = mix(hash, spriteEffectPool.getPreviousIndex(poolIndex));
-                hash = mix(hash, spriteEffectPool.getNextIndex(poolIndex));
-                hash = mix(hash, spriteEffectPool.isAllocated(poolIndex) ? 1 : 0);
-                hash = mix(hash, spriteEffectPool.isActive(poolIndex) ? 1 : 0);
-                hash = mix(hash, spriteEffect.getLife());
-                hash = mix(hash, sprite == null ? -1 : sprite.getPoolIndex());
-            }
-        }
-
-        hash = mix(hash, spritePool == null ? 0 : 1);
-
-        if (spritePool != null) {
-            hash = mix(hash, spritePool.getCapacity());
-            hash = mix(hash, spritePool.getFirstFreeIndex());
-            hash = mix(hash, spritePool.getAllocatedCount());
-
-            for (int rowIndex = 0; rowIndex < GameMap.MAXIMUM_DIMENSION; rowIndex++) {
-                hash = mix(hash, spritePool.getFirstRowIndex(rowIndex));
-                hash = mix(hash, spritePool.getLastRowIndex(rowIndex));
-            }
-
-            for (int poolIndex = 0; poolIndex < spritePool.getCapacity(); poolIndex++) {
-                Sprite sprite = spritePool.getSprite(poolIndex);
-
-                hash = mix(hash, spritePool.isAllocated(poolIndex) ? 1 : 0);
-                hash = mix(hash, spritePool.getNextFreeIndex(poolIndex));
-                hash = mix(hash, spritePool.getNextRowIndex(poolIndex));
-                hash = mix(hash, spritePool.getPreviousRowIndex(poolIndex));
-                hash = mix(hash, spritePool.getRowIndex(poolIndex));
-                hash = mix(hash, spritePool.isRegistered(poolIndex) ? 1 : 0);
-                hash = mix(hash, spritePool.getRegistrationValue(poolIndex));
-                hash = mix(hash, spritePool.hasFogMetadata(poolIndex) ? 1 : 0);
-
-                if (spritePool.hasFogMetadata(poolIndex)) {
-                    hash = mix(hash, spritePool.getFogMetadata(poolIndex));
-                }
-
-                hash = mix(hash, sprite.getSpriteTypeId());
-                hash = mix(hash, sprite.getX());
-                hash = mix(hash, sprite.getY());
-                hash = mix(hash, sprite.getElevationLevel());
-                hash = mix(hash, sprite.getVisibilityFlags());
-                // The selection flags and the flash timer follow the local player, as the selection images do.
-                hash = mix(hash, sprite.getFlags() & ~SelectionImages.LOCAL_SPRITE_FLAGS);
-                hash = mix(hash, sprite.getOwner());
-                hash = mix(hash, sprite.getWidth());
-                hash = mix(hash, sprite.getHeight());
-
-                hash = mix(hash, sprite.getMainImage() == null ? -1 : sprite.getMainImage().getIndex());
-
-                // The selection images come from their own pools and follow the local player; a save leaves them out too.
-                int imageCount = 0;
-
-                for (SpriteImage image : sprite.getImages()) {
-                    if (!SelectionImages.isSelectionImage(image)) {
-                        imageCount++;
-                    }
-                }
-
-                hash = mix(hash, imageCount);
-
-                for (SpriteImage image : sprite.getImages()) {
-                    if (!SelectionImages.isSelectionImage(image)) {
-                        hash = mix(hash, image.getIndex());
-                    }
-                }
-            }
-        }
-
-        hash = mix(hash, imagePool == null ? 0 : 1);
-
-        if (imagePool != null) {
-            hash = mix(hash, imagePool.getCapacity());
-            hash = mix(hash, imagePool.getFirstFreeIndex());
-            hash = mix(hash, imagePool.getAllocatedCount());
-
-            for (int poolIndex = 0; poolIndex < imagePool.getCapacity(); poolIndex++) {
-                SpriteImage image = imagePool.getImage(poolIndex);
-
-                hash = mix(hash, imagePool.getNextFreeIndex(poolIndex));
-                hash = mix(hash, imagePool.isAllocated(poolIndex) ? 1 : 0);
-                hash = mix(hash, image.getImageTypeId());
-                hash = mix(hash, image.hasGraphics() ? 1 : 0);
-                hash = mix(hash, image.getScriptIdentifier());
-                hash = mix(hash, image.getColorRemappingIndex());
-                hash = mix(hash, image.getFrameIndex());
-                hash = mix(hash, image.getFrameIndexOffset());
-                hash = mix(hash, image.getOffsetX());
-                hash = mix(hash, image.getOffsetY());
-                hash = mix(hash, image.getFlags());
-                hash = mix(hash, image.getModifier());
-                hash = mix(hash, image.getModifierData1());
-                hash = mix(hash, image.getModifierData2());
-                hash = mix(hash, image.getAnimationType());
-                hash = mix(hash, image.getProgramCounter());
-                hash = mix(hash, image.getReturnAddress());
-                hash = mix(hash, image.getWait());
-            }
-        }
-
-        return hash;
     }
 }

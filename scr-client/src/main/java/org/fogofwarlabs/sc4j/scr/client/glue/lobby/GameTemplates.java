@@ -3,7 +3,8 @@ package org.fogofwarlabs.sc4j.scr.client.glue.lobby;
 import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.scr.client.ui.text.GluText;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.AssetResolver;
-import org.fogofwarlabs.sc4j.scr.data.format.casc.CascStorage;
+import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceKeys;
+import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceProvider;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.GameTemplate;
 import org.fogofwarlabs.sc4j.scr.net.lan.LanGameOptions;
 import org.jetbrains.annotations.NotNull;
@@ -30,9 +31,8 @@ public final class GameTemplates {
      */
     private static final @NotNull String LIST_FILE = "templates.lst";
     /**
-     * The skin folder and the locale the templates are read in.
+     * The locale the templates are read in, with the default skin.
      */
-    private static final @NotNull String SKIN_FOLDER = "";
     private static final @NotNull String LOCALE = "enUS";
     private static final @NotNull String LINE_BREAK_PATTERN = "\r?\n";
     /**
@@ -103,13 +103,12 @@ public final class GameTemplates {
     /**
      * Loads every listed template in list order.
      *
-     * @param storage the installed game storage
+     * @param resources the resource provider of the installation
      * @return the templates
      * @throws IOException if the list or a listed file is missing
      */
-    public static @NotNull List<Template> load(@NotNull CascStorage storage) throws IOException {
-        AssetResolver resolver = new AssetResolver(storage, AssetResolver.AssetSet.HD, SKIN_FOLDER, LOCALE);
-        String list = new String(resolver.readLocalized(DIRECTORY + LIST_FILE), StandardCharsets.ISO_8859_1);
+    public static @NotNull List<Template> load(@NotNull ScrResourceProvider resources) throws IOException {
+        String list = new String(readFile(resources, LIST_FILE), StandardCharsets.ISO_8859_1);
         List<Template> templates = new ArrayList<>();
 
         for (String line : list.split(LINE_BREAK_PATTERN)) {
@@ -119,7 +118,7 @@ public final class GameTemplates {
                 continue;
             }
 
-            templates.add(parse(resolver.readLocalized(DIRECTORY + file)));
+            templates.add(parse(readFile(resources, file)));
         }
 
         return templates;
@@ -129,13 +128,13 @@ public final class GameTemplates {
      * Loads every listed template in list order, or creates the fallback templates ({@link #createDefaults}) when the list
      * or a listed file cannot be read.
      *
-     * @param storage the installed game storage
-     * @param logger  the logger of the screen, which reports an unreadable template
+     * @param resources the resource provider of the installation
+     * @param logger    the logger of the screen, which reports an unreadable template
      * @return the templates
      */
-    static @NotNull List<Template> loadOrCreateDefaults(@NotNull CascStorage storage, @NotNull Logger logger) {
+    static @NotNull List<Template> loadOrCreateDefaults(@NotNull ScrResourceProvider resources, @NotNull Logger logger) {
         try {
-            return load(storage);
+            return load(resources);
         } catch (IOException exception) {
             logger.warning("GAME TEMPLATES UNAVAILABLE: " + exception.getMessage());
 
@@ -244,6 +243,18 @@ public final class GameTemplates {
         }
 
         return new String(data, offset, end - offset, StandardCharsets.ISO_8859_1);
+    }
+
+    /**
+     * Reads a file of the template directory: the HD asset of {@value #LOCALE}, else the unlocalized one.
+     *
+     * @param resources the resource provider of the installation
+     * @param file      the file name in the template directory
+     * @return the file contents
+     * @throws IOException if the file is missing
+     */
+    private static byte @NotNull [] readFile(@NotNull ScrResourceProvider resources, @NotNull String file) throws IOException {
+        return resources.readFile(ScrResourceKeys.ofAsset(AssetResolver.AssetSet.HD, null, LOCALE, DIRECTORY + file));
     }
 
     /**

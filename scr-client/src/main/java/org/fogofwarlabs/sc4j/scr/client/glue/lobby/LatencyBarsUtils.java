@@ -1,6 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.client.glue.lobby;
 
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.LatencyClass;
+import org.fogofwarlabs.sc4j.net.LatencyClass;
 import org.fogofwarlabs.sc4j.scr.client.glue.GlueCanvas;
 import org.jetbrains.annotations.NotNull;
 

@@ -29,19 +29,17 @@ final class LeaderboardTest {
     @Test
     void default_labels_are_stat_text_names_and_board_stays_hidden_until_action() throws IOException {
         try (ClientSession session = ClientSession.startCampaign(ExternalInput.INSTALLATION.getPath(),
-                                                                 "bw-terran-1",
-                                                                 "Tester",
-                                                                 FASTEST_SPEED,
-                                                                 ClientSessionScenario.GAME_SEED,
+                                                                 "bw-terran-1", "Tester", FASTEST_SPEED, ClientSessionScenario.GAME_SEED,
                                                                  "enUS")) {
             Game game = session.getGame();
-            StatText text = StatText.load(session.getStorage(), "enUS");
+            StatText text = StatText.load(session.getResources(), "enUS");
 
             // Types 17..21 (Control, Control At Location, Resources, Kills, Points): stat_txt(type + 0x330).
             Assertions.assertEquals("Score", StatText.stripColors(text.getString(new ScrGameView(game), POINTS_BOARD + BOARD_LABEL_OFFSET)).trim());
             Assertions.assertEquals("Kills", StatText.stripColors(text.getString(new ScrGameView(game), KILLS_BOARD + BOARD_LABEL_OFFSET)).trim());
             // Goal types 33..37: stat_txt(type + 0x325).
-            Assertions.assertEquals("Score to go", StatText.stripColors(text.getString(new ScrGameView(game), POINTS_GOAL_BOARD + GOAL_LABEL_OFFSET)).trim());
+            Assertions.assertEquals("Score to go",
+                                    StatText.stripColors(text.getString(new ScrGameView(game), POINTS_GOAL_BOARD + GOAL_LABEL_OFFSET)).trim());
             Assertions.assertEquals("Units", StatText.stripColors(text.getString(new ScrGameView(game), CONTROL_BOARD + BOARD_LABEL_OFFSET)).trim());
             // A single player game always has the dialog; nothing is shown until a leaderboard action ran.
             Assertions.assertTrue(Leaderboard.isCreated(new ScrGameView(game), false));

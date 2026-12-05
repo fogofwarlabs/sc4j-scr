@@ -14,7 +14,7 @@ import java.util.HexFormat;
 
 /**
  * Checks fresh-map region construction against complete diagnostic storage, the index checks before mutation, the component test of positions
- * outside the tile grid, and the signed centers and unsigned identifiers that captured region fields read back as.
+ * outside the tile grid, and the signed centers and unsigned IDs that captured region fields read back as.
  */
 final class TerrainRegionsTest {
     private static final int MINIATURES_PER_TILE = 16;
@@ -56,7 +56,7 @@ final class TerrainRegionsTest {
             for (int caseIndex = 0; caseIndex < replayFiles.length; caseIndex++) {
                 ReplayMapScenario replayMap = ReplayMapScenario.load(storage, replayFiles[caseIndex]);
                 TerrainTileset terrain = replayMap.getTerrain();
-                int[] identifiers = replayMap.getTileIdentifiers();
+                int[] ids = replayMap.getTileIds();
                 GameMap map = replayMap.getMap();
                 int width = map.getWidth();
                 int height = map.getHeight();
@@ -65,7 +65,7 @@ final class TerrainRegionsTest {
                 for (int vertical = 0; vertical < height; vertical++) {
                     for (int horizontal = 0; horizontal < width; horizontal++) {
                         for (int miniature = 0; miniature < MINIATURES_PER_TILE; miniature++) {
-                            int flags = terrain.getMiniatureFlags(identifiers[vertical * width + horizontal], miniature);
+                            int flags = terrain.getMiniatureFlags(ids[vertical * width + horizontal], miniature);
                             int gridIndex = (vertical * TerrainRegions.MINI_TILES_PER_ROW + miniature / TerrainRegions.MINI_TILES_PER_ROW) *
                                             TerrainRegions.MINI_GRID_WIDTH +
                                             horizontal * TerrainRegions.MINI_TILES_PER_ROW + miniature % TerrainRegions.MINI_TILES_PER_ROW;
@@ -138,7 +138,7 @@ final class TerrainRegionsTest {
     }
 
     @Test
-    void captured_region_fields_decode_signed_centers_and_unsigned_identifiers() {
+    void captured_region_fields_decode_signed_centers_and_unsigned_ids() {
         TerrainRegionCheck check = TerrainRegionCheck.create();
         int record = TerrainRegionCheck.NATIVE_REGIONS + CASE_REGION * TerrainRegionCheck.NATIVE_REGION_SIZE;
 

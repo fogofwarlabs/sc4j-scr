@@ -1,0 +1,141 @@
+package org.fogofwarlabs.sc4j.scr.game.visibility;
+
+import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.game.Game;
+import org.fogofwarlabs.sc4j.engine.game.system.GameSystem;
+import org.fogofwarlabs.sc4j.engine.game.system.SystemKey;
+import org.fogofwarlabs.sc4j.engine.state.StateHash;
+import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
+import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
+import java.io.IOException;
+
+/**
+ * Holds the sight and fog state of one SC:R game that every peer shares: the sight coverage, with the shared vision masks and the sight records
+ * of every radius, which world initialization installs once the map is attached. The local player's vision ({@link LocalVision}) differs between
+ * peers and stays with the game.
+ * <p>
+ * The SC:R game creates its sight system with itself, and the engine game registers that instance under {@link #KEY}, so the engine state hash
+ * mixes the sight coverage through this system and its snapshot holds the parts of the coverage that change after world initialization: the
+ * shared vision masks and the cached flags of the sight records ({@link SightCoverage#writeSnapshot}); the other record fields follow from the
+ * map width.
+ */
+public final class ScrSightSystem implements GameSystem, StateHashContributor, SnapshotContributor {
+    /**
+     * The key of the sight system of an SC:R game.
+     */
+    public static final @NotNull SystemKey<ScrSightSystem> KEY = SystemKey.of("scr-sight", ScrSightSystem.class);
+
+    private @Nullable SightCoverage coverage;
+
+    /**
+     * Creates a {@link ScrSightSystem} instance without sight coverage, before world initialization.
+     */
+    public ScrSightSystem() {
+        this.coverage = null;
+    }
+
+    /**
+     * @return the sight coverage, or {@code null} before world initialization installs it
+     */
+    public @Nullable SightCoverage getCoverage() {
+        return this.coverage;
+    }
+
+    /**
+     * Sets the sight coverage, which is installed once.
+     *
+     * @param coverage the initialized sight coverage
+     * @throws IllegalStateException if the sight coverage is already installed
+     */
+    public void setCoverage(@NotNull SightCoverage coverage) {
+        if (this.coverage != null) {
+            throw Exceptions.newIllegalStateException("Native fog storage is already initialized.");
+        }
+
+        this.coverage = coverage;
+    }
+
+
+    /**
+     * Resolves what this system uses from the game. Called once, after every system exists.
+     * <p>
+     * The sight system uses nothing from the engine game: world initialization installs its coverage.
+     *
+     * @param game the game
+     */
+    @Override
+    public void attach(@NotNull Game game) {
+    }
+
+    /**
+     * Mixes this part of the simulation state into the hash.
+     * <p>
+     * Mixes whether the sight coverage is installed, then the shared vision mask of every player slot and the records of every sight radius.
+     *
+     * @param hash the hash being computed
+     */
+    @Override
+    public void contributeStateHash(@NotNull StateHash hash) {
+        SightCoverage sightCoverage = this.coverage;
+
+        hash.mixBoolean(sightCoverage != null);
+
+        if (sightCoverage == null) {
+            return;
+        }
+
+        for (int playerIndex = 0; playerIndex < PlayerTable.PLAYER_SLOTS; playerIndex++) {
+            hash.mix(sightCoverage.getSharedVisionMask(playerIndex));
+        }
+
+        for (int radiusIndex = 0; radiusIndex < SightCoverage.DESCRIPTOR_COUNT; radiusIndex++) {
+            int count = sightCoverage.getRecordCount(radiusIndex);
+
+            hash.mix(count);
+
+            for (int recordIndex = 0; recordIndex < count; recordIndex++) {
+                for (int fieldIndex = 0; fieldIndex < SightCoverage.RECORD_FIELD_COUNT; fieldIndex++) {
+                    hash.mix(sightCoverage.getRecordField(radiusIndex, recordIndex, fieldIndex));
+                }
+            }
+        }
+    }
+
+    /**
+     * Writes this part of the simulation state.
+     * <p>
+     * Writes whether the sight coverage is installed, then its state ({@link SightCoverage#writeSnapshot}).
+     *
+     * @param writer the writer of the snapshot
+     */
+    @Override
+    public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
+        SightCoverage sightCoverage = this.coverage;
+
+        if (writer.writePresence(sightCoverage)) {
+            sightCoverage.writeSnapshot(writer);
+        }
+    }
+
+    /**
+     * Reads this part of the simulation state back, replacing the current values: the state of an installed sight coverage
+     * ({@link SightCoverage#readSnapshot}).
+     *
+     * @param reader the reader of the snapshot
+     * @throws IOException if the snapshot ends early, its sight coverage is installed where this system's is not or the other way round, or it holds another number of sight records
+     */
+    @Override
+    public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+        SightCoverage sightCoverage = this.coverage;
+
+        if (reader.readPresence(sightCoverage, "sight coverage")) {
+            sightCoverage.readSnapshot(reader);
+        }
+    }
+}

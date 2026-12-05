@@ -142,9 +142,9 @@ public final class StatusOverlay {
             return GameAccelerators.NONE;
         }
 
-        int identifier = entry.getIdentifier();
+        int id = entry.getId();
 
-        return identifier == GameAccelerators.SHOW_FPS || identifier == GameAccelerators.SHOW_TURN_RATE ? identifier : GameAccelerators.NONE;
+        return id == GameAccelerators.SHOW_FPS || id == GameAccelerators.SHOW_TURN_RATE ? id : GameAccelerators.NONE;
     }
 
     private static void drawLine(@NotNull InterfaceRenderer renderer, @NotNull InterfaceTransform transform,

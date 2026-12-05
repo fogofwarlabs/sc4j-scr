@@ -3,7 +3,6 @@ package org.fogofwarlabs.sc4j.scr.game.production;
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
-import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.data.type.constant.UnitGroupFlags;
@@ -22,11 +21,7 @@ import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.fogofwarlabs.sc4j.scr.game.terrain.GameMap;
 import org.fogofwarlabs.sc4j.scr.game.test.PlayerProgressTestUtils;
 import org.fogofwarlabs.sc4j.scr.game.test.RunningGameScenario;
-import org.fogofwarlabs.sc4j.scr.game.test.UnitTestUtils;
-import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
-import org.fogofwarlabs.sc4j.scr.game.unit.UnitCreationContext;
-import org.fogofwarlabs.sc4j.scr.game.unit.UnitPool;
-import org.fogofwarlabs.sc4j.scr.game.unit.UnitStatusFlags;
+import org.fogofwarlabs.sc4j.scr.game.unit.*;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.AfterAll;
@@ -165,14 +160,12 @@ final class UnitTrainingTest {
     }
 
 
-    private static @NotNull Unit createProducer() {
-        Unit producer = UnitTestUtils.createUnit(PRODUCER_POOL_INDEX);
-
+    private static @NotNull Unit prepareProducer(@NotNull Game game, @NotNull Unit producer) {
         producer.setUnitId(ScrUnitIds.PROTOSS_NEXUS);
         producer.setOwnerIndex(PLAYER);
         producer.setStatus(UnitStatusFlags.COMPLETED | UnitStatusFlags.GROUNDED_BUILDING);
         producer.setSecondaryOrder(ScrOrderIds.TRAIN);
-        producer.setSprite(SpriteScenario.createSprite(0, SPRITE_POSITION, SPRITE_POSITION, 0));
+        producer.setSprite(SpriteScenario.createUnitSprite(game, 0, SPRITE_POSITION, SPRITE_POSITION, 0));
 
         return producer;
     }
@@ -214,10 +207,8 @@ final class UnitTrainingTest {
 
     @Test
     void update_should_wait_for_supply_without_allocating_or_consuming_random() {
-        Game game = Game.create(gameData,
-                                new GameMap(SMALL_MAP_DIMENSION, SMALL_MAP_DIMENSION, TILESET, new int[SMALL_MAP_TILE_COUNT]),
-                                new LcgRandom(0));
-        Unit producer = createProducer();
+        Game game = Game.create(gameData, new GameMap(SMALL_MAP_DIMENSION, SMALL_MAP_DIMENSION, TILESET, new int[SMALL_MAP_TILE_COUNT]), 0);
+        Unit producer = prepareProducer(game, UnitPoolScenario.createUnit(game, PRODUCER_POOL_INDEX));
         UnitAccounting accounting = PlayerProgressTestUtils.createUnitAccounting();
 
         accounting.initializeForGame(null);
@@ -234,10 +225,8 @@ final class UnitTrainingTest {
 
     @Test
     void update_should_finish_empty_queue_and_reset_missing_construction_relation() {
-        Game game = Game.create(gameData,
-                                new GameMap(SMALL_MAP_DIMENSION, SMALL_MAP_DIMENSION, TILESET, new int[SMALL_MAP_TILE_COUNT]),
-                                new LcgRandom(0));
-        Unit producer = createProducer();
+        Game game = Game.create(gameData, new GameMap(SMALL_MAP_DIMENSION, SMALL_MAP_DIMENSION, TILESET, new int[SMALL_MAP_TILE_COUNT]), 0);
+        Unit producer = prepareProducer(game, UnitPoolScenario.createUnit(game, PRODUCER_POOL_INDEX));
 
         producer.setFirstBuildQueueType(ScrUnitIds.NONE);
 
@@ -257,14 +246,13 @@ final class UnitTrainingTest {
 
     @Test
     void update_should_decrement_build_time_before_completion_and_cap_hit_points() {
-        Game game = Game.create(gameData,
-                                new GameMap(SMALL_MAP_DIMENSION, SMALL_MAP_DIMENSION, TILESET, new int[SMALL_MAP_TILE_COUNT]),
-                                new LcgRandom(0));
-        Unit producer = createProducer();
-        Unit worker = UnitTestUtils.createUnit(WORKER_POOL_INDEX);
+        Game game = Game.create(gameData, new GameMap(SMALL_MAP_DIMENSION, SMALL_MAP_DIMENSION, TILESET, new int[SMALL_MAP_TILE_COUNT]), 0);
+        UnitPool units = UnitPoolScenario.createPool(game, WORKER_POOL_INDEX);
+        Unit producer = prepareProducer(game, units.getUnit(PRODUCER_POOL_INDEX));
+        Unit worker = units.getUnit(WORKER_POOL_INDEX);
 
         worker.setUnitId(ScrUnitIds.PROTOSS_PROBE);
-        worker.setSprite(SpriteScenario.createSprite(0, SPRITE_POSITION, SPRITE_POSITION, 0));
+        worker.setSprite(SpriteScenario.createUnitSprite(game, 0, SPRITE_POSITION, SPRITE_POSITION, 0));
 
         Assertions.assertNotNull(gameData);
 
@@ -294,11 +282,10 @@ final class UnitTrainingTest {
 
     @Test
     void update_should_refuse_completed_target_before_hit_point_side_effects() {
-        Game game = Game.create(gameData,
-                                new GameMap(SMALL_MAP_DIMENSION, SMALL_MAP_DIMENSION, TILESET, new int[SMALL_MAP_TILE_COUNT]),
-                                new LcgRandom(0));
-        Unit producer = createProducer();
-        Unit worker = UnitTestUtils.createUnit(WORKER_POOL_INDEX);
+        Game game = Game.create(gameData, new GameMap(SMALL_MAP_DIMENSION, SMALL_MAP_DIMENSION, TILESET, new int[SMALL_MAP_TILE_COUNT]), 0);
+        UnitPool units = UnitPoolScenario.createPool(game, WORKER_POOL_INDEX);
+        Unit producer = prepareProducer(game, units.getUnit(PRODUCER_POOL_INDEX));
+        Unit worker = units.getUnit(WORKER_POOL_INDEX);
 
         worker.setUnitId(ScrUnitIds.PROTOSS_PROBE);
         worker.setStatus(UnitStatusFlags.COMPLETED);
@@ -322,9 +309,7 @@ final class UnitTrainingTest {
 
     @Test
     void update_should_complete_worker_and_consume_circular_queue_before_applying_point_rally() {
-        Game game = Game.create(gameData,
-                                new GameMap(SMALL_MAP_DIMENSION, SMALL_MAP_DIMENSION, TILESET, new int[SMALL_MAP_TILE_COUNT]),
-                                new LcgRandom(0));
+        Game game = Game.create(gameData, new GameMap(SMALL_MAP_DIMENSION, SMALL_MAP_DIMENSION, TILESET, new int[SMALL_MAP_TILE_COUNT]), 0);
 
         game.initializeExecutionScope();
         game.getPlayerTable().setProductionStatistics(new ProductionStatistics(true,
@@ -343,14 +328,15 @@ final class UnitTrainingTest {
         game.getUnitSystem().setUnitCreationContext(new UnitCreationContext(false, false, false, true, LOCAL_PLAYER));
         game.getPlayerTable().setPlayer(PLAYER, new Player(PLAYER, PLAYER_ID, PlayerTypes.HUMAN, PLAYER_RACE, TEAM));
 
-        Unit producer = createProducer();
+        UnitPool units = UnitPoolScenario.createPool(game, WORKER_POOL_INDEX);
+        Unit producer = prepareProducer(game, units.getUnit(PRODUCER_POOL_INDEX));
 
         producer.setBuildQueueIndex(Unit.FIFTH_QUEUE_SLOT);
         producer.setFifthBuildQueueType(ScrUnitIds.PROTOSS_PROBE);
         producer.setRallyPositionX(RALLY_X);
         producer.setRallyPositionY(RALLY_Y);
 
-        Unit worker = UnitTestUtils.createUnit(WORKER_POOL_INDEX);
+        Unit worker = units.getUnit(WORKER_POOL_INDEX);
 
         worker.setUnitId(ScrUnitIds.PROTOSS_PROBE);
         worker.setOwnerIndex(PLAYER);
@@ -358,7 +344,7 @@ final class UnitTrainingTest {
         worker.setHitPoints(gameData.getUnits().get("Hit Points", ScrUnitIds.PROTOSS_PROBE) - 1);
         worker.setConstructionHitPointIncrement(HIT_POINT_INCREMENT);
 
-        Sprite sprite = SpriteScenario.createSprite(0, COMPLETING_WORKER_POSITION, COMPLETING_WORKER_POSITION, 0);
+        Sprite sprite = SpriteScenario.createUnitSprite(game, 0, COMPLETING_WORKER_POSITION, COMPLETING_WORKER_POSITION, 0);
         SpriteImage image = SpriteScenario.createImage(0, 0, 0);
 
         image.setAnimationType(IscriptExecutor.ANIMATION_BUILT);

@@ -1,7 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.terrain;
 
 import org.fogofwarlabs.sc4j.engine.math.IntegerMathUtils;
-import org.fogofwarlabs.sc4j.engine.path.RegionRouteSearch;
 import org.jetbrains.annotations.NotNull;
 
 /**
@@ -50,7 +49,7 @@ public final class RegionPathSearch {
 
     /**
      * @param index the zero-based position below {@link #getRouteCount()}
-     * @return the region identifier at the requested route position
+     * @return the region ID at the requested route position
      * @throws IndexOutOfBoundsException if the position is outside the current route
      */
     public int getRouteRegion(int index) {

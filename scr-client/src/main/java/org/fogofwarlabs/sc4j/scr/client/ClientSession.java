@@ -4,25 +4,31 @@ import org.fogofwarlabs.sc4j.base.binary.LittleEndianUtils;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.io.AtomicFileUtils;
 import org.fogofwarlabs.sc4j.base.log.Logger;
-import org.fogofwarlabs.sc4j.base.text.TerminatedStringUtils;
+import org.fogofwarlabs.sc4j.engine.animation.effect.SoundEffectListener;
 import org.fogofwarlabs.sc4j.engine.client.audio.PlayingSound;
-import org.fogofwarlabs.sc4j.engine.client.game.CommandPoint;
-import org.fogofwarlabs.sc4j.engine.client.game.GameSession;
-import org.fogofwarlabs.sc4j.engine.client.game.GameSessionFactory;
-import org.fogofwarlabs.sc4j.engine.client.game.SimulationWatchdog;
+import org.fogofwarlabs.sc4j.engine.client.audio.SoundDecoder;
 import org.fogofwarlabs.sc4j.engine.client.host.FrameTiming;
+import org.fogofwarlabs.sc4j.engine.client.host.HostTickClock;
+import org.fogofwarlabs.sc4j.engine.client.host.MonotonicHostTickClock;
+import org.fogofwarlabs.sc4j.engine.command.CommandRegistry;
 import org.fogofwarlabs.sc4j.engine.command.CommandSink;
-import org.fogofwarlabs.sc4j.engine.controller.PlayerController;
 import org.fogofwarlabs.sc4j.engine.lockstep.LockstepTransport;
 import org.fogofwarlabs.sc4j.engine.lockstep.PeerDeparture;
+import org.fogofwarlabs.sc4j.engine.resource.ResourceTypes;
+import org.fogofwarlabs.sc4j.engine.resource.graphics.Palette;
+import org.fogofwarlabs.sc4j.engine.session.*;
+import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
+import org.fogofwarlabs.sc4j.engine.simulation.SimulationDriver;
+import org.fogofwarlabs.sc4j.engine.simulation.TickEffects;
+import org.fogofwarlabs.sc4j.engine.simulation.TickListener;
 import org.fogofwarlabs.sc4j.scr.client.audio.ClientAudio;
 import org.fogofwarlabs.sc4j.scr.client.audio.ClientSoundPlayback;
+import org.fogofwarlabs.sc4j.scr.client.audio.ScrSoundPlayer;
 import org.fogofwarlabs.sc4j.scr.client.glue.lobby.FileBrowserScreen;
 import org.fogofwarlabs.sc4j.scr.client.glue.lobby.GameTemplates;
 import org.fogofwarlabs.sc4j.scr.client.glue.popup.GlueSavePopup;
 import org.fogofwarlabs.sc4j.scr.client.ui.command.InterfaceSelection;
-import org.fogofwarlabs.sc4j.scr.client.ui.console.MessageAreaUtils;
-import org.fogofwarlabs.sc4j.scr.client.ui.console.UiClockUtils;
+import org.fogofwarlabs.sc4j.scr.client.ui.console.ScrDisplayPanels;
 import org.fogofwarlabs.sc4j.scr.client.ui.text.ForceNamesUtils;
 import org.fogofwarlabs.sc4j.scr.client.ui.text.GluText;
 import org.fogofwarlabs.sc4j.scr.client.world.ClientCamera;
@@ -30,7 +36,7 @@ import org.fogofwarlabs.sc4j.scr.client.world.ScrGameView;
 import org.fogofwarlabs.sc4j.scr.client.world.ScrPresentation;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.core.FileNameUtils;
-import org.fogofwarlabs.sc4j.scr.data.format.casc.CascStorage;
+import org.fogofwarlabs.sc4j.scr.core.TerminatedStringUtils;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.GameLocaleUtils;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.SoundPathResolver;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
@@ -40,13 +46,13 @@ import org.fogofwarlabs.sc4j.scr.data.format.mpq.MpqCryptoUtils;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.*;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
 import org.fogofwarlabs.sc4j.scr.data.format.text.LegacyTextUtils;
+import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceKeys;
+import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceProvider;
+import org.fogofwarlabs.sc4j.scr.data.resource.ScrSoundFiles;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
 import org.fogofwarlabs.sc4j.scr.game.player.*;
-import org.fogofwarlabs.sc4j.scr.game.presentation.MessageLines;
-import org.fogofwarlabs.sc4j.scr.game.presentation.MusicRotation;
-import org.fogofwarlabs.sc4j.scr.game.presentation.PaletteAnimation;
-import org.fogofwarlabs.sc4j.scr.game.presentation.StartScreenUtils;
+import org.fogofwarlabs.sc4j.scr.game.presentation.*;
 import org.fogofwarlabs.sc4j.scr.game.replay.*;
 import org.fogofwarlabs.sc4j.scr.game.save.*;
 import org.fogofwarlabs.sc4j.scr.game.session.LiveGame;
@@ -61,7 +67,7 @@ import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.fogofwarlabs.sc4j.scr.game.state.GameEnd;
 import org.fogofwarlabs.sc4j.scr.game.state.GameLoader;
-import org.fogofwarlabs.sc4j.scr.game.trigger.TriggerContext;
+import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerContext;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.NativeCodeConstants;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.LocalInterfaceState;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.LocalView;
@@ -71,7 +77,6 @@ import org.fogofwarlabs.sc4j.scr.net.lan.LanClient;
 import org.fogofwarlabs.sc4j.scr.net.provider.ProviderPeer;
 import org.fogofwarlabs.sc4j.scr.net.provider.ProviderSession;
 import org.fogofwarlabs.sc4j.scr.render.OverlayPass;
-import org.fogofwarlabs.sc4j.scr.render.RenderAssets;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -79,9 +84,14 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Set;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.LongConsumer;
+import java.util.function.LongSupplier;
 
 /**
  * Owns replay assets, the common runtime, camera and separate map inspection selection. Map records never stand in for initialized game units.
@@ -128,11 +138,6 @@ public final class ClientSession implements AutoCloseable {
     private static final @NotNull String CAMPAIGN_PATH_SEPARATOR = "\\";
 
     /**
-     * The line format of a campaign mission listing: index, launch name and directory.
-     */
-    private static final @NotNull String MISSION_LINE_FORMAT = "%2d  %-16s %s";
-
-    /**
      * The runtime phase reported before the runtime exists.
      */
     private static final @NotNull String CONSTRUCTION_PHASE = "construction";
@@ -158,9 +163,9 @@ public final class ClientSession implements AutoCloseable {
     private static final int CHAT_OBSERVER_RECIPIENT_MASK = 0x8000;
 
     /**
-     * The player identifier nibble used for chat recipient bits.
+     * The player ID nibble used for chat recipient bits.
      */
-    private static final int CHAT_PLAYER_IDENTIFIER_MASK = 0xF;
+    private static final int CHAT_PLAYER_ID_MASK = 0xF;
 
     /**
      * The two prefix bytes preceding network chat text.
@@ -183,7 +188,7 @@ public final class ClientSession implements AutoCloseable {
     private static final int MINIMAP_PING_VERTICAL_OFFSET = Short.BYTES;
 
     /**
-     * The exclusive ordinary player recipient identifier limit.
+     * The exclusive ordinary player recipient ID limit.
      */
     private static final int CHAT_PLAYER_RECIPIENT_LIMIT = 15;
 
@@ -228,6 +233,11 @@ public final class ClientSession implements AutoCloseable {
     private static final long MILLISECONDS_PER_SECOND = 1000L;
 
     /**
+     * The nanoseconds of a millisecond, for the monotonic interface clock of a session that is not given one.
+     */
+    private static final long NANOSECONDS_PER_MILLISECOND = 1_000_000L;
+
+    /**
      * The speed configuration mode byte of a playing replay.
      */
     private static final int PLAYING_TIMING_MODE = 0;
@@ -248,6 +258,66 @@ public final class ClientSession implements AutoCloseable {
     private static final int SHARED_VISION_MASK = 0xFFFF;
 
     private static final @NotNull Logger LOGGER = Logger.of(ClientSession.class);
+
+    /**
+     * Presents the game loops that the session's frame steps run ({@link #setFramePresenter}). The paused loops of a replay and the loops of a
+     * seek are not presented.
+     */
+    public interface FramePresenter {
+        /**
+         * Submits the presentation effects of a game loop that a frame step runs, when the session follows the loop, outside the loop's tick
+         * and after the loop's sounds: each an effect of the loop's tick that takes the values it shows now and plays at the session's play
+         * step right after it ({@link TickEffects#play()}). A failure of the submit or of an effect stops the playback as a failed step
+         * ({@link #getStatus()}).
+         *
+         * @param effects   the tick effect journal of the game's simulation
+         * @param tick      the tick of the loop
+         * @param completed whether the loop completed its frame: it ran one and did not end the game
+         */
+        void submitEffects(@NotNull TickEffects effects, int tick, boolean completed);
+
+        /**
+         * Presents a game loop that a frame step ran, after the session followed the loop and played its effects, outside the loop's tick.
+         */
+        void presentFrame();
+    }
+
+    /**
+     * Runs the game loops of the started game as the ticks of its engine game session ({@link #getGameSession()}) over the runtime's replay
+     * player ({@link ClientSession#runFrame()}).
+     */
+    private final class FrameDriver implements SimulationDriver {
+        private final @NotNull ReplayPlayer player;
+
+        /**
+         * Creates a {@link FrameDriver} instance over the runtime's replay player.
+         *
+         * @param player the runtime's replay player
+         */
+        private FrameDriver(@NotNull ReplayPlayer player) {
+            this.player = player;
+        }
+
+        /**
+         * @return the simulation the driver runs: the simulation of the replay player's game
+         */
+        @Override
+        public @NotNull Simulation getSimulation() {
+            return this.player.getSimulation();
+        }
+
+
+        /**
+         * Runs the next tick of the simulation if it may run now: a game loop with a frame ({@link ClientSession#runFrame()}), which a live
+         * game runs once the players' turns for its frame arrived.
+         *
+         * @return {@code true} if a new tick ran and completed its frame, {@code false} otherwise (the driver waits for a player's turn, the replay finished, or the game ended or stopped)
+         */
+        @Override
+        public boolean runTick() {
+            return ClientSession.this.runFrame();
+        }
+    }
 
     /**
      * Executes the Save Game and Load Game commands of the live session's turns.
@@ -293,24 +363,40 @@ public final class ClientSession implements AutoCloseable {
     }
 
     /**
-     * Lists the built-in campaign missions for {@code --campaign list}.
-     *
-     * @param gameDirectory the game installation directory
-     * @return one line per mission: index, launch name and directory
-     * @throws IOException if the mission tables cannot be read
+     * Follows the game loops and restores of the simulation of the runtime's replay player ({@link ClientSession#followGame}).
      */
-    public static @NotNull List<String> listCampaignMissions(@NotNull Path gameDirectory) throws IOException {
-        try (CascStorage storage = CascStorage.open(gameDirectory)) {
-            CampaignMissions missions = CampaignMissions.load(storage);
-            List<String> lines = new ArrayList<>();
+    private final class LoopFollower implements TickListener {
+        /**
+         * Creates a {@link LoopFollower} instance.
+         */
+        private LoopFollower() {
+        }
 
-            for (int mission = 1; mission < CampaignMissions.MISSION_COUNT; mission++) {
-                if (!missions.getDirectory(mission).isEmpty()) {
-                    lines.add(String.format(Locale.ROOT, MISSION_LINE_FORMAT, mission, missions.getName(mission), missions.getDirectory(mission)));
-                }
-            }
+        /**
+         * Called after a tick ran, for the first time or again after a restore.
+         * <p>
+         * Notes the game loop that ran ({@link ClientSession#onTick}).
+         *
+         * @param game the game in its state after the tick
+         * @param tick the tick, {@code 0} for the first
+         */
+        @Override
+        public void onTick(org.fogofwarlabs.sc4j.engine.game.@NotNull Game game, int tick) {
+            ClientSession.this.onTick(game, tick);
+        }
 
-            return lines;
+        /**
+         * Called after the game was restored to its state before a tick, which runs next: state derived from the later ticks is stale. The game's
+         * systems rebuilt their local state already.
+         * <p>
+         * Drops what the session derived from the game loops after the restored tick ({@link ClientSession#onRestore}).
+         *
+         * @param game the game in its restored state
+         * @param tick the tick that runs next
+         */
+        @Override
+        public void onRestore(org.fogofwarlabs.sc4j.engine.game.@NotNull Game game, int tick) {
+            ClientSession.this.onRestore();
         }
     }
 
@@ -337,46 +423,44 @@ public final class ClientSession implements AutoCloseable {
      * @throws IOException if the assets, replay, or embedded map cannot be loaded
      */
     public static @NotNull ClientSession load(@NotNull Path gameDirectory, @NotNull Path replayPath, @Nullable String locale) throws IOException {
-        CascStorage storage = CascStorage.open(gameDirectory);
+        ScrInstallation installation = ScrInstallation.open(gameDirectory);
 
         try {
-            ClientSession session = load(gameDirectory, storage, GameData.load(storage), replayPath, locale);
+            ClientSession session = load(gameDirectory, installation, replayPath, locale);
 
-            session.ownsData = true;
+            session.ownsInstallation = true;
 
             return session;
         } catch (IOException | RuntimeException | Error exception) {
-            storage.close();
+            installation.close();
 
             throw exception;
         }
     }
 
     /**
-     * Creates a {@link ClientSession} instance on borrowed storage and game data.
-     * The session does not close them; each game copies the data tables it writes.
+     * Creates a {@link ClientSession} instance on a borrowed installation.
+     * The session does not close it; each game copies the data tables it writes.
      *
      * @param gameDirectory the game installation directory
-     * @param storage       the client's storage
-     * @param gameData      the client's game data, loaded from {@code storage}
+     * @param installation  the client's installation
      * @param replayPath    the local replay file
      * @param locale        the requested locale such as {@code koKR}, or {@code null} for the installed locale
      * @return the created {@link ClientSession} instance
      * @throws IOException if the replay or its embedded map cannot be loaded
      */
-    public static @NotNull ClientSession load(@NotNull Path gameDirectory,
-                                              @NotNull CascStorage storage, @NotNull GameData gameData,
+    public static @NotNull ClientSession load(@NotNull Path gameDirectory, @NotNull ScrInstallation installation,
                                               @NotNull Path replayPath,
                                               @Nullable String locale) throws IOException {
         ReplayFile replay = ReplayFile.parse(Files.readAllBytes(replayPath));
-        ClientSession session = new ClientSession(storage, gameData, replay, replayPath.toAbsolutePath().normalize());
+        ClientSession session = new ClientSession(installation, replay, replayPath.toAbsolutePath().normalize());
 
         session.applyLocale(locale, gameDirectory);
 
         int mission = replay.getHeader().getCampaignMission();
 
         if (mission != 0) {
-            String directory = CampaignMissions.load(storage).getDirectory(mission);
+            String directory = CampaignMissions.load(installation.getResources()).getDirectory(mission);
 
             session.campaignDirectory = directory.isEmpty() ? null : directory;
         }
@@ -405,7 +489,7 @@ public final class ClientSession implements AutoCloseable {
     /**
      * Creates a {@link ClientSession} instance for a single-player melee game with the supplied startup seed.
      * The seed initializes lobby resolution and the replay header before the caller starts the runtime.
-     * This session owns its loaded game data; every {@code int} seed, including {@code 0}, is used as supplied.
+     * This session owns the installation it opens; every {@code int} seed, including {@code 0}, is used as supplied.
      *
      * @param gameDirectory the game installation directory
      * @param mapPath       the map file, used as the session path
@@ -422,33 +506,30 @@ public final class ClientSession implements AutoCloseable {
     }
 
     /**
-     * Creates a {@link ClientSession} instance on the client's storage and game data (see {@link #load(Path, CascStorage, GameData, Path, String)});
-     * the session does not close them.
+     * Creates a {@link ClientSession} instance on the client's installation (see {@link #load(Path, ScrInstallation, Path, String)}); the session
+     * does not close it.
      *
      * @param gameDirectory the game installation directory
-     * @param storage       the client's storage
-     * @param gameData      the client's game data, loaded from {@code storage}
+     * @param installation  the client's installation
      * @param mapPath       the map file, used as the session path
      * @param setup         the lobby
      * @param locale        the requested locale such as {@code koKR}, or {@code null} for the installed locale
      * @return the created {@link ClientSession} instance, not yet started
      * @throws IOException if the map cannot be loaded
      */
-    public static @NotNull ClientSession startMelee(@NotNull Path gameDirectory,
-                                                    @NotNull CascStorage storage, @NotNull GameData gameData,
+    public static @NotNull ClientSession startMelee(@NotNull Path gameDirectory, @NotNull ScrInstallation installation,
                                                     @NotNull Path mapPath, @NotNull MeleeGameSetup setup,
                                                     @Nullable String locale) throws IOException {
-        return startMelee(gameDirectory, storage, gameData, mapPath, setup, false, 0, locale);
+        return startMelee(gameDirectory, installation, mapPath, setup, false, 0, locale);
     }
 
     /**
-     * Creates a {@link ClientSession} instance for a single-player melee game with borrowed data and the supplied startup seed.
-     * The seed initializes lobby resolution and the replay header; the session does not close borrowed data.
+     * Creates a {@link ClientSession} instance for a single-player melee game on a borrowed installation with the supplied startup seed.
+     * The seed initializes lobby resolution and the replay header; the session does not close the borrowed installation.
      * Every {@code int} seed, including {@code 0}, is used as supplied.
      *
      * @param gameDirectory the game installation directory
-     * @param storage       the client's storage
-     * @param gameData      the client's game data, loaded from {@code storage}
+     * @param installation  the client's installation
      * @param mapPath       the map file, used as the session path
      * @param setup         the lobby
      * @param gameSeed      the startup game seed and replay-header DWORD bits
@@ -456,36 +537,34 @@ public final class ClientSession implements AutoCloseable {
      * @return the created {@link ClientSession} instance, not yet started
      * @throws IOException if installed assets or the embedded map cannot be loaded
      */
-    public static @NotNull ClientSession startMelee(@NotNull Path gameDirectory,
-                                                    @NotNull CascStorage storage, @NotNull GameData gameData,
+    public static @NotNull ClientSession startMelee(@NotNull Path gameDirectory, @NotNull ScrInstallation installation,
                                                     @NotNull Path mapPath, @NotNull MeleeGameSetup setup, int gameSeed,
                                                     @Nullable String locale) throws IOException {
-        return startMelee(gameDirectory, storage, gameData, mapPath, setup, true, gameSeed, locale);
+        return startMelee(gameDirectory, installation, mapPath, setup, true, gameSeed, locale);
     }
 
     private static @NotNull ClientSession startMelee(@NotNull Path gameDirectory,
                                                      @NotNull Path mapPath, @NotNull MeleeGameSetup setup,
                                                      boolean hasGameSeed, int gameSeed, @Nullable String locale) throws IOException {
-        CascStorage storage = CascStorage.open(gameDirectory);
+        ScrInstallation installation = ScrInstallation.open(gameDirectory);
 
         try {
-            ClientSession session = startMelee(gameDirectory, storage, GameData.load(storage), mapPath, setup, hasGameSeed, gameSeed, locale);
+            ClientSession session = startMelee(gameDirectory, installation, mapPath, setup, hasGameSeed, gameSeed, locale);
 
-            session.ownsData = true;
+            session.ownsInstallation = true;
 
             return session;
         } catch (IOException | RuntimeException | Error exception) {
-            storage.close();
+            installation.close();
 
             throw exception;
         }
     }
 
-    private static @NotNull ClientSession startMelee(@NotNull Path gameDirectory,
-                                                     @NotNull CascStorage storage, @NotNull GameData gameData,
+    private static @NotNull ClientSession startMelee(@NotNull Path gameDirectory, @NotNull ScrInstallation installation,
                                                      @NotNull Path mapPath, @NotNull MeleeGameSetup setup,
                                                      boolean hasGameSeed, int gameSeed, @Nullable String locale) throws IOException {
-        ClientSession session = startLive(storage, gameData, gameDirectory, mapPath, setup, hasGameSeed, gameSeed, locale);
+        ClientSession session = startLive(gameDirectory, installation, mapPath, setup, hasGameSeed, gameSeed, locale);
 
         if (FileBrowserScreen.isMapFile(mapPath)) {
             session.mapArchive       = mapPath.toAbsolutePath().normalize();
@@ -499,7 +578,7 @@ public final class ClientSession implements AutoCloseable {
     /**
      * Creates a {@link ClientSession} instance for a campaign mission with the supplied startup seed.
      * The seed initializes lobby resolution and the replay header before the caller starts the runtime.
-     * This session owns its loaded game data; every {@code int} seed, including {@code 0}, is used as supplied.
+     * This session owns the installation it opens; every {@code int} seed, including {@code 0}, is used as supplied.
      *
      * @param gameDirectory the game installation directory
      * @param mission       the mission index, launch name or directory ({@link CampaignMissions#resolve})
@@ -517,12 +596,11 @@ public final class ClientSession implements AutoCloseable {
     }
 
     /**
-     * Creates a {@link ClientSession} instance for a campaign mission using borrowed storage and game data.
-     * The clock seed is read after localized computer names are prepared. The session does not close borrowed data.
+     * Creates a {@link ClientSession} instance for a campaign mission on a borrowed installation.
+     * The clock seed is read after localized computer names are prepared. The session does not close the borrowed installation.
      *
      * @param gameDirectory the game installation directory
-     * @param storage       the client's storage
-     * @param gameData      the client's game data, loaded from {@code storage}
+     * @param installation  the client's installation
      * @param mission       the mission index, launch name or directory ({@link CampaignMissions#resolve})
      * @param humanName     the human player's name
      * @param speed         the game speed from {@code 0} through {@link GameSpeed#FASTEST}
@@ -530,48 +608,44 @@ public final class ClientSession implements AutoCloseable {
      * @return the created {@link ClientSession} instance, not yet started
      * @throws IOException if the mission is unknown or its scenario cannot be loaded
      */
-    public static @NotNull ClientSession startCampaign(@NotNull Path gameDirectory,
-                                                       @NotNull CascStorage storage, @NotNull GameData gameData,
+    public static @NotNull ClientSession startCampaign(@NotNull Path gameDirectory, @NotNull ScrInstallation installation,
                                                        @NotNull String mission, @NotNull String humanName, int speed,
                                                        @Nullable String locale) throws IOException {
-        return startCampaign(gameDirectory, storage, gameData, mission, humanName, speed, false, 0, locale);
+        return startCampaign(gameDirectory, installation, mission, humanName, speed, false, 0, locale);
     }
 
     private static @NotNull ClientSession startCampaign(@NotNull Path gameDirectory,
                                                         @NotNull String mission, @NotNull String humanName, int speed,
                                                         boolean hasGameSeed, int gameSeed, @Nullable String locale) throws IOException {
-        CascStorage storage = CascStorage.open(gameDirectory);
+        ScrInstallation installation = ScrInstallation.open(gameDirectory);
 
         try {
-            ClientSession session = startCampaign(gameDirectory,
-                                                  storage, GameData.load(storage),
-                                                  mission, humanName, speed,
-                                                  hasGameSeed, gameSeed, locale);
+            ClientSession session = startCampaign(gameDirectory, installation, mission, humanName, speed, hasGameSeed, gameSeed, locale);
 
-            session.ownsData = true;
+            session.ownsInstallation = true;
 
             return session;
         } catch (IOException | RuntimeException | Error exception) {
-            storage.close();
+            installation.close();
 
             throw exception;
         }
     }
 
-    private static @NotNull ClientSession startCampaign(@NotNull Path gameDirectory,
-                                                        @NotNull CascStorage storage, @NotNull GameData gameData,
+    private static @NotNull ClientSession startCampaign(@NotNull Path gameDirectory, @NotNull ScrInstallation installation,
                                                         @NotNull String mission, @NotNull String humanName, int speed,
                                                         boolean hasGameSeed, int gameSeed, @Nullable String locale) throws IOException {
-        CampaignMissions missions = CampaignMissions.load(storage);
+        ScrResourceProvider resources = installation.getResources();
+        CampaignMissions missions = CampaignMissions.load(resources);
         int index = missions.resolve(mission);
 
         if (index < 0) {
-            throw Exceptions.newIOException("Unknown campaign mission \"{0}\"; --campaign list shows the missions.", mission);
+            throw Exceptions.newIOException("Unknown campaign mission \"{0}\".", mission);
         }
 
-        byte[] scenario = missions.readScenario(storage, index, GameLocaleUtils.select(locale, gameDirectory, storage));
+        byte[] scenario = missions.readScenario(resources, index, resources.selectLocale(locale, gameDirectory));
         MeleeGameSetup setup = MeleeGameSetup.createCampaign(scenario, humanName, index, speed, missions.isExpansion(index));
-        ClientSession session = startLive(storage, gameData, gameDirectory, Path.of(missions.getName(index)), setup, hasGameSeed, gameSeed, locale);
+        ClientSession session = startLive(gameDirectory, installation, Path.of(missions.getName(index)), setup, hasGameSeed, gameSeed, locale);
 
         session.campaignDirectory = missions.getDirectory(index);
 
@@ -579,19 +653,17 @@ public final class ClientSession implements AutoCloseable {
     }
 
     /**
-     * Creates a {@link ClientSession} instance for a saved single-player game on borrowed storage and game data.
+     * Creates a {@link ClientSession} instance for a saved single-player game on a borrowed installation.
      * The caller sizes the viewport and calls {@link #startReplay()}, which restores the saved parts before the first frame.
      *
      * @param gameDirectory the game installation directory
-     * @param storage       the client's storage
-     * @param gameData      the client's game data, loaded from {@code storage}
+     * @param installation  the client's installation
      * @param file          the saved game file
      * @param locale        the requested locale such as {@code koKR}, or {@code null} for the installed locale
      * @return the created {@link ClientSession} instance, not yet started
      * @throws IOException if the file is not a supported saved game or holds a network game
      */
-    public static @NotNull ClientSession startSavedGame(@NotNull Path gameDirectory,
-                                                        @NotNull CascStorage storage, @NotNull GameData gameData,
+    public static @NotNull ClientSession startSavedGame(@NotNull Path gameDirectory, @NotNull ScrInstallation installation,
                                                         @NotNull Path file,
                                                         @Nullable String locale) throws IOException {
         SaveGameFile saved = SaveGameFile.parse(Files.readAllBytes(file));
@@ -602,12 +674,12 @@ public final class ClientSession implements AutoCloseable {
             throw Exceptions.newIOException("The saved game {0} is a network game, which loads from a multiplayer lobby.", file.getFileName());
         }
 
-        nameComputers(setup, storage, gameDirectory, locale);
+        nameComputers(setup, installation.getResources(), gameDirectory, locale);
 
-        ClientSession session = startRestored(storage, gameData, gameDirectory, file, saved, savedSession.createLiveGame(), locale);
+        ClientSession session = startRestored(gameDirectory, installation, file, saved, savedSession.createLiveGame(), locale);
 
         if (setup.getCampaignMission() > 0) {
-            CampaignMissions missions = CampaignMissions.load(storage);
+            CampaignMissions missions = CampaignMissions.load(installation.getResources());
 
             session.campaignDirectory = missions.getDirectory(setup.getCampaignMission());
         }
@@ -619,26 +691,24 @@ public final class ClientSession implements AutoCloseable {
      * Creates a {@link ClientSession} instance from the local saved game and the lobby's player assignments.
      * Turns use the supplied transport, and startup restores the saved parts before the first frame.
      *
-     * @param gameDirectory         the game installation directory
-     * @param storage               the client's storage
-     * @param gameData              the client's game data
-     * @param file                  the local player's own saved game file
-     * @param players               the new game's players of the saved slots
-     * @param gameName              the full name of the lobby's game, whose speed override the game takes
-     * @param turnRate              the turns per second of the lobby's game information
-     * @param localPlayerIdentifier the local player's network player identifier in the new game
-     * @param transport             the turn stream, continuing the lobby's
-     * @param turnsInTransit        the own turns kept in transit
-     * @param keepAlive             debug switch: Keep Alive instead of Sync
-     * @param locale                the requested locale, or {@code null}
+     * @param gameDirectory  the game installation directory
+     * @param installation   the client's installation
+     * @param file           the local player's own saved game file
+     * @param players        the new game's players of the saved slots
+     * @param gameName       the full name of the lobby's game, whose speed override the game takes
+     * @param turnRate       the turns per second of the lobby's game information
+     * @param localPlayerId  the local player's network player ID in the new game
+     * @param transport      the turn stream, continuing the lobby's
+     * @param turnsInTransit the own turns kept in transit
+     * @param keepAlive      debug switch: Keep Alive instead of Sync
+     * @param locale         the requested locale, or {@code null}
      * @return the created {@link ClientSession} instance, not yet started
      * @throws IOException if the file is not a network saved game of this client
      */
-    public static @NotNull ClientSession startNetworkSavedGame(@NotNull Path gameDirectory,
-                                                               @NotNull CascStorage storage, @NotNull GameData gameData,
+    public static @NotNull ClientSession startNetworkSavedGame(@NotNull Path gameDirectory, @NotNull ScrInstallation installation,
                                                                @NotNull Path file, @NotNull SavedGamePlayers players,
                                                                @NotNull String gameName, int turnRate,
-                                                               int localPlayerIdentifier,
+                                                               int localPlayerId,
                                                                @NotNull LockstepTransport transport,
                                                                int turnsInTransit, boolean keepAlive,
                                                                @Nullable String locale) throws IOException {
@@ -650,24 +720,23 @@ public final class ClientSession implements AutoCloseable {
             throw Exceptions.newIOException("The saved game {0} is not a network game.", file.getFileName());
         }
 
-        nameComputers(setup, storage, gameDirectory, locale);
+        nameComputers(setup, installation.getResources(), gameDirectory, locale);
         setup.setNetworkGameInformation(gameName, turnRate);
 
-        LiveGame liveGame = savedSession.createLiveGame(players, localPlayerIdentifier);
+        LiveGame liveGame = savedSession.createLiveGame(players, localPlayerId);
 
         liveGame.attachNetwork(transport, turnsInTransit, keepAlive);
         LOGGER.info("LAN SAVED GAME RESOLVED: " + file.getFileName() + ", local slot " + liveGame.getLocalPlayer() + ", " + players);
 
-        return startRestored(storage, gameData, gameDirectory, file, saved, liveGame, locale);
+        return startRestored(gameDirectory, installation, file, saved, liveGame, locale);
     }
 
     /**
      * Creates a {@link ClientSession} instance for a saved game: the map archive, the parts to restore once the runtime started, and the file's
      * folder as the save folder.
      *
-     * @param storage       the client's storage
-     * @param gameData      the client's game data
      * @param gameDirectory the game installation directory
+     * @param installation  the client's installation
      * @param file          the saved game file, used as the session path when the setup has no map path
      * @param saved         the parsed saved game, restored once the runtime started
      * @param liveGame      the live game created from the saved game
@@ -675,13 +744,12 @@ public final class ClientSession implements AutoCloseable {
      * @return the created {@link ClientSession} instance, not yet started
      * @throws IOException if the live game's replay has no embedded map or it cannot be parsed
      */
-    private static @NotNull ClientSession startRestored(@NotNull CascStorage storage, @NotNull GameData gameData,
-                                                        @NotNull Path gameDirectory, @NotNull Path file,
-                                                        @NotNull SaveGameFile saved, @NotNull LiveGame liveGame,
+    private static @NotNull ClientSession startRestored(@NotNull Path gameDirectory, @NotNull ScrInstallation installation,
+                                                        @NotNull Path file, @NotNull SaveGameFile saved, @NotNull LiveGame liveGame,
                                                         @Nullable String locale) throws IOException {
         MeleeGameSetup setup = liveGame.getSetup();
         Path mapPath = setup.getMapPath();
-        ClientSession session = startLive(storage, gameData, gameDirectory, mapPath == null ? file : mapPath, liveGame, locale);
+        ClientSession session = startLive(gameDirectory, installation, mapPath == null ? file : mapPath, liveGame, locale);
 
         if (mapPath != null && FileBrowserScreen.isMapFile(mapPath)) {
             session.mapArchive       = mapPath.toAbsolutePath().normalize();
@@ -700,30 +768,28 @@ public final class ClientSession implements AutoCloseable {
      * local player plays its own record, and every frame exchanges turns over the transport ({@link LiveGame#attachNetwork}). As for a melee game,
      * the caller sizes the camera viewport and calls {@link #startReplay()}.
      *
-     * @param gameDirectory         the game installation directory
-     * @param storage               the client's storage
-     * @param gameData              the client's game data
-     * @param mapPath               the local copy of the game's map
-     * @param setup                 the network setup
-     * @param seed                  the game seed
-     * @param localPlayerIdentifier the local player's network player identifier
-     * @param transport             the turn stream, continuing the lobby's
-     * @param turnsInTransit        the own turns kept in transit
-     * @param keepAlive             debug switch: Keep Alive instead of Sync ({@link org.fogofwarlabs.sc4j.scr.game.session.OutgoingTurnBuffer#useKeepAlive()})
-     * @param locale                the requested locale, or {@code null}
+     * @param gameDirectory  the game installation directory
+     * @param installation   the client's installation
+     * @param mapPath        the local copy of the game's map
+     * @param setup          the network setup
+     * @param seed           the game seed
+     * @param localPlayerId  the local player's network player ID
+     * @param transport      the turn stream, continuing the lobby's
+     * @param turnsInTransit the own turns kept in transit
+     * @param keepAlive      debug switch: Keep Alive instead of Sync ({@link org.fogofwarlabs.sc4j.scr.game.session.OutgoingTurnBuffer#useKeepAlive()})
+     * @param locale         the requested locale, or {@code null}
      * @return the created {@link ClientSession} instance, not yet started
      * @throws IOException if the header cannot be decoded
      */
-    public static @NotNull ClientSession startNetwork(@NotNull Path gameDirectory,
-                                                      @NotNull CascStorage storage, @NotNull GameData gameData,
+    public static @NotNull ClientSession startNetwork(@NotNull Path gameDirectory, @NotNull ScrInstallation installation,
                                                       @NotNull Path mapPath, @NotNull MeleeGameSetup setup, int seed,
-                                                      int localPlayerIdentifier,
+                                                      int localPlayerId,
                                                       @NotNull LockstepTransport transport,
                                                       int turnsInTransit, boolean keepAlive,
                                                       @Nullable String locale) throws IOException {
-        nameComputers(setup, storage, gameDirectory, locale);
+        nameComputers(setup, installation.getResources(), gameDirectory, locale);
 
-        LiveGame liveGame = new LiveGame(setup, seed, localPlayerIdentifier);
+        LiveGame liveGame = new LiveGame(setup, seed, localPlayerId);
 
         liveGame.attachNetwork(transport, turnsInTransit, keepAlive);
 
@@ -741,7 +807,7 @@ public final class ClientSession implements AutoCloseable {
 
         LOGGER.info("LAN GAME RESOLVED: local slot " + liveGame.getLocalPlayer() + ", colours " + Arrays.toString(header.getColors()) + records);
 
-        ClientSession session = startLive(storage, gameData, gameDirectory, mapPath, liveGame, locale);
+        ClientSession session = startLive(gameDirectory, installation, mapPath, liveGame, locale);
 
         session.mapArchive       = mapPath.toAbsolutePath().normalize();
         session.mapCompatibility = setup.isMapCompatibility();
@@ -750,20 +816,18 @@ public final class ClientSession implements AutoCloseable {
         return session;
     }
 
-    private static @NotNull ClientSession startLive(@NotNull CascStorage storage, @NotNull GameData gameData,
-                                                    @NotNull Path gameDirectory, @NotNull Path sessionPath,
-                                                    @NotNull MeleeGameSetup setup, boolean hasGameSeed, int gameSeed,
-                                                    @Nullable String locale) throws IOException {
-        nameComputers(setup, storage, gameDirectory, locale);
+    private static @NotNull ClientSession startLive(@NotNull Path gameDirectory, @NotNull ScrInstallation installation,
+                                                    @NotNull Path sessionPath, @NotNull MeleeGameSetup setup,
+                                                    boolean hasGameSeed, int gameSeed, @Nullable String locale) throws IOException {
+        nameComputers(setup, installation.getResources(), gameDirectory, locale);
 
-        return startLive(storage, gameData, gameDirectory, sessionPath, new LiveGame(setup, hasGameSeed ? gameSeed : readUnixTime()), locale);
+        return startLive(gameDirectory, installation, sessionPath, new LiveGame(setup, hasGameSeed ? gameSeed : readUnixTime()), locale);
     }
 
-    private static @NotNull ClientSession startLive(@NotNull CascStorage storage, @NotNull GameData gameData,
-                                                    @NotNull Path gameDirectory, @NotNull Path sessionPath,
-                                                    @NotNull LiveGame liveGame,
+    private static @NotNull ClientSession startLive(@NotNull Path gameDirectory, @NotNull ScrInstallation installation,
+                                                    @NotNull Path sessionPath, @NotNull LiveGame liveGame,
                                                     @Nullable String locale) throws IOException {
-        ClientSession session = new ClientSession(storage, gameData, liveGame.getReplay(), sessionPath.toAbsolutePath().normalize());
+        ClientSession session = new ClientSession(installation, liveGame.getReplay(), sessionPath.toAbsolutePath().normalize());
 
         session.applyLocale(locale, gameDirectory);
         session.liveGame = liveGame;
@@ -776,15 +840,15 @@ public final class ClientSession implements AutoCloseable {
      * Gives computer players localized nation names from the session's network text table.
      *
      * @param setup         the lobby whose computer players are named
-     * @param storage       the client's storage
+     * @param resources     the resource provider of the client's installation
      * @param gameDirectory the game installation directory
      * @param locale        the requested locale, or {@code null} for the installed locale
      */
     private static void nameComputers(@NotNull MeleeGameSetup setup,
-                                      @NotNull CascStorage storage, @NotNull Path gameDirectory,
+                                      @NotNull ScrResourceProvider resources, @NotNull Path gameDirectory,
                                       @Nullable String locale) {
         try {
-            GluText network = GluText.load(storage, GameLocaleUtils.select(locale, gameDirectory, storage), NETWORK_TEXT_FILE);
+            GluText network = GluText.load(resources, resources.selectLocale(locale, gameDirectory), NETWORK_TEXT_FILE);
 
             setup.setNationNames((race, index) -> {
                 String name = network.get(NATION_NAME_KEY_PREFIX + race + NATION_NAME_KEY_SEPARATOR + index);
@@ -834,12 +898,43 @@ public final class ClientSession implements AutoCloseable {
         return (int) (System.currentTimeMillis() / MILLISECONDS_PER_SECOND);
     }
 
-    private final @NotNull CascStorage storage;
+    /**
+     * Starts the selection panels of the local interface over, as at a start: no interface selection copy, a portrait refresh and no cached
+     * status panel hit points.
+     *
+     * @param localInterface the local interface
+     */
+    private static void resetSelectionPanels(@NotNull LocalInterfaceState localInterface) {
+        localInterface.setInterfaceSelection(new int[InterfaceSelection.CAPACITY]);
+        localInterface.setPortraitRefresh(1);
+        localInterface.setStatusPanelCache(new int[LocalInterfaceState.STATUS_PANEL_CACHE_DWORDS]);
+    }
+
+    /**
+     * Returns the color a chat line names its sender in: the color the sender is shown in ({@link PlayerColorRows#getPlayerColor}).
+     *
+     * @param target  the game state
+     * @param palette the tileset's {@code .wpe} palette
+     * @param slot    the sender slot
+     * @return the packed {@code 0xRRGGBBAA} color, or {@code 0} if unavailable
+     */
+    private static int getChatNameColor(@NotNull Game target, @NotNull Palette palette, int slot) {
+        PlayerColorRows rows = slot >= 0 && slot < PlayerTable.PLAYER_SLOTS ? target.getPlayerTable().getPlayerColorRows() : null;
+
+        if (rows == null) {
+            return 0;
+        }
+
+        // The palette's colors are 0xAARRGGBB; the chat takes them as 0xRRGGBBAA.
+        return rows.getPlayerColor(slot, index -> palette.getColor(index) << Byte.SIZE | Byte.toUnsignedInt(OverlayPass.OPAQUE_ALPHA));
+    }
+
+    private final @NotNull ScrInstallation installation;
     private final @NotNull GameData gameData;
     /**
-     * Whether the session opened its storage and game data itself (headless runs) and closes them.
+     * Whether the session opened its installation itself (headless runs) and closes it.
      */
-    private boolean ownsData;
+    private boolean ownsInstallation;
 
     private final @NotNull ReplayFile replay;
     private final @NotNull Path replayPath;
@@ -855,13 +950,34 @@ public final class ClientSession implements AutoCloseable {
 
     private boolean closed;
     private @Nullable ReplayRuntime runtime;
+    /**
+     * The engine game session of the started game over the runtime's replay player ({@link #getGameSession()}), or {@code null} before the start.
+     */
+    private @Nullable GameSession gameSession;
+
+    /**
+     * The host uptime clock of the client platform, which the host timing of each start reads ({@link #setHostTickClock}).
+     */
+    private @NotNull HostTickClock hostTickClock;
+    /**
+     * The clock of the game's interface in milliseconds, which the interface tick, the stall stamp and the message lines read
+     * ({@link #setInterfaceClock}).
+     */
+    private @NotNull LongSupplier interfaceClock;
+    /**
+     * The decoder of the sound files of the client platform, which the sound playback of the next start decodes with ({@link #setSoundDecoder}).
+     */
+    private @NotNull SoundDecoder soundDecoder;
+
     private @Nullable HostTiming hostTiming;
     /**
      * The client's watchdog of the simulation frames, or {@code null} when the frames are not watched.
      */
     private @Nullable SimulationWatchdog watchdog;
+
     private @Nullable String playbackFailure;
     private @Nullable String failureBoundary;
+
     private boolean playbackRequested;
     private @Nullable LiveGame liveGame;
     private boolean interactiveReplay;
@@ -869,12 +985,45 @@ public final class ClientSession implements AutoCloseable {
      * The options' speed setting that the interactive viewer starts a replay at.
      */
     private int replaySpeedSetting;
+    /**
+     * The replay viewer's playback that every runtime of the session takes ({@link #setReplayPlaybackControl}), or {@code null} for none.
+     */
+    private ReplayCommandExecutor.@Nullable PlaybackControl playbackControl;
+
     private @NotNull MusicRotation musicRotation;
+
     private int screenWidth;
     private int screenHeight;
+
     private boolean replayPaused;
     private int pausedMode;
     private boolean waitingForTurns;
+
+    /**
+     * Whether the simulation ran a game loop that the session did not follow yet ({@link #onTick}, {@link #followLoop}), its tick, and whether
+     * that loop completed its frame.
+     */
+    private boolean loopPending;
+    private int loopTick;
+    private boolean loopCompleted;
+
+    /**
+     * Whether the game loops that run now are presented ({@link #stepFrame(boolean)}).
+     */
+    private boolean loopPresented;
+    /**
+     * The presenter of the game loops that the frame steps run ({@link #setFramePresenter}), or {@code null} for none.
+     */
+    private @Nullable FramePresenter framePresenter;
+
+    /**
+     * The tick effect journal of the started game's simulation, which the session plays after each loop ({@link #followLoop}), and the player
+     * of the game's sounds, which the session mutes for the loops it presents without sound ({@link #setLoopsAudible}); {@code null} before the
+     * game started.
+     */
+    private @Nullable TickEffects tickEffects;
+    private @Nullable ScrSoundPlayer soundPlayer;
+
     /**
      * The pacing of the live game's frames and turn waits, which a network game reports once a second ({@link #reportLivePacing()}).
      */
@@ -892,14 +1041,28 @@ public final class ClientSession implements AutoCloseable {
     private boolean originalUnitVoices;
     private boolean soundEffectsEnabled;
     private boolean gameSubtitles;
+
     /**
      * The client audio the session plays on ({@link #setAudio}); without it the session plays no sound.
      */
     private @Nullable ClientAudio audio;
     private @Nullable ClientSoundPlayback soundPlayback;
+    /**
+     * The installed sound files the session's sounds play from, under the sound locale and the audio set.
+     */
+    private final @NotNull ScrSoundFiles soundFiles;
+
+    private @Nullable FrameTiming phaseTiming;
+
     private MessageLines.@Nullable TextLayout messageLayout;
     private @Nullable TextTables textTables;
+
     private @Nullable NativeCodeConstants codeConstants;
+    /**
+     * The display palette of the shown game's tileset, which the colour cycle cycles ({@link #findCyclingPalette}): created before a runtime
+     * starts ({@link #createDisplayPalette}) and set once it started, {@code null} while the session has no started runtime.
+     */
+    private @Nullable PaletteAnimation displayPalette;
 
     private @Nullable Path mapArchive;
     private boolean mapCompatibility;
@@ -942,6 +1105,7 @@ public final class ClientSession implements AutoCloseable {
     private @Nullable LanClient networkClient;
     private @Nullable GameCommunityChat communityChat;
     private int gameFlags;
+
     /**
      * The recipient slot, force or special chat target.
      */
@@ -950,6 +1114,7 @@ public final class ClientSession implements AutoCloseable {
      * The formatted chat recipient label.
      */
     private @NotNull String chatLabel;
+
     private final @NotNull List<int[]> minimapPings;
 
     private @Nullable ReplayCommandIssuer pendingCommandIssuer;
@@ -961,22 +1126,21 @@ public final class ClientSession implements AutoCloseable {
     /**
      * Creates a {@link ClientSession} instance for the replay and embedded map.
      *
-     * @param storage    the shared asset storage
-     * @param gameData   the shared game data
-     * @param replay     the replay or live game command stream
-     * @param replayPath the absolute session path
+     * @param installation the shared installation
+     * @param replay       the replay or live game command stream
+     * @param replayPath   the absolute session path
      * @throws IOException if the replay has no embedded map or it cannot be parsed
      */
-    private ClientSession(@NotNull CascStorage storage, @NotNull GameData gameData, @NotNull ReplayFile replay, @NotNull Path replayPath) throws IOException {
+    private ClientSession(@NotNull ScrInstallation installation, @NotNull ReplayFile replay, @NotNull Path replayPath) throws IOException {
         byte[] mapData = replay.getMapData();
 
         if (mapData == null || mapData.length == 0) {
             throw Exceptions.newIOException("The replay does not contain map data.");
         }
 
-        this.storage  = storage;
-        this.gameData = gameData;
-        this.ownsData = false;
+        this.installation     = installation;
+        this.gameData         = installation.getGameData();
+        this.ownsInstallation = false;
 
         this.replay                 = replay;
         this.replayPath             = replayPath;
@@ -984,48 +1148,78 @@ public final class ClientSession implements AutoCloseable {
         this.placements             = List.copyOf(this.mapFile.getUnits());
         this.initializationRequests = GameLoader.createInitializationLedger(replay.getHeader().getSettings(), this.mapFile);
 
-        this.state             = ReplayLoaderUtils.createReplayInspectionState(replay, this.mapFile, gameData);
-        this.view              = new ScrGameView(this.state);
+        this.state             = ReplayLoaderUtils.createReplayInspectionState(replay, this.mapFile, this.gameData);
+        this.view              = new ScrGameView(this.state, installation.getResources());
         this.presentation      = new ScrPresentation(this.state);
         this.camera            = new ClientCamera(this.state.getMap().getWidth() * TerrainTileset.TILE_SIZE,
                                                   this.state.getMap().getHeight() * TerrainTileset.TILE_SIZE);
         this.selectedPlacement = null;
 
-        this.closed             = false;
-        this.runtime            = null;
-        this.hostTiming         = null;
-        this.watchdog           = null;
-        this.playbackFailure    = null;
-        this.failureBoundary    = null;
+        this.closed      = false;
+        this.runtime     = null;
+        this.gameSession = null;
+
+        this.hostTickClock  = new MonotonicHostTickClock();
+        this.interfaceClock = () -> System.nanoTime() / NANOSECONDS_PER_MILLISECOND;
+        this.soundDecoder   = SoundDecoder.WAVE;
+
+        this.hostTiming = null;
+        this.watchdog   = null;
+
+        this.playbackFailure = null;
+        this.failureBoundary = null;
+
         this.playbackRequested  = false;
         this.liveGame           = null;
         this.interactiveReplay  = false;
         this.replaySpeedSetting = GameSpeed.PRISTINE_SPEED;
-        this.musicRotation      = new MusicRotation();
-        this.screenWidth        = StartScreenUtils.DEFAULT_SCREEN_WIDTH;
-        this.screenHeight       = StartScreenUtils.DEFAULT_SCREEN_HEIGHT;
-        this.replayPaused       = false;
-        this.pausedMode         = PLAYING_TIMING_MODE;
-        this.waitingForTurns    = false;
-        this.pacingStatistics   = new LivePacingStatistics(System.nanoTime());
-        this.turnListener       = null;
+        this.playbackControl    = null;
+
+        this.musicRotation = new MusicRotation();
+
+        this.screenWidth  = StartScreenUtils.DEFAULT_SCREEN_WIDTH;
+        this.screenHeight = StartScreenUtils.DEFAULT_SCREEN_HEIGHT;
+
+        this.replayPaused    = false;
+        this.pausedMode      = PLAYING_TIMING_MODE;
+        this.waitingForTurns = false;
+
+        this.loopPending   = false;
+        this.loopTick      = 0;
+        this.loopCompleted = false;
+
+        this.loopPresented  = false;
+        this.framePresenter = null;
+
+        this.tickEffects = null;
+        this.soundPlayer = null;
+
+        this.pacingStatistics = new LivePacingStatistics(System.nanoTime());
+        this.turnListener     = null;
 
         this.locale              = GameLocaleUtils.FALLBACK;
         this.audioSet            = SoundPathResolver.AudioSet.REMASTERED;
         this.originalUnitVoices  = false;
         this.soundEffectsEnabled = true;
         this.gameSubtitles       = true;
-        this.audio               = null;
-        this.soundPlayback       = null;
-        this.messageLayout       = null;
-        this.textTables          = null;
-        this.codeConstants       = null;
+
+        this.audio         = null;
+        this.soundPlayback = null;
+        this.soundFiles    = new ScrSoundFiles(this.installation.getResources());
+
+        this.phaseTiming = null;
+
+        this.messageLayout = null;
+        this.textTables    = null;
+
+        this.codeConstants  = null;
+        this.displayPalette = null;
 
         this.mapArchive        = null;
         this.mapCompatibility  = false;
         this.campaignDirectory = null;
         this.openedMapArchive  = null;
-        this.mapFilePaths      = new SoundPathResolver(this.storage, this.locale, this.audioSet);
+        this.mapFilePaths      = this.installation.getResources().createSoundPaths(this.locale, this.audioSet);
 
         this.restoredGame  = null;
         this.savedGame     = false;
@@ -1037,9 +1231,11 @@ public final class ClientSession implements AutoCloseable {
         this.networkClient = null;
         this.communityChat = null;
         this.gameFlags     = 0;
+
         this.chatRecipient = ChatPrompt.RECIPIENT_ALL;
         this.chatLabel     = "";
-        this.minimapPings  = new ArrayList<>();
+
+        this.minimapPings = new ArrayList<>();
 
         this.pendingCommandIssuer = null;
         this.pendingCommand       = null;
@@ -1051,10 +1247,17 @@ public final class ClientSession implements AutoCloseable {
     }
 
     /**
-     * @return the asset storage; owned data closes with this session, while borrowed data remains open
+     * @return the resource provider of the installation; an installation the session opened closes with it, while a borrowed one remains open
      */
-    public @NotNull CascStorage getStorage() {
-        return this.storage;
+    public @NotNull ScrResourceProvider getResources() {
+        return this.installation.getResources();
+    }
+
+    /**
+     * @return the installed sound files the session's sounds play from, under the sound locale ({@link #getSoundLocale()}) and the audio set
+     */
+    public @NotNull ScrSoundFiles getSoundFiles() {
+        return this.soundFiles;
     }
 
     /**
@@ -1090,8 +1293,8 @@ public final class ClientSession implements AutoCloseable {
         }
 
         this.audioSet     = audioSet;
-        this.mapFilePaths = new SoundPathResolver(this.storage, this.locale, audioSet);
-        this.gameData.setSoundPaths(new SoundPathResolver(this.storage, this.getSoundLocale(), audioSet));
+        this.mapFilePaths = this.installation.getResources().createSoundPaths(this.locale, audioSet);
+        this.soundFiles.setPaths(this.installation.getResources().createSoundPaths(this.getSoundLocale(), audioSet));
 
         if (this.soundPlayback != null) {
             this.soundPlayback.invalidate();
@@ -1109,7 +1312,7 @@ public final class ClientSession implements AutoCloseable {
         }
 
         this.originalUnitVoices = originalUnitVoices;
-        this.gameData.setSoundPaths(new SoundPathResolver(this.storage, this.getSoundLocale(), this.audioSet));
+        this.soundFiles.setPaths(this.installation.getResources().createSoundPaths(this.getSoundLocale(), this.audioSet));
 
         if (this.soundPlayback != null) {
             this.soundPlayback.invalidate();
@@ -1148,11 +1351,11 @@ public final class ClientSession implements AutoCloseable {
     }
 
     /**
-     * @param soundIdentifier the sfxdata index
+     * @param soundId the sfxdata index
      * @return the sound length in milliseconds from its decoded WAV data, or {@code 0} if unavailable
      */
-    public int getSoundLength(int soundIdentifier) {
-        return this.soundPlayback == null ? 0 : this.soundPlayback.getLength(this.gameData, soundIdentifier);
+    public int getSoundLength(int soundId) {
+        return this.soundPlayback == null ? 0 : this.soundPlayback.getLength(this.gameData.getSoundTypes(), soundId);
     }
 
     /**
@@ -1384,6 +1587,27 @@ public final class ClientSession implements AutoCloseable {
     }
 
     /**
+     * Checks whether a failure stopped the playback: {@link #getStatus()} holds it until a restart ({@link #reset()}) or a seek back that ends
+     * it ({@link #canSeekBackPastFailure()}).
+     *
+     * @return {@code true} if a failure stopped the playback, {@code false} otherwise
+     */
+    public boolean hasPlaybackFailure() {
+        return this.playbackFailure != null;
+    }
+
+    /**
+     * Checks whether a seek back ({@link #requestSeek}) ends the failure that stopped the playback: a game loop that failed in the simulation's
+     * tick runner of a replay player that seeks back ({@link ReplayRuntime#canSeekBackPastFailure()}). The seek back restores a snapshot taken
+     * before the failed loop, which ends the failure.
+     *
+     * @return {@code true} if a seek back ends the playback failure, {@code false} otherwise
+     */
+    public boolean canSeekBackPastFailure() {
+        return !this.closed && this.playbackFailure != null && this.runtime != null && this.runtime.canSeekBackPastFailure();
+    }
+
+    /**
      * @return the runtime phase, or {@code construction} before the runtime exists
      */
     public @NotNull String getRuntimePhase() {
@@ -1516,6 +1740,11 @@ public final class ClientSession implements AutoCloseable {
         this.replayPaused = paused;
 
         GameSpeed timing = this.runtime.getFrameTiming();
+        ReplayPlayer player = this.runtime.getPlayer();
+
+        if (player != null) {
+            player.setPaused(paused);
+        }
 
         if (paused) {
             this.pausedMode = timing.getMode();
@@ -1527,11 +1756,14 @@ public final class ClientSession implements AutoCloseable {
 
     /**
      * Sets the replay viewer's playback that recorded Pause and Resume commands pause and continue and the received turns' Replay Speed and Replay
-     * Seek commands pause, continue and seek ({@link ReplayRuntime#setPlaybackControl}).
+     * Seek commands pause, continue and seek ({@link ReplayRuntime#setPlaybackControl}): on the started runtime and on every runtime the session
+     * starts later.
      *
      * @param playbackControl the viewer's playback, or {@code null} for none
      */
     public void setReplayPlaybackControl(ReplayCommandExecutor.@Nullable PlaybackControl playbackControl) {
+        this.playbackControl = playbackControl;
+
         if (this.runtime != null) {
             this.runtime.setPlaybackControl(playbackControl);
         }
@@ -1570,6 +1802,79 @@ public final class ClientSession implements AutoCloseable {
      */
     public void setMusicRotation(@NotNull MusicRotation musicRotation) {
         this.musicRotation = musicRotation;
+    }
+
+    /**
+     * @return the host uptime clock of the client platform ({@link #setHostTickClock})
+     */
+    public @NotNull HostTickClock getHostTickClock() {
+        return this.hostTickClock;
+    }
+
+    /**
+     * Sets the host uptime clock of the client platform, which the host timing of the next replay startup reads. A session that is not given one
+     * reads the monotonic clock of the process ({@link MonotonicHostTickClock}).
+     *
+     * @param hostTickClock the platform's host tick clock
+     */
+    public void setHostTickClock(@NotNull HostTickClock hostTickClock) {
+        this.hostTickClock = hostTickClock;
+    }
+
+    /**
+     * Sets the clock of the game's interface, which the interface tick, the stall stamp and the message lines of the next replay startup read
+     * ({@link #stampInterfaceClock}). A session that is not given one reads the monotonic clock of the process.
+     *
+     * @param interfaceClock the clock of the client's frames in milliseconds
+     */
+    public void setInterfaceClock(@NotNull LongSupplier interfaceClock) {
+        this.interfaceClock = interfaceClock;
+    }
+
+    /**
+     * Sets the decoder of the sound files of the client platform (WAVE, Ogg Vorbis), which the sound playback of the next replay startup decodes
+     * with. A session that is not given one decodes WAVE files only ({@link SoundDecoder#WAVE}).
+     *
+     * @param soundDecoder the platform's sound decoder
+     */
+    public void setSoundDecoder(@NotNull SoundDecoder soundDecoder) {
+        this.soundDecoder = soundDecoder;
+    }
+
+    /**
+     * Sets the frame phase timing that the simulation frames and the sound work of the session are added to.
+     *
+     * @param phaseTiming the opened frame phase timing, or {@code null} while no timing is recorded
+     */
+    public void setPhaseTiming(@Nullable FrameTiming phaseTiming) {
+        this.phaseTiming = phaseTiming;
+
+        if (this.soundPlayback != null) {
+            this.soundPlayback.setPhaseTiming(phaseTiming);
+        }
+    }
+
+    /**
+     * @return the engine game session of the started game, which the runtime's replay player drives (a replay session for replay playback and an observer, a local or network session of the local player's command path otherwise), or {@code null} before a successful start
+     */
+    public @Nullable GameSession getGameSession() {
+        return this.gameSession;
+    }
+
+    /**
+     * @return the replay player of the started game, which runs its game loops, or {@code null} before a successful start
+     */
+    public @Nullable ReplayPlayer getReplayPlayer() {
+        return this.runtime == null ? null : this.runtime.getPlayer();
+    }
+
+    /**
+     * @return the pacer of the started game's replay player, which paces its game loops against the host clock, or {@code null} before a successful start
+     */
+    public @Nullable SimulationPacer getPacer() {
+        ReplayPlayer player = this.getReplayPlayer();
+
+        return player == null ? null : player.getPacer();
     }
 
     /**
@@ -1617,6 +1922,16 @@ public final class ClientSession implements AutoCloseable {
         this.turnListener = listener;
     }
 
+    /**
+     * Sets the presenter of the game loops that the frame steps run ({@link #stepFrame(boolean)}): it submits each such loop's effects while the
+     * session follows the loop and hears the loop after the session followed it, both outside the loop's tick, also after a replay restart.
+     *
+     * @param framePresenter the presenter, or {@code null} for none
+     */
+    public void setFramePresenter(@Nullable FramePresenter framePresenter) {
+        this.framePresenter = framePresenter;
+    }
+
 
     /**
      * @return the live game, or {@code null} for replay playback
@@ -1643,20 +1958,6 @@ public final class ClientSession implements AutoCloseable {
      */
     private @NotNull ReplayRuntime requireRuntime() {
         ReplayRuntime current = this.runtime;
-
-        if (current == null) {
-            throw Exceptions.newIllegalStateException("The session has not started.");
-        }
-
-        return current;
-    }
-
-    /**
-     * @return the sound playback of the started session
-     * @throws IllegalStateException if the session has not started
-     */
-    private @NotNull ClientSoundPlayback requireSoundPlayback() {
-        ClientSoundPlayback current = this.soundPlayback;
 
         if (current == null) {
             throw Exceptions.newIllegalStateException("The session has not started.");
@@ -1823,13 +2124,13 @@ public final class ClientSession implements AutoCloseable {
 
 
     /**
-     * Lists the players of the active-player walk ({@link TriggerContext#getActivePlayers}) for the alliance and messaging dialogs: in a team network
-     * game the force leaders in force order, otherwise slots {@code 0}-{@code 7}, either way without players out of the game.
+     * Lists the players of the active-player walk ({@link ScrTriggerContext#getActivePlayers}) for the alliance and messaging dialogs: in a team
+     * network game the force leaders in force order, otherwise slots {@code 0}-{@code 7}, either way without players out of the game.
      *
      * @return the active player slots in walk order, empty before the game's triggers exist
      */
     public int @NotNull [] getActivePlayers() {
-        TriggerContext triggers = this.state.getTriggerContext();
+        ScrTriggerContext triggers = this.state.getTriggerContext();
 
         return triggers == null ? new int[0] : triggers.getActivePlayers();
     }
@@ -1950,7 +2251,7 @@ public final class ClientSession implements AutoCloseable {
                     if (team) {
                         mask |= this.getForceMask(this.state.getPlayerTable().requirePlayer(slot).getTeam());
                     } else {
-                        mask |= 1 << (this.state.getPlayerTable().requirePlayer(slot).getId() & CHAT_PLAYER_IDENTIFIER_MASK);
+                        mask |= 1 << (this.state.getPlayerTable().requirePlayer(slot).getId() & CHAT_PLAYER_ID_MASK);
                     }
                 }
             }
@@ -1958,10 +2259,10 @@ public final class ClientSession implements AutoCloseable {
                 if (team) {
                     mask = this.getForceMask(this.state.getPlayerTable().requirePlayer(local).getTeam()) | this.getForceMask(this.chatRecipient);
                 } else {
-                    mask = 1 << (this.state.getPlayerTable().requirePlayer(local).getId() & CHAT_PLAYER_IDENTIFIER_MASK);
+                    mask = 1 << (this.state.getPlayerTable().requirePlayer(local).getId() & CHAT_PLAYER_ID_MASK);
 
                     if (this.chatRecipient < PlayerTable.PLAYABLE_PLAYER_SLOTS) {
-                        mask |= 1 << (this.state.getPlayerTable().requirePlayer(this.chatRecipient).getId() & CHAT_PLAYER_IDENTIFIER_MASK);
+                        mask |= 1 << (this.state.getPlayerTable().requirePlayer(this.chatRecipient).getId() & CHAT_PLAYER_ID_MASK);
                     }
                 }
             }
@@ -1985,7 +2286,7 @@ public final class ClientSession implements AutoCloseable {
             Player player = this.state.getPlayerTable().requirePlayer(slot);
 
             if (player.getType() == MeleeGameSetup.TYPE_HUMAN && player.getTeam() == force) {
-                mask |= 1 << (player.getId() & CHAT_PLAYER_IDENTIFIER_MASK);
+                mask |= 1 << (player.getId() & CHAT_PLAYER_ID_MASK);
             }
         }
 
@@ -2017,7 +2318,7 @@ public final class ClientSession implements AutoCloseable {
             int players = 1;
 
             for (ProviderPeer peer : session.getPeers()) {
-                if (peer.getIdentifier() != ProviderPeer.UNKNOWN_IDENTIFIER) {
+                if (peer.getId() != ProviderPeer.UNKNOWN_ID) {
                     players++;
                 }
             }
@@ -2073,9 +2374,9 @@ public final class ClientSession implements AutoCloseable {
             return false;
         }
 
-        TriggerContext triggers = this.state.getTriggerContext();
+        ScrTriggerContext triggers = this.state.getTriggerContext();
 
-        return triggers == null || (triggers.getExtendedDeathsMode() & TriggerContext.EXTENDED_SET_DEATHS_MODE) == 0;
+        return triggers == null || (triggers.getExtendedDeathsMode() & ScrTriggerContext.EXTENDED_SET_DEATHS_MODE) == 0;
     }
 
     /**
@@ -2139,8 +2440,32 @@ public final class ClientSession implements AutoCloseable {
     }
 
     /**
-     * Starts the common replay runtime with the measured host timing; a restart applies the vision before it to the new world before it runs
-     * ({@link LocalVision#restartReplay}). Retains startup failures for inspection without publishing an executable world.
+     * Stamps the started game's interface clock at the time of the interface clock ({@link #setInterfaceClock}): the interface tick starts
+     * there, and the stall stamp lies two minutes before it. The start stamps them; a client whose clock stood still during the start stamps
+     * them again on its next frame.
+     */
+    public void stampInterfaceClock() {
+        this.stampInterfaceClock(this.state);
+    }
+
+    /**
+     * Stamps a game's interface clock at the time of the interface clock ({@link #stampInterfaceClock()}).
+     *
+     * @param game the game
+     */
+    private void stampInterfaceClock(@NotNull Game game) {
+        LocalInterfaceState localInterface = game.getInterfaceLink().getLocalInterface();
+        int now = (int) this.interfaceClock.getAsLong();
+
+        localInterface.startInterfaceTick(now);
+        localInterface.setStallStamp(now - STALL_STAMP_OFFSET_MILLISECONDS);
+    }
+
+    /**
+     * Starts the common replay runtime with the measured host timing; a restart applies the viewer's choice of the vision before it to the new
+     * world before it runs ({@link LocalVision#keepViewerChoice}). Retains startup failures for inspection without publishing an executable
+     * world. The replay player of replay playback seeks back through the snapshots of its timeline ({@link #requestSeek}); a live game's plays
+     * forward only.
      *
      * @param previousVision the vision of the replay before a restart, or {@code null} for a first start
      * @throws IllegalStateException if the session is closed or startup was already requested
@@ -2154,108 +2479,28 @@ public final class ClientSession implements AutoCloseable {
         this.selectedPlacement = null;
 
         try {
-            this.hostTiming = HostTiming.create();
+            this.hostTiming = HostTiming.create(this.hostTickClock);
 
-            // One set of sound channels per session: a seek restart reuses it instead of creating it again.
+            // One set of sound channels per session: a restart reuses it instead of creating it again.
             if (this.soundPlayback == null) {
-                this.soundPlayback = new ClientSoundPlayback(this.audio);
+                this.soundPlayback = new ClientSoundPlayback(this.soundDecoder, this.soundFiles, this.audio);
+                this.soundPlayback.setPhaseTiming(this.phaseTiming);
             }
 
             this.soundPlayback.setEnabled(this.soundEffectsEnabled);
 
-            this.runtime = this.liveGame == null
-                           ? new ReplayRuntime(this.replay,
-                                               this.mapFile,
-                                               this.gameData,
-                                               this.musicRotation,
-                                               this.camera.getViewportWidth(), this.camera.getViewportHeight(),
-                                               INSTRUCTION_LIMIT)
-                           : ReplayRuntime.createLiveGame(this.replay,
-                                                          this.mapFile,
-                                                          this.gameData,
-                                                          this.liveGame.getLocalPlayer(),
-                                                          this.liveGame.getLocalSlot(),
-                                                          this.liveGame.isNetworkGame(),
-                                                          this.liveGame.getTeamSlotRaces(),
-                                                          this.musicRotation,
-                                                          this.camera.getViewportWidth(), this.camera.getViewportHeight(),
-                                                          INSTRUCTION_LIMIT);
+            this.runtime = this.createRuntime();
 
-            this.runtime.setScreenSize(this.screenWidth, this.screenHeight);
+            this.useGame(this.runtime.getGame());
+            this.prepareRuntime(this.runtime, this.hostTiming, previousVision);
 
-            if (this.liveGame == null && this.interactiveReplay) {
-                this.runtime.useNativeReplayLocalPlayer();
-            }
+            PaletteAnimation displayPalette = this.createDisplayPalette();
+            ScrSoundPlayer soundPlayer = this.listenToSounds(this.runtime);
 
-            this.state        = this.runtime.getGame();
-            this.view         = new ScrGameView(this.state);
-            this.presentation = new ScrPresentation(this.state);
-            this.attachCodeConstants(this.state);
+            this.runtime.setSeekBack(this.liveGame == null);
+            this.runtime.start(this.hostTiming.readElapsedTicks());
 
-            if (previousVision != null) {
-                this.state.getLocalVision().restartReplay(previousVision);
-            }
-
-            // The message lines are written from the first trigger pass on, before any console exists: the localized
-            // texts, the host clock, the subtitle option and the local layout are session inputs.
-            Game messageState = this.state;
-            MessageLines messageLines = messageState.getInterfaceLink().getMessageLines();
-
-            messageLines.setHostClock(MessageAreaUtils.createHostClock());
-            messageLines.setSubtitles(this.gameSubtitles);
-
-            if (this.messageLayout != null) {
-                messageLines.setLayout(this.messageLayout);
-            }
-
-            if (this.textTables != null) {
-                this.textTables.install(messageLines);
-            }
-
-            byte[] chatPalette = this.gameData.loadTerrainPalette(this.mapFile.getTileset());
-
-            messageLines.setNameColors(slot -> getChatNameColor(messageState, chatPalette, slot));
-            messageLines.setTeamForceNames(slot -> this.isTeamGame()
-                                                   ? this.getForceDisplayName(messageState.getPlayerTable().requirePlayer(slot).getTeam())
-                                                   : null);
-
-            // The game loads from the replay file or the map file; a network setup comes from the lobby without a path, and its
-            // session keeps the local copy of the map.
-            Path sourcePath = this.liveGame == null ? this.replayPath
-                                                    : this.liveGame.getSetup().getMapPath() != null
-                                                      ? this.liveGame.getSetup().getMapPath()
-                                                      : this.mapArchive;
-
-            MpqArchive setupArchive = this.liveGame == null ? null : this.liveGame.getSetup().getMapArchive();
-
-            // A live game's setup already holds the map file it opened; the source file shares its content.
-            if (setupArchive != null && sourcePath != null) {
-                this.runtime.setSourceFile(GameSourceFile.create(sourcePath, setupArchive.getArchiveData()));
-            } else if (sourcePath != null) {
-                this.runtime.setSourceFile(GameSourceFile.read(sourcePath));
-            }
-
-            if (this.liveGame != null) {
-                this.liveGame.startSession(this.state, this.runtime.getFrameTiming());
-            }
-
-            if (this.liveGame != null && this.liveGame.isNetworkGame()) {
-                ClientCamera view = this.camera;
-
-                this.liveGame.setSyncSource(this.state, () -> Math.max(0, (int) view.getY() / TerrainTileset.TILE_SIZE));
-            }
-
-            this.state.getInterfaceLink().getLocalInterface().startInterfaceTick((int) UiClockUtils.getHostTimeMilliseconds());
-
-            LocalInterfaceState localInterface = this.state.getInterfaceLink().getLocalInterface();
-
-            localInterface.setInterfaceSelection(new int[InterfaceSelection.CAPACITY]);
-            localInterface.setPortraitRefresh(1);
-            localInterface.setStallStamp((int) UiClockUtils.getHostTimeMilliseconds() - STALL_STAMP_OFFSET_MILLISECONDS);
-            localInterface.setChatLabel(new byte[LocalInterfaceState.CHAT_LABEL_SIZE]);
-            localInterface.setStatusPanelCache(new int[LocalInterfaceState.STATUS_PANEL_CACHE_DWORDS]);
-
-            this.runtime.start(this.hostTiming.readElapsedTicks(), this.hostTiming.readHostTicks());
+            this.displayPalette = displayPalette;
 
             SaveGameFile saved = this.restoredGame;
 
@@ -2268,20 +2513,14 @@ public final class ClientSession implements AutoCloseable {
                 this.liveGame.attachReplaySession(this.runtime.getSession());
             }
 
-            ReplaySession replaySession = this.runtime.getSession();
+            ReplayPlayer player = this.runtime.getPlayer();
+            CommandRegistry<ScrCommandType<?>> commandTypes = this.runtime.getCommandTypes();
 
-            if (replaySession != null) {
-                GameSession session = this.createGameSession(replaySession);
-
-                replaySession.setCommandSource(session.getCommandSource());
+            if (player != null && commandTypes != null) {
+                this.followGame(player, commandTypes, soundPlayer);
             }
 
-            this.soundPlayback.drain(this.view, this.presentation, this.camera);
-
-            // The viewer's speed setting is the replay's speed and the speed its trigger Waits count down with.
-            if (this.liveGame == null && this.interactiveReplay && this.runtime.getFailure() == null) {
-                this.runtime.configureSpeed(this.replaySpeedSetting, START_TIMING_FACTOR, PLAYING_TIMING_MODE);
-            }
+            this.configureViewerSpeed(this.runtime);
 
             if (this.runtime.getFailure() != null) {
                 this.playbackFailure = "Startup " + this.runtime.getPhase() + ": " + this.runtime.getFailure().getMessage();
@@ -2296,31 +2535,197 @@ public final class ClientSession implements AutoCloseable {
     }
 
     /**
-     * Creates the engine game session of the started game through the engine {@link GameSessionFactory}: the session shows the game through this
-     * session's {@link ScrGameView}, and the replay session's game loop applies its command source ({@link CommandPoint#MOD_LOOP}), which asks the
-     * recorded stream ({@link ReplaySession#getController()}) alone. Replay playback and an observer's game, which have no engine player of their
-     * own, are replay sessions; a player's live game is a local or network session of its own command path, the local player's commands queued
-     * into the outgoing turn ({@link LocalCommandSink}).
+     * Creates the runtime of a new game of the session: a replay's or a live game's.
      *
-     * @param replaySession the started replay session
+     * @return the created runtime, neither set up nor started
+     * @throws IOException                   if a required installed resource cannot be loaded
+     * @throws UnsupportedOperationException if the replay stream skipped unknown command blocks
+     */
+    private @NotNull ReplayRuntime createRuntime() throws IOException {
+        LiveGame live = this.liveGame;
+
+        if (live == null) {
+            return new ReplayRuntime(this.replay,
+                                     this.mapFile,
+                                     this.gameData,
+                                     this.musicRotation,
+                                     this.camera.getViewportWidth(), this.camera.getViewportHeight(),
+                                     INSTRUCTION_LIMIT);
+        }
+
+        return ReplayRuntime.createLiveGame(this.replay,
+                                            this.mapFile,
+                                            this.gameData,
+                                            live.getLocalPlayer(),
+                                            live.getLocalSlot(),
+                                            live.isNetworkGame(),
+                                            live.getTeamSlotRaces(),
+                                            this.musicRotation,
+                                            this.camera.getViewportWidth(), this.camera.getViewportHeight(),
+                                            INSTRUCTION_LIMIT);
+    }
+
+    /**
+     * Sets up a created runtime for its start: the screen size of its start screen, its host timing, the replay viewer's local player, the
+     * session's code constants, the viewer's choice of the vision before a restart ({@link LocalVision#keepViewerChoice}), the message lines,
+     * the source file, a live game's session, the interface clock stamp, the local interface, the HUD's display panels ({@link ScrDisplayPanels})
+     * and the replay viewer's playback.
+     *
+     * @param created        the created runtime
+     * @param timing         the host timing of the runtime's game
+     * @param previousVision the vision of the replay before a restart, or {@code null} for a first start
+     * @throws IOException if the terrain palette or the source file cannot be read
+     */
+    private void prepareRuntime(@NotNull ReplayRuntime created, @NotNull HostTiming timing, @Nullable LocalVision previousVision) throws IOException {
+        Game game = created.getGame();
+
+        created.setScreenSize(this.screenWidth, this.screenHeight);
+        created.setHostTickSource(timing);
+
+        if (this.liveGame == null && this.interactiveReplay) {
+            created.useNativeReplayLocalPlayer();
+        }
+
+        this.attachCodeConstants(game);
+
+        if (previousVision != null) {
+            game.getLocalVision().keepViewerChoice(previousVision.isRevealed(), previousVision.getHiddenPlayers());
+        }
+
+        // The message lines are written from the first trigger pass on, before any console exists: the localized
+        // texts, the host clock, the subtitle option and the local layout are session inputs.
+        MessageLines messageLines = game.getInterfaceLink().getMessageLines();
+
+        messageLines.setHostClock(() -> (int) this.interfaceClock.getAsLong());
+        messageLines.setSubtitles(this.gameSubtitles);
+
+        if (this.messageLayout != null) {
+            messageLines.setLayout(this.messageLayout);
+        }
+
+        if (this.textTables != null) {
+            this.textTables.install(messageLines);
+        }
+
+        Palette chatPalette = this.getResources().load(ResourceTypes.PALETTE, ScrResourceKeys.ofTilesetPalette(this.mapFile.getTileset()));
+
+        messageLines.setNameColors(slot -> getChatNameColor(game, chatPalette, slot));
+        messageLines.setTeamForceNames(slot -> this.isTeamGame()
+                                               ? this.getForceDisplayName(game.getPlayerTable().requirePlayer(slot).getTeam())
+                                               : null);
+
+        // The game loads from the replay file or the map file; a network setup comes from the lobby without a path, and its
+        // session keeps the local copy of the map.
+        Path sourcePath = this.liveGame == null ? this.replayPath
+                                                : this.liveGame.getSetup().getMapPath() != null
+                                                  ? this.liveGame.getSetup().getMapPath()
+                                                  : this.mapArchive;
+
+        MpqArchive setupArchive = this.liveGame == null ? null : this.liveGame.getSetup().getMapArchive();
+
+        // A live game's setup already holds the map file it opened; the source file shares its content.
+        if (setupArchive != null && sourcePath != null) {
+            created.setSourceFile(GameSourceFile.create(sourcePath, setupArchive.getArchiveData()));
+        } else if (sourcePath != null) {
+            created.setSourceFile(GameSourceFile.read(sourcePath));
+        }
+
+        if (this.liveGame != null) {
+            this.liveGame.startSession(game, created.getFrameTiming());
+        }
+
+        if (this.liveGame != null && this.liveGame.isNetworkGame()) {
+            ClientCamera view = this.camera;
+
+            this.liveGame.setSyncSource(game, () -> Math.max(0, (int) view.getY() / TerrainTileset.TILE_SIZE));
+        }
+
+        this.stampInterfaceClock(game);
+
+        LocalInterfaceState localInterface = game.getInterfaceLink().getLocalInterface();
+
+        resetSelectionPanels(localInterface);
+        localInterface.setChatLabel(new byte[LocalInterfaceState.CHAT_LABEL_SIZE]);
+
+        // The HUD's native display panels follow the refreshes the game requests from its start on.
+        game.getInterfaceLink().setDisplayRefreshListener(new ScrDisplayPanels(this.getResources()));
+
+        created.setPlaybackControl(this.playbackControl);
+    }
+
+    /**
+     * Adds the engine sound listener ({@link SoundEffectListener}) to the simulation of a runtime before the start, so that it hears the startup
+     * phases: it submits the sounds of the runtime's game to the tick effect journal of the simulation, where they play through a sound player of
+     * the session at the session's play steps, the sounds of the startup phases at the first, before the sounds of the first loop, also when the
+     * first loop's frame step is without sound ({@link #stepFrame(boolean)}). The sound player places the sounds with the session's view and
+     * presentation of the runtime's game.
+     *
+     * @param created the created runtime, not started, whose game the session shows
+     * @return the sound player of the added listener
+     * @throws IllegalStateException if the session has no sound playback
+     */
+    private @NotNull ScrSoundPlayer listenToSounds(@NotNull ReplayRuntime created) {
+        ClientSoundPlayback sounds = this.soundPlayback;
+
+        if (sounds == null) {
+            throw Exceptions.newIllegalStateException("The session's sound playback is created at the replay's start.");
+        }
+
+        Simulation simulation = created.getSimulation();
+        ScrSoundPlayer soundPlayer = new ScrSoundPlayer(sounds, this.view, this.presentation, this.camera);
+
+        simulation.addTickListener(new SoundEffectListener(simulation.getEffects(), soundPlayer));
+
+        return soundPlayer;
+    }
+
+    /**
+     * Follows the game of the runtime's replay player: the engine game session over the player ({@link #createGameSession}), the tick effect
+     * journal of the player's simulation with the player of the sounds the sound listener submits to it ({@link #listenToSounds}), and the
+     * session's own tick listener ({@link #onTick}, {@link #onRestore}).
+     *
+     * @param player       the runtime's replay player
+     * @param commandTypes the native command types of the runtime's command dispatcher
+     * @param soundPlayer  the player of the sounds of the player's game, whose listener was added before the game's start
+     */
+    private void followGame(@NotNull ReplayPlayer player, @NotNull CommandRegistry<ScrCommandType<?>> commandTypes,
+                            @NotNull ScrSoundPlayer soundPlayer) {
+        Simulation simulation = player.getSimulation();
+
+        this.gameSession = this.createGameSession(new FrameDriver(player), commandTypes);
+        this.tickEffects = simulation.getEffects();
+        this.soundPlayer = soundPlayer;
+
+        simulation.addTickListener(new LoopFollower());
+    }
+
+    /**
+     * Creates the engine game session of the started game through the engine {@link SessionFactory}, over the driver of the runtime's replay
+     * player, which runs the game loops of the replay session as the simulation's ticks. Replay playback and an observer's game, which have no
+     * engine player of their own, are replay sessions; a player's live game is a local or network session of its own command path, the local
+     * player's commands queued into the outgoing turn ({@link LocalCommandSink}), which the native turns bring back to the replay session. The
+     * session keeps the native command types of the runtime's command dispatcher as the game's command types.
+     *
+     * @param driver       the driver of the runtime's replay player
+     * @param commandTypes the native command types of the runtime's command dispatcher
      * @return the created {@link GameSession} instance
      */
-    private @NotNull GameSession createGameSession(@NotNull ReplaySession replaySession) {
-        ScrGameView sessionView = this.view;
-        GameSessionFactory factory = new GameSessionFactory((game, localPlayer) -> sessionView, CommandPoint.MOD_LOOP);
+    private @NotNull GameSession createGameSession(@NotNull FrameDriver driver, @NotNull CommandRegistry<ScrCommandType<?>> commandTypes) {
         org.fogofwarlabs.sc4j.engine.game.Game engineGame = this.state.getEngineGame();
-        List<PlayerController> controllers = List.of(replaySession.getController());
         LiveGame live = this.liveGame;
 
         if (live == null || live.isLocalObserver()) {
-            return factory.createReplay(engineGame, controllers);
+            return SessionFactory.createReplay(driver, commandTypes);
         }
 
         org.fogofwarlabs.sc4j.engine.player.Player localPlayer = engineGame.getPlayer(live.getLocalPlayer());
         CommandSink local = new LocalCommandSink(live, localPlayer);
 
-        return live.isNetworkGame() ? factory.createNetwork(engineGame, localPlayer, local, controllers)
-                                    : factory.createLocal(engineGame, localPlayer, local, controllers);
+        if (live.isNetworkGame()) {
+            return SessionFactory.createNetwork(driver, commandTypes, localPlayer, local);
+        }
+
+        return SessionFactory.createLocal(driver, commandTypes, localPlayer, local);
     }
 
     /**
@@ -2339,9 +2744,10 @@ public final class ClientSession implements AutoCloseable {
         }
 
         this.attachCodeConstants(this.state);
-        this.locale       = GameLocaleUtils.select(requested, gameDirectory, this.storage);
-        this.mapFilePaths = new SoundPathResolver(this.storage, this.locale, this.audioSet);
-        this.gameData.setSoundPaths(new SoundPathResolver(this.storage, this.getSoundLocale(), this.audioSet));
+
+        this.locale       = this.installation.getResources().selectLocale(requested, gameDirectory);
+        this.mapFilePaths = this.installation.getResources().createSoundPaths(this.locale, this.audioSet);
+        this.soundFiles.setPaths(this.installation.getResources().createSoundPaths(this.getSoundLocale(), this.audioSet));
     }
 
     /**
@@ -2356,28 +2762,25 @@ public final class ClientSession implements AutoCloseable {
     }
 
     /**
-     * Returns the color a chat line names its sender in: the color the sender is shown in ({@link PlayerColorRows#getPlayerColor}).
+     * Creates the display palette of the session's map that the colour cycle cycles: the {@code .wpe} palette of the map's tileset
+     * ({@link ScrResourceKeys#ofTilesetPalette}) from the resource provider, with the colour cycles of the tileset
+     * ({@link PaletteAnimation#createForTileset}).
      *
-     * @param target  the game state
-     * @param palette the tileset's {@code .wpe} palette
-     * @param slot    the sender slot
-     * @return the packed {@code 0xRRGGBBAA} color, or {@code 0} if unavailable
+     * @return the created {@link PaletteAnimation} instance, its colors packed {@code 0x00BBGGRR}
+     * @throws IOException                   if the tileset's palette cannot be read
+     * @throws UnsupportedOperationException if the tileset is not one of the eight original tilesets
      */
-    private static int getChatNameColor(@NotNull Game target, byte @NotNull [] palette, int slot) {
-        PlayerColorRows rows = slot >= 0 && slot < PlayerTable.PLAYER_SLOTS ? target.getPlayerTable().getPlayerColorRows() : null;
+    private @NotNull PaletteAnimation createDisplayPalette() throws IOException {
+        int tileset = this.mapFile.getTileset();
+        Palette palette = this.getResources().load(ResourceTypes.PALETTE, ScrResourceKeys.ofTilesetPalette(tileset));
+        int[] colors = new int[PaletteAnimation.COLOR_COUNT];
 
-        if (rows == null) {
-            return 0;
+        // The palette's colors are 0xAARRGGBB; the display palette holds them as 0x00BBGGRR.
+        for (int index = 0; index < colors.length; index++) {
+            colors[index] = Integer.reverseBytes(palette.getColor(index)) >>> Byte.SIZE;
         }
 
-        return rows.getPlayerColor(slot, index -> {
-            int entry = index * RenderAssets.PALETTE_ENTRY_SIZE;
-
-            return Byte.toUnsignedInt(palette[entry]) << 3 * Byte.SIZE |
-                   Byte.toUnsignedInt(palette[entry + RenderAssets.PALETTE_GREEN]) << Short.SIZE |
-                   Byte.toUnsignedInt(palette[entry + RenderAssets.PALETTE_BLUE]) << Byte.SIZE |
-                   Byte.toUnsignedInt(OverlayPass.OPAQUE_ALPHA);
-        });
+        return PaletteAnimation.createForTileset(tileset, colors, 0);
     }
 
     private void refreshPendingCommand() {
@@ -2516,8 +2919,12 @@ public final class ClientSession implements AutoCloseable {
     }
 
     /**
-     * Executes one replay frame, optionally discarding its sound events, as when seeking or running unpaced.
-     * A stopped or finished game and a missing network player's turn do not complete a frame ({@link #isWaitingForTurns()}).
+     * Executes one replay frame, optionally without its sounds, as when running unpaced: the next tick of the engine game session
+     * ({@link GameSession#runTick()}). After the loop's tick the session follows the loop ({@link #followLoop}), where the presenter submits the
+     * loop's effects ({@link FramePresenter#submitEffects}) and the session plays them, then the presenter hears the loop
+     * ({@link #setFramePresenter}); an exception of {@link FramePresenter#presentFrame()} reaches the caller and is no step failure. A stopped
+     * or finished game and a missing network player's turn do not complete a frame ({@link #isWaitingForTurns()}). A step without sound first
+     * plays the effects queued before it, such as the sounds of the startup phases ({@link #playQueuedEffects}); a failure of one runs no loop.
      *
      * @param audible whether the frame's sound events are played
      * @return {@code true} if a frame completed, {@code false} otherwise
@@ -2525,12 +2932,309 @@ public final class ClientSession implements AutoCloseable {
     public boolean stepFrame(boolean audible) {
         this.waitingForTurns = false;
 
-        if (!this.canStep()) {
+        GameSession current = this.gameSession;
+
+        if (current == null || !this.canStep()) {
             return false;
         }
 
-        boolean stepping = false;
+        if (!audible && !this.playQueuedEffects()) {
+            return false;
+        }
 
+        boolean completed;
+        boolean followed;
+
+        this.loopPending   = false;
+        this.loopPresented = true;
+        this.setLoopsAudible(audible);
+
+        try {
+            completed = current.runTick();
+            followed  = this.followLoop();
+        } finally {
+            this.loopPresented = false;
+            this.refreshPendingCommand();
+        }
+
+        FramePresenter presenter = this.framePresenter;
+
+        if (followed && presenter != null) {
+            presenter.presentFrame();
+        }
+
+        return followed && completed;
+    }
+
+    /**
+     * Runs the game loops of the replay that some host time allows while the viewer's playback is paused, through the update of the replay
+     * player ({@link ReplayRuntime#update}) at the pace of its pacer ({@link #getPacer()}): held paused ticks, each running the replay commands
+     * of the current frame and the turn step, whose received turn runs the viewer's controls, without a frame. The session follows each loop
+     * after its tick ({@link #followLoop}), before the gate is asked for the next one and after the update. The update stops at a loop the gate
+     * refuses, when the playback resumes ({@link #setReplayPaused}, which the gate may call) and at the game's end. A finished replay runs paused
+     * loops too; a stopped or ended replay, a replay whose playback is not paused and a live game run none.
+     *
+     * @param elapsedMilliseconds the host time since the last update in milliseconds
+     * @param tickGate            asked before each loop: {@code true} if the loop may run, {@code false} if the update stops
+     * @return the loops that ran
+     */
+    public int updatePausedReplay(long elapsedMilliseconds, @NotNull BooleanSupplier tickGate) {
+        ReplaySession replaySession = this.findReplaySession();
+
+        if (this.closed || this.playbackFailure != null || replaySession == null || replaySession.isEnded() || !this.replayPaused) {
+            return 0;
+        }
+
+        return this.updatePlayer(elapsedMilliseconds, tickGate);
+    }
+
+    /**
+     * @return {@code true} if a seek of the replay runs ({@link #requestSeek}), {@code false} otherwise
+     */
+    public boolean isSeeking() {
+        return this.runtime != null && this.runtime.isSeeking();
+    }
+
+    /**
+     * Starts a seek of the replay to a frame, which {@link #updateSeek()} runs ({@link ReplayRuntime#requestSeek}): the game loops up to the frame
+     * run without presentation and their sounds are discarded. A frame before the last completed frame first restores the game from the nearest
+     * snapshot of the replay player's timeline, also at the replay's end, and the seek runs the replay's own frames from there, without the game
+     * loops the playback ran paused. The restored game shows its captured vision, selection circles and message lines, and the session drops
+     * what it derived from the later loops: their minimap pings and queued sounds. What the viewer chose carries over, as at a restart: the
+     * local selection is emptied before the restore, the reveal and the players the vision dialog unchecked stay
+     * ({@link LocalVision#keepViewerChoice}), and the playback goes on unpaused at the speed setting and factor it played at. A new seek
+     * replaces the running one. A seek back after a game loop that failed in the simulation's tick runner ({@link #canSeekBackPastFailure()})
+     * restores a snapshot before the failed loop, which ends the failure, and the session drops the stopping reason. A seek forward of a session
+     * that cannot step and any other seek after a failure start none; only a restart ({@link #reset()}) leaves such a failure. A failed restore is
+     * retained as the stopping reason.
+     *
+     * @param frame the frame to reach
+     */
+    public void requestSeek(long frame) {
+        ReplaySession replaySession = this.findReplaySession();
+        ReplayRuntime current = this.runtime;
+
+        if (this.closed || replaySession == null || current == null) {
+            return;
+        }
+
+        boolean back = frame < replaySession.getLastCompletedFrame();
+
+        if (this.playbackFailure != null && !(back && this.canSeekBackPastFailure())) {
+            return;
+        }
+
+        if (!back && !this.canStep()) {
+            return;
+        }
+
+        LocalVision vision = this.state.getLocalVision();
+        GameSpeed timing = current.getFrameTiming();
+        boolean revealed = vision.isRevealed();
+        int hiddenPlayers = vision.getHiddenPlayers();
+        int speedSetting = timing.getSpeedIndex();
+        int speedFactor = timing.getFactor();
+
+        if (back) {
+            this.clearLocalSelection();
+        }
+
+        try {
+            current.requestSeek(frame);
+        } catch (IOException | RuntimeException exception) {
+            this.retainStepFailure(exception);
+
+            return;
+        }
+
+        // The restore before the failed game loop ended the runtime's failure.
+        if (this.playbackFailure != null && current.getFailure() == null) {
+            this.playbackFailure = null;
+            this.failureBoundary = null;
+        }
+
+        if (back) {
+            vision.keepViewerChoice(revealed, hiddenPlayers);
+            this.resumeAfterSeekBack(speedSetting, speedFactor);
+        }
+    }
+
+    /**
+     * Empties the local selection before a seek back restores the game, as a start leaves it, and ends the cursor modes: the restore marks the
+     * selection circles of the local selection again, and its units may not exist at the restored tick.
+     */
+    private void clearLocalSelection() {
+        InterfaceLink link = this.state.getInterfaceLink();
+        LocalSelection selection = link.getLocalSelection();
+
+        for (int position = 0; position < LocalSelection.CAPACITY; position++) {
+            selection.setSelectedPoolIndexRaw(position, LocalSelection.EMPTY_SLOT);
+        }
+
+        link.getLocalInterfaceMode().leaveModes();
+    }
+
+    /**
+     * Lets the playback go on unpaused after a seek back, as a restarted replay starts: the replay player runs, the restored game's timing
+     * takes the playing mode, and the speed setting and factor the viewer played at come back. A viewer that holds the playback paused pauses
+     * it again ({@link #setReplayPaused}).
+     *
+     * @param setting the speed setting the viewer played at
+     * @param factor  the factor the viewer played at
+     */
+    private void resumeAfterSeekBack(int setting, int factor) {
+        ReplayRuntime current = this.requireRuntime();
+        ReplayPlayer player = current.getPlayer();
+        GameSpeed timing = current.getFrameTiming();
+
+        this.replayPaused = false;
+        this.pausedMode   = PLAYING_TIMING_MODE;
+
+        if (player != null) {
+            player.setPaused(false);
+        }
+
+        if (timing.getMode() != PLAYING_TIMING_MODE) {
+            timing.configure(timing.getSpeedIndex(), timing.getFactor(), PLAYING_TIMING_MODE);
+        }
+
+        this.restoreReplaySpeed(setting, factor);
+    }
+
+    /**
+     * Runs the game loops of the seek ({@link #requestSeek}) for at most the replay player's seek budget, at least one loop
+     * ({@link ReplayRuntime#update}). The session follows each loop after its tick ({@link #followLoop}); nothing presents the loops, and the
+     * replay player does not present their effects, so their sounds are discarded. A failed loop ends the seek and is retained as the stopping
+     * reason.
+     *
+     * @return the loops that ran
+     */
+    public int updateSeek() {
+        if (!this.isSeeking()) {
+            return 0;
+        }
+
+        if (!this.canStep()) {
+            this.cancelSeek();
+
+            return 0;
+        }
+
+        int ran = this.updatePlayer(0, () -> true);
+
+        if (this.playbackFailure != null) {
+            this.cancelSeek();
+        }
+
+        return ran;
+    }
+
+    /**
+     * Ends the seek of the replay where it is ({@link ReplayRuntime#cancelSeek()}), so that no later update runs its loops; without one nothing
+     * changes.
+     */
+    public void cancelSeek() {
+        if (this.runtime != null) {
+            this.runtime.cancelSeek();
+        }
+    }
+
+    /**
+     * Updates the replay player of the runtime while it seeks or its playback is paused ({@link ReplayRuntime#update}), following each loop it
+     * runs after the loop's tick: before the gate is asked for the next loop and after the update. Each loop the gate lets run is watched by the
+     * watchdog until the next gate or the end of the update. A failure of a loop or of following one is retained as the stopping reason, and no
+     * further loop runs.
+     * <p>
+     * The paused loops play their sounds. The loops of a seek play none: the replay player does not present them
+     * ({@link ReplayPlayer#requestSeek}), so the tick effect journal neither queues nor plays their effects ({@link TickEffects#setPresenting}).
+     *
+     * @param elapsedMilliseconds the host time since the last update in milliseconds
+     * @param tickGate            asked before each loop once the loop before it was followed
+     * @return the loops that ran
+     */
+    private int updatePlayer(long elapsedMilliseconds, @NotNull BooleanSupplier tickGate) {
+        SimulationWatchdog loopWatchdog = this.watchdog;
+        BooleanSupplier gate = () -> {
+            if (loopWatchdog != null) {
+                loopWatchdog.end();
+            }
+
+            this.followLoop();
+
+            boolean runs = this.playbackFailure == null && tickGate.getAsBoolean();
+
+            if (runs && loopWatchdog != null) {
+                loopWatchdog.begin(this.state.getCurrentFrame());
+            }
+
+            return runs;
+        };
+
+        this.loopPending = false;
+        this.setLoopsAudible(true);
+
+        try {
+            return this.requireRuntime().update(elapsedMilliseconds, gate);
+        } catch (RuntimeException exception) {
+            this.retainStepFailure(exception);
+
+            return 0;
+        } finally {
+            if (loopWatchdog != null) {
+                loopWatchdog.end();
+            }
+
+            this.followLoop();
+            this.refreshPendingCommand();
+        }
+    }
+
+    /**
+     * Sets whether the game loops that run next play their sounds ({@link ScrSoundPlayer#setAudible}), for loops the session presents: a frame
+     * step without sound mutes the game's sound player and still presents its loop's other effects ({@link FramePresenter#submitEffects}). The
+     * player mutes a sound when it plays, so the step plays the effects queued before it first ({@link #playQueuedEffects}).
+     *
+     * @param audible whether the loops' sounds play
+     */
+    private void setLoopsAudible(boolean audible) {
+        if (this.soundPlayer != null) {
+            this.soundPlayer.setAudible(audible);
+        }
+    }
+
+    /**
+     * Plays the effects the tick effect journal queued before the next loop ({@link TickEffects#play()}), such as the sounds of the startup
+     * phases, before a frame step without sound mutes the game's sound player ({@link #setLoopsAudible}), so that the step mutes only the sounds
+     * of its own loop. A failure of an effect is retained as the stopping reason.
+     *
+     * @return {@code true} if the queued effects played, {@code false} if one failed
+     */
+    private boolean playQueuedEffects() {
+        TickEffects effects = this.tickEffects;
+
+        if (effects == null) {
+            return true;
+        }
+
+        try {
+            effects.play();
+        } catch (RuntimeException exception) {
+            this.retainStepFailure(exception);
+
+            return false;
+        }
+
+        return true;
+    }
+
+    /**
+     * Runs the next game loop with a frame as the engine game session's tick ({@link FrameDriver}): a live game's loop runs once the players'
+     * turns for its frame arrived, under the watchdog and the pacing statistics ({@link ReplayRuntime#runTick()}). A failed loop is retained as
+     * the stopping reason.
+     *
+     * @return {@code true} if a frame completed, {@code false} otherwise
+     */
+    private boolean runFrame() {
         try {
             if (this.liveGame != null && this.turnListener != null) {
                 this.turnListener.accept(this.state.getCurrentFrame());
@@ -2543,7 +3247,6 @@ public final class ClientSession implements AutoCloseable {
                 return false;
             }
 
-            boolean completed;
             SimulationWatchdog frameWatchdog = this.watchdog;
             long stepStart = System.nanoTime();
 
@@ -2553,10 +3256,8 @@ public final class ClientSession implements AutoCloseable {
                 frameWatchdog.begin(this.state.getCurrentFrame());
             }
 
-            stepping = true;
-
             try {
-                completed = this.requireRuntime().step(this.hostTiming.readElapsedTicks(), this.hostTiming.readHostTicks());
+                return this.requireRuntime().runTick();
             } finally {
                 if (frameWatchdog != null) {
                     frameWatchdog.end();
@@ -2564,62 +3265,92 @@ public final class ClientSession implements AutoCloseable {
 
                 this.pacingStatistics.recordFrame(System.nanoTime() - stepStart);
             }
-
-            if (completed) {
-                FrameTiming.addSimulationStep();
-            }
-
-            if (completed && this.liveGame != null) {
-                this.liveGame.updateOutcome(this.state);
-            }
-
-            if (audible) {
-                this.requireSoundPlayback().drain(this.view, this.presentation, this.camera);
-            } else {
-                this.state.getInterfaceLink().getSoundEvents().clear();
-            }
-
-            return completed;
         } catch (RuntimeException exception) {
             this.retainStepFailure(exception);
 
             return false;
-        } finally {
-            if (stepping) {
-                this.receiveMinimapPings();
-            }
-
-            this.refreshPendingCommand();
         }
     }
 
     /**
-     * Runs a game loop of the replay while the viewer's playback is paused ({@link ReplayRuntime#stepPaused()}): the replay commands of the current
-     * frame and the turn step, whose received turn runs the viewer's controls, without a frame. A finished replay runs paused loops too; a stopped or
-     * ended replay and a live game run none.
+     * Notes a game loop that the simulation ran, its tick and whether it completed its frame (it ran one and did not end the game), which the
+     * session follows after the loop's tick ({@link #followLoop}). The listener only reads the game.
      *
-     * @return {@code true} if the loop ran, {@code false} otherwise
+     * @param game the engine game after the loop
+     * @param tick the tick of the loop
      */
-    public boolean stepPausedReplay() {
-        ReplaySession replaySession = this.findReplaySession();
+    private void onTick(org.fogofwarlabs.sc4j.engine.game.@NotNull Game game, int tick) {
+        ReplaySession replaySession = this.runtime == null ? null : this.runtime.getSession();
 
-        if (this.closed || this.playbackFailure != null || replaySession == null || replaySession.isEnded()) {
+        this.loopPending   = true;
+        this.loopTick      = tick;
+        this.loopCompleted = replaySession != null && replaySession.isFrameCompleted();
+    }
+
+    /**
+     * Drops what the session derived from the game loops after the tick a restore brought the game back to: the noted loop, the collected
+     * minimap pings and the effects queued for the next play step ({@link TickEffects#dropQueued}). The HUD shows the restored game: its
+     * selection panels start over, as at a start, and the display panels refresh ({@link InterfaceLink#requestDisplayRefresh}).
+     */
+    private void onRestore() {
+        this.loopPending = false;
+        this.minimapPings.clear();
+
+        TickEffects effects = this.tickEffects;
+
+        if (effects != null) {
+            effects.dropQueued();
+        }
+
+        InterfaceLink link = this.state.getInterfaceLink();
+
+        resetSelectionPanels(link.getLocalInterface());
+        link.requestDisplayRefresh();
+    }
+
+    /**
+     * Follows the game loop that the simulation ran last ({@link #onTick}), after the loop's tick and outside it: the minimap pings the loop
+     * executed are collected ({@link #takeMinimapPings()}), a loop that completed its frame counts as a simulation tick of the phase timing and
+     * updates a live game's outcome, the presenter submits the presentation effects of a loop that a frame step presents
+     * ({@link FramePresenter#submitEffects}), then the loop's effects play ({@link TickEffects#play()}): its sounds when it was audible and its
+     * presentation effects. A failure, also one of an effect, is retained as the stopping reason.
+     *
+     * @return {@code true} if the session followed a loop, {@code false} if no loop ran or following it failed
+     */
+    private boolean followLoop() {
+        if (!this.loopPending) {
             return false;
         }
 
+        this.loopPending = false;
+
         try {
-            boolean ran = this.requireRuntime().stepPaused();
+            this.receiveMinimapPings();
 
-            this.requireSoundPlayback().drain(this.view, this.presentation, this.camera);
+            if (this.loopCompleted && this.phaseTiming != null) {
+                this.phaseTiming.addSimulationTick();
+            }
 
-            return ran;
+            if (this.loopCompleted && this.liveGame != null) {
+                this.liveGame.updateOutcome(this.state);
+            }
+
+            FramePresenter presenter = this.framePresenter;
+            TickEffects effects = this.tickEffects;
+
+            if (this.loopPresented && presenter != null && effects != null) {
+                presenter.submitEffects(effects, this.loopTick, this.loopCompleted);
+            }
+
+            if (effects != null) {
+                effects.play();
+            }
+
+            return true;
         } catch (RuntimeException exception) {
             this.retainStepFailure(exception);
 
             return false;
-        } finally {
-            this.receiveMinimapPings();
-            this.refreshPendingCommand();
         }
     }
 
@@ -2629,7 +3360,7 @@ public final class ClientSession implements AutoCloseable {
      *
      * @param exception the failure of the step
      */
-    private void retainStepFailure(@NotNull RuntimeException exception) {
+    private void retainStepFailure(@NotNull Exception exception) {
         this.playbackFailure = "Blocked in " + this.requireRuntime().getPhase() + " after completed frame " + this.getLastCompletedFrame() +
                                ", state frame " + this.state.getCurrentFrame() + ": " + exception.getMessage();
         this.failureBoundary = describeBoundary(exception);
@@ -2716,20 +3447,16 @@ public final class ClientSession implements AutoCloseable {
         LocalVision previousVision = this.state.getLocalVision();
         GameSpeed previousTiming = this.runtime == null ? null : this.runtime.getFrameTiming();
 
-        this.minimapPings.clear();
-
-        this.replayPaused = false;
-        this.pausedMode   = PLAYING_TIMING_MODE;
-        this.state        = initialState;
-        this.view         = new ScrGameView(initialState);
-        this.presentation = new ScrPresentation(initialState);
-
+        this.clearRestartState();
+        this.useGame(initialState);
         this.attachCodeConstants(initialState);
 
         this.runtime           = null;
+        this.displayPalette    = null;
+        this.gameSession       = null;
+        this.tickEffects       = null;
+        this.soundPlayer       = null;
         this.hostTiming        = null;
-        this.playbackFailure   = null;
-        this.failureBoundary   = null;
         this.playbackRequested = false;
 
         if (restartPlayback) {
@@ -2741,13 +3468,47 @@ public final class ClientSession implements AutoCloseable {
         }
 
         this.refreshPendingCommand();
+    }
 
+    /**
+     * Clears what the session keeps of the game before a restart: the minimap pings, the replay pause, the failure and the selected placement.
+     */
+    private void clearRestartState() {
+        this.minimapPings.clear();
+
+        this.replayPaused      = false;
+        this.pausedMode        = PLAYING_TIMING_MODE;
+        this.playbackFailure   = null;
+        this.failureBoundary   = null;
         this.selectedPlacement = null;
     }
 
     /**
-     * Restores the speed of a restarted replay: an unchanged setting and factor leave the duration table intact; a change rebuilds it and, in the
-     * interactive viewer, makes the setting the game speed option.
+     * Makes a game the session's game state, with a new view and presentation over it.
+     *
+     * @param game the game
+     */
+    private void useGame(@NotNull Game game) {
+        this.state        = game;
+        this.view         = new ScrGameView(game, this.getResources());
+        this.presentation = new ScrPresentation(game);
+    }
+
+    /**
+     * Configures the speed a started replay's viewer starts at: the viewer's speed setting with factor {@code 1}, which is the replay's speed and
+     * the speed its trigger Waits count down with. A live game, a replay without the interactive viewer and a failed start keep their speed.
+     *
+     * @param started the started runtime
+     */
+    private void configureViewerSpeed(@NotNull ReplayRuntime started) {
+        if (this.liveGame == null && this.interactiveReplay && started.getFailure() == null) {
+            started.configureSpeed(this.replaySpeedSetting, START_TIMING_FACTOR, PLAYING_TIMING_MODE);
+        }
+    }
+
+    /**
+     * Restores the speed of a restarted replay or of a game a seek back restored: an unchanged setting and factor leave the duration table
+     * intact; a change rebuilds it and, in the interactive viewer, makes the setting the game speed option.
      *
      * @param setting the speed setting from {@code 0} through {@code 6}
      * @param factor  the factor
@@ -2863,13 +3624,13 @@ public final class ClientSession implements AutoCloseable {
     /**
      * Plays a sound through the session's sound channels outside the simulation without throwing.
      *
-     * @param soundIdentifier the sfxdata index
-     * @param sourceUnitType  the unit type for per-unit channel rules, or {@code -1}
-     * @param volume          the volume from {@code 0} through {@code 100}
+     * @param soundId        the sfxdata index
+     * @param sourceUnitType the unit type for per-unit channel rules, or {@code -1}
+     * @param volume         the volume from {@code 0} through {@code 100}
      * @return {@code true} if a channel started, {@code false} otherwise
      */
-    public boolean playInterfaceSound(int soundIdentifier, int sourceUnitType, int volume) {
-        return this.soundPlayback != null && this.soundPlayback.playInterface(this.gameData, soundIdentifier, sourceUnitType, volume);
+    public boolean playInterfaceSound(int soundId, int sourceUnitType, int volume) {
+        return this.soundPlayback != null && this.soundPlayback.playInterface(this.gameData.getSoundTypes(), soundId, sourceUnitType, volume);
     }
 
     /**
@@ -3012,20 +3773,6 @@ public final class ClientSession implements AutoCloseable {
     }
 
     /**
-     * Queues packed alliance and vision commands into the next turn.
-     *
-     * @param alliances the packed alliances
-     * @param vision    the vision mask
-     * @throws IllegalStateException if this session has no live game
-     */
-    public void submitAlliances(int alliances, int vision) {
-        LiveGame game = this.requireLiveGame();
-
-        game.submit(ReplayCommandIds.ALLIANCE, ReplayCommandCodecs.encodeValue(ReplayCommandIds.ALLIANCE, alliances));
-        game.submit(ReplayCommandIds.VISION, ReplayCommandCodecs.encodeValue(ReplayCommandIds.VISION, vision));
-    }
-
-    /**
      * Sends the typed UTF-8 line to the mode's recipients and shows it locally as chat. Ordinary chat is recorded; a whisper is not.
      *
      * @param line the typed line
@@ -3055,26 +3802,26 @@ public final class ClientSession implements AutoCloseable {
                 return;
             }
 
-            // Bit 15 stands for the observers (identifiers 0x80..0x83).
+            // Bit 15 stands for the observers (IDs 0x80..0x83).
             int mask = this.getRecipientMask(mode);
 
             if (mask == CHAT_ALL_RECIPIENTS_MASK) {
                 session.sendMessage(CHAT_BROADCAST_RECIPIENT, message);
             } else {
-                int self = session.getLocalIdentifier();
+                int self = session.getLocalId();
 
-                for (int playerIdentifier = 0; playerIdentifier < CHAT_PLAYER_RECIPIENT_LIMIT; playerIdentifier++) {
-                    if ((mask >> playerIdentifier & 1) != 0 && playerIdentifier != self) {
-                        session.sendMessage(playerIdentifier, message);
+                for (int playerId = 0; playerId < CHAT_PLAYER_RECIPIENT_LIMIT; playerId++) {
+                    if ((mask >> playerId & 1) != 0 && playerId != self) {
+                        session.sendMessage(playerId, message);
                     }
                 }
 
                 if ((mask & CHAT_OBSERVER_RECIPIENT_MASK) != 0) {
-                    for (int playerIdentifier = PlayerTable.FIRST_OBSERVER_SLOT;
-                         playerIdentifier < PlayerTable.FIRST_OBSERVER_SLOT + PlayerTable.OBSERVER_SLOTS;
-                         playerIdentifier++) {
-                        if (playerIdentifier != self) {
-                            session.sendMessage(playerIdentifier, message);
+                    for (int playerId = PlayerTable.FIRST_OBSERVER_SLOT;
+                         playerId < PlayerTable.FIRST_OBSERVER_SLOT + PlayerTable.OBSERVER_SLOTS;
+                         playerId++) {
+                        if (playerId != self) {
+                            session.sendMessage(playerId, message);
                         }
                     }
                 }
@@ -3303,6 +4050,15 @@ public final class ClientSession implements AutoCloseable {
     }
 
     /**
+     * @return the started game's display palette, or {@code null} before the start and after a runtime failure
+     */
+    public @Nullable PaletteAnimation findCyclingPalette() {
+        ReplayRuntime current = this.runtime;
+
+        return current == null || current.getFailure() != null ? null : this.displayPalette;
+    }
+
+    /**
      * Copies the current display palette of the game, color cycling applied.
      *
      * @param colors receives {@code 256} packed {@code 0x00BBGGRR} colors
@@ -3310,7 +4066,7 @@ public final class ClientSession implements AutoCloseable {
      * @throws IndexOutOfBoundsException if the array holds fewer than {@code 256} colors
      */
     public boolean copyDisplayPalette(int @NotNull [] colors) {
-        PaletteAnimation palette = this.runtime == null ? null : this.runtime.getDisplayPalette();
+        PaletteAnimation palette = this.displayPalette;
 
         if (palette == null) {
             return false;
@@ -3321,43 +4077,6 @@ public final class ClientSession implements AutoCloseable {
         }
 
         return true;
-    }
-
-    /**
-     * Advances the runtime palette using the host clock, minimization state and trigger pause state.
-     *
-     * @param colorCycling whether the palette cycles
-     * @param minimized    whether the window is minimized
-     * @return the cycled palette ({@code 256} packed {@code 0x00BBGGRR} colors) when it advanced, else {@code null}
-     * @throws NullPointerException if an elapsed palette update has no display palette
-     */
-    public int @Nullable [] updateColorCycle(boolean colorCycling, boolean minimized) {
-        ReplayRuntime current = this.runtime;
-        HostTiming timing = this.hostTiming;
-
-        if (current == null || timing == null) {
-            return null;
-        }
-
-        current.setColorCycling(colorCycling);
-
-        if (!current.updateColorCycle(timing.readHostTicks(), minimized, this.isGamePaused())) {
-            return null;
-        }
-
-        PaletteAnimation palette = current.getDisplayPalette();
-
-        if (palette == null) {
-            throw Exceptions.newNullPointerException();
-        }
-
-        int[] colors = new int[PaletteAnimation.COLOR_COUNT];
-
-        for (int index = 0; index < colors.length; index++) {
-            colors[index] = palette.getColor(index);
-        }
-
-        return colors;
     }
 
     /**
@@ -3374,21 +4093,6 @@ public final class ClientSession implements AutoCloseable {
 
         this.requireLiveGame();
         this.state.setRequestedGameSpeed(speed);
-    }
-
-    /**
-     * Requests the game speed by queuing a Game Speed command into the live game's turn buffer.
-     *
-     * @param speed the game speed, {@code 0} (Slowest) through {@code 6} (Fastest)
-     * @throws IllegalArgumentException if the speed is out of range
-     * @throws IllegalStateException    if the speed is valid but this session has no live game
-     */
-    public void requestGameSpeed(int speed) {
-        if (speed < 0 || speed > GameSpeed.FASTEST) {
-            throw Exceptions.newIllegalArgumentException("Game speed must be 0 through 6.");
-        }
-
-        this.requireLiveGame().submit(ReplayCommandIds.GAME_SPEED, ReplayCommandCodecs.encodeValue(ReplayCommandIds.GAME_SPEED, speed));
     }
 
     /**
@@ -3565,7 +4269,7 @@ public final class ClientSession implements AutoCloseable {
         String gameType = SaveGameDescription.CUSTOM_GAME_TYPE;
 
         try {
-            GameTemplates.Template template = GameTemplates.find(GameTemplates.load(this.storage),
+            GameTemplates.Template template = GameTemplates.find(GameTemplates.load(this.installation.getResources()),
                                                                  setup.getTemplate().getTypeId(), setup.getTemplate().getSubTypeId());
 
             if (template != null && !template.getName().isEmpty()) {
@@ -3575,7 +4279,7 @@ public final class ClientSession implements AutoCloseable {
             LOGGER.debug("SAVE GAME: no template names: " + exception.getMessage());
         }
 
-        TriggerContext triggers = this.state.getTriggerContext();
+        ScrTriggerContext triggers = this.state.getTriggerContext();
         Path mapPath = setup.getMapPath();
 
         return new SaveGameDescription(SaveGameDescription.CLIENT_VERSION,
@@ -3611,7 +4315,7 @@ public final class ClientSession implements AutoCloseable {
      * Closes this resource, relinquishing any underlying resources.
      * <p>
      * Closes the session once, leaves an active network game and releases its sound playback.
-     * Game data is closed only when this session opened it; borrowed client data remains open.
+     * The installation is closed only when this session opened it; a borrowed installation remains open.
      */
     @Override
     public void close() {
@@ -3639,8 +4343,8 @@ public final class ClientSession implements AutoCloseable {
                 this.soundPlayback.close();
             }
 
-            if (this.ownsData) {
-                this.gameData.close();
+            if (this.ownsInstallation) {
+                this.installation.close();
             }
         }
     }

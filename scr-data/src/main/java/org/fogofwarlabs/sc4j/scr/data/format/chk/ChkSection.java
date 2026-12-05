@@ -13,6 +13,7 @@ public final class ChkSection {
     private final @NotNull String name;
     private final int headerOffset;
     private final int declaredSize;
+
     private final byte @Nullable [] payload;
 
     /**
@@ -27,7 +28,8 @@ public final class ChkSection {
         this.name         = name;
         this.headerOffset = headerOffset;
         this.declaredSize = declaredSize;
-        this.payload      = payload;
+
+        this.payload = payload;
     }
 
     /**

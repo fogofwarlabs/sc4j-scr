@@ -20,9 +20,11 @@ public final class AiPlayerState {
     public static final int PLAYER_MEMORY_BYTES = 32;
 
     private final int owner;
+
     private final long routeClock;
     private final int routeSource;
     private final byte @NotNull [] routeMarks;
+
     private final long regionTablePresence;
     private final byte @NotNull [] playerMemory;
     private final @NotNull List<AiRegionState> regions;
@@ -46,10 +48,12 @@ public final class AiPlayerState {
             throw Exceptions.newIllegalArgumentException("Invalid AI player memory bounds");
         }
 
-        this.owner               = owner;
-        this.routeClock          = routeClock;
-        this.routeSource         = routeSource;
-        this.routeMarks          = routeMarks.clone();
+        this.owner = owner;
+
+        this.routeClock  = routeClock;
+        this.routeSource = routeSource;
+        this.routeMarks  = routeMarks.clone();
+
         this.regionTablePresence = regionTablePresence;
         this.playerMemory        = playerMemory.clone();
         this.regions             = List.copyOf(regions);
@@ -99,7 +103,7 @@ public final class AiPlayerState {
     }
 
     /**
-     * @return the immutable region states in region identifier order
+     * @return the immutable region states in region ID order
      */
     public @NotNull List<AiRegionState> getRegions() {
         return this.regions;

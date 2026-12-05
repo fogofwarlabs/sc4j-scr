@@ -12,6 +12,10 @@ final class CameraCommandsTest {
      * The zoom that {@code /zoom off} resets to, in percent of the native scale.
      */
     private static final int NATIVE_ZOOM_PERCENT = 100;
+    /**
+     * The zoom that the game locks, in percent of the native scale.
+     */
+    private static final int LOCKED_ZOOM_PERCENT = 200;
 
     /**
      * {@code /zoom} replaces the wheel zoom binding: off by default, on enables it, off disables it and resets.
@@ -40,6 +44,30 @@ final class CameraCommandsTest {
         Assertions.assertEquals("No game view to zoom.", registry.run("/zoom 150"));
         Assertions.assertEquals("No game view to zoom.", registry.run("/zoom reset"));
         Assertions.assertEquals("Wheel zoom on.", registry.run("/zoom on"), "the switch works before a game");
+    }
+
+    /**
+     * A game that locks the zoom keeps it: a percent, a reset and {@code /zoom off} leave it as it is, while the wheel zoom still switches.
+     */
+    @Test
+    void zoom_command_keeps_the_zoom_that_the_game_locks() {
+        ViewerCommandScenario client = new ViewerCommandScenario();
+        ConsoleCommandRegistry registry = client.createRegistry();
+
+        registry.run("/zoom 200");
+        client.zoomLocked = true;
+
+        Assertions.assertEquals("Zoom locked.", registry.run("/zoom 150"));
+        Assertions.assertEquals("Zoom locked.", registry.run("/zoom reset"));
+        Assertions.assertEquals("Wheel zoom on.", registry.run("/zoom on"));
+        Assertions.assertEquals("Wheel zoom off. Zoom locked.", registry.run("/zoom off"));
+        Assertions.assertFalse(client.wheelZoom);
+        Assertions.assertEquals(LOCKED_ZOOM_PERCENT, client.zoomPercent, "the zoom stays as it was");
+        Assertions.assertEquals("Wheel zoom off, zoom 200%.", registry.run("/zoom"));
+
+        client.zoomLocked = false;
+
+        Assertions.assertEquals("Zoom 150%.", registry.run("/zoom 150"));
     }
 
     /**

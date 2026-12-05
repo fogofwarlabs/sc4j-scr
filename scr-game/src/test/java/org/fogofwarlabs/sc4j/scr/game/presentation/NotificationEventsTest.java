@@ -38,16 +38,15 @@ final class NotificationEventsTest {
         try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
             ReplayRuntime runtime = RunningGameScenario.createRuntime(replay, gameData);
 
-            runtime.start(0, 0);
+            runtime.start(0);
 
             Assertions.assertNull(runtime.getFailure());
 
             Game game = runtime.getGame();
-            int hostTicks = 0;
             int readyCount = 0;
 
             while (game.getCurrentFrame() < FINAL_FRAME) {
-                Assertions.assertTrue(runtime.step(GameSpeed.FASTEST_DURATION, hostTicks += GameSpeed.FASTEST_DURATION));
+                Assertions.assertTrue(runtime.step(GameSpeed.FASTEST_DURATION));
 
                 NotificationEvents events = game.getInterfaceLink().getNotificationEvents();
 

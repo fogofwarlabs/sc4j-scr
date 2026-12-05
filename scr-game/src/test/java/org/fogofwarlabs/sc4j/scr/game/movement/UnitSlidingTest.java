@@ -1,7 +1,5 @@
 package org.fogofwarlabs.sc4j.scr.game.movement;
 
-import org.fogofwarlabs.sc4j.engine.movement.MovementFlags;
-import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrFlingyTypeView;
@@ -55,7 +53,7 @@ final class UnitSlidingTest {
     }
 
     private static @NotNull Game createState() {
-        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, 0, new int[MAP_TILE_COUNT]), new LcgRandom(0));
+        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, 0, new int[MAP_TILE_COUNT]), 0);
 
         game.getUnitSystem().initializeUnitPool(1);
         game.getPathSystem().setPathPool(new PathPool());
@@ -66,7 +64,7 @@ final class UnitSlidingTest {
 
         Unit unit = unitPool.getUnit(1);
 
-        unit.setSprite(SpriteScenario.createSprite(0, UNIT_POSITION, UNIT_POSITION, 0));
+        unit.setSprite(SpriteScenario.createUnitSprite(game, 0, UNIT_POSITION, UNIT_POSITION, 0));
         unit.setPositionX(UNIT_POSITION);
         unit.setPositionY(UNIT_POSITION);
         unit.setFixedPositionX(UNIT_POSITION << FIXED_POSITION_SHIFT);
@@ -183,7 +181,7 @@ final class UnitSlidingTest {
             Assertions.assertEquals(SATURATED_PATH_COUNTDOWN, unit.getPathRecalculationCountdown());
             Assertions.assertEquals(UNIT_POSITION, unit.getPositionX());
             Assertions.assertEquals(UNIT_POSITION, unit.getPositionY());
-            Assertions.assertEquals(MovementFlags.ORDERED, unit.getMovementFlags() & MovementFlags.ORDERED);
+            Assertions.assertEquals(FlingyMovementFlags.ORDERED, unit.getMovementFlags() & FlingyMovementFlags.ORDERED);
             Assertions.assertEquals(0, game.getRandom().getTotalRandomCounts());
         }
     }

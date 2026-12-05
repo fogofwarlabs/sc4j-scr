@@ -140,6 +140,15 @@ public final class GameTestResources {
      */
     public static final @NotNull String REPLAY_EUD_WORM_GROWING = "replays/focused/internal/INTERNAL_00000010.rep";
     /**
+     * A LAN Team Melee game of four teams on The Hunters, recorded by the SC4J client: a Protoss and a Terran human share the first team,
+     * and a computer forms each other team.
+     */
+    public static final @NotNull String REPLAY_TEAM_MELEE = "replays/focused/internal/INTERNAL_00000011.rep";
+    /**
+     * The game of {@link #REPLAY_TEAM_MELEE} recorded by the native SC:R client that took part in it.
+     */
+    public static final @NotNull String REPLAY_TEAM_MELEE_NATIVE_CLIENT = "replays/focused/internal/INTERNAL_00000012.rep";
+    /**
      * A native SC:R 1v1 ladder game of {@code 34408} frames on Colorless Fate whose replay command buffer runs a stale Restart Game command at frame
      * {@code 14988}, where native replay playback ends.
      */
@@ -178,6 +187,10 @@ public final class GameTestResources {
      * A map of the classic map archive whose briefing shows a unit type without a portrait.
      */
     public static final @NotNull String MAP_ARCHIVE_DRAGON = "maps/archive/dragon.scx";
+    /**
+     * The scenario ({@code staredit\scenario.chk}) of a small Ashworld map with three start locations.
+     */
+    public static final @NotNull String MAP_ASHWORLD_SCENARIO = "maps/internal/render-test-ashworld-raw.chk";
 
     /**
      * The native computer-player phase scheduler cases, compressed.
@@ -347,17 +360,13 @@ public final class GameTestResources {
     public static final @NotNull String CAPTURE_TRIGGER_EVALUATION = "native-capture/trigger/trigger-evaluation.bin.gz";
 
     /**
-     * The native timed indicator update cases.
+     * The native message line expiry cases.
      */
-    public static final @NotNull String CAPTURE_TIMED_INDICATORS = "native-capture/ui/frame-indicators.bin";
+    public static final @NotNull String CAPTURE_MESSAGE_LINE_EXPIRY = "native-capture/ui/message-line-expiry.bin";
     /**
      * The native frame timing cases.
      */
     public static final @NotNull String CAPTURE_FRAME_TIMING = "native-capture/ui/frame-timing.bin";
-    /**
-     * The native hidden statistics panel cases.
-     */
-    public static final @NotNull String CAPTURE_HIDDEN_STATISTICS_PANEL = "native-capture/ui/hidden-statistics-panel-cases.bin";
     /**
      * The native palette cycle update cases.
      */
@@ -370,30 +379,6 @@ public final class GameTestResources {
      * The native palette cycle initialization of empty descriptors.
      */
     public static final @NotNull String CAPTURE_PALETTE_EMPTY_INITIALIZATION = "native-capture/ui/palette-empty-initialization.bin";
-    /**
-     * The native replay button condition cases.
-     */
-    public static final @NotNull String CAPTURE_REPLAY_BUTTON_CONDITION = "native-capture/ui/replay-button-condition-cases.bin";
-    /**
-     * The native replay button presentation cases.
-     */
-    public static final @NotNull String CAPTURE_REPLAY_BUTTON_PRESENTATION = "native-capture/ui/replay-button-presentation-cases.bin";
-    /**
-     * The native replay display cases.
-     */
-    public static final @NotNull String CAPTURE_REPLAY_DISPLAY = "native-capture/ui/replay-display-cases.bin";
-    /**
-     * The native replay label cases.
-     */
-    public static final @NotNull String CAPTURE_REPLAY_LABEL = "native-capture/ui/replay-label-cases.bin";
-    /**
-     * The native empty status panel callback cases.
-     */
-    public static final @NotNull String CAPTURE_EMPTY_STATUS_PANEL = "native-capture/ui/status-panel-cases.bin";
-    /**
-     * The native installed status button callback cases.
-     */
-    public static final @NotNull String CAPTURE_INSTALLED_STATUS_PANEL_CALLBACK = "native-capture/ui/status-panel-installed-callback-cases.bin";
 
     /**
      * The native accounting cases of the replay frame advance.

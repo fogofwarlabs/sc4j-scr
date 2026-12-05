@@ -20,7 +20,7 @@ import org.fogofwarlabs.sc4j.scr.game.sprite.script.IscriptExecutor;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.terrain.Foliage;
 import org.fogofwarlabs.sc4j.scr.game.terrain.GameMap;
-import org.fogofwarlabs.sc4j.scr.game.trigger.TriggerContext;
+import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerContext;
 import org.fogofwarlabs.sc4j.scr.game.unit.finder.UnitPositioning;
 import org.fogofwarlabs.sc4j.scr.game.unit.finder.UnitSpatialIndex;
 import org.jetbrains.annotations.NotNull;
@@ -244,7 +244,7 @@ public final class UnitStorageConstructor {
         this.game.getInterfaceLink().getCommandErrorEvents().raiseStatusKey(player, key);
 
         // Write the local player's status line before triggers in the same pass read it.
-        TriggerContext triggers = this.game.getTriggerContext();
+        ScrTriggerContext triggers = this.game.getTriggerContext();
 
         if (triggers != null && triggers.getLocalPlayer() == player) {
             this.game.getInterfaceLink().getMessageLines().writeStatus(key, 0);
@@ -680,7 +680,7 @@ public final class UnitStorageConstructor {
         }
 
         if ((requestedType & WORD_MASK) != ScrUnitIds.ZERG_LARVA && creation.isRegistryPresent()) {
-            UnitRegistry registry = this.game.getUnitSystem().getUnitRegistry();
+            UnitRegistry registry = this.game.getUnitRegistrySystem().getRegistry();
 
             if (registry == null) {
                 throw Exceptions.newIllegalStateException("The unit registry is created with the game, before any unit.");

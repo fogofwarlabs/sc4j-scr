@@ -19,9 +19,9 @@ final class ObserverOverlayTest {
      */
     private static final @NotNull String OVERLAY_DEFINITION = "SD/rez/BroadcastObserver.ui.json";
     /**
-     * The record identifier of the parsed overlay.
+     * The record ID of the parsed overlay.
      */
-    private static final int RECORD_IDENTIFIER = 1;
+    private static final int RECORD_ID = 1;
     /**
      * The record type of the parsed overlay.
      */
@@ -45,7 +45,7 @@ final class ObserverOverlayTest {
             byte[] contents = storage.readFile(OVERLAY_DEFINITION);
             ObserverOverlay overlay = ObserverOverlay.parse(contents);
 
-            Assertions.assertEquals(RECORD_IDENTIFIER, overlay.getRecordIdentifier());
+            Assertions.assertEquals(RECORD_ID, overlay.getRecordId());
             Assertions.assertEquals(RECORD_TYPE, overlay.getRecordType());
             Assertions.assertEquals(PARSED_FLAGS, overlay.getParsedFlags());
             Assertions.assertEquals(NO_RUNTIME_FLAGS, overlay.getInitialRuntimeFlags());

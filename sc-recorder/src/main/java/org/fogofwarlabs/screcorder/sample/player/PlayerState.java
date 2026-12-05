@@ -4,7 +4,7 @@ package org.fogofwarlabs.screcorder.sample.player;
  * Contains resource and supply values for one player. Supply values retain the engine's doubled-unit representation.
  */
 public final class PlayerState {
-    private final int identifier;
+    private final int id;
 
     private final int minerals;
     private final int gas;
@@ -26,7 +26,7 @@ public final class PlayerState {
     /**
      * Creates a {@link PlayerState} instance.
      *
-     * @param identifier            the zero-based player identifier
+     * @param id                    the zero-based player ID
      * @param minerals              the current minerals
      * @param gas                   the current gas
      * @param gatheredMinerals      the gathered minerals
@@ -41,12 +41,12 @@ public final class PlayerState {
      * @param protossSupplyUsed     the protoss supply used value
      * @param protossSupplyCap      the protoss supply cap value
      */
-    public PlayerState(int identifier,
+    public PlayerState(int id,
                        int minerals, int gas, int gatheredMinerals, int gatheredGas,
                        int zergSupplyProvided, int zergSupplyUsed, int zergSupplyCap,
                        int terranSupplyProvided, int terranSupplyUsed, int terranSupplyCap,
                        int protossSupplyProvided, int protossSupplyUsed, int protossSupplyCap) {
-        this.identifier = identifier;
+        this.id = id;
 
         this.minerals         = minerals;
         this.gas              = gas;
@@ -68,10 +68,10 @@ public final class PlayerState {
 
 
     /**
-     * @return the zero-based player identifier
+     * @return the zero-based player ID
      */
-    public int getIdentifier() {
-        return this.identifier;
+    public int getId() {
+        return this.id;
     }
 
     /**

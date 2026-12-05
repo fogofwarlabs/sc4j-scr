@@ -130,7 +130,7 @@ final class LanLatencyTest {
         network.join(SECOND_JOINER_CLIENT, null, null);
 
         for (int index = 0; index < clients; index++) {
-            players[index] = network.sessions[index].getLocalIdentifier();
+            players[index] = network.sessions[index].getLocalId();
         }
 
         network.run(MEASURE_MILLISECONDS);

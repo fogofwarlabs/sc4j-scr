@@ -1,9 +1,9 @@
 package org.fogofwarlabs.sc4j.scr.game.sprite.script;
 
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
-import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
+import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.sprite.Sprite;
 import org.fogofwarlabs.sc4j.scr.game.sprite.SpriteImage;
@@ -12,10 +12,10 @@ import org.fogofwarlabs.sc4j.scr.game.sprite.SpritePool;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.fogofwarlabs.sc4j.scr.game.terrain.GameMap;
-import org.fogofwarlabs.sc4j.scr.game.test.UnitTestUtils;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitMemoryScenario;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitPool;
+import org.fogofwarlabs.sc4j.scr.game.unit.UnitPoolScenario;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.AfterAll;
@@ -43,10 +43,6 @@ final class IscriptSpriteCreationTest {
      * The tile count of the test map.
      */
     private static final int MAP_TILE_COUNT = MAP_DIMENSION * MAP_DIMENSION;
-    /**
-     * The tileset count.
-     */
-    private static final int TILESET_COUNT = 8;
     /**
      * The tileset of the test maps outside the geyser test.
      */
@@ -434,7 +430,7 @@ final class IscriptSpriteCreationTest {
 
     @Test
     void copy_fog_sprite_should_copy_mineral_images_without_executing_their_scripts() {
-        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, TILESET, new int[MAP_TILE_COUNT]), new LcgRandom(RANDOM_SEED));
+        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, TILESET, new int[MAP_TILE_COUNT]), RANDOM_SEED);
 
         game.getSpriteSystem().initializeSpritePool(FOG_SPRITE_POOL_CAPACITY);
         game.getSpriteSystem().initializeImagePool(FOG_IMAGE_POOL_CAPACITY);
@@ -507,7 +503,7 @@ final class IscriptSpriteCreationTest {
 
     @Test
     void marine_sprite_creation_uses_unit_context_then_runs_the_immediate_update() {
-        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, TILESET, new int[MAP_TILE_COUNT]), new LcgRandom(RANDOM_SEED));
+        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, TILESET, new int[MAP_TILE_COUNT]), RANDOM_SEED);
 
         game.getSpriteSystem().initializeSpritePool(MARINE_SPRITE_POOL_CAPACITY);
         game.getSpriteSystem().initializeImagePool(MARINE_IMAGE_POOL_CAPACITY);
@@ -567,14 +563,12 @@ final class IscriptSpriteCreationTest {
                 ScrUnitIds.RESOURCE_MINERAL_FIELD_TYPE_3
         }) {
             for (int constructionMode : new int[]{SPRITE_IMAGE_MODE, CONSTRUCTION_IMAGE_MODE}) {
-                Game game = Game.create(gameData,
-                                        new GameMap(MAP_DIMENSION, MAP_DIMENSION, TILESET, new int[MAP_TILE_COUNT]),
-                                        new LcgRandom(RANDOM_SEED));
+                Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, TILESET, new int[MAP_TILE_COUNT]), RANDOM_SEED);
 
                 game.getSpriteSystem().initializeSpritePool(SINGLE_SPRITE_POOL_CAPACITY);
                 game.getSpriteSystem().initializeImagePool(CONSTRUCTION_IMAGE_POOL_CAPACITY);
 
-                Unit unit = UnitTestUtils.createUnit(UNIT_POOL_INDEX);
+                Unit unit = UnitPoolScenario.createUnit(game, UNIT_POOL_INDEX);
 
                 UnitMemoryScenario.of(unit).writeMemoryWord(UNIT_TYPE_OFFSET, unitType);
 
@@ -647,12 +641,12 @@ final class IscriptSpriteCreationTest {
         };
 
         for (int[] flags : cases) {
-            Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, TILESET, new int[MAP_TILE_COUNT]), new LcgRandom(RANDOM_SEED));
+            Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, TILESET, new int[MAP_TILE_COUNT]), RANDOM_SEED);
 
             game.getSpriteSystem().initializeSpritePool(SINGLE_SPRITE_POOL_CAPACITY);
             game.getSpriteSystem().initializeImagePool(CONSTRUCTION_IMAGE_POOL_CAPACITY);
 
-            Unit unit = UnitTestUtils.createUnit(UNIT_POOL_INDEX);
+            Unit unit = UnitPoolScenario.createUnit(game, UNIT_POOL_INDEX);
 
             UnitMemoryScenario.of(unit).writeMemoryWord(UNIT_TYPE_OFFSET, ScrUnitIds.TERRAN_COMMAND_CENTER);
 
@@ -677,13 +671,13 @@ final class IscriptSpriteCreationTest {
 
     @Test
     void geyser_sprite_uses_tileset_frames_through_construction_and_completion_animations() {
-        for (int tileset = 0; tileset < TILESET_COUNT; tileset++) {
-            Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, tileset, new int[MAP_TILE_COUNT]), new LcgRandom(RANDOM_SEED));
+        for (int tileset = 0; tileset < TerrainTileset.TILESET_COUNT; tileset++) {
+            Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, tileset, new int[MAP_TILE_COUNT]), RANDOM_SEED);
 
             game.getSpriteSystem().initializeSpritePool(SINGLE_SPRITE_POOL_CAPACITY);
             game.getSpriteSystem().initializeImagePool(CONSTRUCTION_IMAGE_POOL_CAPACITY);
 
-            Unit unit = UnitTestUtils.createUnit(UNIT_POOL_INDEX);
+            Unit unit = UnitPoolScenario.createUnit(game, UNIT_POOL_INDEX);
 
             UnitMemoryScenario.of(unit).writeMemoryWord(UNIT_TYPE_OFFSET, ScrUnitIds.RESOURCE_VESPENE_GEYSER);
 
@@ -738,14 +732,12 @@ final class IscriptSpriteCreationTest {
                 ScrUnitIds.RESOURCE_MINERAL_FIELD_TYPE_3
         }) {
             for (int force : new int[]{UNFORCED, FORCED}) {
-                Game game = Game.create(gameData,
-                                        new GameMap(MAP_DIMENSION, MAP_DIMENSION, TILESET, new int[MAP_TILE_COUNT]),
-                                        new LcgRandom(RANDOM_SEED));
+                Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, TILESET, new int[MAP_TILE_COUNT]), RANDOM_SEED);
 
                 game.getSpriteSystem().initializeSpritePool(SINGLE_SPRITE_POOL_CAPACITY);
                 game.getSpriteSystem().initializeImagePool(CONSTRUCTION_IMAGE_POOL_CAPACITY);
 
-                Unit unit = UnitTestUtils.createUnit(UNIT_POOL_INDEX);
+                Unit unit = UnitPoolScenario.createUnit(game, UNIT_POOL_INDEX);
 
                 UnitMemoryScenario.of(unit).writeMemoryWord(UNIT_TYPE_OFFSET, unitType);
 
@@ -808,9 +800,7 @@ final class IscriptSpriteCreationTest {
 
     @Test
     void create_sprite_should_return_failed_storage_after_free_head_without_running_init() {
-        Game game = Game.create(gameData,
-                                new GameMap(SMALL_MAP_DIMENSION, SMALL_MAP_DIMENSION, TILESET, new int[SMALL_MAP_TILE_COUNT]),
-                                new LcgRandom(RANDOM_SEED));
+        Game game = Game.create(gameData, new GameMap(SMALL_MAP_DIMENSION, SMALL_MAP_DIMENSION, TILESET, new int[SMALL_MAP_TILE_COUNT]), RANDOM_SEED);
 
         game.getSpriteSystem().initializeSpritePool(FAILED_SPRITE_POOL_CAPACITY);
         game.getSpriteSystem().initializeImagePool(SINGLE_IMAGE_POOL_CAPACITY);
@@ -852,9 +842,7 @@ final class IscriptSpriteCreationTest {
 
     @Test
     void execute_sprite_should_cache_next_image_before_end_and_keep_main_storage() throws IOException {
-        Game game = Game.create(gameData,
-                                new GameMap(SMALL_MAP_DIMENSION, SMALL_MAP_DIMENSION, TILESET, new int[SMALL_MAP_TILE_COUNT]),
-                                new LcgRandom(RANDOM_SEED));
+        Game game = Game.create(gameData, new GameMap(SMALL_MAP_DIMENSION, SMALL_MAP_DIMENSION, TILESET, new int[SMALL_MAP_TILE_COUNT]), RANDOM_SEED);
 
         game.getSpriteSystem().initializeSpritePool(SINGLE_SPRITE_POOL_CAPACITY);
         game.getSpriteSystem().initializeImagePool(SHADOW_IMAGE_POOL_CAPACITY);

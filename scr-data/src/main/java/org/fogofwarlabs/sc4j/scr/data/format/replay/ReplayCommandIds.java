@@ -1,9 +1,9 @@
 package org.fogofwarlabs.sc4j.scr.data.format.replay;
 
 /**
- * Names the replay command type identifiers ({@link ReplayCommand#getTypeId()}).
+ * Names the replay command type IDs ({@link ReplayCommand#getTypeId()}).
  * <p>
- * The {@code _121} identifiers are the patch 1.21 forms that carry four-byte unit handles.
+ * The {@code _121} IDs are the patch 1.21 forms that carry four-byte unit handles.
  */
 public final class ReplayCommandIds {
     /**

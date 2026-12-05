@@ -56,11 +56,11 @@ public final class ProviderSession {
     public static final int DEFAULT_KEEP_ALIVE_INTERVAL = 5000;
 
     /**
-     * Event: the game data of subtype {@code 9} arrived; the data is the game's data, the identifier the local player's.
+     * Event: the game data of subtype {@code 9} arrived; the data is the game's data, the ID the local player's.
      */
     public static final int EVENT_GAME_DATA = 1;
     /**
-     * Event: a player joined; the identifier is the new player's.
+     * Event: a player joined; the ID is the new player's.
      */
     public static final int EVENT_PLAYER_JOINED = 2;
     /**
@@ -221,9 +221,9 @@ public final class ProviderSession {
     private static final int PLAYER_REQUEST_CAPACITY = 64;
 
     /**
-     * Player information: size, identifier, host flag, flags and turn DWORDs, the provider address, then the strings.
+     * Player information: size, ID, host flag, flags and turn DWORDs, the provider address, then the strings.
      */
-    private static final int PLAYER_INFORMATION_IDENTIFIER_OFFSET = 4;
+    private static final int PLAYER_INFORMATION_ID_OFFSET = 4;
     private static final int PLAYER_INFORMATION_HOST_OFFSET = 8;
     private static final int PLAYER_INFORMATION_FLAGS_OFFSET = 0x0C;
     private static final int PLAYER_INFORMATION_TURN_OFFSET = 0x10;
@@ -232,7 +232,7 @@ public final class ProviderSession {
     private static final int PLAYER_INFORMATION_CAPACITY = 64;
 
     /**
-     * Game information: identifier, player limit, turn, state and elapsed seconds DWORDs, then the strings.
+     * Game information: ID, player limit, turn, state and elapsed seconds DWORDs, then the strings.
      */
     private static final int GAME_INFORMATION_PLAYER_LIMIT_OFFSET = 4;
     private static final int GAME_INFORMATION_TURN_OFFSET = 8;
@@ -293,7 +293,7 @@ public final class ProviderSession {
          */
         REQUESTING,
         /**
-         * Joined: the game data arrived and the local player has an identifier.
+         * Joined: the game data arrived and the local player has an ID.
          */
         JOINED,
         /**
@@ -311,19 +311,19 @@ public final class ProviderSession {
      */
     public static final class Event {
         private final int type;
-        private final int playerIdentifier;
+        private final int playerId;
         private final byte @NotNull [] data;
         private final @Nullable InetSocketAddress address;
 
-        private Event(int type, int playerIdentifier, byte @NotNull [] data) {
-            this(type, playerIdentifier, data, null);
+        private Event(int type, int playerId, byte @NotNull [] data) {
+            this(type, playerId, data, null);
         }
 
-        private Event(int type, int playerIdentifier, byte @NotNull [] data, @Nullable InetSocketAddress address) {
-            this.type             = type;
-            this.playerIdentifier = playerIdentifier;
-            this.data             = data;
-            this.address          = address;
+        private Event(int type, int playerId, byte @NotNull [] data, @Nullable InetSocketAddress address) {
+            this.type     = type;
+            this.playerId = playerId;
+            this.data     = data;
+            this.address  = address;
         }
 
         /**
@@ -334,10 +334,10 @@ public final class ProviderSession {
         }
 
         /**
-         * @return the player identifier
+         * @return the player ID
          */
-        public int getPlayerIdentifier() {
-            return this.playerIdentifier;
+        public int getPlayerId() {
+            return this.playerId;
         }
 
         /**
@@ -408,7 +408,7 @@ public final class ProviderSession {
         }
 
         /**
-         * @return the sender's player identifier
+         * @return the sender's player ID
          */
         public int getSender() {
             return this.sender;
@@ -502,7 +502,7 @@ public final class ProviderSession {
     }
 
     /**
-     * Encodes subtype {@code 6} about a player (also the host's own entry): size, identifier, host flag, flags, turn, the
+     * Encodes subtype {@code 6} about a player (also the host's own entry): size, ID, host flag, flags, turn, the
      * peer's {@code 16}-byte provider address (zero for the local player), name, statistics.
      *
      * @param peer the described player
@@ -513,7 +513,7 @@ public final class ProviderSession {
         ByteArrayOutputStream information = new ByteArrayOutputStream(PLAYER_INFORMATION_CAPACITY);
 
         writeInt32(information, 0);
-        writeInt32(information, peer.getIdentifier());
+        writeInt32(information, peer.getId());
         writeInt32(information, peer.isHost() ? 1 : 0);
         writeInt32(information, peer.getFlags());
         writeInt32(information, turn);
@@ -547,7 +547,7 @@ public final class ProviderSession {
     /**
      * Encodes the departure information of subtype {@code 12}: the player, the turn and the reason DWORDs.
      *
-     * @param player the departed player's identifier
+     * @param player the departed player's ID
      * @param turn   the departure turn
      * @param reason the departure reason
      * @return the encoded departure information
@@ -599,9 +599,11 @@ public final class ProviderSession {
 
     private final @NotNull ProviderPeer self;
     private final @NotNull List<ProviderPeer> peers;
+
     private final boolean @NotNull [] receivedSubtypes;
     private final @NotNull ArrayDeque<Event> events;
-    private int localIdentifier;
+
+    private int localId;
     private boolean joiningAnyPeer;
 
     private int acknowledgementDelayTurns;
@@ -610,6 +612,7 @@ public final class ProviderSession {
     private int acknowledgementDelay;
     private int requestInterval;
     private int keepAliveInterval;
+
     private int sendBudget;
 
     private @NotNull String gameName;
@@ -627,6 +630,7 @@ public final class ProviderSession {
     private @NotNull JoinState joinState;
     private @Nullable ProviderPeer joinPeer;
     private int joinPhaseTime;
+
     private @NotNull String joinName;
     private @NotNull String joinStatistics;
     private @NotNull String joinPassword;
@@ -641,16 +645,19 @@ public final class ProviderSession {
         this.transport = transport;
         this.clock     = clock;
 
-        this.self             = new ProviderPeer(null, clock.getAsInt());
-        this.peers            = new ArrayList<>();
+        this.self  = new ProviderPeer(null, clock.getAsInt());
+        this.peers = new ArrayList<>();
+
         this.receivedSubtypes = new boolean[SUBTYPE_COUNT];
         this.events           = new ArrayDeque<>();
-        this.localIdentifier  = ProviderPeer.UNKNOWN_IDENTIFIER;
-        this.joiningAnyPeer   = false;
+
+        this.localId        = ProviderPeer.UNKNOWN_ID;
+        this.joiningAnyPeer = false;
 
         this.setLatency(DEFAULT_LATENCY);
         this.keepAliveInterval = DEFAULT_KEEP_ALIVE_INTERVAL;
-        this.sendBudget        = 0;
+
+        this.sendBudget = 0;
 
         this.gameName         = "";
         this.gameStatistics   = "";
@@ -664,9 +671,10 @@ public final class ProviderSession {
         this.gameData         = new byte[0];
         this.startTime        = 0;
 
-        this.joinState      = JoinState.IDLE;
-        this.joinPeer       = null;
-        this.joinPhaseTime  = 0;
+        this.joinState     = JoinState.IDLE;
+        this.joinPeer      = null;
+        this.joinPhaseTime = 0;
+
         this.joinName       = "";
         this.joinStatistics = "";
         this.joinPassword   = "";
@@ -707,10 +715,10 @@ public final class ProviderSession {
     }
 
     /**
-     * @return the local player's identifier, {@link ProviderPeer#UNKNOWN_IDENTIFIER} outside a game
+     * @return the local player's ID, {@link ProviderPeer#UNKNOWN_ID} outside a game
      */
-    public int getLocalIdentifier() {
-        return this.localIdentifier;
+    public int getLocalId() {
+        return this.localId;
     }
 
     /**
@@ -751,7 +759,7 @@ public final class ProviderSession {
         }
 
         for (ProviderPeer peer : List.copyOf(this.peers)) {
-            if (peer.getIdentifier() != ProviderPeer.UNKNOWN_IDENTIFIER) {
+            if (peer.getId() != ProviderPeer.UNKNOWN_ID) {
                 this.send(peer, ProviderPacket.CONTROL, SUBTYPE_GAME_STATE, createInt32Bytes(state));
             }
         }
@@ -789,7 +797,7 @@ public final class ProviderSession {
     }
 
     /**
-     * @return the players the game counts: the local player and every remote player with an identifier, less the observers present, plus the reserved slots
+     * @return the players the game counts: the local player and every remote player with an ID, less the observers present, plus the reserved slots
      */
     public int getCurrentPlayers() {
         return this.countPresentPlayers() - this.observers + this.reservedSlots;
@@ -811,8 +819,8 @@ public final class ProviderSession {
 
     /**
      * Sets the game's lobby slot counts: the reserved player slots (the computer slots: the join request holds that many of
-     * the highest free player identifiers back, so a player joining a lobby whose open slots are all taken gets an observer
-     * identifier from {@code 0x80}), the observers present and the observer limit. The closed slots reach the game information through the
+     * the highest free player IDs back, so a player joining a lobby whose open slots are all taken gets an observer
+     * ID from {@code 0x80}), the observers present and the observer limit. The closed slots reach the game information through the
      * game statistics.
      *
      * @param reserved      the reserved player slots
@@ -859,7 +867,7 @@ public final class ProviderSession {
     }
 
     /**
-     * Hosts a game: the local player becomes identifier {@code 0} and host.
+     * Hosts a game: the local player becomes ID {@code 0} and host.
      *
      * @param name             the game name
      * @param statistics       the game's statistics string
@@ -894,11 +902,11 @@ public final class ProviderSession {
             this.gameState |= STATE_FULL;
         }
 
-        this.gameValue       = value;
-        this.gameData        = data.clone();
-        this.localIdentifier = 0;
+        this.gameValue = value;
+        this.gameData  = data.clone();
+        this.localId   = 0;
 
-        this.self.setIdentifier(0);
+        this.self.setId(0);
         this.self.setFlags(0);
         this.self.setHost(true);
         this.self.setName(limitTextBytes(playerName));
@@ -936,9 +944,10 @@ public final class ProviderSession {
         peer.getChannel(ProviderPacket.CONTROL).removeAcknowledged(JOIN_CONTROL_SEQUENCE, this.clock.getAsInt());
         Arrays.fill(this.receivedSubtypes, false);
 
-        this.joinState      = JoinState.CONNECTING;
-        this.joinPeer       = peer;
-        this.joinPhaseTime  = this.clock.getAsInt();
+        this.joinState     = JoinState.CONNECTING;
+        this.joinPeer      = peer;
+        this.joinPhaseTime = this.clock.getAsInt();
+
         this.joinName       = limitTextBytes(playerName);
         this.joinStatistics = limitTextBytes(playerStatistics);
         this.joinPassword   = limitTextBytes(gamePassword);
@@ -977,10 +986,10 @@ public final class ProviderSession {
             }
             case REQUESTING -> {
                 if (this.receivedSubtypes[SUBTYPE_GAME_DATA] || this.receivedSubtypes[SUBTYPE_REFUSAL]) {
-                    if (this.localIdentifier == ProviderPeer.UNKNOWN_IDENTIFIER) {
+                    if (this.localId == ProviderPeer.UNKNOWN_ID) {
                         this.finishJoin(peer, JoinState.REJECTED);
                     } else {
-                        this.self.setIdentifier(this.localIdentifier);
+                        this.self.setId(this.localId);
                         this.self.setName(this.joinName);
                         this.self.setStatistics(this.joinStatistics);
                         this.finishJoin(peer, JoinState.JOINED);
@@ -1011,18 +1020,18 @@ public final class ProviderSession {
     /**
      * Sends a game message (class {@code 1}).
      *
-     * @param target the player identifier, {@code -1} for every player including the local one, {@code -2} for every other player
+     * @param target the player ID, {@code -1} for every player including the local one, {@code -2} for every other player
      * @param data   the message
      * @return {@code true} if the target exists, {@code false} otherwise
      */
     public boolean sendMessage(int target, byte @NotNull [] data) {
-        if (this.localIdentifier == ProviderPeer.UNKNOWN_IDENTIFIER) {
+        if (this.localId == ProviderPeer.UNKNOWN_ID) {
             return false;
         }
 
         if (target >= 0) {
             // The player's peer, the local player's own included (its message goes to its own queue).
-            ProviderPeer peer = target == this.localIdentifier ? this.self : this.findPeerByIdentifier(target);
+            ProviderPeer peer = target == this.localId ? this.self : this.findPeerById(target);
 
             if (peer == null) {
                 return false;
@@ -1034,7 +1043,7 @@ public final class ProviderSession {
         }
 
         for (ProviderPeer peer : List.copyOf(this.peers)) {
-            if (peer.getIdentifier() != ProviderPeer.UNKNOWN_IDENTIFIER) {
+            if (peer.getId() != ProviderPeer.UNKNOWN_ID) {
                 this.send(peer, ProviderPacket.MESSAGE, 0, data);
             }
         }
@@ -1053,7 +1062,7 @@ public final class ProviderSession {
      * @return the message, or {@code null} if none is ready
      */
     public @Nullable Message receiveMessage() {
-        if (this.localIdentifier == ProviderPeer.UNKNOWN_IDENTIFIER) {
+        if (this.localId == ProviderPeer.UNKNOWN_ID) {
             return null;
         }
 
@@ -1065,7 +1074,7 @@ public final class ProviderSession {
         candidates.add(this.self);
 
         for (ProviderPeer peer : candidates) {
-            if (peer.getIdentifier() == ProviderPeer.UNKNOWN_IDENTIFIER || (peer.getFlags() & ProviderPeer.FLAG_JOINED_LATE) != 0) {
+            if (peer.getId() == ProviderPeer.UNKNOWN_ID || (peer.getFlags() & ProviderPeer.FLAG_JOINED_LATE) != 0) {
                 continue;
             }
 
@@ -1098,7 +1107,7 @@ public final class ProviderSession {
 
         ProviderPacket packet = chosen.getChannel(ProviderPacket.MESSAGE).pollExpectedPacket();
 
-        return packet == null ? null : new Message(chosen.getIdentifier(), packet.getPayloadBytes());
+        return packet == null ? null : new Message(chosen.getId(), packet.getPayloadBytes());
     }
 
     /**
@@ -1108,14 +1117,14 @@ public final class ProviderSession {
      * @param data the turn's commands
      */
     public void sendTurn(byte @NotNull [] data) {
-        if (this.localIdentifier == ProviderPeer.UNKNOWN_IDENTIFIER) {
+        if (this.localId == ProviderPeer.UNKNOWN_ID) {
             return;
         }
 
         int nextTurn = this.self.getChannel(ProviderPacket.TURN).getNextOutgoingSequence();
 
         for (ProviderPeer peer : List.copyOf(this.peers)) {
-            if (peer.getIdentifier() != ProviderPeer.UNKNOWN_IDENTIFIER &&
+            if (peer.getId() != ProviderPeer.UNKNOWN_ID &&
                 peer.getChannel(ProviderPacket.TURN).getNextOutgoingSequence() == nextTurn) {
                 this.send(peer, ProviderPacket.TURN, 0, data);
             }
@@ -1129,12 +1138,12 @@ public final class ProviderSession {
      * <p>
      * Before the barrier it applies reached departures, lets players who joined late take part from the turn they joined
      * at and maintains the turn history. Slot {@code index} maps to player {@code firstPlayer + index}; the last
-     * {@code observerSlots} slots map to observer identifiers from {@link PlayerTable#FIRST_OBSERVER_SLOT}. When a present
+     * {@code observerSlots} slots map to observer IDs from {@link PlayerTable#FIRST_OBSERVER_SLOT}. When a present
      * player's turn is missing nothing is consumed and the player is asked for it at most every request interval
-     * ({@link ProviderPacket#FLAG_RESEND_REQUEST} to the player and, with the player's identifier, to everyone else for a
+     * ({@link ProviderPacket#FLAG_RESEND_REQUEST} to the player and, with the player's ID, to everyone else for a
      * relay).
      *
-     * @param firstPlayer   the first slot's player identifier
+     * @param firstPlayer   the first slot's player ID
      * @param count         the number of slots
      * @param observerSlots the number of slots at the end that map to observers
      * @return the batch; {@link TurnBatch#isComplete()} tells whether the turn was consumed
@@ -1143,7 +1152,7 @@ public final class ProviderSession {
         byte[][] turns = new byte[count][];
         int[] status = new int[count];
 
-        if (this.localIdentifier == ProviderPeer.UNKNOWN_IDENTIFIER) {
+        if (this.localId == ProviderPeer.UNKNOWN_ID) {
             return new TurnBatch(turns, status, false);
         }
 
@@ -1155,7 +1164,7 @@ public final class ProviderSession {
         for (ProviderPeer peer : this.peers) {
             if ((peer.getFlags() & ProviderPeer.FLAG_JOINED_LATE) != 0 && peer.getChannel(ProviderPacket.TURN).getExpectedSequence() == turn) {
                 peer.setFlags(peer.getFlags() & ~ProviderPeer.FLAG_JOINED_LATE);
-                this.events.addLast(new Event(EVENT_PLAYER_JOINED, peer.getIdentifier(), new byte[0]));
+                this.events.addLast(new Event(EVENT_PLAYER_JOINED, peer.getId(), new byte[0]));
             }
         }
 
@@ -1167,8 +1176,8 @@ public final class ProviderSession {
         boolean ready = true;
 
         for (int slot = 0; slot < count; slot++) {
-            int identifier = slot >= observerStart ? PlayerTable.FIRST_OBSERVER_SLOT + slot - observerStart : firstPlayer + slot;
-            ProviderPeer peer = identifier == this.localIdentifier ? this.self : this.findPeerByIdentifier(identifier);
+            int id = slot >= observerStart ? PlayerTable.FIRST_OBSERVER_SLOT + slot - observerStart : firstPlayer + slot;
+            ProviderPeer peer = id == this.localId ? this.self : this.findPeerById(id);
 
             if (peer == null || (peer.getFlags() & ProviderPeer.FLAG_JOINED_LATE) != 0) {
                 continue;
@@ -1225,7 +1234,7 @@ public final class ProviderSession {
 
     /**
      * Asks for a player's overdue turn: at most every request interval, a header-only
-     * {@link ProviderPacket#FLAG_RESEND_REQUEST} packet to every known peer, carrying the player's identifier for everyone
+     * {@link ProviderPacket#FLAG_RESEND_REQUEST} packet to every known peer, carrying the player's ID for everyone
      * but the player itself. The request counts for the player ({@link ProviderPeer#takeTurnResendRequestsSent()}).
      *
      * @param owner the player whose turn is overdue
@@ -1245,15 +1254,15 @@ public final class ProviderSession {
         int sequence = owner.getChannel(ProviderPacket.TURN).getExpectedSequence();
 
         for (ProviderPeer peer : List.copyOf(this.peers)) {
-            if (peer.getIdentifier() == ProviderPeer.UNKNOWN_IDENTIFIER || owner.getIdentifier() == ProviderPeer.UNKNOWN_IDENTIFIER) {
+            if (peer.getId() == ProviderPeer.UNKNOWN_ID || owner.getId() == ProviderPeer.UNKNOWN_ID) {
                 continue;
             }
 
-            byte[] payload = peer == owner ? new byte[0] : new byte[]{(byte) owner.getIdentifier()};
+            byte[] payload = peer == owner ? new byte[0] : new byte[]{(byte) owner.getId()};
 
             this.transmit(peer, ProviderPacket.create(sequence, peer.getChannel(ProviderPacket.TURN).getAcknowledgement(),
                                                       ProviderPacket.TURN, 0,
-                                                      this.self.getIdentifier(),
+                                                      this.self.getId(),
                                                       ProviderPacket.FLAG_RESEND_REQUEST,
                                                       payload));
         }
@@ -1261,12 +1270,12 @@ public final class ProviderSession {
 
     /**
      * Applies departures whose turn is reached: event {@link #EVENT_PLAYER_LEFT}, the record becomes anonymous. When no
-     * host remains and the local player has the lowest identifier, it announces itself (subtype {@code 13}; the host flag
+     * host remains and the local player has the lowest ID, it announces itself (subtype {@code 13}; the host flag
      * only once the game started). A host clears the full bit when a slot freed.
      */
     private void processDepartures() {
         for (ProviderPeer peer : List.copyOf(this.peers)) {
-            if ((peer.getFlags() & ProviderPeer.FLAG_DEPARTED) == 0 || peer.getIdentifier() == ProviderPeer.UNKNOWN_IDENTIFIER) {
+            if ((peer.getFlags() & ProviderPeer.FLAG_DEPARTED) == 0 || peer.getId() == ProviderPeer.UNKNOWN_ID) {
                 continue;
             }
 
@@ -1276,32 +1285,32 @@ public final class ProviderSession {
                 continue;
             }
 
-            this.events.addLast(new Event(EVENT_PLAYER_LEFT, peer.getIdentifier(), createInt32Bytes(peer.getDepartureReason()), peer.getAddress()));
-            peer.clearIdentifier();
+            this.events.addLast(new Event(EVENT_PLAYER_LEFT, peer.getId(), createInt32Bytes(peer.getDepartureReason()), peer.getAddress()));
+            peer.clearId();
 
-            if (this.localIdentifier != ProviderPeer.UNKNOWN_IDENTIFIER && !this.self.isHost()) {
+            if (this.localId != ProviderPeer.UNKNOWN_ID && !this.self.isHost()) {
                 int lowest = -1;
 
                 for (ProviderPeer other : this.peers) {
-                    if (other.getIdentifier() == ProviderPeer.UNKNOWN_IDENTIFIER) {
+                    if (other.getId() == ProviderPeer.UNKNOWN_ID) {
                         continue;
                     }
 
                     if (other.isHost()) {
                         lowest = 0;
-                    } else if (Integer.compareUnsigned(other.getIdentifier(), lowest) < 0) {
-                        lowest = other.getIdentifier();
+                    } else if (Integer.compareUnsigned(other.getId(), lowest) < 0) {
+                        lowest = other.getId();
                     }
                 }
 
-                if (Integer.compareUnsigned(this.localIdentifier, lowest) < 0) {
+                if (Integer.compareUnsigned(this.localId, lowest) < 0) {
                     if ((this.gameState & STATE_STARTED) != 0) {
                         this.self.setHost(true);
                     }
 
                     for (ProviderPeer other : List.copyOf(this.peers)) {
-                        if (other.getIdentifier() != ProviderPeer.UNKNOWN_IDENTIFIER) {
-                            this.send(other, ProviderPacket.CONTROL, SUBTYPE_HOST, createInt32Bytes(this.localIdentifier));
+                        if (other.getId() != ProviderPeer.UNKNOWN_ID) {
+                            this.send(other, ProviderPacket.CONTROL, SUBTYPE_HOST, createInt32Bytes(this.localId));
                         }
                     }
                 }
@@ -1340,13 +1349,13 @@ public final class ProviderSession {
 
     /**
      * Leaves the game: subtype {@code 11} with the local player's next turn and the reason goes to every player three times, then
-     * the local player's identifier is cleared.
+     * the local player's ID is cleared.
      *
      * @param reason the departure reason
      */
     public void leave(int reason) {
         for (ProviderPeer peer : List.copyOf(this.peers)) {
-            if (peer.getIdentifier() == ProviderPeer.UNKNOWN_IDENTIFIER) {
+            if (peer.getId() == ProviderPeer.UNKNOWN_ID) {
                 continue;
             }
 
@@ -1362,8 +1371,8 @@ public final class ProviderSession {
             }
         }
 
-        this.localIdentifier = ProviderPeer.UNKNOWN_IDENTIFIER;
-        this.gameState       = 0;
+        this.localId   = ProviderPeer.UNKNOWN_ID;
+        this.gameState = 0;
     }
 
     /**
@@ -1371,16 +1380,16 @@ public final class ProviderSession {
      * player gets the departure information (subtype {@code 12}: player, turn and reason). The departure takes effect when
      * the turn is reached, as for a leave.
      *
-     * @param player the player identifier
+     * @param player the player ID
      * @param reason the departure reason
      * @return {@code true} if a game is in progress and the player is a known remote player, {@code false} otherwise
      */
     public boolean dropPlayer(int player, int reason) {
-        if (this.localIdentifier == ProviderPeer.UNKNOWN_IDENTIFIER || player == ProviderPeer.UNKNOWN_IDENTIFIER || player == this.localIdentifier) {
+        if (this.localId == ProviderPeer.UNKNOWN_ID || player == ProviderPeer.UNKNOWN_ID || player == this.localId) {
             return false;
         }
 
-        ProviderPeer dropped = this.findPeerByIdentifier(player);
+        ProviderPeer dropped = this.findPeerById(player);
 
         if (dropped == null) {
             return false;
@@ -1393,7 +1402,7 @@ public final class ProviderSession {
         byte[] payload = encodeDeparture(player, turn, reason);
 
         for (ProviderPeer peer : List.copyOf(this.peers)) {
-            if (peer != dropped && peer.getIdentifier() != ProviderPeer.UNKNOWN_IDENTIFIER) {
+            if (peer != dropped && peer.getId() != ProviderPeer.UNKNOWN_ID) {
                 this.send(peer, ProviderPacket.CONTROL, SUBTYPE_DEPARTURE, payload);
             }
         }
@@ -1421,15 +1430,15 @@ public final class ProviderSession {
         int now = this.clock.getAsInt();
         int flags = packet.getFlags();
         ProviderPeer peer = (flags & ProviderPacket.FLAG_RELAYED) != 0
-                            ? this.findPeerByIdentifier(packet.getSenderIdentifier())
+                            ? this.findPeerById(packet.getSenderId())
                             : this.findOrCreatePeer(source);
 
         if (peer == null) {
             return;
         }
 
-        if (!this.joiningAnyPeer && packet.getSenderIdentifier() != ProviderPeer.UNKNOWN_IDENTIFIER && (flags & ProviderPacket.FLAG_RELAYED) == 0 &&
-            this.findPeerByIdentifier(packet.getSenderIdentifier()) != peer) {
+        if (!this.joiningAnyPeer && packet.getSenderId() != ProviderPeer.UNKNOWN_ID && (flags & ProviderPacket.FLAG_RELAYED) == 0 &&
+            this.findPeerById(packet.getSenderId()) != peer) {
             return;
         }
 
@@ -1508,7 +1517,7 @@ public final class ProviderSession {
         boolean recent = Integer.compareUnsigned(now - existing.getJoinTime(), this.rejoinWindow) < 0;
 
         if (!recent) {
-            this.removeReplacedPeer(existing, ProviderPeer.UNKNOWN_IDENTIFIER);
+            this.removeReplacedPeer(existing, ProviderPeer.UNKNOWN_ID);
         }
 
         byte[] payload = packet.getPayloadBytes();
@@ -1526,18 +1535,18 @@ public final class ProviderSession {
     }
 
     /**
-     * Removes a peer that a join or another player's information at its address replaces. A player of another identifier that has not
+     * Removes a peer that a join or another player's information at its address replaces. A player of another ID that has not
      * left yet leaves now: event {@link #EVENT_PLAYER_LEFT} with its departure reason, and a host clears the full bit.
      *
-     * @param existing   the replaced peer
-     * @param identifier the identifier of the player that takes the address, {@link ProviderPeer#UNKNOWN_IDENTIFIER} for a joiner
+     * @param existing the replaced peer
+     * @param id       the ID of the player that takes the address, {@link ProviderPeer#UNKNOWN_ID} for a joiner
      */
-    private void removeReplacedPeer(@NotNull ProviderPeer existing, int identifier) {
+    private void removeReplacedPeer(@NotNull ProviderPeer existing, int id) {
         this.peers.remove(existing);
 
-        int former = existing.getIdentifier();
+        int former = existing.getId();
 
-        if (former == ProviderPeer.UNKNOWN_IDENTIFIER || former == identifier) {
+        if (former == ProviderPeer.UNKNOWN_ID || former == id) {
             return;
         }
 
@@ -1550,8 +1559,8 @@ public final class ProviderSession {
 
     /**
      * Handles {@link ProviderPacket#FLAG_RESEND_REQUEST}: resends the requested packet. Without a payload, or with the
-     * local identifier as payload, the request is for this side's own packet: class {@code 0} or {@code 1} from the
-     * requester's outgoing queue, class {@code 2} from the local turn queue. With another player's identifier, that
+     * local ID as payload, the request is for this side's own packet: class {@code 0} or {@code 1} from the
+     * requester's outgoing queue, class {@code 2} from the local turn queue. With another player's ID, that
      * player's turn is relayed with {@link ProviderPacket#FLAG_RELAYED}, preceded by its departure information (subtype
      * {@code 12}) when the player has left. A turn request counts for the requester ({@link ProviderPeer#takeTurnResendRequestsReceived()}).
      *
@@ -1567,7 +1576,7 @@ public final class ProviderSession {
             requester.countTurnResendRequestReceived();
         }
 
-        if (payload.length == 0 || (payload[0] & BYTE_MASK) == this.localIdentifier) {
+        if (payload.length == 0 || (payload[0] & BYTE_MASK) == this.localId) {
             if (packetClass == ProviderPacket.TURN) {
                 ProviderPacket turn = findTurn(this.self.getChannel(ProviderPacket.TURN), sequence);
 
@@ -1594,11 +1603,11 @@ public final class ProviderSession {
         }
 
         int player = payload[0] & BYTE_MASK;
-        ProviderPeer owner = this.findPeerByIdentifier(player);
+        ProviderPeer owner = this.findPeerById(player);
 
-        if (owner == null && player != ProviderPeer.UNKNOWN_IDENTIFIER) {
+        if (owner == null && player != ProviderPeer.UNKNOWN_ID) {
             for (ProviderPeer peer : this.peers) {
-                if (peer.getIdentifier() == ProviderPeer.UNKNOWN_IDENTIFIER && peer.getFormerIdentifier() == player) {
+                if (peer.getId() == ProviderPeer.UNKNOWN_ID && peer.getFormerId() == player) {
                     owner = peer;
 
                     break;
@@ -1610,7 +1619,7 @@ public final class ProviderSession {
             return;
         }
 
-        if (owner.getIdentifier() == ProviderPeer.UNKNOWN_IDENTIFIER && owner.getFormerIdentifier() == player) {
+        if (owner.getId() == ProviderPeer.UNKNOWN_ID && owner.getFormerId() == player) {
             byte[] departure = encodeDeparture(player, owner.getDepartureTurn(), owner.getDepartureReason());
 
             this.send(requester, ProviderPacket.CONTROL, SUBTYPE_DEPARTURE, departure);
@@ -1626,7 +1635,7 @@ public final class ProviderSession {
             try {
                 ProviderPacket copy = ProviderPacket.create(turn.getSequence(), turn.getAcknowledgement(),
                                                             turn.getType(), turn.getSubtype(),
-                                                            turn.getSenderIdentifier(),
+                                                            turn.getSenderId(),
                                                             relayed[ProviderPacket.FLAGS_OFFSET] & BYTE_MASK,
                                                             turn.getPayloadBytes());
 
@@ -1654,7 +1663,7 @@ public final class ProviderSession {
         for (int index = 0; index < channels.length; index++) {
             ProviderPeer peer = this.peers.get(index);
 
-            channels[index] = peer.getIdentifier() == ProviderPeer.UNKNOWN_IDENTIFIER ? null : peer.getChannel(ProviderPacket.TURN);
+            channels[index] = peer.getId() == ProviderPeer.UNKNOWN_ID ? null : peer.getChannel(ProviderPacket.TURN);
             flags[index]    = peer.getFlags();
 
             if (late && channels[index] != null && (flags[index] & ProviderPeer.FLAG_JOINED_LATE) == 0) {
@@ -1668,7 +1677,7 @@ public final class ProviderSession {
         for (ProviderPeer peer : this.peers) {
             ProviderChannel channel = peer.getChannel(ProviderPacket.TURN);
 
-            if (acknowledgement == channel.getAcknowledgement() || peer.getIdentifier() == ProviderPeer.UNKNOWN_IDENTIFIER) {
+            if (acknowledgement == channel.getAcknowledgement() || peer.getId() == ProviderPeer.UNKNOWN_ID) {
                 continue;
             }
 
@@ -1739,17 +1748,17 @@ public final class ProviderSession {
             case SUBTYPE_LEAVE -> {
                 ProviderPeer peer = this.findOrCreatePeer(source);
 
-                if (peer.getIdentifier() != ProviderPeer.UNKNOWN_IDENTIFIER && payload.length >= LEAVE_SIZE) {
+                if (peer.getId() != ProviderPeer.UNKNOWN_ID && payload.length >= LEAVE_SIZE) {
                     peer.setDeparture(readInt32(payload, 0) & WORD_MASK, readInt32(payload, LEAVE_REASON_OFFSET));
                 }
             }
             case SUBTYPE_DEPARTURE -> {
                 if (payload.length >= DEPARTURE_SIZE) {
-                    ProviderPeer peer = this.findPeerByIdentifier(readInt32(payload, 0));
+                    ProviderPeer peer = this.findPeerById(readInt32(payload, 0));
                     int turn = readInt32(payload, DEPARTURE_TURN_OFFSET) & WORD_MASK;
 
-                    // A departure before the player's first turn is a former player's of the same identifier.
-                    if (peer != null && peer.getIdentifier() != ProviderPeer.UNKNOWN_IDENTIFIER && !isTurnAhead(peer.getFirstTurn(), turn)) {
+                    // A departure before the player's first turn is a former player's of the same ID.
+                    if (peer != null && peer.getId() != ProviderPeer.UNKNOWN_ID && !isTurnAhead(peer.getFirstTurn(), turn)) {
                         peer.setDeparture(turn, readInt32(payload, DEPARTURE_REASON_OFFSET));
                     }
                 }
@@ -1761,7 +1770,7 @@ public final class ProviderSession {
                     peer.setHost(false);
                 }
 
-                ProviderPeer peer = payload.length >= Integer.BYTES ? this.findPeerByIdentifier(readInt32(payload, 0)) : null;
+                ProviderPeer peer = payload.length >= Integer.BYTES ? this.findPeerById(readInt32(payload, 0)) : null;
 
                 if (peer != null) {
                     peer.setHost(true);
@@ -1804,30 +1813,30 @@ public final class ProviderSession {
             return;
         }
 
-        int identifier = readInt32(payload, PLAYER_INFORMATION_IDENTIFIER_OFFSET);
+        int id = readInt32(payload, PLAYER_INFORMATION_ID_OFFSET);
         InetSocketAddress address = source;
 
-        if (identifier != packet.getSenderIdentifier()) {
+        if (id != packet.getSenderId()) {
             address = decodePlayerInformationAddress(payload);
 
             if (address == null) {
-                LOGGER.warning("LAN PLAYER INFORMATION IGNORED: player " + identifier + " without an address");
+                LOGGER.warning("LAN PLAYER INFORMATION IGNORED: player " + id + " without an address");
 
                 return;
             }
 
             for (ProviderPeer existing : List.copyOf(this.peers)) {
                 if (address.equals(existing.getAddress())) {
-                    this.removeReplacedPeer(existing, identifier);
+                    this.removeReplacedPeer(existing, id);
                 }
             }
 
-            LOGGER.info("LAN PLAYER INFORMATION: player " + identifier + " at " + address + " from player " + packet.getSenderIdentifier());
+            LOGGER.info("LAN PLAYER INFORMATION: player " + id + " at " + address + " from player " + packet.getSenderId());
         }
 
         ProviderPeer peer = this.findOrCreatePeer(address);
 
-        peer.setIdentifier(identifier);
+        peer.setId(id);
         // Whether the player joined late follows from the local turns below, not from the sender's flags.
         peer.setFlags(readInt32(payload, PLAYER_INFORMATION_FLAGS_OFFSET) & ~ProviderPeer.FLAG_JOINED_LATE);
         peer.setHost(readInt32(payload, PLAYER_INFORMATION_HOST_OFFSET) != 0);
@@ -1870,13 +1879,13 @@ public final class ProviderSession {
             }
         }
 
-        if (this.localIdentifier != ProviderPeer.UNKNOWN_IDENTIFIER && (peer.getFlags() & ProviderPeer.FLAG_JOINED_LATE) == 0) {
-            this.events.addLast(new Event(EVENT_PLAYER_JOINED, identifier, new byte[0]));
+        if (this.localId != ProviderPeer.UNKNOWN_ID && (peer.getFlags() & ProviderPeer.FLAG_JOINED_LATE) == 0) {
+            this.events.addLast(new Event(EVENT_PLAYER_JOINED, id, new byte[0]));
         }
     }
 
     /**
-     * Handles subtype {@code 7} on the host: assigns an identifier and sends game information ({@code 8}), player
+     * Handles subtype {@code 7} on the host: assigns an ID and sends game information ({@code 8}), player
      * information of the host ({@code 6}) and every other player ({@code 6}), subtype {@code 15}, the game data
      * ({@code 9}), then announces the new player to the others and sends it the queued local turns; refuses with subtype
      * {@code 10}.
@@ -1885,7 +1894,7 @@ public final class ProviderSession {
      * @param payload the request: name, statistics and password strings
      */
     private void receivePlayerRequest(@NotNull InetSocketAddress source, byte @NotNull [] payload) {
-        if (this.localIdentifier == ProviderPeer.UNKNOWN_IDENTIFIER) {
+        if (this.localId == ProviderPeer.UNKNOWN_ID) {
             return;
         }
 
@@ -1897,13 +1906,13 @@ public final class ProviderSession {
         String name = new String(payload, 0, nameEnd, StandardCharsets.UTF_8);
         String statistics = new String(payload, statisticsStart, statisticsEnd - statisticsStart, StandardCharsets.UTF_8);
         String givenPassword = new String(payload, passwordStart, passwordEnd - passwordStart, StandardCharsets.UTF_8);
-        int identifier = -1;
+        int id = -1;
 
         if (!this.isFull() && (this.gameState & STATE_STARTED) == 0 && (this.password.isEmpty() || this.password.equals(givenPassword))) {
             List<Integer> candidates = new ArrayList<>();
 
             for (int player = 0; player < this.maximumPlayers; player++) {
-                if (this.findPeerByIdentifier(player) == null) {
+                if (this.findPeerById(player) == null) {
                     candidates.add(player);
                 }
             }
@@ -1913,25 +1922,25 @@ public final class ProviderSession {
             candidates.subList(candidates.size() - held, candidates.size()).clear();
 
             for (int observer = PlayerTable.FIRST_OBSERVER_SLOT; observer < PlayerTable.FIRST_OBSERVER_SLOT + this.maximumObservers; observer++) {
-                if (observer != ProviderPeer.UNKNOWN_IDENTIFIER && this.findPeerByIdentifier(observer) == null) {
+                if (observer != ProviderPeer.UNKNOWN_ID && this.findPeerById(observer) == null) {
                     candidates.add(observer);
                 }
             }
 
             if (!candidates.isEmpty()) {
-                identifier = candidates.getFirst();
+                id = candidates.getFirst();
             }
         }
 
         ProviderPeer peer = this.findOrCreatePeer(source);
 
-        if (identifier < 0) {
+        if (id < 0) {
             this.send(peer, ProviderPacket.CONTROL, SUBTYPE_REFUSAL, new byte[0]);
 
             return;
         }
 
-        peer.setIdentifier(identifier);
+        peer.setId(id);
         peer.setFlags(0);
         peer.setJoining(false);
         peer.setName(limitTextBytes(name));
@@ -1955,13 +1964,13 @@ public final class ProviderSession {
             this.gameState |= STATE_FULL;
         }
 
-        if (identifier >= PlayerTable.FIRST_OBSERVER_SLOT && identifier < PlayerTable.FIRST_OBSERVER_SLOT + this.maximumObservers) {
+        if (id >= PlayerTable.FIRST_OBSERVER_SLOT && id < PlayerTable.FIRST_OBSERVER_SLOT + this.maximumObservers) {
             this.observers++;
         }
 
         ByteArrayOutputStream information = new ByteArrayOutputStream(GAME_INFORMATION_CAPACITY);
 
-        writeInt32(information, identifier);
+        writeInt32(information, id);
         writeInt32(information, this.maximumPlayers);
         writeInt32(information, turn);
         writeInt32(information, this.gameState);
@@ -1974,7 +1983,7 @@ public final class ProviderSession {
         this.send(peer, ProviderPacket.CONTROL, SUBTYPE_PLAYER_INFORMATION, encodePlayerInformation(this.self, turn));
 
         for (ProviderPeer other : List.copyOf(this.peers)) {
-            if (other != peer && other.getIdentifier() != ProviderPeer.UNKNOWN_IDENTIFIER) {
+            if (other != peer && other.getId() != ProviderPeer.UNKNOWN_ID) {
                 this.send(peer, ProviderPacket.CONTROL, SUBTYPE_PLAYER_INFORMATION, encodePlayerInformation(other, turn));
             }
         }
@@ -1983,7 +1992,7 @@ public final class ProviderSession {
         this.send(peer, ProviderPacket.CONTROL, SUBTYPE_GAME_DATA, this.gameData);
 
         for (ProviderPeer other : List.copyOf(this.peers)) {
-            if (other != peer && other.getIdentifier() != ProviderPeer.UNKNOWN_IDENTIFIER) {
+            if (other != peer && other.getId() != ProviderPeer.UNKNOWN_ID) {
                 this.send(other, ProviderPacket.CONTROL, SUBTYPE_PLAYER_INFORMATION, encodePlayerInformation(peer, turn));
             }
         }
@@ -1993,12 +2002,12 @@ public final class ProviderSession {
         }
 
         if ((peer.getFlags() & ProviderPeer.FLAG_JOINED_LATE) == 0) {
-            this.events.addLast(new Event(EVENT_PLAYER_JOINED, identifier, new byte[0]));
+            this.events.addLast(new Event(EVENT_PLAYER_JOINED, id, new byte[0]));
         }
     }
 
     /**
-     * Handles subtype {@code 8} on the joiner: the local identifier, the turn to start at, the game's limits, state, start
+     * Handles subtype {@code 8} on the joiner: the local ID, the turn to start at, the game's limits, state, start
      * time, name, statistics and password.
      *
      * @param payload the game information
@@ -2008,9 +2017,9 @@ public final class ProviderSession {
             return;
         }
 
-        int identifier = payload[0] & BYTE_MASK;
+        int id = payload[0] & BYTE_MASK;
 
-        this.self.setIdentifier(identifier);
+        this.self.setId(id);
 
         int turn = readInt32(payload, GAME_INFORMATION_TURN_OFFSET) & WORD_MASK;
         ProviderChannel turns = this.self.getChannel(ProviderPacket.TURN);
@@ -2038,16 +2047,16 @@ public final class ProviderSession {
     }
 
     /**
-     * Handles subtype {@code 9} on the joiner: the local identifier becomes final and the game data arrives.
+     * Handles subtype {@code 9} on the joiner: the local ID becomes final and the game data arrives.
      *
      * @param payload the game data
      */
     private void receiveGameData(byte @NotNull [] payload) {
-        this.localIdentifier = this.self.getIdentifier();
-        this.gameData        = payload.clone();
+        this.localId  = this.self.getId();
+        this.gameData = payload.clone();
 
         if (payload.length > 0) {
-            this.events.addLast(new Event(EVENT_GAME_DATA, this.localIdentifier, payload.clone()));
+            this.events.addLast(new Event(EVENT_GAME_DATA, this.localId, payload.clone()));
         }
     }
 
@@ -2060,7 +2069,7 @@ public final class ProviderSession {
     }
 
     /**
-     * Counts the players present: the local player and every remote player with an identifier.
+     * Counts the players present: the local player and every remote player with an ID.
      *
      * @return the number of players present
      */
@@ -2068,7 +2077,7 @@ public final class ProviderSession {
         int count = 1;
 
         for (ProviderPeer peer : this.peers) {
-            if (peer.getIdentifier() != ProviderPeer.UNKNOWN_IDENTIFIER) {
+            if (peer.getId() != ProviderPeer.UNKNOWN_ID) {
                 count++;
             }
         }
@@ -2084,7 +2093,7 @@ public final class ProviderSession {
         int now = this.clock.getAsInt();
 
         for (ProviderPeer peer : List.copyOf(this.peers)) {
-            if (peer.getIdentifier() == ProviderPeer.UNKNOWN_IDENTIFIER) {
+            if (peer.getId() == ProviderPeer.UNKNOWN_ID) {
                 if (Integer.compareUnsigned(now - peer.getLastReceiveTime(), UNKNOWN_PEER_TIMEOUT) >= 0) {
                     this.peers.remove(peer);
 
@@ -2136,7 +2145,7 @@ public final class ProviderSession {
 
                     this.transmit(peer, ProviderPacket.create(acknowledgement, acknowledgement,
                                                               packetClass, 0,
-                                                              this.self.getIdentifier(),
+                                                              this.self.getId(),
                                                               ProviderPacket.FLAG_ACKNOWLEDGEMENT,
                                                               new byte[0]));
                 }
@@ -2151,7 +2160,7 @@ public final class ProviderSession {
      * @param now  the current tick
      */
     private void sendKeepAlive(@NotNull ProviderPeer peer, int now) {
-        if (peer.isJoining() || peer.getPongIdentifier() != peer.getPingIdentifier() || this.keepAliveInterval == 0 ||
+        if (peer.isJoining() || peer.getPongId() != peer.getPingId() || this.keepAliveInterval == 0 ||
             Integer.compareUnsigned(now - peer.getPingTime(), this.keepAliveInterval) < 0) {
             return;
         }
@@ -2192,7 +2201,7 @@ public final class ProviderSession {
 
             this.transmit(peer, ProviderPacket.create((previous + 1) & WORD_MASK, channel.getAcknowledgement(),
                                                       packetClass, 0,
-                                                      this.self.getIdentifier(),
+                                                      this.self.getId(),
                                                       ProviderPacket.FLAG_RESEND_REQUEST,
                                                       new byte[0]));
 
@@ -2215,7 +2224,7 @@ public final class ProviderSession {
         int sequence = channel.takeOutgoingSequence(packetClass, subtype);
         ProviderPacket packet = ProviderPacket.create(sequence, channel.getAcknowledgement(),
                                                       packetClass, subtype,
-                                                      this.self.getIdentifier(),
+                                                      this.self.getId(),
                                                       0,
                                                       payload);
 
@@ -2268,14 +2277,14 @@ public final class ProviderSession {
     }
 
     /**
-     * Finds the first remote peer with a player identifier, in the order of {@link #getPeers()}.
+     * Finds the first remote peer with a player ID, in the order of {@link #getPeers()}.
      *
-     * @param identifier the player identifier
-     * @return the peer, or {@code null} if no remote peer has the identifier
+     * @param id the player ID
+     * @return the peer, or {@code null} if no remote peer has the ID
      */
-    public @Nullable ProviderPeer findPeer(int identifier) {
+    public @Nullable ProviderPeer findPeer(int id) {
         for (ProviderPeer peer : this.peers) {
-            if (peer.getIdentifier() == identifier) {
+            if (peer.getId() == id) {
                 return peer;
             }
         }
@@ -2283,16 +2292,16 @@ public final class ProviderSession {
         return null;
     }
 
-    private @Nullable ProviderPeer findPeerByIdentifier(int identifier) {
-        if (identifier == ProviderPeer.UNKNOWN_IDENTIFIER) {
+    private @Nullable ProviderPeer findPeerById(int id) {
+        if (id == ProviderPeer.UNKNOWN_ID) {
             return null;
         }
 
-        if (this.self.getIdentifier() == identifier) {
+        if (this.self.getId() == id) {
             return this.self;
         }
 
-        return this.findPeer(identifier);
+        return this.findPeer(id);
     }
 
     private @NotNull ProviderPeer findOrCreatePeer(@NotNull InetSocketAddress address) {

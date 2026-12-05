@@ -1,7 +1,5 @@
 package org.fogofwarlabs.sc4j.scr.core;
 
-import org.fogofwarlabs.sc4j.base.text.AsciiCaseUtils;
-import org.fogofwarlabs.sc4j.base.text.TerminatedStringUtils;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 

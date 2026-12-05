@@ -12,6 +12,7 @@ public final class ScrScreenOverlay {
 
     private final int width;
     private final int height;
+
     private final byte @NotNull [] pixels;
     private final boolean @NotNull [] shown;
 
@@ -32,6 +33,7 @@ public final class ScrScreenOverlay {
 
         this.width  = width;
         this.height = height;
+
         this.pixels = new byte[width * height];
         this.shown  = new boolean[width * height];
 

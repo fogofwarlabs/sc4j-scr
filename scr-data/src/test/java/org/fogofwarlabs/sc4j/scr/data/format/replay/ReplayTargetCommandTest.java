@@ -44,14 +44,14 @@ final class ReplayTargetCommandTest {
             Assertions.assertEquals(0x5678, target.getY());
             Assertions.assertEquals(0x9ABC, target.getTargetHandle());
             Assertions.assertEquals(LEGACY_HANDLE_WIDTH, target.getHandleWidthBytes());
-            Assertions.assertEquals(0xDEF0, target.getUnitTypeIdentifier());
+            Assertions.assertEquals(0xDEF0, target.getUnitTypeId());
             Assertions.assertEquals(0x81, target.getQueueFlags());
         }
 
         Assertions.assertEquals(ReplayTargetCommand.Operation.RIGHT_CLICK, rightClick.getOperation());
-        Assertions.assertEquals(-1, rightClick.getOrderIdentifier());
+        Assertions.assertEquals(-1, rightClick.getOrderId());
         Assertions.assertEquals(ReplayTargetCommand.Operation.TARGETED_ORDER, targetedOrder.getOperation());
-        Assertions.assertEquals(6, targetedOrder.getOrderIdentifier());
+        Assertions.assertEquals(6, targetedOrder.getOrderId());
     }
 
     @Test
@@ -74,36 +74,36 @@ final class ReplayTargetCommandTest {
             Assertions.assertEquals(0xFFFF, target.getY());
             Assertions.assertEquals(0xF2345678L, target.getTargetHandle());
             Assertions.assertEquals(HANDLE_WIDTH_121, target.getHandleWidthBytes());
-            Assertions.assertEquals(UNIT_TYPE_NONE, target.getUnitTypeIdentifier());
+            Assertions.assertEquals(UNIT_TYPE_NONE, target.getUnitTypeId());
         }
 
-        Assertions.assertEquals(-1, rightClick.getOrderIdentifier());
+        Assertions.assertEquals(-1, rightClick.getOrderId());
         Assertions.assertEquals(0, rightClick.getQueueFlags());
-        Assertions.assertEquals(0xFE, targetedOrder.getOrderIdentifier());
+        Assertions.assertEquals(0xFE, targetedOrder.getOrderId());
         Assertions.assertEquals(0xFF, targetedOrder.getQueueFlags());
     }
 
     @Test
     void parse_should_keep_zero_and_maximum_fields_without_semantic_validation() throws IOException {
-        for (int typeIdentifier : TARGET_TYPES) {
-            int handleWidthBytes = typeIdentifier < RIGHT_CLICK_121 ? LEGACY_HANDLE_WIDTH : HANDLE_WIDTH_121;
-            boolean targetedOrder = typeIdentifier == TARGETED_ORDER || typeIdentifier == TARGETED_ORDER_121;
+        for (int typeId : TARGET_TYPES) {
+            int handleWidthBytes = typeId < RIGHT_CLICK_121 ? LEGACY_HANDLE_WIDTH : HANDLE_WIDTH_121;
+            boolean targetedOrder = typeId == TARGETED_ORDER || typeId == TARGETED_ORDER_121;
             byte[] payload = new byte[handleWidthBytes + (targetedOrder ? TARGETED_ORDER_FIELDS_SIZE : RIGHT_CLICK_FIELDS_SIZE)];
-            ReplayTargetCommand zero = ReplayTargetCommand.parse(new ReplayCommand(0, 0, typeIdentifier, payload));
+            ReplayTargetCommand zero = ReplayTargetCommand.parse(new ReplayCommand(0, 0, typeId, payload));
 
             Assertions.assertEquals(0, zero.getTargetHandle());
-            Assertions.assertEquals(0, zero.getUnitTypeIdentifier());
-            Assertions.assertEquals(targetedOrder ? 0 : -1, zero.getOrderIdentifier());
+            Assertions.assertEquals(0, zero.getUnitTypeId());
+            Assertions.assertEquals(targetedOrder ? 0 : -1, zero.getOrderId());
 
             Arrays.fill(payload, (byte) 0xFF);
 
-            ReplayTargetCommand maximum = ReplayTargetCommand.parse(new ReplayCommand(0, 0, typeIdentifier, payload));
+            ReplayTargetCommand maximum = ReplayTargetCommand.parse(new ReplayCommand(0, 0, typeId, payload));
 
             Assertions.assertEquals(65535, maximum.getX());
             Assertions.assertEquals(65535, maximum.getY());
             Assertions.assertEquals(handleWidthBytes == LEGACY_HANDLE_WIDTH ? 0xFFFFL : 0xFFFFFFFFL, maximum.getTargetHandle());
-            Assertions.assertEquals(65535, maximum.getUnitTypeIdentifier());
-            Assertions.assertEquals(targetedOrder ? 255 : -1, maximum.getOrderIdentifier());
+            Assertions.assertEquals(65535, maximum.getUnitTypeId());
+            Assertions.assertEquals(targetedOrder ? 255 : -1, maximum.getOrderId());
             Assertions.assertEquals(255, maximum.getQueueFlags());
         }
     }
@@ -113,14 +113,14 @@ final class ReplayTargetCommandTest {
         int[] payloadLengths = {9, 10, 11, 12};
 
         for (int typeIndex = 0; typeIndex < TARGET_TYPES.length; typeIndex++) {
-            int typeIdentifier = TARGET_TYPES[typeIndex];
+            int typeId = TARGET_TYPES[typeIndex];
 
             for (int length = 0; length <= payloadLengths[typeIndex] + 1; length++) {
                 if (length == payloadLengths[typeIndex]) {
                     continue;
                 }
 
-                ReplayCommand command = new ReplayCommand(0, 0, typeIdentifier, new byte[length]);
+                ReplayCommand command = new ReplayCommand(0, 0, typeId, new byte[length]);
 
                 Assertions.assertThrows(IOException.class, () -> ReplayTargetCommand.parse(command));
             }
@@ -129,14 +129,14 @@ final class ReplayTargetCommandTest {
 
     @Test
     void only_the_four_target_types_are_supported_and_parsed() {
-        for (int typeIdentifier : TARGET_TYPES) {
-            Assertions.assertTrue(ReplayTargetCommand.supports(typeIdentifier));
+        for (int typeId : TARGET_TYPES) {
+            Assertions.assertTrue(ReplayTargetCommand.supports(typeId));
         }
 
-        for (int typeIdentifier : new int[]{Integer.MIN_VALUE, -1, 0, 0x13, 0x16, 0x5F, 0x62, 0x114, Integer.MAX_VALUE}) {
-            Assertions.assertFalse(ReplayTargetCommand.supports(typeIdentifier));
+        for (int typeId : new int[]{Integer.MIN_VALUE, -1, 0, 0x13, 0x16, 0x5F, 0x62, 0x114, Integer.MAX_VALUE}) {
+            Assertions.assertFalse(ReplayTargetCommand.supports(typeId));
 
-            ReplayCommand command = new ReplayCommand(0, 0, typeIdentifier, new byte[12]);
+            ReplayCommand command = new ReplayCommand(0, 0, typeId, new byte[12]);
 
             Assertions.assertThrows(IOException.class, () -> ReplayTargetCommand.parse(command));
         }
@@ -154,8 +154,8 @@ final class ReplayTargetCommandTest {
         Assertions.assertEquals(0x1234, target.getX());
         Assertions.assertEquals(0x5678, target.getY());
         Assertions.assertEquals(0x9ABC, target.getTargetHandle());
-        Assertions.assertEquals(UNIT_TYPE_NONE, target.getUnitTypeIdentifier());
-        Assertions.assertEquals(6, target.getOrderIdentifier());
+        Assertions.assertEquals(UNIT_TYPE_NONE, target.getUnitTypeId());
+        Assertions.assertEquals(6, target.getOrderId());
         Assertions.assertEquals(1, target.getQueueFlags());
     }
 }

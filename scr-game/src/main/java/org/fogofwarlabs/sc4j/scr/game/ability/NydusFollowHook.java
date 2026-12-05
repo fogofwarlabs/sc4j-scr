@@ -34,25 +34,23 @@ public final class NydusFollowHook implements FollowTargetHook, GameSystem {
      */
     @Override
     public void attach(org.fogofwarlabs.sc4j.engine.game.@NotNull Game game) {
-        this.game = game.getModSystem(Game.SYSTEM_KEY);
+        this.game = game.getSystem(Game.SYSTEM_KEY);
     }
 
     /**
      * Checks whether a following unit uses its target; a hook that answers {@code true} has given the unit the order that uses the target.
      * <p>
-     * A Nydus Canal the unit can enter gets the unit the EnterNydusCanal order on it.
+     * A Nydus Canal the unit can enter gets the unit the EnterNydusCanal order on it, with the instruction limit of the running frame.
      *
-     * @param unit             the following unit
-     * @param target           the followed unit
-     * @param instructionLimit the instruction limit of each animation program run the change of the unit's order starts
+     * @param unit   the following unit
+     * @param target the followed unit
      * @return {@code true} if the unit uses its target and no longer follows it, {@code false} if this hook gives no answer
-     * @throws IllegalArgumentException if a unit is not an SC:R unit
-     * @throws IllegalStateException    if the hook is not attached
+     * @throws IllegalArgumentException      if a unit is not an SC:R unit
+     * @throws IllegalStateException         if the hook is not attached
+     * @throws UnsupportedOperationException if the unit enters the canal and the frame contexts are not initialized
      */
     @Override
-    public boolean useTarget(org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit unit,
-                             org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit target,
-                             int instructionLimit) {
+    public boolean useTarget(org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit unit, org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit target) {
         Unit follower = Unit.of(unit);
         Unit canal = Unit.of(target);
 
@@ -66,7 +64,8 @@ public final class NydusFollowHook implements FollowTargetHook, GameSystem {
             return false;
         }
 
-        attached.getOrders().issue(follower, ScrOrderIds.ENTER_NYDUS_CANAL, canal, 0, 0, ScrUnitIds.NONE, false, instructionLimit);
+        attached.getOrders().issue(follower, ScrOrderIds.ENTER_NYDUS_CANAL, canal, 0, 0, ScrUnitIds.NONE, false,
+                                   attached.requireFrame().getInstructionLimit());
 
         return true;
     }

@@ -228,6 +228,7 @@ public final class ScrAddedUnitType {
 
         private @NotNull UnitType requirementType;
         private @Nullable ScrRequirementScript requirementScript;
+
         private @NotNull UnitType buttonSetType;
         private @NotNull UnitType wireframeType;
         private @Nullable TrainButton trainButton;
@@ -264,11 +265,12 @@ public final class ScrAddedUnitType {
 
             this.requirementType   = baseType;
             this.requirementScript = null;
-            this.buttonSetType     = baseType;
-            this.wireframeType     = baseType;
-            this.trainButton       = null;
-            this.wireframe         = NO_INTERFACE_FRAME;
-            this.commandIcon       = NO_INTERFACE_FRAME;
+
+            this.buttonSetType = baseType;
+            this.wireframeType = baseType;
+            this.trainButton   = null;
+            this.wireframe     = NO_INTERFACE_FRAME;
+            this.commandIcon   = NO_INTERFACE_FRAME;
 
             this.values = new int[fields.size()];
             this.traits = new int[traitColumns.length];
@@ -453,6 +455,7 @@ public final class ScrAddedUnitType {
 
     private final @NotNull UnitType requirementType;
     private final @Nullable ScrRequirementScript requirementScript;
+
     private final @NotNull UnitType buttonSetType;
     private final @NotNull UnitType wireframeType;
     private final @Nullable TrainButton trainButton;
@@ -469,11 +472,12 @@ public final class ScrAddedUnitType {
 
         this.requirementType   = builder.requirementType;
         this.requirementScript = builder.requirementScript;
-        this.buttonSetType     = builder.buttonSetType;
-        this.wireframeType     = builder.wireframeType;
-        this.trainButton       = builder.trainButton;
-        this.wireframe         = builder.wireframe;
-        this.commandIcon       = builder.commandIcon;
+
+        this.buttonSetType = builder.buttonSetType;
+        this.wireframeType = builder.wireframeType;
+        this.trainButton   = builder.trainButton;
+        this.wireframe     = builder.wireframe;
+        this.commandIcon   = builder.commandIcon;
 
         this.values = builder.values.clone();
         this.traits = builder.traits.clone();

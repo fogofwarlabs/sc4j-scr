@@ -3,7 +3,7 @@ package org.fogofwarlabs.sc4j.scr.content;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 
 /**
- * Holds the native unit type identifiers (units.dat entries) of the SC:R mod as {@code int} constants: the values the SC:R
+ * Holds the native unit type IDs (units.dat entries) of the SC:R mod as {@code int} constants: the values the SC:R
  * simulation stores and compares, and the values EUD, CHK sections, replays and saved games hold. {@link ScrUnits} holds the
  * engine identities; {@link ScrNativeIds} maps between the two.
  */
@@ -931,53 +931,53 @@ public final class ScrUnitIds {
     private static final int VALUE_COUNT = 229;
 
     /**
-     * @param identifier the value to check
-     * @return {@code true} if the value is a unit type identifier, {@code false} otherwise
+     * @param id the value to check
+     * @return {@code true} if the value is a unit type ID, {@code false} otherwise
      */
-    public static boolean isValid(int identifier) {
-        return identifier >= 0 && identifier < VALUE_COUNT;
+    public static boolean isValid(int id) {
+        return id >= 0 && id < VALUE_COUNT;
     }
 
     /**
-     * Checks that a value is a unit type identifier.
+     * Checks that a value is a unit type ID.
      *
-     * @param identifier the value to check
+     * @param id the value to check
      * @return the value
-     * @throws IllegalArgumentException if the value is not a unit type identifier
+     * @throws IllegalArgumentException if the value is not a unit type ID
      */
-    public static int requireValid(int identifier) {
-        if (!isValid(identifier)) {
-            throw Exceptions.newIllegalArgumentException("Invalid unit type index: {0}", identifier);
+    public static int requireValid(int id) {
+        if (!isValid(id)) {
+            throw Exceptions.newIllegalArgumentException("Invalid unit type index: {0}", id);
         }
 
-        return identifier;
+        return id;
     }
 
     /**
-     * Checks that a value is a unit type identifier or an id of the added unit type range ({@link ScrAddedUnitTypes}), for a {@code switch} over
+     * Checks that a value is a unit type ID or an id of the added unit type range ({@link ScrAddedUnitTypes}), for a {@code switch} over
      * the native types: an added id becomes {@link #NONE}, so the {@code switch} takes the branch of a type without a native rule.
      *
-     * @param identifier the value to check
-     * @return the value if it is a unit type identifier, {@link #NONE} for an id of the added range
-     * @throws IllegalArgumentException if the value is neither a unit type identifier nor an id of the added range
+     * @param id the value to check
+     * @return the value if it is a unit type ID, {@link #NONE} for an id of the added range
+     * @throws IllegalArgumentException if the value is neither a unit type ID nor an id of the added range
      */
-    public static int requireValidOrAdded(int identifier) {
-        if (identifier >= ScrAddedUnitTypes.FIRST_ID && identifier <= ScrAddedUnitTypes.LAST_ID) {
+    public static int requireValidOrAdded(int id) {
+        if (id >= ScrAddedUnitTypes.FIRST_ID && id <= ScrAddedUnitTypes.LAST_ID) {
             return NONE;
         }
 
-        return requireValid(identifier);
+        return requireValid(id);
     }
 
     /**
      * Returns a value, or {@link #NONE} for a value outside the table: a {@code switch} over the result without a
      * {@code NONE} case keeps its {@code default} branch for values read from replays, triggers or scripts.
      *
-     * @param identifier the value
+     * @param id the value
      * @return the value if it is valid, {@link #NONE} otherwise
      */
-    public static int orNone(int identifier) {
-        return isValid(identifier) ? identifier : NONE;
+    public static int orNone(int id) {
+        return isValid(id) ? id : NONE;
     }
 
 

@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.modifier;
 
+import org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry;
 import org.fogofwarlabs.sc4j.scr.content.ScrStats;
 import org.fogofwarlabs.sc4j.scr.content.ScrUpgradeIds;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerUpgrades;
@@ -32,7 +33,7 @@ public final class ScrShieldArmorModifier extends ScrStatModifier {
      *
      * @param player          the player slot index of the owner
      * @param unitTypeIndex   the index of the unit type, its units.dat entry
-     * @param weaponTypeIndex unused, {@link org.fogofwarlabs.sc4j.engine.content.type.ContentType#NO_INDEX}
+     * @param weaponTypeIndex unused, {@link TypeRegistry#NO_INDEX}
      * @param value           the shield armor before the upgrade, with eight fraction bits
      * @return the shield armor with the upgrade
      * @throws UnsupportedOperationException if the player upgrade levels are missing

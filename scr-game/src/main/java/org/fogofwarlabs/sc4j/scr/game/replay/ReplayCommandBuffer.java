@@ -1,11 +1,15 @@
 package org.fogofwarlabs.sc4j.scr.game.replay;
 
+import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayCommand;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayCommandBlock;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayCommandUtils;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.util.Arrays;
@@ -26,8 +30,11 @@ import java.util.List;
  * the image, under this frame's issuer bytes, and the reads may continue past the data array into the sizes array.
  * Each entry is walked by the command lengths ({@link ReplayCommandUtils#walk}): a command that does not fit in its
  * entry is not run.
+ * <p>
+ * The state snapshot holds the buffer between playback calls, when no grown copy exists: the next block to load, the entry count and the whole
+ * image, whose bytes past the loaded entries the frames of later calls may still run ({@link #writeSnapshot}).
  */
-public final class ReplayCommandBuffer {
+public final class ReplayCommandBuffer implements SnapshotContributor {
     /**
      * The entry and data byte capacity of the static arrays.
      */
@@ -199,6 +206,33 @@ public final class ReplayCommandBuffer {
     public void release() {
         this.grownData  = null;
         this.grownSizes = null;
+    }
+
+    /**
+     * Writes this part of the simulation state: the index of the next block to load, the entry count and the image.
+     *
+     * @param writer the writer of the snapshot
+     */
+    @Override
+    public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
+        writer.writeInt(this.blockIndex);
+        writer.writeInt(this.count);
+        writer.writeBytes(this.image);
+    }
+
+    /**
+     * Reads this part of the simulation state back, replacing the current values; the grown copy of a call is dropped.
+     *
+     * @param reader the reader of the snapshot
+     * @throws IOException if the snapshot ends early or its image has another size
+     */
+    @Override
+    public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+        this.blockIndex = reader.readInt();
+        this.count      = reader.readInt();
+
+        reader.readBytes(this.image);
+        this.release();
     }
 
     /**

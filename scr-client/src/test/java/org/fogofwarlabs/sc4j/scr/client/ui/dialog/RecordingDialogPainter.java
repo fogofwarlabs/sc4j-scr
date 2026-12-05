@@ -1,6 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.client.ui.dialog;
 
-import org.fogofwarlabs.sc4j.engine.resource.dialog.DialogControl;
+import org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition;
 import org.fogofwarlabs.sc4j.scr.render.ui.InterfaceText;
 import org.jetbrains.annotations.NotNull;
 
@@ -137,7 +137,7 @@ final class RecordingDialogPainter implements DialogPainter {
      * @return its font slot by its {@code RC_*TEXT} flags
      */
     @Override
-    public int getControlFontSlot(@NotNull DialogControl control) {
+    public int getControlFontSlot(@NotNull ControlDefinition control) {
         return FONT_SLOT;
     }
 

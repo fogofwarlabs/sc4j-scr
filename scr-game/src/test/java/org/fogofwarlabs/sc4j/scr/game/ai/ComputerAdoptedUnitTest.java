@@ -148,7 +148,7 @@ final class ComputerAdoptedUnitTest {
             for (; frame < START_FRAMES; frame++) {
                 game.exchangeTurn(simulation.getCurrentFrame());
 
-                Assertions.assertTrue(live.step(GameSpeed.FASTEST_DURATION, frame * GameSpeed.FASTEST_DURATION));
+                Assertions.assertTrue(live.step(GameSpeed.FASTEST_DURATION));
             }
 
             // The trigger "Create Unit" of the Nydus Canal at (1472, 1280) made this Zergling after the map units.
@@ -160,21 +160,17 @@ final class ComputerAdoptedUnitTest {
             Assertions.assertEquals(zergling.getPositionX(), record.guardX);
             Assertions.assertEquals(zergling.getPositionY(), record.guardY);
 
-            int unitTypeIdentifier = ScrUnitIds.PROTOSS_ZEALOT;
-
+            int unitTypeId = ScrUnitIds.PROTOSS_ZEALOT;
             int positionX = zergling.getPositionX();
             int positionY = zergling.getPositionY() - ZEALOT_DISTANCE;
-
             int owner = game.getLocalPlayer();
-
-            Unit zealot = CampaignMissionScenario.createUnit(simulation, unitTypeIdentifier, positionX, positionY, owner);
-
+            Unit zealot = CampaignMissionScenario.createUnit(simulation, unitTypeId, positionX, positionY, owner);
             boolean attacked = false;
 
             for (; frame < ATTACK_FRAME_LIMIT && !attacked; frame++) {
                 game.exchangeTurn(simulation.getCurrentFrame());
 
-                Assertions.assertTrue(live.step(GameSpeed.FASTEST_DURATION, frame * GameSpeed.FASTEST_DURATION));
+                Assertions.assertTrue(live.step(GameSpeed.FASTEST_DURATION));
 
                 attacked = zergling.getOrderTargetUnit() == zealot;
             }
@@ -191,7 +187,7 @@ final class ComputerAdoptedUnitTest {
             Game game = runtime.getGame();
             Unit queen = RunningGameScenario.createUnit(game, ScrUnitIds.ZERG_QUEEN, QUEEN_POSITION_X, QUEEN_POSITION_Y, COMPUTER);
 
-            ComputerUnitRecordScenario.ensureMilitaryRecord(queen);
+            ComputerUnitRecordScenario.ensureMilitaryRecord(game, queen);
 
             Unit target = RunningGameScenario.createUnit(game, ScrUnitIds.TERRAN_MARINE, TARGET_POSITION_X, TARGET_POSITION_Y, HUMAN);
             Sprite sprite = target.getSpriteOrNull();
@@ -265,7 +261,7 @@ final class ComputerAdoptedUnitTest {
         Game game = runtime.getGame();
 
         for (int frame = 0; frame < VISION_FRAMES; frame++) {
-            Assertions.assertTrue(runtime.step(0, game.getCurrentFrame() * runtime.getFrameDuration()));
+            Assertions.assertTrue(runtime.step(0));
         }
 
         Unit templar = caster[0];
@@ -284,7 +280,7 @@ final class ComputerAdoptedUnitTest {
         });
 
         for (int frame = 0; frame < CAST_FRAMES && templar.getPrimaryOrder() == ScrOrderIds.CAST_HALLUCINATION; frame++) {
-            Assertions.assertTrue(runtime.step(0, game.getCurrentFrame() * runtime.getFrameDuration()));
+            Assertions.assertTrue(runtime.step(0));
         }
 
         RunningGameScenario.runInCommandDispatch(runtime, () -> {

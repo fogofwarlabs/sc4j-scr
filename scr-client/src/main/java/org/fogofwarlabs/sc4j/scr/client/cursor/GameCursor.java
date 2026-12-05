@@ -4,7 +4,7 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.client.cursor.CursorSurface;
 import org.fogofwarlabs.sc4j.engine.client.display.DetailSet;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.Picture;
-import org.fogofwarlabs.sc4j.scr.data.format.casc.CascStorage;
+import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceProvider;
 import org.fogofwarlabs.sc4j.scr.render.OverlayPass;
 import org.fogofwarlabs.sc4j.scr.render.ui.InterfaceAssets;
 import org.fogofwarlabs.sc4j.scr.render.ui.InterfaceImage;
@@ -300,7 +300,7 @@ public final class GameCursor implements AutoCloseable {
         }
     }
 
-    private final @NotNull CascStorage storage;
+    private final @NotNull ScrResourceProvider resources;
     private final @NotNull InterfaceRenderer renderer;
 
     private final @NotNull InterfaceImageCache images;
@@ -346,12 +346,12 @@ public final class GameCursor implements AutoCloseable {
     /**
      * Creates a {@link GameCursor} instance.
      *
-     * @param storage  the installed game storage (the classic cursor headers)
-     * @param renderer the interface renderer the cursor is drawn with
+     * @param resources the installation's resources (the classic cursor headers)
+     * @param renderer  the interface renderer the cursor is drawn with
      */
-    public GameCursor(@NotNull CascStorage storage, @NotNull InterfaceRenderer renderer) {
-        this.storage  = storage;
-        this.renderer = renderer;
+    public GameCursor(@NotNull ScrResourceProvider resources, @NotNull InterfaceRenderer renderer) {
+        this.resources = resources;
+        this.renderer  = renderer;
 
         this.images       = new InterfaceImageCache(renderer);
         this.layouts      = new HashMap<>();
@@ -405,7 +405,7 @@ public final class GameCursor implements AutoCloseable {
 
     private int @NotNull [] readLayout(@NotNull String name) {
         try {
-            byte[] data = this.storage.readFile(SHEET_FOLDER + name + CLASSIC_SHEET_SUFFIX);
+            byte[] data = this.resources.readFile(SHEET_FOLDER + name + CLASSIC_SHEET_SUFFIX);
             int count = Byte.toUnsignedInt(data[FRAME_COUNT_LOW_BYTE_INDEX]) | Byte.toUnsignedInt(data[FRAME_COUNT_HIGH_BYTE_INDEX]) << Byte.SIZE;
 
             if (count == 0 || HEADER_SIZE + FRAME_RECORD_SIZE * count > data.length) {

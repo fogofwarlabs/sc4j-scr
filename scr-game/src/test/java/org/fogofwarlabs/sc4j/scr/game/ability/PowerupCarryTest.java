@@ -16,7 +16,7 @@ import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.fogofwarlabs.sc4j.scr.game.test.GameTestResources;
 import org.fogofwarlabs.sc4j.scr.game.test.RunningGameScenario;
-import org.fogofwarlabs.sc4j.scr.game.trigger.TriggerContext;
+import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerContext;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitPool;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitStatusFlags;
@@ -55,18 +55,17 @@ final class PowerupCarryTest {
         try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
             ReplayRuntime runtime = RunningGameScenario.createRuntime(replay, gameData);
 
-            runtime.start(0, 0);
+            runtime.start(0);
 
             Assertions.assertNull(runtime.getFailure());
 
             Game game = runtime.getGame();
-            int tick = 0;
 
             while (game.getCurrentFrame() < START_FRAME) {
-                Assertions.assertTrue(runtime.step(STEP_HOST_TICKS, tick += STEP_HOST_TICKS));
+                Assertions.assertTrue(runtime.step(STEP_HOST_TICKS));
             }
 
-            TriggerContext elapsedTriggers = game.getTriggerContext();
+            ScrTriggerContext elapsedTriggers = game.getTriggerContext();
 
             Assertions.assertNotNull(elapsedTriggers);
 
@@ -78,7 +77,7 @@ final class PowerupCarryTest {
             int until = game.getCurrentFrame() + FLAG_CREATION_FRAMES;
 
             while (game.getCurrentFrame() < until) {
-                Assertions.assertTrue(runtime.step(STEP_HOST_TICKS, tick += STEP_HOST_TICKS));
+                Assertions.assertTrue(runtime.step(STEP_HOST_TICKS));
             }
 
             UnitPool pool = game.getUnitSystem().getUnitPool();
@@ -116,7 +115,7 @@ final class PowerupCarryTest {
             Assertions.assertNotNull(worker, "An enemy worker exists.");
 
             // The map's own triggers remove the Flags; they are not part of this test.
-            TriggerContext playerTriggers = game.getTriggerContext();
+            ScrTriggerContext playerTriggers = game.getTriggerContext();
 
             Assertions.assertNotNull(playerTriggers);
 
@@ -137,7 +136,7 @@ final class PowerupCarryTest {
             while (game.getCurrentFrame() < until && worker.getCarriedPowerup() == null) {
                 trace.append(flag.getPrimaryOrder()).append(' ');
 
-                Assertions.assertTrue(runtime.step(STEP_HOST_TICKS, tick += STEP_HOST_TICKS));
+                Assertions.assertTrue(runtime.step(STEP_HOST_TICKS));
                 Assertions.assertNull(runtime.getFailure());
             }
 
@@ -177,7 +176,7 @@ final class PowerupCarryTest {
             until = game.getCurrentFrame() + RETURN_FRAMES;
 
             while (game.getCurrentFrame() < until) {
-                Assertions.assertTrue(runtime.step(STEP_HOST_TICKS, tick += STEP_HOST_TICKS));
+                Assertions.assertTrue(runtime.step(STEP_HOST_TICKS));
                 Assertions.assertNull(runtime.getFailure());
             }
 

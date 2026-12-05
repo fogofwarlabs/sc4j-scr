@@ -90,7 +90,7 @@ public final class AnimLights {
     }
 
     /**
-     * @param image the image identifier
+     * @param image the image ID
      * @return the number of frame records of the image, {@code 0} without an entry
      */
     public int getFrameCount(int image) {
@@ -98,7 +98,7 @@ public final class AnimLights {
     }
 
     /**
-     * @param image the image identifier
+     * @param image the image ID
      * @param frame the frame index
      * @return {@code true} if the frame has a light, {@code false} otherwise
      */
@@ -107,7 +107,7 @@ public final class AnimLights {
     }
 
     /**
-     * @param image the image identifier
+     * @param image the image ID
      * @param frame the frame index
      * @return the light's horizontal canvas position
      */
@@ -116,7 +116,7 @@ public final class AnimLights {
     }
 
     /**
-     * @param image the image identifier
+     * @param image the image ID
      * @param frame the frame index
      * @return the light's vertical canvas position
      */
@@ -125,7 +125,7 @@ public final class AnimLights {
     }
 
     /**
-     * @param image the image identifier
+     * @param image the image ID
      * @param frame the frame index
      * @return the packed {@code 0xRRGGBB} light color
      */
@@ -138,7 +138,7 @@ public final class AnimLights {
     }
 
     /**
-     * @param image the image identifier
+     * @param image the image ID
      * @param frame the frame index
      * @return the light radius
      */
@@ -147,7 +147,7 @@ public final class AnimLights {
     }
 
     /**
-     * @param image the image identifier
+     * @param image the image ID
      * @param frame the frame index
      * @return the light intensity out of {@code 255}
      */

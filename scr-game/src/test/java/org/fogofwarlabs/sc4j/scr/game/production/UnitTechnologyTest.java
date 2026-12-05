@@ -24,8 +24,8 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 
 /**
- * Checks the cloak and siege commands: cloaking a Ghost orders the cloak and charges its energy, the commands need the research and skip the units
- * they do not apply to.
+ * Checks the cloak commands: cloaking a Ghost orders the cloak and charges its energy, the cloak command needs the research and the decloak
+ * command follows it.
  */
 @RequiresInstallation
 final class UnitTechnologyTest {
@@ -40,10 +40,6 @@ final class UnitTechnologyTest {
     private static final int ENERGY_FRACTION_BITS = 8;
     private static final int INITIAL_ENERGY = 200 << ENERGY_FRACTION_BITS;
 
-    /**
-     * The instruction budget of every order and script call.
-     */
-    private static final int INSTRUCTION_LIMIT = 10000;
     /**
      * The slot of the first player, who owns the unit of the selected-unit game.
      */
@@ -154,25 +150,5 @@ final class UnitTechnologyTest {
         game.getUnitTechnology().cloak(FIRST_PLAYER, false);
 
         Assertions.assertEquals(DECLOAK_ORDER, ghost.getSecondaryOrder());
-    }
-
-    @Test
-    void siege_command_skips_units_that_are_not_tanks_in_the_opposite_mode() {
-        Game game = createGame(ScrUnitIds.TERRAN_GHOST);
-        PlayerTechnology technology = PlayerProgressTestUtils.createPlayerTechnology(true);
-
-        technology.setResearched(FIRST_PLAYER, ScrTechIds.TANK_SIEGE_MODE, true);
-        game.getPlayerTable().setPlayerTechnology(technology);
-
-        UnitPool unitPool = game.getUnitSystem().getUnitPool();
-
-        Assertions.assertNotNull(unitPool);
-
-        int order = unitPool.getUnit(UNIT_POOL_INDEX).getPrimaryOrder();
-
-        Assertions.assertFalse(game.getUnitTechnology().siege(FIRST_PLAYER, true, false, INSTRUCTION_LIMIT));
-        Assertions.assertFalse(game.getUnitTechnology().siege(FIRST_PLAYER, false, false, INSTRUCTION_LIMIT));
-
-        Assertions.assertEquals(order, unitPool.getUnit(UNIT_POOL_INDEX).getPrimaryOrder());
     }
 }

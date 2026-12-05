@@ -2,17 +2,14 @@ package org.fogofwarlabs.sc4j.scr.render;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
-import org.fogofwarlabs.sc4j.engine.client.render.GraphicsDevice;
-import org.fogofwarlabs.sc4j.engine.client.render.ShaderProgram;
+import org.fogofwarlabs.sc4j.engine.client.render.*;
 import org.jetbrains.annotations.NotNull;
-import org.lwjgl.system.MemoryUtil;
+import org.jetbrains.annotations.Nullable;
 
 import java.io.Closeable;
 import java.nio.ByteBuffer;
 import java.nio.FloatBuffer;
 import java.util.function.IntUnaryOperator;
-
-import static org.lwjgl.opengl.GL33C.*;
 
 /**
  * Draws solid rectangles, RGBA textures and filtered fog of war into the world frame.
@@ -81,7 +78,7 @@ public final class OverlayPass implements AutoCloseable {
     /**
      * The opaque white RGBA pixel of the solid-color texture.
      */
-    private static final int WHITE_PIXEL = 0xFFFFFFFF;
+    private static final byte @NotNull [] WHITE_TEXEL = {OPAQUE_ALPHA, OPAQUE_ALPHA, OPAQUE_ALPHA, OPAQUE_ALPHA};
     /**
      * The mask of an unsigned byte.
      */
@@ -138,6 +135,7 @@ public final class OverlayPass implements AutoCloseable {
                                                                frag_index = mode != 2 && vertexIndex >= 0.0 ? vec4(vertexIndex / 255.0, 0.0, 0.0, coverage) : vec4(0.0);
                                                            }
                                                            """;
+    private static final @NotNull ShaderSource SHADER_SOURCE = new ShaderSource(ShaderLanguage.GLSL_330, VERTEX_SHADER, FRAGMENT_SHADER);
 
     /**
      * Returns the native level of explored tiles that are not visible: half of the level of visible tiles.
@@ -150,33 +148,18 @@ public final class OverlayPass implements AutoCloseable {
     }
 
     /**
-     * Uploads RGBA pixels as a texture owned by the caller.
+     * Uploads RGBA pixels as a texture owned by the caller, sampled by nearest texel.
      *
+     * @param device the graphics device
      * @param pixels the row-major RGBA bytes
      * @param width  the width in pixels
      * @param height the height in pixels
-     * @return the texture name
+     * @return the created {@link Texture} instance, closed by the caller
      */
-    static int uploadRgba(byte @NotNull [] pixels, int width, int height) {
-        int previousTexture = glGetInteger(GL_TEXTURE_BINDING_2D);
-        int texture = glGenTextures();
+    static @NotNull Texture uploadRgba(@NotNull GraphicsDevice device, byte @NotNull [] pixels, int width, int height) {
+        Texture texture = device.createTexture(width, height, TextureFormat.RGBA8, TextureSampling.NEAREST);
 
-        glBindTexture(GL_TEXTURE_2D, texture);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-
-        ByteBuffer upload = MemoryUtil.memAlloc(pixels.length);
-
-        try {
-            upload.put(pixels).flip();
-            glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
-            glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, upload);
-        } finally {
-            MemoryUtil.memFree(upload);
-            glBindTexture(GL_TEXTURE_2D, previousTexture);
-        }
+        texture.write(0, 0, width, height, ByteBuffer.wrap(pixels));
 
         return texture;
     }
@@ -184,75 +167,58 @@ public final class OverlayPass implements AutoCloseable {
     private final @NotNull WorldRenderer world;
 
     private final @NotNull ShaderProgram program;
-    private final int modeUniform;
-    private final int framebufferUniform;
+    private final @NotNull IntUniform modeUniform;
+    private final @NotNull Vector2Uniform framebufferUniform;
 
-    private final int vertexArray;
-    private final int vertexBuffer;
+    private final @NotNull VertexBuffer vertexBuffer;
     private final @NotNull FloatBuffer vertices;
 
-    private final int whiteTexture;
+    private final @NotNull Texture whiteTexture;
 
     private final @NotNull FogCellGrid fogGrid;
     private @NotNull ByteBuffer fogValues;
-    private int fogTexture;
+    private @Nullable Texture fogTexture;
     private int fogWidth;
     private int fogHeight;
 
     private int batchMode;
-    private int batchTexture;
+    private @Nullable Texture batchTexture;
+
     private boolean active;
     private boolean closed;
 
     /**
-     * Creates an {@link OverlayPass} instance on the current OpenGL 3.3 context.
+     * Creates an {@link OverlayPass} instance on the world renderer's graphics device.
      *
      * @param world the world renderer whose frame receives the overlays
      */
     public OverlayPass(@NotNull WorldRenderer world) {
         this.world = world;
 
-        // A scene may be created inside a world frame; the bindings the world renderer relies on are restored below.
-        int previousProgram = glGetInteger(GL_CURRENT_PROGRAM);
-        int previousVertexArray = glGetInteger(GL_VERTEX_ARRAY_BINDING);
-        int previousArrayBuffer = glGetInteger(GL_ARRAY_BUFFER_BINDING);
-        int previousTexture = glGetInteger(GL_TEXTURE_BINDING_2D);
+        GraphicsDevice device = world.getDevice();
 
-        this.program            = GraphicsDevice.getCurrent().createShaderProgram(SHADER_PROGRAM_NAME, VERTEX_SHADER, FRAGMENT_SHADER);
-        this.modeUniform        = this.program.getUniformLocation(MODE_UNIFORM);
-        this.framebufferUniform = this.program.getUniformLocation(FRAMEBUFFER_SIZE_UNIFORM);
-        this.program.use();
-        glUniform1i(this.program.getUniformLocation(OVERLAY_TEXTURE_UNIFORM), 0);
+        this.program            = device.createShaderProgram(SHADER_PROGRAM_NAME, SHADER_SOURCE);
+        this.modeUniform        = this.program.getIntUniform(MODE_UNIFORM);
+        this.framebufferUniform = this.program.getVector2Uniform(FRAMEBUFFER_SIZE_UNIFORM);
+        this.program.getIntUniform(OVERLAY_TEXTURE_UNIFORM).set(0);
 
-        this.vertexArray  = glGenVertexArrays();
-        this.vertexBuffer = glGenBuffers();
-        this.vertices     = MemoryUtil.memAllocFloat(MAXIMUM_VERTICES * WorldRenderer.VERTEX_FLOATS);
-        glBindVertexArray(this.vertexArray);
-        glBindBuffer(GL_ARRAY_BUFFER, this.vertexBuffer);
-        glBufferData(GL_ARRAY_BUFFER, (long) this.vertices.capacity() * Float.BYTES, GL_STREAM_DRAW);
-        WorldRenderer.setVertexLayout();
+        this.vertexBuffer = WorldRenderer.createVertexBuffer(device, MAXIMUM_VERTICES);
+        this.vertices     = WorldRenderer.allocateVertices(MAXIMUM_VERTICES);
 
-        this.whiteTexture = glGenTextures();
-        glBindTexture(GL_TEXTURE_2D, this.whiteTexture);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, 1, 1, 0, GL_RGBA, GL_UNSIGNED_BYTE, new int[]{WHITE_PIXEL});
+        this.whiteTexture = device.createTexture(1, 1, TextureFormat.RGBA8, TextureSampling.NEAREST);
+        this.whiteTexture.write(0, 0, 1, 1, ByteBuffer.wrap(WHITE_TEXEL));
 
         this.fogGrid    = new FogCellGrid();
-        this.fogValues  = MemoryUtil.memAlloc(1);
-        this.fogTexture = 0;
+        this.fogValues  = ByteBuffer.allocateDirect(1);
+        this.fogTexture = null;
         this.fogWidth   = 0;
         this.fogHeight  = 0;
 
         this.batchMode    = 0;
-        this.batchTexture = 0;
-        this.active       = false;
-        this.closed       = false;
+        this.batchTexture = null;
 
-        glBindTexture(GL_TEXTURE_2D, previousTexture);
-        glBindBuffer(GL_ARRAY_BUFFER, previousArrayBuffer);
-        glBindVertexArray(previousVertexArray);
-        glUseProgram(previousProgram);
+        this.active = false;
+        this.closed = false;
     }
 
     /**
@@ -276,19 +242,11 @@ public final class OverlayPass implements AutoCloseable {
 
         this.active = true;
 
-        glBindFramebuffer(GL_FRAMEBUFFER, this.world.getWorldFramebuffer());
-        glViewport(0, 0, this.world.getFramebufferWidth(), this.world.getFramebufferHeight());
-        glEnable(GL_SCISSOR_TEST);
-        glScissor(0, this.world.getFramebufferHeight() - this.world.getViewHeight(), this.world.getViewWidth(), this.world.getViewHeight());
-        this.program.use();
-        glUniform2f(this.framebufferUniform, this.world.getFramebufferWidth(), this.world.getFramebufferHeight());
-        glBindVertexArray(this.vertexArray);
-        glActiveTexture(GL_TEXTURE0);
-
+        this.framebufferUniform.set(this.world.getFramebufferWidth(), this.world.getFramebufferHeight());
         this.vertices.clear();
 
         this.batchMode    = -1;
-        this.batchTexture = 0;
+        this.batchTexture = null;
     }
 
     /**
@@ -303,10 +261,6 @@ public final class OverlayPass implements AutoCloseable {
 
         this.flush();
         this.active = false;
-
-        glColorMaski(WorldRenderer.INDEX_TARGET, true, true, true, true);
-        glColorMaski(WorldRenderer.COLOR_TARGET, true, true, true, true);
-        glColorMaski(WorldRenderer.EFFECT_TARGET, true, true, true, true);
 
         if (!external) {
             this.world.endExternalWorldPass();
@@ -331,14 +285,14 @@ public final class OverlayPass implements AutoCloseable {
     /**
      * Draws a one-color RGBA texture over a world rectangle and records its palette index where it covers.
      *
-     * @param texture      the texture name
+     * @param texture      the texture
      * @param left         the left world coordinate
      * @param top          the top world coordinate
      * @param width        the width in world pixels
      * @param height       the height in world pixels
      * @param paletteIndex the palette index of the texture's color, or {@link #NO_PALETTE_INDEX}
      */
-    void drawTexture(int texture, float left, float top, float width, float height, int paletteIndex) {
+    void drawTexture(@NotNull Texture texture, float left, float top, float width, float height, int paletteIndex) {
         this.selectBatch(MODE_TEXTURE, texture);
         this.appendWorldQuad(left, top, width, height, WHITE, paletteIndex);
     }
@@ -399,8 +353,7 @@ public final class OverlayPass implements AutoCloseable {
         int texels = textureWidth * textureHeight;
 
         if (this.fogValues.capacity() < texels) {
-            MemoryUtil.memFree(this.fogValues);
-            this.fogValues = MemoryUtil.memAlloc(texels);
+            this.fogValues = ByteBuffer.allocateDirect(texels);
         }
 
         // Absolute puts check the limit, which the previous upload set to its own texel count.
@@ -425,26 +378,22 @@ public final class OverlayPass implements AutoCloseable {
 
         this.fogValues.position(0).limit(texels);
 
-        if (this.fogTexture == 0) {
-            this.fogTexture = glGenTextures();
+        Texture fog = this.fogTexture;
+
+        if (fog == null || this.fogWidth != textureWidth || this.fogHeight != textureHeight) {
+            if (fog != null) {
+                fog.close();
+            }
+
+            fog             = this.world.getDevice().createTexture(textureWidth, textureHeight, TextureFormat.R8, TextureSampling.LINEAR);
+            this.fogTexture = fog;
+            this.fogWidth   = textureWidth;
+            this.fogHeight  = textureHeight;
         }
 
-        glBindTexture(GL_TEXTURE_2D, this.fogTexture);
-        glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+        fog.write(0, 0, textureWidth, textureHeight, this.fogValues);
 
-        if (this.fogWidth != textureWidth || this.fogHeight != textureHeight) {
-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-            glTexImage2D(GL_TEXTURE_2D, 0, GL_R8, textureWidth, textureHeight, 0, GL_RED, GL_UNSIGNED_BYTE, this.fogValues);
-            this.fogWidth  = textureWidth;
-            this.fogHeight = textureHeight;
-        } else {
-            glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, textureWidth, textureHeight, GL_RED, GL_UNSIGNED_BYTE, this.fogValues);
-        }
-
-        this.selectBatch(MODE_FOG, this.fogTexture);
+        this.selectBatch(MODE_FOG, fog);
         this.appendWorldQuad(cameraX + startColumn * (float) FOG_CELL_SIZE,
                              cameraY + startRow * (float) FOG_CELL_SIZE,
                              textureWidth * (float) FOG_CELL_SIZE,
@@ -454,7 +403,7 @@ public final class OverlayPass implements AutoCloseable {
         this.flush();
     }
 
-    private void selectBatch(int mode, int texture) {
+    private void selectBatch(int mode, @NotNull Texture texture) {
         if (this.batchMode == mode && this.batchTexture == texture) {
             return;
         }
@@ -501,25 +450,24 @@ public final class OverlayPass implements AutoCloseable {
         }
 
         boolean fog = this.batchMode == MODE_FOG;
+        int writtenMask = fog ? ColorMask.NONE : ColorMask.ALL;
+        RenderPass pass = this.world.getDevice().beginPass(this.world.getWorldTarget());
 
         this.vertices.flip();
-        glColorMaski(WorldRenderer.EFFECT_TARGET, !fog, !fog, !fog, !fog);
+
+        int vertexCount = this.vertices.remaining() / WorldRenderer.VERTEX_FLOATS;
+
+        pass.setScissor(0, 0, this.world.getViewWidth(), this.world.getViewHeight());
+        pass.setColorMask(WorldRenderer.EFFECT_TARGET, writtenMask);
         // Palette-colored overlays record their index (alpha 0 elsewhere keeps it); the fog's multiplicative blend must not.
-        glColorMaski(WorldRenderer.INDEX_TARGET, !fog, !fog, !fog, !fog);
-        glEnable(GL_BLEND);
-
-        if (fog) {
-            glBlendFunc(GL_ZERO, GL_SRC_COLOR);
-        } else {
-            glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-        }
-
-        glUniform1i(this.modeUniform, this.batchMode);
-        glActiveTexture(GL_TEXTURE0);
-        glBindTexture(GL_TEXTURE_2D, this.batchTexture);
-        glBindBuffer(GL_ARRAY_BUFFER, this.vertexBuffer);
-        glBufferSubData(GL_ARRAY_BUFFER, 0, this.vertices);
-        glDrawArrays(GL_TRIANGLES, 0, this.vertices.remaining() / WorldRenderer.VERTEX_FLOATS);
+        pass.setColorMask(WorldRenderer.INDEX_TARGET, writtenMask);
+        pass.setBlendMode(fog ? BlendMode.MULTIPLY : BlendMode.ALPHA);
+        pass.setProgram(this.program);
+        pass.setTexture(0, this.batchTexture);
+        this.modeUniform.set(this.batchMode);
+        this.vertexBuffer.write(0, this.vertices);
+        pass.draw(this.vertexBuffer, 0, vertexCount);
+        pass.end();
         this.vertices.clear();
     }
 
@@ -583,13 +531,14 @@ public final class OverlayPass implements AutoCloseable {
         this.closed = true;
 
         IgnoreException.execute(
-                () -> glDeleteTextures(this.fogTexture),
-                () -> MemoryUtil.memFree(this.fogValues),
-                () -> glDeleteTextures(this.whiteTexture),
-                () -> MemoryUtil.memFree(this.vertices),
-                () -> glDeleteBuffers(this.vertexBuffer),
-                () -> glDeleteVertexArrays(this.vertexArray),
-                () -> this.program.close()
+                () -> {
+                    if (this.fogTexture != null) {
+                        this.fogTexture.close();
+                    }
+                },
+                this.whiteTexture::close,
+                this.vertexBuffer::close,
+                this.program::close
         );
     }
 }

@@ -1,7 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.replay;
 
 import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
-import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayFile;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayHeader;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplaySettings;
@@ -49,12 +48,6 @@ final class ReplayInitializationTest {
      */
     private static final int ONE_ON_ONE_VICTORY_CONDITION = 7;
     private static final int ONE_ON_ONE_STARTING_UNITS = 2;
-
-    /**
-     * The seed of the established random source and the source it draws from.
-     */
-    private static final int ESTABLISHED_SEED = 0x24681357;
-    private static final int ESTABLISHED_SOURCE = 7;
 
     /**
      * The runtime random draws of the replay initialization and the random state they leave.
@@ -140,8 +133,7 @@ final class ReplayInitializationTest {
 
         ReplayInitialization initialization = ReplayInitialization.createFreshReplay(oneOnOne.getHeader());
 
-        Assertions.assertEquals((int) oneOnOne.getHeader().getRandomSeed(), initialization.getRandom().getState());
-        Assertions.assertEquals(0, initialization.getRandom().getTotalRandomCounts());
+        Assertions.assertEquals((int) oneOnOne.getHeader().getRandomSeed(), initialization.getRandomSeed());
 
         ReplayFile useMapSettings = ReplayFile.parse(Files.readAllBytes(GameTestResources.getPath(GameTestResources.REPLAY_UMS_DESTINATION)));
 
@@ -152,14 +144,9 @@ final class ReplayInitializationTest {
     }
 
     @Test
-    void replay_initialization_applies_fresh_reset_and_runtime_draws_and_rejects_disabled_random() throws IOException {
+    void replay_initialization_applies_fresh_reset_and_runtime_draws() throws IOException {
         ReplayFile replay = ReplayFile.parse(Files.readAllBytes(GameTestResources.getPath(GameTestResources.REPLAY_ZVP_FIGHTING_SPIRIT)));
-        LcgRandom random = new LcgRandom(ESTABLISHED_SEED);
-
-        random.next(ESTABLISHED_SOURCE);
-
-        int establishedState = random.getState();
-        ReplayInitialization initialization = new ReplayInitialization(replay.getHeader(), random);
+        ReplayInitialization initialization = new ReplayInitialization(replay.getHeader());
 
         Assertions.assertEquals(NO_LOCAL_PLAYER, initialization.getLocalPlayer());
         Assertions.assertEquals(0, initialization.getComparisonMask(), "A replay starts its vision after the world is created.");
@@ -168,22 +155,8 @@ final class ReplayInitializationTest {
         Assertions.assertEquals(FAST_FRAME_DURATION, initialization.getFrameTiming().getFrameDuration());
         Assertions.assertEquals(NO_LOCAL_PLAYER, initialization.getCreationContext().getLocalPlayer());
         Assertions.assertTrue(initialization.getCreationContext().isCompletionRefreshSuppressed());
-        Assertions.assertSame(random, initialization.getRandom());
-        Assertions.assertEquals(establishedState, random.getState());
-        Assertions.assertEquals(1, random.getCallCount(ESTABLISHED_SOURCE));
-
-        ReplayInitialization fresh = ReplayInitialization.createFreshReplay(replay.getHeader());
-
-        Assertions.assertEquals((int) replay.getHeader().getRandomSeed(), fresh.getRandom().getState());
-        Assertions.assertEquals(1, fresh.getRandom().getEnabled());
-
-        for (int source = 0; source < LcgRandom.SOURCE_COUNT; source++) {
-            Assertions.assertEquals(0, fresh.getRandom().getCallCount(source));
-        }
-
-        random.setEnabled(0);
-
-        Assertions.assertThrows(IllegalArgumentException.class, () -> new ReplayInitialization(replay.getHeader(), random));
+        Assertions.assertEquals((int) replay.getHeader().getRandomSeed(), initialization.getRandomSeed());
+        Assertions.assertEquals((int) replay.getHeader().getRandomSeed(), ReplayInitialization.createFreshReplay(replay.getHeader()).getRandomSeed());
     }
 
     @Test

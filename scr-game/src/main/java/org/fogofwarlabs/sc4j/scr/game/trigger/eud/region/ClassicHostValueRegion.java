@@ -5,7 +5,7 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.scr.game.combat.ProjectilePhase;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
-import org.fogofwarlabs.sc4j.scr.game.trigger.TriggerContext;
+import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerContext;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicRegion;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitPool;
 import org.jetbrains.annotations.NotNull;
@@ -127,7 +127,7 @@ public final class ClassicHostValueRegion implements ClassicRegion {
      * @param triggers the trigger context
      * @return the created {@link ClassicRegion} instance
      */
-    public static @NotNull ClassicRegion createTriggerCycleRegion(@NotNull TriggerContext triggers) {
+    public static @NotNull ClassicRegion createTriggerCycleRegion(@NotNull ScrTriggerContext triggers) {
         return new ClassicHostValueRegion(TRIGGER_CYCLE, Short.BYTES, triggers::getCycleCountdown, triggers::setCycleCountdown);
     }
 
@@ -137,7 +137,7 @@ public final class ClassicHostValueRegion implements ClassicRegion {
      * @param triggers the trigger context holding the current-player DWORD
      * @return the created {@link ClassicRegion} instance
      */
-    public static @NotNull ClassicRegion createCurrentPlayerRegion(@NotNull TriggerContext triggers) {
+    public static @NotNull ClassicRegion createCurrentPlayerRegion(@NotNull ScrTriggerContext triggers) {
         return new ClassicHostValueRegion(CURRENT_PLAYER, triggers::readCurrentPlayerDword, triggers::writeCurrentPlayerDword);
     }
 
@@ -147,7 +147,7 @@ public final class ClassicHostValueRegion implements ClassicRegion {
      * @param triggers the trigger context holding the session byte
      * @return the created write-ignored {@link ClassicRegion} instance
      */
-    public static @NotNull ClassicRegion createMultiplayerSessionRegion(@NotNull TriggerContext triggers) {
+    public static @NotNull ClassicRegion createMultiplayerSessionRegion(@NotNull ScrTriggerContext triggers) {
         return new ClassicHostValueRegion(MULTIPLAYER_SESSION, Byte.BYTES, triggers::getMultiplayerSession, value -> {
         }, true);
     }
@@ -250,6 +250,7 @@ public final class ClassicHostValueRegion implements ClassicRegion {
 
     private final int base;
     private final int size;
+
     private final @NotNull IntSupplier getter;
     private final @NotNull IntConsumer setter;
     private final boolean writeIgnored;
@@ -279,8 +280,9 @@ public final class ClassicHostValueRegion implements ClassicRegion {
     }
 
     private ClassicHostValueRegion(int base, int size, @NotNull IntSupplier getter, @NotNull IntConsumer setter, boolean writeIgnored) {
-        this.base         = base;
-        this.size         = size;
+        this.base = base;
+        this.size = size;
+
         this.getter       = getter;
         this.setter       = setter;
         this.writeIgnored = writeIgnored;

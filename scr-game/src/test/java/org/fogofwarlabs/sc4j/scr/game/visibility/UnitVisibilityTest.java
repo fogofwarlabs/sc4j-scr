@@ -3,7 +3,6 @@ package org.fogofwarlabs.sc4j.scr.game.visibility;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUpgradeIds;
-import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.data.format.dat.UnitsDat;
@@ -19,6 +18,7 @@ import org.fogofwarlabs.sc4j.scr.game.test.PlayerProgressTestUtils;
 import org.fogofwarlabs.sc4j.scr.game.test.UnitTestUtils;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitMemoryScenario;
+import org.fogofwarlabs.sc4j.scr.game.unit.UnitPool;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitStatusFlags;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -202,7 +202,7 @@ final class UnitVisibilityTest {
         Assertions.assertNotNull(gameData);
 
         GameMap map = new GameMap(SIGHT_RANGE_MAP_SIZE, SIGHT_RANGE_MAP_SIZE, TILESET_INDEX, new int[SIGHT_RANGE_MAP_SIZE * SIGHT_RANGE_MAP_SIZE]);
-        Game game = Game.create(gameData, map, new LcgRandom(RANDOM_SEED));
+        Game game = Game.create(gameData, map, RANDOM_SEED);
         PlayerUpgrades upgrades = PlayerProgressTestUtils.createPlayerUpgrades(false);
 
         game.getPlayerTable().setPlayerUpgrades(upgrades);
@@ -236,13 +236,13 @@ final class UnitVisibilityTest {
                             UnitMemoryScenario.of(unit).writeMemoryWord(BUILD_QUEUE_OFFSET, queuedType);
 
                             for (int upgradeLevel : UPGRADE_LEVELS) {
-                                for (int upgradeIdentifier : new int[]{
+                                for (int upgradeId : new int[]{
                                         ScrUpgradeIds.OCULAR_IMPLANTS,
                                         ScrUpgradeIds.ANTENNAE,
                                         ScrUpgradeIds.APIAL_SENSORS,
                                         ScrUpgradeIds.SENSOR_ARRAY
                                 }) {
-                                    upgrades.setLevel(UPGRADED_PLAYER, upgradeIdentifier, upgradeLevel);
+                                    upgrades.setLevel(UPGRADED_PLAYER, upgradeId, upgradeLevel);
                                 }
 
                                 result.clear();
@@ -267,7 +267,7 @@ final class UnitVisibilityTest {
         Assertions.assertNotNull(gameData);
 
         GameMap map = new GameMap(MASK_MAP_SIZE, MASK_MAP_SIZE, TILESET_INDEX, new int[MASK_MAP_SIZE * MASK_MAP_SIZE]);
-        Game game = Game.create(gameData, map, new LcgRandom(RANDOM_SEED));
+        Game game = Game.create(gameData, map, RANDOM_SEED);
         SightCoverage coverage = new SightCoverage(MASK_MAP_SIZE);
 
         coverage.setSharedVisionMasks(SHARED_VISION_MASKS);
@@ -303,8 +303,9 @@ final class UnitVisibilityTest {
         Assertions.assertNotNull(gameData);
 
         GameMap map = new GameMap(MASK_MAP_SIZE, MASK_MAP_SIZE, TILESET_INDEX, new int[MASK_MAP_SIZE * MASK_MAP_SIZE]);
-        Game game = Game.create(gameData, map, new LcgRandom(RANDOM_SEED));
-        Unit unit = UnitTestUtils.createUnit(UNIT_POOL_INDEX);
+        Game game = Game.create(gameData, map, RANDOM_SEED);
+        UnitPool units = new UnitPool(FLAG_POOL_INDEX);
+        Unit unit = units.getUnit(UNIT_POOL_INDEX);
 
         UnitMemoryScenario.of(unit).writeMemoryWord(UNIT_TYPE_OFFSET, ScrUnitIds.TERRAN_SCV);
 
@@ -315,14 +316,14 @@ final class UnitVisibilityTest {
         game.setSightCoverage(coverage);
         coverage.setSharedVisionMasks(new int[PlayerTable.PLAYER_SLOTS]);
 
-        Unit crystal = UnitTestUtils.createUnit(CRYSTAL_POOL_INDEX);
+        Unit crystal = units.getUnit(CRYSTAL_POOL_INDEX);
 
         UnitMemoryScenario.of(crystal).writeMemoryWord(UNIT_TYPE_OFFSET, ScrUnitIds.POWERUP_URAJ_CRYSTAL);
         unit.setCarriedPowerup(crystal);
 
         Assertions.assertNotEquals(EVERY_PLAYER_MASK, game.getUnitVisibility().calculateMask(unit), "only a carried Flag is seen by everyone");
 
-        Unit flag = UnitTestUtils.createUnit(FLAG_POOL_INDEX);
+        Unit flag = units.getUnit(FLAG_POOL_INDEX);
 
         UnitMemoryScenario.of(flag).writeMemoryWord(UNIT_TYPE_OFFSET, ScrUnitIds.POWERUP_FLAG);
         unit.setCarriedPowerup(flag);

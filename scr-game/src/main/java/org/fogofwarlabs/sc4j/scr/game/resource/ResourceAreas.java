@@ -1,6 +1,9 @@
 package org.fogofwarlabs.sc4j.scr.game.resource;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.state.StateHash;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
 import org.fogofwarlabs.sc4j.scr.data.type.constant.UnitTypeFlags;
 import org.fogofwarlabs.sc4j.scr.game.ai.ComputerUnits;
@@ -17,6 +20,7 @@ import org.fogofwarlabs.sc4j.scr.game.unit.UnitQueries;
 import org.fogofwarlabs.sc4j.scr.game.unit.finder.UnitSpatialIndex;
 import org.jetbrains.annotations.NotNull;
 
+import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.util.Arrays;
 
@@ -138,26 +142,14 @@ public final class ResourceAreas {
     private static final int SAVED_MINERAL_TOTAL = 0x8;
     private static final int SAVED_GAS_TOTAL = 0xC;
     /**
-     * The masks that read the stored BYTE, WORD and DWORD fields unsigned.
+     * The masks that read the stored BYTE and WORD fields unsigned.
      */
     private static final int BYTE_MASK = 0xFF;
     private static final int WORD_MASK = 0xFFFF;
-    private static final long DWORD_MASK = 0xFFFFFFFFL;
-    private static final long LONG_WORD_MASK = 0xFFFFL;
-    private static final long LONG_BYTE_MASK = 0xFFL;
     /**
      * The divisor that centers an area between its outermost resources.
      */
     private static final int AREA_CENTER_DIVISOR = 2;
-
-    private static long mixHash(long hash, long value) {
-        hash ^= value;
-        hash *= Game.STATE_HASH_PRIME;
-        hash ^= hash >>> Game.STATE_HASH_FOLD_SHIFT;
-
-        return hash;
-    }
-
 
     private final @NotNull Game game;
     private final @NotNull TerrainTileset terrain;
@@ -495,27 +487,70 @@ public final class ResourceAreas {
     }
 
     /**
-     * Mixes the resource-area fields and the update countdown into the world hash.
+     * Mixes the resource-area fields and the update countdown into the hash, each as its unsigned value.
      *
-     * @param hash the preceding world hash
-     * @return the hash including resource-area fields and the update countdown
+     * @param hash the hash being computed
      */
-    public long computeStateHash(long hash) {
-        hash = mixHash(hash, this.areaCount & DWORD_MASK);
-        hash = mixHash(hash, this.updateCountdown & DWORD_MASK);
+    public void contributeStateHash(@NotNull StateHash hash) {
+        hash.mix(this.areaCount);
+        hash.mix(this.updateCountdown);
 
         for (int area = 0; area < AREA_CAPACITY; area++) {
-            hash = mixHash(hash, this.horizontalPositions[area] & LONG_WORD_MASK);
-            hash = mixHash(hash, this.verticalPositions[area] & LONG_WORD_MASK);
-            hash = mixHash(hash, this.mineralCounts[area] & LONG_BYTE_MASK);
-            hash = mixHash(hash, this.gasCounts[area] & LONG_BYTE_MASK);
-            hash = mixHash(hash, this.startLocationMarkers[area] & LONG_BYTE_MASK);
-            hash = mixHash(hash, this.occupancyFlags[area] & LONG_BYTE_MASK);
-            hash = mixHash(hash, this.mineralTotals[area] & DWORD_MASK);
-            hash = mixHash(hash, this.gasTotals[area] & DWORD_MASK);
+            hash.mix(Short.toUnsignedInt(this.horizontalPositions[area]));
+            hash.mix(Short.toUnsignedInt(this.verticalPositions[area]));
+            hash.mix(Byte.toUnsignedInt(this.mineralCounts[area]));
+            hash.mix(Byte.toUnsignedInt(this.gasCounts[area]));
+            hash.mix(Byte.toUnsignedInt(this.startLocationMarkers[area]));
+            hash.mix(Byte.toUnsignedInt(this.occupancyFlags[area]));
+            hash.mix(this.mineralTotals[area]);
+            hash.mix(this.gasTotals[area]);
+        }
+    }
+
+    /**
+     * Writes the resource-area state: the area count, the update countdown and every area's positions, resource counts, start location marker,
+     * occupancy flags and resource totals.
+     *
+     * @param writer the writer of the snapshot
+     */
+    public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
+        writer.writeInt(this.areaCount);
+        writer.writeInt(this.updateCountdown);
+
+        for (int area = 0; area < AREA_CAPACITY; area++) {
+            writer.writeInt(this.horizontalPositions[area]);
+            writer.writeInt(this.verticalPositions[area]);
         }
 
-        return hash;
+        writer.writeBytes(this.mineralCounts);
+        writer.writeBytes(this.gasCounts);
+        writer.writeBytes(this.startLocationMarkers);
+        writer.writeBytes(this.occupancyFlags);
+        writer.writeInts(this.mineralTotals);
+        writer.writeInts(this.gasTotals);
+    }
+
+    /**
+     * Reads the resource-area state written by {@link #writeSnapshot} back, replacing the current values.
+     *
+     * @param reader the reader of the snapshot
+     * @throws IOException if the snapshot ends early or holds another area capacity
+     */
+    public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+        this.areaCount       = reader.readInt();
+        this.updateCountdown = reader.readInt();
+
+        for (int area = 0; area < AREA_CAPACITY; area++) {
+            this.horizontalPositions[area] = (short) reader.readInt();
+            this.verticalPositions[area]   = (short) reader.readInt();
+        }
+
+        reader.readBytes(this.mineralCounts);
+        reader.readBytes(this.gasCounts);
+        reader.readBytes(this.startLocationMarkers);
+        reader.readBytes(this.occupancyFlags);
+        reader.readInts(this.mineralTotals);
+        reader.readInts(this.gasTotals);
     }
 
     /**

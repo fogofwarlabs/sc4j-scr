@@ -35,6 +35,7 @@ public final class ScrModPortrait {
         private @Nullable String hd2TalkingPrefix;
         private @Nullable String hdIdlePrefix;
         private @Nullable String hdTalkingPrefix;
+
         private final int @NotNull [] idleChances;
 
         /**
@@ -53,7 +54,8 @@ public final class ScrModPortrait {
             this.hd2TalkingPrefix = null;
             this.hdIdlePrefix     = null;
             this.hdTalkingPrefix  = null;
-            this.idleChances      = new int[PortraitTypeTable.IDLE_CLIP_COUNT];
+
+            this.idleChances = new int[PortraitTypeTable.IDLE_CLIP_COUNT];
 
             this.idleChances[0] = PERCENT;
         }
@@ -136,6 +138,7 @@ public final class ScrModPortrait {
     private final @Nullable String hd2TalkingPrefix;
     private final @Nullable String hdIdlePrefix;
     private final @Nullable String hdTalkingPrefix;
+
     private final int @NotNull [] idleChances;
 
     private ScrModPortrait(@NotNull Builder builder) {
@@ -147,7 +150,8 @@ public final class ScrModPortrait {
         this.hd2TalkingPrefix = builder.hd2TalkingPrefix;
         this.hdIdlePrefix     = builder.hdIdlePrefix;
         this.hdTalkingPrefix  = builder.hdTalkingPrefix;
-        this.idleChances      = builder.idleChances.clone();
+
+        this.idleChances = builder.idleChances.clone();
     }
 
     /**

@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Test;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
 
 /**
  * Checks the string lookup of the map string section and its registered strings.
@@ -20,6 +21,10 @@ final class MapStringSectionTest {
      * The largest string count of a {@code STRx} section that leaves no WORD string index to register.
      */
     private static final int FULL_STRING_COUNT = 0xFFFF;
+    /**
+     * The length of a string one byte longer than a registered string can be.
+     */
+    private static final int OVERLONG_STRING_LENGTH = 0x10000;
 
     /**
      * Creates a {@code STR } section with the strings {@code "ab"} and {@code "c"}.
@@ -59,6 +64,15 @@ final class MapStringSectionTest {
     @Test
     void register_string_should_reject_a_nul() {
         Assertions.assertThrows(IllegalArgumentException.class, () -> createSection().registerString(new byte[]{'a', 0, 'b'}));
+    }
+
+    @Test
+    void register_string_should_reject_text_longer_than_a_word_length() {
+        byte[] text = new byte[OVERLONG_STRING_LENGTH];
+
+        Arrays.fill(text, (byte) 'a');
+
+        Assertions.assertThrows(IllegalArgumentException.class, () -> createSection().registerString(text));
     }
 
     @Test

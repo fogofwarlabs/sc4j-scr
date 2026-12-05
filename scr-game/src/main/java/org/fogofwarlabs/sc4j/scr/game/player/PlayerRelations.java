@@ -2,12 +2,24 @@ package org.fogofwarlabs.sc4j.scr.game.player;
 
 import org.fogofwarlabs.sc4j.base.binary.LittleEndianUtils;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.game.Game;
+import org.fogofwarlabs.sc4j.engine.game.PlayerRelation;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.game.visibility.SightCoverage;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.io.IOException;
+
 /**
  * Retains player alliance bytes and shared-vision masks, initialized from player types, forces and teams.
+ * <p>
+ * The relations of the game that holds them ({@link PlayerTable#setPlayerRelations}) are mirrored into the engine relations of its engine game
+ * ({@link Game#getRelations()}): when they are installed every ordered pair of different players, and then each pair a change touches. An alliance
+ * BYTE of {@link #ENEMY} is an engine {@link PlayerRelation#ENEMY}, any other BYTE an engine {@link PlayerRelation#ALLY}; bit {@code q} of the
+ * shared-vision DWORD of player {@code p} is whether {@code p} shares its vision with {@code q}. The engine keeps a player its own ally that shares
+ * its vision with itself, so the diagonal is not mirrored.
  */
 public final class PlayerRelations {
     /**
@@ -101,6 +113,11 @@ public final class PlayerRelations {
     private final int @NotNull [] sharedVision;
 
     /**
+     * The engine game whose relations mirror these, or {@code null} while no game holds them.
+     */
+    private @Nullable Game mirror;
+
+    /**
      * Creates a {@link PlayerRelations} instance for established non-force, non-team initialization.
      *
      * @param playerTypes           the original player-type BYTEs of every slot
@@ -147,6 +164,8 @@ public final class PlayerRelations {
 
         this.alliances    = new byte[PlayerTable.PLAYER_SLOTS][PlayerTable.PLAYER_SLOTS];
         this.sharedVision = new int[PlayerTable.PLAYER_SLOTS];
+
+        this.mirror = null;
 
         for (int playerIndex = 0; playerIndex < PlayerTable.PLAYABLE_PLAYER_SLOTS; playerIndex++) {
             this.alliances[playerIndex][playerIndex] = ALLIED;
@@ -198,7 +217,7 @@ public final class PlayerRelations {
     }
 
     /**
-     * Sets one alliance BYTE, as the computer script routines do, without further updates.
+     * Sets one alliance BYTE, as the computer script routines do; the engine relations of the holding game mirror it (see the class description).
      *
      * @param sourcePlayer the player whose row changes
      * @param targetPlayer the target player
@@ -206,10 +225,12 @@ public final class PlayerRelations {
      */
     public void setAlliance(int sourcePlayer, int targetPlayer, int alliance) {
         this.alliances[sourcePlayer][targetPlayer] = (byte) alliance;
+
+        this.mirrorAlliance(sourcePlayer, targetPlayer);
     }
 
     /**
-     * Sets one player's alliance row.
+     * Sets one player's alliance row; the engine relations of the holding game mirror it (see the class description).
      *
      * @param sourcePlayer the player whose row changes
      * @param alliances    the alliance values of every slot
@@ -222,6 +243,8 @@ public final class PlayerRelations {
 
         for (int targetPlayer = 0; targetPlayer < PlayerTable.PLAYER_SLOTS; targetPlayer++) {
             this.alliances[sourcePlayer][targetPlayer] = (byte) alliances[targetPlayer];
+
+            this.mirrorAlliance(sourcePlayer, targetPlayer);
         }
     }
 
@@ -234,13 +257,15 @@ public final class PlayerRelations {
     }
 
     /**
-     * Sets one player's shared-vision DWORD.
+     * Sets one player's shared-vision DWORD; the engine relations of the holding game mirror it (see the class description).
      *
      * @param playerIndex the player index
      * @param mask        the new mask
      */
     public void setSharedVision(int playerIndex, int mask) {
         this.sharedVision[playerIndex] = mask;
+
+        this.mirrorSharedVision(playerIndex);
     }
 
     /**
@@ -292,7 +317,8 @@ public final class PlayerRelations {
     }
 
     /**
-     * Writes a byte of the alliance and vision tables by its game-context offset, as an EUD write of the game-data block does.
+     * Writes a byte of the alliance and vision tables by its game-context offset, as an EUD write of the game-data block does; the engine relations
+     * of the holding game mirror it (see the class description).
      *
      * @param contextOffset a game-context offset accepted by {@link #hasContextOffset(int)}
      * @param value         the byte value
@@ -303,6 +329,8 @@ public final class PlayerRelations {
 
             this.alliances[index / PlayerTable.PLAYER_SLOTS][index % PlayerTable.PLAYER_SLOTS] = (byte) value;
 
+            this.mirrorAlliance(index / PlayerTable.PLAYER_SLOTS, index % PlayerTable.PLAYER_SLOTS);
+
             return;
         }
 
@@ -311,6 +339,54 @@ public final class PlayerRelations {
         int player = index / Integer.BYTES;
 
         this.sharedVision[player] = LittleEndianUtils.replaceByte(this.sharedVision[player], shift, value);
+
+        this.mirrorSharedVision(player);
+    }
+
+    /**
+     * Sets the engine game whose relations mirror these and writes every ordered pair of different players into them; the game's player table
+     * calls this when it holds these relations ({@link PlayerTable#setPlayerRelations}).
+     *
+     * @param game the engine game, or {@code null} to stop mirroring
+     */
+    void setMirror(@Nullable Game game) {
+        this.mirror = game;
+
+        for (int sourcePlayer = 0; sourcePlayer < PlayerTable.PLAYER_SLOTS; sourcePlayer++) {
+            for (int targetPlayer = 0; targetPlayer < PlayerTable.PLAYER_SLOTS; targetPlayer++) {
+                this.mirrorAlliance(sourcePlayer, targetPlayer);
+            }
+
+            this.mirrorSharedVision(sourcePlayer);
+        }
+    }
+
+    /**
+     * Writes the alliance BYTEs of every player and the shared vision masks.
+     *
+     * @param writer the writer of the snapshot
+     */
+    public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
+        for (byte[] playerAlliances : this.alliances) {
+            writer.writeBytes(playerAlliances);
+        }
+
+        writer.writeInts(this.sharedVision);
+    }
+
+    /**
+     * Reads the values written by {@link #writeSnapshot} back, replacing the current values. The engine game's relations are its own part of the
+     * snapshot, so nothing is mirrored.
+     *
+     * @param reader the reader of the snapshot
+     * @throws IOException if the snapshot ends early or holds tables of another size
+     */
+    public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+        for (byte[] playerAlliances : this.alliances) {
+            reader.readBytes(playerAlliances);
+        }
+
+        reader.readInts(this.sharedVision);
     }
 
     /**
@@ -331,6 +407,47 @@ public final class PlayerRelations {
         }
 
         return hash;
+    }
+
+    /**
+     * Writes the alliance BYTE of an ordered pair of players into the engine relations, if a game holds these relations and the pair is two
+     * different players of the engine game.
+     *
+     * @param sourcePlayer the source player index
+     * @param targetPlayer the target player index
+     */
+    private void mirrorAlliance(int sourcePlayer, int targetPlayer) {
+        Game game = this.mirror;
+
+        if (game == null || sourcePlayer == targetPlayer || sourcePlayer >= game.getPlayerCount() || targetPlayer >= game.getPlayerCount()) {
+            return;
+        }
+
+        PlayerRelation relation = this.alliances[sourcePlayer][targetPlayer] == ENEMY ? PlayerRelation.ENEMY : PlayerRelation.ALLY;
+
+        game.getRelations().setRelation(game.getPlayer(sourcePlayer), game.getPlayer(targetPlayer), relation);
+    }
+
+    /**
+     * Writes the shared-vision DWORD of a player into the engine relations, if a game holds these relations and the player is one of the engine
+     * game: bit {@code q} shares the player's vision with player {@code q}.
+     *
+     * @param playerIndex the player index
+     */
+    private void mirrorSharedVision(int playerIndex) {
+        Game game = this.mirror;
+
+        if (game == null || playerIndex >= game.getPlayerCount()) {
+            return;
+        }
+
+        int mask = this.sharedVision[playerIndex];
+
+        for (int otherPlayer = 0; otherPlayer < PlayerTable.PLAYER_SLOTS; otherPlayer++) {
+            if (otherPlayer != playerIndex && otherPlayer < game.getPlayerCount()) {
+                game.getRelations().setSharedVision(game.getPlayer(playerIndex), game.getPlayer(otherPlayer), (mask >>> otherPlayer & 1) != 0);
+            }
+        }
     }
 
     private void applyForces(int @NotNull [] playerTypes, int @NotNull [] playerForces, int @NotNull [] forceFlags) {

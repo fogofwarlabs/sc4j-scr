@@ -1,24 +1,39 @@
 package org.fogofwarlabs.sc4j.scr.client;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.game.TickRate;
+import org.fogofwarlabs.sc4j.engine.session.OwedTimePolicy;
+import org.fogofwarlabs.sc4j.engine.session.SimulationPacer;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.Locale;
+import java.util.function.BooleanSupplier;
+import java.util.function.LongToIntFunction;
 
 /**
- * Paces replay playback against the host clock and tracks seek requests.
+ * Paces the frames of a game against the client's scene time through the pacer of the game's replay player ({@link #setPacer}), and tracks
+ * seek requests.
  * <p>
- * Speed only changes how many deterministic game frames run per host second. The recorded game speed supplies the base frame duration; the
- * multipliers extend beyond the original Fastest setting, and the unlimited speed runs as many frames as the per-render budget allows. Seeking
- * replays frames from the current or restarted state because the simulation has no saved snapshots.
+ * Replay playback speed only changes how many deterministic game frames run per client second: the game's frame duration paces the frames, a
+ * speed below normal lengthens the pacer's tick duration, a speed above normal is the pacer's speed multiplier, and the unlimited speed runs as
+ * many frames as the per-render budget allows. A seek runs the frames from the current state or, back, from the nearest snapshot of the replay
+ * player's timeline; the replay player's seek runs them ({@link ClientSession#requestSeek}).
+ * <p>
+ * A live game keeps the native frame schedule ({@link #runLiveFrames}): owed time is carried across passes up to the lag limit, a pass runs at
+ * most {@value #MAXIMUM_LIVE_FRAMES_PER_PASS} frames, and a frame that waits for a missing turn keeps its time.
  */
 public final class ReplayPlayback {
     /**
-     * The multiplier of the unlimited speed, which runs frames without host-clock pacing.
+     * The tick duration factor of each speed, which lengthens the frame duration below normal speed.
      */
-    private static final double UNLIMITED_MULTIPLIER = 0;
-    private static final double @NotNull [] MULTIPLIERS = {0.25, 0.5, 1, 2, 4, 8, 16, UNLIMITED_MULTIPLIER};
+    private static final int @NotNull [] SLOWDOWNS = {4, 2, 1, 1, 1, 1, 1, 1};
+    /**
+     * The speed multiplier of each speed above normal; the unlimited speed runs frames without host-clock pacing.
+     */
+    private static final int @NotNull [] SPEEDS = {1, 1, 1, 2, 4, 8, 16, 0};
+    private static final int UNLIMITED_SPEED = 0;
     private static final @NotNull String @NotNull [] LABELS = {"x1/4", "x1/2", "x1", "x2", "x4", "x8", "x16", "MAX"};
     private static final int NORMAL_SPEED_INDEX = 2;
 
@@ -39,12 +54,27 @@ public final class ReplayPlayback {
      * The most live frames one pass runs: the due frame and the three owed frames that the lag limit lets a game without a speed override owe.
      */
     private static final int MAXIMUM_LIVE_FRAMES_PER_PASS = 4;
+    /**
+     * The game loops of a paused replay one pass runs at the unlimited speed.
+     */
+    private static final int UNLIMITED_PAUSED_LOOPS_PER_PASS = 1;
+    /**
+     * The live frames one pass runs when the frame has no duration.
+     */
+    private static final int UNTIMED_LIVE_FRAMES_PER_PASS = 1;
 
     /**
      * @return the normal speed index, one game frame per recorded frame duration
      */
     public static int getNormalSpeedIndex() {
         return NORMAL_SPEED_INDEX;
+    }
+
+    /**
+     * @return the label of the normal speed ({@link #getNormalSpeedIndex()}), which {@link #parseSpeed(String)} reads
+     */
+    public static @NotNull String getNormalSpeedLabel() {
+        return LABELS[NORMAL_SPEED_INDEX];
     }
 
     /**
@@ -73,27 +103,36 @@ public final class ReplayPlayback {
     }
 
     private int speedIndex;
-    private double accumulatedSeconds;
+
     /**
-     * The frame duration in seconds of the last live frames taken, which {@link #refundLiveFrames(int)} gives back.
+     * The pacer of the game's replay player.
      */
-    private double liveFrameSeconds;
+    private @Nullable SimulationPacer pacer;
+
+    /**
+     * The owed time policy of the live frame schedule and its lag limit, or {@code null} before the first live pass.
+     */
+    private @Nullable OwedTimePolicy livePolicy;
+    private int liveLagLimit;
 
     private long seekTarget;
-    private boolean seekRestartPending;
+    private boolean seekStartPending;
 
     /**
-     * Creates a {@link ReplayPlayback} instance without a pending seek.
+     * Creates a {@link ReplayPlayback} instance without a pacer and without a pending seek.
      *
      * @param speedIndex the initial speed index from {@link #parseSpeed(String)}
      */
     ReplayPlayback(int speedIndex) {
-        this.speedIndex         = Math.clamp(speedIndex, 0, MULTIPLIERS.length - 1);
-        this.accumulatedSeconds = 0;
-        this.liveFrameSeconds   = 0;
+        this.speedIndex = Math.clamp(speedIndex, 0, SPEEDS.length - 1);
 
-        this.seekTarget         = NO_PENDING_SEEK_TARGET;
-        this.seekRestartPending = false;
+        this.pacer = null;
+
+        this.livePolicy   = null;
+        this.liveLagLimit = 0;
+
+        this.seekTarget       = NO_PENDING_SEEK_TARGET;
+        this.seekStartPending = false;
     }
 
     /**
@@ -107,7 +146,7 @@ public final class ReplayPlayback {
      * @return {@code true} if frames run without host-clock pacing, {@code false} otherwise
      */
     boolean isUnlimited() {
-        return MULTIPLIERS[this.speedIndex] == UNLIMITED_MULTIPLIER;
+        return SPEEDS[this.speedIndex] == UNLIMITED_SPEED;
     }
 
     /**
@@ -117,114 +156,228 @@ public final class ReplayPlayback {
         return this.seekTarget;
     }
 
+    /**
+     * Sets the pacer of the running game's replay player ({@link ClientSession#getPacer()}), which paces its frames from the next pass on.
+     *
+     * @param pacer the pacer, or {@code null} while no game started successfully
+     */
+    void setPacer(@Nullable SimulationPacer pacer) {
+        this.pacer = pacer;
+    }
+
 
     /**
      * Selects the next faster speed, keeping the fastest speed at the end of the range.
      */
     void increaseSpeed() {
-        this.speedIndex         = Math.min(this.speedIndex + 1, MULTIPLIERS.length - 1);
-        this.accumulatedSeconds = 0;
+        this.speedIndex = Math.min(this.speedIndex + 1, SPEEDS.length - 1);
+        this.resetClock();
     }
 
     /**
      * Selects the next slower speed, keeping the slowest speed at the start of the range.
      */
     void decreaseSpeed() {
-        this.speedIndex         = Math.max(this.speedIndex - 1, 0);
-        this.accumulatedSeconds = 0;
+        this.speedIndex = Math.max(this.speedIndex - 1, 0);
+        this.resetClock();
     }
 
     /**
-     * Converts elapsed host time into the number of game frames due at the current speed.
-     * The caller runs as many due frames as its render budget allows and drops the rest, so a slow host lags behind the requested speed
-     * instead of building an unbounded backlog.
+     * Runs the game frames of replay playback due at the current speed after some client time through the pacer: its tick duration is the
+     * game's frame duration times the speed's slowdown, its speed multiplier the speed's. The frame stops the pass when it cannot run (the budget
+     * is spent, the game stopped), and the pacer drops the time a pass could not use down to one frame, so a slow host lags behind the requested
+     * speed instead of building an unbounded backlog. The unlimited speed is not paced ({@link #runUnpacedFrames}). Without a pacer (the game
+     * did not start) one frame runs, which reports why.
      *
-     * @param elapsedSeconds            the host time since the previous call
-     * @param frameDurationMilliseconds the recorded game-speed frame duration
-     * @return the number of frames to run, or {@link Integer#MAX_VALUE} at unlimited speed
+     * @param elapsedMilliseconds       the client time since the previous call
+     * @param frameDurationMilliseconds the game's frame duration
+     * @param frame                     runs one frame: {@code true} if it ran, {@code false} if the pass stops
+     * @return the frames that ran
+     * @throws IllegalStateException if the speed is unlimited
      */
-    int takeDueFrames(double elapsedSeconds, int frameDurationMilliseconds) {
+    int runDueFrames(long elapsedMilliseconds, int frameDurationMilliseconds, @NotNull BooleanSupplier frame) {
         if (this.isUnlimited()) {
-            return Integer.MAX_VALUE;
+            throw Exceptions.newIllegalStateException("The unlimited speed runs its frames without pacing.");
         }
 
-        double frameSeconds = frameDurationMilliseconds / (double) MILLISECONDS_PER_SECOND / MULTIPLIERS[this.speedIndex];
+        SimulationPacer current = this.pacer;
 
-        this.accumulatedSeconds += elapsedSeconds;
+        if (current == null) {
+            return frame.getAsBoolean() ? 1 : 0;
+        }
 
-        int dueFrames = (int) Math.floor(this.accumulatedSeconds / frameSeconds);
+        this.configureSpeed(current, frameDurationMilliseconds);
 
-        this.accumulatedSeconds -= dueFrames * frameSeconds;
-
-        return dueFrames;
+        return current.update(elapsedMilliseconds, frame);
     }
 
     /**
-     * Converts elapsed wall time into the live frames due in this pass and takes their time from the owed time. The owed time is carried across
-     * passes until the lag exceeds the lag limit; then the schedule restarts with one frame due. A pass takes at most
-     * {@value #MAXIMUM_LIVE_FRAMES_PER_PASS} frames, and the time of further owed frames stays for the next passes. A frame without duration is
-     * due once per pass.
-     * <p>
-     * Taken frames that do not run, for example because a player's turn is missing, give their time back through {@link #refundLiveFrames(int)},
-     * so a turn wait delays the schedule without discarding the owed time.
+     * Runs the game loops of a paused replay through the update of its replay player, which paces them by the pacer: at the playback speed as
+     * frames run ({@link #runDueFrames}), at the unlimited speed {@value #UNLIMITED_PAUSED_LOOPS_PER_PASS} per pass. The update gets the client
+     * time, none at the unlimited speed; without a pacer it gets none.
      *
-     * @param elapsedSeconds            the wall time since the previous pass
+     * @param elapsedMilliseconds       the client time since the previous call
+     * @param frameDurationMilliseconds the game's frame duration
+     * @param update                    updates the paused replay player ({@link ClientSession#updatePausedReplay}) with client time in
+     *                                  milliseconds and returns the loops that ran
+     * @return the loops that ran
+     */
+    int runPausedLoops(long elapsedMilliseconds, int frameDurationMilliseconds, @NotNull LongToIntFunction update) {
+        SimulationPacer current = this.pacer;
+
+        if (current == null) {
+            return update.applyAsInt(0);
+        }
+
+        if (this.isUnlimited()) {
+            this.configure(current, current.getOwedTimePolicy(), UNLIMITED_PAUSED_LOOPS_PER_PASS, true);
+            current.setSpeed(SimulationPacer.NORMAL_SPEED);
+
+            return update.applyAsInt(0);
+        }
+
+        this.configureSpeed(current, frameDurationMilliseconds);
+
+        return update.applyAsInt(elapsedMilliseconds);
+    }
+
+    /**
+     * Runs the frames of a live game due by its native frame schedule through the pacer: the owed time is carried across passes until the lag
+     * exceeds the lag limit, then the schedule restarts with one frame due ({@link OwedTimePolicy#withinLagLimit}). A pass runs at most
+     * {@value #MAXIMUM_LIVE_FRAMES_PER_PASS} frames, and the time of further owed frames stays for the next passes. A frame that does not run, for
+     * example because a player's turn is missing, keeps its time, so a turn wait delays the schedule without discarding the owed time. A frame
+     * without duration is due {@value #UNTIMED_LIVE_FRAMES_PER_PASS} per pass. Without a pacer one frame runs.
+     *
+     * @param elapsedMilliseconds       the client time since the previous pass
      * @param frameDurationMilliseconds the game frame duration
      * @param lagLimitMilliseconds      the lag above which the schedule restarts
-     * @return the number of frames due, {@code 0} through {@value #MAXIMUM_LIVE_FRAMES_PER_PASS}
+     * @param frame                     runs one frame: {@code true} if it ran, {@code false} if the pass stops
+     * @return the frames that ran, {@code 0} through {@value #MAXIMUM_LIVE_FRAMES_PER_PASS}
      */
-    int takeLiveDueFrames(double elapsedSeconds, int frameDurationMilliseconds, int lagLimitMilliseconds) {
-        double frameSeconds = frameDurationMilliseconds / (double) MILLISECONDS_PER_SECOND;
+    int runLiveFrames(long elapsedMilliseconds, int frameDurationMilliseconds, int lagLimitMilliseconds, @NotNull BooleanSupplier frame) {
+        SimulationPacer current = this.pacer;
 
-        this.accumulatedSeconds += elapsedSeconds;
-        this.liveFrameSeconds = frameSeconds;
-
-        if (this.accumulatedSeconds - frameSeconds > lagLimitMilliseconds / (double) MILLISECONDS_PER_SECOND) {
-            this.accumulatedSeconds = frameSeconds;
+        if (current == null) {
+            return frame.getAsBoolean() ? 1 : 0;
         }
 
-        if (frameSeconds <= 0) {
-            return 1;
+        OwedTimePolicy policy = this.livePolicy;
+
+        if (policy == null || this.liveLagLimit != lagLimitMilliseconds) {
+            policy = OwedTimePolicy.withinLagLimit(lagLimitMilliseconds);
+
+            this.livePolicy   = policy;
+            this.liveLagLimit = lagLimitMilliseconds;
         }
 
-        int dueFrames = (int) Math.min(Math.floor(this.accumulatedSeconds / frameSeconds), MAXIMUM_LIVE_FRAMES_PER_PASS);
+        current.setSpeed(SimulationPacer.NORMAL_SPEED);
 
-        this.accumulatedSeconds -= dueFrames * frameSeconds;
+        if (frameDurationMilliseconds <= 0) {
+            this.configure(current, policy, UNTIMED_LIVE_FRAMES_PER_PASS, true);
 
-        return dueFrames;
+            return current.update(0, frame);
+        }
+
+        this.configure(current, policy, MAXIMUM_LIVE_FRAMES_PER_PASS, false);
+        this.setTickDuration(current, frameDurationMilliseconds, SLOWDOWNS[NORMAL_SPEED_INDEX]);
+
+        return current.update(elapsedMilliseconds, frame);
     }
 
     /**
-     * Gives the time of live frames taken by the last {@link #takeLiveDueFrames} and not run back to the owed time, so that they are due again in
-     * the next pass.
+     * Runs frames without host-clock pacing through the pacer (the unlimited playback speed, a live game's fast forward), until a frame cannot
+     * run. Without a pacer one frame runs.
      *
-     * @param frames the taken frames that did not run
+     * @param frame runs one frame: {@code true} if it ran, {@code false} if the pass stops
+     * @return the frames that ran
      */
-    void refundLiveFrames(int frames) {
-        this.accumulatedSeconds += frames * this.liveFrameSeconds;
+    int runUnpacedFrames(@NotNull BooleanSupplier frame) {
+        SimulationPacer current = this.pacer;
+
+        if (current == null) {
+            return frame.getAsBoolean() ? 1 : 0;
+        }
+
+        this.configure(current, current.getOwedTimePolicy(), Integer.MAX_VALUE, true);
+        current.setSpeed(SimulationPacer.NORMAL_SPEED);
+
+        return current.update(0, frame);
     }
 
     /**
-     * Discards partially elapsed frame time, used when playback pauses or restarts.
+     * Discards partially elapsed frame time, used when playback pauses or restarts: the pacer goes on without owed time.
      */
     void resetClock() {
-        this.accumulatedSeconds = 0;
+        if (this.pacer != null) {
+            this.pacer.reset();
+        }
     }
 
     /**
-     * Requests playback to reach a completed frame. Earlier frames restart the replay first.
+     * Sets the pacing of a pass on the pacer, changing only what differs: a change between paced and unpaced runs discards the owed time.
      *
-     * @param targetFrame    the completed frame to reach, clamped at {@code 0}
-     * @param completedFrame the currently completed frame
+     * @param current               the pacer
+     * @param policy                the owed time policy
+     * @param maximumTicksPerUpdate the most frames of a pass at normal speed
+     * @param unpaced               whether the frames run without host-clock pacing
      */
-    void requestSeek(long targetFrame, long completedFrame) {
-        this.seekTarget         = Math.max(0, targetFrame);
-        this.seekRestartPending = this.seekTarget < completedFrame;
+    private void configure(@NotNull SimulationPacer current, @NotNull OwedTimePolicy policy, int maximumTicksPerUpdate, boolean unpaced) {
+        if (current.getOwedTimePolicy() != policy) {
+            current.setOwedTimePolicy(policy);
+        }
+
+        if (current.getMaximumTicksPerUpdate() != maximumTicksPerUpdate) {
+            current.setMaximumTicksPerUpdate(maximumTicksPerUpdate);
+        }
+
+        if (current.isUnpaced() != unpaced) {
+            current.setUnpaced(unpaced);
+        }
     }
 
     /**
-     * Tests whether the seek bar sends its Replay Seek command: no seek is pending and the clamped replay target is more
-     * than one recorded-speed second away. The command's run requests the seek ({@link #requestSeek}).
+     * Sets the paced playback at the current speed on the pacer: one frame due at a time, its tick duration the game's frame duration times the
+     * speed's slowdown, its speed multiplier the speed's.
+     *
+     * @param current                   the pacer
+     * @param frameDurationMilliseconds the game's frame duration
+     */
+    private void configureSpeed(@NotNull SimulationPacer current, int frameDurationMilliseconds) {
+        this.configure(current, OwedTimePolicy.ONE_TICK, SimulationPacer.DEFAULT_MAXIMUM_TICKS_PER_UPDATE, false);
+        this.setTickDuration(current, frameDurationMilliseconds, SLOWDOWNS[this.speedIndex]);
+        current.setSpeed(SPEEDS[this.speedIndex]);
+    }
+
+    /**
+     * Sets the game's frame duration times a speed's slowdown as the pacer's tick duration when it changed.
+     *
+     * @param current                   the pacer
+     * @param frameDurationMilliseconds the game's frame duration
+     * @param slowdown                  the tick duration factor of the speed
+     */
+    private void setTickDuration(@NotNull SimulationPacer current, int frameDurationMilliseconds, int slowdown) {
+        int tickMilliseconds = Math.max(frameDurationMilliseconds, TickRate.MINIMUM_MILLISECONDS) * slowdown;
+
+        if (current.getTickRate().getMilliseconds() != tickMilliseconds) {
+            current.setTickRate(TickRate.ofMilliseconds(tickMilliseconds));
+        }
+    }
+
+    /**
+     * Requests playback to reach a completed frame. The request replaces a pending seek and starts anew on the replay player
+     * ({@link #takeSeekStart()}), whose seek restores the nearest snapshot first for a frame before the completed frame it starts at
+     * ({@link ClientSession#requestSeek}).
+     *
+     * @param targetFrame the completed frame to reach, clamped at {@code 0}
+     */
+    void requestSeek(long targetFrame) {
+        this.seekTarget       = Math.max(0, targetFrame);
+        this.seekStartPending = true;
+    }
+
+    /**
+     * Tests whether the seek bar sends its Replay Seek command: no seek is pending and the clamped replay target is more than one recorded-speed
+     * second away. The command's run requests the seek ({@link #requestSeek}).
      *
      * @param targetFrame    the requested frame
      * @param completedFrame the currently completed frame
@@ -244,24 +397,24 @@ public final class ReplayPlayback {
     }
 
     /**
-     * Consumes the pending restart request of a backward seek.
+     * Consumes the pending start of a requested seek, which the replay player then runs ({@link ClientSession#requestSeek}).
      *
-     * @return {@code true} if the replay must restart before stepping toward the target, {@code false} otherwise
+     * @return {@code true} if a requested seek has not yet been started on the replay player, {@code false} otherwise
      */
-    boolean takeSeekRestart() {
-        boolean restart = this.seekRestartPending;
+    boolean takeSeekStart() {
+        boolean start = this.seekStartPending;
 
-        this.seekRestartPending = false;
+        this.seekStartPending = false;
 
-        return restart;
+        return start;
     }
 
     /**
      * Ends the pending seek.
      */
     void finishSeek() {
-        this.seekTarget         = NO_PENDING_SEEK_TARGET;
-        this.seekRestartPending = false;
-        this.accumulatedSeconds = 0;
+        this.seekTarget       = NO_PENDING_SEEK_TARGET;
+        this.seekStartPending = false;
+        this.resetClock();
     }
 }

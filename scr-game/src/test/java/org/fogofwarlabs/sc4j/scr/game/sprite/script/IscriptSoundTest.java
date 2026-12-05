@@ -1,10 +1,13 @@
 package org.fogofwarlabs.sc4j.scr.game.sprite.script;
 
-import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
+import org.fogofwarlabs.sc4j.scr.content.ScrSounds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
+import org.fogofwarlabs.sc4j.scr.data.format.casc.CascStorage;
 import org.fogofwarlabs.sc4j.scr.data.format.iscript.IscriptInstruction;
-import org.fogofwarlabs.sc4j.scr.game.presentation.SoundEvents;
+import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceProvider;
+import org.fogofwarlabs.sc4j.scr.data.resource.ScrSoundFiles;
+import org.fogofwarlabs.sc4j.scr.game.presentation.UnitSounds;
 import org.fogofwarlabs.sc4j.scr.game.sprite.Sprite;
 import org.fogofwarlabs.sc4j.scr.game.sprite.SpriteImage;
 import org.fogofwarlabs.sc4j.scr.game.sprite.SpriteScenario;
@@ -70,10 +73,6 @@ final class IscriptSoundTest {
      */
     private static final int INSTRUCTION_LIMIT = 1;
     /**
-     * The source unit type of a sound without a unit.
-     */
-    private static final int NO_UNIT_TYPE = 228;
-    /**
      * The byte size of a RIFF header: the {@code RIFF} tag, the chunk size and the {@code WAVE} tag.
      */
     private static final int RIFF_HEADER_SIZE = 12;
@@ -123,7 +122,7 @@ final class IscriptSoundTest {
 
     @Test
     void execute_sprite_should_emit_script_sound_with_position_and_load_its_original_wave() throws IOException {
-        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, TILESET, new int[MAP_TILE_COUNT]), new LcgRandom(RANDOM_SEED));
+        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, TILESET, new int[MAP_TILE_COUNT]), RANDOM_SEED);
 
         game.getSpriteSystem().initializeImagePool(IMAGE_POOL_CAPACITY);
 
@@ -145,27 +144,32 @@ final class IscriptSoundTest {
 
         Assertions.assertTrue(failure.getMessage().contains("instruction limit"));
 
-        SoundEvents events = game.getInterfaceLink().getSoundEvents();
+        UnitSounds sounds = game.getUnitSounds();
 
-        Assertions.assertEquals(EMITTED_EVENT_COUNT, events.getCount());
+        Assertions.assertEquals(EMITTED_EVENT_COUNT, sounds.getCount());
 
         int soundId = instruction.getOperands()[0];
 
-        Assertions.assertEquals(soundId, events.getSoundId(FIRST_EVENT));
-        Assertions.assertEquals(SPRITE_POSITION_X, events.getPositionX(FIRST_EVENT));
-        Assertions.assertEquals(SPRITE_POSITION_Y, events.getPositionY(FIRST_EVENT));
-        Assertions.assertEquals(NO_UNIT_TYPE, events.getSourceUnitType(FIRST_EVENT));
+        Assertions.assertEquals(soundId, sounds.getValues(FIRST_EVENT).getSoundId());
+        Assertions.assertSame(ScrSounds.get(soundId), sounds.getSound(FIRST_EVENT));
+        Assertions.assertEquals(SPRITE_POSITION_X, sounds.getX(FIRST_EVENT));
+        Assertions.assertEquals(SPRITE_POSITION_Y, sounds.getY(FIRST_EVENT));
+        Assertions.assertSame(sprite, sounds.getSource(FIRST_EVENT));
         Assertions.assertEquals(0, game.getRandom().getTotalRandomCounts());
 
-        byte[] wave = gameData.readSound(soundId);
+        byte[] wave;
+
+        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath())) {
+            wave = new ScrSoundFiles(ScrResourceProvider.borrow(storage)).read(gameData.getSoundTypes(), soundId);
+        }
 
         Assertions.assertTrue(wave.length > RIFF_HEADER_SIZE);
         Assertions.assertEquals("RIFF", new String(wave, RIFF_TAG_OFFSET, TAG_LENGTH, StandardCharsets.US_ASCII));
         Assertions.assertEquals("WAVE", new String(wave, WAVE_TAG_OFFSET, TAG_LENGTH, StandardCharsets.US_ASCII));
 
-        // The frame increment keeps the events: commands raise sounds before it within the same loop iteration.
+        // The frame increment keeps the sounds: commands raise sounds before it within the same loop iteration.
         game.setCurrentFrame(NEXT_FRAME);
 
-        Assertions.assertEquals(EMITTED_EVENT_COUNT, events.getCount());
+        Assertions.assertEquals(EMITTED_EVENT_COUNT, sounds.getCount());
     }
 }

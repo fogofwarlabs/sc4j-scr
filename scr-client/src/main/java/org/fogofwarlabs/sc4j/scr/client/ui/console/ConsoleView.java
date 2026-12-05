@@ -2,29 +2,31 @@ package org.fogofwarlabs.sc4j.scr.client.ui.console;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
-import org.fogofwarlabs.sc4j.engine.client.dialog.DialogKey;
+import org.fogofwarlabs.sc4j.engine.client.cursor.CursorContext;
 import org.fogofwarlabs.sc4j.engine.client.host.PointerClip;
+import org.fogofwarlabs.sc4j.engine.client.hud.MinimapPingKind;
 import org.fogofwarlabs.sc4j.engine.client.hud.MinimapPings;
 import org.fogofwarlabs.sc4j.engine.client.render.Texture;
-import org.fogofwarlabs.sc4j.engine.resource.dialog.DialogControl;
-import org.fogofwarlabs.sc4j.engine.resource.dialog.DialogDefinition;
+import org.fogofwarlabs.sc4j.engine.client.ui.UiKey;
+import org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition;
+import org.fogofwarlabs.sc4j.engine.client.ui.definition.DialogDefinition;
+import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.Picture;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteFrame;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet;
 import org.fogofwarlabs.sc4j.scr.client.ChatPrompt;
 import org.fogofwarlabs.sc4j.scr.client.cursor.GameCursor;
+import org.fogofwarlabs.sc4j.scr.client.cursor.ScrCursorUtils;
 import org.fogofwarlabs.sc4j.scr.client.extension.ScrTextPresenter;
 import org.fogofwarlabs.sc4j.scr.client.glue.GlueCanvas;
 import org.fogofwarlabs.sc4j.scr.client.ui.PictureTextureCache;
 import org.fogofwarlabs.sc4j.scr.client.ui.PlayerColorUtils;
 import org.fogofwarlabs.sc4j.scr.client.ui.WebImageUtils;
-import org.fogofwarlabs.sc4j.scr.client.ui.command.ButtonDefinition;
 import org.fogofwarlabs.sc4j.scr.client.ui.command.CommandCard;
 import org.fogofwarlabs.sc4j.scr.client.ui.command.HotkeyPress;
 import org.fogofwarlabs.sc4j.scr.client.ui.command.InterfaceSelection;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.*;
 import org.fogofwarlabs.sc4j.scr.client.ui.input.HotkeyProfile;
-import org.fogofwarlabs.sc4j.scr.client.ui.input.WorldInterface;
 import org.fogofwarlabs.sc4j.scr.client.ui.menu.AllianceDialog;
 import org.fogofwarlabs.sc4j.scr.client.ui.menu.MessagingDialog;
 import org.fogofwarlabs.sc4j.scr.client.ui.menu.VisionDialog;
@@ -44,13 +46,13 @@ import org.fogofwarlabs.sc4j.scr.client.world.ScrPresentation;
 import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.AssetResolver;
-import org.fogofwarlabs.sc4j.scr.data.format.casc.CascStorage;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
 import org.fogofwarlabs.sc4j.scr.data.format.text.LegacyTextUtils;
+import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceProvider;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrControlType;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrDialogControlUtils;
-import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrDialogImportUtils;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
+import org.fogofwarlabs.sc4j.scr.data.type.button.ButtonDefinition;
 import org.fogofwarlabs.sc4j.scr.data.type.constant.UnitTypeFlags;
 import org.fogofwarlabs.sc4j.scr.game.extension.ScrConsoleArt;
 import org.fogofwarlabs.sc4j.scr.game.extension.ScrConsolePlacement;
@@ -60,7 +62,7 @@ import org.fogofwarlabs.sc4j.scr.game.presentation.LocalDisplay;
 import org.fogofwarlabs.sc4j.scr.game.presentation.MessageLines;
 import org.fogofwarlabs.sc4j.scr.game.presentation.TimerTextUtils;
 import org.fogofwarlabs.sc4j.scr.game.terrain.GameMap;
-import org.fogofwarlabs.sc4j.scr.game.trigger.TriggerContext;
+import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerContext;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitStatusFlags;
 import org.fogofwarlabs.sc4j.scr.render.ui.*;
@@ -73,25 +75,31 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
 import java.util.function.Function;
+import java.util.function.LongSupplier;
 
 /**
  * Draws console and replay panes from the console model, game state and installed interface assets.
- * The view owns its cached textures and interface timers; fonts, renderer, cursor and storage are supplied by the client.
- * Loaded control identifiers select status values, wireframes, production icons, tooltips and dialog state.
+ * The view owns its cached textures and interface timers; fonts, renderer, cursor and resources are supplied by the client.
+ * Loaded control IDs select status values, wireframes, production icons, tooltips and dialog state.
  */
-public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRectangles {
+public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRectangles, ScrHudLayout.Console, ScrMessageDisplay.Lines,
+                                          ScrSideBarArea.Bar {
     /**
-     * The {@code tblink} row {@code 16}, red: the minimap ping of attack alerts.
+     * The colour of {@link #ATTACK_ALERT_PING} pings on the engine minimap, packed {@code 0xRRGGBBAA}: red, as its {@code tblink} row.
      */
-    public static final int ATTACK_ALERT_PING_COLOR = 0x10;
+    private static final int ATTACK_ALERT_PING_COLOR = 0xFF0000FF;
     /**
-     * The {@code tblink} row {@code 17}, green: the minimap ping of unit alerts, transmissions, trigger pings and the local player's own pings.
+     * The colour of {@link #ALLY_PING} pings on the engine minimap, packed {@code 0xRRGGBBAA}: yellow, as its {@code tblink} row.
      */
-    public static final int ALERT_PING_COLOR = 0x11;
+    private static final int ALLY_PING_COLOR = 0xFFFF00FF;
     /**
-     * The {@code tblink} row {@code 18}, yellow: the minimap ping of allies.
+     * The minimap ping of attack alerts, shown in the {@code tblink} row {@code 16}.
      */
-    public static final int ALLY_PING_COLOR = 0x12;
+    public static final @NotNull MinimapPingKind ATTACK_ALERT_PING = MinimapPingKind.of("attack-alert", ATTACK_ALERT_PING_COLOR);
+    /**
+     * The minimap ping of allies, shown in the {@code tblink} row {@code 18}.
+     */
+    public static final @NotNull MinimapPingKind ALLY_PING = MinimapPingKind.of("ally", ALLY_PING_COLOR);
     /**
      * The index of the pointer's column relative to the minimap bitmap in the result of {@link #getMinimapGeometry}.
      */
@@ -153,13 +161,6 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
      */
     public static final int MINIMAP_PLACEMENT_VALUES = 3;
 
-    /**
-     * The console dialogs a placement moves, in the order of {@link ConsoleLayout#createPlacedLayout}.
-     */
-    private static final ScrConsolePlacement.Dialog @NotNull [] PLACED_DIALOGS = {
-            ScrConsolePlacement.Dialog.COMMAND_CARD, ScrConsolePlacement.Dialog.SELECTION, ScrConsolePlacement.Dialog.RESOURCES,
-            ScrConsolePlacement.Dialog.PORTRAIT, ScrConsolePlacement.Dialog.MINIMAP, ScrConsolePlacement.Dialog.MENU
-    };
     /**
      * The bytes of an RGBA pixel and the index of its alpha byte.
      */
@@ -244,9 +245,18 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
      */
     private static final int MINIMAP_PING_INTERVAL = 100;
     /**
-     * The mask of the byte-sized colour of a ping.
+     * The {@code tblink} row of {@link #ATTACK_ALERT_PING} pings.
      */
-    private static final int PING_COLOR_MASK = 0xFF;
+    private static final int ATTACK_ALERT_PING_ROW = 0x10;
+    /**
+     * The {@code tblink} row {@code 17} of the engine's {@link MinimapPingKind#ALERT} pings (unit alerts, transmissions, trigger pings and the
+     * local player's own pings) and of every other kind without a row of its own.
+     */
+    private static final int ALERT_PING_ROW = 0x11;
+    /**
+     * The {@code tblink} row of {@link #ALLY_PING} pings.
+     */
+    private static final int ALLY_PING_ROW = 0x12;
     private static final int MINIMAP_COLOR_MODES = 3;
     private static final int TEAM_COLOR_MODE = 2;
     private static final int NO_PORTRAIT = 0xFFFF;
@@ -490,7 +500,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
     private static final int RESOURCE_ICON_ALPHA = 0xFF000000;
 
     /**
-     * The leaderboard refresh timer identifier.
+     * The leaderboard refresh timer ID.
      */
     private static final int LEADERBOARD_TIMER = 1;
     /**
@@ -522,9 +532,13 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
      */
     private static final @NotNull String WEB_IMAGE_KEY = "web#";
     /**
-     * The resource counter timer identifier.
+     * The resource counter timer ID.
      */
     private static final int RESOURCE_TIMER = 1;
+    /**
+     * The counting timer ID of the observer statistics rows.
+     */
+    private static final int STATISTICS_TIMER = 1;
     /**
      * The paused replay-text blink interval in milliseconds.
      */
@@ -650,25 +664,25 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
     }
 
     /**
-     * Returns the classic cursor name of a cursor state.
+     * Converts the pointer of a minimap geometry to the map pixel column a minimap press there targets: the pointer's column on the minimap
+     * bitmap, held inside the bitmap, times the map pixels per minimap pixel.
      *
-     * @param cursor          the cursor state
-     * @param scrollDirection the edge scroll direction for {@link WorldInterface.Cursor#SCROLL}
-     * @return the name under {@code cursor/}
+     * @param minimap the minimap geometry of {@link #getMinimapGeometry}
+     * @return the map pixel column
      */
-    static @NotNull String getCursorName(@NotNull WorldInterface.Cursor cursor, int scrollDirection) {
-        return switch (cursor) {
-            case ARROW -> "arrow";
-            case MAGNIFIER_OWN -> "MagG";
-            case MAGNIFIER_NEUTRAL -> "MagY";
-            case MAGNIFIER_ENEMY -> "MagR";
-            case TARGET_NONE -> "TargN";
-            case TARGET_OWN -> "TargG";
-            case TARGET_NEUTRAL -> "TargY";
-            case TARGET_ENEMY -> "TargR";
-            case DRAG -> "Drag";
-            case SCROLL -> GameCursor.SCROLL[Math.floorMod(scrollDirection, GameCursor.SCROLL.length)];
-        };
+    public static int toMinimapTargetX(int @NotNull [] minimap) {
+        return Math.clamp(minimap[MINIMAP_LOCAL_X_INDEX], 0, minimap[MINIMAP_WIDTH_INDEX] - 1) * minimap[MINIMAP_PIXEL_SCALE_INDEX];
+    }
+
+    /**
+     * Converts the pointer of a minimap geometry to the map pixel row a minimap press there targets: the pointer's row on the minimap bitmap,
+     * held inside the bitmap, times the map pixels per minimap pixel.
+     *
+     * @param minimap the minimap geometry of {@link #getMinimapGeometry}
+     * @return the map pixel row
+     */
+    public static int toMinimapTargetY(int @NotNull [] minimap) {
+        return Math.clamp(minimap[MINIMAP_LOCAL_Y_INDEX], 0, minimap[MINIMAP_HEIGHT_INDEX] - 1) * minimap[MINIMAP_PIXEL_SCALE_INDEX];
     }
 
     /**
@@ -731,6 +745,25 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
     }
 
     /**
+     * Finds the {@code tblink} row a minimap ping of a kind shows in, by the kind's identity: {@link #ATTACK_ALERT_PING} and {@link #ALLY_PING}
+     * their own rows, the engine's {@link MinimapPingKind#ALERT} and every other kind the alert row.
+     *
+     * @param kind the kind of the ping
+     * @return the {@code tblink} row
+     */
+    private static int getPingRow(@NotNull MinimapPingKind kind) {
+        if (kind == ATTACK_ALERT_PING) {
+            return ATTACK_ALERT_PING_ROW;
+        }
+
+        if (kind == ALLY_PING) {
+            return ALLY_PING_ROW;
+        }
+
+        return ALERT_PING_ROW;
+    }
+
+    /**
      * Shows or hides a control the console dialog data may lack, as the native procedures write controls they name by id.
      *
      * @param control the control, or {@code null} if the dialog has none with the id
@@ -761,18 +794,47 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
 
     private @Nullable InterfaceAssets assets;
     private @Nullable ConsoleLayout layout;
+    private @Nullable ConsoleLayout sdLayout;
+    private float layoutWidth;
+    private boolean layoutReplay;
+    private int layoutRace;
+
+    private @Nullable ConsoleLayout observerLayout;
+    private int observerWidth;
+
+    /**
+     * The trigger leaderboard ({@code statlb}); its layout loads on first use, and the game decides whether it exists.
+     */
+    private final @NotNull Leaderboard leaderboard;
     private @Nullable DialogLayout leaderboardLayout;
     private @Nullable Boolean leaderboardCreated;
+
+    /**
+     * The options' Portraits ({@code UnitPortraits}): {@code 2} animated, {@code 1} still, {@code 0} none.
+     */
+    private int portraitMode;
     private int @Nullable [] portraitNoiseColors;
     private @Nullable PortraitPlayer portraitPlayer;
+    /**
+     * Whether the last drawn frame showed a portrait (the portrait timers act only then).
+     */
+    private boolean portraitShown;
+
     /**
      * The clock a still portrait holds: the time its unit or portrait was first shown.
      */
     private long portraitStillClock;
     private @Nullable Object portraitStillUnit;
+    private int portraitStillPortrait;
+
+    private long transmissionEnd;
+    private boolean transmissionStart;
+    private int transmissionType;
+
     private @Nullable GluText controlText;
     private @Nullable GluText networkText;
     private @Nullable GluText gluText;
+
     private @Nullable ScrDialog visionPopup;
     /**
      * The list control of the open popup (the message history's), drawn by {@link #drawPopup}, or {@code null}.
@@ -781,13 +843,29 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
     private @Nullable ScrDialog alliancePopup;
     private @Nullable ScrDialog messagingPopup;
     private @Nullable ComboBox messagingList;
+
+    private final @NotNull VisionDialog visionDialog;
+    private final @NotNull AllianceDialog allianceDialog;
+    private final @NotNull MessagingDialog messagingDialog;
+
+    private final @NotNull Map<ScrDialog, DialogLayout> popupLayouts;
+    private final @NotNull Map<String, DialogLayout> placedDialogs;
+
     /**
      * Whether the minimap shows Diplomacy and Message instead of the terrain button ({@link #setMultiplayerButtons}).
      */
     private boolean multiplayerButtons;
-    private @Nullable ConsoleLayout sdLayout;
-    private float layoutWidth;
+    /**
+     * Whether the game is a multiplayer game (byte, {@link #setMultiplayerGame}).
+     */
+    private boolean multiplayerGame;
+
     private int hdScale;
+    private @NotNull HdConsoleLayout.Variant hdVariant;
+    private @Nullable String skin;
+    private boolean originalAspectRatio;
+    private boolean windowed;
+
     private boolean showTimer;
     /**
      * The options' Display APM In Game in a live game ({@code apm_Showing}), the shown APM and its color code.
@@ -795,6 +873,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
     private boolean showApm;
     private int apmValue;
     private int apmColorCode;
+
     private @Nullable String apmPlateKey;
     private boolean apmPlatePresent;
     /**
@@ -802,31 +881,31 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
      */
     private @Nullable String timePlateKey;
     private boolean timePlatePresent;
+
     /**
      * The decoded console art of the laid out race and quality, whose alpha is the hit mask, or {@code null} while no art is loaded.
      */
     private @Nullable ConsoleArt consoleArt;
-    private boolean layoutReplay;
+    private @Nullable Texture consoleTexture;
+    private final @Nullable Texture @NotNull [] pieceTextures;
+
     private @Nullable ReplayPanel replayPanel;
+    private boolean pausedBlink;
+    private long pausedBlinkTime;
+
     private long replayFrame;
     private long replayEndFrame;
+    private int replayRecordedSpeed;
+    private int replaySpeedIndex;
+    private int replayMultiplier;
     private boolean replayPaused;
-    private int consoleTexture;
+    private long replaySeekTarget;
+
     /**
      * The console placement of the game's plugins ({@link #setPlacement}), or {@code null} for the installed console.
      */
     private @Nullable ScrConsolePlacement placement;
-    /**
-     * The HD layout of the interface width, before the placement moves its dialogs.
-     */
-    private @Nullable ConsoleLayout hdLayout;
-    /**
-     * The layout with the placement's dialog and control moves, the layout it was moved from, the placement and its change count.
-     */
-    private @Nullable ConsoleLayout placedLayout;
-    private @Nullable ConsoleLayout placedBase;
-    private @Nullable ScrConsolePlacement placedFrom;
-    private long placedChange;
+
     /**
      * The text box placed by the placement, the text box it was placed from, the interface width and the placement change count.
      */
@@ -834,19 +913,28 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
     private @Nullable DialogLayout placedTextBoxBase;
     private float placedTextBoxWidth;
     private long placedTextBoxChange;
+
     /**
      * The layer that draws the console dialogs through the placement's mask, and what begins the drawing into the target again
      * ({@link #setTargetResumer}).
      */
     private final @NotNull ConsoleMaskLayer maskLayer;
     private @Nullable Runnable targetResumer;
+
     /**
      * The standard-definition console art drawn through the placement's mask, its race, its texture and the placement change count of its texels.
      */
     private @Nullable InterfaceImage maskedArt;
     private int maskedArtRace;
-    private int maskedArtTexture;
+    private @Nullable Texture maskedArtTexture;
     private long maskedArtChange;
+
+    private final @NotNull ResourceBar resourceBar;
+    /**
+     * The row layout of the resource counters and of the observer statistics rows.
+     */
+    private final @NotNull ResourceRowLayout resourceLayout;
+
     /**
      * The resource icons a plugin draws instead of the installed ones ({@link #setResourceIcons}), the palette of their textures and the textures
      * uploaded so far, one per frame.
@@ -854,122 +942,89 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
     private @Nullable SpriteSheet resourceIcons;
     private final int @NotNull [] resourceIconPalette;
     private @Nullable Texture @NotNull [] resourceIconTextures;
+
     /**
      * The game view whose plugins give the pictures of the console art and the resource icons, and the textures of those pictures.
      */
     private @Nullable ScrGameView pictureView;
     private final @NotNull PictureTextureCache pictureTextures;
+
     /**
      * The renderer's layer textures: terrain with creep, fog (one texel per tile) and dots.
      */
-    private int minimapTerrainTexture;
-    private int minimapFogTexture;
-    private int minimapDotTexture;
+    private @Nullable Texture minimapTerrainTexture;
+    private @Nullable Texture minimapFogTexture;
+    private @Nullable Texture minimapDotTexture;
     private int minimapCanvasWidth;
     private int minimapCanvasHeight;
-    /**
-     * Whether the game is a multiplayer game (byte, {@link #setMultiplayerGame}).
-     */
-    private boolean multiplayerGame;
+
     private int minimapWidth;
     private int minimapHeight;
+    private @Nullable MinimapImage minimapImage;
+    private @Nullable ScrGameView minimapState;
+
     private boolean minimapRefresh;
     /**
      * Whether the terrain texture missed an upload while the terrain was hidden.
      */
     private boolean minimapTerrainStale;
     private boolean minimapBlinked;
-    private @Nullable MinimapImage minimapImage;
-    private @Nullable ScrGameView minimapState;
-    private @Nullable ConsoleLayout observerLayout;
-    private int observerWidth;
-    private int minimapColorMode;
-    private @Nullable String skin;
-    private @Nullable DialogLayout chatLayout;
-    private @Nullable ConsoleDialog textBox;
-    private @Nullable MessageLines messageLines;
-    private @Nullable MessageAreaTexts messageArea;
-    private @NotNull ScrTextPresenter textPresenter;
-    private @NotNull Locale textTarget;
-    private boolean minimapBlinkPhase;
-    private long transmissionEnd;
-    private boolean transmissionStart;
-    private boolean originalAspectRatio;
-    private @Nullable ObserverProduction observerProduction;
-    /**
-     * Whether the side bar's tooltips are hidden ({@link #setSideBarTooltipsHidden}).
-     */
-    private boolean sideBarTooltipsHidden;
-    private boolean pausedBlink;
-    /**
-     * Whether the last drawn frame showed a portrait (the portrait timers act only then).
-     */
-    private boolean portraitShown;
-    /**
-     * The chat edit text whose caret timer is armed.
-     */
-    private @Nullable EditText chatEdit;
-    private long pausedBlinkTime;
-
-    private final @NotNull ResourceBar resourceBar;
-    /**
-     * The row layout of the resource counters and of the observer statistics rows.
-     */
-    private final @NotNull ResourceRowLayout resourceLayout;
-    /**
-     * The trigger leaderboard ({@code statlb}); its layout loads on first use, and the game decides whether it exists.
-     */
-    private final @NotNull Leaderboard leaderboard;
-    /**
-     * The options' Portraits ({@code UnitPortraits}): {@code 2} animated, {@code 1} still, {@code 0} none.
-     */
-    private int portraitMode;
-    private int portraitStillPortrait;
-    private final @NotNull Map<ScrDialog, DialogLayout> popupLayouts;
-    private final @NotNull Map<ScrDialog, ScrDialogLayer> popupLayers;
-    private final @NotNull Map<String, DialogLayout> placedDialogs;
-    private final @NotNull VisionDialog visionDialog;
-    private final @NotNull AllianceDialog allianceDialog;
-    private final @NotNull MessagingDialog messagingDialog;
-    private @NotNull HdConsoleLayout.Variant hdVariant;
-    private final int @NotNull [] pieceTextures;
-    private int replayRecordedSpeed;
-    private int replaySpeedIndex;
-    private int replayMultiplier;
-    private long replaySeekTarget;
     /**
      * The turn count of the last refresh ({@link ScrGameView#getTurnCount()}), for the per-turn refresh of a multiplayer game.
      */
     private int minimapTurn;
+
+    private int minimapColorMode;
     private boolean minimapTerrain;
+
+    private final @NotNull RememberedBuildings rememberedBuildings;
+    private final @NotNull MinimapPings minimapPings;
+    private final @NotNull Map<Integer, int[]> minimapBlinks;
+    private boolean minimapBlinkPhase;
+
+    private @Nullable DialogLayout chatLayout;
+    private @NotNull String chatLayoutRace;
+    private @Nullable ConsoleDialog textBox;
     /**
      * The text-box dialog's label control of the open chat box's mode ({@link #setChatLabel}).
      */
     private int chatLabelControl;
+    /**
+     * The chat edit text whose caret timer is armed.
+     */
+    private @Nullable EditText chatEdit;
+
+    private @Nullable MessageLines messageLines;
+    private @Nullable MessageAreaTexts messageArea;
+    private @NotNull ScrTextPresenter textPresenter;
+    private @NotNull Locale textTarget;
+
+    private @Nullable ObserverProduction observerProduction;
     private final @NotNull ObserverStatistics observerStatistics;
     /**
      * The item lefts of each observer statistics row by {@code STATISTICS_*_ITEM} index, kept between the width and the drawing pass.
      */
     private final float @NotNull [] @NotNull [] statisticsItemLefts;
-    private final @NotNull RememberedBuildings rememberedBuildings;
-    private @NotNull String chatLayoutRace;
-    private final @NotNull MinimapPings minimapPings;
-    private final @NotNull Map<Integer, int[]> minimapBlinks;
-    private int transmissionType;
-    private float pointerX;
-    private float pointerY;
+
     /**
      * The replay side bar and the panes it shows ({@code ObserverPanel2}); a new console starts a new replay session.
      */
     private final @NotNull ReplaySideBar sideBar;
     /**
+     * Whether the side bar's tooltips are hidden ({@link #setSideBarTooltipsHidden}).
+     */
+    private boolean sideBarTooltipsHidden;
+    /**
      * The observer page's CSS scale of the last drawn frame ({@link ObserverConsoleUtils#getPageScale}).
      */
     private float observerPageScale;
-    private @Nullable String @NotNull [] observerNames;
-    private int @NotNull [] observerApm;
 
-    private final @NotNull CascStorage storage;
+    private float pointerX;
+    private float pointerY;
+    private int hoveredSlot;
+    private @Nullable String tooltipHover;
+
+    private final @NotNull ScrResourceProvider resources;
     private final @NotNull InterfaceRenderer renderer;
     private final @NotNull InterfaceFonts fonts;
     private final @NotNull InterfaceFont smallFont;
@@ -981,13 +1036,18 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
     private final @NotNull GameCursor gameCursor;
     private final @NotNull StatText text;
     private final @NotNull InterfaceTimers timers;
+    /**
+     * The scene clock of the client's frames in milliseconds, which the console's timers, animations and message deadlines read.
+     */
+    private final @NotNull LongSupplier sceneClock;
     private final @NotNull TilesetSource tilesetAssets;
+
     private @NotNull HotkeyProfile hotkeyProfile;
     private final @NotNull HotkeyPress hotkeyPress;
+
     private final @NotNull StatusPanel statusPanel;
     private final @NotNull Tooltip tooltip;
-    private boolean windowed;
-    private @Nullable String tooltipHover;
+
     /**
      * The one texture cache of the console (sheet frames, plain DDS, web images, portraits, dynamic images).
      */
@@ -996,154 +1056,182 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
      * The console's dialog painter: the dialog frame rules shared with the glue ({@link DialogPainter}).
      */
     private final @NotNull ConsoleDialogPainter painter;
-    private int layoutRace;
-    private int hoveredSlot;
 
     /**
      * Creates a {@link ConsoleView} instance.
      *
-     * @param storage  the installed game storage
-     * @param renderer the client's interface renderer on the current OpenGL context
-     * @param fonts    the client's game font set, shared and not closed here
-     * @param cursor   the client's game cursor, shared and not closed here
-     * @param text     the interface strings
-     * @param timers   the client's interface timer list, pumped once per drawn frame while in game
-     * @param records  the client's classic frame records of the dialog sheets, shared with the glue
-     * @param tilesets the client's interface data per tileset, kept for the run
+     * @param resources  the resources the console reads its dialogs and observer page images from
+     * @param renderer   the client's interface renderer on the current OpenGL context
+     * @param fonts      the client's game font set, shared and not closed here
+     * @param cursor     the client's game cursor, shared and not closed here
+     * @param text       the interface strings
+     * @param timers     the client's interface timer list, pumped once per pass of the in-game update step ({@link #pumpTimers})
+     * @param sceneClock the scene clock of the client's frames in milliseconds
+     * @param records    the client's classic frame records of the dialog sheets, shared with the glue
+     * @param tilesets   the client's interface data per tileset, kept for the run
      */
-    public ConsoleView(@NotNull CascStorage storage,
+    public ConsoleView(@NotNull ScrResourceProvider resources,
                        @NotNull InterfaceRenderer renderer,
                        @NotNull InterfaceFonts fonts,
                        @NotNull GameCursor cursor,
                        @NotNull StatText text,
                        @NotNull InterfaceTimers timers,
+                       @NotNull LongSupplier sceneClock,
                        @NotNull SheetFrameRecords records,
                        @NotNull TilesetSource tilesets) {
-        this.assets                = null;
-        this.layout                = null;
-        this.leaderboardLayout     = null;
-        this.leaderboardCreated    = null;
-        this.portraitNoiseColors   = null;
-        this.portraitPlayer        = null;
+        this.assets       = null;
+        this.layout       = null;
+        this.sdLayout     = null;
+        this.layoutWidth  = 0.0f;
+        this.layoutReplay = false;
+        this.layoutRace   = -1;
+
+        this.observerLayout = null;
+        this.observerWidth  = 0;
+
+        this.leaderboard        = new Leaderboard();
+        this.leaderboardLayout  = null;
+        this.leaderboardCreated = null;
+
+        this.portraitMode        = PORTRAITS_ANIMATED;
+        this.portraitNoiseColors = null;
+        this.portraitPlayer      = null;
+        this.portraitShown       = false;
+
         this.portraitStillClock    = 0L;
         this.portraitStillUnit     = null;
-        this.controlText           = null;
-        this.networkText           = null;
-        this.gluText               = null;
-        this.visionPopup           = null;
-        this.popupList             = null;
-        this.alliancePopup         = null;
-        this.messagingPopup        = null;
-        this.messagingList         = null;
-        this.multiplayerButtons    = false;
-        this.sdLayout              = null;
-        this.layoutWidth           = 0.0f;
-        this.hdScale               = 0;
-        this.showTimer             = false;
-        this.showApm               = false;
-        this.apmValue              = 0;
-        this.apmColorCode          = 0;
-        this.apmPlateKey           = null;
-        this.apmPlatePresent       = false;
-        this.timePlateKey          = null;
-        this.timePlatePresent      = false;
-        this.consoleArt            = null;
-        this.layoutReplay          = false;
-        this.replayPanel           = null;
-        this.replayFrame           = 0L;
-        this.replayEndFrame        = 0L;
-        this.replayPaused          = false;
-        this.consoleTexture        = 0;
-        this.placement             = null;
-        this.hdLayout              = null;
-        this.placedLayout          = null;
-        this.placedBase            = null;
-        this.placedFrom            = null;
-        this.placedChange          = -1;
-        this.placedTextBox         = null;
-        this.placedTextBoxBase     = null;
-        this.placedTextBoxWidth    = -1;
-        this.placedTextBoxChange   = -1;
-        this.maskLayer             = new ConsoleMaskLayer();
-        this.targetResumer         = null;
-        this.maskedArt             = null;
-        this.maskedArtRace         = -1;
-        this.maskedArtTexture      = 0;
-        this.maskedArtChange       = -1;
-        this.resourceIcons         = null;
-        this.resourceIconPalette   = new int[RESOURCE_ICON_COLORS];
-        this.resourceIconTextures  = new Texture[0];
-        this.pictureView           = null;
-        this.pictureTextures       = new PictureTextureCache();
-        this.minimapTerrainTexture = 0;
-        this.minimapFogTexture     = 0;
-        this.minimapDotTexture     = 0;
+        this.portraitStillPortrait = -1;
+
+        this.transmissionEnd   = 0L;
+        this.transmissionStart = false;
+        this.transmissionType  = -1;
+
+        this.controlText = null;
+        this.networkText = null;
+        this.gluText     = null;
+
+        this.visionPopup    = null;
+        this.popupList      = null;
+        this.alliancePopup  = null;
+        this.messagingPopup = null;
+        this.messagingList  = null;
+
+        this.visionDialog    = new VisionDialog();
+        this.allianceDialog  = new AllianceDialog();
+        this.messagingDialog = new MessagingDialog();
+
+        this.popupLayouts  = new IdentityHashMap<>();
+        this.placedDialogs = new HashMap<>();
+
+        this.multiplayerButtons = false;
+        this.multiplayerGame    = false;
+
+        this.hdScale             = 0;
+        this.hdVariant           = HdConsoleLayout.Variant.WIDE;
+        this.skin                = null;
+        this.originalAspectRatio = false;
+        this.windowed            = true;
+
+        this.showTimer    = false;
+        this.showApm      = false;
+        this.apmValue     = 0;
+        this.apmColorCode = 0;
+
+        this.apmPlateKey      = null;
+        this.apmPlatePresent  = false;
+        this.timePlateKey     = null;
+        this.timePlatePresent = false;
+
+        this.consoleArt     = null;
+        this.consoleTexture = null;
+        this.pieceTextures  = new Texture[ConsoleArt.PIECE_COUNT];
+
+        this.replayPanel     = null;
+        this.pausedBlink     = false;
+        this.pausedBlinkTime = 0L;
+
+        this.replayFrame         = 0L;
+        this.replayEndFrame      = 0L;
+        this.replayRecordedSpeed = DEFAULT_RECORDED_SPEED;
+        this.replaySpeedIndex    = DEFAULT_PLAYBACK_SPEED;
+        this.replayMultiplier    = 1;
+        this.replayPaused        = false;
+        this.replaySeekTarget    = -1;
+
+        this.placement = null;
+
+        this.placedTextBox       = null;
+        this.placedTextBoxBase   = null;
+        this.placedTextBoxWidth  = -1;
+        this.placedTextBoxChange = -1;
+
+        this.maskLayer     = new ConsoleMaskLayer();
+        this.targetResumer = null;
+
+        this.maskedArt        = null;
+        this.maskedArtRace    = -1;
+        this.maskedArtTexture = null;
+        this.maskedArtChange  = -1;
+
+        this.resourceBar    = new ResourceBar();
+        this.resourceLayout = new ResourceRowLayout();
+
+        this.resourceIcons        = null;
+        this.resourceIconPalette  = new int[RESOURCE_ICON_COLORS];
+        this.resourceIconTextures = new Texture[0];
+
+        this.pictureView     = null;
+        this.pictureTextures = new PictureTextureCache();
+
+        this.minimapTerrainTexture = null;
+        this.minimapFogTexture     = null;
+        this.minimapDotTexture     = null;
         this.minimapCanvasWidth    = 0;
         this.minimapCanvasHeight   = 0;
-        this.multiplayerGame       = false;
-        this.minimapWidth          = 0;
-        this.minimapHeight         = 0;
-        this.minimapRefresh        = false;
-        this.minimapTerrainStale   = false;
-        this.minimapBlinked        = false;
-        this.minimapImage          = null;
-        this.minimapState          = null;
-        this.observerLayout        = null;
-        this.observerWidth         = 0;
-        this.minimapColorMode      = 0;
-        this.skin                  = null;
-        this.chatLayout            = null;
-        this.textBox               = null;
-        this.messageLines          = null;
-        this.messageArea           = null;
-        this.textPresenter         = ScrTextPresenter.UNCHANGED;
-        this.textTarget            = Locale.ROOT;
-        this.minimapBlinkPhase     = false;
-        this.transmissionEnd       = 0L;
-        this.transmissionStart     = false;
-        this.originalAspectRatio   = false;
-        this.observerProduction    = null;
-        this.sideBarTooltipsHidden = false;
-        this.pausedBlink           = false;
-        this.portraitShown         = false;
-        this.chatEdit              = null;
-        this.pausedBlinkTime       = 0L;
 
-        this.resourceBar           = new ResourceBar();
-        this.resourceLayout        = new ResourceRowLayout();
-        this.leaderboard           = new Leaderboard();
-        this.portraitMode          = PORTRAITS_ANIMATED;
-        this.portraitStillPortrait = -1;
-        this.popupLayouts          = new IdentityHashMap<>();
-        this.popupLayers           = new IdentityHashMap<>();
-        this.placedDialogs         = new HashMap<>();
-        this.visionDialog          = new VisionDialog();
-        this.allianceDialog        = new AllianceDialog();
-        this.messagingDialog       = new MessagingDialog();
-        this.hdVariant             = HdConsoleLayout.Variant.WIDE;
-        this.pieceTextures         = new int[ConsoleArt.PIECE_COUNT];
-        this.replayRecordedSpeed   = DEFAULT_RECORDED_SPEED;
-        this.replaySpeedIndex      = DEFAULT_PLAYBACK_SPEED;
-        this.replayMultiplier      = 1;
-        this.replaySeekTarget      = -1;
-        this.minimapTurn           = -1;
-        this.minimapTerrain        = true;
-        this.chatLabelControl      = CHAT_LABEL_CONTROL;
-        this.observerStatistics    = new ObserverStatistics();
-        this.statisticsItemLefts   = new float[PlayerTable.PLAYABLE_PLAYER_SLOTS][STATISTICS_ITEM_COUNT];
-        this.rememberedBuildings   = new RememberedBuildings();
-        this.chatLayoutRace        = "";
-        this.minimapPings          = new MinimapPings(MINIMAP_PING_SLOTS, MINIMAP_PING_FRAMES);
-        this.minimapBlinks         = new HashMap<>();
-        this.transmissionType      = -1;
-        this.pointerX              = -1;
-        this.pointerY              = -1;
+        this.minimapWidth  = 0;
+        this.minimapHeight = 0;
+        this.minimapImage  = null;
+        this.minimapState  = null;
+
+        this.minimapRefresh      = false;
+        this.minimapTerrainStale = false;
+        this.minimapBlinked      = false;
+        this.minimapTurn         = -1;
+
+        this.minimapColorMode = 0;
+        this.minimapTerrain   = true;
+
+        this.rememberedBuildings = new RememberedBuildings();
+        this.minimapPings        = new MinimapPings(MINIMAP_PING_SLOTS, MINIMAP_PING_FRAMES);
+        this.minimapBlinks       = new HashMap<>();
+        this.minimapBlinkPhase   = false;
+
+        this.chatLayout       = null;
+        this.chatLayoutRace   = "";
+        this.textBox          = null;
+        this.chatLabelControl = CHAT_LABEL_CONTROL;
+        this.chatEdit         = null;
+
+        this.messageLines  = null;
+        this.messageArea   = null;
+        this.textPresenter = ScrTextPresenter.UNCHANGED;
+        this.textTarget    = Locale.ROOT;
+
+        this.observerProduction  = null;
+        this.observerStatistics  = new ObserverStatistics();
+        this.statisticsItemLefts = new float[PlayerTable.PLAYABLE_PLAYER_SLOTS][STATISTICS_ITEM_COUNT];
+
         this.sideBar               = new ReplaySideBar();
+        this.sideBarTooltipsHidden = false;
         this.observerPageScale     = 1;
-        this.observerNames         = new String[PlayerTable.PLAYABLE_PLAYER_SLOTS];
-        this.observerApm           = new int[PlayerTable.PLAYABLE_PLAYER_SLOTS];
 
-        this.storage       = storage;
+        this.pointerX     = -1;
+        this.pointerY     = -1;
+        this.hoveredSlot  = -1;
+        this.tooltipHover = null;
+
+        this.resources     = resources;
         this.renderer      = renderer;
         this.fonts         = fonts;
         this.smallFont     = fonts.getFont(InterfaceFonts.SMALL);
@@ -1152,17 +1240,17 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         this.gameCursor    = cursor;
         this.text          = text;
         this.timers        = timers;
+        this.sceneClock    = sceneClock;
         this.tilesetAssets = tilesets;
+
         this.hotkeyProfile = new HotkeyProfile(text, HotkeyProfile.DEVICE, Map.of());
         this.hotkeyPress   = new HotkeyPress();
-        this.statusPanel   = new StatusPanel(text);
-        this.tooltip       = new Tooltip(renderer);
-        this.windowed      = true;
-        this.tooltipHover  = null;
-        this.images        = new InterfaceImageCache(renderer);
-        this.painter       = new ConsoleDialogPainter(renderer, this.images, fonts, records);
-        this.layoutRace    = -1;
-        this.hoveredSlot   = -1;
+
+        this.statusPanel = new StatusPanel(text);
+        this.tooltip     = new Tooltip(renderer);
+
+        this.images  = new InterfaceImageCache(renderer);
+        this.painter = new ConsoleDialogPainter(renderer, this.images, fonts, records);
     }
 
     /**
@@ -1175,20 +1263,30 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
     }
 
     /**
-     * @return the layout of the last drawn race, or {@code null} before drawing
+     * @return the placed layout of the shown console ({@link #setLayout}), or {@code null} before the HUD layout placed it
      */
     public @Nullable ConsoleLayout getLayout() {
         return this.layout;
     }
 
     /**
-     * Finds the rectangle of a console dialog as it was last drawn, placed by the console placement, in interface units from the game screen's
+     * Sets the placed layout the console draws and hits.
+     *
+     * @param layout the placed layout, fitted to the window
+     */
+    @Override
+    public void setLayout(@NotNull ConsoleLayout layout) {
+        this.layout = layout;
+    }
+
+    /**
+     * Finds the rectangle of a console dialog as it was last placed, the console placement included, in interface units from the game screen's
      * top: the console's rows moved down by the view extension, as {@link GameViewport#toScreenY} places the game screen. The minimap dialog is
      * sized by the minimap size of the placement ({@link ScrConsolePlacement#setMinimapSize}).
      *
      * @param dialog    the dialog
      * @param rectangle receives the left, top, width and height
-     * @return {@code true} if the console was drawn with the dialog shown, {@code false} if the dialog is hidden or not drawn yet, the rectangle then unchanged
+     * @return {@code true} if the placed console shows the dialog, {@code false} if the dialog is hidden or no layout is placed yet, the rectangle then unchanged
      */
     @Override
     public boolean findDialogRectangle(ScrConsolePlacement.@NotNull Dialog dialog, float @NotNull [] rectangle) {
@@ -1207,13 +1305,13 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
     }
 
     /**
-     * Finds the rectangle of a control of a console dialog as it was last drawn, placed by the console placement, in interface units; the minimap
-     * area takes the minimap size of the placement.
+     * Finds the rectangle of a control of a console dialog as it was last placed, the console placement included, in interface units; the
+     * minimap area takes the minimap size of the placement.
      *
      * @param dialog    the dialog
-     * @param control   the control's identifier in the dialog's definition
+     * @param control   the control's ID in the dialog's definition
      * @param rectangle receives the left, top, width and height
-     * @return {@code true} if the console was drawn with the dialog and the control shown, {@code false} otherwise, the rectangle then unchanged
+     * @return {@code true} if the placed console shows the dialog and the control, {@code false} otherwise, the rectangle then unchanged
      */
     @Override
     public boolean findControlRectangle(ScrConsolePlacement.@NotNull Dialog dialog, int control, float @NotNull [] rectangle) {
@@ -1225,7 +1323,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         }
 
         for (DialogLayout.Control shown : layout.getControls()) {
-            if (shown.getIdentifier() != control) {
+            if (shown.getId() != control) {
                 continue;
             }
 
@@ -1241,7 +1339,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
     }
 
     /**
-     * @return the view extension of the last drawn console in interface rows, {@code 0} before drawing
+     * @return the view extension of the placed console in interface rows, {@code 0} before it is placed
      */
     private float getViewExtensionRows() {
         ConsoleLayout console = this.layout;
@@ -1250,11 +1348,44 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
     }
 
     /**
-     * Finds the drawn layout of a shown console dialog.
+     * Finds the dialogs of the shown console before the placement: the race console's dialogs as installed, or the observer console's dialogs
+     * where its frames put them for the interface width ({@link #prepare}).
      *
-     * @return the placed layout of the last drawn console, or {@code null} before drawing or for a hidden dialog
+     * @return the dialogs, or {@code null} while the console has loaded none
      */
-    private @Nullable DialogLayout findShownDialog(ScrConsolePlacement.@NotNull Dialog dialog) {
+    @Override
+    public @Nullable ConsoleLayout findInstalledLayout() {
+        if (this.layoutRace < 0) {
+            return null;
+        }
+
+        return this.layoutReplay ? this.observerLayout : this.sdLayout;
+    }
+
+    /**
+     * @return {@code true} if the installed dialogs are the observer console's, {@code false} otherwise
+     */
+    @Override
+    public boolean isObserverConsole() {
+        return this.layoutReplay;
+    }
+
+    /**
+     * @return {@code true} if the race console shows the remastered art, whose dialogs move for a wide interface, {@code false} otherwise
+     */
+    @Override
+    public boolean isRemastered() {
+        return this.hdScale != 0;
+    }
+
+    /**
+     * Finds a dialog of the placed layout while the console shows it.
+     *
+     * @param dialog the dialog
+     * @return the placed dialog, or {@code null} if the placement hides it, a closed pane of the observer console hides it, or no layout is placed
+     */
+    @Override
+    public @Nullable DialogLayout findShownDialog(ScrConsolePlacement.@NotNull Dialog dialog) {
         ConsoleLayout console = this.layout;
         ScrConsolePlacement shownPlacement = this.placement;
 
@@ -1300,20 +1431,20 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
      * Tests the pressed state of a console dialog control: the push button sets it when the left button goes down on the control and keeps
      * it only while the pointer stays on the control; the press itself is the dialog's pressed control, set by the dialog list's routing.
      *
-     * @param console    the console layout
-     * @param layout     one of the console dialogs
-     * @param identifier the control id
+     * @param console the console layout
+     * @param layout  one of the console dialogs
+     * @param id      the control id
      * @return {@code true} if the control shows its pressed state, {@code false} otherwise
      */
-    private boolean isControlPressed(@NotNull ConsoleLayout console, @NotNull DialogLayout layout, int identifier) {
+    private boolean isControlPressed(@NotNull ConsoleLayout console, @NotNull DialogLayout layout, int id) {
         ScrDialog dialog = console.getDialog(layout).getDialog();
 
-        return dialog.getPressedId() == identifier && dialog.getHoveredId() == identifier;
+        return dialog.getPressedId() == id && dialog.getHoveredId() == id;
     }
 
     /**
-     * Sets SC:R's {@code GameTimer} option: the game time shows on the race console ({@link #drawGameTimer}) and the observer console
-     * takes its timer frame ({@link #drawObserver}).
+     * Sets SC:R's {@code GameTimer} option: the game time shows on the race console ({@link #drawGameTimer}) unless the placement hides it, and
+     * the observer console takes its timer frame ({@link #drawObserver}).
      *
      * @param showTimer whether the game time is shown
      */
@@ -1353,14 +1484,33 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
     }
 
     /**
+     * @return how the game's plugins place the race console's dialogs, or {@code null} for the installed console
+     */
+    @Override
+    public @Nullable ScrConsolePlacement getPlacement() {
+        return this.placement;
+    }
+
+    /**
      * Sets how the game's plugins place the console: the dialogs and controls it moves, the text box included, are drawn and hit at their moved
      * places, and with a mask the console art and the console dialogs are drawn, and the console art hit, only where the mask shows them; the
-     * leaderboard, the resource display and the countdown over the game screen are drawn whole.
+     * leaderboard, the resource display and the countdown over the game screen are drawn whole. The readouts it hides are not drawn: the game
+     * timer and the APM of the race console and the message lines of both consoles.
      *
      * @param placement the placement, or {@code null} for the installed console
      */
     public void setPlacement(@Nullable ScrConsolePlacement placement) {
         this.placement = placement;
+    }
+
+    /**
+     * @param readout the readout
+     * @return {@code true} if the placement hides the readout, {@code false} otherwise
+     */
+    private boolean isReadoutHidden(ScrConsolePlacement.@NotNull Readout readout) {
+        ScrConsolePlacement shownPlacement = this.placement;
+
+        return shownPlacement != null && shownPlacement.isReadoutHidden(readout);
     }
 
     /**
@@ -1486,6 +1636,14 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
     }
 
     /**
+     * @return the arrangement of the remastered race console in a wide interface
+     */
+    @Override
+    public HdConsoleLayout.@NotNull Variant getHdVariant() {
+        return this.hdVariant;
+    }
+
+    /**
      * Sets the HD console layout.
      *
      * @param variant the layout variant
@@ -1539,7 +1697,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
     }
 
     /**
-     * Sets the console APM of a live game (the options' Display APM In Game).
+     * Sets the console APM of a live game (the options' Display APM In Game), drawn unless the placement hides it.
      *
      * @param shown     whether it shows ({@code apm_Showing}, a live game that is no observer view)
      * @param apm       the local player's APM
@@ -1590,7 +1748,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
     }
 
     /**
-     * Sets the active hotkey profile ({@code input.hotkeyProfile} and {@code input.hotkeys} of the settings file).
+     * Sets the active hotkey profile ({@code input.hotkeyProfile} and {@code input.hotkeys} of the options).
      *
      * @param name      {@link HotkeyProfile#DEVICE} or {@link HotkeyProfile#NO_HOTKEYS}
      * @param overrides the keys by {@code stat_txt} id
@@ -1645,7 +1803,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
      * @return the dialog, or {@code null} before the console is laid out
      * @throws IOException if the dialog file is missing
      */
-    public @Nullable ScrDialogLayer getTextBoxLayer(boolean chatOpen) throws IOException {
+    public @Nullable ConsoleDialog getTextBoxLayer(boolean chatOpen) throws IOException {
         ConsoleLayout console = this.layout;
 
         if (console == null) {
@@ -1655,11 +1813,11 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         ConsoleDialog textBox = this.getTextBoxDialog(console);
         ScrDialog dialog = textBox.getDialog();
 
-        for (int identifier = CHAT_LABEL_CONTROL; identifier <= CHAT_RECIPIENT_LABEL_CONTROL; identifier++) {
-            ScrControl label = dialog.findControl(identifier);
+        for (int id = CHAT_LABEL_CONTROL; id <= CHAT_RECIPIENT_LABEL_CONTROL; id++) {
+            ScrControl label = dialog.findControl(id);
 
             if (label != null) {
-                label.setVisible(chatOpen && identifier == this.chatLabelControl);
+                label.setVisible(chatOpen && id == this.chatLabelControl);
             }
         }
 
@@ -1705,7 +1863,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         }
 
         ScrDialog dialog = this.getTextBoxDialog(console).getDialog();
-        DialogControl format = ScrDialogControlUtils.findControl(dialog.getDefinition(), CHAT_RECIPIENT_FORMAT_CONTROL);
+        ControlDefinition format = ScrDialogControlUtils.findControl(dialog.getDefinition(), CHAT_RECIPIENT_FORMAT_CONTROL);
 
         return format == null ? "" : dialog.getControlString(format, strings::get);
     }
@@ -1726,7 +1884,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         String race = String.valueOf(ConsoleLayout.RACE_LETTERS.charAt(Math.clamp(this.layoutRace, 0, ScrRaceIds.PLAYABLE_COUNT - 1)));
 
         if (this.chatLayout == null || !this.chatLayoutRace.equals(race)) {
-            this.chatLayout     = DialogLayout.load(this.storage, race + "textbox");
+            this.chatLayout     = DialogLayout.load(this.resources, race + "textbox");
             this.chatLayoutRace = race;
         }
 
@@ -1785,7 +1943,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
      * @param slot    the font slot
      * @return {@code true} if the text fits, {@code false} otherwise
      */
-    public boolean isPopupTextFitting(@NotNull DialogControl control, @NotNull String text, int slot) {
+    public boolean isPopupTextFitting(@NotNull ControlDefinition control, @NotNull String text, int slot) {
         int width = (int) this.painter.measure(slot, text);
         int rows = (int) ((control.getHeight() - 1) / this.painter.getLineHeight(slot)) - 1;
 
@@ -1793,49 +1951,32 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
     }
 
     /**
-     * Returns a cached modal layer whose position follows the current console placement.
+     * Returns a popup as an open dialog of the client's dialog stack, placed at the current console placement ({@link ScrDialog#setAnchor}).
      *
-     * @param dialog the popup
-     * @return its layer, cached per dialog
+     * @param dialog the popup, a modal dialog
+     * @return the popup
      */
-    public @NotNull ScrDialogLayer getPopupLayer(@NotNull ScrDialog dialog) {
-        return this.popupLayers.computeIfAbsent(dialog, key -> new ScrDialogLayer() {
-            /**
-             * @return the dialog's runtime state
-             */
-            @Override
-            public @NotNull ScrDialog getDialog() {
-                return key;
-            }
+    public @NotNull ScrDialog getPopupLayer(@NotNull ScrDialog dialog) {
+        if (dialog.findAnchor() == null) {
+            dialog.setAnchor(this::placePopupDialog);
+        }
 
-            /**
-             * @return the dialog's left edge in interface pixels
-             */
-            @Override
-            public float getLeft() {
-                ConsoleLayout console = ConsoleView.this.layout;
+        return dialog;
+    }
 
-                return console == null ? key.getDefinition().getX() : ConsoleView.this.getPopupLayout(key, console).getX();
-            }
+    /**
+     * Moves a popup to its place at the current console placement, or to its dialog rectangle before the console is laid out.
+     */
+    private void placePopupDialog(@NotNull ScrDialog dialog) {
+        ConsoleLayout console = this.layout;
 
-            /**
-             * @return the dialog's top edge in interface pixels
-             */
-            @Override
-            public float getTop() {
-                ConsoleLayout console = ConsoleView.this.layout;
+        if (console == null) {
+            dialog.setPosition(dialog.getDefinition().getX(), dialog.getDefinition().getY());
+        } else {
+            DialogLayout placed = this.getPopupLayout(dialog, console);
 
-                return console == null ? key.getDefinition().getY() : ConsoleView.this.getPopupLayout(key, console).getY();
-            }
-
-            /**
-             * @return {@code true} if the dialog takes all input while open, {@code false} otherwise
-             */
-            @Override
-            public boolean isModal() {
-                return true;
-            }
-        });
+            dialog.setPosition(placed.getX(), placed.getY());
+        }
     }
 
     /**
@@ -1881,7 +2022,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
      * @return the open alliance dialog ({@code allyfltr} in a game) as an open dialog, or {@code null}
      * @throws IOException if the dialog cannot be loaded
      */
-    public @Nullable ScrDialogLayer getAllianceLayer() throws IOException {
+    public @Nullable ScrDialog getAllianceLayer() throws IOException {
         return this.allianceDialog.isOpen() ? this.getPopupLayer(this.getAlliancePopup()) : null;
     }
 
@@ -1889,7 +2030,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
      * @return the open Messaging dialog ({@code msgfltr}) as an open dialog, or {@code null}
      * @throws IOException if the dialog cannot be loaded
      */
-    public @Nullable ScrDialogLayer getMessagingLayer() throws IOException {
+    public @Nullable ScrDialog getMessagingLayer() throws IOException {
         return this.messagingDialog.isOpen() ? this.getPopupLayer(this.getMessagingPopup()) : null;
     }
 
@@ -1897,7 +2038,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
      * @return the replay vision dialog ({@code allyfltr}) as an open dialog, or {@code null} when it is closed
      * @throws IOException if the dialog cannot be loaded
      */
-    public @Nullable ScrDialogLayer getVisionLayer() throws IOException {
+    public @Nullable ScrDialog getVisionLayer() throws IOException {
         return this.visionDialog.isOpen() ? this.getPopupLayer(this.getVisionPopup()) : null;
     }
 
@@ -1911,11 +2052,11 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
     /**
      * Returns the unit a selection panel control shows (cargo slots and group grid).
      *
-     * @param identifier the {@code statdata} control
+     * @param id the {@code statdata} control
      * @return the shown unit, or {@code null}
      */
-    public @Nullable Unit getPanelControlUnit(int identifier) {
-        StatusPanel.Control shown = this.statusPanel.getControl(identifier);
+    public @Nullable Unit getPanelControlUnit(int id) {
+        StatusPanel.Control shown = this.statusPanel.getControl(id);
 
         return shown == null ? null : shown.getUnit();
     }
@@ -2029,28 +2170,28 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         }
 
         Unit active = model.getSelection().getActiveUnit();
-        StatusPanel.Control shown = this.statusPanel.getControl(control.getIdentifier());
+        StatusPanel.Control shown = this.statusPanel.getControl(control.getId());
 
         if (active == null || shown == null) {
             return "";
         }
 
-        int identifier = control.getIdentifier();
+        int id = control.getId();
         StatusPanel.Icon icon = shown.getIcon();
 
-        if (identifier <= LAST_QUEUE_SLOT || identifier == CHILD_SLOT) {
+        if (id <= LAST_QUEUE_SLOT || id == CHILD_SLOT) {
             return icon == null ? "" : ProductionTooltipUtils.buildQueue(model.getView(), this.text, active, icon);
         }
 
-        if (identifier == RESEARCH_SLOT) {
+        if (id == RESEARCH_SLOT) {
             return icon == null ? "" : ProductionTooltipUtils.buildCancel(model.getView(), this.text, icon);
         }
 
-        if (identifier <= LAST_STAT_ICON) {
+        if (id <= LAST_STAT_ICON) {
             return icon == null ? "" : StatIconTooltipUtils.build(model.getView(), this.text, active, icon);
         }
 
-        if (identifier <= LAST_CARGO_SLOT) {
+        if (id <= LAST_CARGO_SLOT) {
             Unit loaded = shown.getUnit();
 
             return loaded == null
@@ -2086,8 +2227,8 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
     public @NotNull List<Unit> getPanelUnits() {
         List<Unit> units = new ArrayList<>();
 
-        for (int identifier = FIRST_GROUP_SLOT; identifier <= LAST_GROUP_SLOT; identifier++) {
-            StatusPanel.Control shown = this.statusPanel.getControl(identifier);
+        for (int id = FIRST_GROUP_SLOT; id <= LAST_GROUP_SLOT; id++) {
+            StatusPanel.Control shown = this.statusPanel.getControl(id);
 
             if (shown != null && shown.getUnit() != null) {
                 units.add(shown.getUnit());
@@ -2098,19 +2239,32 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
     }
 
     /**
-     * Sets the replay statistics inputs: player names by slot and the APM of each slot.
+     * Updates the replay statistics rows from the game: rebuilds the rows for another game view with the names, takes each slot's supply,
+     * workers and APM, and arms the counting timer that moves the shown minerals and gas on the interface timer pump ({@link #pumpTimers}).
      *
+     * @param view  the game view
      * @param names the names by slot from the replay header
      * @param apm   the APM of slots {@code 0..7}
      */
-    public void setObserverInputs(@Nullable String @NotNull [] names, int @NotNull [] apm) {
-        this.observerNames = names.clone();
-        this.observerApm   = apm.clone();
+    public void updateObserverStatistics(@NotNull ScrGameView view, @Nullable String @NotNull [] names, int @NotNull [] apm) {
+        if (this.observerStatistics.getView() != view) {
+            GluText strings = this.gluText;
+
+            this.observerStatistics.reset(view, names, strings == null ? "Computer" : strings.get("slotCOMPUTER"));
+        }
+
+        this.observerStatistics.update(apm);
+
+        if (!this.timers.isArmed(this.observerStatistics, STATISTICS_TIMER)) {
+            this.timers.arm(this.observerStatistics, STATISTICS_TIMER, ResourceBar.TICK_INTERVAL,
+                            (int) this.sceneClock.getAsLong(), clock -> this.observerStatistics.tick());
+        }
     }
 
     /**
      * @return the replay side bar and the visibility of the panes it shows and hides
      */
+    @Override
     public @NotNull ReplaySideBar getReplaySideBar() {
         return this.sideBar;
     }
@@ -2150,6 +2304,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
      * @param screenY the screen y
      * @return {@code true} if the point is on the bar, {@code false} otherwise
      */
+    @Override
     public boolean isSideBarHit(float screenX, float screenY) {
         float[] bar = this.getSideBarRectangle();
 
@@ -2206,47 +2361,32 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
     }
 
     /**
-     * Draws the console of the model over a screen rectangle.
+     * Prepares the console of the model for its HUD layout and the drawing: loads the dialogs and the art of the model's race, or the observer
+     * console's dialogs, places the remastered art's pieces for the interface width and puts the observer console's dialogs where its frames
+     * stand. The HUD layout ({@link ScrHudLayout}) then places the dialogs ({@link #setLayout}). A console prepared for the same race and width
+     * stays as it is.
      *
      * @param model    the console model, updated for the current frame
      * @param viewport the client's screen geometry: the window, the interface and the game view
-     * @param camera   the camera, for the minimap's view frame ({@link GameViewport#getMapView})
      * @throws IOException           if an interface image cannot be decoded
      * @throws IllegalStateException if the console art of the race is not loaded
      */
-    public void draw(@NotNull ConsoleModel model, @NotNull GameViewport viewport, @NotNull ClientCamera camera) throws IOException {
-        float width = viewport.getWindowWidth();
-        float height = viewport.getWindowHeight();
-        float[] view = viewport.getMapView(camera);
-        float viewLeft = view[GameViewport.MAP_VIEW_LEFT_INDEX];
-        float viewTop = view[GameViewport.MAP_VIEW_TOP_INDEX];
-        float viewWidth = view[GameViewport.MAP_VIEW_WIDTH_INDEX];
-        float viewHeight = view[GameViewport.MAP_VIEW_HEIGHT_INDEX];
+    public void prepare(@NotNull ConsoleModel model, @NotNull GameViewport viewport) throws IOException {
         InterfaceAssets loaded = this.assets;
 
         if (loaded == null) {
             return;
         }
 
-        // The interface loop pumps the client's timer list once; in game this is the console's frame.
-        this.timers.pump((int) UiClockUtils.getHostTimeMilliseconds());
-
-        this.pictureView = model.getView();
-
-        // Text path, shared with the renderer's developer text.
-        this.fonts.setViewport(getAssetSet(this.hdScale), width, height);
-
         int race = Math.clamp(model.getRace(), 0, ScrRaceIds.PLAYABLE_COUNT - 1);
         boolean replay = model.getPerspective() == CommandCard.Perspective.NATIVE_REPLAY;
 
-        this.rememberedBuildings.update(model.getView(), model.getView().getCurrentFrame());
-
         if (race != this.layoutRace || replay != this.layoutReplay) {
-            // A failed load is tried again on the next draw.
+            // A failed load is tried again on the next preparation.
             this.layoutRace   = -1;
             this.layoutReplay = replay;
-            this.sdLayout     = ConsoleLayout.load(this.storage, race, replay, this.hdScale != 0);
-            this.layout       = this.sdLayout;
+            this.sdLayout     = ConsoleLayout.load(this.resources, race, replay, this.hdScale != 0);
+            this.layout       = null;
 
             this.releaseConsoleArt();
 
@@ -2285,7 +2425,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         }
 
         if (replay) {
-            this.drawObserver(model, loaded, viewport, viewLeft, viewTop, viewWidth, viewHeight);
+            this.prepareObserver(loaded, viewport.getInterfaceWidth());
 
             return;
         }
@@ -2296,29 +2436,92 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
             throw Exceptions.newIllegalStateException("The console art of race {0} is not loaded.", race);
         }
 
-        ConsoleLayout console;
+        // W = trunc(clamp(aspect, 4/3, 16/9) * 480), from the shared viewport.
+        float interfaceWidth = viewport.getInterfaceWidth();
 
-        if (this.hdScale == 0) {
-            console = this.sdLayout;
-        } else {
-            // W = trunc(clamp(aspect, 4/3, 16/9) * 480), from the shared viewport.
-            float interfaceWidth = viewport.getInterfaceWidth();
+        if (this.hdScale != 0 && interfaceWidth != this.layoutWidth) {
+            art.placePieces(interfaceWidth, this.hdVariant);
 
-            if (interfaceWidth != this.layoutWidth || this.hdLayout == null) {
-                this.hdLayout = HdConsoleLayout.createLayout(this.sdLayout, interfaceWidth, this.hdVariant);
+            this.layoutWidth = interfaceWidth;
+        }
+    }
 
-                art.placePieces(interfaceWidth, this.hdVariant);
+    /**
+     * Puts the observer console's dialogs and its unit frame where the frame with the timer band places them for the interface width.
+     */
+    private void prepareObserver(@NotNull InterfaceAssets loaded, int interfaceWidth) throws IOException {
+        ConsoleLayout replay = this.sdLayout;
 
-                this.layoutWidth = interfaceWidth;
-            }
-
-            console = this.hdLayout;
+        if (replay == null || this.observerLayout != null && interfaceWidth == this.observerWidth) {
+            return;
         }
 
-        console     = this.placeDialogs(console);
-        this.layout = console;
+        InterfaceImageCache.Sprite squareRight = this.images.getImage(loaded, ObserverConsoleUtils.SQUARE_RIGHT);
+        InterfaceImageCache.Sprite squareFull = this.images.getImage(loaded, ObserverConsoleUtils.SQUARE_FULL);
 
-        console.setViewport(viewport);
+        this.observerLayout = ObserverConsoleUtils.createLayout(replay,
+                                                                interfaceWidth,
+                                                                squareRight.getHeight(),
+                                                                squareFull.getWidth(), squareFull.getHeight());
+        this.observerWidth  = interfaceWidth;
+    }
+
+    /**
+     * Runs the due timers of the client's interface timer list at the scene clock: the console's step of the interface loop, once per pass of
+     * the in-game update step.
+     */
+    public void pumpTimers() {
+        this.timers.pump((int) this.sceneClock.getAsLong());
+    }
+
+    /**
+     * Draws the console of the model over a screen rectangle at the dialogs its HUD layout placed ({@link #setLayout}), prepared first
+     * ({@link #prepare}); a console whose dialogs are not placed yet is not drawn.
+     *
+     * @param model    the console model, updated for the current frame
+     * @param viewport the client's screen geometry: the window, the interface and the game view
+     * @param camera   the camera, for the minimap's view frame ({@link GameViewport#getMapView})
+     * @throws IOException           if an interface image cannot be decoded
+     * @throws IllegalStateException if the console art of the race is not loaded
+     */
+    public void draw(@NotNull ConsoleModel model, @NotNull GameViewport viewport, @NotNull ClientCamera camera) throws IOException {
+        float width = viewport.getWindowWidth();
+        float height = viewport.getWindowHeight();
+        float[] view = viewport.getMapView(camera);
+        float viewLeft = view[GameViewport.MAP_VIEW_LEFT_INDEX];
+        float viewTop = view[GameViewport.MAP_VIEW_TOP_INDEX];
+        float viewWidth = view[GameViewport.MAP_VIEW_WIDTH_INDEX];
+        float viewHeight = view[GameViewport.MAP_VIEW_HEIGHT_INDEX];
+        InterfaceAssets loaded = this.assets;
+
+        if (loaded == null) {
+            return;
+        }
+
+        this.pictureView = model.getView();
+
+        // Text path, shared with the renderer's developer text.
+        this.fonts.setViewport(getAssetSet(this.hdScale), width, height);
+
+        this.rememberedBuildings.update(model.getView(), model.getView().getCurrentFrame());
+
+        if (this.layout == null) {
+            return;
+        }
+
+        if (this.layoutReplay) {
+            this.drawObserver(model, loaded, viewport, viewLeft, viewTop, viewWidth, viewHeight);
+
+            return;
+        }
+
+        int race = this.layoutRace;
+        ConsoleArt art = this.consoleArt;
+        ConsoleLayout console = this.layout;
+
+        if (art == null || console == null) {
+            throw Exceptions.newIllegalStateException("The console art of race {0} is not loaded.", race);
+        }
 
         ScrConsolePlacement shownPlacement = this.placement;
 
@@ -2399,12 +2602,13 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
     }
 
     /**
-     * Draws the optional time plate and the game clock centered on the time pen ({@link GameTimerLayout#ofRaceConsole}).
+     * Draws the optional time plate and the game clock centered on the time pen ({@link GameTimerLayout#ofRaceConsole}), unless the placement
+     * hides the game timer ({@link ScrConsolePlacement.Readout#GAME_TIMER}).
      * The console class of the art ({@link ConsoleKind}) places the plate and the pen; the plate is drawn only when the
      * console art has it, and the clock does not depend on it.
      */
     private void drawGameTimer(@NotNull ConsoleModel model, @NotNull ConsoleLayout console, @NotNull InterfaceAssets loaded) throws IOException {
-        if (!this.showTimer) {
+        if (!this.showTimer || this.isReadoutHidden(ScrConsolePlacement.Readout.GAME_TIMER)) {
             return;
         }
 
@@ -2434,11 +2638,12 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
     }
 
     /**
-     * Draws the optional APM plate, then the local APM value right aligned in its selected color ({@link ConsoleKind#calculateApmTextRight}).
+     * Draws the optional APM plate, then the local APM value right aligned in its selected color ({@link ConsoleKind#calculateApmTextRight}),
+     * unless the placement hides the APM ({@link ScrConsolePlacement.Readout#APM}).
      * The console class of the art ({@link ConsoleKind}) places the plate and the pen.
      */
     private void drawApm(@NotNull ConsoleLayout console, @NotNull InterfaceAssets loaded) throws IOException {
-        if (!this.showApm) {
+        if (!this.showApm || this.isReadoutHidden(ScrConsolePlacement.Readout.APM)) {
             return;
         }
 
@@ -2491,7 +2696,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
      * Draws the trigger countdown at the top-anchored resource control while its display value is visible.
      */
     private void drawCountdown(@NotNull ConsoleModel model, @NotNull ConsoleLayout console, @NotNull GameViewport viewport) {
-        TriggerContext context = model.getView().getTriggerContext();
+        ScrTriggerContext context = model.getView().getTriggerContext();
 
         if (context == null) {
             return;
@@ -2499,7 +2704,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
 
         int seconds = context.getCountdownDisplay();
 
-        if (seconds == TriggerContext.COUNTDOWN_HIDDEN) {
+        if (seconds == ScrTriggerContext.COUNTDOWN_HIDDEN) {
             return;
         }
 
@@ -2523,13 +2728,13 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
 
         if (!this.timers.isArmed(this.resourceBar, RESOURCE_TIMER)) {
             this.timers.arm(this.resourceBar, RESOURCE_TIMER, ResourceBar.TICK_INTERVAL,
-                            (int) UiClockUtils.getHostTimeMilliseconds(), clock -> this.resourceBar.tick());
+                            (int) this.sceneClock.getAsLong(), clock -> this.resourceBar.tick());
         }
 
         layout.reset();
 
         for (ResourceBar.Counter counter : this.resourceBar.update(model.getView(), model.getPlayer(), model.getRace())) {
-            DialogLayout.Control control = resources.getControl(counter.getControlIdentifier());
+            DialogLayout.Control control = resources.getControl(counter.getControlId());
             int icon = counter.getIcon();
             InterfaceAssets.ScaledImage image = this.getSheetImage(loaded, RESOURCE_SHEET, icon);
             Picture picture = this.findResourceIconPicture(icon);
@@ -2597,11 +2802,8 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         }
 
         if (!this.timers.isArmed(this.leaderboard, LEADERBOARD_TIMER)) {
-            this.timers.arm(this.leaderboard,
-                            LEADERBOARD_TIMER,
-                            Leaderboard.TICK_MILLISECONDS,
-                            (int) UiClockUtils.getHostTimeMilliseconds(),
-                            clock -> this.leaderboard.tick());
+            this.timers.arm(this.leaderboard, LEADERBOARD_TIMER, Leaderboard.TICK_MILLISECONDS,
+                            (int) this.sceneClock.getAsLong(), clock -> this.leaderboard.tick());
         }
 
         this.leaderboard.update(model.getView(), model.getPresentation(), this.text);
@@ -2613,7 +2815,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         DialogLayout dialog = this.leaderboardLayout;
 
         if (dialog == null) {
-            dialog                 = DialogLayout.load(this.storage, "statlb");
+            dialog                 = DialogLayout.load(this.resources, "statlb");
             this.leaderboardLayout = dialog;
         }
 
@@ -2746,18 +2948,18 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         }
 
         for (DialogLayout.Control control : panel.getControls()) {
-            StatusPanel.Control shown = this.statusPanel.getControl(control.getIdentifier());
+            StatusPanel.Control shown = this.statusPanel.getControl(control.getId());
 
             if (shown == null) {
                 continue;
             }
 
-            int identifier = control.getIdentifier();
+            int id = control.getId();
 
-            if (identifier < 0) {
+            if (id < 0) {
                 this.drawCodedText(console, control, shown.getText());
-            } else if (identifier == PROGRESS_QUEUE_CONTROL || identifier == PROGRESS_CONSTRUCTION_CONTROL ||
-                       identifier == PROGRESS_RESEARCH_CONTROL || identifier == PROGRESS_EGG_CONTROL) {
+            } else if (id == PROGRESS_QUEUE_CONTROL || id == PROGRESS_CONSTRUCTION_CONTROL ||
+                       id == PROGRESS_RESEARCH_CONTROL || id == PROGRESS_EGG_CONTROL) {
                 this.drawProgressBar(console, loaded, control, shown.getValue());
             } else if (shown.getUnit() != null) {
                 this.drawUnitBox(console, loaded, control, shown, units, replay, model);
@@ -2778,7 +2980,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
                              boolean replay,
                              @NotNull ConsoleModel model) throws IOException {
         Unit unit = shown.getUnit();
-        boolean cargo = control.getIdentifier() >= FIRST_CARGO_SLOT && control.getIdentifier() <= LAST_CARGO_SLOT;
+        boolean cargo = control.getId() >= FIRST_CARGO_SLOT && control.getId() <= LAST_CARGO_SLOT;
         int status = unit.getStatus();
         int frame;
         int tint = WHITE_RGBA;
@@ -2840,7 +3042,6 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
                                float x, float y,
                                int width, int height,
                                boolean groupSheet) throws IOException {
-
         // An added wireframe has its own frame above the installed ones.
         if (!loaded.isAddedSheetFrame(sheet, frame)) {
             if (frame >= ScrUnitIds.NONE) {
@@ -2853,7 +3054,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         }
 
         InterfaceAssets.ScaledImage strip = this.getSheetImage(loaded, sheet, frame);
-        int texture = this.painter.getSheetFrame(sheet, frame, null).getTexture();
+        Texture texture = this.painter.getSheetFrame(sheet, frame, null).getTexture();
         int cellPixels = strip.getImage().getHeight();
         int cells = strip.getImage().getWidth() / Math.max(1, cellPixels);
         float scale = console.getScale();
@@ -2882,12 +3083,12 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
                                  @NotNull DialogLayout.Control control,
                                  @NotNull StatusPanel.Control shown) throws IOException {
         StatusPanel.Icon icon = shown.getIcon();
-        int identifier = control.getIdentifier();
-        boolean statIcon = identifier >= FIRST_STAT_ICON && identifier <= LAST_STAT_ICON;
+        int id = control.getId();
+        boolean statIcon = id >= FIRST_STAT_ICON && id <= LAST_STAT_ICON;
         boolean hd = !isStandardDefinition(loaded);
         // Other icon buttons: background first; stat icons: icon first, level box on top.
         // The box frame plus 1 while pressed (bit 30).
-        boolean pressed = shown.isEnabled() && this.isControlPressed(console, console.getSelectionPanel(), identifier);
+        boolean pressed = shown.isEnabled() && this.isControlPressed(console, console.getSelectionPanel(), id);
 
         if (!statIcon && shown.getStyle() != 0) {
             this.drawSheetFrame(console,
@@ -3000,16 +3201,15 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
     }
 
     /**
-     * Places the game cursor of the frame at a screen position with the interface scale of the last drawn console; the
-     * present draws it over the whole frame.
+     * Places the game cursor of the frame at a screen position with the interface scale of the placed console; the present draws it over the
+     * whole frame.
      *
-     * @param cursor          the cursor state
-     * @param scrollDirection the edge scroll direction for {@link WorldInterface.Cursor#SCROLL}
-     * @param screenX         the pointer column in framebuffer pixels
-     * @param screenY         the pointer row in framebuffer pixels
-     * @param milliseconds    a real-time clock in milliseconds that drives the cursor animation
+     * @param context      the cursor context, shown with its native picture ({@link ScrCursorUtils#getPictureName})
+     * @param screenX      the pointer column in framebuffer pixels
+     * @param screenY      the pointer row in framebuffer pixels
+     * @param milliseconds a real-time clock in milliseconds that drives the cursor animation
      */
-    public void placeCursor(@NotNull WorldInterface.Cursor cursor, int scrollDirection, float screenX, float screenY, long milliseconds) {
+    public void placeCursor(@NotNull CursorContext context, float screenX, float screenY, long milliseconds) {
         InterfaceAssets loaded = this.assets;
         ConsoleLayout console = this.layout;
 
@@ -3018,7 +3218,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         }
 
         // The shared cursor of the glue and the game (GameCursor: sheet per quality, 100 ms frames, hot spot).
-        this.gameCursor.place(loaded, getCursorName(cursor, scrollDirection), screenX, screenY, console.getScale(), milliseconds);
+        this.gameCursor.place(loaded, ScrCursorUtils.getPictureName(context), screenX, screenY, console.getScale(), milliseconds);
     }
 
     private void drawCommandCard(@NotNull ConsoleModel model, @NotNull ConsoleLayout console, @NotNull InterfaceAssets loaded) throws IOException {
@@ -3099,7 +3299,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
             return;
         }
 
-        long now = UiClockUtils.getHostTimeMilliseconds();
+        long now = this.sceneClock.getAsLong();
 
         // While paused, toggle the blink after its interval and retain the toggle time.
         if (this.replayPaused && now - this.pausedBlinkTime > PAUSED_BLINK_INTERVAL) {
@@ -3169,7 +3369,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
             return;
         }
 
-        DialogControl prompt = ScrDialogControlUtils.findControl(dialog.getDefinition(), MODE_PROMPT_CONTROL);
+        ControlDefinition prompt = ScrDialogControlUtils.findControl(dialog.getDefinition(), MODE_PROMPT_CONTROL);
 
         if (prompt == null) {
             return;
@@ -3204,7 +3404,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
             }
         } else {
             DialogLayout.Control terrain = console.getMinimap().getControl(this.layoutReplay ? VISION_BUTTON : TERRAIN_BUTTON);
-            boolean terrainPressed = this.isControlPressed(console, console.getMinimap(), terrain.getIdentifier());
+            boolean terrainPressed = this.isControlPressed(console, console.getMinimap(), terrain.getId());
 
             // In HD the frame of buttons 2/4 is drawn at (-1, +4); the text is not moved.
             this.drawSheetFrame(console,
@@ -3221,8 +3421,8 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         float menuX = menu.getX() + (this.layoutRace == ZERG_RACE || this.layoutReplay ? MENU_SHIFT_X : 0) +
                       (!isStandardDefinition(loaded) && this.layoutRace == ZERG_RACE ? MENU_HD_SHIFT_X : 0);
         ScrDialog menuDialog = console.getMenuDialog();
-        boolean menuHovered = menuDialog.getHoveredId() == menu.getIdentifier();
-        boolean menuPressed = menuHovered && menuDialog.getPressedId() == menu.getIdentifier();
+        boolean menuHovered = menuDialog.getHoveredId() == menu.getId();
+        boolean menuPressed = menuHovered && menuDialog.getPressedId() == menu.getId();
 
         this.drawSheetFrame(console, loaded, sheet, menuPressed ? PRESSED_BUTTON_OFFSET : NORMAL_BUTTON_OFFSET, menuX, menu.getY(), WHITE_RGBA);
 
@@ -3276,7 +3476,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         dialog.setFocused(dialog.findControl(CHAT_EDIT_CONTROL));
         dialog.requireControl(MODE_PROMPT_CONTROL).setVisible(false);
 
-        DialogControl labelControl = ScrDialogControlUtils.findControl(dialog.getDefinition(), this.chatLabelControl);
+        ControlDefinition labelControl = ScrDialogControlUtils.findControl(dialog.getDefinition(), this.chatLabelControl);
 
         if (labelControl == null) {
             return;
@@ -3306,7 +3506,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
 
         // EDITTEXT through the shared edit draw; the pen is the control left, which moved past the label (pad 0), and in game
         // (resource set 2) the end of the text stays visible.
-        DialogControl editDefinition = ScrDialogControlUtils.findControl(dialog.getDefinition(), CHAT_EDIT_CONTROL);
+        ControlDefinition editDefinition = ScrDialogControlUtils.findControl(dialog.getDefinition(), CHAT_EDIT_CONTROL);
         InterfaceAssets loaded = this.assets;
 
         if (editDefinition == null || loaded == null) {
@@ -3332,7 +3532,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         ScrDialog dialog = this.visionPopup;
 
         if (dialog == null) {
-            dialog           = new ScrDialog(ScrDialogImportUtils.load(this.storage, "allyfltr"));
+            dialog           = new ScrDialog(this.resources.readDialog("allyfltr"), true);
             this.visionPopup = dialog;
 
             // The default OK button shows its focus outline while no control has focus.
@@ -3370,7 +3570,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         this.painter.begin(console, loaded);
 
         DialogDefinition definition = popup.getDefinition();
-        DialogControl title = ScrDialogControlUtils.findControl(definition, VISION_TITLE);
+        ControlDefinition title = ScrDialogControlUtils.findControl(definition, VISION_TITLE);
 
         if (title != null) {
             ControlPainterUtils.drawText(this.painter,
@@ -3383,7 +3583,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
 
         // The vision column's two-line header (RTEXT 28, 29); event 14/10 hides only the alliance header 27 in a replay.
         for (int header : VISION_HEADERS) {
-            DialogControl control = ScrDialogControlUtils.findControl(definition, header);
+            ControlDefinition control = ScrDialogControlUtils.findControl(definition, header);
 
             if (control != null && controls != null) {
                 ControlPainterUtils.drawText(this.painter,
@@ -3440,18 +3640,18 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
 
     private void drawVisionCheckBox(@NotNull ScrDialog popup,
                                     @NotNull DialogLayout dialog,
-                                    int identifier,
+                                    int id,
                                     boolean checked,
                                     @NotNull String text,
                                     int hovered,
                                     @NotNull String sheet) throws IOException {
-        DialogControl control = ScrDialogControlUtils.findControl(popup.getDefinition(), identifier);
+        ControlDefinition control = ScrDialogControlUtils.findControl(popup.getDefinition(), id);
 
         if (control == null) {
             return;
         }
 
-        popup.requireControl(identifier).setChecked(checked);
+        popup.requireControl(id).setChecked(checked);
 
         this.drawCheckBox(popup, dialog, control, text, hovered, sheet, true);
     }
@@ -3482,10 +3682,10 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         // The shared control draw of the type table (push buttons in the 3-slice style 4, base 112).
         this.painter.begin(console, loaded);
 
-        List<DialogControl> controls = dialog.getDefinition().getControls();
+        List<ControlDefinition> controls = dialog.getDefinition().getControls();
 
         for (int index = 0; index < controls.size(); index++) {
-            DialogControl control = controls.get(index);
+            ControlDefinition control = controls.get(index);
             DialogLayout.Control placedControl = placed.getControls().get(index);
             ListBox list = this.popupList;
 
@@ -3521,7 +3721,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
      * @return the created {@link ListBox} instance, now the dialog's control of the definition
      * @throws IllegalArgumentException if the dialog has neither the definition nor a control with its id
      */
-    public @NotNull ListBox openPopupList(@NotNull ScrDialog dialog, @NotNull DialogControl control) {
+    public @NotNull ListBox openPopupList(@NotNull ScrDialog dialog, @NotNull ControlDefinition control) {
         ListBox list = dialog.attach(new ListBox(control, this.getDialogSheet()));
 
         list.setTransparent(true);
@@ -3545,7 +3745,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
      * @param text    the text
      * @return the width in interface pixels
      */
-    public float measurePopupText(@NotNull DialogControl control, @NotNull String text) {
+    public float measurePopupText(@NotNull ControlDefinition control, @NotNull String text) {
         return this.painter.measure(this.painter.getControlFontSlot(control), text);
     }
 
@@ -3570,7 +3770,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
      * @param list the popup's list
      * @param key  the key
      */
-    public void pressPopupListKey(@NotNull ListBox list, @NotNull DialogKey key) {
+    public void pressPopupListKey(@NotNull ListBox list, @NotNull UiKey key) {
         list.pressKey(this.painter, key);
     }
 
@@ -3582,7 +3782,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         ScrDialog dialog = this.alliancePopup;
 
         if (dialog == null) {
-            dialog             = new ScrDialog(ScrDialogImportUtils.load(this.storage, "allyfltr"));
+            dialog             = new ScrDialog(this.resources.readDialog("allyfltr"), true);
             this.alliancePopup = dialog;
 
             // OK (DEFPUSHBUTTON -2) shows the focus outline while no control has the focus.
@@ -3619,24 +3819,24 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         ScrDialog dialog = this.messagingPopup;
 
         if (dialog == null) {
-            DialogDefinition definition = ScrDialogImportUtils.load(this.storage, "msgfltr");
+            DialogDefinition definition = this.resources.readDialog("msgfltr");
 
-            dialog              = new ScrDialog(definition);
+            dialog              = new ScrDialog(definition, true);
             this.messagingPopup = dialog;
 
-            DialogControl list = ScrDialogControlUtils.findControl(definition, MessagingDialog.LIST);
+            ControlDefinition list = ScrDialogControlUtils.findControl(definition, MessagingDialog.LIST);
 
             if (list != null) {
                 this.messagingList = dialog.attach(new ComboBox(list, this.getDialogSheet()));
             }
         }
 
-        for (int identifier : new int[]{MessagingDialog.PLAYER, MessagingDialog.EVERYONE, MessagingDialog.ALLIES}) {
-            ScrControl button = dialog.findControl(identifier);
+        for (int id : new int[]{MessagingDialog.PLAYER, MessagingDialog.EVERYONE, MessagingDialog.ALLIES}) {
+            ScrControl button = dialog.findControl(id);
 
             if (button != null) {
-                button.setEnabled(this.messagingDialog.isEnabled(identifier));
-                button.setChecked(this.messagingDialog.isChecked(identifier));
+                button.setEnabled(this.messagingDialog.isEnabled(id));
+                button.setChecked(this.messagingDialog.isChecked(id));
             }
         }
 
@@ -3677,20 +3877,20 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
     /**
      * Activates a control of the alliance dialog.
      *
-     * @param identifier the released control
+     * @param id the released control
      * @return {@code true} if Accept closed the dialog, {@code false} otherwise
      */
-    public boolean activateAllianceControl(int identifier) {
-        if (identifier == AllianceDialog.ACCEPT) {
+    public boolean activateAllianceControl(int id) {
+        if (id == AllianceDialog.ACCEPT) {
             this.allianceDialog.close();
 
             return true;
         }
 
-        if (identifier == AllianceDialog.CANCEL) {
+        if (id == AllianceDialog.CANCEL) {
             this.allianceDialog.close();
         } else {
-            this.allianceDialog.press(identifier);
+            this.allianceDialog.press(id);
         }
 
         return false;
@@ -3699,14 +3899,14 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
     /**
      * Activates a control of the Messaging dialog: the radio buttons check, the list opens or closes, Accept and Cancel close.
      *
-     * @param identifier the released control
+     * @param id the released control
      * @return the accepted recipient byte, or {@code -1}
      * @throws IOException if the dialog cannot be loaded
      */
-    public int activateMessagingControl(int identifier) throws IOException {
+    public int activateMessagingControl(int id) throws IOException {
         ComboBox list = this.messagingList;
 
-        switch (identifier) {
+        switch (id) {
             case MessagingDialog.ACCEPT -> {
                 if (list != null) {
                     list.setOpen(false);
@@ -3726,7 +3926,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
                     list.setOpen(this.painter, !list.isOpen(), 0, ConsoleLayout.INTERFACE_HEIGHT);
                 }
             }
-            default -> this.messagingDialog.select(identifier);
+            default -> this.messagingDialog.select(id);
         }
 
         return -1;
@@ -3780,7 +3980,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         DialogDefinition definition = popup.getDefinition();
 
         for (int title : new int[]{VISION_TITLE, ALLIANCE_TITLE, VISION_HEADER_LEFT, VISION_HEADER_RIGHT}) {
-            DialogControl control = ScrDialogControlUtils.findControl(definition, title);
+            ControlDefinition control = ScrDialogControlUtils.findControl(definition, title);
 
             if (control != null && controls != null) {
                 ControlPainterUtils.drawText(this.painter,
@@ -3832,7 +4032,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         this.painter.begin(console, loaded);
 
         DialogDefinition definition = popup.getDefinition();
-        DialogControl title = ScrDialogControlUtils.findControl(definition, MESSAGING_TITLE);
+        ControlDefinition title = ScrDialogControlUtils.findControl(definition, MESSAGING_TITLE);
 
         if (title != null && controls != null) {
             ControlPainterUtils.drawText(this.painter,
@@ -3844,7 +4044,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         }
 
         for (int radio : new int[]{MessagingDialog.PLAYER, MessagingDialog.EVERYONE, MessagingDialog.ALLIES}) {
-            DialogControl control = ScrDialogControlUtils.findControl(definition, radio);
+            ControlDefinition control = ScrDialogControlUtils.findControl(definition, radio);
 
             this.drawPopupBox(popup,
                               dialog,
@@ -3870,11 +4070,11 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
 
     private void drawPopupBox(@NotNull ScrDialog popup,
                               @NotNull DialogLayout dialog,
-                              int identifier,
+                              int id,
                               @NotNull String text,
                               int hovered,
                               @NotNull String sheet) throws IOException {
-        DialogControl control = ScrDialogControlUtils.findControl(popup.getDefinition(), identifier);
+        ControlDefinition control = ScrDialogControlUtils.findControl(popup.getDefinition(), id);
 
         if (control == null) {
             return;
@@ -3888,14 +4088,14 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
      */
     private void drawCheckBox(@NotNull ScrDialog popup,
                               @NotNull DialogLayout dialog,
-                              @NotNull DialogControl control,
+                              @NotNull ControlDefinition control,
                               @NotNull String text,
                               int hovered,
                               @NotNull String sheet,
                               boolean enabled) throws IOException {
-        int identifier = control.getId();
-        DialogLayout.Control placed = dialog.getControl(identifier);
-        boolean over = hovered == identifier;
+        int id = control.getId();
+        DialogLayout.Control placed = dialog.getControl(id);
+        boolean over = hovered == id;
 
         CheckBoxUtils.draw(this.painter,
                            sheet,
@@ -3903,9 +4103,9 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
                            placed.getX(),
                            placed.getY(),
                            text,
-                           popup.requireControl(identifier).isChecked(),
+                           popup.requireControl(id).isChecked(),
                            enabled,
-                           over && popup.getPressedId() == identifier,
+                           over && popup.getPressedId() == id,
                            over);
     }
 
@@ -3922,7 +4122,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         int[][] buttons = {{VISION_OK, VISION_OK_BASE}, {VISION_CANCEL, VISION_CANCEL_BASE}};
 
         for (int[] button : buttons) {
-            DialogControl control = ScrDialogControlUtils.findControl(popup.getDefinition(), button[0]);
+            ControlDefinition control = ScrDialogControlUtils.findControl(popup.getDefinition(), button[0]);
 
             if (control == null) {
                 continue;
@@ -3940,20 +4140,20 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
      * Activates a control of the vision dialog ({@code allyfltr}): vision boxes ({@code 13..}), "Reveal Entire Map" ({@code 25}), OK ({@code -2})
      * and Cancel ({@code -3}).
      *
-     * @param identifier the released control
+     * @param id the released control
      * @return {@code true} if OK applied the vision through {@link VisionDialog#accept}, {@code false} otherwise
      */
-    public boolean activateVisionControl(int identifier) {
-        if (identifier >= VISION_FIRST_BOX && identifier < VISION_FIRST_BOX + this.visionDialog.getRows().size()) {
-            this.visionDialog.toggle(identifier - VISION_FIRST_BOX);
-        } else if (identifier == VISION_REVEAL_BOX) {
+    public boolean activateVisionControl(int id) {
+        if (id >= VISION_FIRST_BOX && id < VISION_FIRST_BOX + this.visionDialog.getRows().size()) {
+            this.visionDialog.toggle(id - VISION_FIRST_BOX);
+        } else if (id == VISION_REVEAL_BOX) {
             this.visionDialog.toggleReveal();
-        } else if (identifier == VISION_OK) {
+        } else if (id == VISION_OK) {
             this.visionDialog.accept();
             this.minimapRefresh = true;
 
             return true;
-        } else if (identifier == VISION_CANCEL) {
+        } else if (id == VISION_CANCEL) {
             this.visionDialog.cancel();
         }
 
@@ -3981,18 +4181,18 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
 
         ScrDialog panel = console.getDialog(console.getSelectionPanel()).getDialog();
 
-        for (int identifier = FIRST_CARGO_SLOT; identifier <= LAST_GROUP_SLOT; identifier++) {
-            StatusPanel.Control shown = this.statusPanel.getControl(identifier);
+        for (int id = FIRST_CARGO_SLOT; id <= LAST_GROUP_SLOT; id++) {
+            StatusPanel.Control shown = this.statusPanel.getControl(id);
 
-            setVisible(panel.findControl(identifier), !replay && shown != null && shown.getUnit() != null);
+            setVisible(panel.findControl(id), !replay && shown != null && shown.getUnit() != null);
         }
 
         // The icon buttons (queue slots 2..6, stat icons 9..12, research 15, egg/add-on 17) are shown with
         // their icon; their activation does nothing in a replay.
-        for (int identifier : STATUS_ICON_BUTTONS) {
-            StatusPanel.Control shown = this.statusPanel.getControl(identifier);
+        for (int id : STATUS_ICON_BUTTONS) {
+            StatusPanel.Control shown = this.statusPanel.getControl(id);
 
-            ScrControl icon = panel.findControl(identifier);
+            ScrControl icon = panel.findControl(id);
 
             if (icon != null) {
                 icon.setVisible(shown != null);
@@ -4102,21 +4302,19 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
     }
 
     /**
-     * Draws the message area ({@link MessageAreaUtils}) of the installed message lines and expires old lines (run from the interface loop).
+     * Draws the message area ({@link MessageAreaUtils}) of the installed message lines (run from the interface loop), unless the placement hides
+     * the message lines ({@link ScrConsolePlacement.Readout#MESSAGES}).
      */
     private void drawMessages(@NotNull ConsoleLayout console) {
         MessageLines lines = this.messageLines;
         MessageAreaTexts area = this.messageArea;
         InterfaceFont font = this.normalFont;
 
-        if (lines == null) {
+        if (lines == null || this.isReadoutHidden(ScrConsolePlacement.Readout.MESSAGES)) {
             return;
         }
 
-        int hostTime = MessageAreaUtils.createHostClock().getAsInt();
-
-        lines.expire(hostTime);
-
+        int hostTime = (int) this.sceneClock.getAsLong();
         float width = console.getInterfaceWidth();
         int next = lines.getNextLine();
         int oldest = next < MessageLines.ROTATING_LINES ? next : 0;
@@ -4173,15 +4371,31 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
     }
 
     /**
-     * Shows a status line (placement and order errors): line {@code 12} of the message model, white, {@code 7} seconds.
+     * Shows a game message line of the installed message lines in the game message color for the default duration.
      *
      * @param text the text
      */
+    @Override
+    public void showMessage(@NotNull String text) {
+        MessageLines lines = this.messageLines;
+
+        if (lines != null) {
+            lines.writeGameMessage(text.getBytes(StandardCharsets.UTF_8), 0);
+        }
+    }
+
+    /**
+     * Shows the system line for its default duration (placement and order errors): line {@code 12} of the message model, white, {@code 7}
+     * seconds; an empty text clears the line.
+     *
+     * @param text the text
+     */
+    @Override
     public void showStatus(@NotNull String text) {
         MessageLines lines = this.messageLines;
 
         if (lines != null) {
-            lines.writeSystemLine(text.getBytes(StandardCharsets.UTF_8), MessageAreaUtils.createHostClock().getAsInt());
+            lines.writeSystemLine(text.getBytes(StandardCharsets.UTF_8), (int) this.sceneClock.getAsLong());
         }
     }
 
@@ -4207,7 +4421,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         int portrait = active == null || !model.getView().requireGameData().getUnitTypes().hasEntry(active.getUnitId())
                        ? -1
                        : model.getView().requireGameData().getUnitTypes().getPortrait(active.getUnitId());
-        long clock = UiClockUtils.getHostTimeMilliseconds();
+        long clock = this.sceneClock.getAsLong();
         // The unit key: the active unit object, or none (null) during a transmission.
         Object unitKey = active;
 
@@ -4331,11 +4545,11 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
             this.images.releaseMatching(PORTRAIT_FRAME_KEY);
         }
 
-        int texture = this.images.getImage(frameKey,
-                                           () -> new InterfaceImage(frame.getClip().getWidth(),
-                                                                    frame.getClip().getHeight(),
-                                                                    frame.getClip().getFrame(frame.getIndex())))
-                                 .getTexture();
+        Texture texture = this.images.getImage(frameKey,
+                                               () -> new InterfaceImage(frame.getClip().getWidth(),
+                                                                        frame.getClip().getHeight(),
+                                                                        frame.getClip().getFrame(frame.getIndex())))
+                                     .getTexture();
         float scale = console.getScale();
 
         // The video fills the control bounds, including the HD vertical offset.
@@ -4369,9 +4583,9 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
      * @param console the console layout
      * @param art     the console art
      * @param piece   the piece index
-     * @param texture the installed texture of the piece
+     * @param texture the installed texture of the piece, or {@code null} for none
      */
-    private void drawArtPiece(@NotNull ConsoleLayout console, @NotNull ConsoleArt art, int piece, int texture) {
+    private void drawArtPiece(@NotNull ConsoleLayout console, @NotNull ConsoleArt art, int piece, @Nullable Texture texture) {
         float scale = console.getScale();
         float x = console.toScreenX(art.getLeft(piece));
         float y = console.toScreenY(art.getTop(piece));
@@ -4380,7 +4594,9 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         Picture picture = art.findPicture(piece);
 
         if (picture == null) {
-            this.renderer.drawTexture(texture, x, y, width, height, WHITE_RGBA);
+            if (texture != null) {
+                this.renderer.drawTexture(texture, x, y, width, height, WHITE_RGBA);
+            }
         } else {
             this.renderer.drawTexture(this.pictureTextures.findTexture(this.renderer, picture), x, y, width, height, WHITE_RGBA);
         }
@@ -4526,7 +4742,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
 
         DialogLayout.Control menu = console.getMenu().getControl(MENU_BUTTON);
 
-        return console.getMenuDialog().getHoveredId() == menu.getIdentifier() ? menu : null;
+        return console.getMenuDialog().getHoveredId() == menu.getId() ? menu : null;
     }
 
     /**
@@ -4624,7 +4840,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         GameMap map = view.getMap();
 
         if (!this.timers.isArmed(this.minimapPings, MINIMAP_REFRESH_TIMER)) {
-            this.armMinimapTimers((int) UiClockUtils.getHostTimeMilliseconds());
+            this.armMinimapTimers((int) this.sceneClock.getAsLong());
         }
 
         // A multiplayer game refreshes after every network turn step; a frame can run without one.
@@ -4669,15 +4885,22 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
 
         this.renderer.fillRectangle(boxX, boxY, boxWidth, boxHeight, BLACK_RGBA);
 
-        if (image.getTerrainLayer() != null) {
-            this.renderer.drawTexture(this.minimapTerrainTexture, boxX, boxY, boxWidth, boxHeight, WHITE_RGBA);
+        Texture terrain = this.minimapTerrainTexture;
+        Texture fog = this.minimapFogTexture;
+        Texture dots = this.minimapDotTexture;
+
+        if (image.getTerrainLayer() != null && terrain != null) {
+            this.renderer.drawTexture(terrain, boxX, boxY, boxWidth, boxHeight, WHITE_RGBA);
         }
 
-        if (image.getFogLayer() != null) {
-            this.renderer.drawTexture(this.minimapFogTexture, boxX, boxY, boxWidth, boxHeight, WHITE_RGBA);
+        if (image.getFogLayer() != null && fog != null) {
+            this.renderer.drawTexture(fog, boxX, boxY, boxWidth, boxHeight, WHITE_RGBA);
         }
 
-        this.renderer.drawTexture(this.minimapDotTexture, boxX, boxY, boxWidth, boxHeight, WHITE_RGBA);
+        if (dots != null) {
+            this.renderer.drawTexture(dots, boxX, boxY, boxWidth, boxHeight, WHITE_RGBA);
+        }
+
         this.drawMinimapBorder(console, left, top, image.getWidth(), image.getHeight(), minimapScale, loaded);
         this.drawMinimapPings(model, console, loaded, image, left, top, minimapScale);
 
@@ -4745,14 +4968,20 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         int width = image.getTextureWidth();
         int height = image.getTextureHeight();
         boolean created = false;
+        Texture terrainTexture = this.minimapTerrainTexture;
+        Texture dotTexture = this.minimapDotTexture;
+        Texture fogTexture = this.minimapFogTexture;
 
-        if (this.minimapDotTexture == 0 || this.minimapCanvasWidth != width || this.minimapCanvasHeight != height ||
-            this.minimapWidth != image.getMapWidth() || this.minimapHeight != image.getMapHeight()) {
+        if (terrainTexture == null || dotTexture == null || fogTexture == null || this.minimapCanvasWidth != width ||
+            this.minimapCanvasHeight != height || this.minimapWidth != image.getMapWidth() || this.minimapHeight != image.getMapHeight()) {
             this.releaseMinimapTextures();
 
-            this.minimapTerrainTexture = this.renderer.createDynamicTexture(width, height, false);
-            this.minimapDotTexture     = this.renderer.createDynamicTexture(width, height, false);
-            this.minimapFogTexture     = this.renderer.createDynamicTexture(image.getMapWidth(), image.getMapHeight(), true);
+            terrainTexture             = this.renderer.createDynamicTexture(width, height, false);
+            dotTexture                 = this.renderer.createDynamicTexture(width, height, false);
+            fogTexture                 = this.renderer.createDynamicTexture(image.getMapWidth(), image.getMapHeight(), true);
+            this.minimapTerrainTexture = terrainTexture;
+            this.minimapDotTexture     = dotTexture;
+            this.minimapFogTexture     = fogTexture;
             this.minimapCanvasWidth    = width;
             this.minimapCanvasHeight   = height;
             created                    = true;
@@ -4761,7 +4990,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         int[] terrain = image.getTerrainLayer();
 
         if (terrain != null && (created || image.isTerrainChanged() || this.minimapTerrainStale)) {
-            this.renderer.updateTexture(this.minimapTerrainTexture, width, height, terrain);
+            terrainTexture.writePixels(terrain);
 
             this.minimapTerrainStale = false;
         } else if (terrain == null && created) {
@@ -4771,53 +5000,53 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         int[] fog = image.getFogLayer();
 
         if (fog != null) {
-            this.renderer.updateTexture(this.minimapFogTexture, image.getMapWidth(), image.getMapHeight(), fog);
+            fogTexture.writePixels(fog);
         }
 
         int[] dots = image.getDotLayer();
 
         if (dots != null) {
             if (created) {
-                this.renderer.updateTexture(this.minimapDotTexture, width, height, dots);
+                dotTexture.writePixels(dots);
             } else if (image.getChangedDotTop() >= 0) {
-                this.renderer.updateTextureRows(this.minimapDotTexture,
-                                                width,
-                                                image.getChangedDotTop(),
-                                                Math.min(image.getChangedDotBottom(), height - 1),
-                                                dots);
+                dotTexture.writeRows(image.getChangedDotTop(), Math.min(image.getChangedDotBottom(), height - 1), dots);
             }
         }
     }
 
     private void releaseMinimapTextures() {
-        if (this.minimapFogTexture != 0) {
+        Texture fog = this.minimapFogTexture;
+        Texture dots = this.minimapDotTexture;
+        Texture terrain = this.minimapTerrainTexture;
+
+        if (fog != null) {
             IgnoreException.execute(
-                    () -> this.renderer.deleteTexture(this.minimapFogTexture)
+                    fog::close
             );
         }
 
-        if (this.minimapDotTexture != 0) {
+        if (dots != null) {
             IgnoreException.execute(
-                    () -> this.renderer.deleteTexture(this.minimapDotTexture)
+                    dots::close
             );
         }
 
-        if (this.minimapTerrainTexture != 0) {
+        if (terrain != null) {
             IgnoreException.execute(
-                    () -> this.renderer.deleteTexture(this.minimapTerrainTexture)
+                    terrain::close
             );
         }
 
-        this.minimapFogTexture     = 0;
-        this.minimapDotTexture     = 0;
-        this.minimapTerrainTexture = 0;
+        this.minimapFogTexture     = null;
+        this.minimapDotTexture     = null;
+        this.minimapTerrainTexture = null;
         this.minimapCanvasHeight   = 0;
         this.minimapCanvasWidth    = 0;
     }
 
     /**
-     * Draws active ping frames clipped to the bitmap, using the selected player or blink color.
-     * The renderer clip is restored in finally.
+     * Draws active ping frames clipped to the bitmap, in the selected player colour of a player's ping or the {@code tblink} row of a ping's
+     * kind ({@link #getPingRow}). The renderer clip is restored in finally.
      */
     private void drawMinimapPings(@NotNull ConsoleModel model,
                                   @NotNull ConsoleLayout console,
@@ -4838,15 +5067,18 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
 
         try {
             for (int slot = 0; slot < MINIMAP_PING_SLOTS; slot++) {
-                if (!this.minimapPings.isActive(slot)) {
+                MinimapPingKind kind = this.minimapPings.findKind(slot);
+                Player player = this.minimapPings.findPlayer(slot);
+
+                // An active ping holds a kind or a player; a free slot holds neither.
+                if (kind == null && player == null) {
                     continue;
                 }
 
                 float x = left + image.toBitmap(this.minimapPings.getX(slot) >>> TerrainTileset.TILE_SHIFT) * minimapScale - PING_ORIGIN_OFFSET;
                 float y = top + image.toBitmap(this.minimapPings.getY(slot) >>> TerrainTileset.TILE_SHIFT) * minimapScale - PING_ORIGIN_OFFSET;
-                int color = this.minimapPings.isPlayerColor(slot)
-                            ? MinimapImage.getPlayerColor(model.getView(), loaded, this.minimapPings.getColor(slot), this.minimapColorMode)
-                            : loaded.getBlinkColor(this.minimapPings.getColor(slot));
+                int color = kind != null ? loaded.getBlinkColor(getPingRow(kind))
+                                         : MinimapImage.getPlayerColor(model.getView(), loaded, player.getIndex(), this.minimapColorMode);
 
                 // The plain image draw: no classic frame offset (blink.grp's frames are offset).
                 this.painter.begin(console, loaded);
@@ -4965,16 +5197,27 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
     }
 
     /**
-     * Starts a minimap ping at a map position (see {@link MinimapPings}): it takes the first free of the {@code 16} slots and shows the
-     * {@code 20} frames of {@code blink}, one per {@code 100} milliseconds.
+     * Starts a minimap ping of a kind at a map position (see {@link MinimapPings}): it takes the first free of the {@code 16} slots and shows
+     * the {@code 20} frames of {@code blink}, one per {@code 100} milliseconds, in the {@code tblink} row of the kind ({@link #getPingRow}).
      *
-     * @param x           the map x in pixels
-     * @param y           the map y in pixels
-     * @param color       the {@code tblink} row ({@link #ALERT_PING_COLOR} and the others), or the player with {@code playerColor}
-     * @param playerColor whether the ping is tinted with the player color of {@code color}
+     * @param x    the map x in pixels
+     * @param y    the map y in pixels
+     * @param kind the kind of the ping, for example {@link MinimapPingKind#ALERT}
      */
-    public void addMinimapPing(int x, int y, int color, boolean playerColor) {
-        this.minimapPings.add(x, y, color & PING_COLOR_MASK, playerColor);
+    public void addMinimapPing(int x, int y, @NotNull MinimapPingKind kind) {
+        this.minimapPings.add(x, y, kind);
+    }
+
+    /**
+     * Starts a minimap ping in a player's colour at a map position, as {@link #addMinimapPing(int, int, MinimapPingKind)} does: it shows in the
+     * player's colour of the selected minimap colour mode.
+     *
+     * @param x      the map x in pixels
+     * @param y      the map y in pixels
+     * @param player the player whose colour the ping shows
+     */
+    public void addMinimapPing(int x, int y, @NotNull Player player) {
+        this.minimapPings.add(x, y, player);
     }
 
     /**
@@ -5045,9 +5288,9 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
                               @NotNull InterfaceAssets loaded,
                               @NotNull GameViewport viewport,
                               float viewLeft, float viewTop, float viewWidth, float viewHeight) throws IOException {
-        ConsoleLayout replay = this.sdLayout;
+        ConsoleLayout console = this.layout;
 
-        if (replay == null) {
+        if (console == null) {
             return;
         }
 
@@ -5059,21 +5302,6 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         InterfaceImageCache.Sprite consoleCenter = this.images.getImage(loaded, ObserverConsoleUtils.CONSOLE_CENTER);
         InterfaceImageCache.Sprite consoleRight = this.images.getImage(loaded, ObserverConsoleUtils.CONSOLE_RIGHT);
         InterfaceImageCache.Sprite squareFull = this.images.getImage(loaded, ObserverConsoleUtils.SQUARE_FULL);
-        ConsoleLayout console = this.observerLayout;
-
-        if (console == null || interfaceWidth != this.observerWidth) {
-            console             = ObserverConsoleUtils.createLayout(replay,
-                                                                    interfaceWidth,
-                                                                    squareRight.getHeight(),
-                                                                    squareFull.getWidth(), squareFull.getHeight());
-            this.observerLayout = console;
-            this.observerWidth  = interfaceWidth;
-        }
-
-        this.layout = console;
-
-        console.setViewport(viewport);
-
         int interfaceHeight = ConsoleLayout.INTERFACE_HEIGHT;
 
         // With draw flags 0x16 and tint (1, 1, 1, 1); each frame only while the page shows its pane.
@@ -5140,7 +5368,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         this.observerPageScale = pageScale;
 
         if (this.sideBar.isShown(ReplaySideBar.Pane.STATISTICS)) {
-            this.drawObserverStatistics(model, console, pageScale);
+            this.drawObserverStatistics(console, pageScale);
         }
 
         if (this.sideBar.isShown(ReplaySideBar.Pane.PRODUCTION)) {
@@ -5159,12 +5387,13 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
     }
 
     /**
-     * Returns the side bar icon under a screen point of the replay console.
+     * Finds the side bar icon under a screen point of the replay console.
      *
      * @param screenX the screen x
      * @param screenY the screen y
      * @return the icon, or {@code null} off the icons, off the bar, outside a replay or while the bar is hidden
      */
+    @Override
     public ReplaySideBar.@Nullable Button findSideBarButton(float screenX, float screenY) {
         float[] bar = this.getSideBarRectangle();
 
@@ -5283,23 +5512,14 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
     }
 
     /**
-     * Updates observer statistics and draws each row with its player name, resource, worker, supply and APM values.
+     * Draws each observer statistics row ({@link #updateObserverStatistics}) with its player name, resource, worker, supply and APM values.
      * The rows are laid out by {@link ResourceRowLayout} ({@link #placeStatisticsRow}), and the pane grows to the widest row.
      */
-    private void drawObserverStatistics(@NotNull ConsoleModel model, @NotNull ConsoleLayout console, float css) throws IOException {
-        ScrGameView view = model.getView();
-
-        if (this.observerStatistics.getView() != view) {
-            GluText strings = this.gluText;
-
-            this.observerStatistics.reset(view, this.observerNames, strings == null ? "Computer" : strings.get("slotCOMPUTER"));
-        }
-
-        this.observerStatistics.update(System.nanoTime(), this.observerApm);
-
+    private void drawObserverStatistics(@NotNull ConsoleLayout console, float css) throws IOException {
+        ScrGameView view = this.observerStatistics.getView();
         List<ObserverStatistics.Row> rows = this.observerStatistics.getRows();
 
-        if (rows.isEmpty() || this.assets == null) {
+        if (view == null || rows.isEmpty() || this.assets == null) {
             return;
         }
 
@@ -5504,8 +5724,8 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
             return;
         }
 
-        int texture = this.images.getImage(WEB_IMAGE_KEY + name, () -> {
-            BufferedImage image = WebImageUtils.read(this.storage.readFile("webui/dist/lib/images/" + name));
+        Texture texture = this.images.getImage(WEB_IMAGE_KEY + name, () -> {
+            BufferedImage image = WebImageUtils.read(this.resources.readFile("webui/dist/lib/images/" + name));
 
             if (image == null) {
                 throw Exceptions.newIOException("Unreadable observer image {0}", name);
@@ -5515,44 +5735,6 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         }).getTexture();
 
         this.renderer.drawTexture(texture, x, y, width, height, WHITE_RGBA);
-    }
-
-    /**
-     * Moves the dialogs of a layout and their controls to the places the placement gives them, in the classic screen at each dialog's anchor,
-     * and the hidden dialogs and controls out of the interface.
-     *
-     * @param base the layout of the interface width
-     * @return the layout with the dialogs placed, the same layout while the placement is unchanged, or {@code base} without a placed dialog
-     */
-    private @NotNull ConsoleLayout placeDialogs(@NotNull ConsoleLayout base) {
-        ScrConsolePlacement shownPlacement = this.placement;
-
-        if (shownPlacement == null) {
-            return base;
-        }
-
-        if (this.placedLayout != null && this.placedBase == base && this.placedFrom == shownPlacement &&
-            this.placedChange == shownPlacement.getChangeCount()) {
-            return this.placedLayout;
-        }
-
-        DialogLayout[] dialogs = {base.getCommandButtons(), base.getSelectionPanel(), base.getResources(), base.getPortrait(), base.getMinimap(),
-                                  base.getMenu()};
-        boolean placed = false;
-
-        for (int index = 0; index < dialogs.length; index++) {
-            DialogLayout dialog = placeDialog(dialogs[index], PLACED_DIALOGS[index], shownPlacement, base.getInterfaceWidth());
-
-                             placed |= dialog != dialogs[index];
-            dialogs[index] = dialog;
-        }
-
-        this.placedLayout = placed ? base.createPlacedLayout(dialogs[0], dialogs[1], dialogs[2], dialogs[3], dialogs[4], dialogs[5]) : base;
-        this.placedBase   = base;
-        this.placedFrom   = shownPlacement;
-        this.placedChange = shownPlacement.getChangeCount();
-
-        return this.placedLayout;
     }
 
     /**
@@ -5573,66 +5755,13 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
 
         if (this.placedTextBox == null || this.placedTextBoxBase != textBox || this.placedTextBoxWidth != console.getInterfaceWidth() ||
             this.placedTextBoxChange != shownPlacement.getChangeCount()) {
-            this.placedTextBox       = placeDialog(textBox, dialog, shownPlacement, console.getInterfaceWidth());
+            this.placedTextBox       = ScrHudLayout.placeDialog(textBox, dialog, shownPlacement, console.getInterfaceWidth());
             this.placedTextBoxBase   = textBox;
             this.placedTextBoxWidth  = console.getInterfaceWidth();
             this.placedTextBoxChange = shownPlacement.getChangeCount();
         }
 
         return this.placedTextBox;
-    }
-
-    /**
-     * Places one dialog and its controls: a moved dialog or control at its place in the classic screen, which stands where the dialog's anchor
-     * puts it in the interface width ({@link ScrConsolePlacement.Anchor#computeClassicLeft}), a hidden one past the interface's right edge, where
-     * it is neither drawn nor hit; the controls of a hidden dialog are hidden with it. The minimap dialog first grows or shrinks with its area to
-     * the minimap size of the placement, its bottom-left corner kept ({@link DialogLayout#createResizedLayout}), so that a moved dialog keeps its
-     * top left and an unmoved one the bottom of its area.
-     *
-     * @param layout         the dialog
-     * @param dialog         the dialog's name in the placement
-     * @param placement      the placement
-     * @param interfaceWidth the interface width
-     * @return the placed dialog, or {@code layout} when neither it nor a control of it is placed and its size is the installed one
-     */
-    static @NotNull DialogLayout placeDialog(@NotNull DialogLayout layout,
-                                             ScrConsolePlacement.@NotNull Dialog dialog,
-                                             @NotNull ScrConsolePlacement placement,
-                                             float interfaceWidth) {
-        int minimapSize = placement.getMinimapSize();
-        DialogLayout sized = dialog == ScrConsolePlacement.Dialog.MINIMAP && minimapSize != ScrConsolePlacement.MINIMAP_SIZE
-                             ? layout.createResizedLayout(ScrConsolePlacement.MINIMAP_AREA_CONTROL, minimapSize, minimapSize)
-                             : layout;
-        int classicLeft = placement.getDialogAnchor(dialog).computeClassicLeft(interfaceWidth);
-        int hiddenLeft = (int) Math.ceil(interfaceWidth);
-        int[] controls = placement.getPlacedControls(dialog);
-        int left = sized.getX();
-        int top = sized.getY();
-
-        if (placement.isDialogHidden(dialog)) {
-            return sized.createPlacedLayout(hiddenLeft, top, identifier -> null);
-        }
-
-        if (placement.isDialogMoved(dialog)) {
-            left = placement.getDialogLeft(dialog) + classicLeft;
-            top  = placement.getDialogTop(dialog);
-        } else if (controls.length == 0) {
-            return sized;
-        }
-
-        int dialogTop = top;
-
-        return sized.createPlacedLayout(left, top, identifier -> {
-            if (placement.isControlHidden(dialog, identifier)) {
-                return new int[]{hiddenLeft, dialogTop};
-            }
-
-            if (placement.isControlMoved(dialog, identifier)) {
-                return new int[]{placement.getControlLeft(dialog, identifier) + classicLeft, placement.getControlTop(dialog, identifier)};
-            }
-
-            return null;
-        });
     }
 
     /**
@@ -5656,7 +5785,9 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         int height = image.getHeight();
         int top = ConsoleLayout.INTERFACE_HEIGHT - height;
 
-        if (this.maskedArtTexture == 0 || this.maskedArtChange != placement.getChangeCount()) {
+        Texture masked = this.maskedArtTexture;
+
+        if (masked == null || this.maskedArtChange != placement.getChangeCount()) {
             byte[] rgba = image.getRgba().clone();
 
             for (int row = 0; row < height; row++) {
@@ -5667,18 +5798,21 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
                 }
             }
 
-            if (this.maskedArtTexture != 0) {
-                this.renderer.deleteTexture(this.maskedArtTexture);
+            if (masked != null) {
+                masked.close();
             }
 
-            this.maskedArtTexture = this.renderer.createTexture(width, height, rgba);
+            masked                = this.renderer.createTexture(width, height, rgba);
+            this.maskedArtTexture = masked;
             this.maskedArtChange  = placement.getChangeCount();
         }
 
         float scale = console.getScale();
 
-        this.renderer.drawTexture(this.maskedArtTexture, console.toScreenX(InterfaceTransform.getCenteredDialogLeft(console.getInterfaceWidth())),
-                                  console.toScreenY(top), ConsoleLayout.INTERFACE_WIDTH * scale, height * scale, WHITE_RGBA);
+        this.renderer.drawTexture(masked,
+                                  console.toScreenX(InterfaceTransform.getCenteredDialogLeft(console.getInterfaceWidth())), console.toScreenY(top),
+                                  ConsoleLayout.INTERFACE_WIDTH * scale, height * scale,
+                                  WHITE_RGBA);
     }
 
 
@@ -5687,26 +5821,29 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
      */
     private void releaseConsoleArt() {
         for (int index = this.pieceTextures.length - 1; index >= 0; index--) {
-            int texture = this.pieceTextures[index];
+            Texture texture = this.pieceTextures[index];
 
-            if (texture != 0) {
+            if (texture != null) {
                 IgnoreException.execute(
-                        () -> this.renderer.deleteTexture(texture)
+                        texture::close
                 );
             }
 
-            this.pieceTextures[index] = 0;
+            this.pieceTextures[index] = null;
         }
 
-        if (this.consoleTexture != 0) {
+        Texture console = this.consoleTexture;
+        Texture masked = this.maskedArtTexture;
+
+        if (console != null) {
             IgnoreException.execute(
-                    () -> this.renderer.deleteTexture(this.consoleTexture)
+                    console::close
             );
         }
 
-        if (this.maskedArtTexture != 0) {
+        if (masked != null) {
             IgnoreException.execute(
-                    () -> this.renderer.deleteTexture(this.maskedArtTexture)
+                    masked::close
             );
         }
 
@@ -5715,11 +5852,10 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
                 this::releaseResourceIcons
         );
 
-        this.consoleTexture   = 0;
-        this.maskedArtTexture = 0;
+        this.consoleTexture   = null;
+        this.maskedArtTexture = null;
         this.maskedArtChange  = -1;
         this.layoutWidth      = -1;
-        this.hdLayout         = null;
         this.consoleArt       = null;
     }
 
@@ -5785,7 +5921,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
      *         <p>
      *         However, implementers of this interface are strongly encouraged
      *         to make their {@code close} methods idempotent.
-     * @implSpec Releases the view's cached textures, edit attachment and timers. Client-owned renderer, fonts, cursor and storage remain available.
+     * @implSpec Releases the view's cached textures, edit attachment and timers. Client-owned renderer, fonts, cursor and resources remain available.
      */
     @Override
     public void close() {
@@ -5808,6 +5944,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         IgnoreException.execute(
                 () -> this.timers.killAll(this.leaderboard),
                 () -> this.timers.killAll(this.resourceBar),
+                () -> this.timers.killAll(this.observerStatistics),
                 () -> this.timers.killAll(this.minimapPings)
         );
     }

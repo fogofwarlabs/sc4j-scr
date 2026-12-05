@@ -1,10 +1,15 @@
 package org.fogofwarlabs.sc4j.scr.game.trigger.eud.unit;
 
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.sprite.Sprite;
 import org.fogofwarlabs.sc4j.scr.game.sprite.SpritePool;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicRegion;
+import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicSnapshotUtils;
 import org.jetbrains.annotations.NotNull;
+
+import java.io.IOException;
 
 /**
  * Serves the classic sprite table through pool links, identity fields and per-entry storage.
@@ -68,9 +73,12 @@ public final class ClassicSpriteTableRegion implements ClassicRegion {
 
     private final int @NotNull [] linkShadows;
     private final boolean @NotNull [] linkShadowSet;
+
     private final int @NotNull [] storage;
+
     private final int @NotNull [] ownerShadows;
     private final boolean @NotNull [] ownerShadowSet;
+
     private final int @NotNull [] idShadows;
     private final boolean @NotNull [] idShadowSet;
 
@@ -83,13 +91,16 @@ public final class ClassicSpriteTableRegion implements ClassicRegion {
     public ClassicSpriteTableRegion(@NotNull SpritePool pool) {
         this.pool = pool;
 
-        this.linkShadows    = new int[ENTRY_COUNT * LINK_COUNT];
-        this.linkShadowSet  = new boolean[ENTRY_COUNT * LINK_COUNT];
-        this.storage        = new int[ENTRY_COUNT * DWORDS_PER_ENTRY];
+        this.linkShadows   = new int[ENTRY_COUNT * LINK_COUNT];
+        this.linkShadowSet = new boolean[ENTRY_COUNT * LINK_COUNT];
+
+        this.storage = new int[ENTRY_COUNT * DWORDS_PER_ENTRY];
+
         this.ownerShadows   = new int[ENTRY_COUNT];
         this.ownerShadowSet = new boolean[ENTRY_COUNT];
-        this.idShadows      = new int[ENTRY_COUNT];
-        this.idShadowSet    = new boolean[ENTRY_COUNT];
+
+        this.idShadows   = new int[ENTRY_COUNT];
+        this.idShadowSet = new boolean[ENTRY_COUNT];
     }
 
 
@@ -237,5 +248,35 @@ public final class ClassicSpriteTableRegion implements ClassicRegion {
             case INDEX_WORD -> this.pool.getSprite(entry).setRawDimensions(0, 0, 0);
             default -> this.storage[entry * DWORDS_PER_ENTRY + field / Integer.BYTES] = value;
         }
+    }
+
+    /**
+     * Writes this part of the simulation state.
+     * <p>
+     * Writes the flagged link, owner and id shadows ({@link ClassicSnapshotUtils#writeShadows}) and the nonzero storage DWORDs; the sprites
+     * are the pool's.
+     *
+     * @param writer the writer of the snapshot
+     */
+    @Override
+    public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
+        ClassicSnapshotUtils.writeShadows(writer, this.linkShadows, this.linkShadowSet);
+        ClassicSnapshotUtils.writeNonZero(writer, this.storage);
+        ClassicSnapshotUtils.writeShadows(writer, this.ownerShadows, this.ownerShadowSet);
+        ClassicSnapshotUtils.writeShadows(writer, this.idShadows, this.idShadowSet);
+    }
+
+    /**
+     * Reads this part of the simulation state back, replacing the current values.
+     *
+     * @param reader the reader of the snapshot
+     * @throws IOException if the snapshot ends early or holds a shadow or DWORD outside the table
+     */
+    @Override
+    public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+        ClassicSnapshotUtils.readShadows(reader, this.linkShadows, this.linkShadowSet);
+        ClassicSnapshotUtils.readNonZero(reader, this.storage);
+        ClassicSnapshotUtils.readShadows(reader, this.ownerShadows, this.ownerShadowSet);
+        ClassicSnapshotUtils.readShadows(reader, this.idShadows, this.idShadowSet);
     }
 }

@@ -11,7 +11,7 @@ import org.fogofwarlabs.sc4j.scr.game.session.setup.MeleeGameSetup;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.fogofwarlabs.sc4j.scr.game.test.LiveMapGameScenario;
-import org.fogofwarlabs.sc4j.scr.game.trigger.TriggerContext;
+import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerContext;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -50,7 +50,7 @@ final class EudAllianceMapTest {
             LiveGame live = new LiveGame(setup, GAME_SEED);
             ReplayRuntime runtime = LiveMapGameScenario.startLive(gameData, live, mapPath);
             Game game = runtime.getGame();
-            TriggerContext triggers = game.getTriggerContext();
+            ScrTriggerContext triggers = game.getTriggerContext();
 
             Assertions.assertNotNull(triggers);
 

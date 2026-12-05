@@ -187,7 +187,7 @@ public final class MapSpriteEffectLoader {
                 }
 
                 route  = GameLoader.InitializationRoute.THG2_SPRITE_CONSTRUCTOR;
-                thingy = game.getIscriptExecutor().createSpriteEffect(record.getTypeIdentifier(),
+                thingy = game.getIscriptExecutor().createSpriteEffect(record.getTypeId(),
                                                                       record.getHorizontal(), record.getVertical(),
                                                                       record.getOwner(),
                                                                       instructionLimit);
@@ -202,7 +202,7 @@ public final class MapSpriteEffectLoader {
                 }
 
                 unit = PreplacedUnitLoaderUtils.create(creation, game,
-                                                       record.getTypeIdentifier(),
+                                                       record.getTypeId(),
                                                        record.getHorizontal(), record.getVertical(),
                                                        owner, player.getType(),
                                                        expansionEnabled,

@@ -2,11 +2,8 @@ package org.fogofwarlabs.sc4j.scr.game.movement;
 
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
-import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
-import org.fogofwarlabs.sc4j.scr.data.format.replay.SelectionRequest;
-import org.fogofwarlabs.sc4j.scr.game.order.UnitSelection;
 import org.fogofwarlabs.sc4j.scr.game.sprite.Sprite;
 import org.fogofwarlabs.sc4j.scr.game.sprite.SpriteScenario;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
@@ -24,9 +21,10 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
+import java.util.List;
 
 /**
- * Checks the formation positions that {@link UnitGroupMovement} assigns to selected units.
+ * Checks the formation positions that {@link UnitGroupMovement} assigns to a group of commanded units.
  */
 @RequiresInstallation
 final class UnitGroupMovementTest {
@@ -45,8 +43,6 @@ final class UnitGroupMovementTest {
     private static final int CORNER_TARGET_X = 1023;
     private static final int CORNER_TARGET_Y = 1023;
 
-    private static final int SELECTION_HANDLE_WIDTH = 2;
-    private static final int SELECTION_LOCAL_PLAYER = 8;
     private static final int WORD_MASK = 0xFFFF;
 
     private static @Nullable GameData gameData;
@@ -65,7 +61,7 @@ final class UnitGroupMovementTest {
 
     private static @NotNull Game createState(int secondX, boolean collisionEnabled) throws IOException {
         GameMap map = WalkableTerrainScenario.createWalkableMap(MAP_DIMENSION);
-        Game game = Game.create(gameData, map, new LcgRandom(1));
+        Game game = Game.create(gameData, map, 1);
 
         game.getUnitSystem().initializeUnitPool(UNIT_COUNT);
         game.getPathSystem().setTerrainContours(WalkableTerrainScenario.createWalkableContours(map));
@@ -82,21 +78,16 @@ final class UnitGroupMovementTest {
             unit.setStatus(UnitStatusFlags.COMPLETED);
             unit.setPrimaryOrder(ScrOrderIds.PLAYER_GUARD);
             unit.setPathCollisionFlags(collisionEnabled ? UnitInitializer.GROUND_ELEVATION_PATH_FLAG : 0);
-            unit.setSprite(SpriteScenario.createSprite(0, index == FIRST_POOL_INDEX ? UNIT_POSITION : secondX, UNIT_POSITION, 0));
+            unit.setSprite(SpriteScenario.createUnitSprite(game, 0, index == FIRST_POOL_INDEX ? UNIT_POSITION : secondX, UNIT_POSITION, 0));
         }
 
-        UnitSelection selection = new UnitSelection(unitPool, false, 0, SELECTION_LOCAL_PLAYER);
-
-        game.setSelection(selection);
-        selection.execute(game,
-                          new SelectionRequest(SelectionRequest.Operation.REPLACE,
-                                               SELECTION_HANDLE_WIDTH,
-                                               new long[]{unitPool.getHandle(FIRST_POOL_INDEX), unitPool.getHandle(SECOND_POOL_INDEX)}),
-                          0);
-
-        Assertions.assertSame(unitPool.getUnit(SECOND_POOL_INDEX), selection.getSelectedUnit(0, 1));
-
         return game;
+    }
+
+    private static @NotNull List<Unit> getUnits(@NotNull Game game) {
+        UnitPool unitPool = game.getUnitSystem().requireUnitPool();
+
+        return List.of(unitPool.getUnit(FIRST_POOL_INDEX), unitPool.getUnit(SECOND_POOL_INDEX));
     }
 
 
@@ -104,7 +95,7 @@ final class UnitGroupMovementTest {
     void calculate_position_should_translate_tight_formation_without_changing_units_or_random() throws IOException {
         Game game = createState(TIGHT_SECOND_UNIT_X, true);
         long randomCount = game.getRandom().getTotalRandomCounts();
-        UnitGroupMovement group = new UnitGroupMovement(game, 0, TARGET_X, TARGET_Y, true);
+        UnitGroupMovement group = new UnitGroupMovement(game, getUnits(game), TARGET_X, TARGET_Y, true);
         UnitPool unitPool = game.getUnitSystem().getUnitPool();
 
         Assertions.assertNotNull(unitPool);
@@ -123,7 +114,7 @@ final class UnitGroupMovementTest {
     @Test
     void calculate_position_should_compress_to_32_pixels_when_target_is_inside_selection() throws IOException {
         Game game = createState(WIDE_SECOND_UNIT_X, true);
-        UnitGroupMovement group = new UnitGroupMovement(game, 0, INSIDE_TARGET_X, INSIDE_TARGET_Y, true);
+        UnitGroupMovement group = new UnitGroupMovement(game, getUnits(game), INSIDE_TARGET_X, INSIDE_TARGET_Y, true);
         UnitPool unitPool = game.getUnitSystem().getUnitPool();
 
         Assertions.assertNotNull(unitPool);
@@ -137,7 +128,7 @@ final class UnitGroupMovementTest {
     @Test
     void calculate_position_should_use_different_span_thresholds_for_ground_and_air_formations() throws IOException {
         Game ground = createState(WIDE_SECOND_UNIT_X, true);
-        UnitGroupMovement groundGroup = new UnitGroupMovement(ground, 0, TARGET_X, TARGET_Y, true);
+        UnitGroupMovement groundGroup = new UnitGroupMovement(ground, getUnits(ground), TARGET_X, TARGET_Y, true);
         UnitPool unitPool = ground.getUnitSystem().getUnitPool();
 
         Assertions.assertNotNull(unitPool);
@@ -146,7 +137,7 @@ final class UnitGroupMovementTest {
                                 groundGroup.calculatePosition(ground, unitPool.getUnit(FIRST_POOL_INDEX), TARGET_X, TARGET_Y));
 
         Game air = createState(WIDE_SECOND_UNIT_X, false);
-        UnitGroupMovement airGroup = new UnitGroupMovement(air, 0, TARGET_X, TARGET_Y, true);
+        UnitGroupMovement airGroup = new UnitGroupMovement(air, getUnits(air), TARGET_X, TARGET_Y, true);
         UnitPool airUnitPool = air.getUnitSystem().getUnitPool();
 
         Assertions.assertNotNull(airUnitPool);
@@ -166,7 +157,7 @@ final class UnitGroupMovementTest {
         dead.setPrimaryOrder(ScrOrderIds.DIE);
         dead.setPrimaryOrderState(Unit.DIE_STATE_DESTROYED);
 
-        UnitGroupMovement group = new UnitGroupMovement(game, 0, CORNER_TARGET_X, CORNER_TARGET_Y, true);
+        UnitGroupMovement group = new UnitGroupMovement(game, getUnits(game), CORNER_TARGET_X, CORNER_TARGET_Y, true);
         int position = group.calculatePosition(game, unitPool.getUnit(FIRST_POOL_INDEX), CORNER_TARGET_X, CORNER_TARGET_Y);
 
         Assertions.assertNotNull(gameData);

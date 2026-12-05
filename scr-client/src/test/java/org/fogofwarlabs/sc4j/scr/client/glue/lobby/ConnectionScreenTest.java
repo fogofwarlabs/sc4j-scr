@@ -1,10 +1,10 @@
 package org.fogofwarlabs.sc4j.scr.client.glue.lobby;
 
+import org.fogofwarlabs.sc4j.beaconlink.api.community.PlayerStatus;
+import org.fogofwarlabs.sc4j.beaconlink.api.community.RecordingCommunitySession;
 import org.fogofwarlabs.sc4j.engine.client.input.Key;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.LatencyEstimate;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.community.PlayerStatus;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.community.RecordingCommunitySession;
-import org.fogofwarlabs.sc4j.engine.resource.dialog.DialogControl;
+import org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition;
+import org.fogofwarlabs.sc4j.net.LatencyEstimate;
 import org.fogofwarlabs.sc4j.scr.client.glue.GlueCanvas;
 import org.fogofwarlabs.sc4j.scr.client.glue.GlueNavigator;
 import org.fogofwarlabs.sc4j.scr.client.glue.OwnText;
@@ -13,6 +13,7 @@ import org.fogofwarlabs.sc4j.scr.client.ui.text.GluText;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.CascStorage;
+import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceProvider;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
@@ -93,8 +94,8 @@ final class ConnectionScreenTest {
             scenario.show(GlueNavigator.Destination.CONNECTION);
 
             ScrDialog dialog = scenario.getScreenDialog();
-            DialogControl panel = dialog.requireControl(PANE_PANEL).getDefinition();
-            DialogControl protocol = dialog.requireControl(PROTOCOL_PANEL).getDefinition();
+            ControlDefinition panel = dialog.requireControl(PANE_PANEL).getDefinition();
+            ControlDefinition protocol = dialog.requireControl(PROTOCOL_PANEL).getDefinition();
 
             Assertions.assertTrue(dialog.isVisible(panel), size);
             Assertions.assertTrue(dialog.isVisible(protocol), size);
@@ -146,11 +147,12 @@ final class ConnectionScreenTest {
             scenario.show(GlueNavigator.Destination.CONNECTION);
 
             ScrDialog dialog = scenario.getScreenDialog();
-            DialogControl panel = dialog.requireControl(PANE_PANEL).getDefinition();
+            ControlDefinition panel = dialog.requireControl(PANE_PANEL).getDefinition();
 
             // The panel slides out while it stays shown, then hides.
             selectDuringSlide(scenario, BEACON_LINK_ROW_Y, size, dialog, panel);
             scenario.settle();
+
             Assertions.assertFalse(dialog.isVisible(panel), size);
 
             // The panel shows at once and slides in.
@@ -161,8 +163,8 @@ final class ConnectionScreenTest {
     /**
      * Selects a provider row and draws for {@link #SLIDE_CHECK_MILLISECONDS}; the panel is shown then.
      */
-    private static void selectDuringSlide(@NotNull BeaconLinkGlueScenario scenario, float rowY, @NotNull String name, @NotNull ScrDialog dialog,
-                                          @NotNull DialogControl panel) {
+    private static void selectDuringSlide(@NotNull BeaconLinkGlueScenario scenario, float rowY, @NotNull String name,
+                                          @NotNull ScrDialog dialog, @NotNull ControlDefinition panel) {
         scenario.tap(BEACON_LINK_ROW_X, rowY);
         scenario.draw(SLIDE_CHECK_MILLISECONDS);
 
@@ -172,8 +174,10 @@ final class ConnectionScreenTest {
     @Test
     void beacon_link_shows_its_plain_name_and_a_requirements_line_as_the_installed_ones() throws IOException {
         try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath())) {
+            ScrResourceProvider resources = ScrResourceProvider.borrow(storage);
+
             for (String locale : TEXT_LOCALES) {
-                GluText text = GluText.load(storage, locale);
+                GluText text = GluText.load(resources, locale);
                 String installed = text.get(LAN_REQUIREMENTS_KEY);
                 String label = installed.substring(0, installed.indexOf(LABEL_END) + 1);
 

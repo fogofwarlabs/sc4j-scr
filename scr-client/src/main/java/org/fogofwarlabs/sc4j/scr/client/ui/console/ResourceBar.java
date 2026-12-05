@@ -74,7 +74,7 @@ public final class ResourceBar {
         /**
          * @return the {@code statres} control id
          */
-        public int getControlIdentifier() {
+        public int getControlId() {
             return this.control;
         }
 

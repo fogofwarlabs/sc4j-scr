@@ -1,7 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.ability;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.movement.MovementFlags;
+import org.fogofwarlabs.sc4j.engine.movement.MovementSystem;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrTechIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
@@ -11,6 +11,7 @@ import org.fogofwarlabs.sc4j.scr.game.ai.ComputerPlayerPhase;
 import org.fogofwarlabs.sc4j.scr.game.ai.ComputerSpells;
 import org.fogofwarlabs.sc4j.scr.game.ai.ComputerUnitRecord;
 import org.fogofwarlabs.sc4j.scr.game.ai.ComputerUnits;
+import org.fogofwarlabs.sc4j.scr.game.movement.FlingyMovementFlags;
 import org.fogofwarlabs.sc4j.scr.game.order.OrderPool;
 import org.fogofwarlabs.sc4j.scr.game.order.UnitOrderEligibility;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
@@ -125,7 +126,7 @@ public final class UnitMedic {
             return false;
         }
 
-        if (this.game.getEngineGame().getCombat().isEnemy(unit, target)) {
+        if (this.game.getUnitTargeting().isEnemy(unit, target)) {
             return false;
         }
 
@@ -165,7 +166,7 @@ public final class UnitMedic {
 
         if (target != null) {
             this.game.getOrders().issue(unit, ScrOrderIds.MEDIC_HEAL, target, 0, 0, ScrUnitIds.NONE, false, instructionLimit);
-            this.game.getEngineGame().getMovement().setTargetUnit(unit, target);
+            this.game.getEngineGame().getSystem(MovementSystem.KEY).setTargetUnit(unit, target);
 
             return;
         }
@@ -204,7 +205,7 @@ public final class UnitMedic {
         int result = this.tryHeal(unit, instructionLimit);
 
         if (result == HEAL_FAILED) {
-            this.game.getEngineGame().getMovement().stop(unit);
+            this.game.getEngineGame().getSystem(MovementSystem.KEY).stop(unit);
             this.game.getOrders().finishOrder(unit, instructionLimit);
 
             return;
@@ -213,10 +214,11 @@ public final class UnitMedic {
         Unit target = unit.getOrderTargetUnit();
 
         if (unit.getPrimaryOrderState() == HEAL_STATE_APPROACHING) {
-            if (target != null && this.game.getEngineGame().getCombat().pursueTarget(unit, target, instructionLimit) &&
-                (!this.game.getEngineGame().getMovement().isAtDestination(unit) || (unit.getStatus() & UnitStatusFlags.IMMOVABLE) == 0)) {
+            if (target != null && this.game.getUnitAttack().tryFollowTarget(unit, target, instructionLimit) &&
+                (!this.game.getEngineGame().getSystem(MovementSystem.KEY).isAtDestination(unit) ||
+                 (unit.getStatus() & UnitStatusFlags.IMMOVABLE) == 0)) {
                 if (this.game.getUnitTargeting().isInRange(unit, target, HEAL_RANGE)) {
-                    this.game.getEngineGame().getMovement().stop(unit);
+                    this.game.getEngineGame().getSystem(MovementSystem.KEY).stop(unit);
                     unit.setPrimaryOrderState(HEAL_STATE_HEALING);
                 }
             } else {
@@ -236,6 +238,10 @@ public final class UnitMedic {
 
     /**
      * Moves to the target position, diverting to heal units found on the way.
+     * <p>
+     * A move that starts a computer transport pickup ends the update. A heal target found on the way gets the heal order
+     * with the previous order target, the move to the heal target, and then the heal target as the target of the current
+     * order, which is the pickup wait when that move starts a pickup.
      *
      * @param unit             the Medic
      * @param instructionLimit the order budget
@@ -247,7 +253,7 @@ public final class UnitMedic {
         if (target != null) {
             if (this.canHeal(unit, target)) {
                 this.game.getOrders().issue(unit, ScrOrderIds.MEDIC_HEAL, target, 0, 0, ScrUnitIds.NONE, false, instructionLimit);
-                this.game.getEngineGame().getMovement().setTargetUnit(unit, target);
+                this.game.getEngineGame().getSystem(MovementSystem.KEY).setTargetUnit(unit, target);
 
                 return;
             }
@@ -258,11 +264,12 @@ public final class UnitMedic {
             unit.setOrderTargetY(targetSprite.getY());
         }
 
-        if (unit.getMovementDestinationCountdown() == 0) {
-            this.game.getEngineGame().getMovement().setDestination(unit, unit.getOrderTargetX(), unit.getOrderTargetY());
+        if (unit.getMovementDestinationCountdown() == 0 &&
+            !this.game.getUnitPositioning().setMovementDestination(unit, (short) unit.getOrderTargetX(), (short) unit.getOrderTargetY())) {
+            return;
         }
 
-        if (this.game.getEngineGame().getMovement().isAtDestination(unit)) {
+        if (this.game.getEngineGame().getSystem(MovementSystem.KEY).isAtDestination(unit)) {
             this.game.getOrders().finishOrder(unit, instructionLimit);
 
             return;
@@ -283,8 +290,14 @@ public final class UnitMedic {
         int previousX = unit.getOrderTargetX();
         int previousY = unit.getOrderTargetY();
 
-        this.game.getOrders().issue(unit, ScrOrderIds.MEDIC_HEAL, healTarget, 0, 0, ScrUnitIds.NONE, false, instructionLimit);
-        this.game.getEngineGame().getMovement().setTargetUnit(unit, healTarget);
+        this.game.getOrders().issue(unit, ScrOrderIds.MEDIC_HEAL, target, previousX, previousY, ScrUnitIds.NONE, false, instructionLimit);
+        this.game.getEngineGame().getSystem(MovementSystem.KEY).setTargetUnit(unit, healTarget);
+
+        Sprite healSprite = healTarget.requireSprite();
+
+        unit.setOrderTargetUnit(healTarget);
+        unit.setOrderTargetX(healSprite.getX());
+        unit.setOrderTargetY(healSprite.getY());
 
         if (target != null) {
             Sprite targetSprite = target.requireSprite();
@@ -357,7 +370,7 @@ public final class UnitMedic {
      * @throws IllegalStateException if the unit has no sprite
      */
     public void updateHealToIdle(@NotNull Unit unit, int instructionLimit) {
-        if ((unit.getMovementFlags() & MovementFlags.ACCELERATING) == 0) {
+        if ((unit.getMovementFlags() & FlingyMovementFlags.ACCELERATING) == 0) {
             this.game.getIscriptExecutor().runSpriteAnimation(unit.requireSprite(),
                                                               unit,
                                                               IscriptExecutor.ANIMATION_WALKING_TO_IDLE,
@@ -507,7 +520,7 @@ public final class UnitMedic {
             unit.setOrderTargetUnit(target);
             unit.setOrderTargetX(targetSprite.getX());
             unit.setOrderTargetY(targetSprite.getY());
-            this.game.getEngineGame().getMovement().setTargetUnit(unit, target);
+            this.game.getEngineGame().getSystem(MovementSystem.KEY).setTargetUnit(unit, target);
         }
 
         if (!this.game.getUnitTargeting().isInRange(unit, target, HEAL_RANGE)) {

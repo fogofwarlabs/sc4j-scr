@@ -23,6 +23,7 @@ public final class IscriptCode {
     public static final class Builder {
         private final @NotNull ByteArrayOutputStream output;
         private final @NotNull Map<String, Integer> labels;
+
         private final @NotNull List<Integer> fixupPositions;
         private final @NotNull List<String> fixupLabels;
 
@@ -30,8 +31,9 @@ public final class IscriptCode {
          * Creates a {@link Builder} instance with an empty block.
          */
         public Builder() {
-            this.output         = new ByteArrayOutputStream();
-            this.labels         = new HashMap<>();
+            this.output = new ByteArrayOutputStream();
+            this.labels = new HashMap<>();
+
             this.fixupPositions = new ArrayList<>();
             this.fixupLabels    = new ArrayList<>();
         }
@@ -112,12 +114,14 @@ public final class IscriptCode {
 
     private final byte @NotNull [] bytes;
     private final @NotNull Map<String, Integer> labels;
+
     private final int @NotNull [] fixups;
     private final int @NotNull [] targets;
 
     private IscriptCode(byte @NotNull [] bytes, @NotNull Map<String, Integer> labels, int @NotNull [] fixups, int @NotNull [] targets) {
-        this.bytes   = bytes;
-        this.labels  = labels;
+        this.bytes  = bytes;
+        this.labels = labels;
+
         this.fixups  = fixups;
         this.targets = targets;
     }

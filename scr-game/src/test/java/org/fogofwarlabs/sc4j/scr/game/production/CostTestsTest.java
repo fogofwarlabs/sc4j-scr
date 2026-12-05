@@ -61,14 +61,12 @@ final class CostTestsTest {
         ReplayFile replay = ReplayFile.parse(Files.readAllBytes(GameTestResources.getPath(GameTestResources.REPLAY_TVT_BAEKDUDAEGAN)));
         ReplayRuntime runtime = RunningGameScenario.createRuntime(replay, gameData);
 
-        runtime.start(0, 0);
+        runtime.start(0);
 
         Assertions.assertNull(runtime.getFailure());
 
-        int tick = 0;
-
         while (runtime.getGame().getCurrentFrame() < START_FRAME) {
-            Assertions.assertTrue(runtime.step(GameSpeed.FASTEST_DURATION, tick += GameSpeed.FASTEST_DURATION));
+            Assertions.assertTrue(runtime.step(GameSpeed.FASTEST_DURATION));
         }
 
         return runtime.getGame();

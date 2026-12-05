@@ -12,6 +12,7 @@ import org.fogofwarlabs.sc4j.scr.game.player.PlayerTypes;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerUpgrades;
 import org.fogofwarlabs.sc4j.scr.game.sprite.Sprite;
 import org.fogofwarlabs.sc4j.scr.game.sprite.SpriteImage;
+import org.fogofwarlabs.sc4j.scr.game.sprite.SpritePool;
 import org.fogofwarlabs.sc4j.scr.game.sprite.SpriteScenario;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
@@ -41,7 +42,7 @@ final class UnitOrdersTest {
     private static final int MAP_TILE_COUNT = MAP_DIMENSION * MAP_DIMENSION;
     private static final int INSTRUCTION_LIMIT = 10000;
     /**
-     * The classic upgrades; an upgrade identifier from this count on takes effect only with the expansion enabled.
+     * The classic upgrades; an upgrade ID from this count on takes effect only with the expansion enabled.
      */
     private static final int CLASSIC_UPGRADE_COUNT = 46;
     /**
@@ -208,6 +209,10 @@ final class UnitOrdersTest {
      * The sprite position of the units of the hatchery test and of the captured unit order cases.
      */
     private static final int CAPTURE_SPRITE_POSITION = 64;
+    /**
+     * The capacity of the sprite pool of a captured unit order case, whose unit owns the sprite of index {@code 1}.
+     */
+    private static final int CAPTURE_SPRITE_CAPACITY = 2;
 
     /**
      * The order capacity of the hatchery test.
@@ -244,7 +249,7 @@ final class UnitOrdersTest {
     @Test
     void get_target_acquisition_range_should_apply_upgrades_expansion_heroes_and_cloaked_ghosts() {
         for (boolean expansionEnabled : new boolean[]{false, true}) {
-            Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, 0, new int[MAP_TILE_COUNT]), new LcgRandom(0));
+            Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, 0, new int[MAP_TILE_COUNT]), 0);
             PlayerUpgrades upgrades = PlayerProgressTestUtils.createPlayerUpgrades(expansionEnabled);
 
             game.getPlayerTable().setPlayerUpgrades(upgrades);
@@ -266,7 +271,7 @@ final class UnitOrdersTest {
                     ScrUnitIds.ZERG_HYDRALISK,
                     ScrUnitIds.PROTOSS_DRAGOON
             };
-            int[] upgradeIdentifiers = {
+            int[] upgradeIds = {
                     ScrUpgradeIds.U_238_SHELLS,
                     ScrUpgradeIds.CHARON_BOOSTERS,
                     ScrUpgradeIds.CHARON_BOOSTERS,
@@ -278,7 +283,7 @@ final class UnitOrdersTest {
                 int unitType = upgradedTypes[typeIndex];
 
                 unit.setUnitId(unitType);
-                upgrades.setLevel(0, upgradeIdentifiers[typeIndex], 0);
+                upgrades.setLevel(0, upgradeIds[typeIndex], 0);
 
                 Assertions.assertNotNull(gameData);
 
@@ -286,9 +291,9 @@ final class UnitOrdersTest {
 
                 Assertions.assertEquals(baseRange, game.getUnitOrders().getTargetAcquisitionRange(unit));
 
-                upgrades.setLevel(0, upgradeIdentifiers[typeIndex], 1);
+                upgrades.setLevel(0, upgradeIds[typeIndex], 1);
 
-                int bonus = expansionEnabled || upgradeIdentifiers[typeIndex] < CLASSIC_UPGRADE_COUNT ? UPGRADE_RANGE_BONUSES[typeIndex] : 0;
+                int bonus = expansionEnabled || upgradeIds[typeIndex] < CLASSIC_UPGRADE_COUNT ? UPGRADE_RANGE_BONUSES[typeIndex] : 0;
 
                 Assertions.assertEquals(baseRange + bonus, game.getUnitOrders().getTargetAcquisitionRange(unit));
             }
@@ -332,7 +337,7 @@ final class UnitOrdersTest {
 
     @Test
     void update_primary_should_keep_zero_acquisition_guard_without_enemy_search_or_random() {
-        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, 0, new int[MAP_TILE_COUNT]), new LcgRandom(0));
+        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, 0, new int[MAP_TILE_COUNT]), 0);
 
         game.getUnitSystem().initializeUnitPool(SINGLE_UNIT_CAPACITY);
 
@@ -363,8 +368,7 @@ final class UnitOrdersTest {
     @Test
     void worker_guard_acquisition_checks_attack_angle_visibility_and_sprite_owner() {
         for (int workerType : new int[]{ScrUnitIds.TERRAN_SCV, ScrUnitIds.ZERG_DRONE, ScrUnitIds.PROTOSS_PROBE}) {
-            Game game = Game.create(gameData, new GameMap(WORKER_MAP_DIMENSION, WORKER_MAP_DIMENSION, 0, new int[WORKER_MAP_TILE_COUNT]),
-                                    new LcgRandom(0));
+            Game game = Game.create(gameData, new GameMap(WORKER_MAP_DIMENSION, WORKER_MAP_DIMENSION, 0, new int[WORKER_MAP_TILE_COUNT]), 0);
 
             game.getUnitSystem().initializeUnitPool(WORKER_TEST_UNIT_CAPACITY);
             game.initializeUnitSpatialIndex();
@@ -393,7 +397,7 @@ final class UnitOrdersTest {
             worker.setOwnerIndex(0);
             worker.setStatus(UnitStatusFlags.COMPLETED | UnitStatusFlags.CAN_MOVE);
             worker.setPrimaryOrder(ScrOrderIds.PLAYER_GUARD);
-            worker.setSprite(SpriteScenario.createSprite(0, WORKER_POSITION, WORKER_POSITION, 0));
+            worker.setSprite(SpriteScenario.createUnitSprite(game, 0, WORKER_POSITION, WORKER_POSITION, 0));
 
             UnitPool neutralUnitPool = game.getUnitSystem().getUnitPool();
 
@@ -403,7 +407,7 @@ final class UnitOrdersTest {
 
             neutral.setUnitId(ScrUnitIds.RESOURCE_MINERAL_FIELD);
             neutral.setOwnerIndex(PlayerTable.NEUTRAL_PLAYER_ID);
-            neutral.setSprite(SpriteScenario.createSprite(0, NEAR_POSITION, WORKER_POSITION, 0));
+            neutral.setSprite(SpriteScenario.createUnitSprite(game, 0, NEAR_POSITION, WORKER_POSITION, 0));
 
             Sprite neutralSprite = neutral.getSpriteOrNull();
 
@@ -425,7 +429,7 @@ final class UnitOrdersTest {
 
             hiddenEnemy.setUnitId(ScrUnitIds.TERRAN_SCV);
             hiddenEnemy.setOwnerIndex(ENEMY_OWNER);
-            hiddenEnemy.setSprite(SpriteScenario.createSprite(0, NEAR_POSITION, NEAR_POSITION, 0));
+            hiddenEnemy.setSprite(SpriteScenario.createUnitSprite(game, 0, NEAR_POSITION, NEAR_POSITION, 0));
 
             UnitPool distantEnemyUnitPool = game.getUnitSystem().getUnitPool();
 
@@ -435,7 +439,7 @@ final class UnitOrdersTest {
 
             distantEnemy.setUnitId(ScrUnitIds.TERRAN_SCV);
             distantEnemy.setOwnerIndex(ENEMY_OWNER);
-            distantEnemy.setSprite(SpriteScenario.createSprite(0, DISTANT_POSITION, DISTANT_POSITION, 0));
+            distantEnemy.setSprite(SpriteScenario.createUnitSprite(game, 0, DISTANT_POSITION, DISTANT_POSITION, 0));
             distantEnemy.getSpriteOrNull().setVisibilityFlags(WORKER_OWNER_VISIBILITY);
 
             for (int poolIndex = WORKER_INDEX; poolIndex <= WORKER_TEST_UNIT_CAPACITY; poolIndex++) {
@@ -491,8 +495,8 @@ final class UnitOrdersTest {
 
     @Test
     void matches_native_primary_order_update_cases() throws Exception {
-        LcgRandom random = new LcgRandom(0);
-        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, 0, new int[MAP_TILE_COUNT]), random);
+        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, 0, new int[MAP_TILE_COUNT]), 0);
+        LcgRandom random = game.getRandom();
         byte[] capture = GameTestResources.readNativeCapture(GameTestResources.CAPTURE_PRIMARY_ORDERS, PRIMARY_ORDERS_CAPTURE_HASH);
         ByteBuffer expected = ByteBuffer.wrap(capture).order(ByteOrder.LITTLE_ENDIAN);
         byte[] expectedUnit = new byte[UNIT_RECORD_SIZE];
@@ -537,13 +541,14 @@ final class UnitOrdersTest {
 
     @Test
     void update_primary_should_activate_hatchery_idle_and_secondary_order_after_the_initial_frame() {
-        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, 0, new int[MAP_TILE_COUNT]), new LcgRandom(0));
+        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, 0, new int[MAP_TILE_COUNT]), 0);
 
         game.initializeOrderPool(HATCHERY_ORDER_CAPACITY);
         game.setCurrentFrame(AFTER_INITIAL_FRAME);
 
-        Unit unit = UnitTestUtils.createUnit(CAPTURE_UNIT_INDEX);
-        Sprite sprite = SpriteScenario.createSprite(0, CAPTURE_SPRITE_POSITION, CAPTURE_SPRITE_POSITION, 0);
+        UnitPool units = UnitPoolScenario.createPool(game, BUILD_UNIT_INDEX);
+        Unit unit = units.getUnit(CAPTURE_UNIT_INDEX);
+        Sprite sprite = SpriteScenario.createUnitSprite(game, 0, CAPTURE_SPRITE_POSITION, CAPTURE_SPRITE_POSITION, 0);
         SpriteImage image = SpriteScenario.createImage(0, 0, 0);
 
         sprite.insertTailImage(image);
@@ -557,7 +562,7 @@ final class UnitOrdersTest {
         UnitMemoryScenario.of(unit).writeMemoryByte(SECONDARY_ORDER_OFFSET, ScrOrderIds.NOTHING);
         UnitMemoryScenario.of(unit).writeMemoryInteger(SECONDARY_ORDER_POSITION_OFFSET, SECONDARY_ORDER_POSITION_MARKER);
 
-        Unit buildUnit = UnitTestUtils.createUnit(BUILD_UNIT_INDEX);
+        Unit buildUnit = units.getUnit(BUILD_UNIT_INDEX);
 
         unit.setCurrentBuildUnit(buildUnit);
         UnitMemoryScenario.of(unit).writeMemoryByte(SECONDARY_ORDER_STATE_OFFSET, SECONDARY_ORDER_STATE_MARKER);
@@ -584,8 +589,8 @@ final class UnitOrdersTest {
 
     @Test
     void matches_native_unit_order_update_cases() throws Exception {
-        LcgRandom random = new LcgRandom(0);
-        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, 0, new int[MAP_TILE_COUNT]), random);
+        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, 0, new int[MAP_TILE_COUNT]), 0);
+        LcgRandom random = game.getRandom();
         byte[] capture = GameTestResources.readNativeCapture(GameTestResources.CAPTURE_UNIT_ORDER_WRAPPER, UNIT_ORDER_WRAPPER_CAPTURE_HASH);
         ByteBuffer expected = ByteBuffer.wrap(capture).order(ByteOrder.LITTLE_ENDIAN);
         byte[] expectedUnit = new byte[UNIT_RECORD_SIZE];
@@ -607,8 +612,10 @@ final class UnitOrdersTest {
                 ScrUnitIds.HERO_DEVOURING_ONE
         }) {
             for (int caseIndex = 0; caseIndex < CASE_COUNT; caseIndex++) {
-                Unit unit = UnitTestUtils.createUnit(CAPTURE_UNIT_INDEX);
-                Sprite sprite = SpriteScenario.createSprite(0, CAPTURE_SPRITE_POSITION, CAPTURE_SPRITE_POSITION, 0, 1);
+                UnitPool unitPool = new UnitPool(CAPTURE_UNIT_INDEX);
+                Unit unit = unitPool.getUnit(CAPTURE_UNIT_INDEX);
+                SpritePool sprites = SpriteScenario.createBoundPool(unitPool, CAPTURE_SPRITE_CAPACITY);
+                Sprite sprite = SpriteScenario.createSprite(sprites, 0, CAPTURE_SPRITE_POSITION, CAPTURE_SPRITE_POSITION, 0, 1);
 
                 sprite.setFlags(((caseIndex & SELECTED_CASE_BIT) != 0 ? Sprite.FLAG_SELECTED : 0) |
                                 ((caseIndex & HIDDEN_CASE_BIT) != 0 ? Sprite.FLAG_HIDDEN : 0));

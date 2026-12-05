@@ -260,7 +260,7 @@ final class LanDesyncDumpTest {
                                                                      VIEWPORT_WIDTH, VIEWPORT_HEIGHT,
                                                                      INSTRUCTION_LIMIT);
 
-                runtime.start(0, 0);
+                runtime.start(0);
                 live.setSyncSource(runtime.getGame(), () -> 0);
 
                 ReplaySession session = runtime.getSession();
@@ -298,7 +298,7 @@ final class LanDesyncDumpTest {
                     }
 
                     if (live.exchangeTurn(game.getCurrentFrame())) {
-                        runtime.step(FRAME_MILLISECONDS, 0);
+                        runtime.step(FRAME_MILLISECONDS);
 
                         Assertions.assertNull(runtime.getFailure());
                     }

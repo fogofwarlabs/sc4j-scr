@@ -12,6 +12,7 @@ public final class WeaponDamageDecision extends SimulationDecision {
     private final int weapon;
     private final @Nullable SimulationUnit source;
     private final int sourcePlayer;
+
     private final @NotNull SimulationUnit target;
 
     private int damage;
@@ -30,7 +31,8 @@ public final class WeaponDamageDecision extends SimulationDecision {
         this.weapon       = weapon;
         this.source       = source;
         this.sourcePlayer = sourcePlayer;
-        this.target       = target;
+
+        this.target = target;
 
         this.damage    = damage;
         this.cancelled = false;

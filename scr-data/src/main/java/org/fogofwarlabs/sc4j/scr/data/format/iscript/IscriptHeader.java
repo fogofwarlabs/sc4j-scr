@@ -65,6 +65,7 @@ public final class IscriptHeader {
     private final int id;
     private final int offset;
     private final int type;
+
     private final int @NotNull [] animationOffsets;
     private final @NotNull List<Animation> animations;
 
@@ -78,9 +79,10 @@ public final class IscriptHeader {
      * @param animations       the animation blocks
      */
     public IscriptHeader(int id, int offset, int type, int @NotNull [] animationOffsets, @NotNull List<Animation> animations) {
-        this.id               = id;
-        this.offset           = offset;
-        this.type             = type;
+        this.id     = id;
+        this.offset = offset;
+        this.type   = type;
+
         this.animationOffsets = animationOffsets;
         this.animations       = animations;
     }

@@ -37,6 +37,7 @@ public final class RememberedBuildings {
         private final @NotNull Unit unit;
         private final int type;
         private final int owner;
+
         private final int positionX;
         private final int positionY;
 
@@ -46,15 +47,16 @@ public final class RememberedBuildings {
          * Creates a {@link Ghost} instance with the remembered identity, owner and position.
          *
          * @param unit      the displayed unit
-         * @param type      the unit type identifier
+         * @param type      the unit type ID
          * @param owner     the owning player
          * @param positionX the horizontal position
          * @param positionY the vertical position
          */
         Ghost(@NotNull Unit unit, int type, int owner, int positionX, int positionY) {
-            this.unit      = unit;
-            this.type      = type;
-            this.owner     = owner;
+            this.unit  = unit;
+            this.type  = type;
+            this.owner = owner;
+
             this.positionX = positionX;
             this.positionY = positionY;
 
@@ -197,7 +199,7 @@ public final class RememberedBuildings {
      * ({@link LocalVision#getViewMask}), and a replay that reveals the entire map removes every ghost.
      *
      * @param view  the game view
-     * @param frame the last completed frame; an earlier frame than before (a seek restart) clears the list
+     * @param frame the last completed frame; an earlier frame than before (a seek back) clears the list
      * @throws NullPointerException if the world was built without game data
      */
     public void update(@NotNull ScrGameView view, long frame) {

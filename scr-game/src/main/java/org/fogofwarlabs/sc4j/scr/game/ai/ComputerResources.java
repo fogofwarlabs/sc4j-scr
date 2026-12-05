@@ -1,7 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.ai;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
+import org.fogofwarlabs.sc4j.scr.content.ScrOrders;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
@@ -275,13 +275,13 @@ public final class ComputerResources {
         int carrying = worker.getCarryingFlags();
 
         if ((carrying & CarryingFlags.MINERALS) != 0) {
-            this.game.getOrders().issueUntargeted(worker, ScrOrderIds.RETURN_MINERALS, instructionLimit);
+            this.game.getComputerOrders().assignOrder(worker, ScrOrders.RETURN_MINERALS, instructionLimit);
 
             return;
         }
 
         if ((carrying & CarryingFlags.GAS) != 0) {
-            this.game.getOrders().issueUntargeted(worker, ScrOrderIds.RETURN_GAS, instructionLimit);
+            this.game.getComputerOrders().assignOrder(worker, ScrOrders.RETURN_GAS, instructionLimit);
 
             return;
         }
@@ -304,7 +304,7 @@ public final class ComputerResources {
             throw Exceptions.newUnsupportedOperationException("Computer gather orders require a resource sprite.");
         }
 
-        this.game.getOrders().issue(worker, ScrOrderIds.HARVEST1, target, sprite.getX(), sprite.getY(), ScrUnitIds.NONE, false, instructionLimit);
+        this.game.getComputerOrders().assignOrder(worker, ScrOrders.HARVEST1, target, sprite.getX(), sprite.getY(), instructionLimit);
         target.setResourceClaimedByComputer(true);
     }
 

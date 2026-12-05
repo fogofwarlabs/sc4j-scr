@@ -1,6 +1,5 @@
 package org.fogofwarlabs.sc4j.scr.game.ai;
 
-import org.fogofwarlabs.sc4j.engine.computer.ComputerInstruction;
 import org.jetbrains.annotations.NotNull;
 
 /**

@@ -1,11 +1,11 @@
 package org.fogofwarlabs.sc4j.scr.client;
 
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.community.ChatLineKind;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.community.PlayerPresence;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.community.PlayerStatus;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.community.RecordingCommunitySession;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.community.chat.ChannelChat;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.community.chat.CommunityText;
+import org.fogofwarlabs.sc4j.beaconlink.api.community.ChatLineKind;
+import org.fogofwarlabs.sc4j.beaconlink.api.community.PlayerPresence;
+import org.fogofwarlabs.sc4j.beaconlink.api.community.PlayerStatus;
+import org.fogofwarlabs.sc4j.beaconlink.api.community.RecordingCommunitySession;
+import org.fogofwarlabs.sc4j.beaconlink.chat.ChannelChat;
+import org.fogofwarlabs.sc4j.beaconlink.chat.CommunityText;
 import org.fogofwarlabs.sc4j.scr.game.presentation.MessageLines;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;

@@ -1,7 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.client;
 
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.BeaconLink;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.LinkAccount;
+import org.fogofwarlabs.sc4j.beaconlink.api.BeaconLink;
+import org.fogofwarlabs.sc4j.beaconlink.api.LinkAccount;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -52,6 +52,7 @@ public final class ClientPlayer {
     private final @NotNull String name;
     private final @NotNull String taggedName;
     private final @NotNull String folderName;
+
     private final boolean guest;
     private final boolean localId;
 
@@ -59,8 +60,9 @@ public final class ClientPlayer {
         this.name       = name;
         this.taggedName = taggedName;
         this.folderName = folderName;
-        this.guest      = guest;
-        this.localId    = localId;
+
+        this.guest   = guest;
+        this.localId = localId;
     }
 
     /**

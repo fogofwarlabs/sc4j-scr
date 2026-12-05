@@ -1,9 +1,9 @@
 package org.fogofwarlabs.sc4j.scr.client;
 
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.community.chat.ChannelChat;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.community.chat.ChatCommand;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.community.chat.ChatEntry;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.community.chat.ChatEntryKind;
+import org.fogofwarlabs.sc4j.beaconlink.chat.ChannelChat;
+import org.fogofwarlabs.sc4j.beaconlink.chat.ChatCommand;
+import org.fogofwarlabs.sc4j.beaconlink.chat.ChatEntry;
+import org.fogofwarlabs.sc4j.beaconlink.chat.ChatEntryKind;
 import org.fogofwarlabs.sc4j.scr.game.presentation.MessageLines;
 import org.jetbrains.annotations.NotNull;
 

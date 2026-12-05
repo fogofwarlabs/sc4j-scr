@@ -1,7 +1,11 @@
 package org.fogofwarlabs.sc4j.scr.game.session;
 
+import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.jetbrains.annotations.NotNull;
 
+import java.io.IOException;
 import java.util.ArrayDeque;
 
 /**
@@ -11,8 +15,10 @@ import java.util.ArrayDeque;
  * Each turn step receives the oldest turn in transit, an empty turn while none is, then sends the outgoing turn until the
  * requested number of turns is in transit again. A received turn is therefore the outgoing turn of an earlier turn step. A turn the
  * outgoing turn sends early ({@link OutgoingTurnBuffer#queue}) joins the turns in transit.
+ * <p>
+ * The state snapshot holds the turns in transit ({@link #writeSnapshot}); the outgoing turn writes its own.
  */
-public final class LoopbackTurns implements OutgoingTurnBuffer.TurnSender {
+public final class LoopbackTurns implements OutgoingTurnBuffer.TurnSender, SnapshotContributor {
     /**
      * The turn a turn step receives while no turn is in transit.
      */
@@ -68,5 +74,36 @@ public final class LoopbackTurns implements OutgoingTurnBuffer.TurnSender {
         }
 
         return received;
+    }
+
+    /**
+     * Writes this part of the simulation state: the number of turns in transit, then each turn's bytes from the oldest on.
+     *
+     * @param writer the writer of the snapshot
+     */
+    @Override
+    public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
+        writer.writeInt(this.turnsInTransit.size());
+
+        for (byte[] turn : this.turnsInTransit) {
+            writer.writeBytes(turn);
+        }
+    }
+
+    /**
+     * Reads this part of the simulation state back, replacing the turns in transit.
+     *
+     * @param reader the reader of the snapshot
+     * @throws IOException if the snapshot ends early
+     */
+    @Override
+    public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+        int count = reader.readInt();
+
+        this.turnsInTransit.clear();
+
+        for (int index = 0; index < count; index++) {
+            this.turnsInTransit.addLast(reader.readByteArray());
+        }
     }
 }

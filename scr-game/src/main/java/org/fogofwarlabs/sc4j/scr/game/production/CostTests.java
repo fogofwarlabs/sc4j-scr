@@ -140,7 +140,7 @@ public final class CostTests {
      *
      * @param game       the game
      * @param owner      the player
-     * @param technology the techdata.dat identifier
+     * @param technology the techdata.dat ID
      * @param showError  whether a failure shows its error
      * @return {@code true} if the player can pay, {@code false} otherwise
      * @throws NullPointerException if the world was built without game data
@@ -161,7 +161,7 @@ public final class CostTests {
      *
      * @param game      the game
      * @param owner     the player
-     * @param upgrade   the upgrades.dat identifier
+     * @param upgrade   the upgrades.dat ID
      * @param showError whether a failure shows its error
      * @return {@code true} if the player can pay, {@code false} otherwise
      * @throws IllegalStateException if the player upgrade storage is missing

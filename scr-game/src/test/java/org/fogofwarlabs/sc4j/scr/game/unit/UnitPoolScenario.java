@@ -1,11 +1,18 @@
 package org.fogofwarlabs.sc4j.scr.game.unit;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.scr.game.ai.ComputerUnitRecordPools;
+import org.fogofwarlabs.sc4j.scr.game.order.OrderPool;
+import org.fogofwarlabs.sc4j.scr.game.sprite.Sprite;
+import org.fogofwarlabs.sc4j.scr.game.sprite.SpriteEffect;
+import org.fogofwarlabs.sc4j.scr.game.state.Game;
+import org.fogofwarlabs.sc4j.scr.game.test.UnitTestUtils;
 import org.jetbrains.annotations.NotNull;
 
 /**
  * Commits unit pool slots and sets free slot generations through the construction lifecycle, for tests that isolate later game operations from
- * full construction.
+ * full construction, creates unit pools outside a game's unit pool whose links name the sprites, sprite effects and orders of a game, and binds
+ * the computer records of unit pools to record pools.
  */
 public final class UnitPoolScenario {
     /**
@@ -32,6 +39,18 @@ public final class UnitPoolScenario {
         pool.commitInitializedUnit(unit);
 
         return poolIndex;
+    }
+
+    /**
+     * Commits the initialized units of the pool slots {@code 1} through a last slot, in slot order, so that they enter the game with their owners.
+     *
+     * @param pool          the unit pool
+     * @param lastPoolIndex the last committed pool index
+     */
+    public static void commitInitializedUnits(@NotNull UnitPool pool, int lastPoolIndex) {
+        for (int poolIndex = 1; poolIndex <= lastPoolIndex; poolIndex++) {
+            pool.commitInitializedUnit(pool.getUnit(poolIndex));
+        }
     }
 
     /**
@@ -77,6 +96,79 @@ public final class UnitPoolScenario {
         for (int heldIndex = 0; heldIndex < heldCount; heldIndex++) {
             pool.recycleFinalized(heldIndices[heldIndex]);
         }
+    }
+
+
+    /**
+     * Creates a {@link Unit} instance in a new pool whose last slot it is, as {@link UnitTestUtils#createUnit(int)} creates it, whose links to
+     * sprites, sprite effects and orders name the objects of a game ({@link #createPool}).
+     *
+     * @param game  the game whose sprites, sprite effects and orders the unit names
+     * @param index the positive slot index of the unit
+     * @return the created {@link Unit} instance
+     * @throws IllegalArgumentException if the index is less than {@code 1} or past the largest unit pool capacity
+     */
+    public static @NotNull Unit createUnit(@NotNull Game game, int index) {
+        if (index < 1) {
+            throw Exceptions.newIllegalArgumentException("Unit pool index must be positive: {0}", index);
+        }
+
+        return createPool(game, index).getUnit(index);
+    }
+
+    /**
+     * Creates a {@link UnitPool} instance outside the game's unit pool whose links to sprites, sprite effects and orders name the objects of the
+     * game ({@link UnitPool#bindSprites}, {@link UnitPool#bindSpriteEffects}, {@link UnitPool#bindOrders}).
+     *
+     * @param game     the game whose sprites, sprite effects and orders the units of the pool name
+     * @param capacity the capacity of the pool
+     * @return the created {@link UnitPool} instance
+     * @throws IllegalArgumentException if the capacity is negative or past the largest unit pool capacity
+     */
+    public static @NotNull UnitPool createPool(@NotNull Game game, int capacity) {
+        UnitPool pool = new UnitPool(capacity);
+
+        pool.bindSprites(game.getEngineGame().getPool(Sprite.KIND));
+        pool.bindSpriteEffects(game.getEngineGame().getPool(SpriteEffect.KIND));
+        pool.bindOrders(game.getEngineGame().getPool(OrderPool.Order.KIND));
+
+        return pool;
+    }
+
+    /**
+     * Binds the sprite links of a unit pool to the sprite pool of a game ({@link UnitPool#bindSprites}), so the units of the pool can name its
+     * sprites.
+     *
+     * @param units the unit pool
+     * @param game  the game whose sprites the units name
+     * @throws IllegalStateException if the sprite links of the unit pool are bound to another pool
+     */
+    public static void bindSprites(@NotNull UnitPool units, @NotNull Game game) {
+        units.bindSprites(game.getEngineGame().getPool(Sprite.KIND));
+    }
+
+    /**
+     * Binds the order links of a unit pool to the order pool of a game ({@link UnitPool#bindOrders}), so the units of the pool can queue its
+     * orders.
+     *
+     * @param units the unit pool
+     * @param game  the game whose orders the units queue
+     * @throws IllegalStateException if the order links of the unit pool are bound to another pool
+     */
+    public static void bindOrders(@NotNull UnitPool units, @NotNull Game game) {
+        units.bindOrders(game.getEngineGame().getPool(OrderPool.Order.KIND));
+    }
+
+    /**
+     * Binds the computer records of a unit pool to record pools ({@link UnitPool#bindComputerRecords}), so the units of the pool can take their
+     * records.
+     *
+     * @param units the unit pool
+     * @param pools the record pools the units take their records from
+     * @throws IllegalStateException if the computer records of the unit pool are bound to other record pools
+     */
+    public static void bindComputerRecords(@NotNull UnitPool units, @NotNull ComputerUnitRecordPools pools) {
+        units.bindComputerRecords(pools);
     }
 
 

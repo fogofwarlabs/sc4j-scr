@@ -59,7 +59,7 @@ public final class ImageRelations {
     }
 
     /**
-     * @param image the image identifier
+     * @param image the image ID
      * @return the relation type, or {@code 0} for an image outside the table (an image a mod adds)
      */
     public int getType(int image) {
@@ -67,7 +67,7 @@ public final class ImageRelations {
     }
 
     /**
-     * @param image the image identifier
+     * @param image the image ID
      * @return the related image, or {@code -1} when the record has none
      */
     public int getRelatedImage(int image) {
@@ -75,7 +75,7 @@ public final class ImageRelations {
     }
 
     /**
-     * @param image the image identifier
+     * @param image the image ID
      * @return the related image for {@link #TYPE_SHARED_ANIMATION} records, otherwise the image itself
      */
     public int getAnimationImage(int image) {

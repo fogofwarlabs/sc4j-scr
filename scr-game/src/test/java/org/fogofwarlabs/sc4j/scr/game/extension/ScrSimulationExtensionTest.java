@@ -28,7 +28,7 @@ import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.fogofwarlabs.sc4j.scr.game.terrain.MapTileFlags;
 import org.fogofwarlabs.sc4j.scr.game.test.*;
-import org.fogofwarlabs.sc4j.scr.game.trigger.TriggerContext;
+import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerContext;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.fogofwarlabs.sc4j.scr.game.unit.finder.UnitPositioning;
 import org.jetbrains.annotations.NotNull;
@@ -206,7 +206,7 @@ final class ScrSimulationExtensionTest {
         RecordingSimulationPluginSource.Recording recording = new RecordingSimulationPluginSource.Recording();
 
         recording.setFrameProbe(game -> {
-            TriggerContext triggers = game.getTriggerContext();
+            ScrTriggerContext triggers = game.getTriggerContext();
 
             return triggers == null ? -1 : triggers.getClockCountdown();
         });
@@ -214,7 +214,7 @@ final class ScrSimulationExtensionTest {
         RecordingSimulationPluginSource.record(recording, () -> {
             ReplayRuntime runtime = RunningGameScenario.start(resources.getGameData());
             Game game = runtime.getGame();
-            TriggerContext triggers = game.getTriggerContext();
+            ScrTriggerContext triggers = game.getTriggerContext();
 
             Assertions.assertNotNull(triggers);
 
@@ -223,7 +223,7 @@ final class ScrSimulationExtensionTest {
                 int countdown = triggers.getClockCountdown();
                 int starts = recording.getFrameValues().size();
 
-                Assertions.assertTrue(runtime.step(0, frame * runtime.getFrameDuration()));
+                Assertions.assertTrue(runtime.step(0));
                 Assertions.assertEquals(frame + 1, game.getCurrentFrame());
                 Assertions.assertEquals(starts + 1, recording.getFrameValues().size());
                 Assertions.assertEquals(countdown, recording.getFrameValues().getLast(), "the frame start precedes the trigger step");
@@ -280,7 +280,7 @@ final class ScrSimulationExtensionTest {
             hit(runtime, marine, zergling);
 
             for (int step = 0; step < STEPPED_FRAMES; step++) {
-                Assertions.assertTrue(runtime.step(0, game.getCurrentFrame() * runtime.getFrameDuration()));
+                Assertions.assertTrue(runtime.step(0));
             }
 
             List<SpriteCreatedEvent> created = recording.findEvents(SpriteCreatedEvent.class).stream()
@@ -536,7 +536,7 @@ final class ScrSimulationExtensionTest {
             NetworkReplayScenario.copyCodeConstants(runtime.getGame(), resources.getGamePath());
             NetworkReplayScenario.prepare(runtime.getGame());
             runtime.setSourceFile(GameSourceFile.read(map));
-            runtime.start(0, 0);
+            runtime.start(0);
 
             Assertions.assertTrue(live.submitModCommand(MOD_COMMAND_DATA));
 
@@ -577,7 +577,7 @@ final class ScrSimulationExtensionTest {
             NetworkReplayScenario.copyCodeConstants(runtime.getGame(), resources.getGamePath());
             NetworkReplayScenario.prepare(runtime.getGame());
             runtime.setSourceFile(GameSourceFile.read(map));
-            runtime.start(0, 0);
+            runtime.start(0);
 
             submitters[0] = runtime.getGame().getInterfaceLink().getModCommandSubmitter();
 

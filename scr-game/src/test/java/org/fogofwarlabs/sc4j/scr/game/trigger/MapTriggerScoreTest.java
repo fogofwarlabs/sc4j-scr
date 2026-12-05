@@ -94,7 +94,7 @@ final class MapTriggerScoreTest {
      *
      * @param context the trigger evaluation context
      */
-    private static void runFirstPass(@NotNull TriggerContext context) {
+    private static void runFirstPass(@NotNull ScrTriggerContext context) {
         for (int call = 0; call < 2; call++) {
             ScrTriggerSystem.update(context, FRAME_DURATION, REPLAY_GAME, 0, 0);
         }
@@ -127,7 +127,7 @@ final class MapTriggerScoreTest {
 
         Player[] players = createPlayers(types);
         UnitAccounting accounting = PlayerProgressTestUtils.createUnitAccounting();
-        TriggerContext context = new TriggerContext();
+        ScrTriggerContext context = new ScrTriggerContext();
 
         context.initializeClassicPlayerRecords(players);
         context.loadRecords(records);
@@ -188,7 +188,7 @@ final class MapTriggerScoreTest {
 
         Player[] players = createPlayers(types);
         UnitAccounting accounting = PlayerProgressTestUtils.createUnitAccounting();
-        TriggerContext context = new TriggerContext();
+        ScrTriggerContext context = new ScrTriggerContext();
 
         context.initializeClassicPlayerRecords(players);
         context.loadRecords(records);
@@ -222,7 +222,7 @@ final class MapTriggerScoreTest {
         board.put(TriggerRecordCodec.OWNERS_OFFSET, (byte) 1);
 
         Player[] players = createPlayers(types);
-        TriggerContext context = new TriggerContext();
+        ScrTriggerContext context = new ScrTriggerContext();
 
         context.initializeClassicPlayerRecords(players);
         context.loadRecords(records);

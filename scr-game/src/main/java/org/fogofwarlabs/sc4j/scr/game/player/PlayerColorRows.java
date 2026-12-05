@@ -1,6 +1,8 @@
 package org.fogofwarlabs.sc4j.scr.game.player;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -149,6 +151,7 @@ public final class PlayerColorRows {
      * The packed {@code 0xRRGGBBAA} custom color of each player slot.
      */
     private final int @NotNull [] customColors;
+
     /**
      * Whether the game keeps its custom colors.
      */
@@ -340,5 +343,30 @@ public final class PlayerColorRows {
      */
     public void copyUnitRows(byte @NotNull [] destination) {
         System.arraycopy(this.bytes, 0, destination, 0, UNIT_ROWS_SIZE);
+    }
+
+    /**
+     * Writes the color rows, the map colors, the custom colors and whether the game keeps its custom colors.
+     *
+     * @param writer the writer of the snapshot
+     */
+    public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
+        writer.writeBytes(this.bytes);
+        writer.writeBytes(this.mapColors);
+        writer.writeInts(this.customColors);
+        writer.writeBoolean(this.customColorsActive);
+    }
+
+    /**
+     * Reads the values written by {@link #writeSnapshot} back, replacing the current values.
+     *
+     * @param reader the reader of the snapshot
+     * @throws IOException if the snapshot ends early or holds tables of another size
+     */
+    public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+        reader.readBytes(this.bytes);
+        reader.readBytes(this.mapColors);
+        reader.readInts(this.customColors);
+        this.customColorsActive = reader.readBoolean();
     }
 }

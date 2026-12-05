@@ -1,6 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.client.glue.score;
 
-import org.fogofwarlabs.sc4j.engine.resource.dialog.DialogControl;
+import org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition;
 import org.fogofwarlabs.sc4j.scr.client.glue.*;
 import org.fogofwarlabs.sc4j.scr.client.glue.popup.GlueSavePopup;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.DialogPainter;
@@ -126,10 +126,12 @@ public final class GlueScoreScreen extends GlueScreen {
 
     private final @NotNull ScoreScreen score;
     private final GlueResume.@NotNull ReplaySaver replaySaver;
+
     private final @NotNull Runnable closed;
     private final @NotNull Runnable replayWatcher;
 
     private final int @NotNull [] playerColors;
+
     private boolean tabSelected;
 
     private @Nullable ScrControl saveReplayButton;
@@ -150,13 +152,15 @@ public final class GlueScoreScreen extends GlueScreen {
                            @NotNull Runnable replayWatcher) {
         super(DIALOG, score.getPaletteFolder(), getPaletteBackground(score.getPaletteFolder()));
 
-        this.score         = score;
-        this.replaySaver   = replaySaver;
+        this.score       = score;
+        this.replaySaver = replaySaver;
+
         this.closed        = closed;
         this.replayWatcher = replayWatcher;
 
         this.playerColors = new int[MINIMAP_COLORS];
-        this.tabSelected  = false;
+
+        this.tabSelected = false;
 
         this.saveReplayButton = null;
         this.headers          = null;
@@ -219,10 +223,10 @@ public final class GlueScoreScreen extends GlueScreen {
         });
 
         GluePalette.IndexedImage font = GluePalette.IndexedImage.parse(
-                glueContext.getCanvas().getStorage().readFile(this.getPaletteFolder() + TEXT_FONT_FILE)
+                glueContext.getCanvas().getResources().readFile(this.getPaletteFolder() + TEXT_FONT_FILE)
         );
         GluePalette.IndexedImage minimap = GluePalette.IndexedImage.parse(
-                glueContext.getCanvas().getStorage().readFile(this.score.getFolder() + MINIMAP_FILE)
+                glueContext.getCanvas().getResources().readFile(this.score.getFolder() + MINIMAP_FILE)
         );
 
         for (int color = 0; color < MINIMAP_COLORS; color++) {
@@ -380,27 +384,28 @@ public final class GlueScoreScreen extends GlueScreen {
      * @param control the control
      * @param left    its left edge in interface pixels
      * @param top     its top edge in interface pixels
-     * @throws IOException if an image cannot be read
+     * @throws IOException           if an image cannot be read
+     * @throws IllegalStateException if the screen is not open
      */
     @Override
-    protected void drawControl(@NotNull GlueCanvas canvas, @NotNull DialogControl control, float left, float top) throws IOException {
-        int identifier = control.getId();
+    protected void drawControl(@NotNull GlueCanvas canvas, @NotNull ControlDefinition control, float left, float top) throws IOException {
+        int id = control.getId();
 
-        if (identifier == PANEL) {
+        if (id == PANEL) {
             // The panel control is anchored at its top right corner: place the panel image at the anchored left edge.
             GlueCanvas.Image main = canvas.getImage(this.score.getFolder() + PANEL_FILE);
 
             canvas.drawImage(main, getImageLeft(canvas, control, main, left), top);
-        } else if (isTabControl(identifier)) {
+        } else if (isTabControl(id)) {
             this.drawTab(canvas, control, left, top);
-        } else if (identifier >= FIRST_ROW_BOX && identifier <= LAST_ROW_CONTROL) {
+        } else if (id >= FIRST_ROW_BOX && id <= LAST_ROW_CONTROL) {
             this.drawRowControl(canvas, control, left, top);
         } else {
             super.drawControl(canvas, control, left, top);
         }
     }
 
-    private void drawTab(@NotNull GlueCanvas canvas, @NotNull DialogControl control, float left, float top) throws IOException {
+    private void drawTab(@NotNull GlueCanvas canvas, @NotNull ControlDefinition control, float left, float top) throws IOException {
         int index = control.getId() - ScoreScreen.FIRST_TAB_CONTROL;
 
         if (ScoreScreen.Tab.values()[index] != this.score.getTab()) {
@@ -424,7 +429,7 @@ public final class GlueScoreScreen extends GlueScreen {
                         palette);
     }
 
-    private void drawRowControl(@NotNull GlueCanvas canvas, @NotNull DialogControl control, float left, float top) throws IOException {
+    private void drawRowControl(@NotNull GlueCanvas canvas, @NotNull ControlDefinition control, float left, float top) throws IOException {
         int offset = control.getId() - FIRST_ROW_BOX;
         int shownRow = offset / ROW_CONTROLS;
         int part = offset % ROW_CONTROLS;
@@ -480,7 +485,7 @@ public final class GlueScoreScreen extends GlueScreen {
                            @NotNull String sheet,
                            ScoreScreen.@NotNull Row row,
                            int shownRow, int column,
-                           @NotNull DialogControl control,
+                           @NotNull ControlDefinition control,
                            float left, float top) throws IOException {
         // A game that keeps its custom colors tints the gray bars with the player's custom color.
         boolean tinted = row.isCustomColorShown();
@@ -555,7 +560,7 @@ public final class GlueScoreScreen extends GlueScreen {
                           @NotNull GluePalette palette,
                           @NotNull String sheet,
                           ScoreScreen.@NotNull Row row,
-                          @NotNull DialogControl name,
+                          @NotNull ControlDefinition name,
                           float left, float top) throws IOException {
         int iconFrame = RACE_ICON_FRAME + Math.clamp(row.getRace(), 0, MAXIMUM_RACE_ICON);
         float iconX = left + ICON_OFFSET_X;

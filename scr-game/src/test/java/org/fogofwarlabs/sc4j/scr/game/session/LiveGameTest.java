@@ -1,7 +1,10 @@
 package org.fogofwarlabs.sc4j.scr.game.session;
 
 import org.fogofwarlabs.sc4j.engine.command.CommandInput;
-import org.fogofwarlabs.sc4j.engine.lockstep.*;
+import org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer;
+import org.fogofwarlabs.sc4j.engine.lockstep.LockstepTransport;
+import org.fogofwarlabs.sc4j.engine.lockstep.PeerTurn;
+import org.fogofwarlabs.sc4j.engine.lockstep.WaitingPeers;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
@@ -338,6 +341,11 @@ final class LiveGameTest {
         }
 
         @Override
+        public int getWaitCountdown() {
+            return this.waiting instanceof WaitingTransport side ? side.getWaitCountdown() : WaitCountdown.CLOSED;
+        }
+
+        @Override
         public void sendTurn(byte @NotNull [] turn) {
             this.waiting.sendTurn(turn);
         }
@@ -345,6 +353,52 @@ final class LiveGameTest {
         @Override
         public @Nullable List<@NotNull PeerTurn> receiveTurns() {
             return this.waiting.receiveTurns();
+        }
+    }
+
+    /**
+     * A transport whose turns never arrive, with a waiting state and the waiting dialog's countdown of its own rule.
+     */
+    private static final class CountdownTransport implements LockstepTransport, WaitingTransport {
+        private final @NotNull WaitingPeers waiting;
+        private final @NotNull WaitCountdown countdown;
+
+        private CountdownTransport(@NotNull WaitingPeers waiting, @NotNull WaitCountdown countdown) {
+            this.waiting   = waiting;
+            this.countdown = countdown;
+        }
+
+        @Override
+        public int getTurnsInTransit() {
+            return 0;
+        }
+
+        @Override
+        public @NotNull WaitingPeers getWaitingPeers() {
+            return this.waiting;
+        }
+
+        @Override
+        public @NotNull WaitingLink getWaitingLink(@NotNull LockstepPeer peer) {
+            return WaitingLink.CONNECTED;
+        }
+
+        @Override
+        public void setWaitRule(@NotNull WaitRule rule) {
+        }
+
+        @Override
+        public int getWaitCountdown() {
+            return this.countdown.getCount();
+        }
+
+        @Override
+        public void sendTurn(byte @NotNull [] turn) {
+        }
+
+        @Override
+        public @Nullable List<@NotNull PeerTurn> receiveTurns() {
+            return null;
         }
     }
 
@@ -357,7 +411,7 @@ final class LiveGameTest {
      */
     private static @NotNull LockstepTransport createWaitingTransport(@NotNull List<@NotNull Integer> waitingPlayers, int waitCountdown) {
         WaitCountdown countdown = new WaitCountdown(Math.max(waitCountdown, 0), 0L, 0L, 0);
-        WaitingPeers waiting = new WaitingPeers(0L, 0L, countdown);
+        WaitingPeers waiting = new WaitingPeers(0L, 0L);
         List<LockstepPeer> awaited = new ArrayList<>();
 
         for (int playerId : waitingPlayers) {
@@ -370,43 +424,7 @@ final class LiveGameTest {
             countdown.advance(0L);
         }
 
-        return new LockstepTransport() {
-            /**
-             * @return the local turns sent and not yet received back
-             */
-            @Override
-            public int getTurnsInTransit() {
-                return 0;
-            }
-
-            /**
-             * @return the waiting state of the all-turns barrier (the awaited and overdue participants, the drop countdown), or {@code null} for a transport that never drops a participant
-             */
-            @Override
-            public @NotNull WaitingPeers getWaitingPeers() {
-                return waiting;
-            }
-
-
-            /**
-             * Sends the local player's next turn.
-             *
-             * @param turn the turn bytes
-             */
-            @Override
-            public void sendTurn(byte @NotNull [] turn) {
-            }
-
-            /**
-             * Takes the next turn of every participant once all of them arrived.
-             *
-             * @return the participants' turns in execution order, or {@code null} while a participant's turn is missing
-             */
-            @Override
-            public @Nullable List<@NotNull PeerTurn> receiveTurns() {
-                return null;
-            }
-        };
+        return new CountdownTransport(waiting, countdown);
     }
 
     /**
@@ -612,7 +630,7 @@ final class LiveGameTest {
                                                                  RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT,
                                                                  RunningGameScenario.INSTRUCTION_LIMIT);
 
-            runtime.start(0, 0);
+            runtime.start(0);
             live.startSession(runtime.getGame(), runtime.getFrameTiming());
 
             Assertions.assertEquals(JOINER_PLAYER, runtime.getGame().getPlayerTable().requirePlayer(RELEASED_SLOT).getId(),
@@ -638,7 +656,7 @@ final class LiveGameTest {
                                                                  RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT,
                                                                  RunningGameScenario.INSTRUCTION_LIMIT);
 
-            runtime.start(0, 0);
+            runtime.start(0);
 
             Game game = runtime.getGame();
 
@@ -647,13 +665,13 @@ final class LiveGameTest {
 
             for (int loop = 0; loop < RESTART_LOOP_LIMIT && game.getEnd() == null; loop++) {
                 live.exchangeTurn(game.getCurrentFrame());
-                runtime.step(GameSpeed.FASTEST_DURATION, loop * GameSpeed.FASTEST_DURATION);
+                runtime.step(GameSpeed.FASTEST_DURATION);
             }
 
             int endFrame = game.getCurrentFrame();
 
             Assertions.assertEquals(GameEnd.RESTART, game.getEnd());
-            Assertions.assertFalse(runtime.step(GameSpeed.FASTEST_DURATION, RESTART_LOOP_LIMIT * GameSpeed.FASTEST_DURATION));
+            Assertions.assertFalse(runtime.step(GameSpeed.FASTEST_DURATION));
             Assertions.assertEquals(endFrame, game.getCurrentFrame(), "the ended game runs no further frame");
             Assertions.assertTrue(live.getHistory().stream().noneMatch(command -> command.getTypeId() == ReplayCommandIds.RESTART_GAME),
                                   "the replay does not record Restart Game");

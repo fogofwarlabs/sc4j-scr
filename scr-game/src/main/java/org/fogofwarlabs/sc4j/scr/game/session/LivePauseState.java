@@ -15,6 +15,7 @@ final class LivePauseState implements PauseState {
      * The slots {@code 0..7} whose record at the game start is a human, one bit per slot.
      */
     private int humanSlots;
+
     /**
      * The slots {@code 0..7} whose player is a human still in the game, one bit per slot.
      */
@@ -28,8 +29,9 @@ final class LivePauseState implements PauseState {
      * Creates a {@link LivePauseState} instance of a game outside a network with no human slot, no pause, no turn step and frame {@code 0}.
      */
     LivePauseState() {
-        this.networkGame       = false;
-        this.humanSlots        = 0;
+        this.networkGame = false;
+        this.humanSlots  = 0;
+
         this.presentHumanSlots = 0;
         this.pausingSlot       = NO_SLOT;
         this.turnSteps         = 0L;

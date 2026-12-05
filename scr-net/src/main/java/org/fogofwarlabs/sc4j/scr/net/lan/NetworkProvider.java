@@ -1,9 +1,11 @@
 package org.fogofwarlabs.sc4j.scr.net.lan;
 
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.BeaconLinkSession;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.FoundRoom;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.ParticipantChannel;
-import org.fogofwarlabs.sc4j.engine.net.lobby.JoinRefusal;
+import org.fogofwarlabs.sc4j.beaconlink.api.BeaconLinkSession;
+import org.fogofwarlabs.sc4j.beaconlink.api.LinkFailure;
+import org.fogofwarlabs.sc4j.beaconlink.api.LinkParticipant;
+import org.fogofwarlabs.sc4j.beaconlink.api.ParticipantChannel;
+import org.fogofwarlabs.sc4j.net.discovery.FoundRoom;
+import org.fogofwarlabs.sc4j.net.discovery.JoinRefusal;
 import org.fogofwarlabs.sc4j.scr.game.session.WaitingLink;
 import org.fogofwarlabs.sc4j.scr.net.discovery.LanDiscovery;
 import org.fogofwarlabs.sc4j.scr.net.discovery.LanRecord;
@@ -38,7 +40,7 @@ public interface NetworkProvider extends AutoCloseable {
      *
      * @return the rooms, empty for a network without rooms
      */
-    default @NotNull List<@NotNull FoundRoom> getRooms() {
+    default @NotNull List<@NotNull FoundRoom<LinkParticipant>> getRooms() {
         return List.of();
     }
 
@@ -58,9 +60,9 @@ public interface NetworkProvider extends AutoCloseable {
     boolean isReadyToStart();
 
     /**
-     * @return why the network cannot list, host or join games, as a text to show, or {@code null} while it can or is still trying
+     * @return why the network cannot list, host or join games, or {@code null} while it can or is still trying (the client shows its text)
      */
-    @Nullable String getFailureText();
+    @Nullable LinkFailure getFailure();
 
     /**
      * @return the Beacon.Link session the network runs on, whose community part (presence, channels, whispers) the multiplayer screens show, or {@code null} for a network without one

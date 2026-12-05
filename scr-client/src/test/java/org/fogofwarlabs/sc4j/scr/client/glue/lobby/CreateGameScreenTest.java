@@ -1,8 +1,9 @@
 package org.fogofwarlabs.sc4j.scr.client.glue.lobby;
 
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.community.PlayerStatus;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.community.RecordingCommunitySession;
-import org.fogofwarlabs.sc4j.engine.resource.dialog.DialogControl;
+import org.fogofwarlabs.sc4j.beaconlink.api.community.PlayerStatus;
+import org.fogofwarlabs.sc4j.beaconlink.api.community.RecordingCommunitySession;
+import org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition;
+import org.fogofwarlabs.sc4j.scr.client.configuration.ScrOptions;
 import org.fogofwarlabs.sc4j.scr.client.glue.GlueCanvas;
 import org.fogofwarlabs.sc4j.scr.client.glue.GlueNavigator;
 import org.fogofwarlabs.sc4j.scr.client.glue.GlueSettings;
@@ -20,16 +21,12 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 
 /**
- * Checks the multiplayer create flags read from client settings, and that the Beacon.Link create page's controls end inside its panel art's
+ * Checks the multiplayer create flags read from the client's options, and that the Beacon.Link create page's controls end inside its panel art's
  * frame with its rows from the page's content top and that its private radio button shows the password field (GPU, hidden context).
  */
 final class CreateGameScreenTest {
-    private static final @NotNull String CUSTOM_HOTKEYS_OPTION = "game.customHotkeys";
-    private static final @NotNull String EXTENDED_UNIT_LIMITS_OPTION = "game.extendedUnitLimits";
-
     /**
      * The created game's flags for disabled custom hotkeys and for original unit limits.
      */
@@ -71,7 +68,7 @@ final class CreateGameScreenTest {
     private static final int SMALL_WIDTH = 640;
     private static final int SMALL_HEIGHT = 480;
 
-    private static @NotNull DialogControl getDefinition(@NotNull ScrDialog dialog, int id) {
+    private static @NotNull ControlDefinition getDefinition(@NotNull ScrDialog dialog, int id) {
         ScrControl control = dialog.findControl(id);
 
         Assertions.assertNotNull(control, "The create dialog has control " + id + ".");
@@ -104,17 +101,20 @@ final class CreateGameScreenTest {
     }
 
     @Test
-    void read_game_flags_should_be_zero_when_settings_are_unset() {
+    void read_game_flags_should_be_zero_for_the_default_options() {
         Assertions.assertEquals(0, CreateGameScreen.readGameFlags(GlueSettings.createInMemory()));
     }
 
     @Test
     void read_game_flags_should_set_flag_for_each_setting_turned_off() {
-        GlueSettings settings = GlueSettings.createInMemory(Map.of(CUSTOM_HOTKEYS_OPTION, false, EXTENDED_UNIT_LIMITS_OPTION, false));
+        GlueSettings settings = GlueSettings.createInMemory();
+
+        settings.setOption(ScrOptions.CUSTOM_HOTKEYS, false);
+        settings.setOption(ScrOptions.EXTENDED_UNIT_LIMITS, false);
 
         Assertions.assertEquals(HOTKEYS_DISABLED_FLAG | ORIGINAL_LIMITS_FLAG, CreateGameScreen.readGameFlags(settings));
 
-        settings = GlueSettings.createInMemory(Map.of(CUSTOM_HOTKEYS_OPTION, true, EXTENDED_UNIT_LIMITS_OPTION, false));
+        settings.setOption(ScrOptions.CUSTOM_HOTKEYS, true);
 
         Assertions.assertEquals(ORIGINAL_LIMITS_FLAG, CreateGameScreen.readGameFlags(settings));
     }
@@ -126,7 +126,7 @@ final class CreateGameScreenTest {
 
         try (BeaconLinkGlueScenario scenario = this.openCreatePage("create-rows", "enUS", SMALL_WIDTH, SMALL_HEIGHT, GlueCanvas.SD_PREFIX)) {
             ScrDialog dialog = scenario.getScreenDialog();
-            DialogControl page = getDefinition(dialog, FORM_PAGE);
+            ControlDefinition page = getDefinition(dialog, FORM_PAGE);
             List<String> outside = new ArrayList<>();
 
             for (int id : FORM_CONTROLS) {
@@ -134,7 +134,7 @@ final class CreateGameScreenTest {
 
                 Assertions.assertNotNull(control);
 
-                DialogControl definition = control.getDefinition();
+                ControlDefinition definition = control.getDefinition();
 
                 // The loaded place is the row's with the subtype's row shown, the shifted place without it.
                 for (int top : new int[]{definition.getY(), definition.getY() + control.getVerticalShift()}) {
@@ -158,7 +158,7 @@ final class CreateGameScreenTest {
 
         try (BeaconLinkGlueScenario scenario = this.openCreatePage("create-private", "enUS", SMALL_WIDTH, SMALL_HEIGHT, GlueCanvas.SD_PREFIX)) {
             ScrDialog dialog = scenario.getScreenDialog();
-            DialogControl privateRadio = getDefinition(dialog, PRIVACY_PRIVATE);
+            ControlDefinition privateRadio = getDefinition(dialog, PRIVACY_PRIVATE);
 
             scenario.click(privateRadio.getX() + privateRadio.getWidth() / 2f, privateRadio.getY() + privateRadio.getHeight() / 2f);
 

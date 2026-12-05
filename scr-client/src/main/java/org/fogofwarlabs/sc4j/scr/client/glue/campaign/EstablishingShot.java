@@ -76,6 +76,7 @@ public final class EstablishingShot {
         private @Nullable String video;
         private boolean autoProceed;
         private @Nullable String sound;
+
         private int location;
         private final @NotNull StringBuilder text;
 
@@ -93,8 +94,9 @@ public final class EstablishingShot {
             this.video       = null;
             this.autoProceed = false;
             this.sound       = null;
-            this.location    = NO_LOCATION;
-            this.text        = new StringBuilder();
+
+            this.location = NO_LOCATION;
+            this.text     = new StringBuilder();
         }
 
         /**

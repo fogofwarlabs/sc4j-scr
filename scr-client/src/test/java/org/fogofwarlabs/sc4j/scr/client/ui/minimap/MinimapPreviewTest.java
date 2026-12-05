@@ -29,7 +29,7 @@ final class MinimapPreviewTest {
     private static final int SMALL_MAP_TEXTURE_WIDTH = 256;
     private static final int SMALL_MAP_BITMAP_WIDTH = 128;
     /**
-     * A tile identifier of an invalid group ({@code 0x7ff}).
+     * A tile ID of an invalid group ({@code 0x7ff}).
      */
     private static final short INVALID_GROUP_TILE = (short) 0x7FF0;
     private static final int INVALID_GROUP_TILE_INDEX = 1;

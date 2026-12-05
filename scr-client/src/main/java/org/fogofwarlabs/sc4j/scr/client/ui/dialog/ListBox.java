@@ -1,10 +1,10 @@
 package org.fogofwarlabs.sc4j.scr.client.ui.dialog;
 
-import org.fogofwarlabs.sc4j.engine.client.dialog.DialogKey;
-import org.fogofwarlabs.sc4j.engine.client.dialog.ListModel;
-import org.fogofwarlabs.sc4j.engine.client.dialog.ScrollModel;
-import org.fogofwarlabs.sc4j.engine.client.dialog.ScrollPart;
-import org.fogofwarlabs.sc4j.engine.resource.dialog.DialogControl;
+import org.fogofwarlabs.sc4j.engine.client.ui.UiKey;
+import org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition;
+import org.fogofwarlabs.sc4j.engine.client.ui.model.ListModel;
+import org.fogofwarlabs.sc4j.engine.client.ui.model.ScrollModel;
+import org.fogofwarlabs.sc4j.engine.client.ui.model.ScrollPart;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrDialogControlUtils;
 import org.fogofwarlabs.sc4j.scr.game.presentation.InterfaceTimers;
 import org.fogofwarlabs.sc4j.scr.render.ui.InterfaceText;
@@ -76,7 +76,7 @@ public final class ListBox extends ScrControl {
     private static final int DRAG_EXTRA = 3;
     private static final int TICK_MILLISECONDS = 100;
     /**
-     * The list scroll-repeat timer identifier.
+     * The list scroll-repeat timer ID.
      */
     private static final int REPEAT_TIMER = 0xC;
 
@@ -103,12 +103,14 @@ public final class ListBox extends ScrControl {
      */
     private static final class Row {
         private final @NotNull String text;
+
         private final int code;
         private final int color;
         private final int icon;
 
         private Row(@NotNull String text, int code, int color, int icon) {
-            this.text  = text;
+            this.text = text;
+
             this.code  = code;
             this.color = color;
             this.icon  = icon;
@@ -241,6 +243,7 @@ public final class ListBox extends ScrControl {
 
     private @Nullable String iconSheet;
     private boolean transparent;
+
     private @Nullable InterfaceTimers timers;
 
     /**
@@ -249,7 +252,7 @@ public final class ListBox extends ScrControl {
      * @param control the dialog control
      * @param sheet   the dialog sheet whose frames draw the bars and arrows, for example {@code glue/palnl/dlg.dds.grp}
      */
-    public ListBox(@NotNull DialogControl control, @NotNull String sheet) {
+    public ListBox(@NotNull ControlDefinition control, @NotNull String sheet) {
         super(control);
 
         this.sheetPath = sheet;
@@ -258,7 +261,8 @@ public final class ListBox extends ScrControl {
 
         this.iconSheet   = null;
         this.transparent = false;
-        this.timers      = null;
+
+        this.timers = null;
     }
 
     /**
@@ -443,9 +447,11 @@ public final class ListBox extends ScrControl {
     }
 
     /**
-     * Removes an item; a selection past the end moves to the last row.
+     * Removes an item; the selection stays on its item. A removed selected item passes the selection to the next item (the new last item when
+     * it was the last), and an empty list has none. The first shown row stays.
      *
      * @param index the index
+     * @throws IndexOutOfBoundsException if the index is not an item's
      */
     public void removeItem(int index) {
         this.model.removeItem(index);
@@ -570,15 +576,15 @@ public final class ListBox extends ScrControl {
     }
 
     /**
-     * Moves the selection for a navigation key ({@link DialogKey#UP}, {@link DialogKey#DOWN}, {@link DialogKey#HOME}, {@link DialogKey#END},
-     * {@link DialogKey#PAGE_UP} or {@link DialogKey#PAGE_DOWN}) and keeps it visible ({@link ListModel#moveSelection}). Without a selection, only
+     * Moves the selection for a navigation key ({@link UiKey#UP}, {@link UiKey#DOWN}, {@link UiKey#HOME}, {@link UiKey#END},
+     * {@link UiKey#PAGE_UP} or {@link UiKey#PAGE_DOWN}) and keeps it visible ({@link ListModel#moveSelection}). Without a selection, only
      * Home and End choose a row.
      *
      * @param canvas the glue canvas
      * @param key    the navigation key
      * @throws IllegalArgumentException if the key is not a navigation key
      */
-    public void pressKey(@NotNull DialogPainter canvas, @NotNull DialogKey key) {
+    public void pressKey(@NotNull DialogPainter canvas, @NotNull UiKey key) {
         this.model.moveSelection(key, this.getVisibleRows(canvas));
     }
 

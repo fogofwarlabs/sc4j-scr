@@ -112,9 +112,7 @@ final class LocalInterfaceModeTest {
     }
 
     private static void stepFrame(@NotNull ReplayRuntime started) {
-        Game game = started.getGame();
-
-        Assertions.assertTrue(started.step(0, game.getCurrentFrame() * started.getFrameDuration()));
+        Assertions.assertTrue(started.step(0));
     }
 
     @AfterEach

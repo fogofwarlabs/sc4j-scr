@@ -113,9 +113,9 @@ public final class PaletteAnimation {
     private final byte @NotNull [] phases;
     private final byte @NotNull [] lastColors;
     private final byte @NotNull [] sourceColorCounts;
+    private final int @NotNull [] @Nullable [] frameColors;
 
     private final int @NotNull [] palette;
-    private final int @NotNull [] @Nullable [] frameColors;
     private int dirty;
 
     /**
@@ -137,10 +137,10 @@ public final class PaletteAnimation {
         this.phases            = new byte[CYCLE_COUNT];
         this.lastColors        = new byte[CYCLE_COUNT];
         this.sourceColorCounts = new byte[CYCLE_COUNT];
+        this.frameColors       = new int[CYCLE_COUNT][];
 
-        this.palette     = palette.clone();
-        this.frameColors = new int[CYCLE_COUNT][];
-        this.dirty       = dirty;
+        this.palette = palette.clone();
+        this.dirty   = dirty;
     }
 
     /**

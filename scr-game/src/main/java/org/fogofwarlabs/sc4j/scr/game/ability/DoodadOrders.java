@@ -14,7 +14,7 @@ import org.fogofwarlabs.sc4j.scr.game.production.UnitMorphing;
 import org.fogofwarlabs.sc4j.scr.game.sprite.Sprite;
 import org.fogofwarlabs.sc4j.scr.game.sprite.script.IscriptExecutor;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
-import org.fogofwarlabs.sc4j.scr.game.trigger.TriggerContext;
+import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerContext;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitCreationContext;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitQueries;
@@ -510,7 +510,7 @@ public final class DoodadOrders {
      * @throws NullPointerException          if the world was built without game data
      */
     public void initializeFlagBeacon(@NotNull Unit unit, int instructionLimit) {
-        TriggerContext triggers = this.game.getTriggerContext();
+        ScrTriggerContext triggers = this.game.getTriggerContext();
         int seconds = triggers == null ? 0 : triggers.getElapsedClockTicks();
 
         if (Integer.compareUnsigned(seconds, FLAG_BEACON_START_SECONDS) < 0) {

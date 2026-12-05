@@ -125,11 +125,11 @@ final class MpqHuffman {
     private final int @NotNull [] previous;
     private final int @NotNull [] next;
     private int itemCount;
-
     private final int @NotNull [] itemsByByte;
-    private boolean adaptive;
-    private int version;
 
+    private boolean adaptive;
+
+    private int version;
     private final int @NotNull [] cacheVersion;
     private final int @NotNull [] cacheBitCount;
     private final int @NotNull [] cacheTarget;
@@ -145,18 +145,18 @@ final class MpqHuffman {
         this.bitBuffer     = 0;
         this.bitCount      = 0;
 
-        this.value     = new int[ITEM_CAPACITY + 1];
-        this.weight    = new int[ITEM_CAPACITY + 1];
-        this.parent    = new int[ITEM_CAPACITY + 1];
-        this.child     = new int[ITEM_CAPACITY + 1];
-        this.previous  = new int[ITEM_CAPACITY + 1];
-        this.next      = new int[ITEM_CAPACITY + 1];
-        this.itemCount = 0;
-
+        this.value       = new int[ITEM_CAPACITY + 1];
+        this.weight      = new int[ITEM_CAPACITY + 1];
+        this.parent      = new int[ITEM_CAPACITY + 1];
+        this.child       = new int[ITEM_CAPACITY + 1];
+        this.previous    = new int[ITEM_CAPACITY + 1];
+        this.next        = new int[ITEM_CAPACITY + 1];
+        this.itemCount   = 0;
         this.itemsByByte = new int[SYMBOL_COUNT];
-        this.adaptive    = false;
-        this.version     = 0;
 
+        this.adaptive = false;
+
+        this.version       = 0;
         this.cacheVersion  = new int[CACHE_SIZE];
         this.cacheBitCount = new int[CACHE_SIZE];
         this.cacheTarget   = new int[CACHE_SIZE];

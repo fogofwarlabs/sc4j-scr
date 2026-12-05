@@ -2,8 +2,8 @@ package org.fogofwarlabs.sc4j.scr.net.lan;
 
 import org.fogofwarlabs.sc4j.base.binary.LittleEndianUtils;
 import org.fogofwarlabs.sc4j.base.log.Logger;
+import org.fogofwarlabs.sc4j.beaconlink.api.ParticipantChannel;
 import org.fogofwarlabs.sc4j.engine.lockstep.*;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.ParticipantChannel;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayCommandCodecs;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayCommandIds;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
@@ -37,7 +37,7 @@ import java.util.List;
  * <p>
  * The players a waiting receive misses are the awaited participants of the engine waiting state ({@link #getWaitingPeers()}), whose wait
  * counts from the last receive that took every turn; they are overdue after {@value #WAIT_DELAY_MILLISECONDS} milliseconds. Then the
- * transport advances the waiting dialog's {@link WaitCountdown} (the state's {@link WaitingPeers#getCountdownSeconds()}):
+ * transport advances the waiting dialog's {@link WaitCountdown} ({@link #getWaitCountdown()}):
  * {@value #WAIT_COUNTDOWN_SECONDS} seconds (two less than the last countdown when the dialog closed less than two minutes ago), one less each
  * second; at zero the dialog enables its Drop Players button, and only the button's press ({@link #dropWaitingPeers()}) drops the stalled
  * players, or leaves when fewer players respond than stall (as the lobby timeout) or the local network is offline
@@ -55,7 +55,7 @@ import java.util.List;
  * {@value ProviderSession#DEFAULT_KEEP_ALIVE_INTERVAL} milliseconds: the game's first turn sent sets the session's keep-alive interval, once the
  * game is loaded and initialized.
  */
-public final class LanTurnTransport implements LockstepTransport, WaitingTransport {
+public final class LanTurnTransport implements LockstepTransport, WaitingTransport, TurnRateTransport {
     private static final @NotNull Logger LOGGER = Logger.of(LanTurnTransport.class);
 
     private static final int REPORT_MILLISECONDS = 1000;
@@ -101,10 +101,11 @@ public final class LanTurnTransport implements LockstepTransport, WaitingTranspo
     private final @NotNull Runnable pump;
     private final @NotNull Object lock;
     private final @Nullable LanClient client;
+
     /**
      * The local participant's network id at the game start, which its own departure names.
      */
-    private final int localIdentifier;
+    private final int localId;
 
     /**
      * Whether the game sent a turn: the first one sets the session's keep-alive interval.
@@ -120,6 +121,7 @@ public final class LanTurnTransport implements LockstepTransport, WaitingTranspo
 
     private volatile long lastExchange;
     private int lastCompleted;
+
     /**
      * The session clock as a 64-bit time: the unsigned differences of its 32-bit ticks added up since the transport started.
      */
@@ -160,6 +162,7 @@ public final class LanTurnTransport implements LockstepTransport, WaitingTranspo
      * The departures reported by the receives since the last {@link #takeDepartures()}.
      */
     private final @NotNull List<@NotNull PeerDeparture> reportedDepartures;
+
     private final boolean @NotNull [] silent;
 
     /**
@@ -186,7 +189,7 @@ public final class LanTurnTransport implements LockstepTransport, WaitingTranspo
         this.lock    = lock;
         this.client  = client;
 
-        this.localIdentifier = session.getLocalIdentifier();
+        this.localId = session.getLocalId();
 
         this.turnSent = false;
 
@@ -195,17 +198,17 @@ public final class LanTurnTransport implements LockstepTransport, WaitingTranspo
         this.waitsInSecond    = 0;
         this.lastSync         = null;
         this.lastReport       = System.currentTimeMillis();
-        this.lateTurns        = new LateTurnCounts(LanLobby.PLAYER_IDENTIFIER_COUNT);
+        this.lateTurns        = new LateTurnCounts(LanLobby.PLAYER_ID_COUNT);
 
         this.lastExchange  = 0;
         this.lastCompleted = session.getTime();
-        this.time          = 0L;
-        this.lastTick      = this.lastCompleted;
+
+        this.time     = 0L;
+        this.lastTick = this.lastCompleted;
 
         this.countdown     = new WaitCountdown(WAIT_COUNTDOWN_SECONDS, WAIT_STEP_MILLISECONDS,
                                                WAIT_RESUME_MILLISECONDS, WAIT_RESUME_REDUCTION_SECONDS);
-        this.waitingPeers  = new WaitingPeers(WAIT_DELAY_MILLISECONDS, WAIT_DELAY_MILLISECONDS + WAIT_COUNTDOWN_SECONDS * WAIT_STEP_MILLISECONDS,
-                                              this.countdown);
+        this.waitingPeers  = new WaitingPeers(WAIT_DELAY_MILLISECONDS, WAIT_DELAY_MILLISECONDS + WAIT_COUNTDOWN_SECONDS * WAIT_STEP_MILLISECONDS);
         this.waitStatuses  = new int[LanLobby.RECORDS];
         this.waitRule      = new NativeWaitRule();
         this.countdownHeld = false;
@@ -214,7 +217,8 @@ public final class LanTurnTransport implements LockstepTransport, WaitingTranspo
         this.localDeparture     = null;
         this.pendingDepartures  = new ArrayList<>();
         this.reportedDepartures = new ArrayList<>();
-        this.silent             = new boolean[LanLobby.PLAYER_IDENTIFIER_COUNT];
+
+        this.silent = new boolean[LanLobby.PLAYER_ID_COUNT];
 
         // The game's report counts the resend requests from its start, without the lobby's.
         synchronized (this.lock) {
@@ -224,7 +228,7 @@ public final class LanTurnTransport implements LockstepTransport, WaitingTranspo
             }
         }
 
-        LOGGER.info("LAN GAME START: local player " + session.getLocalIdentifier() + ", own turns: next " +
+        LOGGER.info("LAN GAME START: local player " + session.getLocalId() + ", own turns: next " +
                     this.session.getSelf().getChannel(ProviderPacket.TURN).getNextOutgoingSequence() +
                     ", expected " + this.session.getSelf().getChannel(ProviderPacket.TURN).getExpectedSequence());
     }
@@ -313,6 +317,17 @@ public final class LanTurnTransport implements LockstepTransport, WaitingTranspo
     public void setWaitRule(@NotNull WaitRule rule) {
         synchronized (this.lock) {
             this.waitRule = rule;
+        }
+    }
+
+    /**
+     * @return the seconds the waiting dialog shows by the transport's countdown rule, {@code 0} once the overdue participants may be dropped, {@link WaitCountdown#CLOSED} while no dialog shows
+     * @implSpec Returns the count of the native {@link WaitCountdown} of the waiting dialog.
+     */
+    @Override
+    public int getWaitCountdown() {
+        synchronized (this.lock) {
+            return this.countdown.getCount();
         }
     }
 
@@ -416,10 +431,10 @@ public final class LanTurnTransport implements LockstepTransport, WaitingTranspo
                     int status = batch.getStatus(slot);
 
                     if ((status & ProviderSession.TURN_PRESENT) != 0 && (status & ProviderSession.TURN_READY) == 0) {
-                        int identifier = LanLobby.getSlotIdentifier(slot);
+                        int id = LanLobby.getSlotId(slot);
 
-                        awaited.add(NetworkPeerUtils.getPeer(identifier));
-                        this.lateTurns.recordMissing(identifier, turn);
+                        awaited.add(NetworkPeerUtils.getPeer(id));
+                        this.lateTurns.recordMissing(id, turn);
                     }
                 }
 
@@ -471,7 +486,7 @@ public final class LanTurnTransport implements LockstepTransport, WaitingTranspo
         boolean leaving;
 
         synchronized (this.lock) {
-            leaving = !this.left && this.session.getLocalIdentifier() != ProviderPeer.UNKNOWN_IDENTIFIER;
+            leaving = !this.left && this.session.getLocalId() != ProviderPeer.UNKNOWN_ID;
 
             if (leaving) {
                 LOGGER.info(String.format("LAN GAME LEAVE: reason 0x%X at own turn %d",
@@ -614,7 +629,7 @@ public final class LanTurnTransport implements LockstepTransport, WaitingTranspo
             int status = statuses[slot];
 
             if ((status & ProviderSession.TURN_PRESENT) != 0 && (status & ProviderSession.TURN_RESPONSIVE) == 0) {
-                int player = LanLobby.getSlotIdentifier(slot);
+                int player = LanLobby.getSlotId(slot);
                 boolean dropped = this.session.dropPlayer(player, LanLobby.DROP_REASON);
 
                 LOGGER.info(String.format("LAN GAME DROP PLAYER: player %d, %s", player, dropped ? "dropped" : "not dropped"));
@@ -638,7 +653,7 @@ public final class LanTurnTransport implements LockstepTransport, WaitingTranspo
         for (ProviderPeer providerPeer : this.session.getPeers()) {
             InetSocketAddress address = providerPeer.getAddress();
 
-            if (providerPeer.getIdentifier() == peer.getNumber() && address != null) {
+            if (providerPeer.getId() == peer.getNumber() && address != null) {
                 return owner.getNetwork().getWaitingLink(address);
             }
         }
@@ -653,7 +668,7 @@ public final class LanTurnTransport implements LockstepTransport, WaitingTranspo
      */
     private void markLeft(int reason) {
         this.left           = true;
-        this.localDeparture = new PeerDeparture(NetworkPeerUtils.getPeer(this.localIdentifier), DepartureKind.LEFT, reason);
+        this.localDeparture = new PeerDeparture(NetworkPeerUtils.getPeer(this.localId), DepartureKind.LEFT, reason);
     }
 
     /**
@@ -677,7 +692,7 @@ public final class LanTurnTransport implements LockstepTransport, WaitingTranspo
         int waiting = 0;
 
         for (int slot = 0; slot < LanLobby.RECORDS; slot++) {
-            if (awaited.contains(NetworkPeerUtils.getPeer(LanLobby.getSlotIdentifier(slot)))) {
+            if (awaited.contains(NetworkPeerUtils.getPeer(LanLobby.getSlotId(slot)))) {
                 waiting |= 1 << slot;
             }
         }
@@ -690,27 +705,27 @@ public final class LanTurnTransport implements LockstepTransport, WaitingTranspo
      */
     private void logSilence(int tick) {
         for (ProviderPeer peer : this.session.getPeers()) {
-            int identifier = peer.getIdentifier();
+            int id = peer.getId();
 
-            if (identifier == ProviderPeer.UNKNOWN_IDENTIFIER) {
+            if (id == ProviderPeer.UNKNOWN_ID) {
                 continue;
             }
 
             int silence = tick - peer.getLastReceiveTime();
 
-            if (silence > SILENCE_MILLISECONDS && !this.silent[identifier]) {
-                this.silent[identifier] = true;
+            if (silence > SILENCE_MILLISECONDS && !this.silent[id]) {
+                this.silent[id] = true;
 
                 LOGGER.info(String.format("LAN GAME PEER SILENT: player %d sent nothing for %d ms (flags 0x%X, expected turn %d, local next %d)",
-                                          identifier,
+                                          id,
                                           silence,
                                           peer.getFlags(),
                                           peer.getChannel(ProviderPacket.TURN).getExpectedSequence(),
                                           this.session.getSelf().getChannel(ProviderPacket.TURN).getNextOutgoingSequence()));
-            } else if (silence <= SILENCE_MILLISECONDS && this.silent[identifier]) {
-                this.silent[identifier] = false;
+            } else if (silence <= SILENCE_MILLISECONDS && this.silent[id]) {
+                this.silent[id] = false;
 
-                LOGGER.info("LAN GAME PEER RESUMED: player " + identifier);
+                LOGGER.info("LAN GAME PEER RESUMED: player " + id);
             }
         }
     }
@@ -721,11 +736,11 @@ public final class LanTurnTransport implements LockstepTransport, WaitingTranspo
                 byte[] data = event.getData();
                 int reason = data.length >= Integer.BYTES ? LittleEndianUtils.readInt32(data, 0) : 0;
 
-                LOGGER.info(String.format("LAN GAME PLAYER LEFT: player %d, reason 0x%08X", event.getPlayerIdentifier(), reason));
+                LOGGER.info(String.format("LAN GAME PLAYER LEFT: player %d, reason 0x%08X", event.getPlayerId(), reason));
 
                 DepartureKind kind = reason == LanLobby.DROP_REASON ? DepartureKind.DROPPED : DepartureKind.LEFT;
 
-                this.pendingDepartures.add(new PeerDeparture(NetworkPeerUtils.getPeer(event.getPlayerIdentifier()), kind, reason));
+                this.pendingDepartures.add(new PeerDeparture(NetworkPeerUtils.getPeer(event.getPlayerId()), kind, reason));
 
                 LanClient owner = this.client;
                 InetSocketAddress address = event.getAddress();
@@ -734,7 +749,7 @@ public final class LanTurnTransport implements LockstepTransport, WaitingTranspo
                     owner.getNetwork().onPlayerDeparted(address);
                 }
             } else {
-                LOGGER.info("LAN GAME EVENT: type " + event.getType() + ", player " + event.getPlayerIdentifier());
+                LOGGER.info("LAN GAME EVENT: type " + event.getType() + ", player " + event.getPlayerId());
             }
         }
     }
@@ -774,13 +789,13 @@ public final class LanTurnTransport implements LockstepTransport, WaitingTranspo
             ParticipantChannel channel = owner == null || address == null ? null : owner.getNetwork().findChannel(address);
 
             peers.append(String.format(" [player %d flags 0x%X expected %d queued %d silent %d ms rtt %s late %d/s resends sent %d/s received %d/s%s]",
-                                       peer.getIdentifier(),
+                                       peer.getId(),
                                        peer.getFlags(),
                                        turns.getExpectedSequence(),
                                        turns.getReceivedCount(),
                                        tick - peer.getLastReceiveTime(),
                                        peer.hasRoundTripTime() ? peer.getRoundTripTime() + " ms" : "-",
-                                       this.lateTurns.take(peer.getIdentifier()),
+                                       this.lateTurns.take(peer.getId()),
                                        peer.takeTurnResendRequestsSent(), peer.takeTurnResendRequestsReceived(),
                                        describeChannel(channel)));
         }
@@ -788,7 +803,7 @@ public final class LanTurnTransport implements LockstepTransport, WaitingTranspo
         LOGGER.info(
                 String.format(
                         "LAN GAME: local %d, sent %d/s (next %d), received %d/s (expected %d), waits %d/s missing 0x%X, sync %s, packets in %d out %d%s",
-                        this.session.getLocalIdentifier(),
+                        this.session.getLocalId(),
                         this.sentInSecond, this.session.getSelf().getChannel(ProviderPacket.TURN).getNextOutgoingSequence(),
                         this.receivedInSecond, this.session.getSelf().getChannel(ProviderPacket.TURN).getExpectedSequence(),
                         this.waitsInSecond, this.getWaitingSlots(),

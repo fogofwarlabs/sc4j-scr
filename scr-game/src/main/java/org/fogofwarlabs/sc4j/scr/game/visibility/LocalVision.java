@@ -1,11 +1,16 @@
 package org.fogofwarlabs.sc4j.scr.game.visibility;
 
+import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameFrame;
 import org.fogofwarlabs.sc4j.scr.game.order.UnitSelection;
 import org.fogofwarlabs.sc4j.scr.game.player.Player;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.jetbrains.annotations.NotNull;
+
+import java.io.IOException;
 
 /**
  * Holds the vision of the local view: the replay vision mask, the local comparison mask and whether the entire map is revealed.
@@ -14,9 +19,13 @@ import org.jetbrains.annotations.NotNull;
  * stops flashing and, for a building, leaves a fog sprite. A game view shows the players of the comparison mask, the local player's bit. A replay or
  * observer view shows the players of the replay vision mask and, while the map is revealed, every tile and every neutral sprite. A replay or observer
  * view starts with every player's vision, the replay viewer's vision dialog changes it, and a player removed from play leaves it. A restarted replay
- * keeps the reveal and the players the dialog unchecked. Every client keeps its own values, so they are not part of the synchronized game state.
+ * and a seek back keep the reveal and the players the dialog unchecked ({@link #keepViewerChoice}). Every client keeps its own values, so they are
+ * not part of the synchronized game state.
+ * <p>
+ * The values are part of the game's state snapshot ({@link #writeSnapshot}): the ticks a restored game runs again compare visibility with the
+ * vision the captured game had, and the restored view shows it.
  */
-public final class LocalVision {
+public final class LocalVision implements SnapshotContributor {
     /**
      * The mask of the eight playable players.
      */
@@ -82,6 +91,13 @@ public final class LocalVision {
      */
     public boolean isRevealed() {
         return this.revealed;
+    }
+
+    /**
+     * @return the players the vision dialog unchecked, who stay hidden after a restart or a seek back of the replay
+     */
+    public int getHiddenPlayers() {
+        return this.hiddenPlayers;
     }
 
     /**
@@ -152,18 +168,21 @@ public final class LocalVision {
     }
 
     /**
-     * Applies the restart of a replay to the vision of the restarted replay, which starts with every player's vision: the reveal and the players the
-     * vision dialog unchecked carry over from the vision before the restart, and those players leave the replay vision mask and the comparison mask
-     * again.
+     * Applies the vision the replay viewer chose to this vision, of a restarted replay, which starts with every player's vision, or of a game that
+     * a seek back restored to an earlier tick: the reveal and the players the vision dialog unchecked carry over, the players unchecked here and
+     * no longer unchecked by the viewer join the replay vision mask and the comparison mask again, and the players the viewer unchecked leave them.
      *
-     * @param previous the vision of the replay before the restart
+     * @param revealed      whether the viewer's "Reveal Entire Map" is on
+     * @param hiddenPlayers the players the viewer's vision dialog unchecked
      */
-    public void restartReplay(@NotNull LocalVision previous) {
-        this.revealed      = previous.revealed;
-        this.hiddenPlayers = previous.hiddenPlayers;
+    public void keepViewerChoice(boolean revealed, int hiddenPlayers) {
+        int rechecked = this.hiddenPlayers & ~hiddenPlayers;
 
-        this.replayMask &= ~this.hiddenPlayers;
-        this.comparisonMask &= ~this.hiddenPlayers;
+        this.revealed      = revealed;
+        this.hiddenPlayers = hiddenPlayers;
+
+        this.replayMask     = (this.replayMask | rechecked) & ~hiddenPlayers;
+        this.comparisonMask = (this.comparisonMask | rechecked) & ~hiddenPlayers;
     }
 
     /**
@@ -222,5 +241,33 @@ public final class LocalVision {
 
         this.replayMask &= ~(1 << player);
         this.comparisonMask &= ~(1 << player);
+    }
+
+    /**
+     * Writes this part of the simulation state: the replay vision mask, the comparison mask, whether the map is revealed and the players the
+     * vision dialog unchecked.
+     *
+     * @param writer the writer of the snapshot
+     */
+    @Override
+    public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
+        writer.writeInt(this.replayMask);
+        writer.writeInt(this.comparisonMask);
+        writer.writeBoolean(this.revealed);
+        writer.writeInt(this.hiddenPlayers);
+    }
+
+    /**
+     * Reads this part of the simulation state back, replacing the current values.
+     *
+     * @param reader the reader of the snapshot
+     * @throws IOException if the snapshot ends early
+     */
+    @Override
+    public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+        this.replayMask     = reader.readInt();
+        this.comparisonMask = reader.readInt();
+        this.revealed       = reader.readBoolean();
+        this.hiddenPlayers  = reader.readInt();
     }
 }

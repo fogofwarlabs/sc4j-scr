@@ -4,9 +4,10 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 /**
- * Checks the console placement: dialogs and their controls keep their place until moved or hidden, a restored dialog returns to its place, the
- * classic screen of a dialog stands at its anchor's interface edge, the console is shown everywhere on the screen until a mask pixel is set, and
- * the change count follows the moves, the hidden and restored dialogs and controls, the anchors, the minimap size and the mask changes.
+ * Checks the console placement: dialogs and their controls keep their place until moved or hidden, a restored dialog returns to its place, a
+ * readout is shown until hidden and again once restored, the classic screen of a dialog stands at its anchor's interface edge, the console is shown
+ * everywhere on the screen until a mask pixel is set, and the change count follows the moves, the hidden and restored dialogs, controls and
+ * readouts, the anchors, the minimap size and the mask changes.
  */
 final class ScrConsolePlacementTest {
     private static final int WIDTH = 4;
@@ -123,6 +124,31 @@ final class ScrConsolePlacementTest {
         Assertions.assertEquals(0, placement.getPlacedControls(ScrConsolePlacement.Dialog.TEXT_BOX).length);
         Assertions.assertArrayEquals(new int[]{CONTROL}, placement.getPlacedControls(ScrConsolePlacement.Dialog.COMMAND_CARD));
         Assertions.assertEquals(4, placement.getChangeCount());
+    }
+
+    @Test
+    void readouts_hide_and_restore_on_their_own_and_count_their_changes() {
+        ScrConsolePlacement placement = new ScrConsolePlacement(WIDTH, HEIGHT);
+
+        for (ScrConsolePlacement.Readout readout : ScrConsolePlacement.Readout.values()) {
+            Assertions.assertFalse(placement.isReadoutHidden(readout), readout.name());
+        }
+
+        placement.hideReadout(ScrConsolePlacement.Readout.APM);
+        placement.hideReadout(ScrConsolePlacement.Readout.APM);
+        placement.restoreReadout(ScrConsolePlacement.Readout.MESSAGES);
+
+        Assertions.assertTrue(placement.isReadoutHidden(ScrConsolePlacement.Readout.APM));
+        Assertions.assertFalse(placement.isReadoutHidden(ScrConsolePlacement.Readout.GAME_TIMER), "each readout on its own");
+        Assertions.assertFalse(placement.isReadoutHidden(ScrConsolePlacement.Readout.MESSAGES));
+        Assertions.assertFalse(placement.isDialogHidden(ScrConsolePlacement.Dialog.RESOURCES), "a hidden readout hides no dialog");
+        Assertions.assertEquals(1, placement.getChangeCount());
+
+        placement.restoreReadout(ScrConsolePlacement.Readout.APM);
+        placement.restoreReadout(ScrConsolePlacement.Readout.APM);
+
+        Assertions.assertFalse(placement.isReadoutHidden(ScrConsolePlacement.Readout.APM));
+        Assertions.assertEquals(2, placement.getChangeCount());
     }
 
     @Test

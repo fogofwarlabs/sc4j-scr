@@ -4,7 +4,7 @@ import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.game.production.ScrRequirementSystem;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
-import org.fogofwarlabs.sc4j.scr.game.trigger.TriggerContext;
+import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerContext;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitQueries;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitStatusFlags;
@@ -80,7 +80,7 @@ public final class UnitOrderEligibility {
             case ScrOrderIds.BUILD_NYDUS_EXIT,
                  ScrOrderIds.BUILDING_LAND -> builder.getUnitId() == unitType && this.canReceiveOrder(builder, orderId, owner);
             case ScrOrderIds.CTFCOP2 -> {
-                TriggerContext triggers = this.game.getTriggerContext();
+                ScrTriggerContext triggers = this.game.getTriggerContext();
                 int seconds = triggers == null ? 0 : triggers.getElapsedClockTicks();
 
                 yield Integer.compareUnsigned(seconds, FLAG_BEACON_PLACEMENT_SECONDS) <= 0 && builder.getUnitId() == unitType &&

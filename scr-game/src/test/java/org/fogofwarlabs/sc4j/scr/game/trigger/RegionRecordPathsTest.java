@@ -52,7 +52,8 @@ final class RegionRecordPathsTest {
      */
     private static final class Run {
         private final @NotNull UnitAccounting accounting;
-        private final @NotNull TriggerContext context;
+        private final @NotNull ScrTriggerContext context;
+
         private final @NotNull MapStringSection strings;
         private final @NotNull ClassicRegion region;
 
@@ -78,7 +79,7 @@ final class RegionRecordPathsTest {
             triggerRecord.putInt(TriggerRecordCodec.ACTIONS_OFFSET + TriggerRecordCodec.ACTION_PLAYER_FIELD, FIXED_RECORD_PLAYER_OPERAND);
             triggerRecord.put(TriggerRecordCodec.OWNERS_OFFSET, (byte) 1);
 
-            this.context = new TriggerContext();
+            this.context = new ScrTriggerContext();
             this.context.initializeClassicPlayerRecords(players);
             this.context.loadRecords(records);
             this.context.initializeEvaluation(this.accounting, new PlayerRelations(types, false, false, false), new int[]{0, 0, 0, 0, 0});

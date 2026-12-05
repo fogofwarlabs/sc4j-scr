@@ -1,6 +1,8 @@
 package org.fogofwarlabs.sc4j.scr.game.path;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
 import org.fogofwarlabs.sc4j.scr.game.sprite.Sprite;
@@ -15,6 +17,7 @@ import org.fogofwarlabs.sc4j.scr.game.unit.finder.UnitSpatialIndex;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.io.IOException;
 import java.util.Arrays;
 
 /**
@@ -321,6 +324,78 @@ public final class LocalPathSearch {
         this.selectedUnitIndex    = selectedUnitIndex;
 
         this.obstacleCollector.initializeMovementContext(includeMoving, selectedUnitIndex);
+    }
+
+    /**
+     * Writes the retained search state: the band map and every record of the visited-rectangle coverage, every node, the heap, the movement
+     * collision controls and the state of the obstacle collector ({@link PathObstacleCollector#writeSnapshot}).
+     *
+     * @param writer the writer of the snapshot
+     */
+    public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
+        writer.writeInt(this.bandCount);
+        writer.writeInts(this.horizontalBoundaries);
+        writer.writeInts(this.bandRecords);
+        writer.writeInts(this.records);
+
+        writer.writeInt(this.nodeCount);
+        writer.writeInts(this.positions);
+        writer.writeInts(this.regions);
+        writer.writeInts(this.directions);
+        writer.writeInts(this.depths);
+        writer.writeInts(this.parents);
+        writer.writeInts(this.heuristics);
+        writer.writeInts(this.costs);
+        writer.writeInts(this.totals);
+        writer.writeBooleans(this.neighboring);
+        writer.writeBooleans(this.nextRegion);
+        writer.writeBooleans(this.terminal);
+        writer.writeBooleans(this.closed);
+
+        writer.writeInt(this.heapCount);
+        writer.writeInts(this.heap);
+
+        writer.writeBoolean(this.movementContextKnown);
+        writer.writeBoolean(this.includeMoving);
+        writer.writeInt(this.selectedUnitIndex);
+
+        this.obstacleCollector.writeSnapshot(writer);
+    }
+
+    /**
+     * Reads the retained search state written by {@link #writeSnapshot} back, replacing the current values.
+     *
+     * @param reader the reader of the snapshot
+     * @throws IOException if the snapshot ends early or holds other capacities
+     */
+    public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+        this.bandCount = reader.readInt();
+        reader.readInts(this.horizontalBoundaries);
+        reader.readInts(this.bandRecords);
+        reader.readInts(this.records);
+
+        this.nodeCount = reader.readInt();
+        reader.readInts(this.positions);
+        reader.readInts(this.regions);
+        reader.readInts(this.directions);
+        reader.readInts(this.depths);
+        reader.readInts(this.parents);
+        reader.readInts(this.heuristics);
+        reader.readInts(this.costs);
+        reader.readInts(this.totals);
+        reader.readBooleans(this.neighboring);
+        reader.readBooleans(this.nextRegion);
+        reader.readBooleans(this.terminal);
+        reader.readBooleans(this.closed);
+
+        this.heapCount = reader.readInt();
+        reader.readInts(this.heap);
+
+        this.movementContextKnown = reader.readBoolean();
+        this.includeMoving        = reader.readBoolean();
+        this.selectedUnitIndex    = reader.readInt();
+
+        this.obstacleCollector.readSnapshot(reader);
     }
 
     /**

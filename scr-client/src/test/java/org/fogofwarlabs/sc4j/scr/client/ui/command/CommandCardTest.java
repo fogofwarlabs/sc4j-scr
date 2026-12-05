@@ -1,11 +1,14 @@
 package org.fogofwarlabs.sc4j.scr.client.ui.command;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.command.CommandRegistry;
+import org.fogofwarlabs.sc4j.engine.command.CommandSink;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.scr.client.ClientSession;
 import org.fogofwarlabs.sc4j.scr.client.ClientSessionScenario;
 import org.fogofwarlabs.sc4j.scr.client.ui.console.ConsoleModel;
 import org.fogofwarlabs.sc4j.scr.client.ui.input.HotkeyProfile;
+import org.fogofwarlabs.sc4j.scr.client.ui.input.UnitPicker;
 import org.fogofwarlabs.sc4j.scr.client.ui.input.WorldInterface;
 import org.fogofwarlabs.sc4j.scr.client.ui.status.ButtonTooltip;
 import org.fogofwarlabs.sc4j.scr.client.ui.text.StatText;
@@ -16,10 +19,16 @@ import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.CascStorage;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayFile;
+import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceProvider;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
+import org.fogofwarlabs.sc4j.scr.data.type.button.ButtonAction;
+import org.fogofwarlabs.sc4j.scr.data.type.button.ButtonCondition;
+import org.fogofwarlabs.sc4j.scr.data.type.button.ButtonDefinition;
 import org.fogofwarlabs.sc4j.scr.data.type.constant.UnitTraitFlags;
 import org.fogofwarlabs.sc4j.scr.game.presentation.HostButtonSets;
+import org.fogofwarlabs.sc4j.scr.game.replay.ReplayCommandExecutor;
 import org.fogofwarlabs.sc4j.scr.game.replay.ReplayRuntime;
+import org.fogofwarlabs.sc4j.scr.game.replay.ScrCommandType;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.fogofwarlabs.sc4j.scr.game.test.AddedGraphicsScenario;
@@ -63,7 +72,7 @@ final class CommandCardTest {
      * A button set the test chooses through the card's Change Buttons action.
      */
     private static final int CHOSEN_SET = 238;
-    private static final int HIGHLIGHT_IDENTIFIER_MASK = 0xFFFF;
+    private static final int HIGHLIGHT_ID_MASK = 0xFFFF;
     private static final int SETTLE_FRAMES = 60;
     private static final int COMMAND_FRAMES = 3;
     private static final int BUILD_FRAMES = 3000;
@@ -195,10 +204,11 @@ final class CommandCardTest {
      * Places the building at the first accepted tile of a ring {@code 6..12} tiles from the Hatchery.
      *
      * @param input    the active placement input
+     * @param issuer   the issuer of the placement
      * @param hatchery the center unit
      * @return {@code true} if a tile accepts the command, {@code false} otherwise
      */
-    private static boolean placeBuildingNear(@NotNull CommandInput input, @NotNull Unit hatchery) {
+    private static boolean placeBuildingNear(@NotNull CommandInput input, @NotNull ScrCommandIssuer issuer, @NotNull Unit hatchery) {
         int centerX = hatchery.getPositionX() / TILE_SIZE;
         int centerY = hatchery.getPositionY() / TILE_SIZE;
 
@@ -210,7 +220,7 @@ final class CommandCardTest {
                         continue;
                     }
 
-                    if (input.clickPlacement(centerX + horizontalOffset, centerY + verticalOffset) == CommandInput.Result.COMMAND) {
+                    if (input.clickPlacement(issuer, centerX + horizontalOffset, centerY + verticalOffset) == CommandInput.Result.COMMAND) {
                         return true;
                     }
                 }
@@ -335,7 +345,8 @@ final class CommandCardTest {
             Game game = session.getGame();
             int player = session.getLocalPlayer();
             ConsoleModel console = new ConsoleModel(new ScrGameView(game), new ScrPresentation(game));
-            WorldInterface world = new WorldInterface(console, (owner, opcode, payload) -> session.submitLocalCommand(owner, opcode, payload), true);
+            CommandSink sink = new EncodedCommandSink(session::submitLocalCommand);
+            WorldInterface world = new WorldInterface(console, sink, new ReplayCommandExecutor().getCommandTypes(), true, () -> 0L);
 
             console.update(player, CommandCard.Perspective.PLAYER, true, GAME_SPEED_SETTING, REPLAY_SPEED);
 
@@ -382,7 +393,7 @@ final class CommandCardTest {
 
             Assertions.assertNotNull(orderData);
 
-            Assertions.assertEquals(holdIcon, orderData.getOrders().get("Highlight", unit.getPrimaryOrder()) & HIGHLIGHT_IDENTIFIER_MASK);
+            Assertions.assertEquals(holdIcon, orderData.getOrders().get("Highlight", unit.getPrimaryOrder()) & HIGHLIGHT_ID_MASK);
             Assertions.assertEquals(holdIcon, console.getCommandCard().getHighlightedIcon());
 
             int stopSlot = findSlot(console.getCommandCard(), ButtonAction.STOP);
@@ -410,7 +421,10 @@ final class CommandCardTest {
             Game game = session.getGame();
             int player = session.getLocalPlayer();
             ConsoleModel console = new ConsoleModel(new ScrGameView(game), new ScrPresentation(game));
-            WorldInterface world = new WorldInterface(console, (owner, opcode, payload) -> session.submitLocalCommand(owner, opcode, payload), true);
+            CommandSink sink = new EncodedCommandSink(session::submitLocalCommand);
+            CommandRegistry<ScrCommandType<?>> commandTypes = new ReplayCommandExecutor().getCommandTypes();
+            WorldInterface world = new WorldInterface(console, sink, commandTypes, true, () -> 0L);
+            ScrCommandIssuer issuer = new ScrCommandIssuer(console, sink, commandTypes, new UnitPicker(console.getView()));
             Unit drone = findUnit(game, player, ScrUnitIds.ZERG_DRONE);
             Unit hatchery = findUnit(game, player, ScrUnitIds.ZERG_HATCHERY);
 
@@ -433,7 +447,7 @@ final class CommandCardTest {
             Assertions.assertEquals(CommandInput.Result.INTERFACE, world.getCommandInput().pressSlot(colonySlot, false));
             console.update(player, CommandCard.Perspective.PLAYER, true, GAME_SPEED_SETTING, REPLAY_SPEED);
 
-            Assertions.assertTrue(placeBuildingNear(world.getCommandInput(), hatchery), "a Creep Colony site on the creep");
+            Assertions.assertTrue(placeBuildingNear(world.getCommandInput(), issuer, hatchery), "a Creep Colony site on the creep");
             console.update(player, CommandCard.Perspective.PLAYER, true, GAME_SPEED_SETTING, REPLAY_SPEED);
 
             Assertions.assertEquals(NO_SET, console.getCommandCard().getInterfaceSet());
@@ -539,20 +553,22 @@ final class CommandCardTest {
                                                                                    ScrAddedUnitType.ProductionAction.BUILDING_MORPH,
                                                                                    MORPH_BUTTON_HOTKEY, MORPH_BUTTON_TEXT);
             int added = gameData.getAddedUnitTypes().add(
-                    new ScrAddedUnitType.Builder(new UnitType(MORPH_RESULT_NAME), MORPH_RESULT_NAME, ScrUnits.ZERG_ULTRALISK, gameData.getUnits())
+                    new ScrAddedUnitType.Builder(new UnitType(ScrContentIds.of(MORPH_RESULT_NAME)), MORPH_RESULT_NAME,
+                                                 ScrUnits.ZERG_ULTRALISK, gameData.getUnits())
                             .setTrait(ScrUnitTypeView.TraitColumn.TRAITS, UnitTraitFlags.BUILDING_MORPH_RESULT)
                             .setRequirementScript(new ScrRequirementScript.Builder().requireProducer(ScrUnits.ZERG_HATCHERY).build())
                             .setTrainButton(button)
                             .build()
             );
+
             ReplayRuntime runtime = RunningGameScenario.createRuntime(ReplayFile.parse(GameTestResources.readAllBytes(REPLAY)), gameData);
 
-            runtime.start(0, 0);
+            runtime.start(0);
 
             Game game = runtime.getGame();
 
             while (game.getCurrentFrame() < SETTLE_FRAMES) {
-                Assertions.assertTrue(runtime.step(0, game.getCurrentFrame() * runtime.getFrameDuration()));
+                Assertions.assertTrue(runtime.step(0));
             }
 
             Unit hatchery = findHatchery(game);
@@ -585,7 +601,8 @@ final class CommandCardTest {
             ScrAddedUnitType.TrainButton.Text koreanLocked = new ScrAddedUnitType.TrainButton.Text(KOREAN_LOCKED_BUTTON_TEXT,
                                                                                                    KOREAN_LOCKED_BUTTON_DISABLED_TEXT);
             int openType = gameData.getAddedUnitTypes().add(
-                    new ScrAddedUnitType.Builder(new UnitType(MORPH_RESULT_NAME), MORPH_RESULT_NAME, ScrUnits.ZERG_ULTRALISK, gameData.getUnits())
+                    new ScrAddedUnitType.Builder(new UnitType(ScrContentIds.of(MORPH_RESULT_NAME)), MORPH_RESULT_NAME,
+                                                 ScrUnits.ZERG_ULTRALISK, gameData.getUnits())
                             .setTrait(ScrUnitTypeView.TraitColumn.TRAITS, UnitTraitFlags.BUILDING_MORPH_RESULT)
                             .setRequirementScript(new ScrRequirementScript.Builder().requireProducer(ScrUnits.ZERG_HATCHERY).build())
                             .setTrainButton(new ScrAddedUnitType.TrainButton(ScrUnits.ZERG_HATCHERY, MORPH_BUTTON_POSITION,
@@ -594,7 +611,8 @@ final class CommandCardTest {
                             .build()
             );
             gameData.getAddedUnitTypes().add(
-                    new ScrAddedUnitType.Builder(new UnitType(LOCKED_RESULT_NAME), LOCKED_RESULT_NAME, ScrUnits.ZERG_ULTRALISK, gameData.getUnits())
+                    new ScrAddedUnitType.Builder(new UnitType(ScrContentIds.of(LOCKED_RESULT_NAME)), LOCKED_RESULT_NAME,
+                                                 ScrUnits.ZERG_ULTRALISK, gameData.getUnits())
                             .setTrait(ScrUnitTypeView.TraitColumn.TRAITS, UnitTraitFlags.BUILDING_MORPH_RESULT)
                             .setRequirementScript(new ScrRequirementScript.Builder().requireProducer(ScrUnits.ZERG_HATCHERY)
                                                                                     .requireCompleted(ScrUnits.ZERG_ULTRALISK_CAVERN)
@@ -604,14 +622,15 @@ final class CommandCardTest {
                                                                              LOCKED_BUTTON_HOTKEY, locked, Map.of(KOREAN_LOCALE, koreanLocked)))
                             .build()
             );
+
             ReplayRuntime runtime = RunningGameScenario.createRuntime(ReplayFile.parse(GameTestResources.readAllBytes(REPLAY)), gameData);
 
-            runtime.start(0, 0);
+            runtime.start(0);
 
             Game game = runtime.getGame();
 
             while (game.getCurrentFrame() < SETTLE_FRAMES) {
-                Assertions.assertTrue(runtime.step(0, game.getCurrentFrame() * runtime.getFrameDuration()));
+                Assertions.assertTrue(runtime.step(0));
             }
 
             Unit hatchery = findHatchery(game);
@@ -623,8 +642,9 @@ final class CommandCardTest {
             console.update(hatchery.getOwnerIndex(), CommandCard.Perspective.PLAYER, true, GAME_SPEED_SETTING, REPLAY_SPEED);
 
             CommandCard card = console.getCommandCard();
-            StatText english = StatText.load(storage, ENGLISH_LOCALE);
-            StatText korean = StatText.load(storage, KOREAN_LOCALE);
+            ScrResourceProvider resources = ScrResourceProvider.borrow(storage);
+            StatText english = StatText.load(resources, ENGLISH_LOCALE);
+            StatText korean = StatText.load(resources, KOREAN_LOCALE);
             int openSlot = MORPH_BUTTON_POSITION - 1;
             int lockedSlot = LOCKED_BUTTON_POSITION - 1;
 

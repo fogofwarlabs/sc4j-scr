@@ -1,7 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.net.discovery;
 
 import org.fogofwarlabs.sc4j.base.log.Logger;
-import org.fogofwarlabs.sc4j.base.text.AsciiCaseUtils;
+import org.fogofwarlabs.sc4j.scr.core.AsciiCaseUtils;
 import org.fogofwarlabs.sc4j.scr.net.proxy.GameProxySocket;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -243,10 +243,12 @@ public final class LanDiscovery implements AutoCloseable {
     private final @NotNull MulticastSocket socket;
     private final @NotNull InetAddress group;
     private final @NotNull List<NetworkInterface> interfaces;
+
     private final @NotNull String hostName;
 
     private final @NotNull Map<String, CachedRecord> cache;
     private final @NotNull Map<String, Published> published;
+
     private int queryInterval;
     private long nextQueryTime;
 
@@ -260,10 +262,12 @@ public final class LanDiscovery implements AutoCloseable {
         this.socket     = socket;
         this.group      = group;
         this.interfaces = interfaces;
-        this.hostName   = hostName;
 
-        this.cache         = new HashMap<>();
-        this.published     = new HashMap<>();
+        this.hostName = hostName;
+
+        this.cache     = new HashMap<>();
+        this.published = new HashMap<>();
+
         this.queryInterval = FIRST_QUERY_INTERVAL_MILLISECONDS;
         this.nextQueryTime = 0;
 

@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.ability;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.movement.MovementSystem;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
@@ -109,7 +110,7 @@ public final class CritterOrders {
 
                 unit.setOrderTargetX(targetX);
                 unit.setOrderTargetY(targetY);
-                this.game.getEngineGame().getMovement().setDestination(unit, targetX, targetY);
+                this.game.getEngineGame().getSystem(MovementSystem.KEY).setDestination(unit, targetX, targetY);
                 unit.setPrimaryOrderState(STATE_MOVING);
             }
             case STATE_MOVING -> {

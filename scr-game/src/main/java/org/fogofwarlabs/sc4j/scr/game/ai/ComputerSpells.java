@@ -1,17 +1,14 @@
 package org.fogofwarlabs.sc4j.scr.game.ai;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.movement.MovementFlags;
-import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
-import org.fogofwarlabs.sc4j.scr.content.ScrTechIds;
-import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
-import org.fogofwarlabs.sc4j.scr.content.ScrWeaponIds;
+import org.fogofwarlabs.sc4j.scr.content.*;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrWeaponTypeView;
 import org.fogofwarlabs.sc4j.scr.data.type.constant.UnitTypeFlags;
 import org.fogofwarlabs.sc4j.scr.data.type.constant.WeaponBehaviors;
 import org.fogofwarlabs.sc4j.scr.data.type.constant.WeaponTargetFlags;
 import org.fogofwarlabs.sc4j.scr.game.combat.UnitTargeting;
+import org.fogofwarlabs.sc4j.scr.game.movement.FlingyMovementFlags;
 import org.fogofwarlabs.sc4j.scr.game.order.UnitOrderEligibility;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.sprite.Sprite;
@@ -308,6 +305,7 @@ public final class ComputerSpells {
 
     private final @NotNull ComputerPlayerPhase phase;
     private final @NotNull Game game;
+
     private final @NotNull Unit caster;
     private final boolean forced;
 
@@ -320,8 +318,9 @@ public final class ComputerSpells {
     private int splashWeapon;
 
     private ComputerSpells(@NotNull ComputerPlayerPhase phase, @NotNull Game game, @NotNull Unit caster, boolean forced) {
-        this.phase  = phase;
-        this.game   = game;
+        this.phase = phase;
+        this.game  = game;
+
         this.caster = caster;
         this.forced = forced;
 
@@ -360,7 +359,7 @@ public final class ComputerSpells {
         }
 
         if (this.caster.getPrimaryOrder() != order) {
-            this.issueTargetOrder(order, target);
+            this.assignTargetOrder(order, target);
             target.setSpellTargetFlags(target.getSpellTargetFlags() | bit);
         }
 
@@ -368,20 +367,16 @@ public final class ComputerSpells {
     }
 
     /**
-     * Issues the interrupting order with the unit target and no target type.
+     * Gives the caster the interrupting order with the unit target and no target type.
      *
      * @throws IllegalStateException if the target has no sprite
      */
-    private void issueTargetOrder(int order, @NotNull Unit target) {
+    private void assignTargetOrder(int order, @NotNull Unit target) {
         Sprite sprite = target.requireSprite();
 
-        this.game.getOrders().issue(this.caster,
-                                    order,
-                                    target,
-                                    sprite.getX(), sprite.getY(),
-                                    ScrUnitIds.NONE,
-                                    false,
-                                    this.phase.getInstructionLimit());
+        this.game.getComputerOrders().assignOrder(this.caster, ScrOrders.get(order),
+                                                  target, sprite.getX(), sprite.getY(),
+                                                  this.phase.getInstructionLimit());
     }
 
     /**
@@ -645,7 +640,7 @@ public final class ComputerSpells {
                         return true;
                     }
 
-                    this.issueTargetOrder(ScrOrderIds.CAST_RESTORATION, patient);
+                    this.assignTargetOrder(ScrOrderIds.CAST_RESTORATION, patient);
                     patient.setSpellTargetFlags(patient.getSpellTargetFlags() | SPELL_TARGET_BIT);
 
                     return true;
@@ -979,7 +974,7 @@ public final class ComputerSpells {
         int type = this.game.requireGameData().getBaseType(target);
 
         if ((type == ScrUnitIds.PROTOSS_SHUTTLE || type == ScrUnitIds.TERRAN_DROPSHIP) &&
-            (target.getMovementFlags() & MovementFlags.ACCELERATING) != 0 &&
+            (target.getMovementFlags() & FlingyMovementFlags.ACCELERATING) != 0 &&
             this.game.getUnitTransport().hasLoadedUnits(target)) {
             return true;
         }
@@ -1369,7 +1364,7 @@ public final class ComputerSpells {
         int type = this.game.requireGameData().getBaseType(target);
 
         if (type == ScrUnitIds.ZERG_OVERLORD &&
-            (target.getMovementFlags() & MovementFlags.ACCELERATING) != 0 &&
+            (target.getMovementFlags() & FlingyMovementFlags.ACCELERATING) != 0 &&
             this.game.getUnitTransport().hasLoadedUnits(target)) {
             return true;
         }

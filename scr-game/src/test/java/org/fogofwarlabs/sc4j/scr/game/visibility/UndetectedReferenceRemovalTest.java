@@ -1,6 +1,5 @@
 package org.fogofwarlabs.sc4j.scr.game.visibility;
 
-import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
@@ -64,7 +63,7 @@ final class UndetectedReferenceRemovalTest {
     void remove_undetected_references_should_ignore_detection_bits_from_twelve_up() throws IOException {
         try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
             GameMap map = new GameMap(MAP_SIZE, MAP_SIZE, TILESET_INDEX, new int[TILE_COUNT], new int[TILE_COUNT]);
-            Game game = Game.create(gameData, map, new LcgRandom(RANDOM_SEED));
+            Game game = Game.create(gameData, map, RANDOM_SEED);
 
             game.getUnitSystem().initializeUnitPool(UNIT_POOL_CAPACITY);
 

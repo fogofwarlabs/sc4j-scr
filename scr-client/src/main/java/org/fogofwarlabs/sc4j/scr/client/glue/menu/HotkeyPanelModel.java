@@ -31,7 +31,7 @@ final class HotkeyPanelModel {
     /**
      * The positions of an {@link #ACTION_TABLE} entry's values.
      */
-    private static final int ACTION_IDENTIFIER_INDEX = 0;
+    private static final int ACTION_ID_INDEX = 0;
     private static final int ACTION_COLUMN_INDEX = 1;
     private static final int ACTION_ROW_INDEX = 2;
     private static final int ACTION_ICON_INDEX = 3;
@@ -386,26 +386,26 @@ final class HotkeyPanelModel {
     }
 
     /**
-     * A command-card action identifier, grid position and icon.
+     * A command-card action ID, grid position and icon.
      */
     static final class Action {
-        private final int identifier;
+        private final int id;
         private final int column;
         private final int row;
         private final int icon;
 
-        private Action(int identifier, int column, int row, int icon) {
-            this.identifier = identifier;
-            this.column     = column;
-            this.row        = row;
-            this.icon       = icon;
+        private Action(int id, int column, int row, int icon) {
+            this.id     = id;
+            this.column = column;
+            this.row    = row;
+            this.icon   = icon;
         }
 
         /**
          * @return the one-based {@code stat_txt} button id
          */
-        int getIdentifier() {
-            return this.identifier;
+        int getId() {
+            return this.id;
         }
 
         /**
@@ -431,9 +431,9 @@ final class HotkeyPanelModel {
         @NotNull String getIcon(@NotNull Unit unit) {
             int frame = this.icon;
 
-            if (unit.unitType == PROBE && this.identifier == BUILD_STRUCTURE) {
+            if (unit.unitType == PROBE && this.id == BUILD_STRUCTURE) {
                 frame = PROBE_BUILD_STRUCTURE_ICON;
-            } else if (unit.unitType == PROBE && this.identifier == BUILD_ADVANCED_STRUCTURE) {
+            } else if (unit.unitType == PROBE && this.id == BUILD_ADVANCED_STRUCTURE) {
                 frame = PROBE_BUILD_ADVANCED_STRUCTURE_ICON;
             }
 
@@ -445,7 +445,7 @@ final class HotkeyPanelModel {
          * @return {@code true} if the action is the rally point on a Hatchery, Lair or Hive card, which moves it to another cell, {@code false} otherwise
          */
         private boolean isHatcheryRallyPoint(@NotNull Unit unit) {
-            return this.identifier == RALLY_POINT && (unit.unitType == HATCHERY || unit.unitType == LAIR || unit.unitType == HIVE);
+            return this.id == RALLY_POINT && (unit.unitType == HATCHERY || unit.unitType == LAIR || unit.unitType == HIVE);
         }
     }
 
@@ -579,21 +579,21 @@ final class HotkeyPanelModel {
         Map<Integer, Action> actions = new LinkedHashMap<>();
 
         for (int[] entry : ACTION_TABLE) {
-            actions.put(entry[ACTION_IDENTIFIER_INDEX],
-                        new Action(entry[ACTION_IDENTIFIER_INDEX], entry[ACTION_COLUMN_INDEX], entry[ACTION_ROW_INDEX], entry[ACTION_ICON_INDEX]));
+            actions.put(entry[ACTION_ID_INDEX],
+                        new Action(entry[ACTION_ID_INDEX], entry[ACTION_COLUMN_INDEX], entry[ACTION_ROW_INDEX], entry[ACTION_ICON_INDEX]));
         }
 
         return Collections.unmodifiableMap(actions);
     }
 
-    private static @NotNull Card createCard(@NotNull CardLabel label, int @NotNull ... identifiers) {
-        List<Action> actions = new ArrayList<>(identifiers.length);
+    private static @NotNull Card createCard(@NotNull CardLabel label, int @NotNull ... ids) {
+        List<Action> actions = new ArrayList<>(ids.length);
 
-        for (int identifier : identifiers) {
-            Action action = ACTIONS.get(identifier);
+        for (int id : ids) {
+            Action action = ACTIONS.get(id);
 
             if (action == null) {
-                throw Exceptions.newIllegalStateException("The hotkey page has no action {0}.", identifier);
+                throw Exceptions.newIllegalStateException("The hotkey page has no action {0}.", id);
             }
 
             actions.add(action);

@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.ability;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.movement.MovementSystem;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
@@ -176,7 +177,8 @@ public final class UnitNydus {
             }
 
             unit.setPrimaryOrderState(ENTER_STATE_WALKING);
-        } else if (unit.getPrimaryOrderState() == ENTER_STATE_WALKING && this.game.getEngineGame().getMovement().isAtDestination(unit)) {
+        } else if (unit.getPrimaryOrderState() == ENTER_STATE_WALKING &&
+                   this.game.getEngineGame().getSystem(MovementSystem.KEY).isAtDestination(unit)) {
             if ((unit.getStatus() & UnitStatusFlags.IMMOVABLE) != 0) {
                 this.game.getOrders().finishOrder(unit, instructionLimit);
             } else {

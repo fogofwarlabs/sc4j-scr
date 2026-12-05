@@ -2,7 +2,7 @@ package org.fogofwarlabs.sc4j.scr.data.format.replay;
 
 import org.fogofwarlabs.sc4j.base.binary.LittleEndianUtils;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.base.text.TerminatedStringUtils;
+import org.fogofwarlabs.sc4j.scr.core.TerminatedStringUtils;
 import org.jetbrains.annotations.NotNull;
 
 import java.nio.charset.StandardCharsets;
@@ -313,7 +313,7 @@ public final class ReplayHeaderBuilder {
     }
 
     /**
-     * Sets the game options block at {@code 0x81}: the {@code 32} bytes of the game type template (type, league, subtype identifier,
+     * Sets the game options block at {@code 0x81}: the {@code 32} bytes of the game type template (type, league, subtype ID,
      * subtype value, the eleven option bytes, victory value, resources value and padding).
      *
      * @param options the {@code 32} option bytes

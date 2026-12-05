@@ -16,9 +16,9 @@ import org.fogofwarlabs.sc4j.scr.game.terrain.GameMapScenario;
 import org.fogofwarlabs.sc4j.scr.game.terrain.MapTileFlags;
 import org.fogofwarlabs.sc4j.scr.game.test.GameTestResources;
 import org.fogofwarlabs.sc4j.scr.game.test.RunningGameScenario;
-import org.fogofwarlabs.sc4j.scr.game.test.UnitTestUtils;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitMemoryScenario;
+import org.fogofwarlabs.sc4j.scr.game.unit.UnitPool;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -36,7 +36,8 @@ import java.util.Arrays;
 final class CreepFieldTest {
     private static final int FIXTURE_MAP_DIMENSION = 64;
     private static final int FIXTURE_TILE_COUNT = FIXTURE_MAP_DIMENSION * FIXTURE_MAP_DIMENSION;
-    private static final int FIXTURE_BASE_TILE_IDENTIFIER = 128;
+    private static final int FIXTURE_BASE_TILE_ID = 128;
+
     private static final int VISIBILITY_CASE_PERIOD = 2;
     private static final int FIRST_PLAYER_VISION_FLAG = 1;
     /**
@@ -50,15 +51,17 @@ final class CreepFieldTest {
     private static final int REPLAY_CASE_PERIOD = 4;
     private static final int REPLAY_CASE_COUNT = 2;
     private static final int REVEALED_CASE_PERIOD = 7;
+
     private static final int RANDOM_STEPS_PER_CHANGED_TILE = 2;
     /**
-     * The tile group of a creep tile identifier.
+     * The tile group of a creep tile ID.
      */
     private static final int CREEP_TILE_GROUP = 0x10;
     /**
-     * The tile group bits of a tile identifier.
+     * The tile group bits of a tile ID.
      */
     private static final int TILE_GROUP_MASK = 0x7FF0;
+
     private static final int UNIT_TYPE_OFFSET = 0x8C;
     private static final int ORDER_STATE_OFFSET = 0xC9;
     private static final int LARVA_TIMER_OFFSET = 0xEA;
@@ -72,6 +75,11 @@ final class CreepFieldTest {
     private static final int SECONDARY_ORDER_POSITION_OFFSET = 0x146;
     private static final int PENDING_POSITION_BYTE = 255;
     private static final int HATCHERY_FRAME_NUMBER = 10000;
+    /**
+     * The pool index of the unit the Hatchery builds; the pool holds the Hatchery at index {@code 1} and this unit.
+     */
+    private static final int BUILD_UNIT_POOL_INDEX = 2;
+
     private static final int LIVE_PREFIX_GRAPHICS_WORD = 0x8001;
     private static final int SAVED_PREFIX_GRAPHICS_WORD = 0x7FFF;
     private static final int SAVED_TAIL_GRAPHICS_WORD = 0xFFFF;
@@ -107,7 +115,7 @@ final class CreepFieldTest {
                 int[] flags = new int[FIXTURE_TILE_COUNT];
                 int[] cache = new int[FIXTURE_TILE_COUNT];
 
-                Arrays.fill(tiles, FIXTURE_BASE_TILE_IDENTIFIER);
+                Arrays.fill(tiles, FIXTURE_BASE_TILE_ID);
 
                 for (int tileIndex = 0; tileIndex < flags.length; tileIndex++) {
                     flags[tileIndex] = MapTileFlags.NOT_VISIBLE_OR_EXPLORED | MapTileFlags.WALKABLE;
@@ -131,8 +139,8 @@ final class CreepFieldTest {
 
                 GameMapScenario.setOverlays(map, new int[FIXTURE_TILE_COUNT]);
 
-                LcgRandom random = new LcgRandom(randomSeed);
-                Game game = Game.create(data, map, random);
+                Game game = Game.create(data, map, randomSeed);
+                LcgRandom random = game.getRandom();
                 RuntimeRandom runtimeRandom = game.getRuntimeRandom();
                 CreepField creep = new CreepField(map, data.getTerrainTileset(0), cache);
 
@@ -151,16 +159,16 @@ final class CreepFieldTest {
                 }
 
                 for (int tileIndex = 0; tileIndex < FIXTURE_TILE_COUNT; tileIndex++) {
-                    assertFieldEquals(caseIndex, tileIndex, "base", Short.toUnsignedInt(input.getShort()), map.getTileIdentifier(tileIndex));
+                    assertFieldEquals(caseIndex, tileIndex, "base", Short.toUnsignedInt(input.getShort()), map.getTileId(tileIndex));
                 }
 
                 for (int tileIndex = 0; tileIndex < FIXTURE_TILE_COUNT; tileIndex++) {
                     assertFieldEquals(caseIndex, tileIndex, "overlay",
-                                      Short.toUnsignedInt(input.getShort()), map.getOverlayTileIdentifier(tileIndex));
+                                      Short.toUnsignedInt(input.getShort()), map.getOverlayTileId(tileIndex));
                 }
 
                 for (int tileIndex = 0; tileIndex < FIXTURE_TILE_COUNT; tileIndex++) {
-                    assertFieldEquals(caseIndex, tileIndex, "edge", Byte.toUnsignedInt(input.get()), creep.getEdgeIdentifier(tileIndex));
+                    assertFieldEquals(caseIndex, tileIndex, "edge", Byte.toUnsignedInt(input.get()), creep.getEdgeId(tileIndex));
                 }
 
                 for (int tileIndex = 0; tileIndex < FIXTURE_TILE_COUNT; tileIndex++) {
@@ -178,7 +186,7 @@ final class CreepFieldTest {
                 int changedTiles = 0;
 
                 for (int tileIndex = 0; tileIndex < map.getTileCount(); tileIndex++) {
-                    if ((map.getTileIdentifier(tileIndex) & TILE_GROUP_MASK) == CREEP_TILE_GROUP) {
+                    if ((map.getTileId(tileIndex) & TILE_GROUP_MASK) == CREEP_TILE_GROUP) {
                         changedTiles++;
                     }
                 }
@@ -192,7 +200,8 @@ final class CreepFieldTest {
                 Assertions.assertEquals(expectedRuntime, runtimeRandom.getState());
 
                 if (caseIndex == 0) {
-                    Unit hatchery = UnitTestUtils.createUnit(1);
+                    UnitPool units = new UnitPool(BUILD_UNIT_POOL_INDEX);
+                    Unit hatchery = units.getUnit(1);
 
                     UnitMemoryScenario.of(hatchery).writeMemoryWord(UNIT_TYPE_OFFSET, ScrUnitIds.ZERG_HATCHERY);
                     UnitMemoryScenario.of(hatchery).writeMemoryByte(ORDER_STATE_OFFSET, HATCHERY_ORDER_STATE);
@@ -200,8 +209,8 @@ final class CreepFieldTest {
                     UnitMemoryScenario.of(hatchery).writeMemoryInteger(PENDING_POSITION_X_OFFSET, -1);
                     UnitMemoryScenario.of(hatchery).writeMemoryInteger(PENDING_POSITION_Y_OFFSET, -1);
                     UnitMemoryScenario.of(hatchery).writeMemoryByte(SECONDARY_ORDER_POSITION_OFFSET, PENDING_POSITION_BYTE);
-                    hatchery.setSprite(SpriteScenario.createSprite(0, horizontal, vertical, 0));
-                    hatchery.setCurrentBuildUnit(UnitTestUtils.createUnit(2));
+                    hatchery.setSprite(SpriteScenario.createSprite(SpriteScenario.createBoundPool(units, 1), 0, horizontal, vertical, 0));
+                    hatchery.setCurrentBuildUnit(units.getUnit(BUILD_UNIT_POOL_INDEX));
 
                     game.getLarvaSpawner().updateHatchery(hatchery, HATCHERY_FRAME_NUMBER);
 
@@ -277,12 +286,12 @@ final class CreepFieldTest {
 
             int openX = open % map.getWidth();
             int openY = open / map.getWidth();
-            int terrain = map.getTerrainTileIdentifier(open);
+            int terrain = map.getTerrainTileId(open);
 
             Assertions.assertTrue(creep.fillTile(game, openX, openY));
-            Assertions.assertTrue(TerrainTileset.isCreepTile(map.getTileIdentifier(open)));
+            Assertions.assertTrue(TerrainTileset.isCreepTile(map.getTileId(open)));
             Assertions.assertNotEquals(0, map.getTileFlags(open) & MapTileFlags.HAS_CREEP);
-            Assertions.assertEquals(terrain, map.getTerrainTileIdentifier(open), "the terrain stays below the creep");
+            Assertions.assertEquals(terrain, map.getTerrainTileId(open), "the terrain stays below the creep");
             Assertions.assertFalse(creep.fillTile(game, openX, openY), "a creep tile stays");
             Assertions.assertFalse(creep.fillTile(game, occupied % map.getWidth(), occupied / map.getWidth()), "an occupied tile stays");
             Assertions.assertEquals(0, map.getTileFlags(occupied) & MapTileFlags.HAS_CREEP);

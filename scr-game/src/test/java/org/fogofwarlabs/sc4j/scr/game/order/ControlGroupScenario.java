@@ -2,7 +2,6 @@ package org.fogofwarlabs.sc4j.scr.game.order;
 
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
-import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.SelectionRequest;
 import org.fogofwarlabs.sc4j.scr.game.sprite.SpriteScenario;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
@@ -33,8 +32,7 @@ final class ControlGroupScenario {
      * @return the created {@link Game} instance
      */
     static @NotNull Game createState(@Nullable GameData gameData) {
-        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, MAP_TILESET, new int[MAP_TILE_COUNT]),
-                                new LcgRandom(RANDOM_SEED));
+        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, MAP_TILESET, new int[MAP_TILE_COUNT]), RANDOM_SEED);
 
         game.getUnitSystem().initializeUnitPool(UNIT_POOL_CAPACITY);
 
@@ -54,7 +52,7 @@ final class ControlGroupScenario {
             unit.setUnitId(ScrUnitIds.TERRAN_MARINE);
             unit.setOwnerIndex(0);
             unit.setPrimaryOrder(ScrOrderIds.PLAYER_GUARD);
-            unit.setSprite(SpriteScenario.createSprite(0, UNIT_POSITION, UNIT_POSITION, 0));
+            unit.setSprite(SpriteScenario.createUnitSprite(game, 0, UNIT_POSITION, UNIT_POSITION, 0));
         }
 
         return game;

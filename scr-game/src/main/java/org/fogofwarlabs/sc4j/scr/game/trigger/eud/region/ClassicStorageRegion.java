@@ -1,9 +1,14 @@
 package org.fogofwarlabs.sc4j.scr.game.trigger.eud.region;
 
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.game.terrain.TerrainContours;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicRegion;
+import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicStorageChanges;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HexFormat;
@@ -12,6 +17,9 @@ import java.util.List;
 /**
  * Classic image, bullet, order and auxiliary regions backed by local byte storage. Table regions start at zero;
  * regions created over host buffers retain those buffers.
+ * <p>
+ * The state snapshot holds the region's own storage ({@link ClassicStorageChanges}); a region over a host buffer writes nothing, since the
+ * buffer's owner writes it.
  */
 public final class ClassicStorageRegion implements ClassicRegion {
     /**
@@ -114,14 +122,28 @@ public final class ClassicStorageRegion implements ClassicRegion {
 
 
     /**
-     * Creates a {@link ClassicStorageRegion} instance over the retained host buffer.
+     * Creates a {@link ClassicStorageRegion} instance over the retained host buffer. The region writes nothing to state snapshots; the owner of
+     * the buffer restores it in place.
      *
      * @param base the classic base
      * @param host the host bytes, retained (writes change them)
      * @return the created {@link ClassicStorageRegion} instance
      */
     public static @NotNull ClassicStorageRegion createHostRegion(int base, byte @NotNull [] host) {
-        return new ClassicStorageRegion(base, host, false);
+        return createHostRegion(base, host, false);
+    }
+
+    /**
+     * Creates a {@link ClassicStorageRegion} instance over the retained host buffer, write-ignored or not. The region writes nothing to state
+     * snapshots; the owner of the buffer restores it in place.
+     *
+     * @param base         the classic base
+     * @param host         the host bytes, retained (writes change them)
+     * @param writeIgnored whether writes to the region are ignored
+     * @return the created {@link ClassicStorageRegion} instance
+     */
+    public static @NotNull ClassicStorageRegion createHostRegion(int base, byte @NotNull [] host, boolean writeIgnored) {
+        return new ClassicStorageRegion(base, host, writeIgnored, false, true);
     }
 
     /**
@@ -178,7 +200,7 @@ public final class ClassicStorageRegion implements ClassicRegion {
             int base = EMULATOR_STORAGE[index];
             boolean writeIgnored = Arrays.stream(WRITE_PROTECTED).anyMatch(protectedBase -> protectedBase == base);
 
-            regions.add(new ClassicStorageRegion(base, new byte[EMULATOR_STORAGE[index + 1]], writeIgnored, true));
+            regions.add(new ClassicStorageRegion(base, new byte[EMULATOR_STORAGE[index + 1]], writeIgnored, true, false));
         }
 
         return regions;
@@ -192,7 +214,7 @@ public final class ClassicStorageRegion implements ClassicRegion {
      * @return the created {@link ClassicStorageRegion} instance
      */
     public static @NotNull ClassicStorageRegion createEmulatorStorageRegion(int base, byte @NotNull [] storage) {
-        return new ClassicStorageRegion(base, storage, false, true);
+        return new ClassicStorageRegion(base, storage, false, true, false);
     }
 
     /**
@@ -205,7 +227,7 @@ public final class ClassicStorageRegion implements ClassicRegion {
         List<ClassicRegion> regions = new ArrayList<>();
 
         for (int base : CONTAINER_SELVES) {
-            regions.add(new ClassicStorageRegion(base, new byte[Integer.BYTES], false));
+            regions.add(new ClassicStorageRegion(base, new byte[Integer.BYTES]));
         }
 
         return regions;
@@ -214,46 +236,46 @@ public final class ClassicStorageRegion implements ClassicRegion {
 
     private final int base;
     private final byte @NotNull [] storage;
+
     private final boolean writeIgnored;
     private final boolean emulatorStorage;
 
+    /**
+     * The snapshot side of the region's own storage, or {@code null} for a region over a host buffer.
+     */
+    private final @Nullable ClassicStorageChanges changes;
+
 
     /**
-     * Creates a {@link ClassicStorageRegion} instance over new zeroed storage.
+     * Creates a {@link ClassicStorageRegion} instance over new zeroed storage of its own, which state snapshots hold.
      *
      * @param base the classic base
      * @param size the size in bytes
      */
     public ClassicStorageRegion(int base, int size) {
-        this(base, new byte[size], false);
+        this(base, new byte[size]);
     }
 
     /**
-     * Creates a {@link ClassicStorageRegion} instance over the given storage.
+     * Creates a {@link ClassicStorageRegion} instance over the given storage, which the region owns: writes change it and state snapshots hold
+     * it, as a digest while it holds the bytes it was created with ({@link ClassicStorageChanges}). A buffer that another part of the game holds
+     * goes through {@link #createHostRegion} instead.
      *
      * @param base    the classic base
-     * @param storage the bytes the region serves, retained (writes change them)
+     * @param storage the bytes the region serves and owns, retained
      */
     public ClassicStorageRegion(int base, byte @NotNull [] storage) {
-        this(base, storage, false);
+        this(base, storage, false, false, false);
     }
 
-    /**
-     * Creates a {@link ClassicStorageRegion} instance over the given storage, write-ignored or not.
-     *
-     * @param base         the classic base
-     * @param storage      the bytes the region serves, retained
-     * @param writeIgnored whether writes to the region are ignored
-     */
-    public ClassicStorageRegion(int base, byte @NotNull [] storage, boolean writeIgnored) {
-        this(base, storage, writeIgnored, false);
-    }
+    private ClassicStorageRegion(int base, byte @NotNull [] storage, boolean writeIgnored, boolean emulatorStorage, boolean hostBuffer) {
+        this.base    = base;
+        this.storage = storage;
 
-    private ClassicStorageRegion(int base, byte @NotNull [] storage, boolean writeIgnored, boolean emulatorStorage) {
-        this.base            = base;
-        this.storage         = storage;
         this.writeIgnored    = writeIgnored;
         this.emulatorStorage = emulatorStorage;
+
+        this.changes = hostBuffer ? null : new ClassicStorageChanges(storage);
     }
 
 
@@ -313,6 +335,37 @@ public final class ClassicStorageRegion implements ClassicRegion {
      */
     @Override
     public void writeByte(int offset, int value) {
+        if (this.changes != null) {
+            this.changes.prepareWrite();
+        }
+
         this.storage[offset] = (byte) value;
+    }
+
+    /**
+     * Writes this part of the simulation state.
+     * <p>
+     * Writes the region's own storage ({@link ClassicStorageChanges#writeSnapshot}); a region over a host buffer writes nothing.
+     *
+     * @param writer the writer of the snapshot
+     */
+    @Override
+    public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
+        if (this.changes != null) {
+            this.changes.writeSnapshot(writer);
+        }
+    }
+
+    /**
+     * Reads this part of the simulation state back, replacing the current values.
+     *
+     * @param reader the reader of the snapshot
+     * @throws IOException if the snapshot ends early or its values do not fit this region
+     */
+    @Override
+    public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+        if (this.changes != null) {
+            this.changes.readSnapshot(reader);
+        }
     }
 }

@@ -42,6 +42,7 @@ public final class SaveGameInformation {
 
     private final int saveGameId;
     private final int randomState;
+
     private final int lobbySlot;
     private final int recordSlot;
 
@@ -56,8 +57,9 @@ public final class SaveGameInformation {
     public SaveGameInformation(int saveGameId, int randomState, int lobbySlot, int recordSlot) {
         this.saveGameId  = saveGameId;
         this.randomState = randomState;
-        this.lobbySlot   = lobbySlot;
-        this.recordSlot  = recordSlot;
+
+        this.lobbySlot  = lobbySlot;
+        this.recordSlot = recordSlot;
     }
 
     /**

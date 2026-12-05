@@ -15,6 +15,7 @@ public final class ReplayHeader {
     public static final class ReplayPlayer {
         private final int slotId;
         private final int id;
+
         private final int type;
         private final int race;
         private final int team;
@@ -33,10 +34,11 @@ public final class ReplayHeader {
         public ReplayPlayer(int slotId, int id, int type, int race, int team, @NotNull String name) {
             this.slotId = slotId;
             this.id     = id;
-            this.type   = type;
-            this.race   = race;
-            this.team   = team;
-            this.name   = name;
+
+            this.type = type;
+            this.race = race;
+            this.team = team;
+            this.name = name;
         }
 
         /**
@@ -92,6 +94,7 @@ public final class ReplayHeader {
     private final long randomSeed;
 
     private final @NotNull String title;
+
     private final int mapWidth;
     private final int mapHeight;
     /**
@@ -105,11 +108,13 @@ public final class ReplayHeader {
      * The game subtype WORD, kept with the recorded header although replay setup reads {@link ReplaySettings#getSubtypeValue} instead.
      */
     private final int subType;
+
     private final @NotNull String host;
     private final @NotNull String map;
 
     private final @NotNull List<ReplayPlayer> players;
     private final int @NotNull [] colors;
+
     private final @NotNull ReplaySettings settings;
 
     private final int campaignMission;
@@ -195,7 +200,8 @@ public final class ReplayHeader {
         this.frames     = frames;
         this.randomSeed = randomSeed;
 
-        this.title               = title;
+        this.title = title;
+
         this.mapWidth            = mapWidth;
         this.mapHeight           = mapHeight;
         this.availableSlotsCount = availableSlotsCount;
@@ -203,11 +209,13 @@ public final class ReplayHeader {
         this.speed   = speed;
         this.type    = type;
         this.subType = subType;
-        this.host    = host;
-        this.map     = map;
 
-        this.players  = players;
-        this.colors   = colors;
+        this.host = host;
+        this.map  = map;
+
+        this.players = players;
+        this.colors  = colors;
+
         this.settings = settings;
 
         this.campaignMission = campaignMission;
@@ -313,7 +321,7 @@ public final class ReplayHeader {
 
 
     /**
-     * Finds the first header record with the given full identifier value.
+     * Finds the first header record with the given full ID value.
      * <p>
      * This metadata lookup does not implement slot eligibility or the extended runtime player records used by command dispatch.
      *

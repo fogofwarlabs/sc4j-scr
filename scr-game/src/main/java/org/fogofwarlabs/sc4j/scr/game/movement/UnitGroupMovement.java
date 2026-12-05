@@ -1,9 +1,9 @@
 package org.fogofwarlabs.sc4j.scr.game.movement;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.action.GroupOrder;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
-import org.fogofwarlabs.sc4j.scr.game.order.UnitSelection;
 import org.fogofwarlabs.sc4j.scr.game.sprite.Sprite;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.terrain.RegionPathSearch;
@@ -15,20 +15,22 @@ import org.fogofwarlabs.sc4j.scr.game.unit.UnitInitializer;
 import org.fogofwarlabs.sc4j.scr.game.unit.finder.UnitPositioning;
 import org.jetbrains.annotations.NotNull;
 
+import java.util.List;
+
 /**
- * Computes the selected formation and terrain destinations for one point command.
+ * Computes the formation and terrain destinations of a group of commanded units for one point command.
  */
 public final class UnitGroupMovement {
     /**
-     * The largest spread in pixels of a selection with colliding units that keeps its formation.
+     * The largest spread in pixels of a group with colliding units that keeps its formation.
      */
     private static final int COLLIDING_FORMATION_SPREAD = 192;
     /**
-     * The largest spread in pixels of a selection without colliding units that keeps its formation.
+     * The largest spread in pixels of a group without colliding units that keeps its formation.
      */
     private static final int FORMATION_SPREAD = 256;
     /**
-     * The pixels a unit of a selection around the target stays within the target on each axis.
+     * The pixels a unit of a group around the target stays within the target on each axis.
      */
     private static final int TARGET_INSIDE_SPREAD = 32;
     /**
@@ -48,15 +50,15 @@ public final class UnitGroupMovement {
      */
     private static final int MINIMUM_DISTANCE = 1;
     /**
-     * A selection keeps a formation only with at least this many units.
+     * A group keeps a formation only with at least this many units.
      */
     private static final int MINIMUM_FORMATION_COUNT = 2;
     /**
-     * A selection of this many units moves its target off unwalkable terrain by the dimensions of that unit.
+     * A group of this many units moves its target off unwalkable terrain by the dimensions of that unit.
      */
     private static final int SINGLE_UNIT_COUNT = 1;
     /**
-     * The formation square of a selection with colliding units has the area of this many times the total unit area.
+     * The formation square of a group with colliding units has the area of this many times the total unit area.
      */
     private static final int FORMATION_AREA_FACTOR = 2;
     /**
@@ -160,7 +162,7 @@ public final class UnitGroupMovement {
     }
 
     /**
-     * Calculates the destination that a player command to a position gives one selected ground unit of a type, which the order then targets: the
+     * Calculates the destination that a player command to a position gives one ground unit of a type, which the order then targets: the
      * target moves off terrain the unit cannot stand on ({@link #adjustUnitDestination}) and is clamped to the map, and the unit goes to the first
      * point on the way from the target to that destination that the terrain accepts for the unit ({@link #calculatePosition}).
      *
@@ -280,37 +282,37 @@ public final class UnitGroupMovement {
     private int offsetX;
     private int offsetY;
     private boolean hasOffset;
-    private boolean targetInsideSelection;
+    private boolean targetInsideGroup;
 
     /**
-     * Creates a {@link UnitGroupMovement} instance for the retained selection.
+     * Creates a {@link UnitGroupMovement} instance for a group of commanded units, such as the units of a group order
+     * ({@link GroupOrder#getUnits()}): the formation is measured over the units of the group that are not destroyed, in group order.
      *
      * @param game            the initialized world
-     * @param owner           the command player
+     * @param units           the commanded units, in the order the command orders them
      * @param targetX         the requested horizontal coordinate
      * @param targetY         the requested vertical coordinate
      * @param canBeObstructed whether the command adjusts destinations for terrain
-     * @throws UnsupportedOperationException if the selection storage, a selected unit sprite or the terrain contours are absent
+     * @throws IllegalArgumentException      if a unit is not an SC:R unit
+     * @throws UnsupportedOperationException if a unit sprite or the terrain contours are absent
      * @throws NullPointerException          if the world was built without game data
      */
-    public UnitGroupMovement(@NotNull Game game, int owner, int targetX, int targetY, boolean canBeObstructed) {
+    public UnitGroupMovement(@NotNull Game game,
+                             @NotNull List<? extends org.fogofwarlabs.sc4j.engine.entity.Unit> units,
+                             int targetX, int targetY,
+                             boolean canBeObstructed) {
         this.originalTargetX = targetX;
         this.originalTargetY = targetY;
         this.targetX         = targetX;
         this.targetY         = targetY;
 
-        this.offsetX               = 0;
-        this.offsetY               = 0;
-        this.hasOffset             = false;
-        this.targetInsideSelection = false;
-
-        UnitSelection selection = game.getSelection();
-
-        if (selection == null) {
-            throw Exceptions.newUnsupportedOperationException("Group movement requires retained selection storage.");
-        }
+        this.offsetX           = 0;
+        this.offsetY           = 0;
+        this.hasOffset         = false;
+        this.targetInsideGroup = false;
 
         ScrUnitTypeView unitTypes = game.requireGameData().getUnitTypes();
+        int unitCount = units.size();
         int minimumX = Integer.MAX_VALUE;
         int minimumY = Integer.MAX_VALUE;
         int maximumX = 0;
@@ -322,17 +324,17 @@ public final class UnitGroupMovement {
         boolean collisionEnabled = false;
         Unit firstUnit = null;
 
-        for (int position = 0; position < UnitSelection.MAXIMUM_SELECTED; position++) {
-            Unit unit = selection.getSelectedUnit(owner, position);
+        for (int index = 0; index < unitCount; index++) {
+            Unit unit = Unit.of(units.get(index));
 
-            if (unit == null || unit.isDestroyed()) {
+            if (unit.isDestroyed()) {
                 continue;
             }
 
             Sprite sprite = unit.getSpriteOrNull();
 
             if (sprite == null) {
-                throw Exceptions.newUnsupportedOperationException("Group movement requires the selected unit sprite.");
+                throw Exceptions.newUnsupportedOperationException("Group movement requires the commanded unit sprite.");
             }
 
             if (firstUnit == null) {
@@ -397,7 +399,7 @@ public final class UnitGroupMovement {
 
         if (count >= MINIMUM_FORMATION_COUNT) {
             if (targetX >= minimumX && targetX <= maximumX && targetY >= minimumY && targetY <= maximumY) {
-                this.targetInsideSelection = true;
+                this.targetInsideGroup = true;
             } else if (maximumX - minimumX <= (collisionEnabled ? COLLIDING_FORMATION_SPREAD : FORMATION_SPREAD) &&
                        maximumY - minimumY <= (collisionEnabled ? COLLIDING_FORMATION_SPREAD : FORMATION_SPREAD)) {
                 this.offsetX   = targetX - totalX / count;
@@ -428,7 +430,7 @@ public final class UnitGroupMovement {
             throw Exceptions.newUnsupportedOperationException("Group movement requires the commanded unit sprite.");
         }
 
-        if (this.targetInsideSelection) {
+        if (this.targetInsideGroup) {
             positionX = Math.clamp(sprite.getX(), destinationX - TARGET_INSIDE_SPREAD, destinationX + TARGET_INSIDE_SPREAD);
             positionY = Math.clamp(sprite.getY(), destinationY - TARGET_INSIDE_SPREAD, destinationY + TARGET_INSIDE_SPREAD);
         } else if (this.hasOffset) {

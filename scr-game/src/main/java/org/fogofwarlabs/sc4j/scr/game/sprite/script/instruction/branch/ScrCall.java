@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.scr.game.sprite.script.instruction.branch;
 import org.fogofwarlabs.sc4j.engine.animation.AnimationContext;
 import org.fogofwarlabs.sc4j.engine.animation.AnimationStep;
 import org.fogofwarlabs.sc4j.engine.animation.BranchInstruction;
+import org.fogofwarlabs.sc4j.engine.animation.CallStack;
 import org.fogofwarlabs.sc4j.scr.data.format.iscript.IscriptInstruction;
 import org.fogofwarlabs.sc4j.scr.game.sprite.script.IscriptModeOneInterpreter;
 import org.fogofwarlabs.sc4j.scr.game.sprite.script.instruction.ScrInstruction;
@@ -15,11 +16,6 @@ import org.jetbrains.annotations.NotNull;
  * Runs {@code call}: stores the position after it as the one return position of the image, overwriting it, and jumps.
  */
 public final class ScrCall extends ScrInstruction implements BranchInstruction, ScrModeOneStep {
-    /**
-     * The call stack entry that holds the one return address of an image.
-     */
-    private static final int RETURN_ENTRY = 0;
-
     private final int targetPosition;
     private final int returnPosition;
 
@@ -49,14 +45,18 @@ public final class ScrCall extends ScrInstruction implements BranchInstruction, 
     /**
      * Runs this instruction for the animated object of the context.
      * <p>
-     * Writes call stack entry {@code 0} without changing the call depth: an image keeps one return address.
+     * Replaces the one return position of the image on its call stack: an image keeps one return address.
      *
      * @param context the running animation of one object
      * @return how the program continues
      */
     @Override
     public @NotNull AnimationStep execute(@NotNull AnimationContext context) {
-        context.setCallEntry(RETURN_ENTRY, this.returnPosition);
+        CallStack calls = context.getCallStack();
+
+        calls.clear();
+        calls.push(this.returnPosition);
+
         context.jump(this.targetPosition);
 
         return AnimationStep.CONTINUE;

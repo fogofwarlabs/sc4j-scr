@@ -212,7 +212,7 @@ public final class InterfaceFonts implements AutoCloseable {
     /**
      * Creates an {@link InterfaceFonts} instance with the four fonts and the TrueType chain of the game set.
      *
-     * @param resources the resource provider of the installation
+     * @param resources the resource provider of the installation, which the fonts and the faces of the TrueType chain are read from
      * @param renderer  the interface renderer that owns the glyph textures
      * @param locale    the text locale, for example {@code koKR}
      * @throws IOException if a font is missing or malformed
@@ -224,7 +224,7 @@ public final class InterfaceFonts implements AutoCloseable {
     /**
      * Creates an {@link InterfaceFonts} instance with the four fonts and the TrueType chain of a font set.
      *
-     * @param resources       the resource provider of the installation; the TrueType chain reads its faces from the provider's storage
+     * @param resources       the resource provider of the installation, which the fonts and the faces of the TrueType chain are read from
      * @param renderer        the interface renderer that owns the glyph textures
      * @param locale          the text locale, for example {@code koKR}
      * @param set             the game or glue set
@@ -235,7 +235,7 @@ public final class InterfaceFonts implements AutoCloseable {
                           @NotNull String locale, @NotNull Set set, @NotNull List<Path> fontDirectories) throws IOException {
         this.renderer = renderer;
 
-        this.trueType = new TrueTypeText(resources.getStorage(), renderer, set == Set.GLUE, fontDirectories);
+        this.trueType = new TrueTypeText(resources, renderer, set == Set.GLUE, fontDirectories);
         this.fonts    = loadFonts(resources, renderer, set, this.trueType);
         this.webFonts = new HashMap<>();
 

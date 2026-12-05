@@ -1,7 +1,8 @@
 package org.fogofwarlabs.sc4j.scr.game.visibility;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.visibility.SightDescriptors;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerRelations;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
@@ -237,5 +238,27 @@ public final class SightCoverage {
         map.getTileFlagCount();
 
         this.descriptors.reveal(map, column, row, air, visibilityMask, radiusIndex, blockers);
+    }
+
+    /**
+     * Writes the coverage state that changes after world initialization: the shared vision mask of every player slot, then the cached flags of
+     * the sight records, which every ground reveal rewrites ({@link SightDescriptors#writeCachedFlags}).
+     *
+     * @param writer the writer of the snapshot
+     */
+    public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
+        writer.writeInts(this.sharedVisionMasks);
+        this.descriptors.writeCachedFlags(writer);
+    }
+
+    /**
+     * Reads the coverage state back ({@link #writeSnapshot}), replacing the shared vision masks in place and the cached flags of the sight records.
+     *
+     * @param reader the reader of the snapshot
+     * @throws IOException if the snapshot ends early or holds another number of shared vision masks or sight records
+     */
+    public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+        reader.readInts(this.sharedVisionMasks);
+        this.descriptors.readCachedFlags(reader);
     }
 }

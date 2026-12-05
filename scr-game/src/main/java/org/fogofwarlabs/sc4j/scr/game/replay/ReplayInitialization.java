@@ -2,7 +2,6 @@ package org.fogofwarlabs.sc4j.scr.game.replay;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
-import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayHeader;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplaySettings;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
@@ -13,20 +12,19 @@ import org.fogofwarlabs.sc4j.scr.game.player.Player;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTypes;
 import org.fogofwarlabs.sc4j.scr.game.presentation.MusicRotation;
-import org.fogofwarlabs.sc4j.scr.game.presentation.TimedIndicators;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.PlayerSlots;
 import org.fogofwarlabs.sc4j.scr.game.state.RuntimeRandom;
 import org.fogofwarlabs.sc4j.scr.game.state.VictoryCondition;
+import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerContext;
 import org.fogofwarlabs.sc4j.scr.game.trigger.TransmissionPortraitTimer;
-import org.fogofwarlabs.sc4j.scr.game.trigger.TriggerContext;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitCreationContext;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitPool;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Retains initialization inputs for a fresh replay or live session.
- * The caller supplies any random-state effects from resource loading before initialization.
+ * Retains initialization inputs for a fresh replay or live session. The game's random generator starts from the header seed
+ * ({@link #getRandomSeed()}); the engine creates it with the game.
  */
 public final class ReplayInitialization {
     /**
@@ -66,9 +64,9 @@ public final class ReplayInitialization {
      * @return the created {@link ReplayInitialization} instance
      * @throws IllegalArgumentException if the speed override selector lies outside the override table
      */
-    public static @NotNull ReplayInitialization createFreshReplay(@NotNull ReplayHeader header, int speedOverrideIndex,
-                                                                  @NotNull MusicRotation musicRotation) {
-        return new ReplayInitialization(header, new LcgRandom((int) header.getRandomSeed()), -1, 0, speedOverrideIndex, musicRotation);
+    public static @NotNull ReplayInitialization createFreshReplay(@NotNull ReplayHeader header,
+                                                                  int speedOverrideIndex, @NotNull MusicRotation musicRotation) {
+        return new ReplayInitialization(header, -1, 0, speedOverrideIndex, musicRotation);
     }
 
     /**
@@ -111,13 +109,12 @@ public final class ReplayInitialization {
      */
     public static @NotNull ReplayInitialization createLiveGame(@NotNull ReplayHeader header, int localPlayer, boolean networkGame,
                                                                int speedOverrideIndex, @NotNull MusicRotation musicRotation) {
-        if (!PlayerSlots.isPlayerIdentifier(localPlayer)) {
+        if (!PlayerSlots.isPlayerId(localPlayer)) {
             throw Exceptions.newIllegalArgumentException("A live local player is one of the eight game players or an observer, not {0}.",
                                                          localPlayer);
         }
 
-        return new ReplayInitialization(header, new LcgRandom((int) header.getRandomSeed()), localPlayer, networkGame ? 1 : 0,
-                                        speedOverrideIndex, musicRotation);
+        return new ReplayInitialization(header, localPlayer, networkGame ? 1 : 0, speedOverrideIndex, musicRotation);
     }
 
     /**
@@ -162,7 +159,6 @@ public final class ReplayInitialization {
 
 
     private final @NotNull ReplayHeader header;
-    private final @NotNull LcgRandom random;
 
     private final boolean live;
     private final int localPlayer;
@@ -182,16 +178,14 @@ public final class ReplayInitialization {
     /**
      * Creates a {@link ReplayInitialization} instance for a fresh replay lifecycle.
      * <p>
-     * The caller supplies the established first-constructor game random state. The start is the first game of a process.
-     * Replay speed uses the fresh missing-profile setting.
+     * The start is the first game of a process. Replay speed uses the fresh missing-profile setting.
      *
      * @param header the accepted expansion normal-game replay header
-     * @param random the established enabled game random state at the first constructor
      * @throws UnsupportedOperationException if the replay setup is outside the represented scope
-     * @throws IllegalArgumentException      if the game random scope is disabled or the header has fewer than eight player records
+     * @throws IllegalArgumentException      if the header has fewer than eight player records
      */
-    public ReplayInitialization(@NotNull ReplayHeader header, @NotNull LcgRandom random) {
-        this(header, random, -1, 0, 0, new MusicRotation());
+    public ReplayInitialization(@NotNull ReplayHeader header) {
+        this(header, -1, 0, 0, new MusicRotation());
     }
 
     /**
@@ -203,15 +197,14 @@ public final class ReplayInitialization {
      * only at the process's first such start.
      *
      * @param header             the accepted expansion normal-game header
-     * @param random             the established enabled game random state at the first constructor
      * @param liveLocalPlayer    the human's player index or the observer slot of a live game, {@code -1} for a replay
      * @param multiplayerSession {@code 1} for a network game, else {@code 0}
      * @param speedOverrideIndex the speed override selector of the frame timing, {@code 0} for none
      * @param musicRotation      the music rotation of the client process
      * @throws UnsupportedOperationException if the replay setup is outside the represented scope
-     * @throws IllegalArgumentException      if the game random scope is disabled, the header has fewer than eight player records or the speed override selector lies outside the override table
+     * @throws IllegalArgumentException      if the header has fewer than eight player records or the speed override selector lies outside the override table
      */
-    private ReplayInitialization(@NotNull ReplayHeader header, @NotNull LcgRandom random, int liveLocalPlayer, int multiplayerSession,
+    private ReplayInitialization(@NotNull ReplayHeader header, int liveLocalPlayer, int multiplayerSession,
                                  int speedOverrideIndex, @NotNull MusicRotation musicRotation) {
         if (!isSupportedGameMode(header)) {
             throw Exceptions.newUnsupportedOperationException("Game start fails for victory {0} with subtype value {1}.",
@@ -219,12 +212,7 @@ public final class ReplayInitialization {
                                                               header.getSettings().getSubtypeValue());
         }
 
-        if (random.getEnabled() == 0) {
-            throw Exceptions.newIllegalArgumentException("The first constructor requires an enabled native random scope.");
-        }
-
         this.header = header;
-        this.random = random;
 
         // The shift keeps the low five bits of an observer slot: bit 0, until the observer's vision starts with every player.
         this.live               = liveLocalPlayer >= 0;
@@ -271,10 +259,10 @@ public final class ReplayInitialization {
     }
 
     /**
-     * @return the supplied first-constructor game random state
+     * @return the initial state of the game's random generator: the header seed
      */
-    public @NotNull LcgRandom getRandom() {
-        return this.random;
+    public int getRandomSeed() {
+        return (int) this.header.getRandomSeed();
     }
 
     /**
@@ -341,7 +329,7 @@ public final class ReplayInitialization {
     }
 
     /**
-     * @return a copy of the live team game's slot races, or {@code null} for replay player records
+     * @return a copy of the live team game's slot races, or {@code null} outside a live team game (the replay's own or rebuilt races are used)
      */
     public int @Nullable [] getTeamSlotRaces() {
         return this.teamSlotRaces == null ? null : this.teamSlotRaces.clone();
@@ -368,7 +356,7 @@ public final class ReplayInitialization {
             throw Exceptions.newIllegalStateException("Replay playback keeps the replay identity as its selection slot.");
         }
 
-        if (!PlayerSlots.isPlayerIdentifier(localSelectionSlot)) {
+        if (!PlayerSlots.isPlayerId(localSelectionSlot)) {
             throw Exceptions.newIllegalArgumentException("A local selection slot is one of the eight game players or an observer, not {0}.",
                                                          localSelectionSlot);
         }
@@ -450,19 +438,10 @@ public final class ReplayInitialization {
      * Creates trigger controls for the fresh session and an established decoded state.
      *
      * @param decodedSessionState the established decoded session state
-     * @return the controls expected by {@link TriggerContext#initializeEvaluation}
+     * @return the controls expected by {@link ScrTriggerContext#initializeEvaluation}
      */
     public int @NotNull [] createTriggerEvaluationControls(int decodedSessionState) {
         return new int[]{0, decodedSessionState, this.multiplayerSession, 0, this.triggerLocalPlayer};
-    }
-
-    /**
-     * Creates a {@link TimedIndicators} instance for a session with no prior host notifications.
-     *
-     * @return the created {@link TimedIndicators} instance
-     */
-    public @NotNull TimedIndicators createFrameIndicators() {
-        return new TimedIndicators(new byte[TimedIndicators.INDICATOR_COUNT], new int[TimedIndicators.INDICATOR_COUNT]);
     }
 
     /**

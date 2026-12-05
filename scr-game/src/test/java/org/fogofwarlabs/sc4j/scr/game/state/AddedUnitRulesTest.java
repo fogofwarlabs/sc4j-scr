@@ -1,8 +1,8 @@
 package org.fogofwarlabs.sc4j.scr.game.state;
 
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
-import org.fogofwarlabs.sc4j.engine.content.modifier.Stat;
-import org.fogofwarlabs.sc4j.engine.content.type.ContentType;
+import org.fogofwarlabs.sc4j.engine.content.type.Stat;
+import org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.scr.content.*;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
@@ -96,7 +96,7 @@ final class AddedUnitRulesTest {
 
 
     private static int addType(@NotNull GameData installedData, @NotNull String name, @NotNull UnitType baseType) {
-        return installedData.getAddedUnitTypes().add(new ScrAddedUnitType.Builder(new UnitType(name), name, baseType,
+        return installedData.getAddedUnitTypes().add(new ScrAddedUnitType.Builder(new UnitType(ScrContentIds.of(name)), name, baseType,
                                                                                   installedData.getUnits()).build());
     }
 
@@ -127,7 +127,7 @@ final class AddedUnitRulesTest {
         return RunningGameScenario.createUnit(game, unitType, center.getPositionX(), center.getPositionY() + UNIT_OFFSET_Y, owner);
     }
 
-    private static void assertSameModifier(@NotNull Game game, @NotNull Stat stat, int nativeType, int addedType, int weapon, int value) {
+    private static void assertSameModifier(@NotNull Game game, @NotNull Stat<?> stat, int nativeType, int addedType, int weapon, int value) {
         int nativeValue = game.applyModifiers(stat, RunningGameScenario.HUMAN, nativeType, weapon, value);
 
         Assertions.assertNotEquals(value, nativeValue, stat + " of " + nativeType);
@@ -172,7 +172,7 @@ final class AddedUnitRulesTest {
         UnitPool pool = game.getUnitSystem().requireUnitPool();
 
         for (int frame = 0; frame < FIGHT_FRAMES; frame++) {
-            Assertions.assertTrue(runtime.step(0, game.getCurrentFrame() * runtime.getFrameDuration()));
+            Assertions.assertTrue(runtime.step(0));
             Assertions.assertNull(runtime.getFailure());
 
             StringBuilder units = new StringBuilder();
@@ -230,13 +230,13 @@ final class AddedUnitRulesTest {
         int range = game.requireGameData().getWeaponTypes().getMaximumRange(gaussRifle);
 
         assertSameModifier(game, Stat.WEAPON_RANGE, ScrUnitIds.TERRAN_MARINE, addedMarine, gaussRifle, range);
-        assertSameModifier(game, Stat.TARGET_ACQUISITION_RANGE, ScrUnitIds.TERRAN_MARINE, addedMarine, ContentType.NO_INDEX,
+        assertSameModifier(game, Stat.TARGET_ACQUISITION_RANGE, ScrUnitIds.TERRAN_MARINE, addedMarine, TypeRegistry.NO_INDEX,
                            units.getTargetAcquisitionRange(ScrUnitIds.TERRAN_MARINE));
-        assertSameModifier(game, Stat.SIGHT_RANGE, ScrUnitIds.TERRAN_GHOST, addedGhost, ContentType.NO_INDEX, SIGHT_RANGE);
-        assertSameModifier(game, Stat.MAXIMUM_ENERGY, ScrUnitIds.TERRAN_SCIENCE_VESSEL, addedVessel, ContentType.NO_INDEX, MAXIMUM_ENERGY);
-        assertSameModifier(game, Stat.TOP_SPEED, ScrUnitIds.PROTOSS_ZEALOT, addedZealot, ContentType.NO_INDEX, 0);
-        assertSameModifier(game, Stat.WEAPON_COOLDOWN, ScrUnitIds.ZERG_ZERGLING, addedZergling, ContentType.NO_INDEX, 0);
-        assertSameModifier(game, Stat.ARMOR, ScrUnitIds.ZERG_ULTRALISK, addedUltralisk, ContentType.NO_INDEX, ARMOR);
+        assertSameModifier(game, Stat.SIGHT_RANGE, ScrUnitIds.TERRAN_GHOST, addedGhost, TypeRegistry.NO_INDEX, SIGHT_RANGE);
+        assertSameModifier(game, ScrStats.MAXIMUM_ENERGY, ScrUnitIds.TERRAN_SCIENCE_VESSEL, addedVessel, TypeRegistry.NO_INDEX, MAXIMUM_ENERGY);
+        assertSameModifier(game, Stat.TOP_SPEED, ScrUnitIds.PROTOSS_ZEALOT, addedZealot, TypeRegistry.NO_INDEX, 0);
+        assertSameModifier(game, Stat.WEAPON_COOLDOWN, ScrUnitIds.ZERG_ZERGLING, addedZergling, TypeRegistry.NO_INDEX, 0);
+        assertSameModifier(game, Stat.ARMOR, ScrUnitIds.ZERG_ULTRALISK, addedUltralisk, TypeRegistry.NO_INDEX, ARMOR);
         Assertions.assertEquals(range, game.applyModifiers(Stat.WEAPON_RANGE, RunningGameScenario.HUMAN, addedMedic, gaussRifle, range),
                                 "A type without the upgrade keeps the value.");
     }

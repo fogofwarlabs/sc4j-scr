@@ -31,14 +31,12 @@ public final class UnitFinderScenario {
         ReplayFile replay = ReplayFile.parse(Files.readAllBytes(GameTestResources.getPath(GameTestResources.REPLAY_TVT_BAEKDUDAEGAN)));
         ReplayRuntime runtime = RunningGameScenario.createRuntime(replay, gameData);
 
-        runtime.start(0, 0);
+        runtime.start(0);
 
         Assertions.assertNull(runtime.getFailure());
 
-        int tick = 0;
-
         while (runtime.getGame().getCurrentFrame() < START_FRAME) {
-            Assertions.assertTrue(runtime.step(STEP_MILLISECONDS, tick += STEP_MILLISECONDS));
+            Assertions.assertTrue(runtime.step(STEP_MILLISECONDS));
         }
 
         return runtime.getGame();

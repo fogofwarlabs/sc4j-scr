@@ -107,7 +107,7 @@ final class IscriptWaitTest {
     void execute_should_wrap_zero_wait_and_continue_on_the_invocation_that_expires_it() throws IOException {
         try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath()); GameData gameData = GameData.load(storage)) {
             int instructionOffset = SpriteScenario.findSequence(storage.readFile(ISCRIPT_FILE), WAIT_ZERO_SEQUENCE);
-            Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, TILESET, new int[MAP_TILE_COUNT]), new LcgRandom(RANDOM_SEED));
+            Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, TILESET, new int[MAP_TILE_COUNT]), RANDOM_SEED);
             Sprite sprite = SpriteScenario.createSprite(game, SPRITE_TYPE, 0, 0, 0);
             SpriteImage image = SpriteScenario.createImage(game, IMAGE_TYPE, 0, 0);
 
@@ -138,7 +138,7 @@ final class IscriptWaitTest {
     void execute_should_resume_after_wait_one_on_the_next_invocation() throws IOException {
         try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath()); GameData gameData = GameData.load(storage)) {
             int instructionOffset = SpriteScenario.findSequence(storage.readFile(ISCRIPT_FILE), WAIT_ONE_END_SEQUENCE);
-            Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, TILESET, new int[MAP_TILE_COUNT]), new LcgRandom(RANDOM_SEED));
+            Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, TILESET, new int[MAP_TILE_COUNT]), RANDOM_SEED);
             Sprite sprite = SpriteScenario.createSprite(game, SPRITE_TYPE, 0, 0, 0);
             SpriteImage image = SpriteScenario.createImage(game, IMAGE_TYPE, 0, 0);
 
@@ -167,11 +167,11 @@ final class IscriptWaitTest {
             int instructionOffset = SpriteScenario.findSequence(storage.readFile(ISCRIPT_FILE), WAIT_RANDOM_ZERO_SEQUENCE);
 
             for (int enabled : new int[]{RANDOM_DISABLED, RANDOM_ENABLED}) {
-                LcgRandom random = new LcgRandom(RANDOM_SEED);
+                Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, TILESET, new int[MAP_TILE_COUNT]), RANDOM_SEED);
+                LcgRandom random = game.getRandom();
 
                 random.setEnabled(enabled);
 
-                Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, TILESET, new int[MAP_TILE_COUNT]), random);
                 Sprite sprite = SpriteScenario.createSprite(game, SPRITE_TYPE, 0, 0, 0);
                 SpriteImage image = SpriteScenario.createImage(game, IMAGE_TYPE, 0, 0);
 

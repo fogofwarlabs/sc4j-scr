@@ -1,6 +1,5 @@
 package org.fogofwarlabs.sc4j.scr.game.sprite.script;
 
-import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.game.sprite.Sprite;
@@ -239,7 +238,7 @@ final class IscriptImageCreationTest {
 
     @Test
     void create_image_should_require_pool_and_report_exhaustion_before_type_lookup_or_init() throws IOException {
-        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, TILESET, new int[MAP_TILE_COUNT]), new LcgRandom(RANDOM_SEED));
+        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, TILESET, new int[MAP_TILE_COUNT]), RANDOM_SEED);
         Sprite sprite = SpriteScenario.createSprite(game, SPRITE_TYPE, 0, 0, 0);
 
         Assertions.assertThrows(IllegalStateException.class,
@@ -270,18 +269,18 @@ final class IscriptImageCreationTest {
 
         Assertions.assertSame(gameData.getGrpFile(SHADOW_IMAGE), image.getGraphics());
 
-        long initialHash = game.computeStateHash();
+        long initialHash = game.getEngineGame().computeStateHash();
 
         Assertions.assertNull(game.getIscriptExecutor().createImage(sprite, null, MISSING_IMAGE_TYPE, 0, 0, 0, null, INSTRUCTION_LIMIT));
 
-        Assertions.assertEquals(initialHash, game.computeStateHash());
+        Assertions.assertEquals(initialHash, game.getEngineGame().computeStateHash());
         Assertions.assertEquals(0, game.getRandom().getTotalRandomCounts());
     }
 
     @Test
     void create_image_should_run_child_init_before_parent_direction_and_honor_exhaustion() {
         for (int capacity : new int[]{SINGLE_IMAGE_POOL_CAPACITY, SHADOW_IMAGE_POOL_CAPACITY}) {
-            Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, TILESET, new int[MAP_TILE_COUNT]), new LcgRandom(RANDOM_SEED));
+            Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, TILESET, new int[MAP_TILE_COUNT]), RANDOM_SEED);
 
             game.getSpriteSystem().initializeImagePool(capacity);
 
@@ -308,7 +307,7 @@ final class IscriptImageCreationTest {
 
     @Test
     void end_opcode_recycles_image_storage_but_keeps_main_pointer_and_next_counter() throws IOException {
-        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, TILESET, new int[MAP_TILE_COUNT]), new LcgRandom(RANDOM_SEED));
+        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, TILESET, new int[MAP_TILE_COUNT]), RANDOM_SEED);
 
         game.getSpriteSystem().initializeImagePool(SINGLE_IMAGE_POOL_CAPACITY);
 
@@ -350,7 +349,7 @@ final class IscriptImageCreationTest {
 
     @Test
     void create_image_should_share_instruction_budget_with_child_init_and_accept_unit_overlay() {
-        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, TILESET, new int[MAP_TILE_COUNT]), new LcgRandom(RANDOM_SEED));
+        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, TILESET, new int[MAP_TILE_COUNT]), RANDOM_SEED);
 
         game.getSpriteSystem().initializeImagePool(SHADOW_IMAGE_POOL_CAPACITY);
 
@@ -363,7 +362,7 @@ final class IscriptImageCreationTest {
         Assertions.assertEquals(SHADOW_INTERRUPTED_PROGRAM_COUNTER, sprite.getImages().get(SHADOW_POSITION).getProgramCounter());
         Assertions.assertEquals(0, game.getRandom().getTotalRandomCounts());
 
-        Game unitGame = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, TILESET, new int[MAP_TILE_COUNT]), new LcgRandom(RANDOM_SEED));
+        Game unitGame = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, TILESET, new int[MAP_TILE_COUNT]), RANDOM_SEED);
 
         unitGame.getSpriteSystem().initializeImagePool(SHADOW_IMAGE_POOL_CAPACITY);
 
@@ -394,7 +393,7 @@ final class IscriptImageCreationTest {
 
             Assertions.assertEquals(drawFunction, copy.getImages().get("Draw Function", MODIFIER_IMAGE_TYPE));
 
-            Game game = Game.create(copy, new GameMap(MAP_DIMENSION, MAP_DIMENSION, TILESET, new int[MAP_TILE_COUNT]), new LcgRandom(RANDOM_SEED));
+            Game game = Game.create(copy, new GameMap(MAP_DIMENSION, MAP_DIMENSION, TILESET, new int[MAP_TILE_COUNT]), RANDOM_SEED);
 
             game.getSpriteSystem().initializeImagePool(IMAGE_POOL_CAPACITY);
 

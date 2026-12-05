@@ -1,6 +1,8 @@
 package org.fogofwarlabs.sc4j.scr.game.ai;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.data.format.dat.UnitsDat;
 import org.fogofwarlabs.sc4j.scr.data.type.constant.UnitTypeFlags;
@@ -9,6 +11,7 @@ import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.util.Arrays;
 
@@ -200,6 +203,10 @@ public final class ComputerPlayer {
      */
     private static final int WORD_MASK = 0xFFFF;
     /**
+     * The state snapshot value of a request without town or guard.
+     */
+    private static final int NO_POOL_INDEX = -1;
+    /**
      * The multiplier of each state-hash step.
      */
     private static final int HASH_MULTIPLIER = 31;
@@ -267,11 +274,13 @@ public final class ComputerPlayer {
      */
     private final @Nullable ComputerUnitRecord @NotNull [] requestGuards;
     private int requestCount;
+
     private int pendingUnitRequest;
     private int lastBuildingHitClock;
 
     private final short @NotNull [] @NotNull [] defenseLists;
     private int defenseCountdown;
+
     private final byte @NotNull [] maximumCounts;
     private int strengthLimit;
     private int regionStrengthScale;
@@ -289,10 +298,12 @@ public final class ComputerPlayer {
      * The clock when the attack preparation started.
      */
     private int attackFrame;
+
     /**
      * The tracked Medic.
      */
     private @Nullable Unit medic;
+
     /**
      * The rectangle of the script opcode {@code set_gencmd}, read by {@code make_patrol}.
      */
@@ -334,27 +345,31 @@ public final class ComputerPlayer {
         this.gasBudget        = gas;
         this.supplyBudget     = 0;
 
-        this.requestPriorities    = new byte[REQUEST_CAPACITY];
-        this.requestKinds         = new byte[REQUEST_CAPACITY];
-        this.requestTypes         = new short[REQUEST_CAPACITY];
-        this.requestTowns         = new ComputerTown[REQUEST_CAPACITY];
-        this.requestRegions       = new int[REQUEST_CAPACITY];
-        this.requestGuards        = new ComputerUnitRecord[REQUEST_CAPACITY];
-        this.requestCount         = 0;
+        this.requestPriorities = new byte[REQUEST_CAPACITY];
+        this.requestKinds      = new byte[REQUEST_CAPACITY];
+        this.requestTypes      = new short[REQUEST_CAPACITY];
+        this.requestTowns      = new ComputerTown[REQUEST_CAPACITY];
+        this.requestRegions    = new int[REQUEST_CAPACITY];
+        this.requestGuards     = new ComputerUnitRecord[REQUEST_CAPACITY];
+        this.requestCount      = 0;
+
         this.pendingUnitRequest   = 0;
         this.lastBuildingHitClock = 0;
 
-        this.defenseLists        = new short[DEFENSE_LIST_COUNT][DEFENSE_LIST_CAPACITY];
-        this.defenseCountdown    = 0;
+        this.defenseLists     = new short[DEFENSE_LIST_COUNT][DEFENSE_LIST_CAPACITY];
+        this.defenseCountdown = 0;
+
         this.maximumCounts       = new byte[UnitsDat.UNIT_COUNT];
         this.strengthLimit       = 0;
         this.regionStrengthScale = DEFAULT_REGION_STRENGTH_SCALE;
 
-        this.attackPreparation       = 0;
-        this.attackTypes             = new short[ATTACK_GROUP_SIZE];
-        this.attackRegion            = 0;
-        this.attackFrame             = 0;
-        this.medic                   = null;
+        this.attackPreparation = 0;
+        this.attackTypes       = new short[ATTACK_GROUP_SIZE];
+        this.attackRegion      = 0;
+        this.attackFrame       = 0;
+
+        this.medic = null;
+
         this.generalCommandRectangle = new int[GENERAL_COMMAND_RECTANGLE_SIZE];
 
         this.nukeRate      = 0;
@@ -1354,6 +1369,85 @@ public final class ComputerPlayer {
         for (int index = 0; index < this.generalCommandRectangle.length; index++) {
             this.generalCommandRectangle[index] = data.getInt(offset + SAVED_GENERAL_COMMAND_RECTANGLE + index * Integer.BYTES);
         }
+    }
+
+    /**
+     * Writes the request queue, which a saved game does not keep: its count, then the priority, kind, type, town, region and guard of every
+     * slot, the town and the guard as their pool index ({@code -1} for none).
+     *
+     * @param writer the writer of the snapshot
+     */
+    void writeRequestSnapshot(@NotNull StateSnapshotWriter writer) {
+        writer.writeInt(this.requestCount);
+        writer.writeBytes(this.requestPriorities);
+        writer.writeBytes(this.requestKinds);
+        writer.writeShorts(this.requestTypes);
+
+        for (ComputerTown town : this.requestTowns) {
+            writer.writeInt(town == null ? NO_POOL_INDEX : town.getPoolIndex());
+        }
+
+        writer.writeInts(this.requestRegions);
+
+        for (ComputerUnitRecord guard : this.requestGuards) {
+            writer.writeInt(guard == null ? NO_POOL_INDEX : guard.getPoolIndex());
+        }
+    }
+
+    /**
+     * Reads the request queue written by {@link #writeRequestSnapshot} back, replacing the current one.
+     *
+     * @param reader the reader of the snapshot
+     * @param towns  the town pool of the computer-player phase
+     * @param guards the guard pool of the computer-player phase
+     * @throws IOException if the snapshot ends early, holds tables of another size, an invalid request count or a pool index outside the pools
+     */
+    void readRequestSnapshot(@NotNull StateSnapshotReader reader,
+                             @NotNull ComputerTown @NotNull [] towns,
+                             @NotNull ComputerUnitRecord @NotNull [] guards) throws IOException {
+        int count = reader.readInt();
+
+        if (count < 0 || count > this.requestPriorities.length) {
+            throw Exceptions.newIOException("Invalid computer request count {0} in the state snapshot.", count);
+        }
+
+        this.requestCount = count;
+        reader.readBytes(this.requestPriorities);
+        reader.readBytes(this.requestKinds);
+        reader.readShorts(this.requestTypes);
+
+        for (int index = 0; index < this.requestTowns.length; index++) {
+            this.requestTowns[index] = readPoolEntry(reader, towns);
+        }
+
+        reader.readInts(this.requestRegions);
+
+        for (int index = 0; index < this.requestGuards.length; index++) {
+            this.requestGuards[index] = readPoolEntry(reader, guards);
+        }
+    }
+
+    /**
+     * Reads a pool entry written as its pool index.
+     *
+     * @param <T>    the entry type
+     * @param reader the reader of the snapshot
+     * @param pool   the pool
+     * @return the entry, or {@code null} for {@link #NO_POOL_INDEX}
+     * @throws IOException if the snapshot ends early or the index lies outside the pool
+     */
+    private static <T> @Nullable T readPoolEntry(@NotNull StateSnapshotReader reader, @NotNull T @NotNull [] pool) throws IOException {
+        int index = reader.readInt();
+
+        if (index == NO_POOL_INDEX) {
+            return null;
+        }
+
+        if (index < 0 || index >= pool.length) {
+            throw Exceptions.newIOException("The state snapshot names the computer pool entry {0}, which the pool does not have.", index);
+        }
+
+        return pool[index];
     }
 
     /**

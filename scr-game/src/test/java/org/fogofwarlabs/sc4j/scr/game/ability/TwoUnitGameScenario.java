@@ -3,7 +3,6 @@ package org.fogofwarlabs.sc4j.scr.game.ability;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
-import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
 import org.fogofwarlabs.sc4j.scr.game.ai.UnitStrengthTable;
 import org.fogofwarlabs.sc4j.scr.game.player.Player;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerRelations;
@@ -61,11 +60,11 @@ public final class TwoUnitGameScenario {
      */
     private static final int TEAM = 0;
     /**
-     * The player identifier of the test player.
+     * The player ID of the test player.
      */
     private static final int PLAYER_ID = 0;
     /**
-     * The player identifier of the second test player.
+     * The player ID of the second test player.
      */
     private static final int OTHER_PLAYER_ID = 1;
 
@@ -142,18 +141,18 @@ public final class TwoUnitGameScenario {
         GameMap map;
 
         try {
-            int[] tileIdentifiers = new int[TILE_COUNT];
+            int[] tileIds = new int[TILE_COUNT];
 
             Assertions.assertNotNull(gameData);
 
-            map = new GameMap(MAP_SIZE, MAP_SIZE, TILESET, tileIdentifiers, gameData.getTerrainTileset(TILESET).expandTileFlags(tileIdentifiers));
+            map = new GameMap(MAP_SIZE, MAP_SIZE, TILESET, tileIds, gameData.getTerrainTileset(TILESET).expandTileFlags(tileIds));
         } catch (IOException exception) {
             throw Exceptions.newIllegalStateException(exception, "{0}", exception);
         }
 
         GameMapScenario.setOverlays(map, new int[TILE_COUNT]);
 
-        Game game = Game.create(gameData, map, new LcgRandom(1));
+        Game game = Game.create(gameData, map, 1);
 
         try {
             game.getPathSystem().setTerrainContours(TerrainContours.create(map, gameData.getTerrainTileset(TILESET)));

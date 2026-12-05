@@ -325,7 +325,7 @@ public final class UnitMorphing {
             secondUnit.setMaelstromTimer(unit.getMaelstromTimer());
             secondUnit.setAcidSporeCount(unit.getAcidSporeCount());
             this.game.getUnitStatusEffects().apply(secondUnit, instructionLimit);
-            this.game.getEngineGame().getMovement().recalculateSpeed(secondUnit, instructionLimit);
+            this.game.getUnitSpeed().recalculate(secondUnit, instructionLimit);
             this.game.getComputerUnits().notifyCompleted(unit, secondUnit, instructionLimit);
         }
 

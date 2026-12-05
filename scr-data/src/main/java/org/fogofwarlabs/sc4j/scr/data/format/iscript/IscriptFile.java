@@ -23,11 +23,11 @@ public final class IscriptFile {
     private static final int MAGIC_SCPE = 0x45504353;
     private static final int TABLE_TERMINATOR_ID = 65535;
     /**
-     * The size of the identifier table offset DWORD at the start of the file.
+     * The size of the ID table offset DWORD at the start of the file.
      */
     private static final int TABLE_OFFSET_SIZE = 4;
     /**
-     * One identifier table entry: the script identifier WORD and the header offset WORD.
+     * One ID table entry: the script ID WORD and the header offset WORD.
      */
     private static final int TABLE_ENTRY_SIZE = 4;
     private static final int TABLE_ENTRY_HEADER_OFFSET = 2;
@@ -59,18 +59,18 @@ public final class IscriptFile {
             throw Exceptions.newIOException("The iscript.bin file is too small: {0}", data.length);
         }
 
-        long identifierTableOffset = LittleEndianUtils.readUnsigned32(data, 0);
+        long idTableOffset = LittleEndianUtils.readUnsigned32(data, 0);
 
-        if (identifierTableOffset >= data.length) {
-            throw Exceptions.newIOException("The iscript.bin file has an invalid identifier table offset: {0}", identifierTableOffset);
+        if (idTableOffset >= data.length) {
+            throw Exceptions.newIOException("The iscript.bin file has an invalid identifier table offset: {0}", idTableOffset);
         }
 
         List<int[]> rawEntries = new ArrayList<>();
         TreeSet<Integer> boundaries = new TreeSet<>();
 
-        boundaries.add((int) identifierTableOffset);
+        boundaries.add((int) idTableOffset);
 
-        int entryOffset = (int) identifierTableOffset;
+        int entryOffset = (int) idTableOffset;
 
         while (entryOffset <= data.length - TABLE_ENTRY_SIZE) {
             int id = LittleEndianUtils.readUnsigned16(data, entryOffset);
@@ -258,13 +258,13 @@ public final class IscriptFile {
     /**
      * Reads an unsigned animation entry directly from the file's byte-indexed table. The declared inspection-table size does not bound this lookup.
      *
-     * @param scriptIdentifier the complete script identifier compared with unsigned table words
-     * @param animationIndex   the unsigned animation byte
+     * @param scriptId       the complete script ID compared with unsigned table words
+     * @param animationIndex the unsigned animation byte
      * @return the unsigned instruction offset, including {@code 0} when stored
      * @throws IllegalArgumentException if the animation index is outside the unsigned byte range
-     * @throws IOException              if the identifier is absent or the lookup exceeds the file
+     * @throws IOException              if the ID is absent or the lookup exceeds the file
      */
-    public int getAnimationOffset(int scriptIdentifier, int animationIndex) throws IOException {
+    public int getAnimationOffset(int scriptId, int animationIndex) throws IOException {
         if (animationIndex < 0 || animationIndex > MAXIMUM_ANIMATION_INDEX) {
             throw Exceptions.newIllegalArgumentException("Animation index is outside the unsigned byte range: {0}", animationIndex);
         }
@@ -276,9 +276,9 @@ public final class IscriptFile {
         }
 
         for (int entryOffset = (int) tableOffset; entryOffset <= this.data.length - TABLE_ENTRY_SIZE; entryOffset += TABLE_ENTRY_SIZE) {
-            int identifier = LittleEndianUtils.readUnsigned16(this.data, entryOffset);
+            int id = LittleEndianUtils.readUnsigned16(this.data, entryOffset);
 
-            if (identifier == scriptIdentifier) {
+            if (id == scriptId) {
                 int animationOffset = LittleEndianUtils.readUnsigned16(this.data, entryOffset + TABLE_ENTRY_HEADER_OFFSET) +
                                       HEADER_ANIMATIONS_OFFSET + animationIndex * ANIMATION_ENTRY_SIZE;
 
@@ -289,12 +289,12 @@ public final class IscriptFile {
                 return LittleEndianUtils.readUnsigned16(this.data, animationOffset);
             }
 
-            if (identifier == TABLE_TERMINATOR_ID) {
+            if (id == TABLE_TERMINATOR_ID) {
                 break;
             }
         }
 
-        throw Exceptions.newIOException("The iscript identifier does not exist: {0}", Integer.toUnsignedString(scriptIdentifier));
+        throw Exceptions.newIOException("The iscript identifier does not exist: {0}", Integer.toUnsignedString(scriptId));
     }
 
     /**

@@ -38,6 +38,14 @@ final class ReplayWriterTest {
      * The speed override selector a written replay keeps.
      */
     private static final int SPEED_OVERRIDE_INDEX = 3;
+    /**
+     * The lobby slot races of a team game of four teams: Protoss and Terran in the first team, Zerg in the second and fourth, Terran in the third.
+     */
+    private static final int @NotNull [] TEAM_SLOT_RACES = {2, 1, 0, 0, 1, 1, 0, 0};
+    /**
+     * A race outside a byte.
+     */
+    private static final int INVALID_RACE = 0x100;
     private static final int SPLIT_NAME_SLOT = 2;
     /**
      * The size of the large mod section: many chunks, the last one partly filled, half of them random and half compressible.
@@ -366,6 +374,26 @@ final class ReplayWriterTest {
         Assertions.assertEquals(SPEED_OVERRIDE_INDEX, parsed.getSpeedOverrideIndex());
         Assertions.assertEquals(ReplayFile.parse(plain).getGameVersion().getBuild(), parsed.getGameVersion().getBuild());
         Assertions.assertArrayEquals(Arrays.copyOf(withOverride, plain.length), plain, "the section follows the native sections");
+    }
+
+    @Test
+    void set_team_slot_races_should_keep_the_races_in_their_section_and_write_no_section_without_them() throws IOException {
+        byte[] plain = createSyntheticWriter().write();
+        ReplayWriter writer = createSyntheticWriter();
+
+        writer.setTeamSlotRaces(TEAM_SLOT_RACES);
+
+        byte[] file = writer.write();
+        ReplayFile parsed = ReplayFile.parse(file);
+
+        Assertions.assertNull(ReplayFile.parse(plain).getTeamSlotRaces());
+        Assertions.assertArrayEquals(TEAM_SLOT_RACES, parsed.getTeamSlotRaces());
+        Assertions.assertEquals(SPEED_OVERRIDE_INDEX, parsed.getSpeedOverrideIndex());
+        Assertions.assertArrayEquals(Arrays.copyOf(file, plain.length), plain, "the section follows the native sections");
+        Assertions.assertFalse(ReplayFile.isModSectionTag("XTSR"), "no mod section takes the tag");
+        Assertions.assertThrows(IllegalArgumentException.class,
+                                () -> writer.setTeamSlotRaces(Arrays.copyOf(TEAM_SLOT_RACES, TEAM_SLOT_RACES.length - 1)));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> writer.setTeamSlotRaces(new int[]{INVALID_RACE, 0, 0, 0, 0, 0, 0, 0}));
     }
 
     private static byte @NotNull [] createLargeModSection() {

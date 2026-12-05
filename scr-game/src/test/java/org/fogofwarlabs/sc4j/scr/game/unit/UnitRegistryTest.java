@@ -4,7 +4,6 @@ import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitTraits;
-import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.data.format.dat.UnitsDat;
@@ -69,7 +68,7 @@ final class UnitRegistryTest {
 
     private static final int REPLAY_BUS_NODE = 1;
     /**
-     * A bit above the WORD of a record identifier or type, which the binding ignores.
+     * A bit above the WORD of a record ID or type, which the binding ignores.
      */
     private static final int RECORD_HIGH_WORD_BIT = 0x10000;
     private static final int RECORD_TYPE = 15;
@@ -156,15 +155,14 @@ final class UnitRegistryTest {
         Assertions.assertThrows(IllegalStateException.class, () -> registry.registerStoredUnit(incoming, true));
         Assertions.assertFalse(rules.blocksPlacement(incoming, incoming, units));
 
-        Unit candidate = new UnitPool(1).getUnit(1);
+        Unit candidate = SpriteScenario.createUnitWithSprite(1, 0, 0, 0, 0);
 
-        candidate.setSprite(SpriteScenario.createSprite(0, 0, 0, 0));
         candidate.setPrimaryOrder(ScrOrderIds.PLAYER_GUARD);
         candidate.setStatus(UnitStatusFlags.NO_COLLIDE);
 
         Assertions.assertFalse(rules.blocksPlacement(candidate, incoming, units));
 
-        Game game = Game.create(null, new GameMap(1, 1, 0, new int[1]), new LcgRandom(0));
+        Game game = Game.create(null, new GameMap(1, 1, 0, new int[1]), 0);
         UnitPositioning positioning = game.getUnitPositioning();
         int[] result = new int[1];
 
@@ -196,7 +194,7 @@ final class UnitRegistryTest {
 
         try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
             GameMap map = new GameMap(MAP_DIMENSION, MAP_DIMENSION, 0, new int[MAP_TILE_COUNT], new int[MAP_TILE_COUNT]);
-            Game game = Game.create(gameData, map, new LcgRandom(0));
+            Game game = Game.create(gameData, map, 0);
 
             game.getUnitSystem().initializeUnitPool(GAME_UNIT_CAPACITY);
             game.getPlayerTable().setPlayer(FIRST_OWNER, new Player(FIRST_OWNER, FIRST_OWNER, PlayerTypes.HUMAN, ScrRaceIds.ZERG, 0));
@@ -298,7 +296,7 @@ final class UnitRegistryTest {
     void egg_with_an_empty_queued_type_reads_the_word_after_the_build_time_column() throws IOException {
         try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
             GameMap map = new GameMap(MAP_DIMENSION, MAP_DIMENSION, 0, new int[MAP_TILE_COUNT], new int[MAP_TILE_COUNT]);
-            Game game = Game.create(gameData, map, new LcgRandom(0));
+            Game game = Game.create(gameData, map, 0);
 
             game.getUnitSystem().initializeUnitPool(GAME_UNIT_CAPACITY);
             game.getPlayerTable().setPlayer(FIRST_OWNER, new Player(FIRST_OWNER, FIRST_OWNER, PlayerTypes.HUMAN, ScrRaceIds.ZERG, 0));

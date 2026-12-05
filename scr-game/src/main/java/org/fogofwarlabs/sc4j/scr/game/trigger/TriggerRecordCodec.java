@@ -67,7 +67,7 @@ public final class TriggerRecordCodec {
     static final int ACTION_INDEX_OFFSET = 0x95F;
 
     /**
-     * The action byte whose bit {@link TriggerFlags#ACTION_STARTED} is the started bit ({@link RunningTrigger#startedActions}).
+     * The action byte whose bit {@link TriggerFlags#ACTION_STARTED} is the started bit ({@link ScrRunningTrigger#startedActions}).
      */
     static final int ACTION_FLAGS_FIELD = 28;
 
@@ -187,12 +187,12 @@ public final class TriggerRecordCodec {
      * @param definition the record's definition
      * @param source     the bytes holding the record
      * @param offset     the record offset
-     * @return the created {@link RunningTrigger} instance
+     * @return the created {@link ScrRunningTrigger} instance
      */
-    static @NotNull RunningTrigger createExecution(@NotNull TriggerDefinition definition, byte @NotNull [] source, int offset) {
-        RunningTrigger trigger = new RunningTrigger(definition,
-                                                    read(source, offset + FLAGS_OFFSET, Integer.BYTES),
-                                                    source[offset + ACTION_INDEX_OFFSET] & BYTE_MASK);
+    static @NotNull ScrRunningTrigger createExecution(@NotNull TriggerDefinition definition, byte @NotNull [] source, int offset) {
+        ScrRunningTrigger trigger = new ScrRunningTrigger(definition,
+                                                          read(source, offset + FLAGS_OFFSET, Integer.BYTES),
+                                                          source[offset + ACTION_INDEX_OFFSET] & BYTE_MASK);
 
         trigger.setRecordBytes(Arrays.copyOfRange(source, offset, offset + RECORD_SIZE));
 
@@ -200,8 +200,8 @@ public final class TriggerRecordCodec {
     }
 
     /**
-     * Applies the per-record EUD scan: {@link TriggerContext#EXTENDED_DEATHS_CONDITION_MODE} for a Deaths condition and
-     * {@link TriggerContext#EXTENDED_SET_DEATHS_MODE} for a Set Deaths action, each with a valid comparison or modifier,
+     * Applies the per-record EUD scan: {@link ScrTriggerContext#EXTENDED_DEATHS_CONDITION_MODE} for a Deaths condition and
+     * {@link ScrTriggerContext#EXTENDED_SET_DEATHS_MODE} for a Set Deaths action, each with a valid comparison or modifier,
      * whose player operand is {@link PlayerTable#PLAYER_SLOTS} or above the player selectors (unsigned) or whose unit
      * operand is above the unit groups.
      *
@@ -219,7 +219,7 @@ public final class TriggerRecordCodec {
                 read(source, position + CONDITION_COMPARISON_FIELD, Byte.BYTES) < TriggerModifiers.COUNT &&
                 isExtendedOperand(read(source, position + CONDITION_PLAYER_FIELD, Integer.BYTES),
                                   read(source, position + CONDITION_UNIT_FIELD, Short.BYTES))) {
-                mode |= TriggerContext.EXTENDED_DEATHS_CONDITION_MODE;
+                mode |= ScrTriggerContext.EXTENDED_DEATHS_CONDITION_MODE;
 
                 break;
             }
@@ -232,7 +232,7 @@ public final class TriggerRecordCodec {
                 read(source, position + ACTION_MODIFIER_FIELD, Byte.BYTES) < TriggerModifiers.COUNT &&
                 isExtendedOperand(read(source, position + ACTION_PLAYER_FIELD, Integer.BYTES),
                                   read(source, position + ACTION_UNIT_FIELD, Short.BYTES))) {
-                mode |= TriggerContext.EXTENDED_SET_DEATHS_MODE;
+                mode |= ScrTriggerContext.EXTENDED_SET_DEATHS_MODE;
 
                 break;
             }
@@ -259,7 +259,7 @@ public final class TriggerRecordCodec {
      * @param trigger the execution
      * @return the record bytes
      */
-    static byte @NotNull [] exportRecord(@NotNull RunningTrigger trigger) {
+    static byte @NotNull [] exportRecord(@NotNull ScrRunningTrigger trigger) {
         byte[] result = new byte[RECORD_SIZE];
 
         for (int offset = 0; offset < result.length; offset++) {
@@ -270,13 +270,13 @@ public final class TriggerRecordCodec {
     }
 
     /**
-     * Encodes one byte of the record of an execution.
+     * Reads one byte of the encoded record of an execution.
      *
      * @param trigger the execution
      * @param offset  the record offset
      * @return the unsigned byte
      */
-    static int readByte(@NotNull RunningTrigger trigger, int offset) {
+    static int readByte(@NotNull ScrRunningTrigger trigger, int offset) {
         if (offset < ACTIONS_OFFSET) {
             TriggerDefinition.Condition condition = trigger.definition.getCondition(offset / CONDITION_SIZE);
             int field = offset % CONDITION_SIZE;
@@ -358,7 +358,7 @@ public final class TriggerRecordCodec {
             }
 
             if (field < ACTION_EXTENSION_FIELD) {
-                // The started bit is the execution's (RunningTrigger#startedActions).
+                // The started bit is the execution's (ScrRunningTrigger#startedActions).
                 return ((action.getFlags() & ~TriggerFlags.ACTION_STARTED) |
                         ((int) (trigger.startedActions >>> index) & TriggerFlags.ACTION_STARTED)) & BYTE_MASK;
             }

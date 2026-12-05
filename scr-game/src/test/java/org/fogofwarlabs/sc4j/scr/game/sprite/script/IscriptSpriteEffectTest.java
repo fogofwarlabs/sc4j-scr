@@ -1,7 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.sprite.script;
 
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
-import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.data.format.iscript.IscriptInstruction;
@@ -11,8 +10,8 @@ import org.fogofwarlabs.sc4j.scr.game.sprite.*;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.fogofwarlabs.sc4j.scr.game.terrain.GameMap;
-import org.fogofwarlabs.sc4j.scr.game.test.UnitTestUtils;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
+import org.fogofwarlabs.sc4j.scr.game.unit.UnitPoolScenario;
 import org.fogofwarlabs.sc4j.scr.game.visibility.SightCoverage;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
@@ -169,7 +168,7 @@ final class IscriptSpriteEffectTest {
                 for (int direction : DIRECTIONS) {
                     Game game = Game.create(data,
                                             new GameMap(MAP_DIMENSION, MAP_DIMENSION, TILESET, new int[MAP_TILE_COUNT], new int[MAP_TILE_COUNT]),
-                                            new LcgRandom(RANDOM_SEED));
+                                            RANDOM_SEED);
 
                     game.getSpriteSystem().initializeImagePool(IMAGE_POOL_CAPACITY);
                     game.getSpriteSystem().initializeSpriteEffectPool(EFFECT_POOL_CAPACITY);
@@ -207,7 +206,7 @@ final class IscriptSpriteEffectTest {
         try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
             Game game = Game.create(data,
                                     new GameMap(MAP_DIMENSION, MAP_DIMENSION, TILESET, new int[MAP_TILE_COUNT], new int[MAP_TILE_COUNT]),
-                                    new LcgRandom(RANDOM_SEED));
+                                    RANDOM_SEED);
 
             game.getSpriteSystem().initializeImagePool(BIRTH_IMAGE_POOL_CAPACITY);
             game.getSpriteSystem().initializeSpriteEffectPool(BIRTH_EFFECT_POOL_CAPACITY);
@@ -229,7 +228,7 @@ final class IscriptSpriteEffectTest {
 
             Assertions.assertEquals(LOW_UNDERLAY_OPCODE, instruction.getOpcode());
 
-            Unit unit = UnitTestUtils.createUnit(UNIT_POOL_INDEX);
+            Unit unit = UnitPoolScenario.createUnit(game, UNIT_POOL_INDEX);
 
             unit.setUnitId(ScrUnitIds.ZERG_DRONE);
             unit.setSprite(source);

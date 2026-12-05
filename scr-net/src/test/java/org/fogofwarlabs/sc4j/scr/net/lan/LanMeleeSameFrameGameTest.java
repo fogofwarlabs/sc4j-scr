@@ -216,10 +216,10 @@ final class LanMeleeSameFrameGameTest {
                     continue;
                 }
 
-                int identifier = network.sessions[other].getLocalIdentifier();
-                boolean known = network.sessions[index].findPeer(identifier) != null;
+                int id = network.sessions[other].getLocalId();
+                boolean known = network.sessions[index].findPeer(id) != null;
 
-                Assertions.assertTrue(known, "client " + index + " knows player " + identifier);
+                Assertions.assertTrue(known, "client " + index + " knows player " + id);
             }
 
             for (int slot = 0; slot < players; slot++) {
@@ -275,7 +275,7 @@ final class LanMeleeSameFrameGameTest {
                 Assertions.assertNotNull(lobby);
 
                 MeleeGameSetup game = lobby.createGameSetup(mapData, GameSpeed.FASTEST, true);
-                LiveGame live = new LiveGame(game, lobby.getSeed(), network.sessions[index].getLocalIdentifier());
+                LiveGame live = new LiveGame(game, lobby.getSeed(), network.sessions[index].getLocalId());
 
                 live.attachNetwork(new LanTurnTransport(network.sessions[index], network::deliver), TURNS_IN_TRANSIT, false);
 
@@ -287,7 +287,7 @@ final class LanMeleeSameFrameGameTest {
 
                 runtime.setSourceFile(GameSourceFile.create(mapPath, mapFile));
                 live.setSyncSource(runtime.getGame(), () -> 0);
-                runtime.start(0, network.now);
+                runtime.start(0);
 
                 Assertions.assertNull(runtime.getFailure());
 
@@ -322,7 +322,7 @@ final class LanMeleeSameFrameGameTest {
                         continue;
                     }
 
-                    client.runtime.step(FRAME_MILLISECONDS, network.now);
+                    client.runtime.step(FRAME_MILLISECONDS);
 
                     Assertions.assertNull(client.runtime.getFailure(),
                                           () -> "frame " + client.game.getCurrentFrame() + ": " + client.runtime.getFailure());

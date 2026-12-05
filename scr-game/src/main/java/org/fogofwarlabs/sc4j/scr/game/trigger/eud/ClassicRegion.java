@@ -1,15 +1,24 @@
 package org.fogofwarlabs.sc4j.scr.game.trigger.eud;
 
 import org.fogofwarlabs.sc4j.base.binary.LittleEndianUtils;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerScores;
 import org.fogofwarlabs.sc4j.scr.game.trigger.TriggerModifiers;
 import org.jetbrains.annotations.NotNull;
 
+import java.io.IOException;
+
 /**
  * Translates one range of classic 1.16 addresses to game state. Offsets are relative to the base; the byte layout
  * exists at this boundary without requiring retained memory.
+ * <p>
+ * A region is a part of the state snapshot of its address space ({@link ClassicAddressSpace#writeSnapshot}): a region that shows the state of
+ * a game part writes nothing, since that part writes its own state, and a region with state of its own (emulation storage, shadows of host
+ * values, links) writes that state.
  */
-public interface ClassicRegion {
+public interface ClassicRegion extends SnapshotContributor {
     /**
      * The mask of the low BYTE.
      */
@@ -172,5 +181,29 @@ public interface ClassicRegion {
      */
     default void writeModified(int offset, int modifier, int amount) {
         this.writeDword(offset, modifier == TriggerModifiers.SET_TO ? amount : PlayerScores.modify(this.readDword(offset), modifier, amount));
+    }
+
+
+    /**
+     * Writes this part of the simulation state.
+     * <p>
+     * A region that shows the state of a game part writes nothing; a region with state of its own overrides this method.
+     *
+     * @param writer the writer of the snapshot
+     */
+    @Override
+    default void writeSnapshot(@NotNull StateSnapshotWriter writer) {
+    }
+
+    /**
+     * Reads this part of the simulation state back, replacing the current values.
+     * <p>
+     * A region that shows the state of a game part reads nothing; a region with state of its own overrides this method.
+     *
+     * @param reader the reader of the snapshot
+     * @throws IOException if the snapshot ends early or its values do not fit this region
+     */
+    @Override
+    default void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
     }
 }

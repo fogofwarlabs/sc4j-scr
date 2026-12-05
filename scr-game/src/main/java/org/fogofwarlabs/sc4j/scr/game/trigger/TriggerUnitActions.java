@@ -50,7 +50,7 @@ public final class TriggerUnitActions {
     /**
      * The number of {@code UPRP} unit property records.
      */
-    static final int PROPERTY_RECORD_COUNT = TriggerContext.UNIT_PROPERTIES_SIZE / PROPERTY_RECORD_SIZE;
+    static final int PROPERTY_RECORD_COUNT = ScrTriggerContext.UNIT_PROPERTIES_SIZE / PROPERTY_RECORD_SIZE;
 
     /**
      * The offsets of the fields of a {@code UPRP} record, in the layout of {@code UNIT} bytes {@code 12..31}.
@@ -93,7 +93,7 @@ public final class TriggerUnitActions {
      * @return the unit record with the record's properties
      * @throws UnsupportedOperationException if the map's {@code UPRP} records are not loaded
      */
-    static @NotNull ChkUnit readUnitPropertyRecord(@NotNull TriggerContext context, int index) {
+    static @NotNull ChkUnit readUnitPropertyRecord(@NotNull ScrTriggerContext context, int index) {
         byte[] records = context.unitProperties;
 
         if (records == null) {
@@ -179,7 +179,7 @@ public final class TriggerUnitActions {
      * @throws UnsupportedOperationException if a location action has no unit rectangle query or the unit pool is not initialized
      * @throws IllegalStateException         if the terrain miniature flags cannot be loaded
      */
-    public void removeUnits(@NotNull TriggerContext context, int player, int unitType, int location, int limit, boolean remove) {
+    public void removeUnits(@NotNull ScrTriggerContext context, int player, int unitType, int location, int limit, boolean remove) {
         ScrUnitTypeView units = this.game.requireGameData().getUnitTypes();
 
         if (location == NO_LOCATION) {
@@ -353,7 +353,7 @@ public final class TriggerUnitActions {
      * @param checkElevation whether the elevation filter applies
      * @param modifier       the modifier
      */
-    void setInvincibility(@NotNull TriggerContext context,
+    void setInvincibility(@NotNull ScrTriggerContext context,
                           @NotNull ScrUnitTypeView units,
                           @NotNull TerrainTileset tileset,
                           @NotNull Unit unit,
@@ -446,7 +446,7 @@ public final class TriggerUnitActions {
      * @param elevationFlags the location's elevation flags
      * @return {@code true} if Move Unit moves the unit, {@code false} otherwise
      */
-    boolean acceptsMoveUnit(@NotNull TriggerContext context,
+    boolean acceptsMoveUnit(@NotNull ScrTriggerContext context,
                             @NotNull ScrUnitTypeView units,
                             @NotNull TerrainTileset tileset,
                             @NotNull Unit unit,
@@ -746,7 +746,7 @@ public final class TriggerUnitActions {
      * @param targetX  the target X
      * @param targetY  the target Y
      */
-    void issueUnitOrder(@NotNull TriggerContext context,
+    void issueUnitOrder(@NotNull ScrTriggerContext context,
                         @NotNull ScrUnitTypeView units,
                         @NotNull Unit unit,
                         int unitType,
@@ -821,7 +821,7 @@ public final class TriggerUnitActions {
      * @param ownerOperand the receiving player operand
      * @return {@code true} if the unit was given, {@code false} otherwise
      */
-    boolean giveUnit(@NotNull TriggerContext context, @NotNull Unit unit, int ownerOperand) {
+    boolean giveUnit(@NotNull ScrTriggerContext context, @NotNull Unit unit, int ownerOperand) {
         int owner = ownerOperand == TriggerPlayerSelectors.CURRENT_PLAYER ? context.currentPlayer : ownerOperand;
 
         return this.game.getUnitOwnership().giveUnit(unit, owner, context.instructionLimit);

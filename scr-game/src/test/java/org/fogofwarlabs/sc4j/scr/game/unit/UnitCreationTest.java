@@ -1,7 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.unit;
 
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
-import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayFile;
@@ -101,7 +100,7 @@ final class UnitCreationTest {
 
     @Test
     void create_storage_should_reset_retained_slot_and_fail_without_free_slot() {
-        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, 0, new int[MAP_TILE_COUNT]), new LcgRandom(0));
+        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, 0, new int[MAP_TILE_COUNT]), 0);
 
         game.getUnitSystem().initializeUnitPool(1);
         game.getSpriteSystem().initializeSpritePool(1);
@@ -193,7 +192,7 @@ final class UnitCreationTest {
 
     @Test
     void create_should_link_marine_and_consume_random_source_fourteen_even_on_failure() {
-        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, 0, new int[MAP_TILE_COUNT]), new LcgRandom(0));
+        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, 0, new int[MAP_TILE_COUNT]), 0);
 
         game.getUnitSystem().initializeUnitPool(1);
         game.getSpriteSystem().initializeSpritePool(1);
@@ -237,7 +236,7 @@ final class UnitCreationTest {
     void create_should_insert_mineral_fields_into_spatial_index_and_mark_their_tiles() {
         for (int unitType = ScrUnitIds.RESOURCE_MINERAL_FIELD; unitType <= ScrUnitIds.RESOURCE_MINERAL_FIELD_TYPE_3; unitType++) {
             GameMap map = new GameMap(MAP_DIMENSION, MAP_DIMENSION, 0, new int[MAP_TILE_COUNT], new int[MAP_TILE_COUNT]);
-            Game game = Game.create(gameData, map, new LcgRandom(0));
+            Game game = Game.create(gameData, map, 0);
 
             game.getUnitSystem().initializeUnitPool(1);
             game.getSpriteSystem().initializeSpritePool(1);
@@ -295,12 +294,12 @@ final class UnitCreationTest {
 
         ReplayRuntime runtime = RunningGameScenario.createRuntime(replay, gameData);
 
-        runtime.start(0, 0);
+        runtime.start(0);
 
         Game game = runtime.getGame();
 
         while (game.getCurrentFrame() < TURRET_FAILURE_START_FRAME) {
-            Assertions.assertTrue(runtime.step(0, game.getCurrentFrame() * runtime.getFrameDuration()));
+            Assertions.assertTrue(runtime.step(0));
         }
 
         GameExecutionScope scope = game.getExecutionScope();

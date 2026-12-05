@@ -4,32 +4,66 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
 import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.base.log.Logging;
+import org.fogofwarlabs.sc4j.base.version.Sc4jVersion;
+import org.fogofwarlabs.sc4j.beaconlink.api.BeaconLink;
+import org.fogofwarlabs.sc4j.catalog.ReleaseState;
+import org.fogofwarlabs.sc4j.catalog.ReleaseStatus;
+import org.fogofwarlabs.sc4j.engine.app.ClientDisplay;
+import org.fogofwarlabs.sc4j.engine.app.ClientScene;
+import org.fogofwarlabs.sc4j.engine.app.FrameContext;
+import org.fogofwarlabs.sc4j.engine.app.SceneClient;
 import org.fogofwarlabs.sc4j.engine.client.audio.MasterFade;
 import org.fogofwarlabs.sc4j.engine.client.audio.PlayingSound;
+import org.fogofwarlabs.sc4j.engine.client.camera.CameraControl;
+import org.fogofwarlabs.sc4j.engine.client.camera.ViewJumps;
+import org.fogofwarlabs.sc4j.engine.client.camera.ViewTransform;
 import org.fogofwarlabs.sc4j.engine.client.console.ConsoleCommand;
 import org.fogofwarlabs.sc4j.engine.client.console.ConsoleCommandRegistry;
+import org.fogofwarlabs.sc4j.engine.client.cursor.CursorContext;
 import org.fogofwarlabs.sc4j.engine.client.cursor.CursorSurface;
-import org.fogofwarlabs.sc4j.engine.client.dialog.DialogKey;
-import org.fogofwarlabs.sc4j.engine.client.dialog.TextClipboard;
-import org.fogofwarlabs.sc4j.engine.client.dialog.TextEditOperation;
-import org.fogofwarlabs.sc4j.engine.client.dialog.WindowClipboard;
 import org.fogofwarlabs.sc4j.engine.client.display.DisplayScale;
 import org.fogofwarlabs.sc4j.engine.client.display.UiSurface;
-import org.fogofwarlabs.sc4j.engine.client.game.ReplayAutosave;
-import org.fogofwarlabs.sc4j.engine.client.game.SimulationWatchdog;
+import org.fogofwarlabs.sc4j.engine.client.game.GameScreen;
+import org.fogofwarlabs.sc4j.engine.client.game.ScreenPointer;
 import org.fogofwarlabs.sc4j.engine.client.host.*;
 import org.fogofwarlabs.sc4j.engine.client.host.DisplayMode;
+import org.fogofwarlabs.sc4j.engine.client.hud.*;
 import org.fogofwarlabs.sc4j.engine.client.input.*;
+import org.fogofwarlabs.sc4j.engine.client.platform.ClientPlatform;
+import org.fogofwarlabs.sc4j.engine.client.platform.GammaControl;
+import org.fogofwarlabs.sc4j.engine.client.render.GraphicsDevice;
+import org.fogofwarlabs.sc4j.engine.client.render.RenderTarget;
+import org.fogofwarlabs.sc4j.engine.client.render.SharedGraphicsContext;
+import org.fogofwarlabs.sc4j.engine.client.render.Texture;
 import org.fogofwarlabs.sc4j.engine.client.scene.LoadingService;
+import org.fogofwarlabs.sc4j.engine.client.ui.UiKey;
+import org.fogofwarlabs.sc4j.engine.client.ui.Widget;
+import org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition;
+import org.fogofwarlabs.sc4j.engine.client.ui.model.TextClipboard;
+import org.fogofwarlabs.sc4j.engine.client.ui.model.TextEditOperation;
+import org.fogofwarlabs.sc4j.engine.client.ui.model.WindowClipboard;
+import org.fogofwarlabs.sc4j.engine.client.ui.theme.ColorBoxStyle;
+import org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme;
 import org.fogofwarlabs.sc4j.engine.client.video.VideoClipDecoder;
-import org.fogofwarlabs.sc4j.engine.client.world.*;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.BeaconLink;
-import org.fogofwarlabs.sc4j.engine.resource.dialog.DialogControl;
+import org.fogofwarlabs.sc4j.engine.client.world.layer.WorldView;
+import org.fogofwarlabs.sc4j.engine.command.CommandRegistry;
+import org.fogofwarlabs.sc4j.engine.command.CommandSink;
+import org.fogofwarlabs.sc4j.engine.mod.ModRun;
+import org.fogofwarlabs.sc4j.engine.replay.ReplayAutosave;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet;
+import org.fogofwarlabs.sc4j.engine.session.GameSession;
+import org.fogofwarlabs.sc4j.engine.session.SimulationWatchdog;
+import org.fogofwarlabs.sc4j.engine.simulation.TickEffects;
+import org.fogofwarlabs.sc4j.manifest.settings.SettingDefinition;
+import org.fogofwarlabs.sc4j.manifest.settings.SettingKey;
+import org.fogofwarlabs.sc4j.manifest.settings.value.SettingArgumentsUtils;
+import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues;
 import org.fogofwarlabs.sc4j.scr.client.audio.*;
 import org.fogofwarlabs.sc4j.scr.client.configuration.*;
 import org.fogofwarlabs.sc4j.scr.client.cursor.GameCursor;
 import org.fogofwarlabs.sc4j.scr.client.cursor.PointerSpeed;
+import org.fogofwarlabs.sc4j.scr.client.cursor.ScrCursorPresenter;
+import org.fogofwarlabs.sc4j.scr.client.cursor.ScrCursorResolver;
 import org.fogofwarlabs.sc4j.scr.client.debug.*;
 import org.fogofwarlabs.sc4j.scr.client.extension.ScrChatSurface;
 import org.fogofwarlabs.sc4j.scr.client.extension.ScrTextPresenter;
@@ -42,11 +76,10 @@ import org.fogofwarlabs.sc4j.scr.client.glue.score.GlueResume;
 import org.fogofwarlabs.sc4j.scr.client.glue.score.ScoreScreen;
 import org.fogofwarlabs.sc4j.scr.client.loading.ClientDataLoadTask;
 import org.fogofwarlabs.sc4j.scr.client.loading.HdImageSetLoadTask;
+import org.fogofwarlabs.sc4j.scr.client.loading.HdTerrainLoadTask;
 import org.fogofwarlabs.sc4j.scr.client.loading.TextTablesLoadTask;
-import org.fogofwarlabs.sc4j.scr.client.ui.command.ButtonSetTable;
+import org.fogofwarlabs.sc4j.scr.client.ui.command.*;
 import org.fogofwarlabs.sc4j.scr.client.ui.command.CommandCard;
-import org.fogofwarlabs.sc4j.scr.client.ui.command.CommandInput;
-import org.fogofwarlabs.sc4j.scr.client.ui.command.HotkeyPress;
 import org.fogofwarlabs.sc4j.scr.client.ui.console.*;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.*;
 import org.fogofwarlabs.sc4j.scr.client.ui.input.*;
@@ -60,7 +93,6 @@ import org.fogofwarlabs.sc4j.scr.client.ui.text.GluText;
 import org.fogofwarlabs.sc4j.scr.client.ui.text.ShownTextUtils;
 import org.fogofwarlabs.sc4j.scr.client.ui.text.StatText;
 import org.fogofwarlabs.sc4j.scr.client.world.*;
-import org.fogofwarlabs.sc4j.scr.content.ScrAddedGraphics;
 import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.core.FileNameUtils;
@@ -73,9 +105,9 @@ import org.fogofwarlabs.sc4j.scr.data.format.mpq.MpqArchive;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.*;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
 import org.fogofwarlabs.sc4j.scr.data.format.text.LegacyTextUtils;
-import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceProvider;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrDialogControlUtils;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
+import org.fogofwarlabs.sc4j.scr.data.type.button.ButtonSetTable;
 import org.fogofwarlabs.sc4j.scr.game.extension.*;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
 import org.fogofwarlabs.sc4j.scr.game.map.MapStringSection;
@@ -87,18 +119,17 @@ import org.fogofwarlabs.sc4j.scr.game.presentation.*;
 import org.fogofwarlabs.sc4j.scr.game.replay.ReplayCommandDescription;
 import org.fogofwarlabs.sc4j.scr.game.replay.ReplayCommandExecutor;
 import org.fogofwarlabs.sc4j.scr.game.replay.ReplayCommandIssuer;
+import org.fogofwarlabs.sc4j.scr.game.replay.ScrCommandType;
 import org.fogofwarlabs.sc4j.scr.game.session.LiveGame;
 import org.fogofwarlabs.sc4j.scr.game.session.PauseNotice;
 import org.fogofwarlabs.sc4j.scr.game.session.ShuffleUtils;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.GameTemplate;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.MeleeGameSetup;
 import org.fogofwarlabs.sc4j.scr.game.sprite.SpriteImage;
-import org.fogofwarlabs.sc4j.scr.game.sprite.script.load.ScrIscriptImporter;
-import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameEnd;
 import org.fogofwarlabs.sc4j.scr.game.terrain.GameMap;
+import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerContext;
 import org.fogofwarlabs.sc4j.scr.game.trigger.TransmissionPortraitTimer;
-import org.fogofwarlabs.sc4j.scr.game.trigger.TriggerContext;
 import org.fogofwarlabs.sc4j.scr.game.trigger.TriggerEvents;
 import org.fogofwarlabs.sc4j.scr.game.trigger.TriggerPlayerResults;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.LocalInterfaceState;
@@ -126,15 +157,11 @@ import org.fogofwarlabs.sc4j.scr.render.ui.InterfaceText;
 import org.fogofwarlabs.sc4j.scr.render.ui.InterfaceTransform;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import org.lwjgl.opengl.GL11C;
-import org.lwjgl.system.MemoryUtil;
 
 import javax.imageio.ImageIO;
 import java.awt.*;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
-import java.io.PrintWriter;
-import java.io.StringWriter;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -142,8 +169,10 @@ import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.util.*;
 import java.util.List;
+import java.util.function.BooleanSupplier;
 import java.util.function.IntBinaryOperator;
 import java.util.function.IntPredicate;
+import java.util.function.IntUnaryOperator;
 
 /**
  * Runs the development client, its menus, rendering resources, game sessions and replay controls.
@@ -159,10 +188,21 @@ public final class Main {
     private static final int LEFT_MOUSE_BUTTON_MASK = 0x02;
     private static final int RIGHT_MOUSE_BUTTON_MASK = 0x08;
     private static final int MIDDLE_MOUSE_BUTTON_MASK = 0x20;
+
+    /**
+     * The native key state of a held key.
+     */
+    private static final byte KEY_DOWN = 1;
+    /**
+     * The native key state of a released key.
+     */
+    private static final byte KEY_UP = 0;
+
     private static final int ATTACK_UNIT_BLINK_COUNT = 20;
     private static final int ATTACK_UNIT_BLINK_COLOR = 174;
     private static final int ATTACK_AREA_BLINK_COUNT = 8;
     private static final int ATTACK_AREA_BLINK_COLOR = 0x10;
+
     private static final int UNIT_POINT_FRACTION_BITS = 8;
     private static final int OPAQUE_ARGB = 0xFF000000;
 
@@ -202,9 +242,9 @@ public final class Main {
     private static final int REPLAY_VIEWER_SCORE_PLAYER = -1;
 
     /**
-     * The complete unsigned-byte identifier space of replay players.
+     * The complete unsigned-byte ID space of replay players.
      */
-    private static final int REPLAY_PLAYER_IDENTIFIER_COUNT = 256;
+    private static final int REPLAY_PLAYER_ID_COUNT = 256;
 
     /**
      * The unsupported-region failure message key.
@@ -314,9 +354,15 @@ public final class Main {
 
     private static final long ASSET_WARNING_NANOSECONDS = 7_000L * 1_000_000L;
 
-    private static final long SEEK_BUDGET_NANOSECONDS = 50_000_000L;
-
     private static final long PLAYBACK_BUDGET_NANOSECONDS = 30_000_000L;
+
+    /**
+     * What a due frame of the playback did ({@link #runDueFrame}): it ran and playback goes on, a network game waits for a player's turn, or the
+     * playback stops.
+     */
+    private static final int FRAME_RAN = 0;
+    private static final int FRAME_WAITING = 1;
+    private static final int FRAME_STOPPED = 2;
 
     /**
      * The names of the speed settings {@code 0..6} in the replay status lines.
@@ -372,7 +418,7 @@ public final class Main {
     static final int END_BOX = 1;
 
     /**
-     * The auto-close timer identifier used by a defeat box.
+     * The auto-close timer ID used by a defeat box.
      */
     private static final int OUTCOME_CLOSE_TIMER = 0;
     /**
@@ -381,15 +427,7 @@ public final class Main {
      */
     private static final boolean DISCONNECTED_BOX_VICTORY = false;
 
-    /**
-     * The default presentation limit while a game screen runs.
-     */
-    private static final int NATIVE_GAME_FPS_LIMIT = 300;
-
-    /**
-     * The default presentation limit outside the game screen.
-     */
-    private static final int NATIVE_MENU_FPS_LIMIT = 100;
+    private static final int NO_FRAME_LIMIT = 0;
 
     /**
      * Test harness: a live game runs unpaced up to this frame ({@code -Dsc4j.fastForwardTo}), or {@code -1}.
@@ -408,15 +446,24 @@ public final class Main {
 
     private static final int MINIMUM_WINDOW_WIDTH = 960;
     private static final int MINIMUM_WINDOW_HEIGHT = 640;
+
     private static final int UPLOAD_WINDOW_WIDTH = 1;
     private static final int UPLOAD_WINDOW_HEIGHT = 1;
 
-    private static final double MAXIMUM_INPUT_DELTA_SECONDS = 0.1;
+    /**
+     * The longest elapsed time in milliseconds one pass measures from the scene time; a longer pause between passes counts as this.
+     */
+    private static final long MAXIMUM_PASS_MILLISECONDS = 100;
     /**
      * The most interface ticks one pass runs; a longer pause between passes drops the remaining ticks.
      */
     private static final int MAXIMUM_INTERFACE_TICKS = 4;
-    private static final double ICONIFIED_WINDOW_WAIT_SECONDS = 0.05;
+
+    /**
+     * The colour target of the window's target, which holds the drawn frame.
+     */
+    private static final int WINDOW_COLOR_TARGET = 0;
+
     private static final int LAUNCH_COMMAND_READY_FRAME = 5;
 
     private static final int TEXT_PROBE_LINE_FEED = 0x0A;
@@ -439,7 +486,6 @@ public final class Main {
     private static final int PRINTABLE_CHARACTER_MINIMUM = 32;
     private static final int DELETE_CHARACTER = 127;
     private static final int ASCII_CHARACTER_LIMIT = 0x80;
-    private static final int ESCAPE_HOTKEY = 27;
 
     private static final int MESSAGE_TEXT_WIDTH_RESERVE = 20;
     private static final float HALF_TILE_SIZE = TerrainTileset.TILE_SIZE / 2.0f;
@@ -500,31 +546,33 @@ public final class Main {
     private static final int HD_ASSET_SCALE = 4;
 
     private static final int PERCENT_SCALE = 100;
+
     private static final int DRAG_OUTLINE_THICKNESS = 1;
     private static final int DRAG_OUTLINE_COLOR = 0x10FC18FF;
+
     private static final int PLACEMENT_VALID_COLOR = 0x1AFF1A40;
     private static final int PLACEMENT_INVALID_COLOR = 0xFF1A1A40;
+
     private static final int PING_SENDER_INDEX = 0;
     private static final int PING_X_INDEX = 1;
     private static final int PING_Y_INDEX = 2;
+    /**
+     * The bits of a replay ping's sender index that choose the colour of a sender outside the game's players.
+     */
+    private static final int PING_SENDER_MASK = 0xFF;
+
+    /**
+     * The kinds of the presentation effects of a game loop that present no event of a queue ({@link #submitFrameEffects}), whose source is the
+     * session.
+     */
+    private static final @NotNull String FRAME_PLAYED_EFFECT = "frame played";
+    private static final @NotNull String LOCAL_VIEW_WRITE_EFFECT = "local view write";
+
     private static final int LATENCY_NOTICE_SLOT_INDEX = 0;
     private static final int LATENCY_NOTICE_LATENCY_INDEX = 1;
+
     private static final int START_SCREEN_X_INDEX = 0;
     private static final int START_SCREEN_Y_INDEX = 1;
-    private static final int KEYBOARD_DIRECTION_X_INDEX = 0;
-    private static final int KEYBOARD_DIRECTION_Y_INDEX = 1;
-    /**
-     * The width of the camera scroll edge band in interface pixels.
-     */
-    private static final int SCROLL_EDGE_WIDTH = 2;
-    /**
-     * The alignment of a center view target in pixels.
-     */
-    private static final int CENTER_VIEW_ALIGNMENT = 8;
-    /**
-     * The step table row of a center view scroll.
-     */
-    private static final int CENTER_VIEW_SPEED = 6;
     /**
      * The number of camera slots (F2, F3, F4).
      */
@@ -573,91 +621,36 @@ public final class Main {
     private static final int TIMELINE_CLICK_HEIGHT = 18;
 
     /**
-     * Starts the client.
+     * Creates the client of a run in the mod's files: relative launch paths resolve in the mod's storage folder, the client folders (maps,
+     * replays, saves, characters) are the mod's ({@link InstallLayout}), and the client starts from the run's options and keeps the menus'
+     * choices in them. The engine client shell runs the client ({@link ScrClientScene}). The log is the runtime's: the client opens no log file
+     * of its own.
      *
-     * @param arguments the launch options; {@code --help} describes available options
-     * @throws IOException if the data directory holds no data pack, the startup storage is missing or invalid, a screenshot cannot be written or a bounded replay load fails
-     */
-    public static void main(@NotNull String @NotNull [] arguments) throws IOException {
-        ConsoleOutputUtils.install();
-
-        String[] launchArguments = CommandLineArgumentsUtils.recover(arguments);
-
-        start(ClientOptions.parse(launchArguments), launchArguments, null, null, ScrTextPresenter.UNCHANGED, UNKNOWN_BUILD);
-    }
-
-    /**
-     * Starts the client below a given root: relative launch paths, the settings file and the client folders (maps, replays, saves,
-     * characters, cache) resolve there. The SC:R mod entry starts the client this way with the mod's storage folder as the root. A log file
-     * that is already open, such as the runtime's, stays the log file.
-     *
-     * @param layout    the client root and its folders
-     * @param resources the mod's resource provider, which the client context reads and closes
-     * @param arguments the launch options; {@code --help} describes available options
-     * @throws IOException if the data directory holds no data pack, the startup storage is missing or invalid, a screenshot cannot be written or a bounded replay load fails
-     */
-    public static void launch(@NotNull InstallLayout layout, @NotNull ScrResourceProvider resources, @NotNull String @NotNull [] arguments) throws IOException {
-        launch(layout, resources, null, ScrTextPresenter.UNCHANGED, UNKNOWN_BUILD, arguments);
-    }
-
-    /**
-     * Starts the client below a given root with the run's Beacon.Link, which the multiplayer menu offers next to LAN, the presenter of map
-     * texts and of other players' texts and the run's build identity: as {@link #launch(InstallLayout, ScrResourceProvider, String[])}.
-     *
-     * @param layout        the client root and its folders
-     * @param resources     the mod's resource provider, which the client context reads and closes
+     * @param platform      the client platform the client runs on
+     * @param run           the run of the client
+     * @param layout        the client's folders in the mod's files
+     * @param installation  the mod's opened installation, which the client reads and the mod closes
      * @param beaconLink    the run's Beacon.Link, or {@code null} if the run offers none
      * @param textPresenter how the client shows map texts and the texts of other players
      * @param build         the run's build identity, which the desync dumps of network games name
-     * @param arguments     the launch options; {@code --help} describes available options
-     * @throws IOException if the data directory holds no data pack, the startup storage is missing or invalid, a screenshot cannot be written or a bounded replay load fails
+     * @param launchOptions the values of the launch options ({@link ScrLaunchOptions#SCHEMA})
+     * @param replay        the replay of the launch request, or {@code null} for none
+     * @return the created {@link Main} instance
      */
-    public static void launch(@NotNull InstallLayout layout, @NotNull ScrResourceProvider resources,
-                              @Nullable BeaconLink beaconLink, @NotNull ScrTextPresenter textPresenter,
-                              @NotNull String build, @NotNull String @NotNull [] arguments) throws IOException {
+    static @NotNull Main create(@NotNull ClientPlatform platform, @NotNull ModRun run, @NotNull InstallLayout layout,
+                                @NotNull ScrInstallation installation, @Nullable BeaconLink beaconLink, @NotNull ScrTextPresenter textPresenter,
+                                @NotNull String build, @NotNull SettingValues launchOptions, @Nullable Path replay) {
         ConsoleOutputUtils.install();
-        start(ClientOptions.parse(arguments, layout), arguments, resources, beaconLink, textPresenter, build);
-    }
 
-    private static void start(@NotNull ClientOptions options, @NotNull String @NotNull [] launchArguments,
-                              @Nullable ScrResourceProvider resources, @Nullable BeaconLink beaconLink, @NotNull ScrTextPresenter textPresenter,
-                              @NotNull String build) throws IOException {
-        options.getInstallLayout().applyProcessProperties();
+        OptionStore store = new OptionStore(run.getOptions(), run.getContext().getSettings());
+        ClientOptions options = ClientOptions.create(launchOptions, replay, layout, store);
+        List<String> arguments = SettingArgumentsUtils.toArguments(ScrLaunchOptions.SCHEMA, launchOptions.toSavedValues());
+
         Logging.setLevel(options.getLogLevel());
         installTextProbe(options.getInstallLayout());
+        LOGGER.info("CLIENT START: {0} replay {1}", String.join(" ", arguments), replay);
 
-        if (options.isLogFileEnabled() && !Logging.isFileEnabled()) {
-            try {
-                Logging.enableFile(options.getInstallLayout().getLogDirectory());
-            } catch (IOException exception) {
-                LOGGER.warning("LOG FILE DISABLED: {0}", exception.getMessage());
-            }
-        }
-
-        Thread.setDefaultUncaughtExceptionHandler((thread, throwable) -> {
-            StringWriter trace = new StringWriter();
-
-            throwable.printStackTrace(new PrintWriter(trace));
-            LOGGER.error("UNCAUGHT EXCEPTION in thread " + thread.getName() + ": " + trace);
-        });
-        LOGGER.info("CLIENT START: " + String.join(" ", launchArguments));
-
-        if (options.isHelp()) {
-            LaunchHelpUtils.print();
-
-            return;
-        }
-
-        if (options.getMelee() != null && "list".equals(options.getMelee().getCampaign())) {
-            for (String line : ClientSession.listCampaignMissions(options.requireGameDirectory())) {
-                System.out.println(line);
-            }
-
-            return;
-        }
-
-        new Main(options, resources, beaconLink, textPresenter, build).run();
-        LOGGER.info("CLIENT END");
+        return new Main(platform, options, installation, beaconLink, textPresenter, build);
     }
 
     /**
@@ -691,11 +684,10 @@ public final class Main {
         LanSavedGame saved = lanClient.getSavedGame();
 
         if (saved != null) {
-            ClientSession started = ClientSession.startNetworkSavedGame(gameDirectory,
-                                                                        clientContext.getStorage(), clientContext.getGameData(),
+            ClientSession started = ClientSession.startNetworkSavedGame(gameDirectory, clientContext.getInstallation(),
                                                                         saved.getFile(), lobby.createSavedGamePlayers(),
                                                                         providerSession.getGameName(), lobby.getTurnRate(),
-                                                                        providerSession.getLocalIdentifier(),
+                                                                        providerSession.getLocalId(),
                                                                         lanClient.createTurnTransport(),
                                                                         DEFAULT_NETWORK_TURNS_IN_TRANSIT, Boolean.getBoolean(LAN_KEEP_ALIVE_PROPERTY),
                                                                         locale);
@@ -712,14 +704,13 @@ public final class Main {
 
         setup.setMapArchive(mapArchive);
         setup.setClassicLimits((lanClient.getGameFlags() & CreateGameScreen.ORIGINAL_LIMITS_FLAG) != 0);
-        LOGGER.info("LAN GAME SETUP: local player " + providerSession.getLocalIdentifier() + ", seed 0x" + Integer.toHexString(lobby.getSeed()) +
+        LOGGER.info("LAN GAME SETUP: local player " + providerSession.getLocalId() + ", seed 0x" + Integer.toHexString(lobby.getSeed()) +
                     ", speed " + request.getSpeed() + ", options " + HexFormat.of().formatHex(providerSession.getGameData()));
 
         CommandFeed feed = CommandFeed.fromProperty(clientContext.getInstallLayout());
-        ClientSession started = ClientSession.startNetwork(gameDirectory,
-                                                           clientContext.getStorage(), clientContext.getGameData(),
+        ClientSession started = ClientSession.startNetwork(gameDirectory, clientContext.getInstallation(),
                                                            mapPath, setup, feed != null ? feed.getSeed() : lobby.getSeed(),
-                                                           providerSession.getLocalIdentifier(),
+                                                           providerSession.getLocalId(),
                                                            lanClient.createTurnTransport(),
                                                            DEFAULT_NETWORK_TURNS_IN_TRANSIT, Boolean.getBoolean(LAN_KEEP_ALIVE_PROPERTY),
                                                            locale);
@@ -885,12 +876,22 @@ public final class Main {
     }
 
     /**
-     * The host of the run ({@link ClientHost}), or {@code null} before the run starts.
+     * The client platform the run opens its host, window, audio and video on.
      */
-    private @Nullable ClientHost clientHost;
+    private final @NotNull ClientPlatform platform;
 
     /**
-     * The host's client window ({@link ClientHost}), or {@code null} before the window exists.
+     * The engine client the client runs on ({@link #open}), or {@code null} before it is open.
+     */
+    private @Nullable SceneClient sceneClient;
+    /**
+     * The number of open scenes of the client ({@link ScrClientScene}): the client opens with the first ({@link #openScene}) and ends with the
+     * last ({@link #closeScene}).
+     */
+    private int openScenes;
+
+    /**
+     * The client window of the engine client, or {@code null} before the client is open.
      */
     private @Nullable HostWindow hostWindow;
 
@@ -900,17 +901,20 @@ public final class Main {
     private final @NotNull TextClipboard clipboard;
 
     /**
-     * The hidden window of the HD image upload thread's shared context, or {@code null}.
+     * The graphics context of the HD image upload thread, sharing the window's objects, or {@code null} without one.
      */
-    private @Nullable HostWindow uploadWindow;
+    private @Nullable SharedGraphicsContext uploadContext;
 
     private @Nullable WorldRenderer renderer;
 
     /**
-     * The frames the frame loop has drawn, and the host time of the previous frame's input update in seconds.
+     * The frames the frame loop has drawn, the scene time of the previous pass in milliseconds, which the next pass measures its elapsed time
+     * from, and whether a replay load or a loading step of the last pass ran after its scene time was taken, so the next pass measures from its
+     * own scene time.
      */
     private int renderedFrames;
-    private double previousFrameTime;
+    private long previousPassTime;
+    private boolean passClockStale;
 
     private @Nullable String statusMessage;
     private long statusDeadline;
@@ -985,13 +989,6 @@ public final class Main {
     private long pendingCommandFrame;
 
     private @Nullable Path pendingShot;
-
-    /**
-     * The test-only input script ({@code --input-script}), fed through the window's input paths.
-     */
-    private @Nullable InputScript inputScript;
-    private long inputScriptFrame;
-
     /**
      * The frame file of {@code /graphics <quality> <file>}: the first loading frame is captured.
      */
@@ -1021,7 +1018,6 @@ public final class Main {
     private short @Nullable [] gammaRamp;
 
     private boolean blankCursorSet;
-
     /**
      * The platform pointer of the window: it shows the game cursor where the cursor is not drawn into the frame, and the blank pointer of a
      * captured game view; created on first use.
@@ -1042,19 +1038,16 @@ public final class Main {
     private boolean sessionEndsWithNotice;
 
     private @Nullable UnitSpeech unitSpeech;
-
     private UnitSpeech.@Nullable Output unitSpeechOutput;
 
     private long alertCooldownEnd;
 
     private @Nullable ApmTracker apmTracker;
-
     /**
      * The running local-player action counter.
      */
     private @Nullable ApmTracker liveApmTracker;
     private @Nullable ClientSession liveApmSession;
-
     private @Nullable ClientSession apmSession;
 
     private boolean automaticPlaybackStarted;
@@ -1062,9 +1055,15 @@ public final class Main {
     private boolean seekSequenceEnded;
 
     /**
-     * The mod's resource provider, or {@code null} when the client opens its own from the game directory.
+     * The mod's opened installation, which the mod closes, or {@code null} when the client opens its own from the game directory.
      */
-    private final @Nullable ScrResourceProvider resources;
+    private final @Nullable ScrInstallation installation;
+    /**
+     * The installation the client opened itself from the game directory with its client resources, which it closes at its end, or {@code null}
+     * before then and with the mod's installation.
+     */
+    private @Nullable ScrInstallation openedInstallation;
+
     /**
      * The Beacon.Link sessions of the multiplayer screens: the run's Beacon.Link at the nodes of the runtime's command line.
      */
@@ -1077,16 +1076,21 @@ public final class Main {
      * The run's build identity, which the desync dumps of network games name.
      */
     private final @NotNull String build;
+
     /**
      * The client resources for the whole run ({@link ClientContext}), opened on first use.
      */
     @Nullable ClientContext clientContext;
 
     @Nullable ConsoleView consoleView;
-
     @Nullable ConsoleModel consoleModel;
 
     @Nullable WorldInterface worldInterface;
+    private @Nullable ScrCursorResolver cursorResolver;
+    /**
+     * The presenter of the game screen's cursor, whose context the client places as the animated cursor ({@link #placeGameCursor}).
+     */
+    private final @NotNull ScrCursorPresenter cursorPresenter;
 
     private boolean systemCursorHidden;
 
@@ -1096,14 +1100,16 @@ public final class Main {
     private @Nullable SoundTable soundTable;
 
     /**
-     * The interface scroll ticks this pass runs.
+     * The interface scroll ticks this pass runs, and whether a game started during the blocking load of the last pass, which stamped its
+     * interface clock at the scene time from before the load ({@link ClientSession#stampInterfaceClock}).
      */
     private int interfaceTicksDue;
+    private boolean interfaceClockStale;
 
     /**
-     * The SD interface layer being drawn ({@link #drawSdInterface}), or {@code 0}.
+     * The SD interface layer being drawn ({@link #drawSdInterface}), or {@code null}.
      */
-    private int sdInterfaceFramebuffer;
+    private @Nullable RenderTarget sdInterfaceTarget;
     private int sdInterfaceWidth;
     private int sdInterfaceHeight;
     /**
@@ -1112,13 +1118,12 @@ public final class Main {
     private boolean sdInterfaceDrawn;
 
     boolean debugView;
-
     private int debugVisionPlayer;
 
     /**
      * Optional per-frame phase timing ({@link FrameTiming}); {@code null} when disabled.
      */
-    private final @Nullable FrameTiming frameTiming;
+    private @Nullable FrameTiming frameTiming;
 
     /**
      * The progress of the HD preload shown by a loading frame, or a negative value when none is shown.
@@ -1167,8 +1172,19 @@ public final class Main {
     private int fullscreenMode;
     private int appliedGamma;
 
-    private final @NotNull SteppedScrollRate scrollRate;
-    private final @NotNull CameraScroll cameraScroll;
+    /**
+     * The target of the client's camera, replay, console and preview commands.
+     */
+    private final @NotNull ClientCommandTarget commandTarget;
+
+    /**
+     * The camera driver of the game screen, which also steps the Center View scroll of the triggers.
+     */
+    final @NotNull ScrCameraDriver cameraDriver;
+    /**
+     * The pointer the native scroll reads ({@link #createScrollPointer}), the game screen's pointer.
+     */
+    private final @NotNull ScreenPointer scrollPointer;
 
     private @NotNull PointerMode pointerMode;
     /**
@@ -1187,9 +1203,10 @@ public final class Main {
      */
     private float appliedEffectsGain;
 
-    final byte @NotNull [] keyStates;
-
-    final @NotNull CameraTargetScroll centerViewScroll;
+    /**
+     * The native key states of the virtual keys, which the recorder of the client-wide input writes ({@link #recordInput}).
+     */
+    private final byte @NotNull [] keyStates;
 
     /**
      * The textures of the drawn screen overlay and of the console dialog pictures ({@link #drawScreenOverlay}), and the palette of this frame.
@@ -1197,6 +1214,7 @@ public final class Main {
     private final @NotNull ScreenOverlayTexture screenOverlay;
     private final @NotNull ScreenOverlayTexture consoleSurfaces;
     private final int @NotNull [] screenOverlayCycled;
+
     /**
      * The painter of the plugins' draw lists ({@link #preparePluginPainter}), made with the interface renderer, and the minimap placement of
      * this frame.
@@ -1205,9 +1223,6 @@ public final class Main {
     private final float @NotNull [] minimapPlacement;
 
     private int seekSequenceIndex;
-
-    private final @NotNull DoublePressDetector doubleClicks;
-    private @Nullable WindowInput input;
 
     private final @NotNull DebugOverlay debugOverlay;
 
@@ -1227,6 +1242,26 @@ public final class Main {
      * The running game accelerator handler.
      */
     final @NotNull GameAcceleratorHandler acceleratorHandler;
+
+    /**
+     * The client-wide input handlers of the engine client ({@link SceneClient#addInputHandler}), added when the client opens and removed when it
+     * closes: the recorder of the pointer, the buttons and the native key states ({@link #recordInput}), the client-wide hotkeys
+     * ({@link #handleClientKey}) and the steps of the active client state that the native order puts before the dialogs
+     * ({@link #routeLeadingInput}).
+     */
+    private final @NotNull InputHandler inputRecorder;
+    private final @NotNull InputHandler clientKeys;
+    private final @NotNull InputHandler leadingInput;
+
+    /**
+     * The input event of the engine client the recorder took last, in framebuffer pixels, until the active client state handles it: the open
+     * dialog the layer stack hands the event to, or else the scene, routes it once ({@link #takePendingInput}).
+     */
+    private @Nullable InputEvent pendingInput;
+    /**
+     * Whether the client hands an event again at its own pointer ({@link #routeAtPointer}), which the recorder lets pass as it is.
+     */
+    private boolean pointerRouting;
 
     /**
      * The game state the multiplayer game menu pages read ({@link GameMenu#refresh}).
@@ -1270,9 +1305,15 @@ public final class Main {
     private int appliedGameSpeedOption;
 
     private @Nullable Path pendingReplay;
+    /**
+     * The loading caption of a pending replay on the frame {@link #beginPass} presents for it before the load ({@link #renderCaption}), else
+     * {@code null}.
+     */
+    private @Nullable String loadingCaption;
 
     int framebufferWidth;
     int framebufferHeight;
+
     int viewWidth;
     int viewHeight;
     /**
@@ -1286,7 +1327,17 @@ public final class Main {
      */
     private final @NotNull ScrWorldPass worldPass;
     private final @NotNull PlacementPreviewLayer placementLayer;
+
     final @NotNull ReplayPlayback playback;
+
+    /**
+     * The frames the running paced pass ran and what its last frame did ({@link #runPacedFrame}), and whether the presentation of its last frame
+     * staged a saved-game load ({@link #presentFrame()}).
+     */
+    private int pacedFrames;
+    private int pacedResult;
+    private boolean savedGameStaged;
+
     /**
      * The draw throttle of a live game with a short override frame ({@link ClientSession#isDrawThrottled()}): passes between two drawn frames run
      * only input and simulation, and the frame timing row of a drawn frame covers the passes before it ({@link #presentSkipped}). The user's frame
@@ -1294,6 +1345,11 @@ public final class Main {
      */
     private final @NotNull PresentThrottle presentThrottle;
     private boolean presentSkipped;
+    /**
+     * The frame rate limit of the graphics options last written into the display's frame limits ({@link #applyDisplayPacing}), {@code 0} while
+     * the options set none.
+     */
+    private int appliedFrameRateLimit;
 
     private final @NotNull WorldSkin worldSkin;
 
@@ -1304,40 +1360,50 @@ public final class Main {
 
     private long windowModeTime;
 
-    private final @NotNull ConsoleCommandRegistry commands;
+    /**
+     * The client's slash commands with those of the shown game screen, created again whenever a game screen closes
+     * ({@link #resetCommandRegistry}).
+     */
+    private @NotNull ConsoleCommandRegistry commands;
 
     /**
      * Creates a {@link Main} instance.
      *
-     * @param options   the configured launch and live client settings
-     * @param resources the mod's resource provider, or {@code null} to open one from the game directory
+     * @param platform     the client platform the run opens its host, window, audio and video on
+     * @param options      the configured launch and live client settings
+     * @param installation the mod's opened installation, or {@code null} to open one from the game directory
      */
-    Main(@NotNull ClientOptions options, @Nullable ScrResourceProvider resources) {
-        this(options, resources, null, ScrTextPresenter.UNCHANGED, UNKNOWN_BUILD);
+    Main(@NotNull ClientPlatform platform, @NotNull ClientOptions options, @Nullable ScrInstallation installation) {
+        this(platform, options, installation, null, ScrTextPresenter.UNCHANGED, UNKNOWN_BUILD);
     }
 
     /**
      * Creates a {@link Main} instance with the run's Beacon.Link, its text presenter and its build identity.
      *
+     * @param platform      the client platform the run opens its host, window, audio and video on
      * @param options       the configured launch and live client settings
-     * @param resources     the mod's resource provider, or {@code null} to open one from the game directory
+     * @param installation  the mod's opened installation, or {@code null} to open one from the game directory
      * @param beaconLink    the run's Beacon.Link, or {@code null} if the run offers none
      * @param textPresenter how the client shows map texts and the texts of other players
      * @param build         the run's build identity, which the desync dumps of network games name
      */
-    Main(@NotNull ClientOptions options, @Nullable ScrResourceProvider resources, @Nullable BeaconLink beaconLink,
-         @NotNull ScrTextPresenter textPresenter, @NotNull String build) {
-        this.clientHost = null;
+    Main(@NotNull ClientPlatform platform, @NotNull ClientOptions options, @Nullable ScrInstallation installation,
+         @Nullable BeaconLink beaconLink, @NotNull ScrTextPresenter textPresenter, @NotNull String build) {
+        this.platform = platform;
+
+        this.sceneClient = null;
+        this.openScenes  = 0;
 
         this.hostWindow = null;
         this.clipboard  = new WindowClipboard(() -> this.hostWindow);
 
-        this.uploadWindow = null;
+        this.uploadContext = null;
 
         this.renderer = null;
 
-        this.renderedFrames    = 0;
-        this.previousFrameTime = 0;
+        this.renderedFrames   = 0;
+        this.previousPassTime = 0;
+        this.passClockStale   = false;
 
         this.statusMessage  = null;
         this.statusDeadline = 0;
@@ -1378,11 +1444,7 @@ public final class Main {
 
         this.pendingCommandFrame = 0;
 
-        this.pendingShot = null;
-
-        this.inputScript      = null;
-        this.inputScriptFrame = 0;
-
+        this.pendingShot        = null;
         this.pendingLoadingShot = null;
 
         this.mouseButtonsWord = 0;
@@ -1397,8 +1459,7 @@ public final class Main {
         this.gammaRamp = null;
 
         this.blankCursorSet = false;
-
-        this.cursorSurface = null;
+        this.cursorSurface  = null;
 
         this.musicDucked = false;
 
@@ -1406,51 +1467,52 @@ public final class Main {
 
         this.sessionEndsWithNotice = false;
 
-        this.unitSpeech = null;
-
+        this.unitSpeech       = null;
         this.unitSpeechOutput = null;
 
         this.alertCooldownEnd = 0;
 
-        this.apmTracker = null;
-
+        this.apmTracker     = null;
         this.liveApmTracker = null;
         this.liveApmSession = null;
-
-        this.apmSession = null;
+        this.apmSession     = null;
 
         this.automaticPlaybackStarted = false;
 
         this.seekSequenceEnded = false;
 
-        this.resources     = resources;
+        this.installation       = installation;
+        this.openedInstallation = null;
+
         this.beaconLink    = new BeaconLinkAccess(beaconLink);
         this.textPresenter = textPresenter;
         this.build         = build;
+
         this.clientContext = null;
 
-        this.consoleView = null;
-
+        this.consoleView  = null;
         this.consoleModel = null;
 
-        this.worldInterface = null;
+        this.worldInterface  = null;
+        this.cursorResolver  = null;
+        this.cursorPresenter = new ScrCursorPresenter();
 
         this.systemCursorHidden = false;
 
         this.soundTable = null;
 
-        this.interfaceTicksDue = 0;
+        this.interfaceTicksDue   = 0;
+        this.interfaceClockStale = false;
 
-        this.sdInterfaceFramebuffer = 0;
-        this.sdInterfaceWidth       = 0;
-        this.sdInterfaceHeight      = 0;
-        this.sdInterfaceDrawn       = false;
+        this.sdInterfaceTarget = null;
+        this.sdInterfaceWidth  = 0;
+        this.sdInterfaceHeight = 0;
+        this.sdInterfaceDrawn  = false;
 
-        this.debugView = false;
-
+        this.debugView         = false;
         this.debugVisionPlayer = 0;
 
-        this.frameTiming = FramePhaseUtils.open(options.getInstallLayout());
+        this.frameTiming = null;
 
         this.loadingProgress = -1;
         this.loading         = new LoadingService();
@@ -1475,10 +1537,11 @@ public final class Main {
         this.fullscreenMode = GraphicsSettings.WINDOWED_FULLSCREEN;
         this.appliedGamma   = GraphicsSettings.DEFAULT_GAMMA;
 
-        ScrollStepTable scrollSteps = new ScrScrollStepTable(this::readLocalInterface);
+        this.commandTarget = new ClientCommandTarget(this);
 
-        this.scrollRate   = new SteppedScrollRate(scrollSteps);
-        this.cameraScroll = new CameraScroll(SCROLL_EDGE_WIDTH, this.scrollRate);
+        this.cameraDriver  = new ScrCameraDriver(this.gameViewport, new ScrScrollStepTable(this::readLocalInterface), this.createCameraDriverHost(),
+                                                 this.commandTarget);
+        this.scrollPointer = this.createScrollPointer();
 
         this.pointerMode   = PointerMode.NORMAL;
         this.pointerClip   = null;
@@ -1489,18 +1552,14 @@ public final class Main {
 
         this.keyStates = new byte[LocalKeyStates.SIZE];
 
-        this.centerViewScroll = new CameraTargetScroll(CENTER_VIEW_ALIGNMENT, CENTER_VIEW_SPEED, scrollSteps);
-
         this.screenOverlay       = new ScreenOverlayTexture(PaletteAnimation.COLOR_COUNT);
         this.consoleSurfaces     = new ScreenOverlayTexture(PaletteAnimation.COLOR_COUNT);
         this.screenOverlayCycled = new int[PaletteAnimation.COLOR_COUNT];
-        this.pluginPainter       = null;
-        this.minimapPlacement    = new float[ConsoleView.MINIMAP_PLACEMENT_VALUES];
+
+        this.pluginPainter    = null;
+        this.minimapPlacement = new float[ConsoleView.MINIMAP_PLACEMENT_VALUES];
 
         this.seekSequenceIndex = -1;
-
-        this.doubleClicks = new DoublePressDetector();
-        this.input        = null;
 
         this.debugOverlay = new DebugOverlay();
 
@@ -1537,12 +1596,19 @@ public final class Main {
 
         this.acceleratorHandler = new GameAcceleratorHandler(this);
 
+        this.inputRecorder = this::recordInput;
+        this.clientKeys    = this::handleClientKey;
+        this.leadingInput  = this::routeLeadingInput;
+
+        this.pendingInput   = null;
+        this.pointerRouting = false;
+
         this.menuContext = this.createMenuContext();
 
         this.chatHistory = new ChatHistory();
 
         this.masterFade   = new MasterFade();
-        this.pointerSpeed = new PointerSpeed(SystemPointerSpeed.getDefault());
+        this.pointerSpeed = new PointerSpeed(platform.getExtras().findPointerSpeed());
 
         this.pendingLatency = NO_LATENCY;
 
@@ -1559,13 +1625,15 @@ public final class Main {
 
         this.appliedGameSpeedOption = options.getGameSpeed();
 
-        this.pendingReplay = options.getMelee() != null ? options.getMelee().getMap() : options.getReplayPath();
+        this.pendingReplay  = options.getMelee() != null ? options.getMelee().getMap() : options.getReplayPath();
+        this.loadingCaption = null;
 
         this.framebufferWidth  = options.getWindowWidth();
         this.framebufferHeight = options.getWindowHeight();
-        this.viewWidth         = options.getWindowWidth();
-        this.viewHeight        = options.getWindowHeight();
-        this.viewSurface       = UiSurface.of(options.getWindowWidth(), options.getWindowHeight(), DisplayScale.ONE);
+
+        this.viewWidth   = options.getWindowWidth();
+        this.viewHeight  = options.getWindowHeight();
+        this.viewSurface = UiSurface.of(options.getWindowWidth(), options.getWindowHeight(), DisplayScale.ONE);
 
         ScrWorldPass.Context worldContext = new ScrWorldPass.Context() {
             /**
@@ -1591,10 +1659,6 @@ public final class Main {
              */
             @Override
             public @Nullable WorldOverlayState prepareOverlay() {
-                if (Main.this.isConsoleShown()) {
-                    Main.this.ensureConsoleModel();
-                }
-
                 return Main.this.worldInterface;
             }
 
@@ -1631,23 +1695,29 @@ public final class Main {
              * Draws the commands of the plugins' draw lists in {@link ScrDrawList.Space#GROUND} into the world view's target
              * ({@link SceneRenderer#drawExternal}).
              *
-             * @param framebuffer the framebuffer of the target
-             * @param width       the target width in pixels
-             * @param height      the target height in pixels
-             * @param renderer    the world renderer of the pass, whose camera, scale and view place the map in the target
+             * @param target   the render target of the world view
+             * @param width    the target width in pixels
+             * @param height   the target height in pixels
+             * @param renderer the world renderer of the pass, whose camera, scale and view place the map in the target
              */
             @Override
-            public void paintGround(int framebuffer, int width, int height, @NotNull WorldRenderer renderer) {
-                Main.this.drawGroundLists(framebuffer, width, height, renderer);
+            public void paintGround(@NotNull RenderTarget target, int width, int height, @NotNull WorldRenderer renderer) {
+                Main.this.drawGroundLists(target, width, height, renderer);
             }
         };
 
         this.placementLayer = new PlacementPreviewLayer(() -> this.session, this.gameClientState.getInspection(), worldContext);
         this.worldPass      = new ScrWorldPass(worldContext, List.of(this.placementLayer));
-        this.playback       = new ReplayPlayback(options.getSpeedIndex());
 
-        this.presentThrottle = new PresentThrottle(GameSpeed.THROTTLED_DRAW_INTERVAL);
-        this.presentSkipped  = false;
+        this.playback = new ReplayPlayback(options.getSpeedIndex());
+
+        this.pacedFrames     = 0;
+        this.pacedResult     = FRAME_RAN;
+        this.savedGameStaged = false;
+
+        this.presentThrottle       = new PresentThrottle(GameSpeed.THROTTLED_DRAW_INTERVAL);
+        this.presentSkipped        = false;
+        this.appliedFrameRateLimit = NO_FRAME_LIMIT;
 
         this.placementLayer.setPass(this.worldPass);
 
@@ -1689,21 +1759,27 @@ public final class Main {
     }
 
     /**
-     * @return {@code true} if the glue screens are open with no session running or loading, {@code false} otherwise
+     * @return {@code true} if a game runs or the next pass loads one ({@link #pendingReplay}), {@code false} otherwise
      */
-    private boolean isGlueActive() {
-        return this.glueState.isOpen() && this.session == null && this.pendingReplay == null;
+    boolean isGamePending() {
+        return this.session != null || this.pendingReplay != null;
     }
 
     /**
      * Returns the selected scene backend. Both backends receive the same extraction of the game state; the HD backend is created on first use for the
-     * loaded map and falls back to the classic backend with a warning when its assets fail.
+     * loaded map and falls back to the classic backend with a warning when its assets fail; the classic backend draws while the HD terrain
+     * preloads.
      *
      * @return the selected scene backend
      */
     private @NotNull SceneRenderer getSceneRenderer() {
-        ClassicSceneRenderer classic = this.worldSkin.prepareClassicScene(this.requireRenderer(), this.requireSession().getStorage(),
-                                                                          this.requireSession().getGameData().getAddedGraphics(),
+        ClientContext client = this.clientContext;
+
+        if (client == null) {
+            throw Exceptions.newIllegalStateException("The client resources are not open.");
+        }
+
+        ClassicSceneRenderer classic = this.worldSkin.prepareClassicScene(this.requireRenderer(), client.getResources(),
                                                                           this.requireSession().getView().getMap().getTileset());
 
         if (this.worldSkin.getQuality() == null) {
@@ -1721,8 +1797,15 @@ public final class Main {
             }
         }
 
+        HdSceneRenderer hdScene = this.worldSkin.getHdScene();
+
+        if (hdScene == null || hdScene.isPreloading()) {
+            return classic;
+        }
+
         return this.worldSkin.prepareHdScene(this.options.getGraphicsSettings().isSmoothTurning(),
-                                             this.options.getGraphicsSettings().isEnvironmentEffects());
+                                             this.options.getGraphicsSettings().isEnvironmentEffects(),
+                                             this.getSceneTime());
     }
 
     /**
@@ -1745,7 +1828,11 @@ public final class Main {
     }
 
     /**
-     * @return {@code true} if the pointer is on the map view and not on the console, {@code false} otherwise
+     * Tells whether the pointer is on the map view: inside the game view's columns and not on the console art, which the game screen's HUD
+     * takes through its console plate ({@link ScrConsolePlate}). Without a game screen there is no HUD and no map view, so nothing acts through
+     * the drawn console on the map.
+     *
+     * @return {@code true} if the game screen is built and the pointer is on the map view and not on the console, {@code false} otherwise
      */
     boolean isOnMapView() {
         if (!this.isConsoleShown() || this.pointerHorizontal >= this.viewWidth || this.pointerVertical >= this.viewHeight) {
@@ -1756,9 +1843,15 @@ public final class Main {
             return false;
         }
 
-        ConsoleLayout layout = this.requireConsoleView().getLayout();
+        GameScreen screen = this.getGameScreen();
 
-        return layout == null || !this.consoleView.isConsoleHit(this.pointerHorizontal, this.pointerVertical);
+        if (screen == null) {
+            return false;
+        }
+
+        HudPart plate = screen.getHud().getConsolePlate();
+
+        return plate == null || !plate.getWidget().isAt(this.pointerHorizontal, this.pointerVertical);
     }
 
     private boolean isLiveSession() {
@@ -1816,16 +1909,13 @@ public final class Main {
     }
 
     /**
-     * Creates the game screen's camera of the edge and key scroll and the jumps: a session's camera, its range ending at the play view rows.
+     * Creates the play view camera of a session: its camera as the game screen's camera, its range ending at the play view rows.
      *
      * @param session the session
      * @return the created {@link GameScreenCamera} instance
      */
     private @NotNull GameScreenCamera createPlayViewCamera(@NotNull ClientSession session) {
-        GameMap map = session.getView().getMap();
-
-        return GameScreenCamera.ofPlayView(session.getCamera(), this.gameViewport, map.getWidth() * TerrainTileset.TILE_SIZE,
-                                           map.getHeight() * TerrainTileset.TILE_SIZE);
+        return GameScreenCamera.ofPlayView(session.getCamera(), this.gameViewport);
     }
 
     /**
@@ -1835,6 +1925,109 @@ public final class Main {
      */
     private @NotNull LocalInterfaceState readLocalInterface() {
         return this.requireSession().getPresentation().getInterfaceLink().getLocalInterface();
+    }
+
+    /**
+     * Creates the {@link ScrCameraDriver.Host} instance that the camera driver reads the running game through.
+     *
+     * @return the created {@link ScrCameraDriver.Host} instance
+     */
+    private ScrCameraDriver.@NotNull Host createCameraDriverHost() {
+        return new ScrCameraDriver.Host() {
+            /**
+             * @return the camera of the running game
+             */
+            @Override
+            public @NotNull ClientCamera getClientCamera() {
+                return Main.this.requireSession().getCamera();
+            }
+
+            /**
+             * @return {@code true} if the scroll pauses: no console layout, a popup over a live game or a confined pointer, {@code false} otherwise
+             */
+            @Override
+            public boolean isScrollPaused() {
+                ConsoleLayout layout = Main.this.consoleView == null ? null : Main.this.consoleView.getLayout();
+
+                return layout == null || Main.this.requireSession().isLive() && Main.this.isGamePopupOpen() ||
+                       Main.this.gameClientState.isPointerConfined();
+            }
+
+            /**
+             * @return {@code true} if a popup holds a live single-player game ({@link #isSinglePlayerPaused}), {@code false} otherwise
+             */
+            @Override
+            public boolean isCenterViewPaused() {
+                return Main.this.isSinglePlayerPaused();
+            }
+
+            /**
+             * @param key a scroll key
+             * @return {@code true} if the window holds the key down and the key scrolls (Home only in a live game), {@code false} otherwise
+             */
+            @Override
+            public boolean isScrollKeyDown(@NotNull Key key) {
+                return (Main.this.requireSession().isLive() || key != Key.HOME) && Main.this.isWindowKeyDown(key);
+            }
+
+            /**
+             * @param input a kind of the local player's camera input
+             * @return {@code true} if the running game's plugins block the input ({@link ScrGameView#isCameraInputBlocked}), {@code false} otherwise
+             */
+            @Override
+            public boolean isCameraInputBlocked(@NotNull ScrCameraInput input) {
+                return Main.this.isCameraInputBlocked(input);
+            }
+
+            /**
+             * @return the key scroll speed of the options
+             */
+            @Override
+            public int getKeyScrollSpeed() {
+                return Main.this.options.getInterfaceSettings().getKeyScroll();
+            }
+
+            /**
+             * @return the mouse scroll speed of the options
+             */
+            @Override
+            public int getEdgeScrollSpeed() {
+                return Main.this.options.getInterfaceSettings().getMouseScroll();
+            }
+        };
+    }
+
+    /**
+     * Creates a {@link ScreenPointer} instance that gives the game screen ({@link GameScreen#getPointer}) the pointer the native scroll reads:
+     * the client's pointer while it is in the window ({@link #isScrollPointerInWindow}), else no pointer ({@link ScrCameraDriver#NO_POINTER}).
+     * The game screen is laid out in window pixels ({@link #layOutGameScreen}), the units of the client's pointer.
+     *
+     * @return the created {@link ScreenPointer} instance
+     */
+    private @NotNull ScreenPointer createScrollPointer() {
+        return new ScreenPointer() {
+            /**
+             * Returns the window column of the pointer while the pointer is in the window ({@link #isScrollPointerInWindow}), else
+             * {@link ScrCameraDriver#NO_POINTER}.
+             *
+             * @return the logical column of the pointer, negative without pointer
+             */
+            @Override
+            public float getPointerX() {
+                return Main.this.isScrollPointerInWindow() ? Main.this.pointerHorizontal : ScrCameraDriver.NO_POINTER;
+            }
+
+            /**
+             * Returns the window row of the pointer while the pointer is in the window ({@link #isScrollPointerInWindow}), else
+             * {@link ScrCameraDriver#NO_POINTER}.
+             *
+             * @return the logical row of the pointer
+             */
+            @Override
+            public float getPointerY() {
+                return Main.this.isScrollPointerInWindow() ? Main.this.pointerVertical : ScrCameraDriver.NO_POINTER;
+            }
+        };
     }
 
     /**
@@ -1862,21 +2055,31 @@ public final class Main {
         return this.pendingLatency != NO_LATENCY ? this.pendingLatency : live.getLatency();
     }
 
-    private boolean isOptionAvailable(@NotNull String key) {
-        return switch (key) {
-            case "game.gameSpeed" -> this.session == null || this.requireSession().isLive() && !this.requireSession().isNetworkGame();
-            case "input.mouseConfine" -> !this.isFullScreen();
-            case "audio.cinematicSubtitles", "audio.originalUnitVoices", "audio.originalCampaign" -> this.session == null;
-            // Disable Hardware Cursor while Mouse Scaling is enabled.
-            case "input.hardwareCursor" -> !this.options.getInterfaceSettings().isMouseScaling();
-            default -> true;
-        };
+    private boolean isOptionAvailable(@NotNull SettingKey<?> key) {
+        if (key.equals(ScrOptions.GAME_SPEED)) {
+            return this.session == null || this.requireSession().isLive() && !this.requireSession().isNetworkGame();
+        }
+
+        if (key.equals(ScrOptions.MOUSE_CONFINE)) {
+            return !this.isFullScreen();
+        }
+
+        if (key.equals(ScrOptions.CINEMATIC_SUBTITLES) || key.equals(ScrOptions.ORIGINAL_UNIT_VOICES) || key.equals(ScrOptions.ORIGINAL_CAMPAIGN)) {
+            return this.session == null;
+        }
+
+        // Disable Hardware Cursor while Mouse Scaling is enabled.
+        if (key.equals(ScrOptions.HARDWARE_CURSOR)) {
+            return !this.options.getInterfaceSettings().isMouseScaling();
+        }
+
+        return true;
     }
 
     /**
      * @return the glue's open popups over the game, bottom first, as modal dialog layers (none without a popup)
      */
-    @NotNull List<ScrDialogLayer> getGluePopupLayers() {
+    @NotNull List<ScrDialog> getGluePopupLayers() {
         return this.glueState.isOverGame() ? this.glueState.getPopupLayers() : List.of();
     }
 
@@ -1905,7 +2108,7 @@ public final class Main {
      * @return the next-scenario name, or {@code null} when none is present
      */
     private @Nullable String getNextScenario() {
-        TriggerContext context = this.requireSession().getView().getTriggerContext();
+        ScrTriggerContext context = this.requireSession().getView().getTriggerContext();
         MapStringSection strings = this.requireSession().getPresentation().getInterfaceLink().getMessageLines().getMapStringSection();
 
         if (context == null || strings == null || context.getNextScenarioString() == 0) {
@@ -2011,21 +2214,6 @@ public final class Main {
         return null;
     }
 
-    /**
-     * @param key the key
-     * @return {@code true} if the window or input script holds the key down, {@code false} otherwise
-     */
-    private boolean isKeyDown(@NotNull Key key) {
-        if (this.isWindowKeyDown(key)) {
-            return true;
-        }
-
-        // A hidden window has no key state of its own: an input script's held keys come from its key events.
-        int virtualKey = VirtualKeys.of(key);
-
-        return this.inputScript != null && virtualKey >= 0 && virtualKey < this.keyStates.length && this.keyStates[virtualKey] != 0;
-    }
-
     private int getPlayerColor(int owner) {
         Player player = owner >= 0 && owner < PlayerTable.PLAYER_SLOTS ? this.requireSession().getView().getPlayerTable().getPlayer(owner) : null;
 
@@ -2098,7 +2286,7 @@ public final class Main {
         CursorSurface surface = this.cursorSurface;
 
         if (surface == null) {
-            surface            = this.requireHostWindow().createCursorSurface();
+            surface            = this.requireSceneClient().getCursor();
             this.cursorSurface = surface;
         }
 
@@ -2106,11 +2294,44 @@ public final class Main {
     }
 
     /**
-     * @return the client state that owns the window's input: the menus while they are active, otherwise the game
+     * Returns the client state that owns the window's input: the one the current scene picks ({@link ScrClientScene#getInputState}), or the
+     * one over a game without a scene ({@link #getGameInputState}).
+     *
+     * @return the client state that owns the window's input
      */
-    private @NotNull InputListener getActiveState() {
-        // Over a game the glue's popup (the options popup) is a modal dialog and takes every input while it is open.
-        return this.isGlueActive() || this.isGluePopupOverGame() ? this.glueState : this.gameClientState;
+    private @NotNull ClientState getInputState() {
+        ScrClientScene scene = this.findScene();
+
+        return scene != null ? scene.getInputState() : this.getGameInputState();
+    }
+
+    /**
+     * Returns the client state that owns the window's input over a game: the glue while its popup (the options popup, a modal dialog) is open
+     * over the game, otherwise the game.
+     *
+     * @return the client state that owns the window's input over a game
+     */
+    @NotNull ClientState getGameInputState() {
+        return this.isGluePopupOverGame() ? this.glueState : this.gameClientState;
+    }
+
+    /**
+     * @return the current scene of the engine client, or {@code null} before the client is open or without a scene of the client
+     */
+    private @Nullable ScrClientScene findScene() {
+        SceneClient client = this.sceneClient;
+        ClientScene current = client != null ? client.getScenes().getScene() : null;
+
+        return current instanceof ScrClientScene scene ? scene : null;
+    }
+
+    /**
+     * @return the game scene the window shows, also under the loading scene ({@link ScrClientScene#getShownScene}), else {@code null}
+     */
+    @Nullable GameScene findGameScene() {
+        ScrClientScene scene = this.findScene();
+
+        return scene != null && scene.getShownScene() instanceof GameScene shown ? shown : null;
     }
 
     /**
@@ -2150,135 +2371,130 @@ public final class Main {
 
 
     /**
-     * Creates the window and its OpenGL context on the engine host ({@link ClientHost}), runs the host's frame loop over {@link #runFrame} until
-     * the window closes or the frame limit ends it, and releases the client resources in reverse order.
+     * Opens a scene of the client ({@link ScrClientScene}); the first scene opens the client on the engine client ({@link #open}).
      *
-     * @throws IOException           if a screenshot cannot be written, a bounded replay load fails or a smoke run cannot load unit images
-     * @throws IllegalStateException if the windowing library cannot be initialized or cannot create the client window
+     * @param client the engine client
+     * @throws IOException if the world renderer cannot be created
      */
-    private void run() throws IOException {
+    void openScene(@NotNull SceneClient client) throws IOException {
+        if (this.openScenes == 0) {
+            this.open(client);
+        }
+
+        this.openScenes++;
+    }
+
+    /**
+     * @return {@code true} if one scene of the client is open, whose close ends the client, {@code false} otherwise
+     */
+    boolean isLastScene() {
+        return this.openScenes == 1;
+    }
+
+    /**
+     * Closes a scene of the client; the last scene ends the client ({@link #close}).
+     */
+    void closeScene() {
+        this.openScenes--;
+
+        if (this.openScenes == 0) {
+            this.close();
+        }
+    }
+
+    /**
+     * Opens the client on the engine client: takes its window, its graphics device and its pointer, creates the world renderer, the shared
+     * upload context and the frame timing, binds the window's input method to the edit controls ({@link InputMethod#install}) and adds the
+     * client-wide input handlers ({@link #inputRecorder}, {@link #clientKeys}, {@link #leadingInput}); compositions and dropped files arrive as
+     * input events. The client's scenes run the passes and render the frames ({@link ScrClientScene}); the engine client shell presents them.
+     *
+     * @param client the engine client
+     * @throws IOException if the world renderer cannot be created
+     */
+    private void open(@NotNull SceneClient client) throws IOException {
         // Set the archive locale before opening maps. The configured language takes effect on the next startup; languages other than enUS, deDE,
         // esES, frFR and itIT use enUS for map archives.
         MpqArchive.setLocale(MpqArchive.toStormLocale(this.getTextLocale()));
 
         this.simulationWatchdog.setStallListener(() -> this.replayWriter.saveStalled(this.session));
 
-        ClientHost host = ClientHost.initialize();
+        HostWindow mainWindow = client.getDisplay().getWindow();
+        GraphicsDevice device = mainWindow.getGraphicsDevice();
 
-        this.clientHost = host;
+        this.sceneClient = client;
+        this.hostWindow  = mainWindow;
 
-        try {
-            // A visible window's size is in the units of its monitor's display scale. A hidden (screenshot) window has no frame, so that a
-            // screen-sized client area is not cut by the frame, and is sized in pixels at its own display scale (--content-scale).
-            boolean hidden = this.options.isHidden();
-            float hiddenScale = hidden ? this.options.getContentScale() : 1;
-            WindowSettings settings = WindowSettings.builder(WINDOW_TITLE,
-                                                             Math.round(this.options.getWindowWidth() * hiddenScale),
-                                                             Math.round(this.options.getWindowHeight() * hiddenScale))
-                                                    .setMinimumSize(MINIMUM_WINDOW_WIDTH, MINIMUM_WINDOW_HEIGHT)
-                                                    .setDecorated(!hidden)
-                                                    .setScaledToMonitor(!hidden)
-                                                    .build();
-            HostWindow mainWindow = host.createWindow(settings);
+        this.applyDisplayPacing();
 
-            this.hostWindow = mainWindow;
+        // A graphics context that shares the window's objects: the HD image set uploads its load there on a thread of its own, overlapping
+        // the render thread's work (null if it cannot be created: uploads stay here).
+        this.uploadContext = device.createSharedContext();
+        this.renderer      = new WorldRenderer(device);
+        this.frameTiming   = FramePhaseUtils.open(this.options.getInstallLayout(), device);
 
-            // A hidden window whose context shares the window's objects: the HD image set uploads its load there on a thread of its own, overlapping
-            // the render thread's work (0 if it cannot be created: uploads stay here).
-            HostWindow sharedWindow = host.createSharedContextWindow(mainWindow, UPLOAD_WINDOW_WIDTH, UPLOAD_WINDOW_HEIGHT);
+        this.updateDimensions();
+        this.installTextInput();
+        this.applyWindowMode();
+        this.placeOpeningPointer();
 
-            this.uploadWindow = sharedWindow;
-            mainWindow.makeContextCurrent();
-            this.applySwapInterval();
-            host.createCapabilities();
-            this.renderer = new WorldRenderer();
-            this.updateDimensions();
-            this.installCallbacks();
+        client.addInputHandler(this.inputRecorder);
+        client.addInputHandler(this.clientKeys);
+        client.addInputHandler(this.leadingInput);
 
-            if (this.options.getInputScript() != null) {
-                this.inputScript = InputScript.load(this.options.getInputScript());
-            }
+        LOGGER.debug("GRAPHICS: " + device.getCapabilities().getDescription());
 
-            if (!this.options.isHidden()) {
-                mainWindow.center();
-
-                this.applyWindowMode();
-                mainWindow.show();
-            }
-
-            LOGGER.debug("OpenGL: " + GL11C.glGetString(GL11C.GL_VERSION));
-
-            this.renderedFrames    = 0;
-            this.previousFrameTime = host.getTime();
-
-            host.run(mainWindow, new HostApplication() {
-                /**
-                 * Called at the start of every frame, before the window events are polled.
-                 */
-                @Override
-                public void beginFrame() {
-                    if (Main.this.frameTiming != null && !Main.this.presentSkipped) {
-                        Main.this.frameTiming.beginFrame();
-                    }
-                }
-
-                /**
-                 * Runs one frame: input, simulation, drawing and presenting.
-                 *
-                 * @return what the frame did
-                 * @throws IOException if the frame cannot read or write a file it needs
-                 */
-                @Override
-                public @NotNull FrameResult runFrame() throws IOException {
-                    return Main.this.runFrame(host);
-                }
-
-                /**
-                 * Returns the frame rate limit of the frame just run. It is read after {@link #runFrame} returned a presented frame.
-                 *
-                 * @return the frames per second the host paces to, or {@code 0} to present without waiting (for example while the display's vertical sync paces the frames)
-                 */
-                @Override
-                public int getFrameRateLimit() {
-                    return Main.this.getFrameRateLimit();
-                }
-            });
-
-            this.finishRun();
-        } finally {
-            this.closeRun(host);
-        }
+        this.renderedFrames   = 0;
+        this.previousPassTime = client.getTime();
     }
 
     /**
-     * Runs one frame of the client's frame loop ({@link ClientHost#run}): input, loading, simulation, drawing, screenshots and the present.
+     * Begins the pass of one client frame, which the current scene then runs ({@link ScrClientScene#update}): stamps the clocks, takes the
+     * interface ticks the pass runs, applies the window, display, pacing and graphics options and starts the game a pending replay names. The
+     * pending replay shows its loading caption on a frame of its own ({@link SceneClient#presentFrame}) before it loads. A replay load or a
+     * loading step runs after the scene time of its pass was taken, so neither that pass nor the next one takes time: the next pass restarts the
+     * pass clock at its own scene time, as it restamps the interface clock of a game the load started.
      *
-     * @param host the host
-     * @return {@link FrameResult#SKIPPED} for a frame that presented nothing (loading, a minimized window), {@link FrameResult#LAST} for the frame that ends the run, {@link FrameResult#PRESENTED} otherwise
-     * @throws IOException if a screenshot cannot be written or a bounded replay load fails
+     * @param time the scene time in milliseconds
+     * @throws IOException if the loading caption cannot be drawn or a bounded replay load fails
      */
-    private @NotNull FrameResult runFrame(@NotNull ClientHost host) throws IOException {
-        this.refreshPointer();
-        this.advanceInputScript();
+    void beginPass(long time) throws IOException {
+        if (this.frameTiming != null && !this.presentSkipped) {
+            this.frameTiming.beginFrame();
+        }
+
+        ClientSession started = this.session;
+
+        if (this.interfaceClockStale && started != null && started.isPlaybackRequested()) {
+            started.stampInterfaceClock();
+        }
+
+        if (this.passClockStale) {
+            this.previousPassTime = time;
+        }
+
+        this.interfaceClockStale = false;
+        this.passClockStale      = false;
 
         this.interfaceTicksDue = this.session == null
                                  ? 0
-                                 : this.requireSession().getPresentation().getInterfaceLink().getLocalInterface().advanceInterfaceTicks(
-                (int) UiClockUtils.getHostTimeMilliseconds(),
-                MAXIMUM_INTERFACE_TICKS
-        );
+                                 : this.requireSession().getPresentation().getInterfaceLink().getLocalInterface()
+                                       .advanceInterfaceTicks((int) this.getSceneTime(), MAXIMUM_INTERFACE_TICKS);
+
         this.applyWindowMode();
+
         // A live game with a short override frame draws at the throttle's interval, never more often than the user's frame rate limit, and never
         // waits for the display or the host's pacing.
-        this.presentThrottle.setFrameRateLimit(this.options.getGraphicsSettings().getEffectiveFrameRateLimit());
-        this.presentThrottle.setActive(this.session != null && !this.isGlueActive() && this.requireSession().isDrawThrottled(),
-                                       UiClockUtils.getHostTimeMilliseconds());
+        this.presentThrottle.setFrameRateLimit(this.options.getEffectiveFrameRateLimit());
+        this.presentThrottle.setActive(this.session != null && this.requireSession().isDrawThrottled(), this.getSceneTime());
         this.presentSkipped = false;
-        this.applySwapInterval();
+
+        this.applyDisplayPacing();
         this.applyGameSpeedOption();
+
         this.updateDimensions();
         // The screen geometry of this pass, before input reads it (edge scroll, minimap, camera jumps).
         this.updateGameViewport();
+
         this.applyGamma();
         this.requireRenderer().setShadowStacking(this.options.getGraphicsSettings().isShadowStacking());
         this.renderer.setSdFilterMode(this.options.getGraphicsSettings().getSdFilterMode());
@@ -2286,16 +2502,23 @@ public final class Main {
         if (this.pendingReplay != null) {
             Path replayPath = this.pendingReplay;
 
-            this.pendingReplay = null;
-            this.drawFrame("Loading " + replayPath.getFileName());
-            this.presentFrame();
+            // A frame of its own shows the loading caption before the load.
+            this.loadingCaption = "Loading " + replayPath.getFileName();
+            this.requireSceneClient().presentFrame();
+
+            this.loadingCaption = null;
+            this.pendingReplay  = null;
+
             // A game started before the image set of the selected graphics was loaded (--ums, --replay): its load is queued now and runs on the
             // loading screen after the map loads below, with the images the game data's mods add.
             this.ensureImageSet();
             this.loadReplay(replayPath);
 
+            this.interfaceClockStale = true;
+            this.passClockStale      = true;
+
             if (this.options.getSeekFrame() >= 0 && this.session != null && this.requireSession().isPlaybackRequested()) {
-                this.playback.requestSeek(this.options.getSeekFrame(), this.requireSession().getLastCompletedFrame());
+                this.playback.requestSeek(this.options.getSeekFrame());
                 this.seekSequenceIndex = 0;
             }
 
@@ -2303,25 +2526,24 @@ public final class Main {
                 this.playing                  = true;
                 this.automaticPlaybackStarted = true;
             }
-
-            this.previousFrameTime = host.getTime();
         }
+    }
 
-        if (this.updateLoading()) {
-            if (this.frameTiming != null) {
-                this.frameTiming.endFrame(this.session == null ? -1 : this.requireSession().getLastCompletedFrame());
-            }
-
-            this.previousFrameTime = host.getTime();
-
-            return FrameResult.SKIPPED;
-        }
-
-        double currentTime = host.getTime();
+    /**
+     * Runs the client's steps of a pass without loading: the session pass of a running game ({@link #updateInput}: its camera, screen parts
+     * and playback), the sound and the pointer speed, for the scene time since the previous pass, at most {@link #MAXIMUM_PASS_MILLISECONDS}.
+     * A pass whose frame is not drawn (a live game under its draw throttle before the next drawn frame, a graphics load the pass started) skips
+     * the frame ({@link SceneClient#skipFrame}): the engine client neither draws nor presents it and runs the next frame at once.
+     *
+     * @param time the scene time in milliseconds
+     * @return {@code true} if the engine client draws the frame of the pass, {@code false} if the pass skipped it or the window has no framebuffer
+     */
+    boolean updateClient(long time) {
+        long elapsed = this.passClockStale ? 0 : Math.min(time - this.previousPassTime, MAXIMUM_PASS_MILLISECONDS);
         long updateStart = System.nanoTime();
 
         this.debugPanel.recordFrame(updateStart);
-        this.updateInput(Math.min(currentTime - this.previousFrameTime, MAXIMUM_INPUT_DELTA_SECONDS));
+        this.updateInput(elapsed);
         this.updateSound();
         this.updatePointerSpeed();
         this.debugPanel.recordUpdate(System.nanoTime() - updateStart);
@@ -2330,7 +2552,7 @@ public final class Main {
             this.frameTiming.mark(FramePhaseUtils.INPUT_AND_SIMULATION);
         }
 
-        this.previousFrameTime = currentTime;
+        this.previousPassTime = time;
 
         ClientSession pacedSession = this.session;
 
@@ -2338,25 +2560,64 @@ public final class Main {
             pacedSession.reportLivePacing();
         }
 
-        if (this.framebufferWidth == 0 || this.framebufferHeight == 0) {
-            host.waitEvents(ICONIFIED_WINDOW_WAIT_SECONDS);
-
-            return FrameResult.SKIPPED;
+        if (!this.hasFramebuffer()) {
+            return false;
         }
 
         if (this.loading.isLoading()) {
-            // A graphics change during this frame's input (F5, the options, /graphics) started a load: the next iteration draws its first
-            // loading frame instead of building the HD scene on a set still loading.
-            return FrameResult.SKIPPED;
+            // A graphics change during this pass's input (F5, the options, /graphics) started a load: the next pass draws its first loading
+            // frame instead of building the HD scene on a set still loading.
+            this.requireSceneClient().skipFrame();
+
+            return false;
         }
 
-        if (!this.presentThrottle.takePresentDue(UiClockUtils.getHostTimeMilliseconds())) {
+        if (!this.presentThrottle.takePresentDue(this.getSceneTime())) {
             this.presentSkipped = true;
+            this.requireSceneClient().skipFrame();
 
-            return FrameResult.SKIPPED;
+            return false;
         }
 
-        this.drawFrame(null);
+        return true;
+    }
+
+    /**
+     * Renders the loading caption of a pending replay into the window's target on the frame {@link #beginPass} presents for it before the load,
+     * completed with the status overlay and the cursor ({@link #completeFrame}).
+     *
+     * @return {@code true} if the frame shows the caption, {@code false} without one
+     */
+    boolean renderCaption() {
+        String caption = this.loadingCaption;
+
+        if (caption == null) {
+            return false;
+        }
+
+        this.drawFrame(caption);
+        this.completeFrame();
+
+        return true;
+    }
+
+    /**
+     * @return {@code true} if the window's framebuffer has a size to draw into, {@code false} otherwise
+     */
+    boolean hasFramebuffer() {
+        return this.framebufferWidth > 0 && this.framebufferHeight > 0;
+    }
+
+    /**
+     * Renders the frame of a scene into the window's target with the screenshots due on it, advances the command-line seek sequence and
+     * completes the frame with the status overlay and the cursor ({@link #completeFrame}); the engine client presents it afterwards.
+     *
+     * @param shown the scene whose frame shows ({@link ScrClientScene#drawFrame})
+     * @return {@code true} for the frame that ends the run, {@code false} otherwise
+     * @throws IOException if a screenshot cannot be written
+     */
+    boolean renderFrame(@NotNull ScrClientScene shown) throws IOException {
+        shown.drawFrame();
         this.renderedFrames++;
 
         if (this.pendingShot != null) {
@@ -2374,7 +2635,7 @@ public final class Main {
             this.captureScreenshot(this.resolveScreenshotPath(this.options.getScreenshotPath()));
         }
 
-        this.presentFrame();
+        this.completeFrame();
 
         ClientSession presentedSession = this.session;
 
@@ -2384,20 +2645,48 @@ public final class Main {
 
         if (this.frameTiming != null) {
             this.frameTiming.mark(FramePhaseUtils.SWAP);
-            this.frameTiming.endFrame(this.session == null ? -1 : this.requireSession().getLastCompletedFrame());
+            this.frameTiming.endFrame(this.session == null ? -1 : (int) this.requireSession().getLastCompletedFrame());
         }
 
-        // The host paces after the timing record and before the next beginFrame, so the wait is in no measured phase.
-        return lastFrame ? FrameResult.LAST : FrameResult.PRESENTED;
+        // The shell paces after the timing record and before the next frame, so the wait is in no measured phase.
+        return lastFrame;
+    }
+
+    /**
+     * Hands an input event of the scene to the client: the pending event of the client-wide input ({@link #recordInput}) goes to the active
+     * client state ({@link #routePendingInput}). An event of the window's composition goes to the chat prompt, the scene's text input
+     * ({@link InputMethod#handleComposition}). A composition event the chat prompt does not take and an event the client routed already are not
+     * used.
+     *
+     * @param event the event, its pointer position in logical units
+     * @return {@code true} if the client used the event, {@code false} otherwise
+     */
+    boolean handleInput(@NotNull InputEvent event) {
+        if (event.isCompositionEvent()) {
+            return InputMethod.handleComposition(event);
+        }
+
+        return this.routePendingInput();
+    }
+
+    /**
+     * Returns whether the chat prompt is open and takes typed text: the scene and the open dialogs without a text input control of their own then
+     * take the composition of the input method for it ({@link ScrDialog.InputProcedure#isTakingText}).
+     *
+     * @return {@code true} if the chat prompt is open and takes typed text, {@code false} otherwise
+     */
+    boolean isTakingText() {
+        return InputMethod.isTakingText() && this.gameClientState.getChatPrompt().isOpen();
     }
 
     /**
      * Finishes a run whose frame loop ended normally: saves the live game's replay, reports the automatic playback's end and the smoke result, and
      * captures the final screenshot of a screenshot run.
      *
+     * @param shown the scene the window shows, whose frame the final screenshot captures ({@link ScrClientScene#drawFrame})
      * @throws IOException if a screenshot cannot be written or a smoke run could not load unit images
      */
-    private void finishRun() throws IOException {
+    void finishRun(@NotNull ScrClientScene shown) throws IOException {
         this.replayWriter.saveAtEnd(this.session);
 
         ClientSession finished = this.session;
@@ -2424,18 +2713,16 @@ public final class Main {
             LOGGER.info("SMOKE OK: " + this.renderedFrames + " frames rendered" +
                         (this.session == null ? ", no replay loaded" : ", " + this.getExitStatus()));
         } else if (this.options.getScreenshotPath() != null) {
-            this.drawFrame(null);
+            shown.drawFrame();
             this.captureScreenshot(this.resolveScreenshotPath(this.options.getScreenshotPath()));
         }
     }
 
     /**
-     * Ends a run, also after a failure: restores the pointer speed, saves the live game's replay and releases the client resources in reverse order,
-     * the GL objects before the host's windows and the windowing library ({@link ClientHost#close}).
-     *
-     * @param host the host
+     * Ends a run, also after a failure: restores the pointer speed, saves the live game's replay and releases the client resources in reverse
+     * order; the window and its pointer belong to the engine client.
      */
-    private void closeRun(@NotNull ClientHost host) {
+    private void close() {
         try {
             this.pointerSpeed.restore();
         } catch (RuntimeException exception) {
@@ -2451,17 +2738,18 @@ public final class Main {
 
         // A failing step is logged and the later steps still run: the GL objects go before the windows and the host.
         IgnoreException.execute(
+                this::removeInputHandlers,
                 () -> closeResource(this.frameTiming),
                 this.glueState::close,
                 this.loading::cancel,
                 this::closeImageSet,
                 this.worldSkin::closeClassicScene,
                 this::closeConsole,
-                () -> closeResource(this.cursorSurface),
                 () -> closeResource(this.clientContext),
+                () -> closeResource(this.openedInstallation),
                 () -> closeResource(this.renderer),
-                () -> closeResource(this.session),
-                host::close
+                () -> closeResource(this.uploadContext),
+                () -> closeResource(this.session)
         );
     }
 
@@ -2496,7 +2784,7 @@ public final class Main {
         this.seekSequenceIndex++;
 
         if (this.seekSequenceIndex < targets.length) {
-            this.playback.requestSeek(targets[this.seekSequenceIndex], completed);
+            this.playback.requestSeek(targets[this.seekSequenceIndex]);
         } else {
             this.seekSequenceIndex = -1;
             this.seekSequenceEnded = true;
@@ -2504,6 +2792,8 @@ public final class Main {
     }
 
     /**
+     * Resolves a command-line screenshot path for the last completed replay frame.
+     *
      * @param path the command-line screenshot path, whose file name may contain {@code %d}
      * @return the path with {@code %d} replaced by the last completed replay frame
      */
@@ -2519,12 +2809,20 @@ public final class Main {
         return path.resolveSibling(name.replace("%d", Long.toString(frame)));
     }
 
-    private void installCallbacks() {
-        WindowInput windowInput = this.requireHostWindow().createInput(this::dispatchInput, this.doubleClicks, UiClockUtils::getHostTimeMilliseconds);
+    /**
+     * Removes the client-wide input handlers from the engine client.
+     */
+    private void removeInputHandlers() {
+        SceneClient client = this.sceneClient;
 
-        windowInput.setSurfaceSize(this.windowWidthResult[0], this.windowHeightResult[0], this.framebufferWidth, this.framebufferHeight);
-        this.input = windowInput;
+        if (client != null) {
+            client.removeInputHandler(this.inputRecorder);
+            client.removeInputHandler(this.clientKeys);
+            client.removeInputHandler(this.leadingInput);
+        }
+    }
 
+    private void installTextInput() {
         InputMethod.install(this.requireHostWindow().getTextInputMethod(), new InputMethod.Sink() {
             /**
              * Sends a keyboard event.
@@ -2533,7 +2831,7 @@ public final class Main {
              */
             @Override
             public void onKeyEvent(@NotNull InputEvent event) {
-                Main.this.dispatchKey(event);
+                Main.this.routeComposedInput(event);
             }
 
             /**
@@ -2543,37 +2841,285 @@ public final class Main {
              */
             @Override
             public void onCharacterTyped(int codePoint) {
-                Main.this.getActiveState().onInput(InputEvent.createCharacterTyped(codePoint));
+                Main.this.routeComposedInput(InputEvent.createCharacterTyped(codePoint));
             }
         });
-        this.requireHostWindow().setFileDropListener(files -> this.pendingReplay = files.getFirst());
     }
 
     /**
-     * Routes one input event of the window: keys through {@link #dispatchKey}, pointer movements (unless the pointer is fixed) through
-     * {@link #dispatchPointer}, buttons through {@link #dispatchButton}, typed characters and the wheel to the active client state.
+     * Records the input state of an event of the engine client before the layers and the scene see it, as a client-wide input handler
+     * ({@link SceneClient#addInputHandler}): the pointer position of a pointer move, the held-button bits of a button and the native key state of a
+     * key press or release, in framebuffer pixels, which the client's screens work in. The event becomes the pending event, which the open dialog
+     * the layer stack hands it to, or else the scene, routes to the active client state ({@link #takePendingInput}). A fixed pointer does not
+     * follow the window's pointer moves, and a button the window reports away from the client's pointer (a fixed pointer, or a pointer a script
+     * moved) goes on at the client's pointer ({@link #routeAtPointer}); an event the client hands at its pointer passes as it is. Every other
+     * event goes on to the client-wide hotkeys, the layers and the scene.
      *
-     * @param event the event
+     * @param event the event, its pointer position in logical units
+     * @return {@code true} for a window pointer move under a fixed pointer and for a button handed on at the client's pointer, {@code false} otherwise
      */
-    private void dispatchInput(@NotNull InputEvent event) {
-        switch (event.getType()) {
-            case KEY_PRESSED, KEY_REPEATED, KEY_RELEASED -> this.dispatchKey(event);
-            case POINTER_MOVED -> {
-                if (!this.pointerFixed) {
-                    this.dispatchPointer(event.getX(), event.getY());
+    private boolean recordInput(@NotNull InputEvent event) {
+        InputEvent routed = this.toFramebufferEvent(event);
+
+        if (!this.pointerRouting) {
+            switch (routed.getType()) {
+                case POINTER_MOVED -> {
+                    if (this.pointerFixed) {
+                        return true;
+                    }
+
+                    this.recordPointer(routed.getX(), routed.getY());
+                }
+                case BUTTON_PRESSED, BUTTON_RELEASED -> {
+                    this.recordButton(routed);
+
+                    if (routed.getX() != this.pointerHorizontal || routed.getY() != this.pointerVertical) {
+                        this.routeAtPointer(routed.createAt(this.pointerHorizontal, this.pointerVertical));
+
+                        return true;
+                    }
+                }
+                case KEY_PRESSED, KEY_RELEASED -> this.recordKey(routed);
+                default -> {
                 }
             }
-            case BUTTON_PRESSED, BUTTON_RELEASED -> this.dispatchButton(event);
-            case CHARACTER_TYPED, WHEEL_SCROLLED -> this.getActiveState().onInput(event);
+        }
+
+        this.pendingInput = routed;
+
+        return false;
+    }
+
+    /**
+     * Hands an event to the engine client again at the client's pointer, through the client-wide input handlers, the layers and the scene; the
+     * recorder lets it pass as it is. Without an engine client the active client state takes it. A route that runs while the client routes
+     * another event (a step that moves the pointer) leaves that event pending as it found it.
+     *
+     * @param event the event, its pointer position in framebuffer pixels
+     */
+    private void routeAtPointer(@NotNull InputEvent event) {
+        SceneClient client = this.sceneClient;
+
+        if (client == null) {
+            this.getInputState().onInput(event);
+
+            return;
+        }
+
+        InputEvent pending = this.pendingInput;
+        boolean routing = this.pointerRouting;
+
+        this.pointerRouting = true;
+
+        try {
+            client.handleInput(event);
+        } finally {
+            this.pointerRouting = routing;
+            this.pendingInput   = pending;
         }
     }
 
     /**
-     * Routes a window or scripted key through global display actions and the active client state.
+     * Takes the client-wide hotkeys of an event of the engine client before the layers and the scene, as a client-wide input handler
+     * ({@link SceneClient#addInputHandler}): the display keys and the popup accelerators ({@link #handleDisplayKey}).
      *
-     * @param event the key event
+     * @param event the event
+     * @return {@code true} if the event is a hotkey that ran, {@code false} otherwise
      */
-    private void dispatchKey(@NotNull InputEvent event) {
+    private boolean handleClientKey(@NotNull InputEvent event) {
+        if (!this.handleDisplayKey(event)) {
+            return false;
+        }
+
+        this.pendingInput = null;
+
+        return true;
+    }
+
+    /**
+     * Runs the steps of the active client state that the native order puts before the dialogs on the pending event, as a client-wide input
+     * handler after the client-wide hotkeys ({@link ClientState#handleLeadingInput}); a pointer event that goes on to the layers finds the open
+     * dialogs at their anchors ({@link ClientContext#moveDialogsToAnchors}).
+     *
+     * @param event the event, its pointer position in logical units
+     * @return {@code true} if a step took the event, {@code false} otherwise
+     */
+    private boolean routeLeadingInput(@NotNull InputEvent event) {
+        InputEvent pending = this.pendingInput;
+        InputEvent routed = pending == null ? null : this.toStateEvent(pending);
+
+        if (routed != null && this.getInputState().handleLeadingInput(routed)) {
+            this.pendingInput = null;
+
+            return true;
+        }
+
+        ClientContext context = this.clientContext;
+
+        if (context != null && event.hasPosition()) {
+            context.moveDialogsToAnchors();
+        }
+
+        return false;
+    }
+
+    /**
+     * Runs the native procedures for an event the layer stack hands an open dialog, as the input procedure of the dialogs
+     * ({@link ClientContext#setDialogInput}): an event of the window's composition goes to the chat prompt ({@link InputMethod#handleComposition});
+     * the pending event goes to the active client state with the dialog ({@link ClientState#handleDialogInput}), and a pointer move hovers the
+     * dialog's control ({@link ClientState#hoverDialog}). An open dialog takes every event the stack hands it but a composition event.
+     *
+     * @param dialog the dialog the layer stack hands the event to
+     * @param event  the event, its pointer position in the dialog's space
+     * @return {@code true} if the event is no composition event or the chat prompt took the composition, {@code false} otherwise
+     */
+    private boolean routeDialogInput(@NotNull ScrDialog dialog, @NotNull InputEvent event) {
+        if (event.isCompositionEvent()) {
+            return InputMethod.handleComposition(event);
+        }
+
+        ClientState state = this.getInputState();
+        InputEvent routed = this.takePendingInput();
+
+        if (routed != null) {
+            state.handleDialogInput(routed, dialog, event);
+        }
+
+        if (event.getType() == InputEvent.Type.POINTER_MOVED) {
+            state.hoverDialog(dialog, event);
+        }
+
+        return true;
+    }
+
+    /**
+     * Runs the native procedures for a pointer move while an open dialog holds a press and the hover goes on to another layer, as the input
+     * procedure of the dialogs: the pending move goes to the active client state with the dialog ({@link ClientState#handleDialogInput}), which
+     * drags the pressed control; the hover stays as the stack set it.
+     *
+     * @param dialog the dialog that holds the press
+     * @param event  the pointer move, its position in the dialog's space
+     */
+    private void routeHeldMove(@NotNull ScrDialog dialog, @NotNull InputEvent event) {
+        InputEvent routed = this.takePendingInput();
+
+        if (routed != null) {
+            this.getInputState().handleDialogInput(routed, dialog, event);
+        }
+    }
+
+    /**
+     * Routes the pending event of the client-wide input ({@link #recordInput}) to the active client state once, as no layer took it
+     * ({@link #takePendingInput}).
+     *
+     * @return {@code true} if an event was pending, {@code false} if the client routed it already
+     */
+    private boolean routePendingInput() {
+        boolean pending = this.pendingInput != null;
+        InputEvent routed = this.takePendingInput();
+
+        if (routed != null) {
+            this.getInputState().onInput(routed);
+        }
+
+        return pending;
+    }
+
+    /**
+     * Takes the pending event of the client-wide input ({@link #recordInput}) once, as the active client state sees it
+     * ({@link #toStateEvent}); the first dropped file becomes the next game to load (a replay or a map).
+     *
+     * @return the event, or {@code null} if the client routed it already, for dropped files and for a button event that names no button
+     */
+    private @Nullable InputEvent takePendingInput() {
+        InputEvent event = this.pendingInput;
+
+        this.pendingInput = null;
+
+        if (event == null) {
+            return null;
+        }
+
+        if (event.getType() == InputEvent.Type.FILES_DROPPED) {
+            this.dropFiles(event.getFiles());
+
+            return null;
+        }
+
+        return this.toStateEvent(event);
+    }
+
+    /**
+     * Gives an event of the client-wide input as the active client state sees it: a pointer move and a button at the recorded pointer position,
+     * a button press with the double press of the window's detector, and every other event as it is.
+     *
+     * @param event the event, its pointer position in framebuffer pixels
+     * @return the event, or {@code null} for dropped files, which go to no client state, and for a button event that names no button
+     */
+    private @Nullable InputEvent toStateEvent(@NotNull InputEvent event) {
+        PointerButton button = event.getButton();
+
+        return switch (event.getType()) {
+            case POINTER_MOVED -> InputEvent.createPointerMoved(this.pointerHorizontal, this.pointerVertical);
+            case BUTTON_PRESSED -> button == null
+                                   ? null
+                                   : InputEvent.createButtonPressed(button, event.getModifiers(), this.pointerHorizontal, this.pointerVertical,
+                                                                    event.isDoublePress());
+            case BUTTON_RELEASED -> button == null
+                                    ? null
+                                    : InputEvent.createButtonReleased(button, event.getModifiers(), this.pointerHorizontal, this.pointerVertical);
+            case FILES_DROPPED -> null;
+            default -> event;
+        };
+    }
+
+    /**
+     * Routes a key or a typed character of the input method's composition ({@link InputMethod.Sink}) the way the window's keys go past the
+     * layers: its native key state, the client-wide hotkeys, the steps before the dialogs, then the active client state.
+     *
+     * @param event the key event or typed character
+     */
+    private void routeComposedInput(@NotNull InputEvent event) {
+        this.recordInput(event);
+
+        if (!this.handleClientKey(event) && !this.routeLeadingInput(event)) {
+            this.routePendingInput();
+        }
+    }
+
+    /**
+     * Converts the pointer position of a pointer or wheel event from the logical units of the client's surface to framebuffer pixels; other
+     * events, and every event while the surface is pixel-exact or not yet placed, keep their position.
+     *
+     * @param event an event of the engine client, its pointer position in the logical units of the client's surface
+     * @return the event with its pointer position in framebuffer pixels, which the client's screens work in
+     */
+    private @NotNull InputEvent toFramebufferEvent(@NotNull InputEvent event) {
+        SceneClient client = this.sceneClient;
+        UiSurface surface = client == null ? null : client.getSurface();
+
+        if (surface == null || surface.isPixelExact() || !event.isPointerEvent() && event.getType() != InputEvent.Type.WHEEL_SCROLLED) {
+            return event;
+        }
+
+        float scaleX = surface.getFramebufferWidth() / (float) surface.getWidth();
+        float scaleY = surface.getFramebufferHeight() / (float) surface.getHeight();
+
+        return event.createAt(event.getX() * scaleX, event.getY() * scaleY);
+    }
+
+    /**
+     * Takes the global display keys of a window or scripted key before the active client state: Alt+Enter, F5 in the glue, the status toggles
+     * and the game popup's accelerators.
+     *
+     * @param event the event
+     * @return {@code true} if the event is a display key that ran, {@code false} otherwise
+     */
+    private boolean handleDisplayKey(@NotNull InputEvent event) {
+        if (!event.isKeyEvent()) {
+            return false;
+        }
+
         Key key = event.getKey();
         InputEvent.Type type = event.getType();
         int modifiers = event.getModifiers();
@@ -2582,13 +3128,15 @@ public final class Main {
         if (type == InputEvent.Type.KEY_PRESSED && (key == Key.ENTER || key == Key.KEYPAD_ENTER) && held == KeyModifier.ALT.getMask()) {
             this.toggleWindowMode();
 
-            return;
+            return true;
         }
 
-        if (this.isGlueActive() && type == InputEvent.Type.KEY_PRESSED && key == Key.F5 && held == 0) {
+        ScrClientScene scene = this.findScene();
+
+        if (scene != null && scene.isShowingMenus() && type == InputEvent.Type.KEY_PRESSED && key == Key.F5 && held == 0) {
             this.cycleSceneQuality();
 
-            return;
+            return true;
         }
 
         // The status toggles work on every screen, ahead of the screen's own keys: in a session with the game's active accelerator table (the popup
@@ -2601,64 +3149,66 @@ public final class Main {
         if (toggle == GameAccelerators.SHOW_FPS) {
             this.toggleShowFrameRate();
 
-            return;
+            return true;
         }
 
         if (toggle == GameAccelerators.SHOW_TURN_RATE) {
             this.toggleShowTurnRate();
 
-            return;
+            return true;
         }
 
         // The menus' popup over a game is a game popup: the popup table's accelerators run before it sees the key (its edit operations go to the
         // popup's focused edit).
-        if (this.isGluePopupOverGame() && type != InputEvent.Type.KEY_RELEASED &&
-            this.acceleratorHandler.handle(key, modifiers, type == InputEvent.Type.KEY_REPEATED)) {
-            return;
-        }
-
-        this.getActiveState().onInput(event);
+        return this.isGluePopupOverGame() && type != InputEvent.Type.KEY_RELEASED &&
+               this.acceleratorHandler.handle(key, modifiers, type == InputEvent.Type.KEY_REPEATED);
     }
 
     /**
-     * Refreshes the window pointer each frame unless a fixed pointer or input script owns its position.
+     * Records the pointer position the window has when the client opens, unless a fixed pointer owns it; later positions come with the
+     * pointer moves of the client-wide input ({@link #recordInput}).
      */
-    private void refreshPointer() {
-        WindowInput windowInput = this.input;
-
-        if (this.pointerFixed || this.inputScript != null || this.options.isHidden() || windowInput == null) {
+    private void placeOpeningPointer() {
+        if (this.pointerFixed || this.options.isHidden()) {
             return;
         }
 
         HostWindow window = this.requireHostWindow();
-        float x = windowInput.toFramebufferX(window.getPointerX());
-        float y = windowInput.toFramebufferY(window.getPointerY());
+        float x = (float) (window.getPointerX() * this.framebufferWidth / Math.max(1, this.windowWidthResult[0]));
+        float y = (float) (window.getPointerY() * this.framebufferHeight / Math.max(1, this.windowHeightResult[0]));
 
-        if (!this.pointerKnown || x != this.pointerHorizontal || y != this.pointerVertical) {
-            this.dispatchPointer(x, y);
-        }
+        this.recordPointer(x, y);
     }
 
     /**
-     * Routes a pointer move of the window or of the input script, in framebuffer pixels.
+     * Records a pointer position of the window or of the local view, in framebuffer pixels.
+     *
+     * @param x the framebuffer column
+     * @param y the framebuffer row
+     */
+    private void recordPointer(float x, float y) {
+        this.pointerKnown      = true;
+        this.pointerHorizontal = x;
+        this.pointerVertical   = y;
+    }
+
+    /**
+     * Records a pointer move of the local view and routes it at the client's pointer ({@link #routeAtPointer}), in framebuffer pixels.
      *
      * @param x the framebuffer column
      * @param y the framebuffer row
      */
     private void dispatchPointer(float x, float y) {
-        this.pointerKnown      = true;
-        this.pointerHorizontal = x;
-        this.pointerVertical   = y;
-        this.getActiveState().onInput(InputEvent.createPointerMoved(x, y));
+        this.recordPointer(x, y);
+        this.routeAtPointer(InputEvent.createPointerMoved(x, y));
     }
 
     /**
-     * Updates the held-button bits and routes a window or scripted button, whose press went through the double-press detector, to the active
-     * client state at the routed pointer position.
+     * Records the held-button bits of a window button.
      *
      * @param event the button event
      */
-    private void dispatchButton(@NotNull InputEvent event) {
+    private void recordButton(@NotNull InputEvent event) {
         PointerButton button = event.getButton();
 
         if (button == null) {
@@ -2671,128 +3221,36 @@ public final class Main {
             case MIDDLE -> MIDDLE_MOUSE_BUTTON_MASK;
             default -> 0;
         };
-        boolean pressed = event.getType() == InputEvent.Type.BUTTON_PRESSED;
 
-        if (pressed) {
+        if (event.getType() == InputEvent.Type.BUTTON_PRESSED) {
             this.mouseButtonsWord |= mask;
         } else {
             this.mouseButtonsWord &= ~mask;
         }
-
-        this.getActiveState().onInput(pressed
-                                      ? InputEvent.createButtonPressed(button, event.getModifiers(), this.pointerHorizontal, this.pointerVertical,
-                                                                       event.isDoublePress())
-                                      : InputEvent.createButtonReleased(button, event.getModifiers(), this.pointerHorizontal, this.pointerVertical));
     }
 
     /**
-     * Feeds the test-only input script's events of this client frame through the window's input paths.
+     * Records the native key state of a key press or release.
+     *
+     * @param event the key press or release
      */
-    private void advanceInputScript() {
-        InputScript script = this.inputScript;
+    private void recordKey(@NotNull InputEvent event) {
+        int virtualKey = VirtualKeys.of(event.getKey());
 
-        if (script == null || script.isFinished()) {
-            return;
+        if (virtualKey >= 0 && virtualKey < LocalKeyStates.SIZE) {
+            this.keyStates[virtualKey] = event.getType() == InputEvent.Type.KEY_PRESSED ? KEY_DOWN : KEY_UP;
         }
+    }
 
-        script.advance(this.inputScriptFrame++, new InputScript.Sink() {
-            /**
-             * @return the framebuffer width
-             */
-            @Override
-            public int getFramebufferWidth() {
-                return Main.this.framebufferWidth;
-            }
-
-            /**
-             * @return the framebuffer height
-             */
-            @Override
-            public int getFramebufferHeight() {
-                return Main.this.framebufferHeight;
-            }
-
-            /**
-             * Handles a scripted key event.
-             *
-             * @param event the key press, repeat or release
-             */
-            @Override
-            public void onKeyEvent(@NotNull InputEvent event) {
-                Main.this.dispatchKey(event);
-            }
-
-            /**
-             * Handles a scripted character input.
-             *
-             * @param codePoint the typed code point
-             */
-            @Override
-            public void onCharacterTyped(int codePoint) {
-                Main.this.getActiveState().onInput(InputEvent.createCharacterTyped(codePoint));
-            }
-
-            /**
-             * Moves the pointer to the scripted framebuffer position.
-             *
-             * @param horizontal the framebuffer column
-             * @param vertical   the framebuffer row
-             */
-            @Override
-            public void onPointerMoved(float horizontal, float vertical) {
-                Main.this.dispatchPointer(horizontal, vertical);
-            }
-
-            /**
-             * Handles a scripted pointer button event.
-             *
-             * @param button    the button
-             * @param pressed   whether the button goes down, else up
-             * @param modifiers the modifier mask ({@link KeyModifier#getMask()} bits)
-             */
-            @Override
-            public void onPointerButton(@NotNull PointerButton button, boolean pressed, int modifiers) {
-                float x = Main.this.pointerHorizontal;
-                float y = Main.this.pointerVertical;
-
-                if (pressed) {
-                    long time = UiClockUtils.getHostTimeMilliseconds();
-                    boolean doublePress = Main.this.doubleClicks.press(button, time, Math.round(x), Math.round(y));
-
-                    Main.this.dispatchButton(InputEvent.createButtonPressed(button, modifiers, x, y, doublePress));
-                } else {
-                    Main.this.dispatchButton(InputEvent.createButtonReleased(button, modifiers, x, y));
-                }
-            }
-
-            /**
-             * Handles a scripted vertical wheel movement.
-             *
-             * @param offset the vertical wheel offset
-             */
-            @Override
-            public void onWheelScrolled(double offset) {
-                Main.this.getActiveState().onInput(InputEvent.createWheelScrolled(0, offset, Main.this.pointerHorizontal, Main.this.pointerVertical));
-            }
-
-            /**
-             * Saves the next drawn frame to the requested PNG file.
-             *
-             * @param file the PNG the next drawn frame is saved to
-             */
-            @Override
-            public void captureNext(@NotNull Path file) {
-                Main.this.pendingShot = Main.this.options.getInstallLayout().resolveUserPath(file);
-            }
-
-            /**
-             * Closes the client as the window's close button does.
-             */
-            @Override
-            public void exit() {
-                Main.this.requestWindowClose();
-            }
-        });
+    /**
+     * Makes the first dropped file the next game to load, a replay or a map.
+     *
+     * @param files the dropped files in the platform's order
+     */
+    private void dropFiles(@NotNull List<@NotNull Path> files) {
+        if (!files.isEmpty()) {
+            this.pendingReplay = files.getFirst();
+        }
     }
 
     private void updateDimensions() {
@@ -2805,61 +3263,39 @@ public final class Main {
         this.framebufferWidth           = this.framebufferWidthResult[0];
         this.framebufferHeight          = this.framebufferHeightResult[0];
 
-        WindowInput windowInput = this.input;
-
-        if (windowInput != null) {
-            windowInput.setSurfaceSize(this.windowWidthResult[0], this.windowHeightResult[0], this.framebufferWidth, this.framebufferHeight);
-        }
-
         this.updateViewSize();
     }
 
     /**
-     * Draws the glue screens while no session runs, opening them on first use; once a session exists the one glue stays open with its empty screen
-     * over the game ({@link GlueState#enterGame}), and when the game has ended it shows its menus again ({@link GlueState#leaveGame}).
+     * Updates the glue a drawn frame of a scene shows at the scene time. While no session runs and no game loads, the glue's screens show,
+     * opened on first use, at the screen the last game resumes at ({@link GlueState#leaveGame}), which makes their scene current; a game or exit
+     * the glue asks for is taken. Once a session exists the one glue stays open with its empty screen over the game ({@link #updateGlueOverGame}).
      *
-     * @return {@code true} if the glue drew the frame, {@code false} otherwise
+     * @param time         the scene time in milliseconds
+     * @param loadingShown whether the frame is a loading frame of the loading scene ({@link LoadingScene})
      */
-    private boolean drawGlue() {
+    void updateGlue(long time, boolean loadingShown) {
         if (this.session != null) {
-            this.glueState.enterGame();
+            this.updateGlueOverGame(time, loadingShown);
 
-            return false;
+            return;
         }
 
         // While a game loads the glue stays open, so that a failed start returns to it.
         if (this.pendingReplay != null) {
-            return false;
+            return;
         }
 
         this.openGlueOnFirstUse();
 
         if (!this.glueState.isOpen()) {
-            return false;
+            return;
         }
 
         this.glueState.leaveGame();
 
         boolean inside = this.showGlueCursor();
-        boolean sdFrame = this.getGlueQualityPrefix().equals(GlueCanvas.SD_PREFIX);
-        int target = 0;
-
-        if (sdFrame) {
-            target = this.requireRenderer().beginSdFrame(this.framebufferWidth, this.framebufferHeight);
-            this.glueState.setTargetFramebuffer(target, this.renderer.getSdInterfaceWidth(), this.renderer.getSdInterfaceHeight());
-        }
-
-        GlueGameRequest request = this.glueState.draw(this.getGlueQualityPrefix(),
-                                                      this.viewSurface,
-                                                      UiClockUtils.getHostTimeMilliseconds(),
-                                                      this.pointerHorizontal, this.pointerVertical, inside,
-                                                      this.loading.isLoading(), this.getLoadingCaption(), this.loading.getProgress());
-
-        if (sdFrame) {
-            this.glueState.setTargetFramebuffer(0, 0, 0);
-            this.composeOverlay(target, this.renderer.getSdInterfaceWidth(), this.renderer.getSdInterfaceHeight());
-            this.renderer.presentSd();
-        }
+        GlueGameRequest request = this.glueState.update(time, this.pointerHorizontal, this.pointerVertical, inside, this.loading.isLoading());
 
         if (this.glueState.isExitRequested()) {
             this.requestWindowClose();
@@ -2872,8 +3308,55 @@ public final class Main {
             this.pendingReplay      = getSessionPath(request);
             this.sessionGlueRequest = request;
         }
+    }
 
-        return true;
+    /**
+     * Updates the glue over a running game: a loading frame opens it there, the glue enters the game, which makes the game scene current
+     * ({@link GlueScenes#showGame}), and the glue updates while it shows its popup (the options popup of the game menu, a modal dialog) or the
+     * loading panel over the game.
+     *
+     * @param time         the scene time in milliseconds
+     * @param loadingShown whether the frame is a loading frame, which shows the loading panel
+     */
+    private void updateGlueOverGame(long time, boolean loadingShown) {
+        if (loadingShown) {
+            this.openGlueOverGame();
+        } else {
+            this.glueState.enterGame();
+        }
+
+        if (!this.glueState.isOverGame() || !loadingShown && !this.glueState.isPopupOpen()) {
+            return;
+        }
+
+        boolean inside = this.pointerHorizontal >= 0 && this.pointerVertical >= 0 && this.pointerHorizontal < this.framebufferWidth &&
+                         this.pointerVertical < this.framebufferHeight;
+
+        this.glueState.update(time, this.pointerHorizontal, this.pointerVertical, inside, loadingShown);
+    }
+
+    /**
+     * Draws the glue's current screen and its popups over the whole framebuffer, with the loading panel while the client's loading runs.
+     */
+    void drawGlue() {
+        boolean sdFrame = this.getGlueQualityPrefix().equals(GlueCanvas.SD_PREFIX);
+        RenderTarget target = null;
+
+        if (sdFrame) {
+            target = this.requireRenderer().beginSdFrame(this.framebufferWidth, this.framebufferHeight);
+            this.glueState.setTarget(target);
+        }
+
+        this.glueState.draw(this.getGlueQualityPrefix(),
+                            this.viewSurface,
+                            this.getSceneTime(),
+                            this.loading.isLoading(), this.getLoadingCaption(), this.loading.getProgress());
+
+        if (target != null) {
+            this.glueState.setTarget(null);
+            this.composeOverlay(target);
+            this.requireRenderer().presentSd();
+        }
     }
 
     /**
@@ -2895,12 +3378,15 @@ public final class Main {
     }
 
     /**
-     * Opens the one glue when it is neither open nor unavailable; a failure leaves it closed and shows a warning.
+     * Opens the one glue when it is neither open nor unavailable, over the game while a session runs; a failure leaves it closed and shows a
+     * warning.
      */
     private void openGlueOnFirstUse() {
         if (!this.glueState.isOpen() && !this.glueState.isUnavailable()) {
             try {
-                this.glueState.open(this.requireClientContext(), this.getTextLocale());
+                this.glueState.open(this.requireClientContext(), this.getTextLocale(),
+                                    new GlueScenes(this, this.glueState, this.requireSceneClient().getScenes()),
+                                    this.session != null);
             } catch (IOException | RuntimeException exception) {
                 this.setAssetWarning("Menus unavailable: " + exception.getMessage());
             }
@@ -2918,23 +3404,20 @@ public final class Main {
             return;
         }
 
-        boolean inside = this.pointerHorizontal >= 0 && this.pointerVertical >= 0 && this.pointerHorizontal < this.framebufferWidth &&
-                         this.pointerVertical < this.framebufferHeight;
-        boolean sdTarget = this.sdInterfaceFramebuffer != 0;
+        RenderTarget sdTarget = this.sdInterfaceTarget;
 
-        if (sdTarget) {
+        if (sdTarget != null) {
             // The SD target: the glue keeps window coordinates, mapped onto the target.
-            this.glueState.setTargetFramebuffer(this.sdInterfaceFramebuffer, this.sdInterfaceWidth, this.sdInterfaceHeight);
+            this.glueState.setTarget(sdTarget);
         }
 
         this.glueState.draw(this.getGlueQualityPrefix(),
                             this.viewSurface,
-                            UiClockUtils.getHostTimeMilliseconds(),
-                            this.pointerHorizontal, this.pointerVertical, inside,
+                            this.getSceneTime(),
                             loadingShown, this.getLoadingCaption(), this.loading.getProgress());
 
-        if (sdTarget) {
-            this.glueState.setTargetFramebuffer(0, 0, 0);
+        if (sdTarget != null) {
+            this.glueState.setTarget(null);
         }
     }
 
@@ -2943,17 +3426,19 @@ public final class Main {
      * popups and the cursor placement, then the glue over the game, then the status overlay.
      */
     private void drawSdInterface() {
-        this.sdInterfaceFramebuffer = this.requireRenderer().beginSdInterface();
-        this.sdInterfaceWidth       = this.renderer.getSdInterfaceWidth();
-        this.sdInterfaceHeight      = this.renderer.getSdInterfaceHeight();
+        RenderTarget target = this.requireRenderer().beginSdInterface();
+
+        this.sdInterfaceTarget = target;
+        this.sdInterfaceWidth  = this.requireRenderer().getSdInterfaceWidth();
+        this.sdInterfaceHeight = this.requireRenderer().getSdInterfaceHeight();
 
         try {
             this.drawConsole();
             this.drawGlueOverGame(false);
-            this.composeOverlay(this.sdInterfaceFramebuffer, this.sdInterfaceWidth, this.sdInterfaceHeight);
+            this.composeOverlay(target);
         } finally {
-            this.sdInterfaceFramebuffer = 0;
-            this.sdInterfaceDrawn       = true;
+            this.sdInterfaceTarget = null;
+            this.sdInterfaceDrawn  = true;
         }
     }
 
@@ -2963,15 +3448,74 @@ public final class Main {
      */
     private @NotNull ClientContext requireClientContext() throws IOException {
         if (this.clientContext == null) {
-            ScrResourceProvider provider = this.resources != null
-                                           ? this.resources
-                                           : ScrResourceProvider.open(this.options.requireGameDirectory(), ScrIscriptImporter::readLibrary);
+            GraphicsDevice device = this.requireHostWindow().getGraphicsDevice();
+            ScrInstallation opened = this.installation != null ? this.installation : ScrInstallation.open(this.options.requireGameDirectory());
+            SceneClient client = this.requireSceneClient();
+            ClientAudio audio = this.createClientAudio(client);
 
-            this.clientContext = ClientContext.open(this.options.getInstallLayout(), provider,
-                                                    this.getTextLocale(), ClientAudio.open(this.options.getSoundSettings()),
-                                                    this.beaconLink, this.textPresenter,
-                                                    ReleaseStatus.checkRunningVersion());
+            // The run's release check; a run without one (a tool run) knows no latest release.
+            ReleaseStatus found = client.getRun().getServices().findReleaseStatus();
+            ReleaseStatus release = found != null ? found : ReleaseStatus.of(Sc4jVersion.CURRENT, ReleaseState.UNKNOWN, null);
+
+            try {
+                this.clientContext = ClientContext.open(this.platform, device,
+                                                        this.options.getInstallLayout(), opened, this.getTextLocale(),
+                                                        client.getLayers(), client::getSurface,
+                                                        audio,
+                                                        this.beaconLink, this.textPresenter,
+                                                        release);
+            } catch (IOException | RuntimeException exception) {
+                if (opened != this.installation) {
+                    opened.close();
+                }
+
+                throw exception;
+            }
+
+            if (opened != this.installation) {
+                this.openedInstallation = opened;
+            }
+
+            // The sound effects bus takes its volume's gain now, before any sound plays, and follows it until the engine client closes.
+            client.bindVolume(audio.getEffectsBus(), audio.getEffectsVolume());
+
             this.clientContext.setWindow(this.hostWindow);
+            this.clientContext.setDialogInput(new ScrDialog.InputProcedure() {
+                /**
+                 * Handles an input event the layer stack hands a dialog.
+                 *
+                 * @param dialog the dialog the stack hands the event to
+                 * @param event  the event, pointer positions in the dialog's space
+                 * @return {@code true} if the procedure used the event, {@code false} to leave it to what lies under the dialog
+                 */
+                @Override
+                public boolean handleInput(@NotNull ScrDialog dialog, @NotNull InputEvent event) {
+                    return Main.this.routeDialogInput(dialog, event);
+                }
+
+                /**
+                 * Handles a pointer move while a dialog holds a press and the hover goes on to another layer.
+                 *
+                 * @param dialog the dialog that holds the press
+                 * @param event  the pointer move, its position in the dialog's space
+                 */
+                @Override
+                public void handleHeldMove(@NotNull ScrDialog dialog, @NotNull InputEvent event) {
+                    Main.this.routeHeldMove(dialog, event);
+                }
+
+                /**
+                 * Returns whether the client's own text route takes typed text, so that a dialog without a text input control of its own lets
+                 * the input method compose text and hands the composition to the procedure.
+                 *
+                 * @return {@code true} if the client's text route takes typed text, {@code false} otherwise
+                 */
+                @Override
+                public boolean isTakingText() {
+                    return Main.this.isTakingText();
+                }
+            });
+
             // The localized text tables are client data, loaded once at the start (and again for another locale).
             this.loading.enqueue(new TextTablesLoadTask(this.clientContext, this.getTextLocale()));
             this.loading.enqueue(new ClientDataLoadTask(this.clientContext));
@@ -2981,13 +3525,24 @@ public final class Main {
     }
 
     /**
+     * Creates a {@link ClientAudio} instance on the engine client's mixer with the music and sound effects volumes of the client's options
+     * ({@link ClientOptions#getOptionStore()}).
+     *
+     * @param client the engine client
+     * @return the created {@link ClientAudio} instance
+     */
+    private @NotNull ClientAudio createClientAudio(@NotNull SceneClient client) {
+        return new ClientAudio(client.getAudio(), this.platform.getSoundDecoder(), this.options.getOptionStore().getOptions());
+    }
+
+    /**
      * Shows the game arrow (the shared {@link GameCursor}) of the menus over the window and hides the system cursor there; a capture or blank cursor
      * left by a game is released first, so the pointer shows after every return to the menus.
      *
      * @return {@code true} if the pointer is over the window, {@code false} otherwise
      */
     private boolean showGlueCursor() {
-        boolean inside = (this.pointerFixed || this.inputScript != null || this.requireHostWindow().isPointerInside()) &&
+        boolean inside = (this.pointerFixed || this.requireHostWindow().isPointerInside()) &&
                          this.pointerHorizontal >= 0 && this.pointerVertical >= 0 && this.pointerHorizontal < this.framebufferWidth &&
                          this.pointerVertical < this.framebufferHeight;
         boolean hardware = this.clientContext != null && this.updateCursorSurface(this.clientContext.getCursor());
@@ -3018,7 +3573,7 @@ public final class Main {
      */
     private boolean updateCursorSurface(@NotNull GameCursor cursor) {
         InterfaceSettings interfaceSettings = this.options.getInterfaceSettings();
-        boolean drawn = this.options.isHidden() || this.inputScript != null || this.pointerFixed || this.options.getScreenshotPath() != null ||
+        boolean drawn = this.options.isHidden() || this.pointerFixed || this.options.getScreenshotPath() != null ||
                         !interfaceSettings.isHardwareCursor() || interfaceSettings.isMouseScaling();
 
         boolean hardware = !drawn && this.getCursorSurface().isAvailable();
@@ -3060,23 +3615,53 @@ public final class Main {
         }
     }
 
-    private void updateInput(double elapsedSeconds) {
+    /**
+     * Updates the running game's camera, the screen's parts, the playback and the console for the elapsed time of the pass.
+     *
+     * @param elapsedMilliseconds the scene time since the previous pass
+     */
+    private void updateInput(long elapsedMilliseconds) {
         if (this.session == null) {
             return;
         }
 
-        // The client's animated zoom (wheel zoom, /zoom) advances on real time before the scroll reads the camera.
-        this.requireSession().getCamera().advanceZoom(elapsedSeconds);
+        double elapsedSeconds = elapsedMilliseconds / (double) MILLISECONDS_PER_SECOND;
+        ClientCamera camera = this.requireSession().getCamera();
+        GameScreen screen = this.getGameScreen();
 
-        for (int tick = 0; tick < this.interfaceTicksDue; tick++) {
-            this.tickCameraScroll();
+        // The client's animated zoom (wheel zoom, /zoom) advances on the scene time before the scroll reads the camera.
+        camera.advanceZoom(elapsedSeconds);
+
+        float startX = camera.getX();
+        float startY = camera.getY();
+
+        // The screen's parts move the camera by the native scroll and the Center View scroll once per interface tick, at the screen's pointer,
+        // and cycle the display palette. Without a game screen the camera does not scroll.
+        if (screen != null) {
+            screen.updateParts(elapsedMilliseconds, this.interfaceTicksDue);
         }
 
-        this.advancePlayback(elapsedSeconds);
+        if (this.interfaceTicksDue > 0) {
+            LOGGER.debug(() -> "CAMERA SCROLL: " + startX + "," + startY + " -> " + camera.getX() + "," + camera.getY() +
+                               " ticks " + this.interfaceTicksDue +
+                               " edge " + this.cameraDriver.getScrollEdgeX() + "," + this.cameraDriver.getScrollEdgeY() +
+                               " pointer " + this.pointerHorizontal + "," + this.pointerVertical +
+                               " inWindow " + this.isScrollPointerInWindow() +
+                               " view " + this.viewWidth + "x" + this.viewHeight);
+        }
+
+        this.advancePlayback(elapsedMilliseconds);
         this.showPauseNotices();
+
+        // The interface loop pumps the client's timer list once per pass; in game this is the console's step, which then updates the console for
+        // the state after the pass's ticks.
+        if (this.isConsoleShown()) {
+            this.requireConsoleView().pumpTimers();
+            this.updateConsole();
+        }
     }
 
-    private void advancePlayback(double elapsedSeconds) {
+    private void advancePlayback(long elapsedMilliseconds) {
         if (this.sessionEndsWithNotice && !this.glueState.isPopupOpen()) {
             // The fatal notice of a stopped network game or of an EUD failure closed: the session ends.
             this.sessionEndsWithNotice = false;
@@ -3085,10 +3670,10 @@ public final class Main {
             return;
         }
 
-        TriggerContext triggers = this.requireSession().getView().getTriggerContext();
+        ScrTriggerContext triggers = this.requireSession().getView().getTriggerContext();
 
         if (this.requireSession().getEnd() == GameEnd.EUD_FAILURE && !this.sessionEndsWithNotice && triggers != null) {
-            // A step that did not present its trigger events (a seek, a single step) ended the game: its notice shows now.
+            // A step that did not present its trigger events (a seek, a preview step) ended the game: its notice shows now.
             this.showEudFailureNotice(false, ~triggers.getEudFailureAddress());
         }
 
@@ -3147,58 +3732,40 @@ public final class Main {
 
         for (int virtualKey = VirtualKeys.DIGIT_0; virtualKey <= LAST_ASYNC_VIRTUAL_KEY; virtualKey++) {
             keys.setAsyncPressed(virtualKey,
-                                 virtualKey <= LAST_DIGIT_VIRTUAL_KEY && this.isKeyDown(Key.ofDigit(virtualKey - VirtualKeys.DIGIT_0)));
+                                 virtualKey <= LAST_DIGIT_VIRTUAL_KEY && this.isWindowKeyDown(Key.ofDigit(virtualKey - VirtualKeys.DIGIT_0)));
         }
 
         this.pollHotkeyPress();
 
         if (this.unitSpeech != null) {
-            this.unitSpeech.tick(UiClockUtils.getHostTimeMilliseconds(), this.requireSession().getPresentation().getLocalInterfaceEffects());
+            this.unitSpeech.tick(this.getSceneTime(), this.requireSession().getPresentation().getLocalInterfaceEffects());
         }
 
-        if (this.transmissionTimer.expire((int) UiClockUtils.getHostTimeMilliseconds())) {
+        if (this.transmissionTimer.expire((int) this.getSceneTime())) {
             this.requireSession().completeTransmission();
         }
 
-        int[] cycledPalette = this.requireSession().updateColorCycle(this.options.getInterfaceSettings().isColorCycling(),
-                                                                     this.requireHostWindow().isMinimized());
-
-        if (cycledPalette != null && this.renderer != null) {
-            this.renderer.setPaletteColors(cycledPalette);
-        }
-
-        for (int tick = 0; tick < this.interfaceTicksDue && this.centerViewScroll.isActive() && !this.isSinglePlayerPaused(); tick++) {
-            this.tickCenterView();
-        }
+        this.playback.setPacer(this.requireSession().getPacer());
 
         long seekTarget = this.playback.getSeekTarget();
 
         if (seekTarget >= 0) {
-            if (this.playback.takeSeekRestart()) {
-                // The restarted replay (end code 6) starts unpaused, with the loaded palette.
-                if (this.renderer != null) {
-                    this.renderer.setPaletteGrayscale(false);
-                }
-
+            // The replay player runs the seek's frames within its seek budget per update; a seek back runs forward from the restored snapshot.
+            if (this.playback.takeSeekStart()) {
                 try {
-                    this.restartAtStartScreen();
+                    this.startSeek(seekTarget);
                 } catch (IOException | RuntimeException exception) {
                     this.errorMessage = "Seek restart failed: " + exception.getMessage();
+                    this.requireSession().cancelSeek();
                     this.playback.finishSeek();
 
                     return;
                 }
             }
 
-            long deadline = System.nanoTime() + SEEK_BUDGET_NANOSECONDS;
+            this.requireSession().updateSeek();
 
-            while (this.requireSession().getLastCompletedFrame() < seekTarget && System.nanoTime() < deadline) {
-                if (!this.requireSession().stepFrame(false)) {
-                    break;
-                }
-            }
-
-            if (this.requireSession().getLastCompletedFrame() >= seekTarget || !this.requireSession().canStep()) {
+            if (!this.requireSession().isSeeking()) {
                 this.playback.finishSeek();
             }
 
@@ -3212,7 +3779,7 @@ public final class Main {
         boolean replayPopupOpen = !this.requireSession().isLive() && (this.isGamePopupOpen() || this.isGluePopupOverGame());
 
         if (!this.playing && !this.requireSession().isLive() && !replayPopupOpen) {
-            this.runPausedReplayLoops(elapsedSeconds);
+            this.runPausedReplayLoops(elapsedMilliseconds);
 
             return;
         }
@@ -3225,135 +3792,249 @@ public final class Main {
 
         this.receiveChat();
 
-        boolean livePaced = this.requireSession().isLive() && !this.playback.isUnlimited();
-        int dueFrames = livePaced
-                        ? this.playback.takeLiveDueFrames(elapsedSeconds, this.requireSession().getFrameDuration(), this.requireSession().getLiveLagLimit())
-                        : this.playback.takeDueFrames(elapsedSeconds, this.requireSession().getFrameDuration());
-        boolean audible = !this.playback.isUnlimited();
-
-        if (this.requireSession().isLive() && this.requireSession().getLastCompletedFrame() < FAST_FORWARD_FRAME) {
-            // Test harness (-Dsc4j.fastForwardTo): a live game runs unpaced and silent up to that frame.
-            dueFrames = Integer.MAX_VALUE;
-            audible   = false;
-            livePaced = false;
-        }
-
+        boolean live = this.requireSession().isLive();
+        boolean unlimited = this.playback.isUnlimited();
         long deadline = System.nanoTime() + PLAYBACK_BUDGET_NANOSECONDS;
 
-        for (int frame = 0; frame < dueFrames; frame++) {
-            // A network game goes on under the victory or defeat box: the turns keep flowing until the player leaves (the session's close sends
-            // the Storm leave).
-            if (this.requireSession().isLive() && this.requireSession().getLiveOutcome() != 0 && !this.requireSession().isNetworkGame()) {
-                this.playing = false;
-
-                return;
-            }
-
-            this.supplyLocalView();
-
-            boolean stepped = this.requireSession().stepFrame(audible);
-
-            if (stepped) {
-                this.notifyFramePlayed();
-            }
-
-            this.applyLocalViewWrite();
-            // Trigger presentation (text, transmissions, pings, WAV) follows the trigger local player in replays too.
-            this.drainTriggerEvents();
-            this.drainMinimapPings();
-
-            this.drainCommandErrors();
-
-            if (this.requireSession().isLive()) {
-                this.drainAttackAlerts();
-                this.drainNotifications();
-                this.updateOutcome();
-
-                if (this.updateSavedGameCommands()) {
-                    return;
-                }
-            }
-
-            if (!stepped && this.requireSession().isWaitingForTurns()) {
-                // A network game waits for a player's turn: no frame ran; retry on the next update. A paced live game keeps the time of this
-                // frame and of the later due ones, so it catches up once the turn arrived.
-                if (livePaced) {
-                    this.playback.refundLiveFrames(dueFrames - frame);
-                } else {
-                    this.playback.resetClock();
-                }
-
-                return;
-            }
-
-            if (!stepped) {
-                this.playing = false;
-                this.playback.resetClock();
-
-                if (!this.requireSession().isLive() && this.requireSession().isFinished()) {
-                    this.openReplayFinishedBox();
-                }
-
-                if (this.requireSession().isLive() && this.requireSession().getLiveOutcome() == 0 && !this.requireSession().isEnded()) {
-                    // The simulation stopped (for example an unimplemented trigger); show why instead of a silent freeze.
-                    String boundary = this.requireSession().getFailureBoundary();
-
-                    this.liveStopMessage = "Game stopped: " + (boundary != null ? boundary : this.requireSession().getStatus());
-                    LOGGER.info("LIVE STOPPED: " + this.liveStopMessage);
-                    // The game ends here: its replay holds every command executed up to the stop, as at a normal end.
-                    this.replayWriter.saveAtEnd(this.session);
-
-                    if (this.requireSession().isNetworkGame()) {
-                        this.requireSession().leaveNetwork();
-                        this.sessionEndsWithNotice = true;
-
-                        if (this.clientContext != null && this.openGlueOverGame()) {
-                            this.glueState.showFatal(this.liveStopMessage, null, this.clientContext.getGameFonts());
-                        }
-                    }
-                }
-
-                return;
-            }
-
-            // A recorded Pause command paused the replay's playback (ReplayCommandExecutor.PlaybackControl).
-            if (!this.playing) {
-                this.playback.resetClock();
-
-                return;
-            }
-
-            if (System.nanoTime() >= deadline) {
-                if (livePaced) {
-                    this.playback.refundLiveFrames(dueFrames - frame - 1);
-                }
-
-                return;
-            }
+        if (live && this.requireSession().getLastCompletedFrame() < FAST_FORWARD_FRAME) {
+            // Test harness (-Dsc4j.fastForwardTo): a live game runs unpaced and silent up to that frame.
+            this.runUnpacedFrames(false, deadline);
+        } else if (unlimited) {
+            this.runUnpacedFrames(false, deadline);
+        } else if (live) {
+            this.runLiveFrames(elapsedMilliseconds, deadline);
+        } else {
+            this.runPacedFrames(elapsedMilliseconds, deadline);
         }
     }
 
     /**
-     * Runs the game loops of a paused replay that are due at the playback speed, without frames ({@link ClientSession#stepPausedReplay()}): their
-     * turn steps run the viewer's controls, which may continue the playback. Unpaced playback runs one loop per update.
+     * Runs the frames of replay playback due at the playback speed through the pacer of the replay player ({@link ReplayPlayback#runDueFrames}),
+     * each with its presentation ({@link #runPacedFrame}), until the pacer has run the due frames, a frame cannot run or the playback budget is
+     * spent (after at least one frame).
      *
-     * @param elapsedSeconds the host time since the previous update
+     * @param elapsedMilliseconds the scene time since the previous pass
+     * @param deadline            the host time in nanoseconds when the playback budget is spent
      */
-    private void runPausedReplayLoops(double elapsedSeconds) {
+    private void runPacedFrames(long elapsedMilliseconds, long deadline) {
+        this.pacedFrames = 0;
+        this.pacedResult = FRAME_RAN;
+
+        this.playback.runDueFrames(elapsedMilliseconds, this.requireSession().getFrameDuration(), () -> this.runPacedFrame(true, deadline));
+
+        if (this.pacedResult == FRAME_WAITING) {
+            this.playback.resetClock();
+        }
+    }
+
+    /**
+     * Runs the frames of a live game due by its native frame schedule through the pacer of the game's replay player
+     * ({@link ReplayPlayback#runLiveFrames}), each with its presentation ({@link #runPacedFrame}). A frame that waits for a player's turn keeps
+     * the time of itself and of the later due frames, so the game catches up once the turn arrived; a spent playback budget keeps the time of the
+     * frames it did not run.
+     *
+     * @param elapsedMilliseconds the scene time since the previous pass
+     * @param deadline            the host time in nanoseconds when the playback budget is spent
+     */
+    private void runLiveFrames(long elapsedMilliseconds, long deadline) {
+        this.pacedFrames = 0;
+        this.pacedResult = FRAME_RAN;
+
+        this.playback.runLiveFrames(elapsedMilliseconds, this.requireSession().getFrameDuration(), this.requireSession().getLiveLagLimit(),
+                                    () -> this.runPacedFrame(true, deadline));
+    }
+
+    /**
+     * Runs frames without host-clock pacing (the unlimited playback speed, a live game's fast forward) through the pacer of the game's replay
+     * player ({@link ReplayPlayback#runUnpacedFrames}), each with its presentation ({@link #runPacedFrame}), until a frame cannot run or the
+     * playback budget is spent (after at least one frame).
+     *
+     * @param audible  whether the frames' sound events are played
+     * @param deadline the host time in nanoseconds when the playback budget is spent
+     */
+    private void runUnpacedFrames(boolean audible, long deadline) {
+        this.pacedFrames = 0;
+        this.pacedResult = FRAME_RAN;
+
+        this.playback.runUnpacedFrames(() -> this.runPacedFrame(audible, deadline));
+
+        if (this.pacedResult == FRAME_WAITING) {
+            this.playback.resetClock();
+        }
+    }
+
+    /**
+     * Runs one frame of a paced pass ({@link #runDueFrame}) unless the playback budget is spent after the pass's first frame.
+     *
+     * @param audible  whether the frame's sound events are played
+     * @param deadline the host time in nanoseconds when the playback budget is spent
+     * @return {@code true} if the frame ran and the pass goes on, {@code false} if the pass stops
+     */
+    private boolean runPacedFrame(boolean audible, long deadline) {
+        if (this.pacedFrames > 0 && System.nanoTime() >= deadline) {
+            return false;
+        }
+
+        this.pacedFrames++;
+        this.pacedResult = this.runDueFrame(audible);
+
+        return this.pacedResult == FRAME_RAN;
+    }
+
+    /**
+     * Runs one due frame of the session ({@link ClientSession#stepFrame}), whose step presents the loop it ran ({@link #submitFrameEffects},
+     * {@link #presentFrame}). A frame that ends or stops the playback shows why (the replay's victory box, the stop message of a live game).
+     *
+     * @param audible whether the frame's sound events are played
+     * @return what the frame did: {@link #FRAME_RAN}, {@link #FRAME_WAITING} or {@link #FRAME_STOPPED}
+     */
+    private int runDueFrame(boolean audible) {
+        // A network game goes on under the victory or defeat box: the turns keep flowing until the player leaves (the session's close sends the
+        // Storm leave).
+        if (this.requireSession().isLive() && this.requireSession().getLiveOutcome() != 0 && !this.requireSession().isNetworkGame()) {
+            this.playing = false;
+
+            return FRAME_STOPPED;
+        }
+
+        this.supplyLocalView();
+        this.savedGameStaged = false;
+
+        boolean stepped = this.requireSession().stepFrame(audible);
+
+        if (this.savedGameStaged) {
+            return FRAME_STOPPED;
+        }
+
+        if (!stepped && this.requireSession().isWaitingForTurns()) {
+            // A network game waits for a player's turn: no frame ran; retry on the next update.
+            return FRAME_WAITING;
+        }
+
+        if (!stepped) {
+            this.playing = false;
+            this.playback.resetClock();
+
+            if (!this.requireSession().isLive() && this.requireSession().isFinished()) {
+                this.openReplayFinishedBox();
+            }
+
+            if (this.requireSession().isLive() && this.requireSession().getLiveOutcome() == 0 && !this.requireSession().isEnded()) {
+                // The simulation stopped (for example an unimplemented trigger); show why instead of a silent freeze.
+                String boundary = this.requireSession().getFailureBoundary();
+
+                this.liveStopMessage = "Game stopped: " + (boundary != null ? boundary : this.requireSession().getStatus());
+                LOGGER.info("LIVE STOPPED: " + this.liveStopMessage);
+                // The game ends here: its replay holds every command executed up to the stop, as at a normal end.
+                this.replayWriter.saveAtEnd(this.session);
+
+                if (this.requireSession().isNetworkGame()) {
+                    this.requireSession().leaveNetwork();
+                    this.sessionEndsWithNotice = true;
+
+                    if (this.clientContext != null && this.openGlueOverGame()) {
+                        this.glueState.showFatal(this.liveStopMessage, null, this.clientContext.getGameFonts());
+                    }
+                }
+            }
+
+            return FRAME_STOPPED;
+        }
+
+        // A recorded Pause command paused the replay's playback (ReplayCommandExecutor.PlaybackControl).
+        if (!this.playing) {
+            this.playback.resetClock();
+
+            return FRAME_STOPPED;
+        }
+
+        return FRAME_RAN;
+    }
+
+    /**
+     * Submits the presentation effects of a game loop that a frame step of the session runs ({@link ClientSession.FramePresenter#submitEffects}),
+     * unless a seek runs it, in presentation order: the frame played that the game's plugins hear ({@link #notifyFramePlayed}), the local view
+     * writes, then one effect per event of the loop's trigger events, pings and command errors and, in a live game, its attack alerts and unit
+     * notifications. Each effect takes the values of its event and of its event's unit now ({@link NoticeUnit}); the unit speaks only while its
+     * pool slot still holds it, and the client state the effect presents with (the camera, the alert cooldown and the alert marks, the speech
+     * settings) is read when it plays.
+     *
+     * @param effects   the tick effect journal of the game's simulation
+     * @param tick      the tick of the loop
+     * @param completed whether the loop completed its frame
+     */
+    private void submitFrameEffects(@NotNull TickEffects effects, int tick, boolean completed) {
+        ClientSession current = this.session;
+
+        if (current == null || this.playback.getSeekTarget() >= 0) {
+            return;
+        }
+
+        if (completed) {
+            int frame = current.getView().getGameTime();
+
+            effects.submit(tick, current, FRAME_PLAYED_EFFECT, () -> this.notifyFramePlayed(frame));
+        }
+
+        effects.submit(tick, current, LOCAL_VIEW_WRITE_EFFECT, this::applyLocalViewWrite);
+
+        // Trigger presentation (text, transmissions, pings, WAV) follows the trigger local player in replays too.
+        this.submitTriggerEvents(effects, tick);
+        this.submitMinimapPings(effects, tick);
+
+        this.submitCommandErrors(effects, tick);
+
+        if (!current.isLive()) {
+            return;
+        }
+
+        this.submitAttackAlerts(effects, tick);
+        this.submitNotifications(effects, tick);
+    }
+
+    /**
+     * Presents a live game loop that a frame step of the session ran after its effects played ({@link ClientSession#setFramePresenter}), unless
+     * a seek runs it: its outcome and saved game commands. A staged saved-game load stops the running pass ({@link #runDueFrame}).
+     */
+    private void presentFrame() {
+        ClientSession current = this.session;
+
+        if (current == null || !current.isLive() || this.playback.getSeekTarget() >= 0) {
+            return;
+        }
+
+        this.updateOutcome();
+
+        if (this.updateSavedGameCommands()) {
+            this.savedGameStaged = true;
+        }
+    }
+
+    /**
+     * Runs the game loops of a paused replay that are due at the playback speed, without frames, through the update of the replay player
+     * ({@link ClientSession#updatePausedReplay}) paced by its pacer ({@link ReplayPlayback#runPausedLoops}): their turn steps run the viewer's
+     * controls, which may continue the playback. Before each loop the gate gives the player the viewer's pause, as the start of each update does,
+     * so a loop that continued the playback ends the update; the gate also stops it once the playback budget is spent. Unpaced playback runs one
+     * loop per update.
+     *
+     * @param elapsedMilliseconds the scene time since the previous pass
+     */
+    private void runPausedReplayLoops(long elapsedMilliseconds) {
         if (!this.requireSession().hasFrameTiming()) {
             this.playback.resetClock();
 
             return;
         }
 
-        int dueLoops = this.playback.isUnlimited() ? 1 : this.playback.takeDueFrames(elapsedSeconds, this.requireSession().getFrameDuration());
+        ClientSession current = this.requireSession();
         long deadline = System.nanoTime() + PLAYBACK_BUDGET_NANOSECONDS;
+        BooleanSupplier tickGate = () -> {
+            current.setReplayPaused(!this.playing);
 
-        for (int loop = 0; loop < dueLoops && !this.playing && System.nanoTime() < deadline; loop++) {
-            if (!this.requireSession().stepPausedReplay()) {
-                return;
-            }
-        }
+            return System.nanoTime() < deadline;
+        };
+
+        this.playback.runPausedLoops(elapsedMilliseconds, current.getFrameDuration(), elapsed -> current.updatePausedReplay(elapsed, tickGate));
     }
 
     /**
@@ -3368,7 +4049,7 @@ public final class Main {
         GluText glue = this.consoleView.getGluText();
 
         try {
-            this.outcomeBox = OutcomeBox.openReplayFinished(this.requireSession().getStorage(), glue::get);
+            this.outcomeBox = OutcomeBox.openReplayFinished(this.requireSession().getResources(), glue::get);
         } catch (IOException exception) {
             this.setAssetWarning("Outcome box: " + exception.getMessage());
 
@@ -3410,8 +4091,7 @@ public final class Main {
             if (request != null) {
                 loadedSession = this.startGlueGame(request);
             } else if (melee != null && melee.getCampaign() != null && replayPath.equals(melee.getMap())) {
-                loadedSession = ClientSession.startCampaign(this.options.requireGameDirectory(),
-                                                            this.requireClientContext().getStorage(), this.requireClientContext().getGameData(),
+                loadedSession = ClientSession.startCampaign(this.options.requireGameDirectory(), this.requireClientContext().getInstallation(),
                                                             melee.getCampaign(), melee.getName(), melee.getSpeed(),
                                                             this.options.getLocale());
             } else if (melee != null && replayPath.equals(melee.getMap())) {
@@ -3427,13 +4107,11 @@ public final class Main {
                                                              melee.getSpeed(),
                                                              this.options.isMapCompatibility());
 
-                loadedSession = ClientSession.startMelee(this.options.requireGameDirectory(),
-                                                         this.requireClientContext().getStorage(), this.requireClientContext().getGameData(),
+                loadedSession = ClientSession.startMelee(this.options.requireGameDirectory(), this.requireClientContext().getInstallation(),
                                                          melee.getMap(), setup,
                                                          this.options.getLocale());
             } else {
-                loadedSession = ClientSession.load(this.options.requireGameDirectory(),
-                                                   this.requireClientContext().getStorage(), this.requireClientContext().getGameData(),
+                loadedSession = ClientSession.load(this.options.requireGameDirectory(), this.requireClientContext().getInstallation(),
                                                    replayPath,
                                                    this.options.getLocale());
             }
@@ -3469,8 +4147,15 @@ public final class Main {
                 loadedSession.setTextTables(client.getTextTables(loadedSession.getLocale()));
                 loadedSession.setMusicRotation(client.getMusicRotation());
                 loadedSession.setAudio(client.getAudio());
+
+                HostTickClock tickClock = this.platform.getExtras().findTickClock();
+
+                loadedSession.setHostTickClock(tickClock != null ? tickClock : new MonotonicHostTickClock());
+                loadedSession.setInterfaceClock(this::getSceneTime);
+                loadedSession.setSoundDecoder(this.platform.getSoundDecoder());
                 loadedSession.setMessageLayout(MessageAreaUtils.createTextLayout(client.getGameFonts().getFont(InterfaceFonts.NORMAL),
                                                                                  () -> ConsoleLayout.INTERFACE_WIDTH - MESSAGE_TEXT_WIDTH_RESERVE));
+
                 loadedSession.startReplay();
 
                 if (loadedSession.isSavedGame()) {
@@ -3501,12 +4186,17 @@ public final class Main {
             }
 
             GameMap map = loadedSession.getView().getMap();
+            IntUnaryOperator tileIds = loadedSession.getView().createTileReader();
+            int[] tiles = new int[map.getWidth() * map.getHeight()];
 
-            ScrAddedGraphics addedGraphics = loadedSession.getGameData().getAddedGraphics();
+            for (int tileIndex = 0; tileIndex < tiles.length; tileIndex++) {
+                tiles[tileIndex] = tileIds.applyAsInt(tileIndex);
+            }
 
-            loadedRenderer = new WorldRenderer();
-            loadedRenderer.loadMap(ScrResourceProvider.borrow(loadedSession.getStorage(), addedGraphics), map.getTileset(), map.getWidth(),
-                                   map.getHeight(), map.copyTileIdentifiersForRendering());
+            loadedRenderer = new WorldRenderer(this.requireHostWindow().getGraphicsDevice());
+            loadedRenderer.loadMap(this.requireClientContext().getResources(),
+                                   loadedSession.getGameData().getGameDefinition().getContentDefinition(),
+                                   map.getTileset(), map.getWidth(), map.getHeight(), tiles);
 
             int loadedFrameCount = 0;
 
@@ -3548,6 +4238,37 @@ public final class Main {
             // The loaded session and renderer are installed before the previous ones close, so a failed close never leaves a closed one in use.
             this.session  = loadedSession;
             this.renderer = loadedRenderer;
+
+            loadedSession.setPhaseTiming(this.frameTiming);
+            loadedSession.setFramePresenter(new ClientSession.FramePresenter() {
+                /**
+                 * Submits the presentation effects of a game loop that a frame step runs, when the session follows the loop, outside the loop's
+                 * tick and after the loop's sounds: each an effect of the loop's tick that takes the values it shows now and plays at the
+                 * session's play step right after it ({@link TickEffects#play()}). A failure of the submit or of an effect stops the playback as
+                 * a failed step ({@link ClientSession#getStatus()}).
+                 * <p>
+                 * Submits the client's effects of the loop ({@link Main#submitFrameEffects}).
+                 *
+                 * @param effects   the tick effect journal of the game's simulation
+                 * @param tick      the tick of the loop
+                 * @param completed whether the loop completed its frame: it ran one and did not end the game
+                 */
+                @Override
+                public void submitEffects(@NotNull TickEffects effects, int tick, boolean completed) {
+                    Main.this.submitFrameEffects(effects, tick, completed);
+                }
+
+                /**
+                 * Presents a game loop that a frame step ran, after the session followed the loop and played its effects, outside the loop's tick.
+                 * <p>
+                 * Presents the client's state of the loop ({@link Main#presentFrame()}).
+                 */
+                @Override
+                public void presentFrame() {
+                    Main.this.presentFrame();
+                }
+            });
+
             this.replayWriter.startSession();
             loadedSession.setSimulationWatchdog(this.simulationWatchdog);
 
@@ -3595,7 +4316,7 @@ public final class Main {
                     preview.step();
                 }
 
-                LOGGER.debug("IMAGE PREVIEW: script " + preview.getScriptIdentifier() +
+                LOGGER.debug("IMAGE PREVIEW: script " + preview.getScriptId() +
                              ", animation " + preview.getImage().getAnimationType() +
                              ", frame " + preview.getImage().getDrawnFrameIndex() +
                              ", wait " + preview.getImage().getWait() +
@@ -3699,13 +4420,14 @@ public final class Main {
 
                 if (request.getKind() == GlueGameRequest.Kind.MELEE && template != null) {
                     setup.setTemplate(template);
+                } else if (request.getKind() == GlueGameRequest.Kind.USE_MAP_SETTINGS) {
+                    setup.setHumanSlotComputers(request.getComputerRaces());
                 }
 
                 setup.setClassicLimits(!this.options.isExtendedUnitLimits());
                 this.sessionClassicLimits = setup.isClassicLimits();
 
-                return ClientSession.startMelee(this.options.requireGameDirectory(),
-                                                this.requireClientContext().getStorage(), this.requireClientContext().getGameData(),
+                return ClientSession.startMelee(this.options.requireGameDirectory(), this.requireClientContext().getInstallation(),
                                                 map, setup,
                                                 this.options.getLocale());
             }
@@ -3720,14 +4442,12 @@ public final class Main {
                     throw Exceptions.newIOException("The saved game has no file.");
                 }
 
-                return ClientSession.startSavedGame(this.options.requireGameDirectory(),
-                                                    this.requireClientContext().getStorage(), this.requireClientContext().getGameData(),
+                return ClientSession.startSavedGame(this.options.requireGameDirectory(), this.requireClientContext().getInstallation(),
                                                     map,
                                                     this.options.getLocale());
             }
             default -> {
-                return ClientSession.startCampaign(this.options.requireGameDirectory(),
-                                                   this.requireClientContext().getStorage(), this.requireClientContext().getGameData(),
+                return ClientSession.startCampaign(this.options.requireGameDirectory(), this.requireClientContext().getInstallation(),
                                                    Integer.toString(request.getCampaignMission()),
                                                    request.getPlayerName(),
                                                    this.options.getGameSpeed(),
@@ -3812,6 +4532,42 @@ public final class Main {
             return;
         }
 
+        this.showStartScreen(screenWidth, screenHeight);
+    }
+
+    /**
+     * Starts the seek of the replay to a frame ({@link ClientSession#requestSeek}). A seek back restores the game from a snapshot and goes on
+     * unpaused, with the loaded palette; the camera stays where it is. A seek back after a game loop that failed in the simulation's tick runner
+     * restores a snapshot before the failed loop, which ends the failure ({@link ClientSession#canSeekBackPastFailure()}). A seek back after any
+     * other failure that stopped the playback (a failed restore or start) restarts the session on the start screen first
+     * ({@link #restartAtStartScreen}), and the seek runs forward from the replay's start.
+     *
+     * @param seekTarget the frame to reach
+     * @throws IOException if the restarted replay does not start
+     */
+    private void startSeek(long seekTarget) throws IOException {
+        ClientSession current = this.requireSession();
+        boolean back = seekTarget < current.getLastCompletedFrame();
+
+        if (back && current.hasPlaybackFailure() && !current.canSeekBackPastFailure()) {
+            this.restartAtStartScreen();
+        }
+
+        current.requestSeek(seekTarget);
+
+        // A seek back that did not fail goes on unpaused.
+        if (back && !current.hasPlaybackFailure() && this.renderer != null) {
+            this.renderer.setPaletteGrayscale(false);
+        }
+    }
+
+    /**
+     * Shows the game start's screen of the started game ({@link ClientSession#placeStartScreen}) with the camera at its current scale.
+     *
+     * @param screenWidth  the displayed game screen width in map pixels
+     * @param screenHeight the displayed game screen height in map pixels
+     */
+    private void showStartScreen(int screenWidth, int screenHeight) {
         int[] start = this.requireSession().placeStartScreen(screenWidth, screenHeight);
 
         if (start != null) {
@@ -3853,18 +4609,22 @@ public final class Main {
         }
     }
 
-    private void drawFrame(@Nullable String loadingMessage) {
-        if (this.framebufferWidth <= 0 || this.framebufferHeight <= 0) {
-            return;
-        }
-
-        if (loadingMessage == null && this.drawGlue()) {
+    /**
+     * Draws the game frame into the window's target: the world of the running game with its console, the glue over the game while it shows
+     * something there, and the developer texts; a loading frame shows the loading message in place of the world.
+     *
+     * @param loadingMessage the loading message of a loading frame, or {@code null} for the game frame
+     */
+    void drawFrame(@Nullable String loadingMessage) {
+        if (!this.hasFramebuffer()) {
             return;
         }
 
         this.updateViewSize();
 
         ClientCamera camera = this.session == null ? null : this.requireSession().getCamera();
+        // The frame and the world draw on the view transform of the client camera: its screen area, position and zoom after the viewport update.
+        ViewTransform viewport = camera == null ? null : camera.getCamera().getTransform();
         HdRenderAssets.Quality quality = this.worldSkin.getQuality();
 
         this.requireRenderer().setRenderScaleLimit(quality == null ? 1 : quality.getScale());
@@ -3873,16 +4633,15 @@ public final class Main {
         this.updateGameViewport();
         this.renderer.beginFrame(this.framebufferWidth, this.framebufferHeight,
                                  this.gameViewport.getWindowWidth(), this.gameViewport.getWindowHeight(),
-                                 camera == null ? 0 : camera.getX(), camera == null ? 0 : camera.getY(), camera == null ? 1 : camera.getZoom());
+                                 viewport == null ? 0 : viewport.getCameraX(), viewport == null ? 0 : viewport.getCameraY(),
+                                 viewport == null ? 1 : viewport.getZoom());
 
         if (camera != null && loadingMessage == null) {
             ChkUnit selectedUnit = this.requireSession().getSelectedPlacement();
             SceneRenderer scene = this.getSceneRenderer();
 
             try {
-                this.worldPass.draw(scene, this.renderer,
-                                    Math.max(1, this.gameViewport.getWindowWidth()), Math.max(1, this.gameViewport.getWindowHeight()),
-                                    camera.getX(), camera.getY(), camera.getZoom());
+                this.worldPass.draw(scene, this.renderer, camera.getCamera().getTransform());
             } catch (IOException exception) {
                 this.setAssetWarning("World: " + exception.getMessage());
             }
@@ -4012,66 +4771,135 @@ public final class Main {
     }
 
     /**
-     * Applies fullscreen display gamma while focused and restores the saved monitor ramp otherwise ({@link HostWindow#applyGammaRamp}); the ramp
-     * is built again only when the gamma option changes.
+     * Applies fullscreen display gamma while focused and restores the saved monitor ramp otherwise, through the platform's gamma control
+     * ({@link GammaControl#apply}); a platform without one changes no gamma. The ramp is built again only when the gamma option changes.
      */
     private void applyGamma() {
+        GammaControl control = this.platform.getExtras().findGammaControl(this.requireHostWindow());
+
+        if (control == null) {
+            return;
+        }
+
         int gamma = this.options.getGraphicsSettings().getGamma();
         short[] ramp = this.gammaRamp;
 
         if (ramp == null || gamma != this.appliedGamma) {
-            ramp = new short[HostWindow.GAMMA_RAMP_SIZE * HostWindow.GAMMA_RAMP_CHANNEL_COUNT];
+            ramp = new short[GammaControl.RAMP_SIZE * GammaControl.RAMP_CHANNEL_COUNT];
 
-            for (int index = 0; index < HostWindow.GAMMA_RAMP_SIZE; index++) {
+            for (int index = 0; index < GammaControl.RAMP_SIZE; index++) {
                 short value = (short) GraphicsSettings.getGammaRampValue(gamma, index);
 
-                ramp[index]                                                              = value;
-                ramp[HostWindow.GAMMA_RAMP_SIZE + index]                                 = value;
-                ramp[HostWindow.GAMMA_RAMP_SIZE * GAMMA_RAMP_BLUE_CHANNEL_INDEX + index] = value;
+                ramp[index]                                                          = value;
+                ramp[GammaControl.RAMP_SIZE + index]                                 = value;
+                ramp[GammaControl.RAMP_SIZE * GAMMA_RAMP_BLUE_CHANNEL_INDEX + index] = value;
             }
 
             this.gammaRamp    = ramp;
             this.appliedGamma = gamma;
         }
 
-        this.requireHostWindow().applyGammaRamp(ramp);
+        control.apply(ramp);
     }
 
     /**
-     * Sets the swap interval from {@link GraphicsSettings} when it changed, at window creation and on every frame after, so that the options' VSync
-     * applies at once: hidden windows never wait for the display; adaptive falls back to on without
-     * {@code WGL_EXT_swap_control_tear}/{@code GLX_EXT_swap_control_tear} ({@link HostWindow#setSwapInterval}). A throttled live game turns VSync
-     * off until its throttle ends ({@link #presentThrottle}); the option itself keeps its value.
+     * Applies the display pacing of the graphics options ({@link GraphicsSettings}) through the engine client's display, at window creation and on
+     * every pass after, so that the options apply at once. The options' VSync is the display's saved vertical sync (adaptive falls back to on where
+     * the display cannot tear). The frame limits of the menus and of a game are the display's saved limits of the frame contexts, which the scene's
+     * frame context chooses between ({@link ClientScene#getFrameContext}); their defaults are the mod's native limits (the manifest's engine
+     * defaults). A change of the frame rate limit of the options ({@code FPSLimit}) writes it into both, and turning it off returns both to their
+     * defaults. Only presentation is paced: the simulation advances from host time, so game speed does not depend on the limit. The {@code --vsync}
+     * and {@code --max-fps} options apply to the run only, as the display's overrides; {@code --max-fps 0} paces at the default limit of the shown
+     * frame context, as the options' limit turned off does. While VSync paces the frames, an override lifts the frame limit. A hidden client and a
+     * throttled live game turn VSync off by an override until they end, and the throttle keeps the frame limit itself ({@link #presentThrottle}) by
+     * an override of no limit; the options keep their values.
      */
-    private void applySwapInterval() {
-        int interval = this.options.isHidden() || this.presentThrottle.isActive()
-                       ? GraphicsSettings.SWAP_INTERVAL_OFF
-                       : this.options.getGraphicsSettings().getSwapInterval();
-
-        this.requireHostWindow().setSwapInterval(interval);
-    }
-
-    /**
-     * Returns the frame rate limit of the {@code --max-fps} option ({@code FPSLimit}) that the host paces presented frames to. Only presentation is
-     * paced: the simulation advances from host time, so game speed does not depend on the limit. While the draw throttle of a live game is active
-     * the throttle keeps the limit instead ({@link #presentThrottle}), so that the passes between two drawn frames still run their frames.
-     *
-     * @return the frames per second, or {@code 0} while VSync or the draw throttle of a live game paces the frames
-     */
-    private int getFrameRateLimit() {
+    private void applyDisplayPacing() {
+        ClientDisplay display = this.requireSceneClient().getDisplay();
         GraphicsSettings graphics = this.options.getGraphicsSettings();
-
-        if (this.presentThrottle.isActive() || graphics.getSwapInterval() != GraphicsSettings.SWAP_INTERVAL_OFF) {
-            return 0;
-        }
-
+        VsyncMode vsync = graphics.getVsyncMode();
         int limit = graphics.getEffectiveFrameRateLimit();
+        GraphicsSettings.Vsync runVsync = this.options.getVsyncOverride();
+        VsyncMode runVsyncMode = runVsync == null ? null : runVsync.getMode();
+        VsyncMode pacingVsync = runVsyncMode == null ? vsync : runVsyncMode;
+        VsyncMode vsyncOverride = this.options.isHidden() || this.presentThrottle.isActive() ? VsyncMode.OFF : runVsyncMode;
+        Integer frameLimitOverride = pacingVsync != VsyncMode.OFF || this.presentThrottle.isActive()
+                                     ? Integer.valueOf(NO_FRAME_LIMIT)
+                                     : this.options.findFrameLimitOverride(this.findDefaultFrameLimit(display.getFrameContext()));
 
-        if (limit <= 0) {
-            limit = this.session != null && !this.isGlueActive() ? NATIVE_GAME_FPS_LIMIT : NATIVE_MENU_FPS_LIMIT;
+        if (display.getVsync() != vsync) {
+            display.setVsync(vsync);
         }
 
-        return limit;
+        if (limit != this.appliedFrameRateLimit) {
+            this.applyFrameRateLimit(display, FrameContext.MENU, limit);
+            this.applyFrameRateLimit(display, FrameContext.GAME, limit);
+
+            this.appliedFrameRateLimit = limit;
+        }
+
+        if (!Objects.equals(display.getVsyncOverride(), vsyncOverride)) {
+            display.setVsyncOverride(vsyncOverride);
+        }
+
+        if (!Objects.equals(display.getFrameLimitOverride(), frameLimitOverride)) {
+            display.setFrameLimitOverride(frameLimitOverride);
+        }
+    }
+
+    /**
+     * Writes the frame rate limit of the graphics options into the display's saved frame limit of a frame context, or returns the limit to its
+     * default when the options set none.
+     *
+     * @param display the engine client's display
+     * @param context the frame context
+     * @param limit   the frame rate limit of the options, {@code 0} for none
+     */
+    private void applyFrameRateLimit(@NotNull ClientDisplay display, @NotNull FrameContext context, int limit) {
+        int frameLimit = limit > 0 ? limit : this.findDefaultFrameLimit(context);
+
+        if (display.getFrameLimit(context) != frameLimit) {
+            display.setFrameLimit(context, frameLimit);
+        }
+    }
+
+    /**
+     * Finds the default frame limit of a frame context: the mod's native limit (the manifest's engine default).
+     *
+     * @param context the frame context
+     * @return the default frame limit, {@code 0} for none
+     */
+    private int findDefaultFrameLimit(@NotNull FrameContext context) {
+        SettingValues settings = this.requireSceneClient().getRun().getContext().getSettings();
+        SettingDefinition<Integer> definition = settings.getSchema().findDefinition(context.getFrameLimitKey());
+        Integer defaultLimit = definition == null ? null : definition.getDefaultValue();
+
+        return defaultLimit == null ? NO_FRAME_LIMIT : defaultLimit;
+    }
+
+    /**
+     * @return the engine client the client runs on
+     * @throws IllegalStateException if the client is not open yet
+     */
+    private @NotNull SceneClient requireSceneClient() {
+        SceneClient current = this.sceneClient;
+
+        if (current == null) {
+            throw Exceptions.newIllegalStateException("The client is not open.");
+        }
+
+        return current;
+    }
+
+    /**
+     * Returns the scene time of the current frame ({@link SceneClient#getTime}), which the client's interface clocks read: the interface ticks,
+     * the timers, the animations and the message deadlines.
+     *
+     * @return the scene time in milliseconds
+     * @throws IllegalStateException if the client is not open yet
+     */
+    long getSceneTime() {
+        return this.requireSceneClient().getTime();
     }
 
     /**
@@ -4242,21 +5070,14 @@ public final class Main {
     }
 
     /**
-     * @return the host clock ({@link ClientHost#getTime}) in milliseconds, or {@code 0} before the run starts
-     */
-    private long getHostClockMilliseconds() {
-        ClientHost host = this.clientHost;
-
-        return host == null ? 0 : (long) (host.getTime() * MILLISECONDS_PER_SECOND);
-    }
-
-    /**
-     * Opens the HD scene of the selected quality for the session's map, loading the quality's image set first when it is not loaded.
+     * Opens the HD scene of the selected quality for the session's map, loading the quality's image set first when it is not loaded, and queues
+     * the preload of its terrain ({@link HdTerrainLoadTask}), which reads the tiles of the game's terrain ({@link ScrGameView#createTileReader}).
      *
      * @throws IOException if the HD images or the tileset's HD assets are unavailable
      */
     private void openHdScene() throws IOException {
-        GameMap map = this.requireSession().getView().getMap();
+        ScrGameView view = this.requireSession().getView();
+        IntUnaryOperator tileIds = view.createTileReader();
         HdImageSet images = this.ensureImageSet();
 
         if (images == null) {
@@ -4264,19 +5085,22 @@ public final class Main {
         }
 
         // Images missing from the preload (a failed read) stream in; screenshot runs wait for every image so that the captured frame is complete.
-        this.worldSkin.openHdScene(this.requireRenderer(), this.requireClientContext().getHdTilesetAssets(map.getTileset()), images, map,
-                                   this.options.isHdLighting(), this.options.getScreenshotPath() == null);
+        HdSceneRenderer scene = this.worldSkin.openHdScene(this.requireRenderer(),
+                                                           this.requireClientContext().getHdTilesetAssets(view.getMap().getTileset()), images,
+                                                           tileIds, this.options.isHdLighting(), this.options.getScreenshotPath() == null);
+
+        this.loading.enqueue(new HdTerrainLoadTask(this.worldSkin, scene));
     }
 
     /**
-     * Runs the shared loading mechanism for one frame: makes sure the image set of the selected graphics is loaded (at startup and after a graphics
-     * change) and creates the HD scene of a new game (its map terrain loads with it), and while a task runs advances it and draws the loading screen
-     * instead of the glue or the game, whose input and simulation wait.
+     * Prepares the shared loading mechanism for a pass: makes sure the image set of the selected graphics is loaded (at startup and after a
+     * graphics change) and creates the HD scene of a new game (its map terrain loads with it). While a task runs, the loading scene shows the
+     * loading frame ({@link LoadingScene}) instead of the glue or the game, whose input and simulation wait.
      *
-     * @return {@code true} if this frame was a loading frame, {@code false} otherwise
+     * @return {@code true} if a loading task runs, {@code false} otherwise or while the window's framebuffer has no size
      */
-    private boolean updateLoading() {
-        if (this.framebufferWidth <= 0 || this.framebufferHeight <= 0) {
+    boolean prepareLoading() {
+        if (!this.hasFramebuffer()) {
             return false;
         }
 
@@ -4291,12 +5115,28 @@ public final class Main {
             }
         }
 
-        if (!this.loading.isLoading()) {
-            return false;
-        }
+        return this.loading.isLoading();
+    }
 
+    /**
+     * Advances the running loading task within the loading budget of a pass. The step runs after the scene time of its pass was taken, so the
+     * next pass restarts the pass clock at its own scene time.
+     */
+    void advanceLoading() {
         this.loading.advance(LOADING_BUDGET_NANOSECONDS);
-        this.drawLoadingScreen();
+
+        this.passClockStale = true;
+    }
+
+    /**
+     * Renders a loading frame of a scene into the window's target with the screenshots due on it (the first loading frame after
+     * {@code /graphics <quality> <file>} and an input script's next shot), completed with the status overlay and the cursor
+     * ({@link #completeFrame}).
+     *
+     * @param covered the scene the loading covers, whose loading frame shows ({@link ScrClientScene#drawLoadingFrame})
+     */
+    void renderLoadingFrame(@NotNull ScrClientScene covered) {
+        covered.drawLoadingFrame();
 
         if (this.pendingLoadingShot != null) {
             // The first loading frame after /graphics <quality> <file>.
@@ -4320,20 +5160,18 @@ public final class Main {
             this.pendingShot = null;
         }
 
-        this.presentFrame();
+        this.completeFrame();
 
-        return true;
+        if (this.frameTiming != null) {
+            this.frameTiming.endFrame(this.session == null ? -1 : (int) this.requireSession().getLastCompletedFrame());
+        }
     }
 
     /**
-     * Draws the current loading panel over the menus or game frame.
+     * Draws the loading frame of the game scene: the glue's loading panel over the game frame while a game runs, else the loading bar.
      */
-    private void drawLoadingScreen() {
-        if (this.session == null && this.pendingReplay == null && this.drawGlue()) {
-            return;
-        }
-
-        if (this.session != null && this.openGlueOverGame()) {
+    void drawLoadingScreen() {
+        if (this.session != null && this.glueState.isOverGame()) {
             // The one loading panel of the glue (LoadingPanel) over the game frame.
             this.drawFrame(this.loading.getTitle() == null ? "Loading" : this.loading.getTitle());
 
@@ -4393,7 +5231,7 @@ public final class Main {
             ClientContext context = this.requireClientContext();
 
             images = new HdImageSet(HdAnimations.load(context.getResources(), quality, this.options.getHdSkin()), this.options.isHdLighting(),
-                                    this.uploadWindow);
+                                    this.requireHostWindow().getGraphicsDevice(), this.uploadContext);
             context.setHdImages(images);
         } catch (IOException | RuntimeException exception) {
             this.setAssetWarning("HD renderer unavailable: " + exception.getMessage());
@@ -4439,12 +5277,13 @@ public final class Main {
             // map and tileset.
             TextTables text = client.getTextTables(this.getTextLocale());
 
-            this.consoleView = new ConsoleView(loadedSession.getStorage(),
+            this.consoleView = new ConsoleView(client.getResources(),
                                                client.getInterfaceRenderer(),
                                                client.getGameFonts(),
                                                client.getCursor(),
                                                text.getStatText(),
                                                client.getTimers(),
+                                               this::getSceneTime,
                                                client.getSheetFrameRecords(),
                                                client::getTilesetAssets);
             this.consoleView.setGluText(text.getGluText());
@@ -4454,6 +5293,7 @@ public final class Main {
             this.consoleView.setSkin(this.options.getHdSkin());
             this.consoleView.setControlText(text.getControl());
             this.consoleView.setNetworkText(text.getNetwork());
+
             // The sound names of sfx.json, for the sounds played by name in games and replays alike.
             this.soundTable = client.getSoundTable();
 
@@ -4465,7 +5305,8 @@ public final class Main {
 
             try {
                 this.consoleView.setPortraitPlayer(
-                        new PortraitPlayer(loadedSession.getStorage(), client.getPortraitTables(), VideoClipDecoder.getDefault())
+                        new PortraitPlayer(loadedSession.getResources(), client.getPortraitTables(),
+                                           VideoClipDecoder.of(this.platform.getVideoDecoder()))
                 );
             } catch (IOException | RuntimeException | LinkageError exception) {
                 this.setAssetWarning("Portraits unavailable: " + exception.getMessage());
@@ -4497,6 +5338,7 @@ public final class Main {
         }
 
         this.gameClientState.closeDialogs();
+        this.closeGameScreen();
 
         if (this.consoleView != null) {
             this.consoleView.close();
@@ -4511,17 +5353,245 @@ public final class Main {
         this.consoleView    = null;
         this.consoleModel   = null;
         this.worldInterface = null;
+        this.cursorResolver = null;
     }
 
     /**
-     * Updates game and interface geometry from the window, graphics mode, console and replay view.
+     * Returns the game screen of the shown game session, which the game scene the window shows holds ({@link GameScene#getScreen}).
+     *
+     * @return the game screen, or {@code null} while none is built for it
+     */
+    @Nullable GameScreen getGameScreen() {
+        GameScene scene = this.findGameScene();
+
+        return scene != null ? scene.getScreen() : null;
+    }
+
+    /**
+     * Creates the game screen of the shown game for the game scene ({@link GameScene}): the session's camera with the native scroll
+     * ({@link ScrCameraDriver}), the native selection ({@link ScrScreenSelection}), the world interface's issuer, the colour cycle of the display
+     * palette as the only world layer ({@link #createColorCycleLayer}; the client's world pass draws the world), the console panels as HUD parts
+     * at the console's dialogs while the console shows ({@link #createHud}), the engine notices, the client's input route, the native scroll's
+     * pointer ({@link #createScrollPointer}), the world interface's cursor resolver and the client's cursor presenter ({@link ScrCursorPresenter}).
+     *
+     * @param shown       the shown session
+     * @param gameSession the engine game session of the shown session
+     * @param world       the world interface of the shown game state
+     * @param console     the shown console, whose panels the HUD's parts show, or {@code null} while the console does not show
+     * @return the created {@link GameScreen} instance
+     * @throws IOException if the text tables cannot be read
+     */
+    @NotNull GameScreen createGameScreen(@NotNull ClientSession shown, @NotNull GameSession gameSession, @NotNull WorldInterface world,
+                                         @Nullable ConsoleView console) throws IOException {
+        ClientContext client = this.requireClientContext();
+        SceneClient scene = this.requireSceneClient();
+        ScrGameView view = shown.getView();
+        ClientCamera camera = shown.getCamera();
+        InterfaceSelection selection = this.requireConsoleModel().getSelection();
+        ScrContentNames names = new ScrContentNames(view, client.getTextTables(this.getTextLocale()).getStatText());
+        ScrCursorResolver resolver = this.cursorResolver;
+        GameScreen created = new GameScreen.Builder(gameSession, view, scene.getCanvas(), scene.getLayers(),
+                                                    client.getGameFonts().getFont(InterfaceFonts.NORMAL), camera.getCamera().getProjection(), names,
+                                                    GameLocaleUtils.toLocale(shown.getLocale()))
+                .setCamera(camera.getCamera())
+                .setCameraDriver(context -> this.cameraDriver)
+                .setSelection(context -> new ScrScreenSelection(world, selection, camera, this.gameClientState::cancelSelectionBox))
+                .setIssuer(context -> world.getIssuer())
+                .setWorldView(context -> new WorldView(List.of(this.createColorCycleLayer(shown))))
+                .setHud(context -> this.createHud(context, shown, console, view))
+                .setInput(this.gameClientState::createInputRoute)
+                .setPointer(this.scrollPointer)
+                .build();
+
+        if (resolver != null) {
+            created.setCursorResolver(resolver);
+        }
+
+        created.setCursor(this.cursorPresenter);
+
+        return created;
+    }
+
+    /**
+     * Creates the HUD of the game screen: the console plate, the resource display, the minimap, the selection display, the command display, the
+     * replay controls of a replay and the message display over the areas where the console draws them, placed at the console's dialogs by
+     * {@link ScrHudLayout}, and over them the replay side bar and the cover of a game popup ({@link ScrHudLayer}). The queue region that hosts the
+     * replay controls draws no box: the console draws the replay pane. While the console does not show, the HUD holds only the cover of a game
+     * popup.
+     *
+     * @param context the context of the screen being built
+     * @param session the shown session
+     * @param console the console that draws the panels, or {@code null} while the console does not show
+     * @param view    the game view of the shown game
+     * @return the created {@link HudLayer} instance
+     */
+    private @NotNull HudLayer createHud(GameScreen.@NotNull PartContext context, @NotNull ClientSession session,
+                                        @Nullable ConsoleView console, @NotNull ScrGameView view) {
+        Theme theme = Theme.builder().set(Widget.FONT, context.getFont()).set(HudStyles.QUEUE_PANEL, ColorBoxStyle.NONE).build();
+        ScrGamePopupCover popupCover = new ScrGamePopupCover(this::isGamePopupOpen);
+
+        if (console == null) {
+            return new ScrHudLayer(theme, context.getTexts(), null, popupCover);
+        }
+
+        ScrSideBarArea sideBar = new ScrSideBarArea(console, this.gameClientState::performSideBarAction);
+        HudLayer created = new ScrHudLayer(theme, context.getTexts(), sideBar, popupCover);
+
+        created.setHudLayout(new ScrHudLayout(this.gameViewport, console, this::isConsoleShown, this::isConsoleDrawn));
+        created.setConsolePlate(new ScrConsolePlate(console::isConsoleHit));
+        created.setResourceDisplay(new ScrResourceDisplay());
+        created.setMinimapDisplay(new ScrMinimapDisplay(console, view.getMapWidth(), view.getMapHeight()));
+        created.setSelectionDisplay(new ScrSelectionDisplay());
+        created.setCommandDisplay(new ScrCommandDisplay());
+        created.setMessageDisplay(new ScrMessageDisplay(console));
+
+        if (!session.isLive()) {
+            created.setReplayControls(new ScrReplayControls(session::getReplayPlayer));
+        }
+
+        return created;
+    }
+
+    /**
+     * Creates a {@link ScrColorCycleLayer} instance that cycles the display palette of the shown session's game: on the session's host clock,
+     * under the ColorCycle option, the host window's minimized state and the game's pause, its colours shown by the world renderer.
+     *
+     * @param session the shown session
+     * @return the created {@link ScrColorCycleLayer} instance
+     */
+    private @NotNull ScrColorCycleLayer createColorCycleLayer(@NotNull ClientSession session) {
+        int[] colors = new int[PaletteAnimation.COLOR_COUNT];
+
+        return new ScrColorCycleLayer(session.getHostTickClock(), new ScrColorCycleLayer.Context() {
+            /**
+             * @return the display palette of the shown game, or {@code null} while no palette cycles
+             */
+            @Override
+            public @Nullable PaletteAnimation findCyclingPalette() {
+                return session.findCyclingPalette();
+            }
+
+            /**
+             * @return {@code true} if the ColorCycle option is on, {@code false} otherwise
+             */
+            @Override
+            public boolean isColorCycling() {
+                return Main.this.options.getInterfaceSettings().isColorCycling();
+            }
+
+            /**
+             * @return {@code true} if the host window is minimized, {@code false} otherwise
+             */
+            @Override
+            public boolean isMinimized() {
+                return Main.this.requireHostWindow().isMinimized();
+            }
+
+            /**
+             * @return {@code true} if a trigger phase gate pauses the game, {@code false} otherwise
+             */
+            @Override
+            public boolean isGamePaused() {
+                return session.isGamePaused();
+            }
+
+            /**
+             * Shows the current colours of the cycled palette.
+             */
+            @Override
+            public void showPaletteColors() {
+                WorldRenderer shownRenderer = Main.this.renderer;
+
+                if (shownRenderer != null && session.copyDisplayPalette(colors)) {
+                    shownRenderer.setPaletteColors(colors);
+                }
+            }
+        });
+    }
+
+    /**
+     * Lays the game screen out on the window, for the camera's view insets and the HUD parts' bounds, while the window has a size.
+     */
+    private void layOutGameScreen() {
+        GameScreen screen = this.getGameScreen();
+        int width = this.gameViewport.getWindowWidth();
+        int height = this.gameViewport.getWindowHeight();
+
+        if (screen != null && width > 0 && height > 0) {
+            screen.layOut(width, height);
+        }
+    }
+
+    /**
+     * @return {@code true} if the console is drawn: shown, and not hidden by the game's plugins, {@code false} otherwise
+     */
+    boolean isConsoleDrawn() {
+        if (!this.isConsoleShown()) {
+            return false;
+        }
+
+        ScrGameView gameView = this.requireSession().getView();
+
+        return !gameView.hasPlugins() || !gameView.isConsoleHidden();
+    }
+
+    /**
+     * @return {@code true} if the console is shown and the game's plugins make the play view the whole game screen height ({@link ScrGameView#isPlayViewFullHeight}), {@code false} otherwise
+     */
+    private boolean isPlayViewFullHeight() {
+        if (!this.isConsoleShown()) {
+            return false;
+        }
+
+        ScrGameView gameView = this.requireSession().getView();
+
+        return gameView.hasPlugins() && gameView.isPlayViewFullHeight();
+    }
+
+    /**
+     * @param input a kind of the local player's camera input
+     * @return {@code true} if a game runs whose plugins block the input ({@link ScrGameView#isCameraInputBlocked}), {@code false} otherwise
+     */
+    boolean isCameraInputBlocked(@NotNull ScrCameraInput input) {
+        return this.session != null && this.requireSession().getView().isCameraInputBlocked(input);
+    }
+
+    /**
+     * Finds the minimap of the drawn console at a window point ({@link ConsoleView#getMinimapGeometry}): while the console is not drawn, no
+     * minimap takes the pointer.
+     *
+     * @param screenX the window x
+     * @param screenY the window y
+     * @return the minimap geometry, or {@code null} while the console is not drawn or shows no minimap
+     */
+    int @Nullable [] findMinimapGeometry(float screenX, float screenY) {
+        ConsoleView console = this.consoleView;
+
+        return console != null && this.isConsoleDrawn() ? console.getMinimapGeometry(screenX, screenY) : null;
+    }
+
+    /**
+     * Closes the game screen of the game scene the window shows ({@link GameScene#closeScreen}), which stops hearing the simulation and closes
+     * its HUD parts.
+     */
+    private void closeGameScreen() {
+        GameScene scene = this.findGameScene();
+
+        if (scene != null) {
+            scene.closeScreen();
+        }
+    }
+
+    /**
+     * Updates game and interface geometry from the window, graphics mode, console and replay view: the play view is the whole height in the
+     * replay view and while the game's plugins make it so ({@link #isPlayViewFullHeight}).
      */
     void updateGameViewport() {
         boolean replayView = this.consoleReplayControls && this.session != null && !this.requireSession().isLive();
 
         this.gameViewport.setSurface(this.viewSurface);
         this.gameViewport.setInterface(this.worldSkin.getQuality() != null && !this.options.getGraphicsSettings().isOriginalAspectRatio(),
-                                       this.session != null && this.isConsoleShown(), replayView);
+                                       this.session != null && this.isConsoleShown(), replayView || this.isPlayViewFullHeight());
 
         if (this.session != null) {
             ClientCamera camera = this.requireSession().getCamera();
@@ -4572,8 +5642,12 @@ public final class Main {
             return;
         }
 
+        // The camera jumps of keys and clicks leave the camera where it is while the game's plugins block them.
+        CameraControl jumpCamera = new LockableCameraControl(this.createPlayViewCamera(this.requireSession()),
+                                                             () -> state.isCameraInputBlocked(ScrCameraInput.HOTKEYS));
+
         this.consoleModel = new ConsoleModel(state, this.requireSession().getPresentation());
-        this.viewJumps    = new ViewJumps(this.createPlayViewCamera(this.requireSession()),
+        this.viewJumps    = new ViewJumps(jumpCamera,
                                           new LocalViewAlertPosition(this.requireSession().getPresentation().getInterfaceLink().getLocalView()),
                                           CAMERA_SLOT_COUNT, VIEW_SNAP);
 
@@ -4606,29 +5680,37 @@ public final class Main {
             this.consoleView.installMessageLines(this.consoleModel.getPresentation(), this.textPresenter, textTarget, chatTexts);
         }
 
+        // The interface issues the native command types of a dispatcher of its own, which serve only to write the payloads: these types never
+        // execute, since their cases are bound to a dispatcher without the session's playback control.
+        CommandRegistry<ScrCommandType<?>> commandTypes = new ReplayCommandExecutor().getCommandTypes();
+
         if (livePlay) {
             // Live play: commands go into the session's turn buffer and execute on the next frame.
             ClientSession live = this.requireSession();
-
-            this.worldInterface = new WorldInterface(this.consoleModel, (player, opcode, payload) -> {
-                if (!live.submitLocalCommand(player, opcode, payload)) {
-                    LOGGER.debug("UI COMMAND: 0x" + Integer.toHexString(opcode) + " is not recorded in live play");
+            CommandSink liveSink = new EncodedCommandSink((player, typeId, payload) -> {
+                if (!live.submitLocalCommand(player, typeId, payload)) {
+                    LOGGER.debug("UI COMMAND: 0x" + Integer.toHexString(typeId) + " is not recorded in live play");
                 }
-            }, true);
+            });
+
+            this.worldInterface = new WorldInterface(this.consoleModel, liveSink, commandTypes, true, this::getSceneTime);
+            this.cursorResolver = this.createCursorResolver(this.worldInterface);
+
             this.worldInterface.setViewJumps(this.viewJumps);
             live.getPresentation().getInterfaceLink().setLocalSelection(this.worldInterface);
             live.getPresentation().getInterfaceLink().setLocalInterfaceMode(this.worldInterface);
-            live.getGame().getInterfaceLink().setNetworkRequester(live.isNetworkGame() ? this.networkRequester : null);
+            live.getPresentation().getInterfaceLink().setNetworkRequester(live.isNetworkGame() ? this.networkRequester : null);
             this.consoleModel.setOwnLocalSelection(live.getLocalPlayer());
             this.worldInterface.setAltKey(() -> this.isWindowKeyDown(Key.LEFT_ALT) || this.isWindowKeyDown(Key.RIGHT_ALT));
             this.installUnitSpeech(live);
-            this.worldInterface.getCommandInput().setErrorOutput((statTextIdentifier, soundName, race) ->
-                                                                         this.showCommandError(live, statTextIdentifier, soundName, race));
+            this.worldInterface.getCommandInput().setErrorOutput((statTextId, soundName, race) ->
+                                                                         this.showCommandError(live, statTextId, soundName, race));
 
             try {
-                this.gameMenu          = new GameMenu(live.getStorage(), live.isNetworkGame() ? GameMenu.Mode.MULTIPLAYER : GameMenu.Mode.SINGLE_PLAYER,
+                this.gameMenu          = new GameMenu(live.getResources(),
+                                                      live.isNetworkGame() ? GameMenu.Mode.MULTIPLAYER : GameMenu.Mode.SINGLE_PLAYER,
                                                       this.consoleView == null ? key -> "" : this.consoleView::getControlString);
-                this.networkWaitDialog = live.isNetworkGame() ? new NetworkWaitDialog(live.getStorage()) : null;
+                this.networkWaitDialog = live.isNetworkGame() ? new NetworkWaitDialog(live.getResources()) : null;
             } catch (IOException exception) {
                 this.setAssetWarning("Game menu: " + exception.getMessage());
             }
@@ -4640,7 +5722,7 @@ public final class Main {
             return;
         }
 
-        this.worldInterface = new WorldInterface(this.consoleModel, (player, opcode, payload) -> {
+        CommandSink replaySink = new EncodedCommandSink((player, typeId, payload) -> {
             StringBuilder bytes = new StringBuilder();
 
             for (byte value : payload) {
@@ -4648,11 +5730,15 @@ public final class Main {
             }
 
             String message = String.format(Locale.ROOT, "UI command 0x%02X of player %d not executed during replay playback:%s",
-                                           opcode, player, bytes);
+                                           typeId, player, bytes);
 
             LOGGER.debug("UI COMMAND: " + message);
             this.setAssetWarning(message);
-        }, false);
+        });
+
+        this.worldInterface = new WorldInterface(this.consoleModel, replaySink, commandTypes, false, this::getSceneTime);
+        this.cursorResolver = this.createCursorResolver(this.worldInterface);
+
         this.worldInterface.setViewJumps(this.viewJumps);
         // The replay viewer's selection is the local array EUD reads see; hatching adds nothing (no commands).
         this.requireSession().getPresentation().getInterfaceLink().setLocalSelection(this.worldInterface);
@@ -4690,7 +5776,7 @@ public final class Main {
         });
 
         try {
-            this.gameMenu = new GameMenu(this.requireSession().getStorage(), GameMenu.Mode.REPLAY,
+            this.gameMenu = new GameMenu(this.requireSession().getResources(), GameMenu.Mode.REPLAY,
                                          this.consoleView == null ? key -> "" : this.consoleView::getControlString);
         } catch (IOException exception) {
             this.setAssetWarning("Game menu: " + exception.getMessage());
@@ -4717,53 +5803,87 @@ public final class Main {
             }
 
             /**
-             * Seeks the viewer's playback to a frame: a frame before the current one restarts the replay first.
+             * Seeks the viewer's playback to a frame: a frame before the current one restores the game from a snapshot first.
              *
              * @param targetFrame the frame to reach, the replay's frame count at most
              */
             @Override
             public void seekReplay(int targetFrame) {
                 if (Main.this.session != null) {
-                    Main.this.playback.requestSeek(Integer.toUnsignedLong(targetFrame), Main.this.requireSession().getLastCompletedFrame());
+                    Main.this.playback.requestSeek(Integer.toUnsignedLong(targetFrame));
                 }
             }
         });
     }
 
     /**
-     * Updates the console model from the recorded selection and draws it over the world view.
+     * Updates the console of the shown game for the state after the pass's ticks: the console model of the shown game state
+     * ({@link #ensureConsoleModel}) from the recorded selection, the buttons of the game screen's command display, the console's options, the
+     * replay state, the observer inputs, the expired markers and the APM display. The console's draw only prepares, lays out and draws
+     * ({@link #drawConsole}).
+     *
+     * @throws IllegalStateException if no session runs or no game console exists
      */
-    private void drawConsole() {
-        if (!this.isConsoleShown() || this.getInterfaceRenderer() == null) {
-            return;
-        }
-
+    void updateConsole() {
         this.ensureConsoleModel();
 
         // The options popup changes the Mini-Map Position and the portraits at once.
         InterfaceSettings interfaceSettings = this.options.getInterfaceSettings();
+        ConsoleView console = this.requireConsoleView();
 
-        this.requireConsoleView().setHdVariant(interfaceSettings.isConsoleSplit() ? HdConsoleLayout.Variant.WIDE : HdConsoleLayout.Variant.CENTERED);
-        this.consoleView.setPortraitMode(interfaceSettings.getUnitPortraits());
+        console.setHdVariant(interfaceSettings.isConsoleSplit() ? HdConsoleLayout.Variant.WIDE : HdConsoleLayout.Variant.CENTERED);
+        console.setPortraitMode(interfaceSettings.getUnitPortraits());
 
         try {
             CommandCard.Perspective perspective = this.consoleReplayControls ? CommandCard.Perspective.NATIVE_REPLAY : CommandCard.Perspective.PLAYER;
             GameSpeed timing = this.requireSession().getFrameTiming();
 
             this.requireConsoleModel().update(this.consolePlayer, perspective, !this.playing, timing.getSpeedIndex(), timing.getFactor());
+
+            GameScreen screen = this.getGameScreen();
+            CommandDisplay commands = screen != null ? screen.getHud().getCommandDisplay() : null;
+
+            this.requireWorldInterface().getCommandButtons().update(console.getHotkeyProfile(), commands);
+
             // Hide tooltips while the game menu is open.
-            this.consoleView.setSideBarTooltipsHidden(this.isGamePopupOpen());
+            console.setSideBarTooltipsHidden(this.isGamePopupOpen());
 
             if (perspective == CommandCard.Perspective.NATIVE_REPLAY) {
-                this.updateObserverInputs();
+                this.updateObserverStatistics();
             }
 
             ReplayHeader header = this.requireSession().getReplay().getHeader();
 
-            this.consoleView.setReplayState(Math.max(0, this.requireSession().getLastCompletedFrame()), header.getFrames(), header.getSpeed(),
-                                            timing.getSpeedIndex(), timing.getFactor(), !this.playing, this.playback.getSeekTarget());
+            console.setReplayState(Math.max(0, this.requireSession().getLastCompletedFrame()), header.getFrames(), header.getSpeed(),
+                                   timing.getSpeedIndex(), timing.getFactor(), !this.playing, this.playback.getSeekTarget());
             this.requireWorldInterface().expireMarkers(this.requireSession().getView().getCurrentFrame(), WorldInterface.MARKER_LIFETIME);
 
+            console.setWindowed(!this.isFullScreen());
+            console.setMultiplayerButtons(this.requireSession().hasMultiplayerMinimapButtons());
+            console.setMultiplayerGame(this.requireSession().isLive() && this.requireSession().isNetworkGame());
+            console.setShowTimer(interfaceSettings.isGameTimer());
+
+            this.updateApmDisplay(perspective == CommandCard.Perspective.NATIVE_REPLAY);
+        } catch (RuntimeException exception) {
+            this.setAssetWarning("Console: " + exception);
+        }
+    }
+
+    /**
+     * Draws the console of the shown game over the world view from the console model of the pass's update ({@link #updateConsole}): prepares and
+     * lays out the console and the game screen's HUD, draws them with the plugins' draw lists, the prompt and the game popups, and places the
+     * game cursor.
+     */
+    private void drawConsole() {
+        ConsoleView console = this.consoleView;
+        ConsoleModel model = this.consoleModel;
+        WorldInterface world = this.worldInterface;
+
+        if (!this.isConsoleShown() || this.getInterfaceRenderer() == null || console == null || model == null || world == null) {
+            return;
+        }
+
+        try {
             ClientCamera camera = this.requireSession().getCamera();
             ScrGameView gameView = this.requireSession().getView();
             boolean plugins = gameView.hasPlugins();
@@ -4810,23 +5930,17 @@ public final class Main {
                 }, this.viewWidth, this.viewHeight, this.debugVisionPlayer);
             }
 
-            if (this.worldInterface.isDragSelecting()) {
-                float left = camera.worldToScreenX(this.worldInterface.getDragLeft());
-                float top = camera.worldToScreenY(this.worldInterface.getDragTop());
+            if (world.isDragSelecting()) {
+                float left = camera.worldToScreenX(world.getDragLeft());
+                float top = camera.worldToScreenY(world.getDragTop());
 
                 this.getInterfaceRenderer().drawRectangle(left, top,
-                                                          camera.worldToScreenX(this.worldInterface.getDragRight()) - left,
-                                                          camera.worldToScreenY(this.worldInterface.getDragBottom()) - top,
+                                                          camera.worldToScreenX(world.getDragRight()) - left,
+                                                          camera.worldToScreenY(world.getDragBottom()) - top,
                                                           DRAG_OUTLINE_THICKNESS, DRAG_OUTLINE_COLOR);
             }
 
             this.drawPlacementGrid(camera);
-            // The minimap frame shows the world inside the game screen.
-            this.consoleView.setWindowed(!this.isFullScreen());
-            this.consoleView.setMultiplayerButtons(this.requireSession().hasMultiplayerMinimapButtons());
-            this.consoleView.setMultiplayerGame(this.requireSession().isLive() && this.requireSession().isNetworkGame());
-            this.consoleView.setShowTimer(this.options.getInterfaceSettings().isGameTimer());
-            this.updateApmDisplay(perspective == CommandCard.Perspective.NATIVE_REPLAY);
 
             ScrConsolePlacement placement = plugins ? gameView.findConsolePlacement() : null;
 
@@ -4834,22 +5948,28 @@ public final class Main {
                 this.drawScreenOverlay(gameView.findScreenOverlay(), this.screenOverlay);
             }
 
-            if (!plugins || !gameView.isConsoleHidden()) {
+            if (this.isConsoleDrawn()) {
                 SpriteSheet resourceIcons = plugins ? gameView.findResourceIcons() : null;
                 boolean iconPalette = resourceIcons != null && this.requireSession().copyDisplayPalette(this.screenOverlayCycled);
 
-                this.consoleView.setPlacement(placement);
-                this.consoleView.setResourceIcons(iconPalette ? resourceIcons : null, this.screenOverlayCycled);
-                this.consoleView.setTargetResumer(this::beginConsoleTarget);
-                this.consoleView.draw(this.consoleModel, this.gameViewport, camera);
+                console.setPlacement(placement);
+                console.setResourceIcons(iconPalette ? resourceIcons : null, this.screenOverlayCycled);
+                console.setTargetResumer(this::beginConsoleTarget);
+
+                // The console loads its dialogs, the screen's HUD layout places them and its parts, and the console draws.
+                console.prepare(model, this.gameViewport);
+                this.layOutGameScreen();
+                console.draw(model, this.gameViewport, camera);
 
                 if (placement != null) {
                     this.drawScreenOverlay(placement.getSurfaces(), this.consoleSurfaces);
                 }
 
-                if (pluginPainter != null && this.consoleView.placeMinimap(this.minimapPlacement)) {
+                if (pluginPainter != null && console.placeMinimap(this.minimapPlacement)) {
                     this.drawMinimapLists(gameView, pluginPainter);
                 }
+            } else {
+                this.layOutGameScreen();
             }
 
             if (pluginPainter != null) {
@@ -4899,7 +6019,7 @@ public final class Main {
         }
 
         LocalDisplay display = this.requireSession().getPresentation().getInterfaceLink().getLocalDisplay();
-        float pixels = this.sdInterfaceFramebuffer != 0 ? (float) this.sdInterfaceHeight / Math.max(1, this.framebufferHeight) : 1;
+        float pixels = this.sdInterfaceTarget != null ? (float) this.sdInterfaceHeight / Math.max(1, this.framebufferHeight) : 1;
         float scale = this.gameViewport.getScale() * pixels;
         HdRenderAssets.Quality quality = this.worldSkin.getQuality();
 
@@ -4921,12 +6041,12 @@ public final class Main {
      * Draws the ground commands of the plugins' draw lists ({@link ScrDrawList.Space#GROUND}) into the world view's target with the interface
      * renderer, limited to the view, at the camera of the world renderer.
      *
-     * @param framebuffer the framebuffer of the target
-     * @param width       the target width in pixels
-     * @param height      the target height in pixels
-     * @param renderer    the world renderer of the pass
+     * @param target   the render target of the world view
+     * @param width    the target width in pixels
+     * @param height   the target height in pixels
+     * @param renderer the world renderer of the pass
      */
-    private void drawGroundLists(int framebuffer, int width, int height, @NotNull WorldRenderer renderer) {
+    private void drawGroundLists(@NotNull RenderTarget target, int width, int height, @NotNull WorldRenderer renderer) {
         InterfaceRenderer interfaceRenderer = this.getInterfaceRenderer();
         PluginDrawPainter painter = this.preparePluginPainter();
 
@@ -4936,7 +6056,7 @@ public final class Main {
 
         float scale = renderer.getScale();
 
-        interfaceRenderer.begin(framebuffer, width, height, width, height);
+        interfaceRenderer.begin(target, width, height);
         interfaceRenderer.setClip(0, 0, renderer.getViewWidth(), renderer.getViewHeight());
         painter.setSpace(-renderer.getCameraX() * scale, -renderer.getCameraY() * scale, scale, scale);
 
@@ -4983,9 +6103,10 @@ public final class Main {
      * Begins the interface drawing of the console: into the SD interface layer while one is drawn, else over the window, limited to the game screen.
      */
     private void beginConsoleTarget() {
-        if (this.sdInterfaceFramebuffer != 0) {
-            this.getInterfaceRenderer().begin(this.sdInterfaceFramebuffer, this.sdInterfaceWidth, this.sdInterfaceHeight,
-                                              this.framebufferWidth, this.framebufferHeight);
+        RenderTarget sdTarget = this.sdInterfaceTarget;
+
+        if (sdTarget != null) {
+            this.getInterfaceRenderer().begin(sdTarget, this.framebufferWidth, this.framebufferHeight);
         } else {
             this.getInterfaceRenderer().begin(this.framebufferWidth, this.framebufferHeight);
         }
@@ -5009,7 +6130,7 @@ public final class Main {
             return;
         }
 
-        int drawn = texture.update(interfaceRenderer, overlay, this.screenOverlayCycled);
+        Texture drawn = texture.update(interfaceRenderer, overlay, this.screenOverlayCycled);
         float scale = (float) this.viewHeight / overlay.getHeight();
         float drawnWidth = overlay.getWidth() * scale;
         float left = this.gameViewport.getGameLeft() + (this.gameViewport.getGameWidth() - drawnWidth) / CENTER_FLOAT_DIVISOR;
@@ -5019,20 +6140,25 @@ public final class Main {
 
     /**
      * Places the game cursor of the frame while the pointer is over the game view and hides the system cursor there; the console area shows the
-     * arrow. The present draws the placed cursor ({@link #composeFrame}).
+     * arrow. The cursor shows the context the game scene gives the client's presenter ({@link GameScene#showCursor},
+     * {@link ScrCursorPresenter}). The present draws the placed cursor ({@link #composeFrame}).
      */
     private void placeGameCursor() {
-        // The window's focus loss ends the running drag; hidden and input-script runs have no window focus.
-        boolean focused = !this.options.isHidden() && this.inputScript == null && this.isWindowFocused();
+        // The window's focus loss ends the running drag; hidden runs have no window focus.
+        boolean focused = !this.options.isHidden() && this.isWindowFocused();
 
         if (this.windowFocused && !focused) {
             this.gameClientState.cancelPointerCapture();
         }
 
         this.windowFocused = focused;
-        this.gameClientState.moveInterfacePointer();
 
-        boolean inView = (this.pointerFixed || this.inputScript != null || this.requireHostWindow().isPointerInside()) &&
+        // The game's pointer follows what moved under it: the dialogs' hover, the running drag and the map pointer.
+        if (this.getInputState() == this.gameClientState) {
+            this.routeAtPointer(InputEvent.createPointerMoved(this.pointerHorizontal, this.pointerVertical));
+        }
+
+        boolean inView = (this.pointerFixed || this.requireHostWindow().isPointerInside()) &&
                          this.pointerHorizontal >= 0 && this.pointerVertical >= 0 && this.pointerHorizontal < this.viewWidth &&
                          this.pointerVertical < this.viewHeight;
 
@@ -5070,34 +6196,73 @@ public final class Main {
             return;
         }
 
-        if (this.worldInterface == null) {
+        GameScene scene = this.findGameScene();
+
+        if (this.worldInterface == null || scene == null || !scene.showCursor(this.cursorPresenter, this.cursorResolver)) {
             this.clientContext.getCursor().hide();
 
             return;
         }
 
-        boolean onMap = this.isOnMapView();
+        this.requireConsoleView().placeCursor(this.cursorPresenter.getContext(), this.pointerHorizontal, this.pointerVertical, this.getSceneTime());
+    }
 
-        int edge = this.cameraScroll.getEdgeDirection();
+    /**
+     * Creates a {@link ScrCursorResolver} instance of the game screen over a world interface: the pointer is over the map view or the minimap of
+     * the shown console, and the camera scroll gives the scroll edge.
+     *
+     * @param world the world interface
+     * @return the created {@link ScrCursorResolver} instance
+     */
+    private @NotNull ScrCursorResolver createCursorResolver(@NotNull WorldInterface world) {
+        return new ScrCursorResolver(world, new ScrCursorResolver.PointerState() {
+            /**
+             * @return {@code true} if a trigger pauses the game, {@code false} otherwise
+             */
+            @Override
+            public boolean isTriggerPaused() {
+                return Main.this.session != null && Main.this.requireSession().isTriggerPaused();
+            }
 
-        int[] minimap = onMap ? null : this.requireConsoleView().getMinimapGeometry(this.pointerHorizontal, this.pointerVertical);
-        boolean onMinimap = ConsoleView.isInsideMinimap(minimap);
+            /**
+             * @return the edge scroll context of the edge the camera scrolls toward, or {@code null} if it scrolls toward no edge
+             */
+            @Override
+            public @Nullable CursorContext findScrollContext() {
+                return CursorContext.ofScroll(Main.this.cameraDriver.getScrollEdgeX(), Main.this.cameraDriver.getScrollEdgeY());
+            }
 
-        if (this.session != null && this.requireSession().isTriggerPaused()) {
-            this.requireConsoleView().placeCursor(WorldInterface.Cursor.ARROW, -1,
-                                                  this.pointerHorizontal, this.pointerVertical,
-                                                  this.getHostClockMilliseconds());
+            /**
+             * @return {@code true} if the pointer is over the map view, {@code false} otherwise
+             */
+            @Override
+            public boolean isOverMap() {
+                return Main.this.isOnMapView();
+            }
 
-            return;
-        }
+            /**
+             * @return {@code true} if the pointer is over the minimap, {@code false} otherwise
+             */
+            @Override
+            public boolean isOverMinimap() {
+                return ConsoleView.isInsideMinimap(Main.this.findMinimapGeometry(Main.this.pointerHorizontal, Main.this.pointerVertical));
+            }
+        });
+    }
 
-        this.requireConsoleView().placeCursor(edge >= 0 ? WorldInterface.Cursor.SCROLL : onMap ? this.worldInterface.getCursor()
-                                                                                               : onMinimap
-                                                                                                 ? this.worldInterface.getMinimapCursor()
-                                                                                                 : WorldInterface.Cursor.ARROW,
-                                              edge >= 0 ? edge : onMap ? this.worldInterface.getScrollDirection() : -1,
-                                              this.pointerHorizontal, this.pointerVertical,
-                                              this.getHostClockMilliseconds());
+    /**
+     * @return the registry of the client's slash commands ({@link #createCommandRegistry})
+     */
+    @NotNull ConsoleCommandRegistry getCommandRegistry() {
+        return this.commands;
+    }
+
+    /**
+     * Creates the registry of the client's slash commands again ({@link #createCommandRegistry}), without the commands a closed game screen
+     * registered in it.
+     */
+    void resetCommandRegistry() {
+        this.commands = this.createCommandRegistry();
     }
 
     /**
@@ -5134,19 +6299,18 @@ public final class Main {
     }
 
     /**
-     * Creates a {@link ConsoleCommandRegistry} instance for debug, camera, replay, console, preview, capture and LAN cheat commands.
+     * Creates a {@link ConsoleCommandRegistry} instance for debug, replay, console, preview, capture and LAN cheat commands; the camera commands
+     * come with each game screen ({@link ScrCameraDriver#registerCommands}).
      *
      * @return the created {@link ConsoleCommandRegistry} instance
      */
     private @NotNull ConsoleCommandRegistry createCommandRegistry() {
         ConsoleCommandRegistry registry = DebugCommands.createRegistry();
-        ClientCommandTarget target = new ClientCommandTarget(this);
 
         DebugCommands.register(registry, this.createDebugTarget());
-        CameraCommands.register(registry, target);
-        ReplayCommands.register(registry, target);
-        ConsoleCommands.register(registry, target);
-        PreviewCommands.register(registry, target);
+        ReplayCommands.register(registry, this.commandTarget);
+        ConsoleCommands.register(registry, this.commandTarget);
+        PreviewCommands.register(registry, this.commandTarget);
 
         ConsoleCommand graphics = ConsoleCommand.of("/graphics", "classic|hd2|hd [file.png]", "select the graphics as F5 does")
                                                 .describe("The image set of the chosen graphics loads. A PNG file name captures the " +
@@ -5169,7 +6333,7 @@ public final class Main {
                                         .otherwise("<file.png>", "write the next rendered frame to that file (screenshot sequences)", arguments -> {
                                             this.pendingShot = this.options.getInstallLayout().resolveUserPath(Path.of(arguments[0]));
 
-                                            return "Shot " + arguments[0] + " at " + UiClockUtils.getHostTimeMilliseconds() + " ms.";
+                                            return "Shot " + arguments[0] + " at " + this.getSceneTime() + " ms.";
                                         })
                                         .availability("everywhere a frame renders.")
                                         .example("/shot shots/view.png"));
@@ -5317,9 +6481,8 @@ public final class Main {
             public void step() {
                 Main.this.playing = false;
 
-                if (Main.this.session != null && Main.this.requireSession().stepFrame()) {
-                    Main.this.notifyFramePlayed();
-                    Main.this.applyLocalViewWrite();
+                if (Main.this.session != null) {
+                    Main.this.requireSession().stepFrame();
                 }
             }
 
@@ -5333,7 +6496,7 @@ public final class Main {
             public long seek(long frame) {
                 long target = Math.clamp(frame, 0, Main.this.requireSession().getReplay().getHeader().getFrames());
 
-                Main.this.playback.requestSeek(target, Main.this.requireSession().getLastCompletedFrame());
+                Main.this.playback.requestSeek(target);
 
                 return target;
             }
@@ -5341,15 +6504,17 @@ public final class Main {
     }
 
     /**
-     * Updates the live local-player APM display and its alert once per game frame. Replay views hide this display.
+     * Updates the live local-player APM display and its alert once per game frame. Replay views hide this display, and while the game's plugins
+     * hide the APM ({@link ScrGameView#isReadoutHidden}) it shows nothing and gives no alert, as with the option off.
      *
      * @param replayView whether a replay view is shown
      */
     private void updateApmDisplay(boolean replayView) {
         InterfaceSettings settings = this.options.getInterfaceSettings();
         LiveGame live = this.requireSession().getLiveGame();
+        boolean hidden = this.requireSession().getView().isReadoutHidden(ScrConsolePlacement.Readout.APM);
 
-        if (replayView || live == null || !settings.isActionsPerMinuteShown()) {
+        if (replayView || live == null || !settings.isActionsPerMinuteShown() || hidden) {
             this.requireConsoleView().setApmDisplay(false, 0, ApmAlert.NORMAL_CODE);
 
             return;
@@ -5389,7 +6554,7 @@ public final class Main {
         }
 
         SoundTable sounds = this.soundTable;
-        int sound = sounds == null ? 0 : sounds.getSoundIdentifier(ApmAlert.SOUND);
+        int sound = sounds == null ? 0 : sounds.getSoundId(ApmAlert.SOUND);
 
         if (sound != 0) {
             this.requireSession().playInterfaceSound(sound, -1, ClientAudio.MAXIMUM_VOLUME);
@@ -5397,9 +6562,9 @@ public final class Main {
     }
 
     /**
-     * Passes the replay statistics panel its player names (by slot) and each slot's APM from the replay commands.
+     * Updates the replay statistics panel from the game with its player names (by slot) and each slot's APM from the replay commands.
      */
-    private void updateObserverInputs() {
+    private void updateObserverStatistics() {
         ReplayHeader header = this.requireSession().getReplay().getHeader();
 
         if (this.apmTracker == null || this.apmSession != this.session) {
@@ -5415,10 +6580,10 @@ public final class Main {
             }
         }
 
-        this.requireConsoleView().setObserverInputs(
-                names, this.apmTracker.update(this.requireSession().getView().getCurrentFrame(),
-                                              GameSpeed.getBaseDuration(Math.clamp(header.getSpeed(), 0, GameSpeed.FASTEST)))
-        );
+        ScrGameView view = this.requireSession().getView();
+        int[] apm = this.apmTracker.update(view.getCurrentFrame(), GameSpeed.getBaseDuration(Math.clamp(header.getSpeed(), 0, GameSpeed.FASTEST)));
+
+        this.requireConsoleView().updateObserverStatistics(view, names, apm);
     }
 
     /**
@@ -5577,11 +6742,11 @@ public final class Main {
     }
 
     /**
-     * Skips the running transmissions and waits of the local triggers ({@link TriggerContext#skipTransmissions}): a local input between frames, not
+     * Skips the running transmissions and waits of the local triggers ({@link ScrTriggerContext#skipTransmissions}): a local input between frames, not
      * recorded. Each {@link TriggerEvents#TRANSMISSION_SKIP} event hides the talking portrait; the transmission timer ends.
      */
     private void skipTransmissions() {
-        TriggerContext context = this.requireSession().getView().getTriggerContext();
+        ScrTriggerContext context = this.requireSession().getView().getTriggerContext();
 
         // A replay without a human player has no trigger local player (slot 8): there are no local triggers to skip.
         if (context == null || context.getLocalPlayer() < 0 || context.getLocalPlayer() >= PlayerTable.PLAYABLE_PLAYER_SLOTS) {
@@ -5632,22 +6797,17 @@ public final class Main {
     }
 
     /**
-     * Applies window master fading, changed effect and music gains, unit-speech ducking and game subtitles.
+     * Applies the window's master fade as the engine client's audio fade (the master gain is the engine sound volume times the fade), stops the
+     * trigger and game sounds when the sound effects turn silent, and applies the unit-speech ducking and the game subtitles. The sound effects
+     * bus and the music follow the volumes of the client audio themselves ({@link ClientAudio}).
      */
     private void updateSound() {
         SoundSettings sound = this.options.getSoundSettings();
         ClientSession game = this.session;
         boolean active = this.isWindowFocused();
-
-        ClientAudio audio = this.clientContext == null ? null : this.clientContext.getAudio();
-        float master = this.masterFade.update(UiClockUtils.getHostTimeMilliseconds(), active, sound.isSoundInBackground());
         float effects = sound.getSoundEffectsGain();
 
-        // The bus gains change only when they differ, so they are applied every frame and follow a client audio opened later.
-        if (audio != null) {
-            audio.getMasterBus().setGain(master);
-            audio.applySettings();
-        }
+        this.requireSceneClient().setAudioFade(this.masterFade.update(this.getSceneTime(), active, sound.isSoundInBackground()));
 
         if (effects != this.appliedEffectsGain) {
             this.appliedEffectsGain = effects;
@@ -5668,9 +6828,6 @@ public final class Main {
         }
 
         Music music = this.clientContext.getMusic();
-
-        music.applySettings();
-
         boolean muted = game != null && game.getPresentation().getInterfaceLink().getLocalInterface().getUnitSpeechMuted() != 0;
 
         if (muted != this.musicDucked) {
@@ -5678,7 +6835,7 @@ public final class Main {
             music.setDucked(muted);
         }
 
-        music.update(UiClockUtils.getHostTimeMilliseconds(), game != null && game.isPlaybackRequested(),
+        music.update(this.getSceneTime(), game != null && game.isPlaybackRequested(),
                      game == null ? Music.NONE : game.getReplay().getHeader().getCampaignMission());
     }
 
@@ -5734,11 +6891,16 @@ public final class Main {
     }
 
     /**
-     * Presents eligible command errors, using positioned unit speech and alert positions when the event carries a usable unit.
+     * Submits one effect per command error of the loop that the local player sees ({@link #presentCommandError}), with the unit of its event as
+     * it is now.
+     *
+     * @param effects the tick effect journal of the game's simulation
+     * @param tick    the tick of the loop
      */
-    private void drainCommandErrors() {
+    private void submitCommandErrors(@NotNull TickEffects effects, int tick) {
         ClientSession live = this.requireSession();
         CommandErrorEvents events = live.getPresentation().getInterfaceLink().getCommandErrorEvents();
+        UnitPool pool = live.getView().getUnitSystem().getUnitPool();
 
         for (int index = 0; index < events.getCount(); index++) {
             CommandErrorEvents.Event event = events.get(index);
@@ -5753,72 +6915,82 @@ public final class Main {
                 continue;
             }
 
-            String soundName = switch (event.getSound()) {
-                case SUPPLY_LIMIT, ERROR -> "SND_Z_ERROR";
-                case INSUFFICIENT_SUPPLY -> "SND_Z_NEED_POWER";
-                case INSUFFICIENT_MINERALS -> "SND_Z_NEED_MINERALS";
-                case INSUFFICIENT_GAS -> "SND_Z_NEED_GAS";
-                case BLOCKED_BUILD_LOCATION -> "SND_Z_CANT_BUILD_THERE";
-                case INVALID_BUILD_LOCATION -> "SND_Z_BUILD_INTERRUPTED";
-                case GAS_DEPLETED -> "SND_GAS_DEPLETED";
-                case ERROR_MESSAGE -> "SND_T_ERROR";
-                // NONE is text only; kinds added later by the game module play nothing until mapped here.
-                default -> "";
-            };
-            int race = switch (event.getRace()) {
-                case CommandErrorEvents.CONSOLE_RACE -> this.consoleModel == null ? 0 : this.consoleModel.getRace();
-                case CommandErrorEvents.NO_RACE -> 0;
-                default -> event.getRace();
-            };
-            UnitPool pool = live.getView().getUnitSystem().getUnitPool();
-            Unit unit = event.getPoolIndex() == 0 || pool == null || !pool.isAllocated(event.getPoolIndex()) ? null
-                                                                                                             : pool.getUnit(event.getPoolIndex());
+            int poolIndex = event.getPoolIndex();
+            NoticeUnit unit = poolIndex == 0 || pool == null || !pool.isAllocated(poolIndex) ? null : NoticeUnit.of(pool, poolIndex);
 
-            boolean positioned = event.getSound() != CommandErrorEvents.Sound.ERROR && event.getSound() != CommandErrorEvents.Sound.ERROR_MESSAGE &&
-                                 event.getSound() != CommandErrorEvents.Sound.NONE;
-
-            if (unit == null || !positioned) {
-                this.showCommandError(live, event.getTextIdentifier(), soundName, race);
-
-                continue;
-            }
-
-            if (this.consoleView != null) {
-                this.consoleView.showStatus(this.consoleView.getText().getString(event.getTextIdentifier()));
-            }
-
-            UnitSpeech speech = this.unitSpeech;
-            UnitSpeech.Output output = this.unitSpeechOutput;
-            int sound = speech == null ? 0 : speech.getSoundIdentifier(soundName);
-
-            if (sound != 0 && output != null && output.play(sound + race, unit, true)) {
-                output.talk(unit, speech.getTalkDurationMilliseconds(output, sound + race));
-            }
-
-            if (this.viewJumps != null) {
-                this.viewJumps.storeAlert(unit.getPositionX(), unit.getPositionY());
-            }
+            effects.submit(tick, events, index, () -> this.presentCommandError(live, event, unit));
         }
     }
 
     /**
-     * Plays eligible local-unit notifications and updates their talking portrait and alert indicators.
+     * Presents a command error, using positioned unit speech and alert positions when the event carries a usable unit; the unit speaks only
+     * while its pool slot still holds it.
      *
-     * @throws NullPointerException if the world was built without game data
+     * @param live  the session
+     * @param event the command error
+     * @param unit  the unit of the event, or {@code null} for none
      */
-    private void drainNotifications() {
-        ClientSession live = this.requireSession();
-        NotificationEvents events = live.getPresentation().getInterfaceLink().getNotificationEvents();
-        UnitSpeech speech = this.unitSpeech;
-        UnitSpeech.Output output = this.unitSpeechOutput;
-        UnitPool pool = live.getView().getUnitSystem().getUnitPool();
-        SoundSettings sound = this.options.getSoundSettings();
+    private void presentCommandError(@NotNull ClientSession live, @NotNull CommandErrorEvents.Event event, @Nullable NoticeUnit unit) {
+        String soundName = switch (event.getSound()) {
+            case SUPPLY_LIMIT, ERROR -> "SND_Z_ERROR";
+            case INSUFFICIENT_SUPPLY -> "SND_Z_NEED_POWER";
+            case INSUFFICIENT_MINERALS -> "SND_Z_NEED_MINERALS";
+            case INSUFFICIENT_GAS -> "SND_Z_NEED_GAS";
+            case BLOCKED_BUILD_LOCATION -> "SND_Z_CANT_BUILD_THERE";
+            case INVALID_BUILD_LOCATION -> "SND_Z_BUILD_INTERRUPTED";
+            case GAS_DEPLETED -> "SND_GAS_DEPLETED";
+            case ERROR_MESSAGE -> "SND_T_ERROR";
+            // NONE is text only; kinds added later by the game module play nothing until mapped here.
+            default -> "";
+        };
+        int race = switch (event.getRace()) {
+            case CommandErrorEvents.CONSOLE_RACE -> this.consoleModel == null ? 0 : this.consoleModel.getRace();
+            case CommandErrorEvents.NO_RACE -> 0;
+            default -> event.getRace();
+        };
 
-        if (speech == null || output == null || pool == null) {
+        boolean positioned = event.getSound() != CommandErrorEvents.Sound.ERROR && event.getSound() != CommandErrorEvents.Sound.ERROR_MESSAGE &&
+                             event.getSound() != CommandErrorEvents.Sound.NONE;
+
+        if (unit == null || !positioned) {
+            this.showCommandError(live, event.getTextId(), soundName, race);
+
             return;
         }
 
-        ScrUnitTypeView units = live.getView().requireGameData().getUnitTypes();
+        if (this.consoleView != null) {
+            this.consoleView.showStatus(this.consoleView.getText().getString(event.getTextId()));
+        }
+
+        UnitSpeech speech = this.unitSpeech;
+        UnitSpeech.Output output = this.unitSpeechOutput;
+        Unit speaker = unit.findUnit();
+        int sound = speech == null ? 0 : speech.getSoundId(soundName);
+
+        if (sound != 0 && output != null && output.play(sound + race, speaker, true) && speaker != null) {
+            output.talk(speaker, speech.getTalkDurationMilliseconds(output, sound + race));
+        }
+
+        if (this.viewJumps != null) {
+            this.viewJumps.storeAlert(unit.getPositionX(), unit.getPositionY());
+        }
+    }
+
+    /**
+     * Submits one effect per unit notification of the loop for a unit of the local player ({@link #presentNotification}), with the unit of its
+     * event as it is now.
+     *
+     * @param effects the tick effect journal of the game's simulation
+     * @param tick    the tick of the loop
+     */
+    private void submitNotifications(@NotNull TickEffects effects, int tick) {
+        ClientSession live = this.requireSession();
+        NotificationEvents events = live.getPresentation().getInterfaceLink().getNotificationEvents();
+        UnitPool pool = live.getView().getUnitSystem().getUnitPool();
+
+        if (pool == null) {
+            return;
+        }
 
         for (int index = 0; index < events.getCount(); index++) {
             NotificationEvents.Event event = events.get(index);
@@ -5827,156 +6999,254 @@ public final class Main {
                 continue;
             }
 
-            Unit unit = pool.getUnit(event.getPoolIndex());
-            int type = unit.getUnitId();
-            int race = UnitRacesUtils.getDisplayRace(units, type);
-            int talkSound;
+            NotificationEvents.Kind kind = event.getKind();
+            NoticeUnit unit = NoticeUnit.of(pool, event.getPoolIndex());
 
-            switch (event.getKind()) {
-                case UNIT_READY -> {
-                    if (this.isUnitSpeechMuted() || type == ScrUnitIds.PROTOSS_INTERCEPTOR || type == ScrUnitIds.PROTOSS_SCARAB) {
-                        continue;
-                    }
+            effects.submit(tick, events, index, () -> this.presentNotification(live, kind, unit));
+        }
+    }
 
-                    talkSound = type < READY_SOUND_TYPES ? units.getReadySound(type) : 0;
+    /**
+     * Plays a unit notification of the local player and updates the talking portrait and alert indicators; the unit speaks only while its pool
+     * slot still holds it.
+     *
+     * @param live the session
+     * @param kind the notification
+     * @param unit the unit of the notification
+     * @throws NullPointerException if the world was built without game data
+     */
+    private void presentNotification(@NotNull ClientSession live, NotificationEvents.@NotNull Kind kind, @NotNull NoticeUnit unit) {
+        UnitSpeech speech = this.unitSpeech;
+        UnitSpeech.Output output = this.unitSpeechOutput;
+        SoundSettings sound = this.options.getSoundSettings();
 
-                    if (talkSound == 0) {
-                        continue;
-                    }
+        if (speech == null || output == null) {
+            return;
+        }
 
-                    output.play(talkSound, unit, sound.isUnitSpeech());
+        ScrUnitTypeView units = live.getView().requireGameData().getUnitTypes();
+        Unit speaker = unit.findUnit();
+        int type = unit.getType();
+        int race = UnitRacesUtils.getDisplayRace(units, type);
+        int talkSound;
+
+        switch (kind) {
+            case UNIT_READY -> {
+                if (this.isUnitSpeechMuted() || type == ScrUnitIds.PROTOSS_INTERCEPTOR || type == ScrUnitIds.PROTOSS_SCARAB) {
+                    return;
                 }
-                case WORK_DONE -> {
-                    if (this.isUnitSpeechMuted()) {
-                        continue;
-                    }
 
-                    if (race == ZERG_RACE) {
-                        talkSound = speech.getSoundIdentifier("SND_Z_WORK_DONE");
-                        output.play(talkSound, unit, sound.isUnitSpeech());
-                    } else if (race == TERRAN_RACE) {
-                        boolean worker = type == ScrUnitIds.TERRAN_SCV;
+                talkSound = type < READY_SOUND_TYPES ? units.getReadySound(type) : 0;
 
-                        talkSound = speech.getSoundIdentifier(worker ? "SND_T_WORK_DONE" : "SND_T_ADDON_COMPLETE");
-                        output.play(talkSound, unit, sound.isUnitSpeech());
-                    } else {
-                        talkSound = speech.getSoundIdentifier("SND_Z_WORK_DONE");
-                    }
+                if (talkSound == 0) {
+                    return;
                 }
-                case RESEARCH_COMPLETE, UPGRADE_COMPLETE -> {
-                    String name = event.getKind() == NotificationEvents.Kind.RESEARCH_COMPLETE ? "SND_Z_RESEARCH_COMPLETE" : "SND_Z_UPGRADE_COMPLETE";
 
-                    talkSound = speech.getSoundIdentifier(name) + race;
-                    output.play(talkSound, null, true);
+                output.play(talkSound, speaker, sound.isUnitSpeech());
+            }
+            case WORK_DONE -> {
+                if (this.isUnitSpeechMuted()) {
+                    return;
                 }
-                case ADDON_DETACHED -> {
-                    talkSound = speech.getSoundIdentifier("SND_T_DETACH_ADDON");
-                    output.play(talkSound, unit, sound.isBuildingSounds());
-                }
-                case LANDING_INTERRUPTED -> {
-                    talkSound = speech.getSoundIdentifier("SND_Z_LANDING_INTERRUPTED") + race;
-                    output.play(talkSound, unit, true);
-                }
-                default -> {
-                    continue;
+
+                if (race == ZERG_RACE) {
+                    talkSound = speech.getSoundId("SND_Z_WORK_DONE");
+                    output.play(talkSound, speaker, sound.isUnitSpeech());
+                } else if (race == TERRAN_RACE) {
+                    boolean worker = type == ScrUnitIds.TERRAN_SCV;
+
+                    talkSound = speech.getSoundId(worker ? "SND_T_WORK_DONE" : "SND_T_ADDON_COMPLETE");
+                    output.play(talkSound, speaker, sound.isUnitSpeech());
+                } else {
+                    talkSound = speech.getSoundId("SND_Z_WORK_DONE");
                 }
             }
+            case RESEARCH_COMPLETE, UPGRADE_COMPLETE -> {
+                String name = kind == NotificationEvents.Kind.RESEARCH_COMPLETE ? "SND_Z_RESEARCH_COMPLETE" : "SND_Z_UPGRADE_COMPLETE";
 
-            this.talkWithAlert(unit, speech.getTalkDurationMilliseconds(output, talkSound));
+                talkSound = speech.getSoundId(name) + race;
+                output.play(talkSound, null, true);
+            }
+            case ADDON_DETACHED -> {
+                talkSound = speech.getSoundId("SND_T_DETACH_ADDON");
+                output.play(talkSound, speaker, sound.isBuildingSounds());
+            }
+            case LANDING_INTERRUPTED -> {
+                talkSound = speech.getSoundId("SND_Z_LANDING_INTERRUPTED") + race;
+                output.play(talkSound, speaker, true);
+            }
+            default -> {
+                return;
+            }
         }
+
+        this.talkWithAlert(unit, speaker, speech.getTalkDurationMilliseconds(output, talkSound));
     }
 
     /**
      * Updates a talking portrait and its camera alert, blink and minimap ping unless a transmission is armed.
      *
-     * @param unit                 the talking unit
+     * @param unit                 the unit of the notice, whose pool index and position the alert shows
+     * @param speaker              the talking unit, or {@code null} once the unit's pool slot holds another unit
      * @param durationMilliseconds the talking duration
      */
-    private void talkWithAlert(@NotNull Unit unit, long durationMilliseconds) {
+    private void talkWithAlert(@NotNull NoticeUnit unit, @Nullable Unit speaker, long durationMilliseconds) {
         if (this.transmissionTimer.isArmed() || this.consoleView == null) {
             return;
         }
 
-        if (this.unitSpeechOutput != null) {
-            this.unitSpeechOutput.talk(unit, durationMilliseconds);
+        if (this.unitSpeechOutput != null && speaker != null) {
+            this.unitSpeechOutput.talk(speaker, durationMilliseconds);
         }
 
         if (this.viewJumps != null) {
             this.viewJumps.storeAlert(unit.getPositionX(), unit.getPositionY());
         }
 
-        this.consoleView.blinkUnit(unit.getIndex(), ALERT_BLINK_COUNT, NOTIFICATION_COLOR_INDEX);
-        this.consoleView.addMinimapPing(unit.getPositionX(), unit.getPositionY(), NOTIFICATION_COLOR_INDEX, false);
+        this.consoleView.blinkUnit(unit.getPoolIndex(), ALERT_BLINK_COUNT, NOTIFICATION_COLOR_INDEX);
+        this.addMinimapPing(unit.getPositionX(), unit.getPositionY(), MinimapPingKind.ALERT);
     }
 
-    private void showCommandError(@NotNull ClientSession live, int statTextIdentifier, @NotNull String soundName, int race) {
-        if (this.consoleView != null && statTextIdentifier != 0) {
-            this.consoleView.showStatus(this.consoleView.getText().getString(statTextIdentifier));
+    private void showCommandError(@NotNull ClientSession live, int statTextId, @NotNull String soundName, int race) {
+        if (this.consoleView != null && statTextId != 0) {
+            this.consoleView.showStatus(this.consoleView.getText().getString(statTextId));
         }
 
         SoundTable sounds = this.soundTable;
-        int sound = sounds == null ? 0 : sounds.getSoundIdentifier(soundName);
+        int sound = sounds == null ? 0 : sounds.getSoundId(soundName);
 
         if (sound != 0) {
             live.playInterfaceSound(sound + race, -1, ClientAudio.MAXIMUM_VOLUME);
         }
     }
 
-    private void tickCenterView() {
-        GameMap map = this.requireSession().getView().getMap();
+    /**
+     * Submits one effect per minimap ping that the loops since the last presented loop executed ({@link ClientSession#takeMinimapPings()},
+     * {@link #presentMinimapPing}).
+     *
+     * @param effects the tick effect journal of the game's simulation
+     * @param tick    the tick of the loop
+     */
+    private void submitMinimapPings(@NotNull TickEffects effects, int tick) {
+        List<int[]> pings = this.requireSession().takeMinimapPings();
 
-        this.centerViewScroll.tick(GameScreenCamera.ofWholeView(this.requireSession().getCamera(), this.gameViewport,
-                                                                map.getWidth() * TerrainTileset.TILE_SIZE, map.getHeight() * TerrainTileset.TILE_SIZE));
+        for (int index = 0; index < pings.size(); index++) {
+            int[] ping = pings.get(index);
+            int sender = ping[PING_SENDER_INDEX];
+            int x = ping[PING_X_INDEX];
+            int y = ping[PING_Y_INDEX];
+
+            effects.submit(tick, pings, index, () -> this.presentMinimapPing(sender, x, y));
+        }
     }
 
     /**
-     * Displays in-bounds pings for all replay senders or allied live senders, using the corresponding player or alert colors.
+     * Displays an in-bounds ping of any replay sender in the sender's colour ({@link #PING_SENDER_MASK} for a sender outside the game's players),
+     * or of an allied live sender as an alert ping of the local player's own or an ally ping.
+     *
+     * @param sender the player who sent the ping
+     * @param x      the horizontal map position of the ping
+     * @param y      the vertical map position of the ping
      */
-    private void drainMinimapPings() {
-        List<int[]> pings = this.requireSession().takeMinimapPings();
-
-        if (pings.isEmpty() || this.consoleView == null) {
+    private void presentMinimapPing(int sender, int x, int y) {
+        if (this.consoleView == null) {
             return;
         }
 
         ScrGameView state = this.requireSession().getView();
         GameMap map = state.getMap();
 
-        for (int[] ping : pings) {
-            int sender = ping[PING_SENDER_INDEX];
-            int x = ping[PING_X_INDEX];
-            int y = ping[PING_Y_INDEX];
+        if (x >= map.getWidth() * TerrainTileset.TILE_SIZE || y >= map.getHeight() * TerrainTileset.TILE_SIZE) {
+            return;
+        }
 
-            if (x >= map.getWidth() * TerrainTileset.TILE_SIZE || y >= map.getHeight() * TerrainTileset.TILE_SIZE) {
-                continue;
+        if (this.consoleReplayControls) {
+            org.fogofwarlabs.sc4j.engine.player.Player player = state.findPlayer(sender);
+
+            // A sender outside the game's players shows the colour of its index's low byte.
+            if (player == null) {
+                player = new org.fogofwarlabs.sc4j.engine.player.Player(sender & PING_SENDER_MASK);
             }
 
-            if (this.consoleReplayControls) {
-                this.consoleView.addMinimapPing(x, y, sender, true);
+            this.addMinimapPing(x, y, player);
 
-                continue;
-            }
+            return;
+        }
 
-            PlayerRelations relations = state.getPlayerTable().getPlayerRelations();
-            int local = this.consolePlayer;
+        PlayerRelations relations = state.getPlayerTable().getPlayerRelations();
+        int local = this.consolePlayer;
 
-            // An observer holds no player record, so no player is its ally.
-            if (relations == null || local >= PlayerTable.PLAYER_SLOTS || relations.getAlliance(sender, local) == 0) {
-                continue;
-            }
+        // An observer holds no player record, so no player is its ally.
+        if (relations == null || local >= PlayerTable.PLAYER_SLOTS || relations.getAlliance(sender, local) == 0) {
+            return;
+        }
 
-            this.consoleView.addMinimapPing(x, y, sender == local ? ConsoleView.ALERT_PING_COLOR : ConsoleView.ALLY_PING_COLOR, false);
+        this.addMinimapPing(x, y, sender == local ? MinimapPingKind.ALERT : ConsoleView.ALLY_PING);
+    }
+
+    /**
+     * Starts a ping of a kind at a map position on the minimap role of the game screen's HUD
+     * ({@link MinimapDisplay#addPing(int, int, MinimapPingKind)}), while the game scene has a game screen.
+     *
+     * @param x    the map x in pixels
+     * @param y    the map y in pixels
+     * @param kind the kind of the ping, which chooses its colour
+     */
+    private void addMinimapPing(int x, int y, @NotNull MinimapPingKind kind) {
+        MinimapDisplay minimap = this.findMinimapDisplay();
+
+        if (minimap != null) {
+            minimap.addPing(x, y, kind);
         }
     }
 
-    private void drainTriggerEvents() {
-        TriggerContext context = this.requireSession().getView().getTriggerContext();
+    /**
+     * Starts a ping in a player's colour at a map position on the minimap role of the game screen's HUD
+     * ({@link MinimapDisplay#addPing(int, int, org.fogofwarlabs.sc4j.engine.player.Player)}), while the game scene has a game screen.
+     *
+     * @param x      the map x in pixels
+     * @param y      the map y in pixels
+     * @param player the player whose colour the ping shows
+     */
+    private void addMinimapPing(int x, int y, @NotNull org.fogofwarlabs.sc4j.engine.player.Player player) {
+        MinimapDisplay minimap = this.findMinimapDisplay();
+
+        if (minimap != null) {
+            minimap.addPing(x, y, player);
+        }
+    }
+
+    /**
+     * @return the minimap role of the HUD of the game scene's game screen ({@link GameScene#findMinimapDisplay}), or {@code null} without one
+     */
+    private @Nullable MinimapDisplay findMinimapDisplay() {
+        GameScene scene = this.findGameScene();
+
+        return scene != null ? scene.findMinimapDisplay() : null;
+    }
+
+    /**
+     * Submits one effect per trigger event that the loops since the last presented loop raised ({@link #presentTriggerEvent}) and acknowledges
+     * them ({@link TriggerEvents#present}).
+     *
+     * @param effects the tick effect journal of the game's simulation
+     * @param tick    the tick of the loop
+     */
+    private void submitTriggerEvents(@NotNull TickEffects effects, int tick) {
+        ScrTriggerContext context = this.requireSession().getView().getTriggerContext();
 
         if (context == null) {
             return;
         }
 
-        context.getEvents().present(this::presentTriggerEvent);
+        TriggerEvents events = context.getEvents();
+        // The position of the next event in the batch, the kind of its effect.
+        int[] position = {0};
+
+        events.present((kind, first, second, third, fourth, path) -> {
+            effects.submit(tick, events, position[0], () -> this.presentTriggerEvent(kind, first, second, third, fourth, path));
+            position[0]++;
+        });
     }
 
     /**
@@ -6001,7 +7271,7 @@ public final class Main {
                     int y = view.calculateScrollTargetY(second, map.getHeight() * TerrainTileset.TILE_SIZE);
                     ClientSession live = this.requireSession();
 
-                    this.centerViewScroll.start(x, y, live::completeCenterView);
+                    this.cameraDriver.startCenterView(x, y, live::completeCenterView);
                 } else {
                     ClientCamera camera = this.requireSession().getCamera();
                     float offset = ((this.gameViewport.getGameLeft() + this.gameViewport.getGameRight()) / CENTER_DIVISOR -
@@ -6010,21 +7280,17 @@ public final class Main {
                     camera.centerOn(first - offset, second);
                 }
             }
-            case TriggerEvents.CENTER_VIEW_FINISH -> this.centerViewScroll.finish();
-            case TriggerEvents.MINIMAP_PING -> {
-                if (this.consoleView != null) {
-                    this.consoleView.addMinimapPing(first, second, ConsoleView.ALERT_PING_COLOR, false);
-                }
-            }
+            case TriggerEvents.CENTER_VIEW_FINISH -> this.cameraDriver.finishCenterView();
+            case TriggerEvents.MINIMAP_PING -> this.addMinimapPing(first, second, MinimapPingKind.ALERT);
             case TriggerEvents.WAV -> this.playTriggerSound(path);
             case TriggerEvents.TRANSMISSION -> {
-                this.transmissionTimer.arm((int) UiClockUtils.getHostTimeMilliseconds(), fourth);
+                this.transmissionTimer.arm((int) this.getSceneTime(), fourth);
 
                 if (this.consoleView != null) {
-                    this.consoleView.showTransmission(first, fourth, UiClockUtils.getHostTimeMilliseconds());
+                    this.consoleView.showTransmission(first, fourth, this.getSceneTime());
 
                     if (second != TriggerEvents.NO_POSITION) {
-                        this.consoleView.addMinimapPing(second, third, ConsoleView.ALERT_PING_COLOR, false);
+                        this.addMinimapPing(second, third, MinimapPingKind.ALERT);
 
                         if (this.viewJumps != null) {
                             this.viewJumps.storeAlert(second, third);
@@ -6115,7 +7381,7 @@ public final class Main {
             @Override
             public void talk(@NotNull Unit unit, long durationMilliseconds) {
                 if (Main.this.consoleView != null) {
-                    Main.this.consoleView.showTransmission(unit.getUnitId(), durationMilliseconds, UiClockUtils.getHostTimeMilliseconds());
+                    Main.this.consoleView.showTransmission(unit.getUnitId(), durationMilliseconds, Main.this.getSceneTime());
                 }
             }
 
@@ -6155,60 +7421,84 @@ public final class Main {
                 speech.requestOrderAcknowledgment(live.getView(), live.getPresentation(), active, live.getLocalPlayer(), false, output);
             }
         });
+
         this.unitSpeechOutput = output;
     }
 
     /**
-     * Shows local under-attack indicators and applies the cooldown, screen margin and nearby-unit alert marks.
+     * Submits one effect per attack alert of the loop for a unit of the local player ({@link #presentAttackAlert}), with the unit of its event as
+     * it is now and the position of its event.
+     *
+     * @param effects the tick effect journal of the game's simulation
+     * @param tick    the tick of the loop
      */
-    private void drainAttackAlerts() {
-        ScrGameView state = this.requireSession().getView();
-        AttackAlertEvents alerts = this.requireSession().getPresentation().getInterfaceLink().getAttackAlertEvents();
-        long frame = this.requireSession().getLastCompletedFrame();
-        int local = this.requireSession().getLocalPlayer();
+    private void submitAttackAlerts(@NotNull TickEffects effects, int tick) {
+        ClientSession live = this.requireSession();
+        AttackAlertEvents alerts = live.getPresentation().getInterfaceLink().getAttackAlertEvents();
+        UnitPool unitPool = live.getView().getUnitSystem().getUnitPool();
+        int local = live.getLocalPlayer();
 
         for (int index = 0; index < alerts.getCount(); index++) {
-            if (alerts.getOwner(index) != local || this.consoleView == null) {
+            if (alerts.getOwner(index) != local) {
                 continue;
             }
 
+            int poolIndex = alerts.getPoolIndex(index);
             int x = alerts.getPositionX(index);
             int y = alerts.getPositionY(index);
-            int poolIndex = alerts.getPoolIndex(index);
+            NoticeUnit damaged = unitPool == null ? null : NoticeUnit.of(unitPool, poolIndex);
 
-            this.consoleView.blinkUnit(poolIndex, ATTACK_UNIT_BLINK_COUNT, ATTACK_UNIT_BLINK_COLOR);
+            effects.submit(tick, alerts, index, () -> this.presentAttackAlert(poolIndex, damaged, x, y));
+        }
+    }
 
-            UnitSpeech speech = this.unitSpeech;
-            UnitPool unitPool = state.getUnitSystem().getUnitPool();
-            Unit damaged = unitPool == null ? null : unitPool.getUnit(poolIndex);
+    /**
+     * Shows a local under-attack indicator and applies the cooldown, screen margin and nearby-unit alert marks: the alert marks an alert writes
+     * keep a later alert of the same area silent. The damaged unit's alert mark and speech count only while its pool slot still holds it.
+     *
+     * @param poolIndex the unit pool index of the damaged unit
+     * @param damaged   the damaged unit, or {@code null} without a unit pool
+     * @param x         the horizontal map position of the alert
+     * @param y         the vertical map position of the alert
+     */
+    private void presentAttackAlert(int poolIndex, @Nullable NoticeUnit damaged, int x, int y) {
+        if (this.consoleView == null) {
+            return;
+        }
 
-            if ((speech != null ? speech.isAlertCoolingDown() : frame < this.alertCooldownEnd) || damaged != null && damaged.getAlertMark() != 0) {
-                continue;
-            }
+        long frame = this.requireSession().getLastCompletedFrame();
 
-            ClientCamera camera = this.requireSession().getCamera();
-            float left = camera.screenToWorldX(this.gameViewport.getGameLeft()) - ATTACK_ALERT_CAMERA_MARGIN;
-            float right = camera.screenToWorldX(this.gameViewport.getGameRight()) + ATTACK_ALERT_CAMERA_MARGIN;
-            float top = camera.getY() - ATTACK_ALERT_CAMERA_MARGIN;
-            float bottom = camera.screenToWorldY(this.viewHeight) + ATTACK_ALERT_CAMERA_MARGIN;
+        this.consoleView.blinkUnit(poolIndex, ATTACK_UNIT_BLINK_COUNT, ATTACK_UNIT_BLINK_COLOR);
 
-            if (x >= left && x < right && y >= top && y < bottom) {
-                continue;
-            }
+        UnitSpeech speech = this.unitSpeech;
+        Unit unit = damaged == null ? null : damaged.findUnit();
 
-            this.alertCooldownEnd = frame + ATTACK_ALERT_COOLDOWN_FRAMES;
-            this.requireSession().getPresentation().getLocalInterfaceEffects().markAttackAlertArea(x, y);
+        if ((speech != null ? speech.isAlertCoolingDown() : frame < this.alertCooldownEnd) || unit != null && unit.getAlertMark() != 0) {
+            return;
+        }
 
-            this.consoleView.addMinimapPing(x, y, ConsoleView.ATTACK_ALERT_PING_COLOR, false);
-            this.consoleView.blinkUnit(poolIndex, ATTACK_AREA_BLINK_COUNT, ATTACK_AREA_BLINK_COLOR);
+        ClientCamera camera = this.requireSession().getCamera();
+        float left = camera.screenToWorldX(this.gameViewport.getGameLeft()) - ATTACK_ALERT_CAMERA_MARGIN;
+        float right = camera.screenToWorldX(this.gameViewport.getGameRight()) + ATTACK_ALERT_CAMERA_MARGIN;
+        float top = camera.getY() - ATTACK_ALERT_CAMERA_MARGIN;
+        float bottom = camera.screenToWorldY(this.viewHeight) + ATTACK_ALERT_CAMERA_MARGIN;
 
-            if (this.viewJumps != null) {
-                this.viewJumps.storeAlert(x, y);
-            }
+        if (x >= left && x < right && y >= top && y < bottom) {
+            return;
+        }
 
-            if (speech != null && this.unitSpeechOutput != null && damaged != null) {
-                speech.requestAttackAlert(damaged, this.consoleModel == null ? 0 : this.consoleModel.getRace(), this.unitSpeechOutput);
-            }
+        this.alertCooldownEnd = frame + ATTACK_ALERT_COOLDOWN_FRAMES;
+        this.requireSession().getPresentation().getLocalInterfaceEffects().markAttackAlertArea(x, y);
+
+        this.addMinimapPing(x, y, ConsoleView.ATTACK_ALERT_PING);
+        this.consoleView.blinkUnit(poolIndex, ATTACK_AREA_BLINK_COUNT, ATTACK_AREA_BLINK_COLOR);
+
+        if (this.viewJumps != null) {
+            this.viewJumps.storeAlert(x, y);
+        }
+
+        if (speech != null && this.unitSpeechOutput != null && unit != null) {
+            speech.requestAttackAlert(unit, this.consoleModel == null ? 0 : this.consoleModel.getRace(), this.unitSpeechOutput);
         }
     }
 
@@ -6349,7 +7639,7 @@ public final class Main {
     private void fillKeystrokeHelp() {
         GameMenu menu = this.gameMenu;
         ScrDialog dialog = menu == null ? null : menu.getDialog();
-        DialogControl control = dialog == null ? null : ScrDialogControlUtils.findControl(dialog.getDefinition(), KeystrokeHelp.LIST);
+        ControlDefinition control = dialog == null ? null : ScrDialogControlUtils.findControl(dialog.getDefinition(), KeystrokeHelp.LIST);
 
         if (control == null || this.session == null || this.consoleView == null) {
             return;
@@ -6358,7 +7648,7 @@ public final class Main {
         GluText table;
 
         try {
-            table = GluText.load(this.requireSession().getStorage(), this.getTextLocale(), KeystrokeHelp.TABLE);
+            table = GluText.load(this.requireSession().getResources(), this.getTextLocale(), KeystrokeHelp.TABLE);
         } catch (IOException exception) {
             this.setAssetWarning("Keystroke help: " + exception.getMessage());
 
@@ -6375,14 +7665,15 @@ public final class Main {
     }
 
     /**
-     * Opens startup tips for eligible unsaved single-player live games when the option is enabled.
+     * Opens startup tips for eligible unsaved single-player live games when the option is enabled, over the shown console, which draws the game
+     * popups.
      */
     private void openStartupTips() {
         ClientSession current = this.session;
         GameMenu menu = this.gameMenu;
 
         if (current == null || !current.isLive() || current.isNetworkGame() || current.isSavedGame() || menu == null ||
-            !this.options.getInterfaceSettings().isTipsShown()) {
+            !this.options.getInterfaceSettings().isTipsShown() || !this.isConsoleShown()) {
             return;
         }
 
@@ -6441,7 +7732,7 @@ public final class Main {
     private void setTipText(int number) {
         GameMenu menu = this.gameMenu;
         ScrDialog dialog = menu == null ? null : menu.getDialog();
-        DialogControl control = dialog == null ? null : ScrDialogControlUtils.findControl(dialog.getDefinition(), GameMenu.TIP_TEXT);
+        ControlDefinition control = dialog == null ? null : ScrDialogControlUtils.findControl(dialog.getDefinition(), GameMenu.TIP_TEXT);
 
         if (control == null || this.session == null || this.consoleView == null) {
             return;
@@ -6450,7 +7741,7 @@ public final class Main {
         String text;
 
         try {
-            text = GluText.load(this.requireSession().getStorage(), this.getTextLocale(), TIPS_TABLE).getByNumber(number);
+            text = GluText.load(this.requireSession().getResources(), this.getTextLocale(), TIPS_TABLE).getByNumber(number);
         } catch (IOException exception) {
             this.setAssetWarning("Tips: " + exception.getMessage());
             text = "";
@@ -6616,7 +7907,7 @@ public final class Main {
             }
 
             String name = notice.getSlot() < 0 ? "" : this.getPlayerName(notice.getSlot());
-            String text = findPauseNoticeText(this.requireSession().getGame().getPlugins(), notice, name,
+            String text = findPauseNoticeText(this.requireSession().getView().getPlugins(), notice, name,
                                               GameLocaleUtils.toLocale(this.requireSession().getLocale()));
 
             if (text == null) {
@@ -6643,7 +7934,7 @@ public final class Main {
         menu.openPage(GameMenu.Page.CHAT_HISTORY);
 
         ScrDialog dialog = menu.getDialog();
-        DialogControl control = dialog == null ? null : ScrDialogControlUtils.findControl(dialog.getDefinition(), CHAT_HISTORY_LIST);
+        ControlDefinition control = dialog == null ? null : ScrDialogControlUtils.findControl(dialog.getDefinition(), CHAT_HISTORY_LIST);
 
         if (control == null) {
             return;
@@ -6667,8 +7958,8 @@ public final class Main {
             return;
         }
 
-        DialogKey move = switch (key) {
-            case PAGE_UP, PAGE_DOWN, END, HOME, UP, DOWN -> DialogKey.find(key);
+        UiKey move = switch (key) {
+            case PAGE_UP, PAGE_DOWN, END, HOME, UP, DOWN -> UiKey.find(key);
             default -> null;
         };
 
@@ -6720,7 +8011,7 @@ public final class Main {
         ClientSession game = this.session;
         Path directory = game == null ? null : game.getSaveDirectory();
 
-        if (game == null || directory == null || this.endPhase != END_NONE || !game.canOpenSaveDialog(UiClockUtils.getHostTimeMilliseconds())) {
+        if (game == null || directory == null || this.endPhase != END_NONE || !game.canOpenSaveDialog(this.getSceneTime())) {
             return;
         }
 
@@ -6767,7 +8058,7 @@ public final class Main {
              */
             @Override
             public boolean save(byte @NotNull [] name) {
-                game.requestSaveGame(name, UiClockUtils.getHostTimeMilliseconds());
+                game.requestSaveGame(name, Main.this.getSceneTime());
 
                 return true;
             }
@@ -6999,10 +8290,10 @@ public final class Main {
     }
 
     /**
-     * Resets the camera zoom around the center of the game view.
+     * Resets the camera zoom around the center of the game view, unless the game's plugins block the zoom ({@link #isCameraInputBlocked}).
      */
     void resetZoom() {
-        if (this.session == null) {
+        if (this.session == null || this.isCameraInputBlocked(ScrCameraInput.ZOOM)) {
             return;
         }
 
@@ -7103,7 +8394,7 @@ public final class Main {
         this.outcomeVictory = victory;
 
         try {
-            this.outcomeBox = OutcomeBox.open(current.getStorage(),
+            this.outcomeBox = OutcomeBox.open(current.getResources(),
                                               victory, draw,
                                               current.isNetworkGame(), disconnected,
                                               this.consoleView == null ? key -> "" : this.consoleView::getControlString);
@@ -7119,14 +8410,13 @@ public final class Main {
             ClientContext client = this.clientContext;
 
             if (client != null) {
-                client.getTimers().arm(box, OUTCOME_CLOSE_TIMER, OutcomeBox.DEFEAT_CLOSE_MILLISECONDS,
-                                       (int) UiClockUtils.getHostTimeMilliseconds(), now -> {
-                            client.getTimers().killAll(box);
+                client.getTimers().arm(box, OUTCOME_CLOSE_TIMER, OutcomeBox.DEFEAT_CLOSE_MILLISECONDS, (int) this.getSceneTime(), now -> {
+                    client.getTimers().killAll(box);
 
-                            if (this.endPhase == END_BOX && this.outcomeBox == box) {
-                                this.showScoreScreen();
-                            }
-                        });
+                    if (this.endPhase == END_BOX && this.outcomeBox == box) {
+                        this.showScoreScreen();
+                    }
+                });
             }
         }
 
@@ -7183,7 +8473,7 @@ public final class Main {
             return;
         }
 
-        if (this.options.isHidden() && this.inputScript == null) {
+        if (this.options.isHidden()) {
             this.endLiveGame();
 
             return;
@@ -7202,8 +8492,8 @@ public final class Main {
             return;
         }
 
-        // A hidden smoke run ends with its game; a scripted hidden run goes on to the score screen as a player would.
-        if (this.options.isHidden() && this.inputScript == null) {
+        // A hidden smoke run ends with its game.
+        if (this.options.isHidden()) {
             this.endLiveGame();
 
             return;
@@ -7317,9 +8607,9 @@ public final class Main {
      * @return the record slot of every issuer byte, {@code -1} for an issuer that resolves to no record
      */
     private int @NotNull [] createCommandIssuerSlots() {
-        int[] slots = new int[REPLAY_PLAYER_IDENTIFIER_COUNT];
+        int[] slots = new int[REPLAY_PLAYER_ID_COUNT];
 
-        for (int issuer = 0; issuer < REPLAY_PLAYER_IDENTIFIER_COUNT; issuer++) {
+        for (int issuer = 0; issuer < REPLAY_PLAYER_ID_COUNT; issuer++) {
             ReplayCommandIssuer resolution = this.requireSession().resolveCommandIssuer(issuer);
 
             slots[issuer] = resolution.getStatus() == ReplayCommandIssuer.Status.RESOLVED ? resolution.getRecordIndex() : -1;
@@ -7358,7 +8648,7 @@ public final class Main {
 
         if (this.endPhase != END_BOX && menu != null && menu.getPage() == GameMenu.Page.OBJECTIVES && menu.getDialog() != null) {
             // Objectives text (control 2): the local player's mission objectives map string.
-            TriggerContext context = this.requireSession().getView().getTriggerContext();
+            ScrTriggerContext context = this.requireSession().getView().getTriggerContext();
             int index = context == null ? 0 : context.getMissionObjectivesStringIndex(this.requireSession().getLocalPlayer());
 
             ScrControl objectives = menu.getDialog().findControl(OBJECTIVES_TEXT_CONTROL);
@@ -7381,12 +8671,12 @@ public final class Main {
 
         if (wait != null) {
             List<String> waitingLines = NetworkWaitDialog.describePlayers(this.requireSession().getNetworkWaitingPlayers(),
-                                                                          this.requireSession().getGame().getPlugins(),
+                                                                          this.requireSession().getView().getPlugins(),
                                                                           GameLocaleUtils.toLocale(this.requireSession().getLocale()));
 
             wait.update(this.requireSession().getNetworkWaitCountdown(), waitingLines,
                         this.requireSession().getPresentation().getInterfaceLink().getLocalInterface(),
-                        (int) UiClockUtils.getHostTimeMilliseconds());
+                        (int) this.getSceneTime());
 
             if (wait.getOpenDialog() != null) {
                 this.consoleView.drawPopup(wait.getOpenDialog());
@@ -7398,7 +8688,7 @@ public final class Main {
      * Debounces a change between windowed mode and the last applied fullscreen mode.
      */
     private void toggleWindowMode() {
-        long now = UiClockUtils.getHostTimeMilliseconds();
+        long now = this.getSceneTime();
 
         if (now - this.windowModeTime < WINDOW_MODE_DEBOUNCE_MILLISECONDS || this.options.isHidden()) {
             return;
@@ -7424,7 +8714,11 @@ public final class Main {
             this.fullscreenMode = mode;
         }
 
-        current.setDisplayMode(displayMode, this.options.getWindowWidth(), this.options.getWindowHeight());
+        SceneClient client = this.sceneClient;
+
+        if (client != null) {
+            client.getDisplay().setDisplayMode(displayMode);
+        }
     }
 
     /**
@@ -7481,12 +8775,11 @@ public final class Main {
      * of the previous game (a scroll, a timer, a mode, a menu) carries into the next.
      */
     private void resetGameInterfaceState() {
-        // The Center View scroll belongs to the game's interface: a scroll still active when the previous game ended (its arrival callback bound to
-        // that game) must not carry into this one and block the scroll tick.
-        this.centerViewScroll.reset();
         this.transmissionTimer.cancel();
 
-        this.cameraScroll.reset();
+        // The Center View scroll belongs to the game's interface: a scroll still active when the previous game ended (its arrival callback bound to
+        // that game) must not carry into this one and block the scroll tick.
+        this.cameraDriver.reset();
 
         this.unitSpeech       = null;
         this.unitSpeechOutput = null;
@@ -7573,7 +8866,7 @@ public final class Main {
     }
 
     /**
-     * Draws the mode prompt or the open chat box above the console.
+     * Draws the mode prompt or the open chat box above the console, while the console is drawn ({@link #isConsoleDrawn}).
      */
     private void drawPrompt() {
         ChatPrompt prompt = this.gameClientState.getChatPrompt();
@@ -7581,7 +8874,7 @@ public final class Main {
         String modePrompt = this.getModePromptKey();
 
         if (line == null && this.chatModeByte == 0 && modePrompt != null && this.session != null && this.requireSession().isLive() &&
-            this.isConsoleShown()) {
+            this.isConsoleDrawn()) {
             // Targeting / placement: the text-box dialog's status control 6, shown while the chat box is closed.
             try {
                 this.requireConsoleView().drawModePrompt(modePrompt);
@@ -7590,10 +8883,10 @@ public final class Main {
             }
         }
 
-        if (line != null && this.session != null && this.isConsoleShown()) {
+        if (line != null && this.session != null && this.isConsoleDrawn()) {
             try {
                 // The caret string 04 A6 01 at the caret, blinking with the 500 ms edit timer.
-                this.requireConsoleView().drawChatBox(line, UiClockUtils.getHostTimeMilliseconds());
+                this.requireConsoleView().drawChatBox(line, this.getSceneTime());
             } catch (IOException exception) {
                 this.setAssetWarning("Chat box: " + exception.getMessage());
             }
@@ -7644,7 +8937,7 @@ public final class Main {
 
         int sounds = current.getPresentation().getInterfaceLink().getMessageLines().takeTransmissionSounds();
         SoundTable table = this.soundTable;
-        int sound = table == null || sounds == 0 ? 0 : table.getSoundIdentifier("SND_TRANSMISSION");
+        int sound = table == null || sounds == 0 ? 0 : table.getSoundId("SND_TRANSMISSION");
 
         if (sound != 0) {
             current.playInterfaceSound(sound, -1, ClientAudio.MAXIMUM_VOLUME);
@@ -7699,7 +8992,8 @@ public final class Main {
     }
 
     /**
-     * Matches punctuation and non-ASCII typed characters against command-button hotkeys, lowercasing ASCII first.
+     * Presses the command-card button of a typed character that no key press matches: punctuation, a digit or a non-ASCII character, as the
+     * hotkey of the character ({@link CommandCardButtons#findHotkey}); Shift queues.
      *
      * @param codePoint the typed character
      * @return {@code true} if a command button took it, {@code false} otherwise
@@ -7710,53 +9004,55 @@ public final class Main {
             return false;
         }
 
+        Hotkey hotkey = CommandCardButtons.findHotkey((char) codePoint);
         boolean shift = this.isWindowKeyDown(Key.LEFT_SHIFT) || this.isWindowKeyDown(Key.RIGHT_SHIFT);
 
-        return this.pressCommandHotkey((char) codePoint, shift);
+        return hotkey != null && this.pressCommandHotkey(hotkey, shift);
     }
 
     /**
-     * Presses the command-card button of a pressed key: Escape, or a letter without Control and Alt (Shift queues).
+     * Presses the command-card button of a pressed key: the button whose hotkey is the key, Escape or a letter; a key with Control or Alt
+     * presses none, and Shift queues.
      *
      * @param key       the key
      * @param modifiers the modifier mask ({@link KeyModifier#getMask()} bits)
      * @return {@code true} if a command button took the key, {@code false} otherwise
      */
     boolean pressCommandHotkey(@NotNull Key key, int modifiers) {
-        if (!this.isConsoleShown() || this.worldInterface == null || KeyModifier.CONTROL.isIn(modifiers) || KeyModifier.ALT.isIn(modifiers)) {
+        if (!this.isConsoleShown() || this.worldInterface == null || key == Key.UNKNOWN) {
             return false;
         }
 
-        int letter = key.getLetterIndex();
-        char hotkey = key == Key.ESCAPE ? ESCAPE_HOTKEY : letter >= 0 ? (char) ('a' + letter) : 0;
-
-        if (hotkey == 0) {
-            return false;
-        }
-
-        return this.pressCommandHotkey(hotkey, KeyModifier.SHIFT.isIn(modifiers));
+        return this.pressCommandHotkey(Hotkey.of(key, modifiers), KeyModifier.SHIFT.isIn(modifiers));
     }
 
-    private boolean pressCommandHotkey(char hotkey, boolean queued) {
+    /**
+     * Presses the command-card button of a hotkey, the first enabled slot that has it ({@link CommandCardButtons#findSlot}), while the command
+     * buttons show.
+     *
+     * @param hotkey the pressed key or the typed character, with the held modifiers
+     * @param queued whether the command is queued (Shift)
+     * @return {@code true} if a command button took the hotkey, {@code false} otherwise
+     */
+    private boolean pressCommandHotkey(@NotNull Hotkey hotkey, boolean queued) {
         ConsoleLayout layout = this.requireConsoleView().getLayout();
 
         if (layout != null && !this.consoleView.isConsoleDialogShown(layout.getCommandButtons())) {
             return false;
         }
 
-        int slot = this.requireWorldInterface().getCommandInput().findHotkeySlot(this.consoleView.getHotkeyProfile(), hotkey);
+        int slot = this.requireWorldInterface().getCommandButtons().findSlot(hotkey);
 
-        if (slot < 0) {
+        if (slot == CommandCardButtons.NO_SLOT) {
             return false;
         }
 
         // The hotkey presses the button like a mouse press; the command runs at the release 20 ms later (HotkeyPress), or at once when the key is
         // pressed again while the button is still pressed.
         HotkeyPress press = this.consoleView.getHotkeyPress();
-        int activated = press.press(this.requireConsoleModel().getCommandCard()::getPressCancellations, slot, queued,
-                                    UiClockUtils.getHostTimeMilliseconds());
+        int activated = press.press(this.requireConsoleModel().getCommandCard()::getPressCancellations, slot, queued, this.getSceneTime());
 
-        LOGGER.debug("UI HOTKEY: " + (hotkey == ESCAPE_HOTKEY ? "ESC" : String.valueOf(hotkey)) + " PRESSED " + slot);
+        LOGGER.debug("UI HOTKEY: " + hotkey + " PRESSED " + slot);
 
         if (activated >= 0) {
             boolean releasedQueued = press.isReleasedQueued();
@@ -7770,12 +9066,13 @@ public final class Main {
 
     /**
      * Tells the game's plugins that the client played a frame ({@link ScrGamePlugin#onFramePlayed}).
+     *
+     * @param frame the game time of the played frame
      */
-    private void notifyFramePlayed() {
-        Game game = this.requireSession().getGame();
-        int frame = game.getCurrentFrame();
+    private void notifyFramePlayed(int frame) {
+        ScrGameView view = this.requireSession().getView();
 
-        for (ScrGamePlugin plugin : game.getPlugins()) {
+        for (ScrGamePlugin plugin : view.getPlugins()) {
             plugin.onFramePlayed(frame);
         }
     }
@@ -7820,10 +9117,13 @@ public final class Main {
         this.suppliedMouseY = mouseY;
 
         LocalView localView = this.requireSession().getPresentation().getInterfaceLink().getLocalView();
+        int screenHeight = this.gameViewport.getViewTileHeight(camera.getZoom());
+        int playViewRows = this.isPlayViewFullHeight() ? screenHeight : LocalView.calculatePlayViewRows(screenHeight);
 
         localView.setView(viewX, viewY, mouseX, mouseY);
-        // The game screen size at the current zoom, which the single-player Center View scroll target also reads (presentTriggerEvent).
-        localView.setScreenGeometry(this.gameViewport.getViewTileWidth(camera.getZoom()), this.gameViewport.getViewTileHeight(camera.getZoom()),
+        // The game screen size at the current zoom, which the single-player Center View scroll target also reads (presentTriggerEvent), and the
+        // play view rows the Center View centers in, the whole height while the console covers none.
+        localView.setScreenGeometry(this.gameViewport.getViewTileWidth(camera.getZoom()), screenHeight, playViewRows,
                                     Math.round(camera.getMaximumScreenX()), Math.round(camera.getMaximumScreenY()));
 
         ChatPrompt chatPrompt = this.gameClientState.getChatPrompt();
@@ -7907,9 +9207,7 @@ public final class Main {
         }
 
         HotkeyPress press = this.consoleView.getHotkeyPress();
-        int released = this.consoleModel == null
-                       ? -1
-                       : press.poll(this.consoleModel.getCommandCard()::getPressCancellations, UiClockUtils.getHostTimeMilliseconds());
+        int released = this.consoleModel == null ? -1 : press.poll(this.consoleModel.getCommandCard()::getPressCancellations, this.getSceneTime());
 
         if (released >= 0) {
             boolean releasedQueued = press.isReleasedQueued();
@@ -7919,48 +9217,18 @@ public final class Main {
         }
     }
 
-    private void tickCameraScroll() {
-        ConsoleLayout layout = this.consoleView == null ? null : this.consoleView.getLayout();
-
-        if (layout == null || this.requireSession().isLive() && this.isGamePopupOpen() || this.centerViewScroll.isActive() ||
-            this.gameClientState.isPointerConfined()) {
-            this.cameraScroll.clearEdge();
-
-            return;
-        }
-
-        boolean live = this.requireSession().isLive();
-
-        int[] keys = CameraScroll.getKeyboardDirection(key -> (live || key != Key.HOME) && this.isKeyDown(key));
-        GameScreenCamera camera = this.createPlayViewCamera(this.requireSession());
-        float startX = camera.getX();
-        float startY = camera.getY();
-        // An input script drives the pointer of a hidden window, which never has the focus. No edge scroll from a position never reported, or from a
-        // cursor outside the client area (an unconfined cursor off the window does not scroll).
-        boolean inWindow = (this.pointerFixed || this.pointerKnown) &&
-                           (this.pointerFixed || this.inputScript != null || this.isWindowFocused()) &&
-                           this.pointerHorizontal >= 0 && this.pointerVertical >= 0 && this.pointerHorizontal < this.viewWidth &&
-                           this.pointerVertical < this.viewHeight;
-        int pointerX = (int) Math.floor(this.gameViewport.toInterfaceX(this.pointerHorizontal));
-        // The edge zones lie at the game view's top and bottom edges (GameViewport.toEdgeInterfaceY).
-        int pointerY = (int) Math.floor(this.gameViewport.toEdgeInterfaceY(this.pointerVertical));
-
-        this.scrollRate.setKeySpeed(this.options.getInterfaceSettings().getKeyScroll());
-        this.scrollRate.setEdgeSpeed(this.options.getInterfaceSettings().getMouseScroll());
-        // The stepped rate takes one step per interface tick, whatever the time.
-        this.cameraScroll.update(camera,
-                                 keys[KEYBOARD_DIRECTION_X_INDEX], keys[KEYBOARD_DIRECTION_Y_INDEX],
-                                 pointerX, pointerY,
-                                 inWindow,
-                                 this.gameViewport.getInterfaceWidth(), ConsoleLayout.INTERFACE_HEIGHT,
-                                 0);
-        LOGGER.debug(() -> "CAMERA SCROLL: " + startX + "," + startY + " -> " + camera.getX() + "," + camera.getY() +
-                           " keys " + keys[KEYBOARD_DIRECTION_X_INDEX] + "," + keys[KEYBOARD_DIRECTION_Y_INDEX] +
-                           " pointer " + this.pointerHorizontal + "," + this.pointerVertical +
-                           " interface " + pointerX + "," + pointerY + " inWindow " + inWindow + " known " + this.pointerKnown +
-                           " fixed " + this.pointerFixed +
-                           " focused " + this.isWindowFocused() +
-                           " view " + this.viewWidth + "x" + this.viewHeight);
+    /**
+     * Tests whether the native scroll reads the pointer: a position was reported and lies inside the client area while the window has the focus.
+     * An input script drives the pointer of a hidden window, which never has the focus; a cursor outside the client area (an unconfined cursor off
+     * the window) does not scroll.
+     *
+     * @return {@code true} if the pointer is in the window, {@code false} otherwise
+     */
+    private boolean isScrollPointerInWindow() {
+        return (this.pointerFixed || this.pointerKnown) &&
+               (this.pointerFixed || this.isWindowFocused()) &&
+               this.pointerHorizontal >= 0 && this.pointerVertical >= 0 &&
+               this.pointerHorizontal < this.viewWidth && this.pointerVertical < this.viewHeight;
     }
 
     /**
@@ -8025,11 +9293,13 @@ public final class Main {
         performance.add("Lighting", (quality == null ? "classic (none)" : this.options.isHdLighting() ? "on" : "off") + ", view " +
                                     HdSceneRenderer.LIGHTING_DEBUG_VIEWS[lightingView] + " (/debug lighting next)");
 
-        GraphicsSettings graphics = this.options.getGraphicsSettings();
+        GraphicsSettings.Vsync runVsync = this.options.getVsyncOverride();
+        GraphicsSettings.Vsync vsync = runVsync == null ? this.options.getGraphicsSettings().getVsync() : runVsync;
+        int frameRateLimit = this.options.getEffectiveFrameRateLimit();
 
         performance.add("Pacing",
-                        "vsync " + (this.options.isHidden() ? "off (hidden)" : graphics.getVsync().name().toLowerCase(Locale.ROOT)) +
-                        ", limit " + (graphics.getEffectiveFrameRateLimit() == 0 ? "none" : graphics.getEffectiveFrameRateLimit() + " fps"),
+                        "vsync " + (this.options.isHidden() ? "off (hidden)" : vsync.name().toLowerCase(Locale.ROOT)) +
+                        ", limit " + (frameRateLimit == 0 ? "none" : frameRateLimit + " fps"),
                         DebugPanel.MUTED_COLOR);
 
         HdSceneRenderer hdScene = this.worldSkin.getHdScene();
@@ -8230,8 +9500,8 @@ public final class Main {
         } else if (target != null) {
             addHudLine(lines, colors, target.getOperation().name() + " at " + target.getX() + "," + target.getY() +
                                       String.format(Locale.ROOT, target.getHandleWidthBytes() == Short.BYTES ? " handle 0x%04X" : " handle 0x%08X",
-                                                    target.getTargetHandle()) + " type " + target.getUnitTypeIdentifier() + " flags " +
-                                      target.getQueueFlags() + (target.getOrderIdentifier() < 0 ? "" : " order " + target.getOrderIdentifier()),
+                                                    target.getTargetHandle()) + " type " + target.getUnitTypeId() + " flags " +
+                                      target.getQueueFlags() + (target.getOrderId() < 0 ? "" : " order " + target.getOrderId()),
                        ACCENT_COLOR);
         } else if (this.requireSession().getPendingCommandError() != null) {
             addHudLine(lines, colors, "Command payload invalid: " + this.requireSession().getPendingCommandError(), WARNING_COLOR);
@@ -8301,7 +9571,7 @@ public final class Main {
 
         SpriteImage image = preview.getImage();
 
-        addHudLine(lines, colors, "Image " + image.getImageTypeId() + " script " + preview.getScriptIdentifier() + " animation " +
+        addHudLine(lines, colors, "Image " + image.getImageTypeId() + " script " + preview.getScriptId() + " animation " +
                                   image.getAnimationType() + " request " + inspection.getRequestedAnimation(), ACCENT_COLOR);
         addHudLine(lines, colors, "Frame " + image.getDrawnFrameIndex() + " wait " + image.getWait() + " offset " + image.getProgramCounter() + " calls " +
                                   preview.getInvocationCount(), TEXT_COLOR);
@@ -8357,8 +9627,7 @@ public final class Main {
 
         double fraction = Math.clamp((this.pointerHorizontal - TIMELINE_HORIZONTAL_INSET) / (this.viewWidth - TIMELINE_HORIZONTAL_INSETS), 0, 1);
 
-        this.playback.requestSeek(Math.round(fraction * this.requireSession().getReplay().getHeader().getFrames()),
-                                  this.requireSession().getLastCompletedFrame());
+        this.playback.requestSeek(Math.round(fraction * this.requireSession().getReplay().getHeader().getFrames()));
 
         return true;
     }
@@ -8379,12 +9648,12 @@ public final class Main {
     }
 
     /**
-     * Presents the drawn frame of every screen: composes it ({@link #composeFrame}), counts the present for the frame rate and swaps the buffers.
+     * Completes the drawn frame of every screen before the engine client presents it: composes it ({@link #composeFrame}) and counts the present for
+     * the frame rate.
      */
-    private void presentFrame() {
+    private void completeFrame() {
         this.composeFrame();
         this.statusOverlay.recordPresent(System.nanoTime());
-        this.requireHostWindow().swapBuffers();
 
         this.overlayComposed = false;
         this.frameComposed   = false;
@@ -8405,7 +9674,7 @@ public final class Main {
 
         this.frameComposed = true;
 
-        this.composeOverlay(0, this.framebufferWidth, this.framebufferHeight);
+        this.composeOverlay(null);
 
         interfaceRenderer.begin(this.framebufferWidth, this.framebufferHeight);
 
@@ -8424,11 +9693,9 @@ public final class Main {
      * set, and the interface placement of the screen: the menus' canvas outside a session while the menus are open, else the game screen's
      * ({@link GameViewport}). The turn rate shows only in a network game.
      *
-     * @param framebuffer    the target framebuffer, {@code 0} for the window
-     * @param viewportWidth  the target width in pixels
-     * @param viewportHeight the target height in pixels
+     * @param target the render target, or {@code null} for the window
      */
-    private void composeOverlay(int framebuffer, int viewportWidth, int viewportHeight) {
+    private void composeOverlay(@Nullable RenderTarget target) {
         ClientContext client = this.clientContext;
 
         if (this.overlayComposed || client == null) {
@@ -8453,7 +9720,12 @@ public final class Main {
             this.statusOverlay.update(settings, false, 0, "", "");
         }
 
-        interfaceRenderer.begin(framebuffer, viewportWidth, viewportHeight, this.framebufferWidth, this.framebufferHeight);
+        if (target != null) {
+            interfaceRenderer.begin(target, this.framebufferWidth, this.framebufferHeight);
+        } else {
+            interfaceRenderer.begin(this.framebufferWidth, this.framebufferHeight);
+        }
+
         this.statusOverlay.draw(interfaceRenderer, canvas != null ? canvas : this.gameViewport, fonts.getFont(InterfaceFonts.SMALL));
         interfaceRenderer.end();
     }
@@ -8467,37 +9739,34 @@ public final class Main {
     private void captureScreenshot(@NotNull Path path) throws IOException {
         this.composeFrame();
 
-        ByteBuffer pixels = MemoryUtil.memAlloc(
+        ByteBuffer pixels = ByteBuffer.allocateDirect(
                 Math.multiplyExact(Math.multiplyExact(this.framebufferWidth, this.framebufferHeight), OverlayPass.RGBA_BYTES)
         );
 
-        try {
-            GL11C.glReadBuffer(GL11C.GL_BACK);
-            GL11C.glReadPixels(0, 0, this.framebufferWidth, this.framebufferHeight, GL11C.GL_RGBA, GL11C.GL_UNSIGNED_BYTE, pixels);
+        RenderTarget target = this.requireRenderer().getDevice().getWindowTarget();
 
-            BufferedImage image = new BufferedImage(this.framebufferWidth, this.framebufferHeight, BufferedImage.TYPE_INT_ARGB);
+        target.readPixels(WINDOW_COLOR_TARGET, 0, 0, this.framebufferWidth, this.framebufferHeight, pixels);
 
-            for (int vertical = 0; vertical < this.framebufferHeight; vertical++) {
-                for (int horizontal = 0; horizontal < this.framebufferWidth; horizontal++) {
-                    int offset = (vertical * this.framebufferWidth + horizontal) * OverlayPass.RGBA_BYTES;
-                    int color = OPAQUE_ARGB | Byte.toUnsignedInt(pixels.get(offset)) << Short.SIZE |
-                                Byte.toUnsignedInt(pixels.get(offset + OverlayPass.RGBA_GREEN)) << Byte.SIZE |
-                                Byte.toUnsignedInt(pixels.get(offset + OverlayPass.RGBA_BLUE));
+        BufferedImage image = new BufferedImage(this.framebufferWidth, this.framebufferHeight, BufferedImage.TYPE_INT_ARGB);
 
-                    image.setRGB(horizontal, this.framebufferHeight - vertical - 1, color);
-                }
+        for (int vertical = 0; vertical < this.framebufferHeight; vertical++) {
+            for (int horizontal = 0; horizontal < this.framebufferWidth; horizontal++) {
+                int offset = (vertical * this.framebufferWidth + horizontal) * OverlayPass.RGBA_BYTES;
+                int color = OPAQUE_ARGB | Byte.toUnsignedInt(pixels.get(offset)) << Short.SIZE |
+                            Byte.toUnsignedInt(pixels.get(offset + OverlayPass.RGBA_GREEN)) << Byte.SIZE |
+                            Byte.toUnsignedInt(pixels.get(offset + OverlayPass.RGBA_BLUE));
+
+                image.setRGB(horizontal, vertical, color);
             }
-
-            Path parent = path.toAbsolutePath().getParent();
-
-            if (parent != null) {
-                Files.createDirectories(parent);
-            }
-
-            ImageIO.write(image, "png", path.toFile());
-            LOGGER.info("SCREENSHOT: " + path.toAbsolutePath());
-        } finally {
-            MemoryUtil.memFree(pixels);
         }
+
+        Path parent = path.toAbsolutePath().getParent();
+
+        if (parent != null) {
+            Files.createDirectories(parent);
+        }
+
+        ImageIO.write(image, "png", path.toFile());
+        LOGGER.info("SCREENSHOT: " + path.toAbsolutePath());
     }
 }

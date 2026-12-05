@@ -30,7 +30,7 @@ final class WalkCache {
 
     private int @NotNull [] links;
     private @Nullable ClassicRegion @NotNull [] regions;
-    private @Nullable RunningTrigger @NotNull [] nodes;
+    private @Nullable ScrRunningTrigger @NotNull [] nodes;
     /**
      * The condition rows of each node in {@link #nodes}, shared by its positions ({@link #nodeRows}).
      */
@@ -40,7 +40,7 @@ final class WalkCache {
      * The condition rows of every held node; executions compare by identity, and the insertion order keeps a saved game's
      * order of the rows.
      */
-    private final @NotNull Map<RunningTrigger, TriggerConditions.ConditionRows> nodeRows;
+    private final @NotNull Map<ScrRunningTrigger, TriggerConditions.ConditionRows> nodeRows;
 
     /**
      * The region layout the entries belong to.
@@ -53,7 +53,7 @@ final class WalkCache {
     WalkCache() {
         this.links          = new int[0];
         this.regions        = new ClassicRegion[0];
-        this.nodes          = new RunningTrigger[0];
+        this.nodes          = new ScrRunningTrigger[0];
         this.nodeConditions = new TriggerConditions.ConditionRows[0];
 
         this.nodeRows = new LinkedHashMap<>();
@@ -90,7 +90,7 @@ final class WalkCache {
      * @param position the walk position, one that {@link #holds} accepted
      * @return the node held at the walk position, or {@code null} for a record inside another region
      */
-    @Nullable RunningTrigger getNode(int position) {
+    @Nullable ScrRunningTrigger getNode(int position) {
         return this.nodes[position];
     }
 
@@ -124,12 +124,21 @@ final class WalkCache {
             return;
         }
 
+        this.clear();
+
+        this.layoutVersion = layoutVersion;
+    }
+
+    /**
+     * Drops the entries, which the next walk stores again for the region layout it meets.
+     */
+    void clear() {
         Arrays.fill(this.regions, null);
         Arrays.fill(this.nodes, null);
         Arrays.fill(this.nodeConditions, null);
         this.nodeRows.clear();
 
-        this.layoutVersion = layoutVersion;
+        this.layoutVersion = -1;
     }
 
     /**
@@ -168,7 +177,7 @@ final class WalkCache {
      * @param node     the node's execution
      * @return {@code true} if the position is held, {@code false} otherwise
      */
-    boolean storeNode(int position, int link, @NotNull ClassicRegion region, @NotNull RunningTrigger node) {
+    boolean storeNode(int position, int link, @NotNull ClassicRegion region, @NotNull ScrRunningTrigger node) {
         if (!this.store(position, link, region)) {
             return false;
         }

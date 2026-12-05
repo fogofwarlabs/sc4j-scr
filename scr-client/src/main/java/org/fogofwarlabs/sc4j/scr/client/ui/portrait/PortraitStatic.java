@@ -55,6 +55,7 @@ public final class PortraitStatic {
     private static final int OPAQUE = OverlayPass.OPAQUE_ALPHA & BYTE_MASK;
 
     private final @NotNull PortraitGenerator generator;
+
     private final byte @NotNull [] canvas;
     private final int @NotNull [] colors;
 
@@ -69,8 +70,9 @@ public final class PortraitStatic {
      */
     public PortraitStatic(@NotNull PortraitGenerator generator) {
         this.generator = generator;
-        this.canvas    = new byte[WIDTH * HEIGHT * OverlayPass.RGBA_BYTES];
-        this.colors    = new int[GRAYS.length];
+
+        this.canvas = new byte[WIDTH * HEIGHT * OverlayPass.RGBA_BYTES];
+        this.colors = new int[GRAYS.length];
 
         this.level   = CLEAR_LEVEL;
         this.pending = false;

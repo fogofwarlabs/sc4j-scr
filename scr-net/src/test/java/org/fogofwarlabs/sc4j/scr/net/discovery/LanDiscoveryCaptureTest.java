@@ -67,7 +67,7 @@ final class LanDiscoveryCaptureTest {
             byte[] captured = HexFormat.of().parseHex(encodedHexadecimal);
             MulticastDnsMessage message = MulticastDnsMessage.parse(captured);
 
-            Assertions.assertEquals(0, message.getIdentifier());
+            Assertions.assertEquals(0, message.getId());
 
             MulticastDnsMessage copy = MulticastDnsMessage.create(message.getFlags(),
                                                                   message.getQuestions(),

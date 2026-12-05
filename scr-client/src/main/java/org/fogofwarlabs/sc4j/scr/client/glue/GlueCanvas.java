@@ -6,12 +6,14 @@ import org.fogofwarlabs.sc4j.engine.client.display.LetterboxFit;
 import org.fogofwarlabs.sc4j.engine.client.display.UiSurface;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.render.Texture;
+import org.fogofwarlabs.sc4j.engine.client.video.VideoDecoder;
+import org.fogofwarlabs.sc4j.engine.client.video.VideoStream;
 import org.fogofwarlabs.sc4j.scr.client.ui.WebImageUtils;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.DialogPainter;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.SheetFrameRecords;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.WebPanelStyleUtils;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.AssetResolver;
-import org.fogofwarlabs.sc4j.scr.data.format.casc.CascStorage;
+import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceKeys;
 import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceProvider;
 import org.fogofwarlabs.sc4j.scr.render.OverlayPass;
 import org.fogofwarlabs.sc4j.scr.render.ui.*;
@@ -33,7 +35,7 @@ import java.util.Map;
  * The glue canvas is an engine {@link Canvas} whose drawing coordinates are interface pixels: every {@link Canvas} operation
  * (textures, rectangles, outlines, lines, the clip) is scaled and offset onto the interface renderer, so the glue painters and the
  * dialog controls draw through the engine canvas API. Images of the glue's texture caches keep their texture names
- * ({@link #drawImage}, {@link #drawTexture(int, float, float, float, float, int)}): the documented fast path of the GL canvas.
+ * ({@link #drawImage}, {@link #drawTexture(Texture, float, float, float, float, int)}): the documented fast path of the GL canvas.
  */
 public final class GlueCanvas implements AutoCloseable, Canvas, InterfaceTransform, DialogPainter {
     /**
@@ -140,7 +142,6 @@ public final class GlueCanvas implements AutoCloseable, Canvas, InterfaceTransfo
     private static final int ALPHA_SHIFT = Byte.SIZE * TINT_CHANNELS;
     private static final int GLUE_TILESET = 0;
     private static final int DYNAMIC_TEXTURE_SCALE = 1;
-    private static final @NotNull String NO_SKIN_FOLDER = "";
     private static final @NotNull String LEGACY_IMAGE_EXTENSION = ".pcx";
     private static final @NotNull String TEXTURE_EXTENSION = ".DDS";
     private static final @NotNull String KEY_SEPARATOR = "#";
@@ -164,7 +165,7 @@ public final class GlueCanvas implements AutoCloseable, Canvas, InterfaceTransfo
      * An uploaded image with its size in interface pixels.
      */
     public static final class Image implements DialogPainter.Frame {
-        private final int texture;
+        private final @NotNull Texture texture;
 
         private final float width;
         private final float height;
@@ -190,15 +191,15 @@ public final class GlueCanvas implements AutoCloseable, Canvas, InterfaceTransfo
         private final float u1;
         private final float v1;
 
-        private Image(int texture, float width, float height) {
+        private Image(@NotNull Texture texture, float width, float height) {
             this(texture, width, height, 0, 0, width, height);
         }
 
-        private Image(int texture, float width, float height, int offsetX, int offsetY, float classicWidth, float classicHeight) {
+        private Image(@NotNull Texture texture, float width, float height, int offsetX, int offsetY, float classicWidth, float classicHeight) {
             this(texture, width, height, offsetX, offsetY, classicWidth, classicHeight, 0, 0, 0, 0, 1, 1);
         }
 
-        private Image(int texture,
+        private Image(@NotNull Texture texture,
                       float width, float height,
                       int offsetX, int offsetY,
                       float classicWidth, float classicHeight,
@@ -348,13 +349,15 @@ public final class GlueCanvas implements AutoCloseable, Canvas, InterfaceTransfo
         return normalized;
     }
 
-    private final @NotNull CascStorage storage;
+    private final @NotNull ScrResourceProvider resources;
     private final @NotNull InterfaceRenderer renderer;
+    private final @NotNull VideoDecoder videoDecoder;
     private final @NotNull InterfaceAssets assets;
     private final @NotNull String locale;
 
     private final @NotNull InterfaceFonts fonts;
     private final @NotNull InterfaceFonts gameFonts;
+
     private final @NotNull Map<String, Image> images;
     /**
      * The textures of the images, released when the asset set changes.
@@ -365,6 +368,7 @@ public final class GlueCanvas implements AutoCloseable, Canvas, InterfaceTransfo
      */
     private final @NotNull InterfaceImageCache dynamicTextures;
     private final @NotNull SheetFrameRecords frameRecords;
+
     private @Nullable GluePalette palette;
     private boolean gameFontsActive;
 
@@ -376,10 +380,12 @@ public final class GlueCanvas implements AutoCloseable, Canvas, InterfaceTransfo
     private boolean originalAspectRatio;
 
     /**
-     * Creates a {@link GlueCanvas} instance.
+     * Creates a {@link GlueCanvas} instance. The assets, the web images, the videos and the files of the glue screens are read from the resource
+     * provider ({@link #getResources()}).
      *
      * @param resources    the resource provider of the installation
      * @param renderer     the interface renderer
+     * @param videoDecoder the video decoder of the client platform
      * @param locale       the text locale, for example {@code enUS}
      * @param fonts        the client's glue font set (owned by the client)
      * @param gameFonts    the client's game font set, which the game's dialogs shown through the glue draw in (owned by the client)
@@ -388,20 +394,24 @@ public final class GlueCanvas implements AutoCloseable, Canvas, InterfaceTransfo
      */
     public GlueCanvas(@NotNull ScrResourceProvider resources,
                       @NotNull InterfaceRenderer renderer,
+                      @NotNull VideoDecoder videoDecoder,
                       @NotNull String locale,
                       @NotNull InterfaceFonts fonts, @NotNull InterfaceFonts gameFonts,
                       @NotNull SheetFrameRecords frameRecords) throws IOException {
-        this.storage  = resources.getStorage();
-        this.renderer = renderer;
-        this.assets   = InterfaceAssets.load(resources, GLUE_TILESET);
-        this.locale   = locale;
+        this.resources    = resources;
+        this.renderer     = renderer;
+        this.videoDecoder = videoDecoder;
+        this.assets       = InterfaceAssets.load(resources, GLUE_TILESET);
+        this.locale       = locale;
 
-        this.fonts           = fonts;
-        this.gameFonts       = gameFonts;
+        this.fonts     = fonts;
+        this.gameFonts = gameFonts;
+
         this.images          = new HashMap<>();
         this.textures        = new InterfaceImageCache(renderer);
         this.dynamicTextures = new InterfaceImageCache(renderer);
         this.frameRecords    = frameRecords;
+
         this.palette         = null;
         this.gameFontsActive = false;
 
@@ -414,10 +424,10 @@ public final class GlueCanvas implements AutoCloseable, Canvas, InterfaceTransfo
     }
 
     /**
-     * @return the installed game storage
+     * @return the resource provider of the installation
      */
-    public @NotNull CascStorage getStorage() {
-        return this.storage;
+    public @NotNull ScrResourceProvider getResources() {
+        return this.resources;
     }
 
     /**
@@ -638,7 +648,7 @@ public final class GlueCanvas implements AutoCloseable, Canvas, InterfaceTransfo
     }
 
     private @NotNull BufferedImage readWebImage(@NotNull String name) throws IOException {
-        BufferedImage decoded = WebImageUtils.read(this.storage.readFile(WEB_IMAGE_PREFIX + name));
+        BufferedImage decoded = WebImageUtils.read(this.resources.readFile(WEB_IMAGE_PREFIX + name));
 
         if (decoded == null) {
             throw Exceptions.newIOException("Unreadable web image {0}", name);
@@ -732,11 +742,7 @@ public final class GlueCanvas implements AutoCloseable, Canvas, InterfaceTransfo
             return false;
         }
 
-        return this.createAssetResolver().resolve(normalizeImagePath(path)) != null;
-    }
-
-    private @NotNull AssetResolver createAssetResolver() {
-        return new AssetResolver(this.storage, this.assets.getAssetSet(), NO_SKIN_FOLDER, this.locale);
+        return this.resources.containsFile(ScrResourceKeys.ofAsset(this.assets.getAssetSet(), null, normalizeImagePath(path)));
     }
 
 
@@ -893,7 +899,7 @@ public final class GlueCanvas implements AutoCloseable, Canvas, InterfaceTransfo
     }
 
     /**
-     * Reads a glue video through the current localized asset resolver.
+     * Reads a glue video: the localized asset of the current asset set ({@link #readLocalized}).
      *
      * @param path the path as a dialog names it
      * @return the file bytes
@@ -904,15 +910,34 @@ public final class GlueCanvas implements AutoCloseable, Canvas, InterfaceTransfo
     }
 
     /**
-     * Returns the bytes of a localized asset of the current asset set through the shared resolver
-     * ({@link AssetResolver#readLocalized}), such as the subtitles of a cinematic.
+     * Opens a glue video ({@link #readVideo}) with the client platform's video decoder.
+     *
+     * @param path      the path as a dialog names it
+     * @param withAudio whether the audio track is decoded
+     * @return the open stream, closed by the caller
+     * @throws IOException if no variant exists or the clip cannot be decoded
+     */
+    public @NotNull VideoStream openVideo(@NotNull String path, boolean withAudio) throws IOException {
+        return this.videoDecoder.open(this.readVideo(path), withAudio);
+    }
+
+    /**
+     * @return the video decoder of the client platform
+     */
+    public @NotNull VideoDecoder getVideoDecoder() {
+        return this.videoDecoder;
+    }
+
+    /**
+     * Returns the bytes of a localized asset of the current asset set in the text locale ({@link ScrResourceKeys#ofAsset}: the candidates of the
+     * locale, of {@code enUS}, then unlocalized), such as the subtitles of a cinematic.
      *
      * @param path the path
      * @return the file bytes
      * @throws IOException if no variant exists
      */
     public byte @NotNull [] readLocalized(@NotNull String path) throws IOException {
-        return this.createAssetResolver().readLocalized(path);
+        return this.resources.readFile(ScrResourceKeys.ofAsset(this.assets.getAssetSet(), null, this.locale, path));
     }
 
     /**
@@ -923,9 +948,9 @@ public final class GlueCanvas implements AutoCloseable, Canvas, InterfaceTransfo
      * @param width  the width in pixels
      * @param height the height in pixels
      * @param rgba   the pixels
-     * @return the texture name
+     * @return the texture, owned by the canvas until the image is released or replaced
      */
-    public int updateTexture(@NotNull String key, int width, int height, byte @NotNull [] rgba) {
+    public @NotNull Texture updateTexture(@NotNull String key, int width, int height, byte @NotNull [] rgba) {
         return this.dynamicTextures.update(key, width, height, rgba, DYNAMIC_TEXTURE_SCALE).getTexture();
     }
 
@@ -1201,20 +1226,6 @@ public final class GlueCanvas implements AutoCloseable, Canvas, InterfaceTransfo
                                   width * this.scale, height * this.scale,
                                   left, top, right, bottom,
                                   color);
-    }
-
-    /**
-     * Draws a texture into an interface rectangle.
-     *
-     * @param texture the texture name
-     * @param x       the interface left
-     * @param y       the interface top
-     * @param width   the interface width
-     * @param height  the interface height
-     * @param color   the packed color multiplied with the texture
-     */
-    public void drawTexture(int texture, float x, float y, float width, float height, int color) {
-        this.renderer.drawTexture(texture, this.toScreenX(x), this.toScreenY(y), width * this.scale, height * this.scale, color);
     }
 
     /**

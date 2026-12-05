@@ -1,14 +1,19 @@
 package org.fogofwarlabs.sc4j.scr.game.state;
 
+import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
+import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.game.terrain.GameMap;
+import org.fogofwarlabs.sc4j.scr.game.test.SnapshotRoundTripScenario;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 
 /**
- * Checks which source file paths the game context lists as a Storm archive.
+ * Checks which source file paths the game context lists as a Storm archive and that its state snapshot restores every context value of a running
+ * game to equal ticks.
  */
 final class GameContextTest {
     /**
@@ -67,5 +72,22 @@ final class GameContextTest {
         context.setMapArchive(path, FILE);
 
         Assertions.assertTrue(context.hasMapArchiveFile());
+    }
+
+    @Test
+    @RequiresInstallation
+    void read_snapshot_should_restore_equal_state_and_ticks() throws IOException {
+        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
+            SnapshotRoundTripScenario.checkRoundTrip(gameData, Game::getGameContext, runtime -> {
+                GameContext context = runtime.getGame().getGameContext();
+
+                context.setContextTileset(context.getContextTileset() + 1);
+                context.setGameSeed(context.getGameSeed() + 1);
+                context.setVisibleFogLevel(context.getVisibleFogLevel() + 1);
+                context.setLastErrorBytes(FILE);
+                context.getContextStorage()[0]++;
+                context.getHostButtonSets().replace(0, 1, null, 1);
+            });
+        }
     }
 }

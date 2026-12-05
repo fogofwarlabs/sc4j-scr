@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.render;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.client.render.Texture;
 import org.fogofwarlabs.sc4j.scr.data.format.image.AnimFile;
 import org.fogofwarlabs.sc4j.scr.data.resource.ScrImageSheet;
 import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceProvider;
@@ -92,7 +93,7 @@ public final class ClassicSceneRenderer implements SceneRenderer, AutoCloseable 
     private boolean closed;
 
     /**
-     * Creates a {@link ClassicSceneRenderer} instance on the current OpenGL context.
+     * Creates a {@link ClassicSceneRenderer} instance on the world renderer's graphics device.
      *
      * @param renderer  the classic world renderer that owns the map assets and the world frame
      * @param resources the resource provider of the installation
@@ -165,35 +166,35 @@ public final class ClassicSceneRenderer implements SceneRenderer, AutoCloseable 
 
 
     /**
-     * Draws the visible terrain from the current game tile identifiers, including creep edges.
+     * Draws the visible terrain from the current game tile IDs, including creep edges.
      *
-     * @param tileIdentifiers the current row-major tile identifier for each tile index of the loaded map extent
-     * @throws IOException if a tile identifier is outside the installed assets
+     * @param tileIds the current row-major tile ID for each tile index of the loaded map extent
+     * @throws IOException if a tile ID is outside the installed assets
      */
     @Override
-    public void drawTerrain(@NotNull IntUnaryOperator tileIdentifiers) throws IOException {
+    public void drawTerrain(@NotNull IntUnaryOperator tileIds) throws IOException {
         this.overlay.end(false);
-        this.renderer.drawTerrain(tileIdentifiers);
+        this.renderer.drawTerrain(tileIds);
     }
 
     /**
-     * Draws the visible terrain from the current game tile identifiers, including creep edges, with megatile pictures that replace installed ones
+     * Draws the visible terrain from the current game tile IDs, including creep edges, with megatile pictures that replace installed ones
      * ({@link WorldRenderer#drawTerrain(IntUnaryOperator, IntFunction)}).
      *
-     * @param tileIdentifiers the current row-major tile identifier for each tile index of the loaded map extent
-     * @param megatiles       the picture of a megatile index, the same array while it is unchanged, or {@code null} for the installed picture
-     * @throws IOException if a tile identifier is outside the installed assets
+     * @param tileIds   the current row-major tile ID for each tile index of the loaded map extent
+     * @param megatiles the picture of a megatile index, the same array while it is unchanged, or {@code null} for the installed picture
+     * @throws IOException if a tile ID is outside the installed assets
      */
     @Override
-    public void drawTerrain(@NotNull IntUnaryOperator tileIdentifiers, @NotNull IntFunction<byte @Nullable []> megatiles) throws IOException {
+    public void drawTerrain(@NotNull IntUnaryOperator tileIds, @NotNull IntFunction<byte @Nullable []> megatiles) throws IOException {
         this.overlay.end(false);
-        this.renderer.drawTerrain(tileIdentifiers, megatiles);
+        this.renderer.drawTerrain(tileIds, megatiles);
     }
 
     /**
      * Draws one image of a sprite.
      *
-     * @param imageIndex   the image identifier
+     * @param imageIndex   the image ID
      * @param frameIndex   the image frame
      * @param modifier     the image draw modifier
      * @param modifierData the image modifier data
@@ -257,7 +258,7 @@ public final class ClassicSceneRenderer implements SceneRenderer, AutoCloseable 
      * The baked-remap and warp-texture draws fall back to the palette draw of the sheet's frame.
      *
      * @param sheet        the indexed frames the image draws, their canvas centered on the image position
-     * @param imageIndex   the image identifier
+     * @param imageIndex   the image ID
      * @param frameIndex   the image frame, a frame of the sheet
      * @param modifier     the image draw modifier
      * @param modifierData the image modifier data
@@ -285,7 +286,7 @@ public final class ClassicSceneRenderer implements SceneRenderer, AutoCloseable 
      * Draws a building placement ghost: one image frame with RGB {@code (1, 1, 1)} at alpha {@code 0.5}, colored with the local player's team color,
      * without a shadow.
      *
-     * @param imageIndex  the unit's image identifier
+     * @param imageIndex  the unit's image ID
      * @param frameIndex  the image frame
      * @param playerColor the local player's color index
      * @param worldX      the canvas center world coordinate
@@ -302,7 +303,7 @@ public final class ClassicSceneRenderer implements SceneRenderer, AutoCloseable 
      * Draws an image of draw function {@code 9} with its baked remap when available, or with the normal image renderer otherwise. This backend
      * ignores the color remapping argument.
      *
-     * @param imageIndex     the image identifier
+     * @param imageIndex     the image ID
      * @param frameIndex     the image frame
      * @param colorRemapping the image's color remapping ({@code 1} ofire through {@code 7} green), ignored
      * @param playerColor    the owner's player color index
@@ -325,7 +326,7 @@ public final class ClassicSceneRenderer implements SceneRenderer, AutoCloseable 
     /**
      * Draws the baked-remap diffuse frame with straight alpha, applying the hallucination tint when requested.
      *
-     * @param imageIndex   the image identifier
+     * @param imageIndex   the image ID
      * @param frameIndex   the image frame
      * @param hallucinated whether the hallucination tint is applied
      * @param worldX       the canvas center world coordinate
@@ -354,9 +355,9 @@ public final class ClassicSceneRenderer implements SceneRenderer, AutoCloseable 
         }
 
         long key = createTextureKey(imageIndex, frameIndex, hallucinated ? 1 : 0, flipped);
-        int texture = this.bakedTextures.getTexture(key);
+        Texture texture = this.bakedTextures.getTexture(key);
 
-        if (texture == 0) {
+        if (texture == null) {
             byte[] atlas = this.renderer.decodeSdDiffuse(imageIndex);
             int atlasWidth = entry.getLayerWidth(RenderAssets.DIFFUSE_LAYER);
             byte[] pixels = new byte[frameWidth * frameHeight * OverlayPass.RGBA_BYTES];
@@ -386,7 +387,7 @@ public final class ClassicSceneRenderer implements SceneRenderer, AutoCloseable 
                 }
             }
 
-            texture = OverlayPass.uploadRgba(pixels, frameWidth, frameHeight);
+            texture = OverlayPass.uploadRgba(this.renderer.getDevice(), pixels, frameWidth, frameHeight);
             this.bakedTextures.putTexture(key, texture);
         }
 
@@ -406,7 +407,7 @@ public final class ClassicSceneRenderer implements SceneRenderer, AutoCloseable 
      * {@code 12}, the shadow's multiply alpha is that image's data (the warp texture frame) over the frame count of the SD Warp Texture anim
      * ({@link SceneRenderer#getShadowWarpAlpha}).
      *
-     * @param imageIndex       the image identifier
+     * @param imageIndex       the image ID
      * @param frameIndex       the image frame
      * @param primaryWarpFrame the primary image's modifier data when its draw function is {@code 12}, else {@code -1}
      * @param worldX           the canvas center world coordinate
@@ -429,7 +430,7 @@ public final class ClassicSceneRenderer implements SceneRenderer, AutoCloseable 
      * Draws the frame rectangle of draw function {@code 15} as a one-pixel outline in {@link #UPDATE_RECTANGLE_COLOR}. The frame image itself is not
      * drawn.
      *
-     * @param imageIndex the image identifier
+     * @param imageIndex the image ID
      * @param frameIndex the image frame
      * @param worldX     the canvas center world coordinate
      * @param worldY     the canvas center world coordinate
@@ -482,7 +483,7 @@ public final class ClassicSceneRenderer implements SceneRenderer, AutoCloseable 
      * Draws an image with draw function {@code 13}: the frame's shape in one solid color, the relation color of the player in the image's modifier
      * data. Selection circles are such images, and EUD maps can give any image this draw function.
      *
-     * @param imageIndex the image identifier
+     * @param imageIndex the image ID
      * @param frameIndex the image frame
      * @param relation   {@link #RELATION_OWN}, {@link #RELATION_NEUTRAL} or {@link #RELATION_ENEMY}
      * @param worldX     the canvas center world coordinate
@@ -506,9 +507,9 @@ public final class ClassicSceneRenderer implements SceneRenderer, AutoCloseable 
         int width = frame.getWidth();
         int height = frame.getHeight();
         long key = createTextureKey(imageIndex, frameIndex, relation, flipped);
-        int texture = this.relationTextures.getTexture(key);
+        Texture texture = this.relationTextures.getTexture(key);
 
-        if (texture == 0) {
+        if (texture == null) {
             int color = overlayAssets.getRelationColor(relation);
             byte[] coverage = frame.getCoverage();
             byte[] pixels = new byte[width * height * OverlayPass.RGBA_BYTES];
@@ -528,7 +529,7 @@ public final class ClassicSceneRenderer implements SceneRenderer, AutoCloseable 
                 }
             }
 
-            texture = OverlayPass.uploadRgba(pixels, width, height);
+            texture = OverlayPass.uploadRgba(this.renderer.getDevice(), pixels, width, height);
             this.relationTextures.putTexture(key, texture);
         }
 
@@ -670,8 +671,8 @@ public final class ClassicSceneRenderer implements SceneRenderer, AutoCloseable 
 
         this.closed = true;
 
-        this.bakedTextures.deleteTextures();
-        this.relationTextures.deleteTextures();
+        this.bakedTextures.closeTextures();
+        this.relationTextures.closeTextures();
 
         this.overlay.close();
     }

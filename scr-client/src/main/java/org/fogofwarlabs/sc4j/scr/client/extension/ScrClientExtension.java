@@ -9,7 +9,8 @@ import org.jetbrains.annotations.Nullable;
 import java.util.Locale;
 
 /**
- * Extends the client of the SC:R mod: how it shows map texts and the texts of other players, and the texts of the mod's own dialog controls.
+ * Extends the client of the SC:R mod: how it shows map texts and the texts of other players, the texts of the mod's own dialog controls, and
+ * the slots its single-player create screen offers.
  * A mod built from the SC:R mod's sources adds an implementation with a public no-argument constructor and names it in the resource
  * {@code META-INF/services/org.fogofwarlabs.sc4j.scr.client.extension.ScrClientExtension} of its jar; {@link ScrClientExtensionUtils} asks
  * the named implementations in the order of that file. The SC:R mod itself names none.
@@ -39,5 +40,16 @@ public interface ScrClientExtension {
      */
     default @Nullable String findText(@NotNull String key, @NotNull Locale target) {
         return null;
+    }
+
+    /**
+     * Tells whether the single-player create screen offers computers for the other player slots a Use Map Settings map leaves to humans. A
+     * computer there takes the slot's map race, or the chosen race where the player chooses the race; the extension answers the same every
+     * time. When no extension offers them, those slots stay empty as in the SC:R mod.
+     *
+     * @return {@code true} if the single-player create screen offers computers in those slots, {@code false} otherwise
+     */
+    default boolean allowsComputersInHumanSlots() {
+        return false;
     }
 }

@@ -110,7 +110,7 @@ public final class TerrainRegionLookupUtils {
      * @param regions   the original region storage
      * @param positionX the horizontal pixel coordinate
      * @param positionY the vertical pixel coordinate
-     * @return the preferred region identifier
+     * @return the preferred region ID
      */
     public static int lookupPreferWalkable(@NotNull TerrainRegions regions, int positionX, int positionY) {
         int region = regions.getTileRegion((long) (positionY / TerrainTileset.TILE_SIZE) * TerrainRegions.GRID_WIDTH +
@@ -180,7 +180,7 @@ public final class TerrainRegionLookupUtils {
 
     /**
      * Moves a destination to the first position of a pixel spiral whose extent lies inside the map and covers no blocked tile. Partial-tile
-     * identifiers are accepted without consulting their miniature masks.
+     * IDs are accepted without consulting their miniature masks.
      *
      * @param regions      the original fixed-stride tile and region storage
      * @param widthPixels  the unsigned map width WORD
@@ -309,7 +309,7 @@ public final class TerrainRegionLookupUtils {
      * blocked and whose second region holds its walkable mini-tiles, the other region chosen among the neighbors with the best mini-tile contact.
      *
      * @param regions        the retained region records and fixed-stride tile grid
-     * @param map            the map supplying expanded tile flags and normalized tile identifiers
+     * @param map            the map supplying expanded tile flags and normalized tile IDs
      * @param terrain        the installed VF4 data
      * @param miniatureFlags the original {@code 1024}-column miniature byte grid
      * @throws IllegalArgumentException      if the grids do not have the original extents
@@ -346,7 +346,7 @@ public final class TerrainRegionLookupUtils {
                 int mask = 0;
 
                 for (int miniatureIndex = 0; miniatureIndex < MINI_TILES_PER_TILE; miniatureIndex++) {
-                    mask |= (~terrain.getMiniatureFlags(map.getTileIdentifier(mapIndex), miniatureIndex) & TerrainTileset.MINI_TILE_WALKABLE) <<
+                    mask |= (~terrain.getMiniatureFlags(map.getTileId(mapIndex), miniatureIndex) & TerrainTileset.MINI_TILE_WALKABLE) <<
                             miniatureIndex;
                 }
 

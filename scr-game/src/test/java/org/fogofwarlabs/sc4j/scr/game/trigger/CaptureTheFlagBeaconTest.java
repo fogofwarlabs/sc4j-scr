@@ -73,15 +73,14 @@ final class CaptureTheFlagBeaconTest {
                                                       RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT,
                                                       RunningGameScenario.INSTRUCTION_LIMIT);
 
-            runtime.start(0, 0);
+            runtime.start(0);
 
             Assertions.assertNull(runtime.getFailure());
 
             Game game = runtime.getGame();
-            int tick = 0;
 
             while (game.getCurrentFrame() < INITIAL_FRAME_COUNT) {
-                Assertions.assertTrue(runtime.step(HOST_TICK_INTERVAL, tick += HOST_TICK_INTERVAL));
+                Assertions.assertTrue(runtime.step(HOST_TICK_INTERVAL));
             }
 
             UnitPool pool = game.getUnitSystem().getUnitPool();
@@ -105,7 +104,7 @@ final class CaptureTheFlagBeaconTest {
 
             Assertions.assertTrue(beacons > 0, "The map has flag beacons executing CTFCOPInit.");
 
-            TriggerContext elapsedContext = game.getTriggerContext();
+            ScrTriggerContext elapsedContext = game.getTriggerContext();
 
             Assertions.assertNotNull(elapsedContext);
 
@@ -117,7 +116,7 @@ final class CaptureTheFlagBeaconTest {
             int until = game.getCurrentFrame() + FLAG_CREATION_FRAMES;
 
             while (game.getCurrentFrame() < until) {
-                Assertions.assertTrue(runtime.step(HOST_TICK_INTERVAL, tick += HOST_TICK_INTERVAL));
+                Assertions.assertTrue(runtime.step(HOST_TICK_INTERVAL));
                 Assertions.assertNull(runtime.getFailure());
             }
 
@@ -158,13 +157,12 @@ final class CaptureTheFlagBeaconTest {
                                                       RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT,
                                                       RunningGameScenario.INSTRUCTION_LIMIT);
 
-            runtime.start(0, 0);
+            runtime.start(0);
 
             Game game = runtime.getGame();
-            int tick = 0;
 
             while (game.getCurrentFrame() < INITIAL_FRAME_COUNT) {
-                Assertions.assertTrue(runtime.step(HOST_TICK_INTERVAL, tick += HOST_TICK_INTERVAL));
+                Assertions.assertTrue(runtime.step(HOST_TICK_INTERVAL));
             }
 
             UnitPool pool = game.getUnitSystem().getUnitPool();
@@ -210,7 +208,7 @@ final class CaptureTheFlagBeaconTest {
             int until = game.getCurrentFrame() + PLACEMENT_FRAMES;
 
             while (game.getCurrentFrame() < until) {
-                Assertions.assertTrue(runtime.step(HOST_TICK_INTERVAL, tick += HOST_TICK_INTERVAL));
+                Assertions.assertTrue(runtime.step(HOST_TICK_INTERVAL));
             }
 
             Assertions.assertNull(runtime.getFailure());
@@ -223,10 +221,11 @@ final class CaptureTheFlagBeaconTest {
             int blockedY = beacon.getPositionY();
 
             game.getOrders().issue(beacon, ScrOrderIds.CTFCOP2, null, 0, 0, TriggerUnitGroups.NONE, false, RunningGameScenario.INSTRUCTION_LIMIT);
+
             until = game.getCurrentFrame() + PLACEMENT_FRAMES;
 
             while (game.getCurrentFrame() < until) {
-                Assertions.assertTrue(runtime.step(HOST_TICK_INTERVAL, tick += HOST_TICK_INTERVAL));
+                Assertions.assertTrue(runtime.step(HOST_TICK_INTERVAL));
             }
 
             Assertions.assertNull(runtime.getFailure());

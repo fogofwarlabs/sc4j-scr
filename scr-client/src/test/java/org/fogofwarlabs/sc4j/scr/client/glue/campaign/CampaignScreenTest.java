@@ -5,6 +5,7 @@ import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.CascStorage;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
+import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceProvider;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameFrame;
 import org.fogofwarlabs.sc4j.scr.game.replay.ReplayRuntime;
 import org.fogofwarlabs.sc4j.scr.game.session.LiveGame;
@@ -55,9 +56,10 @@ final class CampaignScreenTest {
     @Test
     void cow_level_victory_advances_campaign_progress() throws IOException {
         try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath()); GameData gameData = GameData.load(storage)) {
-            CampaignMissions missions = CampaignMissions.load(storage);
+            ScrResourceProvider resources = ScrResourceProvider.borrow(storage);
+            CampaignMissions missions = CampaignMissions.load(resources);
             int mission = missions.resolve(MISSION_NAME);
-            byte[] mapData = missions.readScenario(storage, mission, null);
+            byte[] mapData = missions.readScenario(resources, mission, null);
             LiveGame game = new LiveGame(MeleeGameSetup.createCampaign(mapData, PLAYER_NAME, mission, FASTEST_SPEED, true), GAME_SEED);
             ReplayRuntime live = ReplayRuntime.createLiveGame(game.getReplay(),
                                                               ChkFile.parseTolerant(mapData),
@@ -66,7 +68,7 @@ final class CampaignScreenTest {
                                                               RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT,
                                                               INSTRUCTION_LIMIT);
 
-            live.start(0, 0);
+            live.start(0);
 
             Assertions.assertNull(live.getFailure());
 
@@ -84,7 +86,7 @@ final class CampaignScreenTest {
 
                 game.exchangeTurn(state.getCurrentFrame());
 
-                Assertions.assertTrue(live.step(FRAME_MILLISECONDS, frame * FRAME_MILLISECONDS));
+                Assertions.assertTrue(live.step(FRAME_MILLISECONDS));
             }
 
             Assertions.assertEquals(VICTORY_OUTCOME, game.getLocalOutcome());

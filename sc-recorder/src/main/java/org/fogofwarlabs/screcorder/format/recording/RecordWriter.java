@@ -55,6 +55,7 @@ public final class RecordWriter implements Closeable {
 
 
     private final @NotNull OutputStream output;
+
     private final @NotNull Record record;
     private final @NotNull StorageMode defaultStorageMode;
     private final @NotNull RecordQuality quality;
@@ -62,24 +63,31 @@ public final class RecordWriter implements Closeable {
     private final @NotNull CRC32C checksum;
     private final @NotNull SampleDigester digester;
     private final byte @NotNull [] chunkHeader;
+
     private final int @NotNull [] sectionOffsets;
     private final int @NotNull [] sectionLengths;
 
     private byte @NotNull [] staging;
     private byte @NotNull [] committed;
+
     private int stagedBytes;
     private int stagedSections;
     private long stagedFrame;
     private long stagedElapsedNanoseconds;
     private @NotNull CaptureConsistency stagedConsistency;
     private long stagedUnavailableSamples;
+
     private long sequence;
+
     private final long startNanoseconds;
+
     private boolean activeFrame;
     private boolean stageFaulted;
+
     private boolean outputFaulted;
     private boolean finished;
     private boolean closed;
+
     private @Nullable RecordSummary summary;
 
     /**
@@ -106,28 +114,35 @@ public final class RecordWriter implements Closeable {
             this.defaultStorageMode = storageMode;
             this.quality            = new RecordQuality(metadata);
 
-            this.checksum       = new CRC32C();
-            this.digester       = new SampleDigester();
-            this.chunkHeader    = new byte[RecordFormatUtils.CHUNK_HEADER_BYTES];
+            this.checksum    = new CRC32C();
+            this.digester    = new SampleDigester();
+            this.chunkHeader = new byte[RecordFormatUtils.CHUNK_HEADER_BYTES];
+
             this.sectionOffsets = new int[this.record.getDefinitions().size()];
             this.sectionLengths = new int[this.record.getDefinitions().size()];
 
-            this.staging                  = new byte[INITIAL_BUFFER_BYTES];
-            this.committed                = new byte[INITIAL_BUFFER_BYTES];
+            this.staging   = new byte[INITIAL_BUFFER_BYTES];
+            this.committed = new byte[INITIAL_BUFFER_BYTES];
+
             this.stagedBytes              = 0;
             this.stagedSections           = 0;
             this.stagedFrame              = -1;
             this.stagedElapsedNanoseconds = 0;
             this.stagedConsistency        = CaptureConsistency.UNVERIFIED;
             this.stagedUnavailableSamples = 0;
-            this.sequence                 = 0;
-            this.startNanoseconds         = System.nanoTime();
-            this.activeFrame              = false;
-            this.stageFaulted             = false;
-            this.outputFaulted            = false;
-            this.finished                 = false;
-            this.closed                   = false;
-            this.summary                  = null;
+
+            this.sequence = 0;
+
+            this.startNanoseconds = System.nanoTime();
+
+            this.activeFrame  = false;
+            this.stageFaulted = false;
+
+            this.outputFaulted = false;
+            this.finished      = false;
+            this.closed        = false;
+
+            this.summary = null;
 
             this.output.write(RecordFormatUtils.encodeHeader(this.record));
         } catch (IOException | RuntimeException exception) {
@@ -194,8 +209,9 @@ public final class RecordWriter implements Closeable {
         this.stagedElapsedNanoseconds = elapsedNanoseconds;
         this.stagedConsistency        = consistency;
         this.stagedUnavailableSamples = 0;
-        this.activeFrame              = true;
-        this.stageFaulted             = false;
+
+        this.activeFrame  = true;
+        this.stageFaulted = false;
     }
 
     /**
@@ -248,7 +264,7 @@ public final class RecordWriter implements Closeable {
             ByteBuffer section = ByteBuffer.wrap(this.staging).order(ByteOrder.LITTLE_ENDIAN);
 
             section.position(this.stagedBytes);
-            section.putInt(definition.getIdentifier());
+            section.putInt(definition.getId());
             section.put((byte) storageMode.getCode()).put((byte) SampleStatus.AVAILABLE.getCode());
             section.putLong(this.stagedFrame).putInt(payloadBytes);
 
@@ -301,7 +317,7 @@ public final class RecordWriter implements Closeable {
             ByteBuffer section = ByteBuffer.wrap(this.staging).order(ByteOrder.LITTLE_ENDIAN);
 
             section.position(this.stagedBytes);
-            section.putInt(definition.getIdentifier());
+            section.putInt(definition.getId());
             section.put((byte) StorageMode.NONE.getCode()).put((byte) status.getCode()).putLong(-1).putInt(0);
 
             this.sectionOffsets[sectionIndex] = this.stagedBytes;

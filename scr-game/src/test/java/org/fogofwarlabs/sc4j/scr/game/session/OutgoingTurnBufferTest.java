@@ -1,15 +1,17 @@
 package org.fogofwarlabs.sc4j.scr.game.session;
 
+import org.fogofwarlabs.sc4j.scr.game.test.SystemSnapshotScenario;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Checks command-buffer transmission, retained bytes, the access to the queued Sync command and the turns a command that does not fit sends
- * early.
+ * Checks command-buffer transmission, retained bytes, the access to the queued Sync command, the turns a command that does not fit sends
+ * early and the snapshot of the buffer.
  */
 final class OutgoingTurnBufferTest {
     /**
@@ -164,5 +166,25 @@ final class OutgoingTurnBufferTest {
         OutgoingTurnBuffer buffer = new OutgoingTurnBuffer(LiveGame.MAXIMUM_TURN_BYTES);
 
         Assertions.assertThrows(IllegalStateException.class, () -> buffer.queue(new byte[LiveGame.MAXIMUM_TURN_BYTES]));
+    }
+
+    @Test
+    void read_snapshot_should_restore_the_length_and_the_bytes_beyond_it() throws IOException {
+        OutgoingTurnBuffer source = new OutgoingTurnBuffer(LiveGame.MAXIMUM_TURN_BYTES);
+        OutgoingTurnBuffer target = new OutgoingTurnBuffer(LiveGame.MAXIMUM_TURN_BYTES);
+
+        source.queue(STOP_COMMAND);
+        source.send();
+
+        SystemSnapshotScenario.copySnapshot(source, target);
+
+        Assertions.assertEquals(SYNC_COMMAND_LENGTH, target.getLength());
+        Assertions.assertEquals(STOP_COMMAND_TYPE, target.readByte(SYNC_COMMAND_LENGTH), "The sent turn's bytes stay beyond the length.");
+
+        // A map lengthens the turn over the retained bytes as an EUD write does.
+        source.setLength(SYNC_COMMAND_LENGTH + STOP_COMMAND.length);
+        target.setLength(SYNC_COMMAND_LENGTH + STOP_COMMAND.length);
+
+        Assertions.assertArrayEquals(source.send(), target.send());
     }
 }

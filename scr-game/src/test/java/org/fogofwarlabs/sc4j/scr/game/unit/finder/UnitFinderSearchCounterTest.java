@@ -1,6 +1,5 @@
 package org.fogofwarlabs.sc4j.scr.game.unit.finder;
 
-import org.fogofwarlabs.sc4j.engine.spatial.SearchCounter;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;

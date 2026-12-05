@@ -9,7 +9,7 @@ import org.jetbrains.annotations.Nullable;
  */
 final class UnitInspection {
     /**
-     * The highest animation identifier the preview can request.
+     * The highest animation ID the preview can request.
      */
     private static final int MAXIMUM_ANIMATION = 255;
 

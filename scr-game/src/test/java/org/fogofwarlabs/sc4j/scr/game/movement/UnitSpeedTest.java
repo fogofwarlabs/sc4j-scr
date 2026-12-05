@@ -1,6 +1,5 @@
 package org.fogofwarlabs.sc4j.scr.game.movement;
 
-import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.data.format.dat.UnitsDat;
@@ -81,7 +80,7 @@ final class UnitSpeedTest {
 
     @Test
     void matches_native_speed_acceleration_and_turn_rate_cases() throws NoSuchAlgorithmException {
-        Game game = Game.create(gameData, new GameMap(1, 1, 0, new int[1]), new LcgRandom(0));
+        Game game = Game.create(gameData, new GameMap(1, 1, 0, new int[1]), 0);
 
         game.initializeExecutionScope();
 
@@ -132,7 +131,7 @@ final class UnitSpeedTest {
 
     @Test
     void recalculate_should_throw_outside_frame_phase_without_changing_unit() {
-        Game game = Game.create(gameData, new GameMap(1, 1, 0, new int[1]), new LcgRandom(0));
+        Game game = Game.create(gameData, new GameMap(1, 1, 0, new int[1]), 0);
         Unit unit = UnitTestUtils.createUnit(1);
         int unitType = 0;
 

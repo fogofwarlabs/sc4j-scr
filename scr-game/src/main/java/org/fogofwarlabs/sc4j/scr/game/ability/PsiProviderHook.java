@@ -2,8 +2,8 @@ package org.fogofwarlabs.sc4j.scr.game.ability;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.game.system.GameSystem;
-import org.fogofwarlabs.sc4j.engine.lifecycle.UnitDyingHook;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
+import org.fogofwarlabs.sc4j.scr.game.hook.UnitDyingHook;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.jetbrains.annotations.NotNull;
@@ -32,7 +32,7 @@ public final class PsiProviderHook implements UnitDyingHook, GameSystem {
      */
     @Override
     public void attach(org.fogofwarlabs.sc4j.engine.game.@NotNull Game game) {
-        this.game = game.getModSystem(Game.SYSTEM_KEY);
+        this.game = game.getSystem(Game.SYSTEM_KEY);
     }
 
     /**
@@ -41,15 +41,12 @@ public final class PsiProviderHook implements UnitDyingHook, GameSystem {
      * A Pylon leaves the psi providers with its power field sprite.
      *
      * @param unit the dying unit
-     * @throws IllegalArgumentException if the unit is not an SC:R unit
-     * @throws IllegalStateException    if the hook is not attached
+     * @throws IllegalStateException if the hook is not attached
      */
     @Override
-    public void onUnitDying(org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit unit) {
-        Unit scrUnit = Unit.of(unit);
-
-        if (scrUnit.getUnitId() == ScrUnitIds.PROTOSS_PYLON) {
-            this.requireGame().getPsi().removeProvider(scrUnit);
+    public void onUnitDying(@NotNull Unit unit) {
+        if (unit.getUnitId() == ScrUnitIds.PROTOSS_PYLON) {
+            this.requireGame().getPsi().removeProvider(unit);
         }
     }
 

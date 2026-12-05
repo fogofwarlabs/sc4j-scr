@@ -37,7 +37,7 @@ public final class ScrUnsupportedOpcode extends ScrInstruction {
     public @NotNull AnimationStep execute(@NotNull AnimationContext context) {
         ScrImageTarget target = getTarget(context);
 
-        this.checkPreviewSupport(context, target);
+        this.checkPreviewSupport(target);
 
         throw Exceptions.newUnsupportedOperationException("The uflunstable opcode at offset {0} requires a standalone movement-entity pool.",
                                                           this.getDecoded().getOffset());

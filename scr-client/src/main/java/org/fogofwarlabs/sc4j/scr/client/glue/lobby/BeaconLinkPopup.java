@@ -1,14 +1,15 @@
 package org.fogofwarlabs.sc4j.scr.client.glue.lobby;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.resource.dialog.DialogControl;
-import org.fogofwarlabs.sc4j.engine.resource.dialog.DialogDefinition;
+import org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition;
+import org.fogofwarlabs.sc4j.engine.client.ui.definition.DialogDefinition;
 import org.fogofwarlabs.sc4j.scr.client.glue.GlueCanvas;
 import org.fogofwarlabs.sc4j.scr.client.glue.GlueContext;
 import org.fogofwarlabs.sc4j.scr.client.glue.GluePopup;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.EditControl;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.WebPanelStyleUtils;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.WebScrollBar;
+import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrControlKinds;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrControlType;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrDialogControlUtils;
 import org.jetbrains.annotations.NotNull;
@@ -95,7 +96,7 @@ abstract class BeaconLinkPopup extends GluePopup {
         }
     }
 
-    private static @NotNull DialogControl createButton(@NotNull Button button, int left, int top, int width) {
+    private static @NotNull ControlDefinition createButton(@NotNull Button button, int left, int top, int width) {
         Set<String> flags = new HashSet<>(Set.of(VISIBLE_FLAG, TAB_STOP_FLAG, HOTKEY_FLAG, HORIZONTAL_CENTER_FLAG, VERTICAL_CENTER_FLAG,
                                                  FRAMED_FLAG));
 
@@ -107,7 +108,7 @@ abstract class BeaconLinkPopup extends GluePopup {
             flags.add(ESCAPE_FLAG);
         }
 
-        return ScrDialogControlUtils.createControl(ScrControlType.FLCBTN,
+        return ScrDialogControlUtils.createControl(ScrControlKinds.of(ScrControlType.FLCBTN),
                                                    button.id,
                                                    left, top,
                                                    width, FIELD_HEIGHT,
@@ -138,6 +139,7 @@ abstract class BeaconLinkPopup extends GluePopup {
     private int pageTop;
     private int pageWidth;
     private int listHeight;
+
     private @Nullable EditControl input;
 
     /**
@@ -159,7 +161,8 @@ abstract class BeaconLinkPopup extends GluePopup {
         this.pageTop    = 0;
         this.pageWidth  = 0;
         this.listHeight = 0;
-        this.input      = null;
+
+        this.input = null;
     }
 
     /**
@@ -264,7 +267,7 @@ abstract class BeaconLinkPopup extends GluePopup {
     @Override
     protected final @NotNull DialogDefinition loadDialog(@NotNull GlueContext glueContext) throws IOException {
         DialogDefinition file = super.loadDialog(glueContext);
-        DialogControl page = ScrDialogControlUtils.findControl(file, PAGE);
+        ControlDefinition page = ScrDialogControlUtils.findControl(file, PAGE);
 
         if (page == null) {
             throw Exceptions.newIOException("{0} has no page.", file.getName());
@@ -276,14 +279,14 @@ abstract class BeaconLinkPopup extends GluePopup {
         int buttonGap = Math.round(innerWidth * BUTTON_GAP_SHARE);
         int buttonRowTop = page.getY() + page.getHeight() - PADDING - FIELD_HEIGHT;
         int inputRowTop = buttonRowTop - ROW_GAP - FIELD_HEIGHT;
-        List<DialogControl> controls = new ArrayList<>(file.getControls());
+        List<ControlDefinition> controls = new ArrayList<>(file.getControls());
 
         this.pageLeft   = page.getX();
         this.pageTop    = page.getY();
         this.pageWidth  = page.getWidth();
         this.listHeight = inputRowTop - SIDE_COUNT * NOTE_GAP - NOTE_HEIGHT - page.getY() - LIST_TOP;
 
-        controls.add(ScrDialogControlUtils.createControl(ScrControlType.CTEXT,
+        controls.add(ScrDialogControlUtils.createControl(ScrControlKinds.of(ScrControlType.CTEXT),
                                                          TITLE,
                                                          innerLeft, page.getY() + TITLE_TOP,
                                                          innerWidth, TITLE_HEIGHT,
@@ -291,14 +294,14 @@ abstract class BeaconLinkPopup extends GluePopup {
                                                          "",
                                                          List.of()));
         controls.add(WebScrollBar.createDefinition(LIST_SCROLL, page));
-        controls.add(ScrDialogControlUtils.createControl(this.isNoteSeparator() ? ScrControlType.CTEXT : ScrControlType.LTEXT,
+        controls.add(ScrDialogControlUtils.createControl(ScrControlKinds.of(this.isNoteSeparator() ? ScrControlType.CTEXT : ScrControlType.LTEXT),
                                                          NOTE,
                                                          innerLeft, page.getY() + LIST_TOP + this.listHeight + NOTE_GAP,
                                                          innerWidth, NOTE_HEIGHT,
                                                          Set.of(VISIBLE_FLAG, SMALL_TEXT_FLAG),
                                                          "",
                                                          List.of()));
-        controls.add(ScrDialogControlUtils.createControl(ScrControlType.EDITTEXT,
+        controls.add(ScrDialogControlUtils.createControl(ScrControlKinds.of(ScrControlType.EDITTEXT),
                                                          INPUT,
                                                          innerLeft, inputRowTop,
                                                          innerWidth, FIELD_HEIGHT,
@@ -435,10 +438,11 @@ abstract class BeaconLinkPopup extends GluePopup {
      * @param control the control
      * @param left    its left edge in interface pixels
      * @param top     its top edge in interface pixels
-     * @throws IOException if an image cannot be read
+     * @throws IOException           if an image cannot be read
+     * @throws IllegalStateException if the screen is not open
      */
     @Override
-    protected void drawControl(@NotNull GlueCanvas canvas, @NotNull DialogControl control, float left, float top) throws IOException {
+    protected void drawControl(@NotNull GlueCanvas canvas, @NotNull ControlDefinition control, float left, float top) throws IOException {
         if (control.getId() == PAGE) {
             this.drawPage(canvas, left, top);
 
@@ -476,7 +480,7 @@ abstract class BeaconLinkPopup extends GluePopup {
      * @return the hint the text field shows in gray while it is empty, or an empty string for none
      */
     @Override
-    protected @NotNull String getEditHint(@NotNull DialogControl control) {
+    protected @NotNull String getEditHint(@NotNull ControlDefinition control) {
         return control.getId() == INPUT ? this.getInputHint() : super.getEditHint(control);
     }
 }

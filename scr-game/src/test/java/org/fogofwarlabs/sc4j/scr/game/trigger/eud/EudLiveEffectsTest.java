@@ -133,8 +133,6 @@ final class EudLiveEffectsTest {
      */
     private static final int INSTRUCTION_LIMIT = 10000;
 
-    private static int hostTimeMilliseconds;
-
     /**
      * Creates a {@link ReplayRuntime} instance and starts the replay fixture.
      *
@@ -146,7 +144,7 @@ final class EudLiveEffectsTest {
         ReplayFile replay = ReplayFile.parse(Files.readAllBytes(GameTestResources.getPath(GameTestResources.REPLAY_TVT_BAEKDUDAEGAN)));
         ReplayRuntime runtime = RunningGameScenario.createRuntime(replay, gameData);
 
-        runtime.start(0, 0);
+        runtime.start(0);
 
         Assertions.assertNull(runtime.getFailure());
 
@@ -161,7 +159,7 @@ final class EudLiveEffectsTest {
      */
     private static void runUntilFrame(@NotNull ReplayRuntime runtime, int targetFrame) {
         while (runtime.getGame().getCurrentFrame() < targetFrame) {
-            Assertions.assertTrue(runtime.step(FRAME_DURATION, hostTimeMilliseconds += FRAME_DURATION));
+            Assertions.assertTrue(runtime.step(FRAME_DURATION));
             Assertions.assertNull(runtime.getFailure(), () -> String.valueOf(runtime.getFailure()));
         }
     }
@@ -170,7 +168,7 @@ final class EudLiveEffectsTest {
      * Finds the first created unit of a type.
      *
      * @param game     the running game
-     * @param unitType the {@code units.dat} identifier
+     * @param unitType the {@code units.dat} ID
      * @return the unit
      */
     private static @NotNull Unit findUnit(@NotNull Game game, int unitType) {
@@ -265,7 +263,7 @@ final class EudLiveEffectsTest {
             do {
                 before = session.getNextCommandIndex();
 
-                Assertions.assertTrue(runtime.step(FRAME_DURATION, hostTimeMilliseconds += FRAME_DURATION));
+                Assertions.assertTrue(runtime.step(FRAME_DURATION));
 
                 index = session.getNextCommandIndex();
             } while (index < commands.size() && (index != before || commands.get(index).getFrame() <= game.getCurrentFrame() + 1));
@@ -283,7 +281,7 @@ final class EudLiveEffectsTest {
 
             Assertions.assertEquals((int) loaded + 1, game.getCurrentFrame());
 
-            Assertions.assertTrue(runtime.step(FRAME_DURATION, hostTimeMilliseconds += FRAME_DURATION));
+            Assertions.assertTrue(runtime.step(FRAME_DURATION));
             Assertions.assertNull(runtime.getFailure(), () -> String.valueOf(runtime.getFailure()));
             Assertions.assertEquals((int) loaded + 2, game.getCurrentFrame(), "The frame increment continues from the written counter.");
 

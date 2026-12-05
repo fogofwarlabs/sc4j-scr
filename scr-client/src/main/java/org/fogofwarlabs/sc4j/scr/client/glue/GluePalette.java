@@ -2,7 +2,7 @@ package org.fogofwarlabs.sc4j.scr.client.glue;
 
 import org.fogofwarlabs.sc4j.base.binary.LittleEndianUtils;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.scr.data.format.casc.CascStorage;
+import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceProvider;
 import org.fogofwarlabs.sc4j.scr.render.ui.InterfaceText;
 import org.jetbrains.annotations.NotNull;
 
@@ -124,13 +124,13 @@ public final class GluePalette {
     /**
      * Creates a {@link GluePalette} instance from the {@code tfont.pcx} of a palette folder.
      *
-     * @param storage the installed game storage
-     * @param folder  the palette folder, for example {@code glue/palmm} or {@code glue/title}
+     * @param resources the resource provider of the installation
+     * @param folder    the palette folder, for example {@code glue/palmm} or {@code glue/title}
      * @return the created {@link GluePalette} instance
      * @throws IOException if {@code tfont.pcx} is missing or malformed
      */
-    public static @NotNull GluePalette load(@NotNull CascStorage storage, @NotNull String folder) throws IOException {
-        IndexedImage font = IndexedImage.parse(storage.readFile(folder + TEXT_FONT_FILE));
+    public static @NotNull GluePalette load(@NotNull ScrResourceProvider resources, @NotNull String folder) throws IOException {
+        IndexedImage font = IndexedImage.parse(resources.readFile(folder + TEXT_FONT_FILE));
         int[] codeColors = new int[CODE_COUNT];
 
         for (int code = 0; code < CODE_COUNT; code++) {

@@ -1,8 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.net.beaconlink;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.LinkOverlay;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.LinkParticipant;
+import org.fogofwarlabs.sc4j.beaconlink.api.LinkParticipant;
 import org.fogofwarlabs.sc4j.scr.net.discovery.LanRecord;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -29,9 +28,13 @@ final class StormRoomMessage {
      */
     static final int MAXIMUM_MEMBERS = 16;
     /**
+     * The longest message: the longest datagram a port of the Beacon.Link overlay carries.
+     */
+    static final int MAXIMUM_LENGTH = 1023;
+    /**
      * The longest record a message carries.
      */
-    static final int MAXIMUM_RECORD_LENGTH = LinkOverlay.MAXIMUM_DATAGRAM_LENGTH - Byte.BYTES;
+    static final int MAXIMUM_RECORD_LENGTH = MAXIMUM_LENGTH - Byte.BYTES;
 
     private static final int UNSIGNED_BYTE_MASK = 0xFF;
     private static final int UNSIGNED_SHORT_MASK = 0xFFFF;
@@ -218,6 +221,7 @@ final class StormRoomMessage {
 
 
     private final @NotNull Kind kind;
+
     private final @Nullable LanRecord record;
     private final @NotNull Map<@NotNull LinkParticipant, @NotNull InetSocketAddress> members;
     private final @NotNull List<@NotNull LinkParticipant> connected;
@@ -225,7 +229,8 @@ final class StormRoomMessage {
     private StormRoomMessage(@NotNull Kind kind, @Nullable LanRecord record,
                              @NotNull Map<@NotNull LinkParticipant, @NotNull InetSocketAddress> members,
                              @NotNull List<@NotNull LinkParticipant> connected) {
-        this.kind      = kind;
+        this.kind = kind;
+
         this.record    = record;
         this.members   = Collections.unmodifiableMap(new LinkedHashMap<>(members));
         this.connected = List.copyOf(connected);

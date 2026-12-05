@@ -27,7 +27,7 @@ import java.util.Arrays;
  * An evaluation provides overall and per-tile codes ({@link #evaluateBuilding}, {@link #evaluateAddon}, {@link #canPlaceBuilding}). On unbuildable
  * terrain with tile flag {@link MapTileFlags#FLAG_80000000}, only beacons pass.
  */
-public final class UnitPlacement implements PlacementEvaluator {
+public final class UnitPlacement {
     /**
      * The tile flags that block a building placed by a trigger; non-Zerg buildings are also blocked by creep.
      */
@@ -51,6 +51,18 @@ public final class UnitPlacement implements PlacementEvaluator {
      * The divisor from a placement box size to the offset of its center.
      */
     private static final int FOOTPRINT_CENTER_DIVISOR = 2;
+
+    /**
+     * Returns the first tile, along one axis, of the footprint of the building that places an add-on: the add-on's first tile less the add-on's
+     * {@code units.dat} offset in whole tiles.
+     *
+     * @param addonTile   the tile of the add-on footprint's left or top edge
+     * @param addonOffset the add-on's {@code units.dat} horizontal or vertical offset in pixels
+     * @return the tile of the building footprint's left or top edge
+     */
+    public static int toAddonParentTile(int addonTile, int addonOffset) {
+        return addonTile - addonOffset / TerrainTileset.TILE_SIZE;
+    }
 
     /**
      * Applies the unit pass of the placement check: each tile still at {@link PlacementResult#VALID} that is visible, or fogged with
@@ -320,7 +332,6 @@ public final class UnitPlacement implements PlacementEvaluator {
      * @return the result with the overall and per-tile codes
      * @throws NullPointerException if the world was built without game data
      */
-    @Override
     public @NotNull PlacementResult evaluateBuilding(@Nullable Unit builder,
                                                      int owner,
                                                      int unitType,
@@ -367,7 +378,6 @@ public final class UnitPlacement implements PlacementEvaluator {
      * @return the add-on result, carrying the parent's result when it was evaluated
      * @throws NullPointerException if the world was built without game data
      */
-    @Override
     public @NotNull PlacementResult evaluateAddon(@NotNull Unit builder,
                                                   int owner,
                                                   int addonType,
@@ -383,9 +393,8 @@ public final class UnitPlacement implements PlacementEvaluator {
         }
 
         ScrUnitTypeView units = this.game.requireGameData().getUnitTypes();
-        // The parent's tile is the add-on tile less the add-on offset in tiles.
-        int parentX = tileX - units.getAddonHorizontalOffset(addonType) / TerrainTileset.TILE_SIZE;
-        int parentY = tileY - units.getAddonVerticalOffset(addonType) / TerrainTileset.TILE_SIZE;
+        int parentX = toAddonParentTile(tileX, units.getAddonHorizontalOffset(addonType));
+        int parentY = toAddonParentTile(tileY, units.getAddonVerticalOffset(addonType));
         PlacementResult parent = this.evaluateBuilding(builder,
                                                        owner,
                                                        builder.getUnitId(),
@@ -532,7 +541,7 @@ public final class UnitPlacement implements PlacementEvaluator {
 
         // A ground builder that cannot reach the site is UNREACHABLE.
         if (builder != null && (builder.getStatus() & (UnitStatusFlags.GROUNDED_BUILDING | UnitStatusFlags.FLYING)) == 0 &&
-            !this.game.getEngineGame().getPathfinding().isReachable(builder, tileX * TerrainTileset.TILE_SIZE, tileY * TerrainTileset.TILE_SIZE)) {
+            !this.game.getUnitPositioning().isGroundReachable(builder, tileX * TerrainTileset.TILE_SIZE, tileY * TerrainTileset.TILE_SIZE)) {
             return fill(codes, PlacementResult.UNREACHABLE);
         }
 

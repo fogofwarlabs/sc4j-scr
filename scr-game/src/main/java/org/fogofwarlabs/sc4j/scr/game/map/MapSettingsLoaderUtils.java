@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.scr.game.map;
 
 import org.fogofwarlabs.sc4j.base.binary.LittleEndianUtils;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkSection;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkThingy;
@@ -144,7 +145,7 @@ public final class MapSettingsLoaderUtils {
         applyTechnologies(getExpansionSections(mapFile, ChkFile.EXPANSION_TECHNOLOGY_SETTINGS_SECTION, classic), true, technologyColumns);
 
         for (ChkThingy thingy : mapFile.getThingies()) {
-            int unitType = thingy.getTypeIdentifier() & WORD_MASK;
+            int unitType = thingy.getTypeId() & WORD_MASK;
 
             if (!thingy.requestsUnitCreation(true) || unitType >= UnitsDat.UNIT_COUNT) {
                 continue;
@@ -195,7 +196,7 @@ public final class MapSettingsLoaderUtils {
             throw Exceptions.newUnsupportedOperationException("Map player settings require installed upgrade and technology storage.");
         }
 
-        PlayerUnitAvailability availability = new PlayerUnitAvailability(game.getEngineGame().getContent().getProgress());
+        PlayerUnitAvailability availability = new PlayerUnitAvailability(game.getEngineGame().getContent().getPlayerTable(UnitType.KIND));
 
         for (ChkSection section : requireSections(mapFile, ChkFile.UNIT_AVAILABILITY_SECTION)) {
             availability.applySection(section.getPayload());

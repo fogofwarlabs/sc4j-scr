@@ -9,8 +9,8 @@ import org.fogofwarlabs.sc4j.scr.game.sprite.SpriteScenario;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.fogofwarlabs.sc4j.scr.game.terrain.GameMap;
-import org.fogofwarlabs.sc4j.scr.game.test.UnitTestUtils;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
+import org.fogofwarlabs.sc4j.scr.game.unit.UnitPoolScenario;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
@@ -59,15 +59,15 @@ final class CritterOrdersTest {
     void update_should_wander_critters_with_the_original_random_sources() throws IOException {
         try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
             for (int unitType : new int[]{ScrUnitIds.CRITTER_RHYNADON, ScrUnitIds.CRITTER_KAKARU}) {
-                LcgRandom random = new LcgRandom(RANDOM_SEED);
+                Game game = Game.create(data, new GameMap(MAP_SIZE, MAP_SIZE, TILESET, new int[TILE_COUNT]), RANDOM_SEED);
+                LcgRandom random = game.getRandom();
 
                 random.setEnabled(1);
 
-                Game game = Game.create(data, new GameMap(MAP_SIZE, MAP_SIZE, TILESET, new int[TILE_COUNT]), random);
-                Unit critter = UnitTestUtils.createUnit(CRITTER_POOL_INDEX);
+                Unit critter = UnitPoolScenario.createUnit(game, CRITTER_POOL_INDEX);
 
                 critter.setUnitId(unitType);
-                critter.setSprite(SpriteScenario.createSprite(0, CRITTER_POSITION, CRITTER_POSITION, 0));
+                critter.setSprite(SpriteScenario.createUnitSprite(game, 0, CRITTER_POSITION, CRITTER_POSITION, 0));
                 critter.setPositionX(CRITTER_POSITION);
                 critter.setPositionY(CRITTER_POSITION);
                 critter.setMovementDestinationX(CRITTER_POSITION);

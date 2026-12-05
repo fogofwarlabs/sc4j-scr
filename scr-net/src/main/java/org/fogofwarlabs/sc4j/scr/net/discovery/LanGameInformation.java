@@ -141,7 +141,7 @@ public final class LanGameInformation {
      *
      * @param name             the game name ({@code _name}, also the instance name)
      * @param hostName         the host's toon name
-     * @param gameType         the game type identifier
+     * @param gameType         the game type ID
      * @param subtype          the game type's subtype ({@code _subtype})
      * @param gameSpeed        the game speed, {@code 0..6}
      * @param networkTurnRate  the network turns per second
@@ -156,7 +156,7 @@ public final class LanGameInformation {
      * @param sdkFlags         the SDK's {@code _flags}
      * @param proxy            whether the game is routed through a proxy
      * @param replay           whether the game is a replay
-     * @param saveGameId       the saved game identifier, {@code 0} for a new game
+     * @param saveGameId       the saved game ID, {@code 0} for a new game
      * @param mapName          the map's scenario name
      * @param mapFileName      the map's file name
      * @param mapFileSize      the map's file size
@@ -238,7 +238,7 @@ public final class LanGameInformation {
     }
 
     /**
-     * @return the game type identifier, {@code 0} if the record's type is unknown
+     * @return the game type ID, {@code 0} if the record's type is unknown
      */
     public int getGameType() {
         return this.gameType;
@@ -315,7 +315,7 @@ public final class LanGameInformation {
     }
 
     /**
-     * @return the advertised saved game identifier, {@code 0} for a new game
+     * @return the advertised saved game ID, {@code 0} for a new game
      */
     public long getSaveGameId() {
         return this.saveGameId;

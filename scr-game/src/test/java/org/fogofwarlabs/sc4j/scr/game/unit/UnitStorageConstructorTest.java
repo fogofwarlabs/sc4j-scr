@@ -5,6 +5,7 @@ import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
 import org.fogofwarlabs.sc4j.scr.data.format.dat.DatTable;
 import org.fogofwarlabs.sc4j.scr.data.format.dat.UnitsDat;
 import org.fogofwarlabs.sc4j.scr.game.ai.ComputerUnitRecord;
+import org.fogofwarlabs.sc4j.scr.game.ai.ComputerUnitRecordScenario;
 import org.fogofwarlabs.sc4j.scr.game.test.UnitTestUtils;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
@@ -61,7 +62,7 @@ final class UnitStorageConstructorTest {
     private static final int SECONDARY_ORDER_STATE = 199;
     private static final int RETAINED_REFERENCE = 0x76543210;
     /**
-     * The button set of a unit under construction and the order target type identifier {@code None}.
+     * The button set of a unit under construction and the order target type ID {@code None}.
      */
     private static final int CANCEL_CONSTRUCTION_BUTTON_SET = 231;
     private static final int NO_UNIT_TYPE = 228;
@@ -159,15 +160,19 @@ final class UnitStorageConstructorTest {
 
     @Test
     void clear_before_inner_initialization_should_reset_the_state_a_released_unit_leaves_in_its_slot() {
-        Unit unit = UnitTestUtils.createUnit(1);
-        Unit cloaked = UnitTestUtils.createUnit(2);
+        UnitPool pool = new UnitPool(TWO_POOL_CAPACITY);
+        Unit unit = pool.getUnit(1);
+        Unit cloaked = pool.getUnit(2);
+        ComputerUnitRecord record = new ComputerUnitRecord(ComputerUnitRecord.KIND_MILITARY, unit.getIndex());
+
+        pool.bindComputerRecords(ComputerUnitRecordScenario.createRecordPools(record));
 
         unit.setNextHitNearTargetIndex(RELEASED_NEAR_TARGET_INDEX);
         unit.setPreviousUnitType(ScrUnitIds.ZERG_DRONE);
         unit.setLocalEventBytes(RELEASED_LOCAL_EVENT_BYTES);
         unit.setPreviousCloakedUnit(cloaked);
         unit.setNextCloakedUnit(cloaked);
-        unit.setComputerRecord(new ComputerUnitRecord(ComputerUnitRecord.KIND_MILITARY, unit.getIndex()));
+        unit.setComputerRecord(record);
 
         UnitStorageConstructor.clearBeforeInnerInitialization(unit);
 
@@ -181,8 +186,9 @@ final class UnitStorageConstructorTest {
 
     @Test
     void clear_before_inner_initialization_should_reset_the_resource_and_link_state_a_morph_keeps() {
-        Unit unit = UnitTestUtils.createUnit(1);
-        Unit linked = UnitTestUtils.createUnit(2);
+        UnitPool pool = new UnitPool(TWO_POOL_CAPACITY);
+        Unit unit = pool.getUnit(1);
+        Unit linked = pool.getUnit(2);
 
         unit.setResourceBeingGatheredByte(RELEASED_ROLE_VALUE);
         unit.setFirstGatheringWorker(linked);

@@ -1,11 +1,12 @@
 package org.fogofwarlabs.sc4j.scr.client.ui.menu;
 
-import org.fogofwarlabs.sc4j.engine.resource.dialog.DialogControl;
+import org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.ScrDialog;
 import org.fogofwarlabs.sc4j.scr.client.ui.text.GluText;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.CascStorage;
+import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceProvider;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrControlType;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrDialogControlUtils;
 import org.jetbrains.annotations.NotNull;
@@ -113,14 +114,14 @@ final class GameMenuTest {
         }
     }
 
-    private static boolean isControlVisible(@NotNull ScrDialog dialog, int identifier) {
-        DialogControl control = dialog.getDefinition().findControl(identifier);
+    private static boolean isControlVisible(@NotNull ScrDialog dialog, int id) {
+        ControlDefinition control = dialog.getDefinition().findControl(id);
 
         return control != null && dialog.isVisible(control);
     }
 
-    private static @NotNull String getDrawnControlText(@NotNull ScrDialog dialog, int identifier, @NotNull GluText controls) {
-        DialogControl control = dialog.getDefinition().findControl(identifier);
+    private static @NotNull String getDrawnControlText(@NotNull ScrDialog dialog, int id, @NotNull GluText controls) {
+        ControlDefinition control = dialog.getDefinition().findControl(id);
 
         Assertions.assertNotNull(control);
 
@@ -130,8 +131,9 @@ final class GameMenuTest {
     @Test
     void replay_menu_hides_game_buttons_and_exits_replay_through_confirmation() throws IOException {
         try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath())) {
-            GluText controls = GluText.load(storage, "enUS", "RC3.json");
-            GameMenu menu = new GameMenu(storage, GameMenu.Mode.REPLAY, controls::get);
+            ScrResourceProvider resources = ScrResourceProvider.borrow(storage);
+            GluText controls = GluText.load(resources, "enUS", "RC3.json");
+            GameMenu menu = new GameMenu(resources, GameMenu.Mode.REPLAY, controls::get);
 
             menu.toggle();
 
@@ -179,7 +181,8 @@ final class GameMenuTest {
     @Test
     void single_player_menu_shows_save_game_and_quit_mission() throws IOException {
         try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath())) {
-            GameMenu menu = new GameMenu(storage);
+            ScrResourceProvider resources = ScrResourceProvider.borrow(storage);
+            GameMenu menu = new GameMenu(resources);
 
             menu.toggle();
 
@@ -198,7 +201,8 @@ final class GameMenuTest {
     @Test
     void single_player_restart_page_restarts_the_mission_or_goes_back() throws IOException {
         try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath())) {
-            GameMenu menu = new GameMenu(storage);
+            ScrResourceProvider resources = ScrResourceProvider.borrow(storage);
+            GameMenu menu = new GameMenu(resources);
 
             menu.toggle();
             menu.press(END_MISSION);
@@ -222,8 +226,9 @@ final class GameMenuTest {
     @Test
     void game_page_follows_pause_state() throws IOException {
         try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath())) {
-            GluText controls = GluText.load(storage, "enUS", "RC3.json");
-            GameMenu menu = new GameMenu(storage, GameMenu.Mode.MULTIPLAYER, controls::get);
+            ScrResourceProvider resources = ScrResourceProvider.borrow(storage);
+            GluText controls = GluText.load(resources, "enUS", "RC3.json");
+            GameMenu menu = new GameMenu(resources, GameMenu.Mode.MULTIPLAYER, controls::get);
             State state = new State();
 
             menu.toggle();
@@ -260,8 +265,9 @@ final class GameMenuTest {
     @Test
     void end_mission_page_offers_surrender_or_victory() throws IOException {
         try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath())) {
-            GluText controls = GluText.load(storage, "enUS", "RC3.json");
-            GameMenu menu = new GameMenu(storage, GameMenu.Mode.MULTIPLAYER, controls::get);
+            ScrResourceProvider resources = ScrResourceProvider.borrow(storage);
+            GluText controls = GluText.load(resources, "enUS", "RC3.json");
+            GameMenu menu = new GameMenu(resources, GameMenu.Mode.MULTIPLAYER, controls::get);
             State state = new State();
 
             menu.openPage(GameMenu.Page.END_MISSION);
@@ -284,8 +290,9 @@ final class GameMenuTest {
     @Test
     void accelerator_pages_open_at_depth_one_and_cancel_closes_menu() throws IOException {
         try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath())) {
-            GluText controls = GluText.load(storage, "enUS", "RC3.json");
-            GameMenu menu = new GameMenu(storage, GameMenu.Mode.SINGLE_PLAYER, controls::get);
+            ScrResourceProvider resources = ScrResourceProvider.borrow(storage);
+            GluText controls = GluText.load(resources, "enUS", "RC3.json");
+            GameMenu menu = new GameMenu(resources, GameMenu.Mode.SINGLE_PLAYER, controls::get);
 
             menu.openPage(GameMenu.Page.QUIT_MISSION);
 
@@ -306,8 +313,9 @@ final class GameMenuTest {
     @Test
     void message_history_opens_at_depth_one() throws IOException {
         try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath())) {
-            GluText controls = GluText.load(storage, "enUS", "RC3.json");
-            GameMenu menu = new GameMenu(storage, GameMenu.Mode.MULTIPLAYER, controls::get);
+            ScrResourceProvider resources = ScrResourceProvider.borrow(storage);
+            GluText controls = GluText.load(resources, "enUS", "RC3.json");
+            GameMenu menu = new GameMenu(resources, GameMenu.Mode.MULTIPLAYER, controls::get);
 
             menu.openPage(GameMenu.Page.CHAT_HISTORY);
 
@@ -315,7 +323,7 @@ final class GameMenuTest {
 
             Assertions.assertNotNull(dialog);
 
-            DialogControl list = dialog.getDefinition().findControl(MESSAGE_LIST);
+            ControlDefinition list = dialog.getDefinition().findControl(MESSAGE_LIST);
 
             Assertions.assertNotNull(list);
             Assertions.assertEquals(ScrControlType.LISTBOX, ScrDialogControlUtils.getType(list));
@@ -328,8 +336,9 @@ final class GameMenuTest {
     @Test
     void help_pages_open_and_go_back() throws IOException {
         try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath())) {
-            GluText controls = GluText.load(storage, "enUS", "RC3.json");
-            GameMenu menu = new GameMenu(storage, GameMenu.Mode.SINGLE_PLAYER, controls::get);
+            ScrResourceProvider resources = ScrResourceProvider.borrow(storage);
+            GluText controls = GluText.load(resources, "enUS", "RC3.json");
+            GameMenu menu = new GameMenu(resources, GameMenu.Mode.SINGLE_PLAYER, controls::get);
 
             menu.toggle();
             menu.press(HELP);

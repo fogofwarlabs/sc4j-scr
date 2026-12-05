@@ -37,9 +37,10 @@ final class HdImageSetTest {
     void streamed_lit_and_diffuse_textures_stay_within_the_texture_budget() throws IOException {
         Assumptions.assumeTrue(Boolean.getBoolean(RENDER_SMOKE_PROPERTY), RENDER_SMOKE_MESSAGE);
 
-        HiddenContextScenario.run(SIZE, SIZE, "HD texture budget verification", () -> {
+        HiddenContextScenario.run(SIZE, SIZE, "HD texture budget verification", device -> {
             try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath());
-                 HdImageSet images = new HdImageSet(HdAnimations.load(ScrResourceProvider.borrow(storage), HdRenderAssets.Quality.HD2, null), true)) {
+                 HdImageSet images = new HdImageSet(HdAnimations.load(ScrResourceProvider.borrow(storage), HdRenderAssets.Quality.HD2, null),
+                                                    true, device)) {
                 long budget = HD2_TEXTURE_BUDGET_MEGABYTES << MEGABYTE_SHIFT;
                 long frame = 0;
                 long largestResidentBytes = 0;

@@ -26,6 +26,7 @@ public final class HotkeyPress {
      */
     private int mouseSlot;
     private int mouseCancellations;
+
     private int timerSlot;
     private long deadline;
     private boolean timerQueued;
@@ -40,10 +41,11 @@ public final class HotkeyPress {
 
         this.mouseSlot          = -1;
         this.mouseCancellations = 0;
-        this.timerSlot          = -1;
-        this.deadline           = 0;
-        this.timerQueued        = false;
-        this.releasedQueued     = false;
+
+        this.timerSlot      = -1;
+        this.deadline       = 0;
+        this.timerQueued    = false;
+        this.releasedQueued = false;
     }
 
     /**

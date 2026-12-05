@@ -25,7 +25,7 @@ import java.util.HexFormat;
 
 /**
  * Verifies the unit pool: the native list bookkeeping without inferring unit creation order, the free list links that EUD reads and writes,
- * the move of a unit to the front of another owner list and the generation, death state and sprite checks of a resolved unit handle.
+ * the move of a unit to the front of another owner list, the generation, death state and sprite checks of a resolved unit handle.
  */
 final class UnitPoolTest {
     private static final int UNITS = 0x59CCA8;
@@ -83,6 +83,16 @@ final class UnitPoolTest {
      * The neutral player slot.
      */
     private static final int NEUTRAL_PLAYER = 11;
+
+    /**
+     * The status and the path collision flags the stand-in unit tests write.
+     */
+    private static final int STAND_IN_STATUS = 0x40000;
+    private static final int STAND_IN_PATH_COLLISION_FLAGS = 0x81;
+    /**
+     * A heading outside the BYTE the unit keeps.
+     */
+    private static final int WRAPPED_HEADING = 0x1FF;
 
     /**
      * The hidden-to-active transfer cases: the largest pool capacity, the three traversal orders of the hidden units, the list heads and the
@@ -454,7 +464,7 @@ final class UnitPoolTest {
         UnitPool pool = new UnitPool(capacity);
         Unit unit = pool.getUnit(UnitPoolScenario.allocate(pool));
 
-        unit.setSprite(SpriteScenario.createSprite(0, SPRITE_POSITION, SPRITE_POSITION, 0));
+        unit.setSprite(SpriteScenario.createSprite(SpriteScenario.createBoundPool(pool, 1), 0, SPRITE_POSITION, SPRITE_POSITION, 0));
 
         Assertions.assertNull(pool.resolveHandle(UnitHandle.encode(0, 1, capacity)), "Index zero addresses the storage before the pool.");
         Assertions.assertNull(pool.resolveHandle(capacity + 1), "An index past the capacity addresses no unit.");
@@ -589,5 +599,67 @@ final class UnitPoolTest {
         Assertions.assertEquals(SECOND_UNIT, pool.getNextOwnerIndex(THIRD_UNIT));
         Assertions.assertEquals(THIRD_UNIT, pool.getPreviousOwnerIndex(SECOND_UNIT));
         Assertions.assertThrows(IllegalStateException.class, () -> pool.moveToOwnerList(pool.getUnit(FOURTH_UNIT), OTHER_OWNER));
+    }
+
+    @Test
+    void acquire_scratch_should_return_the_stand_in_unit_outside_the_unit_slots() {
+        UnitPool pool = new UnitPool(POOL_CAPACITY);
+        Unit standIn = pool.acquireScratch();
+
+        standIn.setUnitId(ScrUnitIds.TERRAN_SCV);
+        standIn.setOwnerIndex(NEUTRAL_PLAYER);
+        standIn.setStatus(STAND_IN_STATUS);
+        standIn.setPathCollisionFlags(STAND_IN_PATH_COLLISION_FLAGS);
+        standIn.setHeading(WRAPPED_HEADING);
+
+        Assertions.assertEquals(0, standIn.getIndex());
+        Assertions.assertEquals(ScrUnitIds.TERRAN_SCV, standIn.getUnitId());
+        Assertions.assertEquals(NEUTRAL_PLAYER, standIn.getOwnerIndex());
+        Assertions.assertEquals(STAND_IN_STATUS, standIn.getStatus());
+        Assertions.assertEquals(STAND_IN_PATH_COLLISION_FLAGS, standIn.getPathCollisionFlags());
+        Assertions.assertEquals(Byte.toUnsignedInt((byte) WRAPPED_HEADING), standIn.getHeading());
+        Assertions.assertFalse(standIn.isInGame());
+        Assertions.assertEquals(0, pool.getUnit(FIRST_UNIT).getUnitId(), "the unit slots keep their own state");
+        Assertions.assertEquals(0, pool.getAllocatedCount());
+        Assertions.assertEquals(FIRST_UNIT, pool.getFirstFreeIndex());
+        Assertions.assertEquals(POOL_CAPACITY, pool.getNextFreeIndex(FIRST_UNIT));
+        Assertions.assertThrows(IndexOutOfBoundsException.class, () -> pool.getUnit(standIn.getIndex()));
+        Assertions.assertThrows(IllegalStateException.class, pool::acquireScratch);
+    }
+
+    @Test
+    void release_scratch_should_restore_the_column_defaults_of_the_stand_in_unit() {
+        UnitPool pool = new UnitPool(POOL_CAPACITY);
+        Unit standIn = pool.acquireScratch();
+        Unit lastUnit = pool.getUnit(POOL_CAPACITY);
+
+        standIn.setUnitId(ScrUnitIds.TERRAN_SCV);
+        standIn.setOwnerIndex(NEUTRAL_PLAYER);
+        standIn.setStatus(STAND_IN_STATUS);
+        standIn.setPathCollisionFlags(STAND_IN_PATH_COLLISION_FLAGS);
+        standIn.setHeading(WRAPPED_HEADING);
+        lastUnit.setUnitId(ScrUnitIds.TERRAN_SCV);
+
+        pool.releaseScratch(standIn);
+
+        Assertions.assertEquals(0, standIn.getUnitId());
+        Assertions.assertEquals(0, standIn.getOwnerIndex());
+        Assertions.assertEquals(0, standIn.getStatus());
+        Assertions.assertEquals(0, standIn.getPathCollisionFlags());
+        Assertions.assertEquals(0, standIn.getHeading());
+        Assertions.assertNull(standIn.getMotionProfile());
+        Assertions.assertEquals(ScrUnitIds.TERRAN_SCV, lastUnit.getUnitId(), "the unit slots keep their own state");
+        Assertions.assertThrows(IllegalStateException.class, () -> pool.releaseScratch(standIn));
+        Assertions.assertSame(standIn, pool.acquireScratch());
+    }
+
+    @Test
+    void release_scratch_should_reject_a_unit_slot() {
+        UnitPool pool = new UnitPool(POOL_CAPACITY);
+        Unit standIn = pool.acquireScratch();
+
+        Assertions.assertThrows(IllegalArgumentException.class, () -> pool.releaseScratch(pool.getUnit(FIRST_UNIT)));
+
+        pool.releaseScratch(standIn);
     }
 }

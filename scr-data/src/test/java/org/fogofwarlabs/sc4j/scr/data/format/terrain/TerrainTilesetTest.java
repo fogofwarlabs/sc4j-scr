@@ -27,7 +27,6 @@ final class TerrainTilesetTest {
     private static final int WALKABLE_COUNT_THRESHOLD = 12;
     private static final int HIGH_COUNT_THRESHOLD = 12;
     private static final int MIDDLE_COUNT_THRESHOLD = 6;
-    private static final int INSTALLED_TILESET_COUNT = 8;
     private static final int MAXIMUM_TILE_GROUPS = 2048;
     private static final int FIRST_UNREPRESENTED_MEGATILE_COUNT = 65536;
     private static final int MINIMUM_TERRAIN_GROUPS = 3;
@@ -212,13 +211,13 @@ final class TerrainTilesetTest {
         Assertions.assertNotNull(installationDirectory);
 
         try (CascStorage storage = CascStorage.open(installationDirectory)) {
-            for (int tilesetIndex = 0; tilesetIndex < INSTALLED_TILESET_COUNT; tilesetIndex++) {
+            for (int tilesetIndex = 0; tilesetIndex < TerrainTileset.TILESET_COUNT; tilesetIndex++) {
                 TerrainTileset terrain = TerrainTileset.load(storage, tilesetIndex);
 
                 Assertions.assertTrue(terrain.getGroupCount() >= MINIMUM_TERRAIN_GROUPS);
 
-                int tileIdentifier = (Math.min(terrain.getGroupCount(), MAXIMUM_TILE_GROUPS) - 1) * TILE_VARIANTS_PER_GROUP + LAST_RAW_VARIANT;
-                int[] flags = terrain.expandTileFlags(new int[]{0x20, 0x8020, tileIdentifier});
+                int tileId = (Math.min(terrain.getGroupCount(), MAXIMUM_TILE_GROUPS) - 1) * TILE_VARIANTS_PER_GROUP + LAST_RAW_VARIANT;
+                int[] flags = terrain.expandTileFlags(new int[]{0x20, 0x8020, tileId});
 
                 Assertions.assertEquals(flags[0] | CREEP_TILE_FLAG, flags[1]);
                 Assertions.assertEquals(0, (flags[0] | flags[1] | flags[2]) & WORD_MASK);

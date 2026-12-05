@@ -5,6 +5,8 @@ import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
+import org.fogofwarlabs.sc4j.scr.game.ai.ComputerPickupScenario;
+import org.fogofwarlabs.sc4j.scr.game.order.OrderPool;
 import org.fogofwarlabs.sc4j.scr.game.player.Player;
 import org.fogofwarlabs.sc4j.scr.game.player.UnitAccounting;
 import org.fogofwarlabs.sc4j.scr.game.replay.ReplayRuntime;
@@ -12,7 +14,6 @@ import org.fogofwarlabs.sc4j.scr.game.sprite.Sprite;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.fogofwarlabs.sc4j.scr.game.test.RunningGameScenario;
-import org.fogofwarlabs.sc4j.scr.game.test.UnitTestUtils;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitCreationContext;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitPool;
@@ -46,6 +47,7 @@ final class UnitHangarTest {
     private static final int MARINE_X = 3200;
     private static final int MARINE_Y = 2600;
     private static final int PARENT_POOL_INDEX = 1;
+    private static final int FIGHTER_POOL_INDEX = PARENT_POOL_INDEX + 1;
     private static final int MAXIMUM_HANGAR_COUNT = 255;
     private static final int TARGET_DISTANCE = 20;
     private static final int DAMAGED_INTERCEPTOR_DIVISOR = 2;
@@ -78,6 +80,11 @@ final class UnitHangarTest {
      * The largest WORD creation tag.
      */
     private static final int MAXIMUM_WORD_TAG = 0xFFFF;
+
+    /**
+     * A main order timer left from a Scarab launch.
+     */
+    private static final int LAUNCH_DELAY_LEFT = 30;
 
     private static @Nullable GameData gameData;
     private static @Nullable ReplayRuntime runtime;
@@ -278,6 +285,40 @@ final class UnitHangarTest {
         });
     }
 
+    @Test
+    void update_reaver_should_follow_the_automatic_attack_target_of_a_computer_reaver_into_a_pickup() throws IOException {
+        Assertions.assertNotNull(gameData);
+
+        ReplayRuntime pickupRuntime = RunningGameScenario.start(gameData);
+
+        RunningGameScenario.runInCommandDispatch(pickupRuntime, () -> {
+            Game game = pickupRuntime.getGame();
+            Unit reaver = RunningGameScenario.createUnit(game,
+                                                         ScrUnitIds.PROTOSS_REAVER,
+                                                         ComputerPickupScenario.UNIT_X, ComputerPickupScenario.UNIT_Y,
+                                                         RunningGameScenario.COMPUTER);
+            Unit target = RunningGameScenario.createUnit(game,
+                                                         ScrUnitIds.TERRAN_MARINE,
+                                                         ComputerPickupScenario.DISTANT_X, ComputerPickupScenario.UNIT_Y,
+                                                         RunningGameScenario.HUMAN);
+
+            ComputerPickupScenario.prepareUnsafeRoute(game, reaver, ScrUnitIds.PROTOSS_SHUTTLE);
+            reaver.setPrimaryOrder(ScrOrderIds.REAVER_FIGHT);
+            reaver.setOrderTargetUnit(target);
+            reaver.setStatus(reaver.getStatus() | UnitStatusFlags.READY_TO_ATTACK | UnitStatusFlags.AUTOMATIC_ATTACK_STARTED);
+            reaver.setOrderTimer(LAUNCH_DELAY_LEFT);
+
+            game.getUnitHangar().updateReaver(reaver, RunningGameScenario.INSTRUCTION_LIMIT);
+
+            OrderPool.Order fight = reaver.getFirstOrder();
+
+            Assertions.assertEquals(ScrOrderIds.PICKUP4, reaver.getPrimaryOrder(), "Following the target out of range starts a pickup.");
+            Assertions.assertNotNull(fight);
+            Assertions.assertEquals(ScrOrderIds.REAVER_FIGHT, fight.getOrderId());
+            Assertions.assertSame(target, fight.getTargetUnit(), "The fight order keeps its target behind the pickup wait.");
+        });
+    }
+
     /**
      * Checks that the attack order of a unit that is neither a Carrier nor a Reaver continues with the fight order of the attack order.
      *
@@ -340,8 +381,9 @@ final class UnitHangarTest {
     void destroy_should_wrap_zero_count_when_unlinking_fighter(boolean outside) {
         Assertions.assertNotNull(runtime);
 
-        Unit parent = UnitTestUtils.createUnit(PARENT_POOL_INDEX);
-        Unit fighter = UnitTestUtils.createUnit(parent.getIndex() + 1);
+        UnitPool units = new UnitPool(FIGHTER_POOL_INDEX);
+        Unit parent = units.getUnit(PARENT_POOL_INDEX);
+        Unit fighter = units.getUnit(FIGHTER_POOL_INDEX);
 
         parent.setUnitId(ScrUnitIds.HERO_GANTRITHOR);
         parent.setFirstHangarUnit(outside, fighter);
@@ -359,8 +401,9 @@ final class UnitHangarTest {
     @ParameterizedTest
     @ValueSource(booleans = {false, true})
     void push_front_should_wrap_maximum_count(boolean outside) {
-        Unit parent = UnitTestUtils.createUnit(PARENT_POOL_INDEX);
-        Unit fighter = UnitTestUtils.createUnit(parent.getIndex() + 1);
+        UnitPool units = new UnitPool(FIGHTER_POOL_INDEX);
+        Unit parent = units.getUnit(PARENT_POOL_INDEX);
+        Unit fighter = units.getUnit(FIGHTER_POOL_INDEX);
 
         parent.setHangarCount(outside, MAXIMUM_HANGAR_COUNT);
 

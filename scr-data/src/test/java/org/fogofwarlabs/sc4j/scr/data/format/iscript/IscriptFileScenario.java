@@ -8,17 +8,17 @@ import java.nio.ByteOrder;
 /**
  * Creates the contents of small {@code iscript.bin} files with one script for the iscript tests.
  * <p>
- * The file starts with the identifier table offset DWORD, holds the script header at {@link #HEADER_OFFSET} and ends with the identifier table: the
+ * The file starts with the ID table offset DWORD, holds the script header at {@link #HEADER_OFFSET} and ends with the ID table: the
  * script entry and the terminator entry.
  */
 final class IscriptFileScenario {
     /**
-     * The identifier of the script.
+     * The ID of the script.
      */
     static final int SCRIPT_ID = 7;
     static final int TABLE_TERMINATOR_ID = 65535;
     /**
-     * The size of the identifier table: the script entry and the terminator entry.
+     * The size of the ID table: the script entry and the terminator entry.
      */
     static final int TABLE_SIZE = 8;
     static final int HEADER_OFFSET = 16;
@@ -38,7 +38,7 @@ final class IscriptFileScenario {
      * Creates the contents of a file whose script has the header type {@code 1} and its initial animation at {@link #INIT_BLOCK_OFFSET}; the
      * animation bytes and the other animation offsets stay zero.
      *
-     * @param tableOffset the offset of the identifier table, which the file ends with
+     * @param tableOffset the offset of the ID table, which the file ends with
      * @return the file contents, in little-endian order
      */
     static @NotNull ByteBuffer createScript(int tableOffset) {

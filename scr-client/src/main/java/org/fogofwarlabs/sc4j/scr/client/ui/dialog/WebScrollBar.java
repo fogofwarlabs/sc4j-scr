@@ -1,7 +1,8 @@
 package org.fogofwarlabs.sc4j.scr.client.ui.dialog;
 
-import org.fogofwarlabs.sc4j.engine.client.dialog.ViewScrollModel;
-import org.fogofwarlabs.sc4j.engine.resource.dialog.DialogControl;
+import org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition;
+import org.fogofwarlabs.sc4j.engine.client.ui.model.ViewScrollModel;
+import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrControlKinds;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrControlType;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrDialogControlUtils;
 import org.jetbrains.annotations.NotNull;
@@ -47,12 +48,12 @@ public final class WebScrollBar extends ScrControl {
      *
      * @param id    the control id, one the panel's dialog does not use
      * @param panel the panel that scrolls
-     * @return the created {@link DialogControl} instance
+     * @return the created {@link ControlDefinition} instance
      */
-    public static @NotNull DialogControl createDefinition(int id, @NotNull DialogControl panel) {
+    public static @NotNull ControlDefinition createDefinition(int id, @NotNull ControlDefinition panel) {
         int width = (int) WIDTH;
 
-        return ScrDialogControlUtils.createControl(ScrControlType.SCROLLBAR,
+        return ScrDialogControlUtils.createControl(ScrControlKinds.of(ScrControlType.SCROLLBAR),
                                                    id,
                                                    panel.getX() + panel.getWidth() - width, panel.getY(),
                                                    width, panel.getHeight(),
@@ -71,6 +72,7 @@ public final class WebScrollBar extends ScrControl {
     private float top;
     private float height;
     private boolean shown;
+
     private int pressed;
     private float dragOffset;
 
@@ -79,15 +81,16 @@ public final class WebScrollBar extends ScrControl {
      *
      * @param definition the bar's definition ({@link #createDefinition})
      */
-    public WebScrollBar(@NotNull DialogControl definition) {
+    public WebScrollBar(@NotNull ControlDefinition definition) {
         super(definition);
 
         this.model = new ViewScrollModel();
 
-        this.left       = 0;
-        this.top        = 0;
-        this.height     = 0;
-        this.shown      = false;
+        this.left   = 0;
+        this.top    = 0;
+        this.height = 0;
+        this.shown  = false;
+
         this.pressed    = NONE;
         this.dragOffset = 0;
     }

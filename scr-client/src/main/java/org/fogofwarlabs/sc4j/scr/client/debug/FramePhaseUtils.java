@@ -58,9 +58,10 @@ public final class FramePhaseUtils {
      * Opens the frame timing of the client loop when it is requested.
      *
      * @param installLayout the selected client directories, which resolve a relative output file
+     * @param device        the device of the client window, which creates the GPU timestamps
      * @return the opened {@link FrameTiming}, or {@code null} if timing is not requested or its output cannot be initialized
      */
-    public static @Nullable FrameTiming open(@NotNull InstallLayout installLayout) {
+    public static @Nullable FrameTiming open(@NotNull InstallLayout installLayout, @NotNull GraphicsDevice device) {
         Path target = FrameTiming.findConfiguredFile();
 
         if (target == null) {
@@ -68,7 +69,7 @@ public final class FramePhaseUtils {
         }
 
         try {
-            return FrameTiming.open(installLayout.resolveUserPath(target), NAMES, GraphicsDevice.getCurrent());
+            return FrameTiming.open(installLayout.resolveUserPath(target), NAMES, device);
         } catch (IOException exception) {
             LOGGER.warning("FRAME TIMING DISABLED: " + exception.getMessage());
 

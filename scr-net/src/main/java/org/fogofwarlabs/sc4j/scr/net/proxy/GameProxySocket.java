@@ -2,7 +2,8 @@ package org.fogofwarlabs.sc4j.scr.net.proxy;
 
 import org.fogofwarlabs.sc4j.base.binary.LittleEndianUtils;
 import org.fogofwarlabs.sc4j.base.log.Logger;
-import org.fogofwarlabs.sc4j.engine.net.DatagramLink;
+import org.fogofwarlabs.sc4j.net.DatagramLink;
+import org.fogofwarlabs.sc4j.net.udp.UdpDatagramEndpoint;
 import org.fogofwarlabs.sc4j.scr.net.provider.ProviderPacket;
 import org.fogofwarlabs.sc4j.scr.net.provider.ProviderSession;
 import org.fogofwarlabs.sc4j.scr.net.provider.ProviderTransportMessage;
@@ -11,7 +12,6 @@ import org.jetbrains.annotations.NotNull;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
-import java.net.SocketException;
 import java.net.UnknownHostException;
 import java.nio.ByteBuffer;
 import java.security.SecureRandom;
@@ -25,9 +25,9 @@ import java.util.function.BiConsumer;
  * Sends provider messages through game proxy datagrams and delivers received datagrams when the caller polls.
  * Per-destination state selects initial probe datagrams; received probes that pass the receive gate are answered.
  * <p>
- * The datagrams travel on a link addressed by IPv4 socket address: on the local network a UDP socket ({@link GameProxyUdpLink}), whose
- * receiver thread reads the socket while polling performs decoding and provider callbacks; over Beacon.Link the overlay port of the SC:R
- * Storm session, whose addresses stand for the participants. The datagrams are the same on every link.
+ * The datagrams travel on a link addressed by IPv4 socket address: on the local network an engine UDP endpoint ({@link UdpDatagramEndpoint})
+ * whose system buffers keep the datagrams until polling reads them, decodes them and runs the provider callbacks; over Beacon.Link the overlay
+ * port of the SC:R Storm session, whose addresses stand for the participants. The datagrams are the same on every link.
  */
 public final class GameProxySocket implements ProviderSession.Transport, AutoCloseable {
     /**
@@ -61,16 +61,17 @@ public final class GameProxySocket implements ProviderSession.Transport, AutoClo
     }
 
     /**
-     * Creates a {@link GameProxySocket} instance bound to a UDP port on every interface.
+     * Creates a {@link GameProxySocket} instance bound to a UDP port on every IPv4 interface: an engine UDP endpoint
+     * ({@link UdpDatagramEndpoint}) whose system buffers keep the datagrams that arrive between two polls.
      *
-     * @param port the local port, {@link #GAME_PORT} for a game
+     * @param port the local port, {@link #GAME_PORT} for a game, {@code 0} for any free port
      * @return the created {@link GameProxySocket} instance
-     * @throws SocketException if the port cannot be bound
+     * @throws IOException if the port cannot be bound
      */
-    public static @NotNull GameProxySocket open(int port) throws SocketException {
-        GameProxyUdpLink link = GameProxyUdpLink.open(port);
+    public static @NotNull GameProxySocket open(int port) throws IOException {
+        UdpDatagramEndpoint endpoint = UdpDatagramEndpoint.open(new InetSocketAddress(port), MAXIMUM_DATAGRAM);
 
-        return open(link, link.getLocalPort());
+        return open(endpoint, endpoint.getLocalAddress().getPort());
     }
 
     /**
@@ -134,6 +135,7 @@ public final class GameProxySocket implements ProviderSession.Transport, AutoClo
     private final long key;
 
     private final @NotNull Map<InetSocketAddress, ProbeState> probes;
+
     private final @NotNull ByteBuffer receiveBuffer;
     private final @NotNull GameProxyProviderReceiver gate;
 
@@ -142,7 +144,8 @@ public final class GameProxySocket implements ProviderSession.Transport, AutoClo
         this.localPort = localPort;
         this.key       = key;
 
-        this.probes        = new HashMap<>();
+        this.probes = new HashMap<>();
+
         this.receiveBuffer = ByteBuffer.allocate(MAXIMUM_DATAGRAM);
         this.gate          = new GameProxyProviderReceiver(() -> key);
     }

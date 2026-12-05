@@ -125,8 +125,11 @@ public final class SaveGameDescription {
 
     private final @NotNull String clientVersion;
     private final boolean multiplayer;
+
     private final byte @NotNull [] filename;
+
     private final @NotNull List<String> players;
+
     private final @NotNull String gameType;
     private final @NotNull String scenarioTitle;
     private final @NotNull String mapPath;
@@ -154,8 +157,11 @@ public final class SaveGameDescription {
                                int eudFlags) {
         this.clientVersion = clientVersion;
         this.multiplayer   = multiplayer;
-        this.filename      = filename.clone();
-        this.players       = List.copyOf(players);
+
+        this.filename = filename.clone();
+
+        this.players = List.copyOf(players);
+
         this.gameType      = gameType;
         this.scenarioTitle = scenarioTitle;
         this.mapPath       = mapPath;

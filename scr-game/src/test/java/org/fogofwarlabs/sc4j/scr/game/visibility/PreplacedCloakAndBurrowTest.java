@@ -30,16 +30,12 @@ final class PreplacedCloakAndBurrowTest {
      * The measured host tick difference at the replay start.
      */
     private static final int START_ELAPSED_HOST_TICKS = 0;
-    /**
-     * The host clock at the replay start.
-     */
-    private static final int START_HOST_TICK = 0;
 
     private static @NotNull ReplayRuntime startReplay(@NotNull GameData gameData, @NotNull String name) throws IOException {
         ReplayFile replay = ReplayFile.parse(Files.readAllBytes(GameTestResources.getPath(name)));
         ReplayRuntime runtime = RunningGameScenario.createRuntime(replay, gameData);
 
-        runtime.start(START_ELAPSED_HOST_TICKS, START_HOST_TICK);
+        runtime.start(START_ELAPSED_HOST_TICKS);
 
         Assertions.assertNull(runtime.getFailure());
 

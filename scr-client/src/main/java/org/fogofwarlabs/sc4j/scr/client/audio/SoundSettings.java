@@ -1,7 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.client.audio;
 
 /**
- * Stores music, sound effect, voice and subtitle settings and derives linear playback gains.
+ * Stores music, sound effect, voice and subtitle settings and derives the linear sound effects gain.
  */
 public final class SoundSettings {
     /**
@@ -42,8 +42,8 @@ public final class SoundSettings {
     private boolean soundInBackground;
 
     private boolean gameSubtitles;
-
     private boolean cinematicSubtitles;
+
     private boolean originalUnitVoices;
     private boolean originalCampaign;
 
@@ -62,9 +62,9 @@ public final class SoundSettings {
         this.buildingSounds      = true;
         this.soundInBackground   = true;
 
-        this.gameSubtitles = true;
-
+        this.gameSubtitles      = true;
         this.cinematicSubtitles = true;
+
         this.originalUnitVoices = false;
         this.originalCampaign   = false;
     }
@@ -99,22 +99,6 @@ public final class SoundSettings {
      */
     public void setMusicEnabled(boolean musicEnabled) {
         this.musicEnabled = musicEnabled;
-    }
-
-    /**
-     * Returns the music volume divided by the maximum while music is enabled, otherwise {@code 0}.
-     *
-     * @return the linear gain from {@code 0} to {@code 1}
-     */
-    public float getMusicGain() {
-        return this.musicEnabled ? this.musicVolume / (float) MAXIMUM_VOLUME : 0.0f;
-    }
-
-    /**
-     * @return {@code true} if music is enabled with nonzero volume, {@code false} otherwise
-     */
-    public boolean isMusicAudible() {
-        return this.musicEnabled && this.musicVolume != 0;
     }
 
 

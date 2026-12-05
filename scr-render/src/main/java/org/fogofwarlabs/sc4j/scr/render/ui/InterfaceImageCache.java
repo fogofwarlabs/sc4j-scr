@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.render.ui;
 
+import org.fogofwarlabs.sc4j.engine.client.render.Texture;
 import org.fogofwarlabs.sc4j.scr.render.OverlayPass;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -36,7 +37,7 @@ public final class InterfaceImageCache implements AutoCloseable {
      * Holds a texture with its size in interface pixels.
      */
     public static final class Sprite {
-        private final int texture;
+        private final @NotNull Texture texture;
 
         private final int width;
         private final int height;
@@ -48,11 +49,11 @@ public final class InterfaceImageCache implements AutoCloseable {
         private final int opaqueLeft;
         private final int opaqueTop;
 
-        Sprite(int texture, int textureWidth, int textureHeight, int scale) {
+        Sprite(@NotNull Texture texture, int textureWidth, int textureHeight, int scale) {
             this(texture, textureWidth, textureHeight, scale, 0, 0);
         }
 
-        Sprite(int texture, int textureWidth, int textureHeight, int scale, int opaqueLeft, int opaqueTop) {
+        Sprite(@NotNull Texture texture, int textureWidth, int textureHeight, int scale, int opaqueLeft, int opaqueTop) {
             this.texture = texture;
 
             this.width  = textureWidth / scale;
@@ -67,9 +68,9 @@ public final class InterfaceImageCache implements AutoCloseable {
         }
 
         /**
-         * @return the texture name
+         * @return the texture
          */
-        public int getTexture() {
+        public @NotNull Texture getTexture() {
             return this.texture;
         }
 
@@ -349,7 +350,7 @@ public final class InterfaceImageCache implements AutoCloseable {
 
 
     private @NotNull Sprite uploadSprite(int width, int height, byte @NotNull [] rgba, int scale) {
-        int texture = this.renderer.createTexture(width, height, rgba);
+        Texture texture = this.renderer.createTexture(width, height, rgba);
 
         return new Sprite(texture, width, height, Math.max(1, scale));
     }
@@ -364,7 +365,7 @@ public final class InterfaceImageCache implements AutoCloseable {
         Sprite sprite = this.sprites.remove(key);
 
         if (sprite != null) {
-            this.renderer.deleteTexture(sprite.texture);
+            sprite.texture.close();
         }
     }
 
@@ -378,7 +379,7 @@ public final class InterfaceImageCache implements AutoCloseable {
             Map.Entry<String, Sprite> entry = iterator.next();
 
             if (entry.getKey().startsWith(prefix)) {
-                this.renderer.deleteTexture(entry.getValue().texture);
+                entry.getValue().texture.close();
                 iterator.remove();
             }
         }
@@ -389,7 +390,7 @@ public final class InterfaceImageCache implements AutoCloseable {
      */
     public void releaseAll() {
         for (Sprite sprite : this.sprites.values()) {
-            this.renderer.deleteTexture(sprite.texture);
+            sprite.texture.close();
         }
 
         this.sprites.clear();

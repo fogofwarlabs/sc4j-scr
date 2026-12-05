@@ -16,7 +16,7 @@ import java.util.Arrays;
  * start, and its commands and other player lookups resolve a player id through it. The game's waiting list only tests its
  * records with {@link #isPlayerRecord}.
  * <p>
- * Every table kept per player, and the lobby's records by slot identifier, use one index ({@link #getPlayerIndex}).
+ * Every table kept per player, and the lobby's records by slot ID, use one index ({@link #getPlayerIndex}).
  */
 public final class PlayerSlots {
     /**
@@ -42,22 +42,22 @@ public final class PlayerSlots {
 
     /**
      * Tells whether a value names a player: a player id {@code 0..7} or an observer id {@code 0x80..0x83}. A lobby slot
-     * identifier is valid by the same test.
+     * ID is valid by the same test.
      *
-     * @param playerId the provider player id, or a lobby slot identifier
+     * @param playerId the provider player id, or a lobby slot ID
      * @return {@code true} if the value is a player or an observer id, {@code false} otherwise
      */
-    public static boolean isPlayerIdentifier(int playerId) {
+    public static boolean isPlayerId(int playerId) {
         return (playerId >= 0 && playerId < PlayerTable.PLAYABLE_PLAYER_SLOTS) || PlayerTable.isObserverSlot(playerId);
     }
 
     /**
      * Reads the index of a player id's entries: a player id takes its own value, an observer id {@code 0x80..0x83}
-     * takes {@code 8..11}. A lobby slot identifier takes the same index, which is its record's: the player slots
+     * takes {@code 8..11}. A lobby slot ID takes the same index, which is its record's: the player slots
      * {@code 0..7}, then the observer slots {@code 0x80..0x83}. The index is computed without a validity test
-     * ({@link #isPlayerIdentifier}), so a value {@code 8..11} takes its own value too.
+     * ({@link #isPlayerId}), so a value {@code 8..11} takes its own value too.
      *
-     * @param playerId the provider player id, or a lobby slot identifier
+     * @param playerId the provider player id, or a lobby slot ID
      * @return the player index {@code 0..11}, or {@code -1} for a value outside them
      */
     public static int getPlayerIndex(int playerId) {

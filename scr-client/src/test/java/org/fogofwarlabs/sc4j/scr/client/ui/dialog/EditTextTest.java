@@ -1,6 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.client.ui.dialog;
 
-import org.fogofwarlabs.sc4j.engine.client.dialog.TextEditKey;
+import org.fogofwarlabs.sc4j.engine.client.ui.model.TextEditKey;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;

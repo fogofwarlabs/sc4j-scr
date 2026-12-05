@@ -1,7 +1,8 @@
 package org.fogofwarlabs.sc4j.scr.game.modifier;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.content.modifier.Stat;
+import org.fogofwarlabs.sc4j.engine.content.type.Stat;
+import org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUpgradeIds;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerUpgrades;
@@ -34,7 +35,7 @@ public final class ScrSightRangeModifier extends ScrStatModifier {
      *
      * @param player          the player slot index of the owner
      * @param unitTypeIndex   the index of the unit type, its units.dat entry
-     * @param weaponTypeIndex unused, {@link org.fogofwarlabs.sc4j.engine.content.type.ContentType#NO_INDEX}
+     * @param weaponTypeIndex unused, {@link TypeRegistry#NO_INDEX}
      * @param value           the sight range of the unit type, in tiles
      * @return the sight range with the upgrade
      * @throws UnsupportedOperationException if the unit type has a sight upgrade and the player upgrade storage is missing

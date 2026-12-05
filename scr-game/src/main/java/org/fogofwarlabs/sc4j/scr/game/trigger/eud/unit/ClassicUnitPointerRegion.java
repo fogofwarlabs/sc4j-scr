@@ -1,13 +1,17 @@
 package org.fogofwarlabs.sc4j.scr.game.trigger.eud.unit;
 
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.game.order.UnitSelection;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.presentation.LocalSelection;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicRegion;
+import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicSnapshotUtils;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.LocalInterfaceState;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitPool;
 import org.jetbrains.annotations.NotNull;
 
+import java.io.IOException;
 import java.util.function.IntUnaryOperator;
 import java.util.function.Supplier;
 
@@ -162,6 +166,7 @@ public final class ClassicUnitPointerRegion implements ClassicRegion {
 
 
     private final @NotNull UnitPool pool;
+
     private final int base;
     private final @NotNull IntUnaryOperator reader;
     private final @NotNull SlotWriter writer;
@@ -171,7 +176,8 @@ public final class ClassicUnitPointerRegion implements ClassicRegion {
 
 
     private ClassicUnitPointerRegion(@NotNull UnitPool pool, int base, int slotCount, @NotNull IntUnaryOperator reader, @NotNull SlotWriter writer) {
-        this.pool   = pool;
+        this.pool = pool;
+
         this.base   = base;
         this.reader = reader;
         this.writer = writer;
@@ -271,5 +277,28 @@ public final class ClassicUnitPointerRegion implements ClassicRegion {
         if (poolIndex != 0) {
             this.shadowSet[slot] = false;
         }
+    }
+
+    /**
+     * Writes this part of the simulation state.
+     * <p>
+     * Writes the flagged shadows ({@link ClassicSnapshotUtils#writeShadows}); the unit slots are their owner's.
+     *
+     * @param writer the writer of the snapshot
+     */
+    @Override
+    public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
+        ClassicSnapshotUtils.writeShadows(writer, this.shadowValues, this.shadowSet);
+    }
+
+    /**
+     * Reads this part of the simulation state back, replacing the current values.
+     *
+     * @param reader the reader of the snapshot
+     * @throws IOException if the snapshot ends early or holds a shadow outside the region
+     */
+    @Override
+    public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+        ClassicSnapshotUtils.readShadows(reader, this.shadowValues, this.shadowSet);
     }
 }

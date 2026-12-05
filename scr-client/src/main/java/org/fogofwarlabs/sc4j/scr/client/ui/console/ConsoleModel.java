@@ -33,22 +33,24 @@ public final class ConsoleModel {
 
     private final @NotNull ScrGameView view;
     private final @NotNull ScrPresentation presentation;
+
     private final @NotNull InterfaceSelection selection;
     private final @NotNull CommandCard commandCard;
     private final @NotNull UnitStatus @NotNull [] statuses;
     private final @NotNull InterfaceMode mode;
 
-    private @NotNull CommandCard.Perspective perspective;
     /**
      * The live player whose local selection remains independent of synchronized selection commands; {@code -1} disables this mode.
      */
     private int ownLocalPlayer;
-
     private boolean localSelection;
     private boolean pendingSelection;
     private int pendingFrame;
+
+    private @NotNull CommandCard.Perspective perspective;
     private int player;
     private int race;
+
     private int supplyUsed;
     private int supplyProvided;
 
@@ -62,25 +64,27 @@ public final class ConsoleModel {
     public ConsoleModel(@NotNull ScrGameView view, @NotNull ScrPresentation presentation) {
         this.view         = view;
         this.presentation = presentation;
-        this.selection    = new InterfaceSelection(view.requireGameData().getUnitTypes());
-        this.commandCard  = new CommandCard(view);
-        this.statuses     = new UnitStatus[InterfaceSelection.CAPACITY];
-        this.mode         = new InterfaceMode();
+
+        this.selection   = new InterfaceSelection(view.requireGameData().getUnitTypes());
+        this.commandCard = new CommandCard(view);
+        this.statuses    = new UnitStatus[InterfaceSelection.CAPACITY];
+        this.mode        = new InterfaceMode();
 
         for (int slot = 0; slot < this.statuses.length; slot++) {
             this.statuses[slot] = new UnitStatus();
         }
 
-        this.perspective    = CommandCard.Perspective.PLAYER;
-        this.ownLocalPlayer = NO_OWN_LOCAL_PLAYER;
-
+        this.ownLocalPlayer   = NO_OWN_LOCAL_PLAYER;
         this.localSelection   = false;
         this.pendingSelection = false;
         this.pendingFrame     = 0;
-        this.player           = 0;
-        this.race             = 0;
-        this.supplyUsed       = 0;
-        this.supplyProvided   = 0;
+
+        this.perspective = CommandCard.Perspective.PLAYER;
+        this.player      = 0;
+        this.race        = 0;
+
+        this.supplyUsed     = 0;
+        this.supplyProvided = 0;
     }
 
     /**

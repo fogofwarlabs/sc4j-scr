@@ -6,6 +6,7 @@ import org.fogofwarlabs.sc4j.scr.client.debug.PreviewCommands;
 import org.fogofwarlabs.sc4j.scr.client.debug.ReplayCommands;
 import org.fogofwarlabs.sc4j.scr.client.world.ClientCamera;
 import org.fogofwarlabs.sc4j.scr.client.world.GameViewport;
+import org.fogofwarlabs.sc4j.scr.game.extension.ScrCameraInput;
 import org.fogofwarlabs.sc4j.scr.game.presentation.ImageScriptPreview;
 import org.jetbrains.annotations.NotNull;
 
@@ -84,6 +85,14 @@ final class ClientCommandTarget implements CameraCommands.Target, ReplayCommands
     @Override
     public boolean hasGameView() {
         return this.main.session != null;
+    }
+
+    /**
+     * @return {@code true} if the running game's plugins block the client's zoom ({@link Main#isCameraInputBlocked}), {@code false} otherwise
+     */
+    @Override
+    public boolean isZoomLocked() {
+        return this.main.isCameraInputBlocked(ScrCameraInput.ZOOM);
     }
 
     /**

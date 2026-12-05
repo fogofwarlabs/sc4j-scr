@@ -33,15 +33,18 @@ public final class UnitStatus {
 
     private int unitType;
     private int owner;
+
     private int hitPoints;
     private int energy;
     private boolean building;
     private boolean armed;
     private int resources;
     private int status;
+
     private int queueCount;
     private int research;
     private int upgrade;
+
     private int progress;
     private int progressTotal;
 
@@ -51,17 +54,20 @@ public final class UnitStatus {
     public UnitStatus() {
         this.queue = new int[Unit.BUILD_QUEUE_SLOTS];
 
-        this.unitType      = 0;
-        this.owner         = 0;
-        this.hitPoints     = 0;
-        this.energy        = 0;
-        this.building      = false;
-        this.armed         = false;
-        this.resources     = 0;
-        this.status        = 0;
-        this.queueCount    = 0;
-        this.research      = 0;
-        this.upgrade       = 0;
+        this.unitType = 0;
+        this.owner    = 0;
+
+        this.hitPoints = 0;
+        this.energy    = 0;
+        this.building  = false;
+        this.armed     = false;
+        this.resources = 0;
+        this.status    = 0;
+
+        this.queueCount = 0;
+        this.research   = 0;
+        this.upgrade    = 0;
+
         this.progress      = NO_PROGRESS;
         this.progressTotal = 0;
     }

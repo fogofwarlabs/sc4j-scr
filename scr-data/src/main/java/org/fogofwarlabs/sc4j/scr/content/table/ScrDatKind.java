@@ -1,10 +1,10 @@
 package org.fogofwarlabs.sc4j.scr.content.table;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.content.registry.TableKind;
-import org.fogofwarlabs.sc4j.engine.entity.column.ColumnKey;
-import org.fogofwarlabs.sc4j.engine.entity.column.ColumnReset;
-import org.fogofwarlabs.sc4j.engine.entity.column.IntColumn;
+import org.fogofwarlabs.sc4j.engine.content.property.IntProperty;
+import org.fogofwarlabs.sc4j.engine.content.property.TypeProperty;
+import org.fogofwarlabs.sc4j.engine.content.type.*;
+import org.fogofwarlabs.sc4j.scr.content.ScrSpriteType;
 import org.fogofwarlabs.sc4j.scr.data.format.dat.*;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrSpriteTypeView;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
@@ -13,121 +13,167 @@ import org.jetbrains.annotations.NotNull;
 import java.util.*;
 
 /**
- * Names the nine DAT tables of the SC:R content and where the engine content stores each of their fields: a field is
- * held either by an engine column of the engine type table of its kind or by one SC:R extension column of that table,
- * never by both. A field whose native value carries more than its engine column (a flag word, a race byte, a boolean
- * byte) keeps the native value in its extension column; the engine column then holds the value derived from it.
+ * Names the nine DAT tables of the SC:R content and where the content stores each of their fields: a field is held either by an engine
+ * property of the content kind of its table or by one SC:R property of that kind, never by both. A field whose native value carries more
+ * than an engine property (a flag word, a race byte, a boolean byte, a pixel size) or that the engine has no property for keeps the native
+ * value in its SC:R property; an engine property derived from it then holds the derived value.
  * <p>
- * Element {@code e} of a field is the value of type {@code e + getFirstType(field)}: most fields start at type
- * {@code 0}, the infestation and add-on fields of units.dat and the selection fields of sprites.dat start later. The
- * extension columns of a table are registered in the field order of its DAT file.
+ * Element {@code e} of a field is the value of type {@code e + getFirstType(field)}: most fields start at type {@code 0}, the infestation and
+ * add-on fields of units.dat and the selection fields of sprites.dat start later. The SC:R properties of a kind are registered in the field
+ * order of its DAT file, after the engine properties of the kind.
  */
 public enum ScrDatKind {
     /**
-     * {@code units.dat}, the unit type table.
+     * {@code units.dat}, the unit types.
      */
-    UNITS(TableKind.UNIT, UnitsDat.createSchema(), UnitsDat.UNIT_COUNT,
-          Set.of(UnitsDat.FLINGY_TYPE, UnitsDat.HIT_POINTS, UnitsDat.COMPUTER_IDLE_ORDER, UnitsDat.HUMAN_IDLE_ORDER,
-                 UnitsDat.GROUND_WEAPON, UnitsDat.AIR_WEAPON,
-                 UnitsDat.TARGET_ACQUISITION_RANGE, UnitsDat.SIGHT_RANGE, UnitsDat.ARMOR_UPGRADE, UnitsDat.ARMOR,
-                 UnitsDat.PLACEMENT_WIDTH, UnitsDat.PLACEMENT_HEIGHT,
+    UNITS(UnitType.KIND, UnitsDat.createSchema(), UnitsDat.UNIT_COUNT,
+          Set.of(UnitsDat.FLINGY_TYPE, UnitsDat.HIT_POINTS, UnitsDat.HUMAN_IDLE_ORDER,
+                 UnitsDat.TARGET_ACQUISITION_RANGE, UnitsDat.SIGHT_RANGE, UnitsDat.ARMOR,
                  UnitsDat.DIMENSION_LEFT, UnitsDat.DIMENSION_UP, UnitsDat.DIMENSION_RIGHT, UnitsDat.DIMENSION_DOWN,
                  UnitsDat.MINERAL_COST, UnitsDat.GAS_COST, UnitsDat.BUILD_TIME,
-                 UnitsDat.SUPPLY_PROVIDED, UnitsDat.SUPPLY_REQUIRED, UnitsDat.SPACE_REQUIRED, UnitsDat.SPACE_PROVIDED),
+                 UnitsDat.SUPPLY_PROVIDED, UnitsDat.SUPPLY_REQUIRED),
           Map.of(UnitsDat.INFESTED_TYPE, ScrUnitTypeView.FIRST_INFESTATION_TYPE,
                  UnitsDat.ADDON_HORIZONTAL_OFFSET, ScrUnitTypeView.FIRST_INFESTATION_TYPE,
-                 UnitsDat.ADDON_VERTICAL_OFFSET, ScrUnitTypeView.FIRST_INFESTATION_TYPE)),
+                 UnitsDat.ADDON_VERTICAL_OFFSET, ScrUnitTypeView.FIRST_INFESTATION_TYPE),
+          Map.of()),
     /**
-     * {@code weapons.dat}, the weapon type table.
+     * {@code weapons.dat}, the weapon types.
      */
-    WEAPONS(TableKind.WEAPON, WeaponsDat.createSchema(), WeaponsDat.WEAPON_COUNT,
-            Set.of(WeaponsDat.FLINGY_TYPE, WeaponsDat.MINIMUM_RANGE, WeaponsDat.MAXIMUM_RANGE, WeaponsDat.DAMAGE_UPGRADE,
-                   WeaponsDat.DAMAGE_TYPE, WeaponsDat.INNER_SPLASH_RADIUS, WeaponsDat.MEDIUM_SPLASH_RADIUS, WeaponsDat.OUTER_SPLASH_RADIUS,
-                   WeaponsDat.DAMAGE_AMOUNT, WeaponsDat.DAMAGE_BONUS, WeaponsDat.COOLDOWN, WeaponsDat.DAMAGE_FACTOR),
+    WEAPONS(WeaponType.KIND, WeaponsDat.createSchema(), WeaponsDat.WEAPON_COUNT,
+            Set.of(WeaponsDat.FLINGY_TYPE, WeaponsDat.MINIMUM_RANGE, WeaponsDat.MAXIMUM_RANGE, WeaponsDat.DAMAGE_TYPE, WeaponsDat.DAMAGE_AMOUNT,
+                   WeaponsDat.COOLDOWN, WeaponsDat.DAMAGE_FACTOR),
+            Map.of(),
             Map.of()),
     /**
-     * {@code flingy.dat}, the flingy type table.
+     * {@code flingy.dat}, the motion profiles.
      */
-    FLINGY(TableKind.MOTION_PROFILE, FlingyDat.createSchema(), FlingyDat.FLINGY_COUNT,
-           Set.of(FlingyDat.SPRITE, FlingyDat.TOP_SPEED, FlingyDat.ACCELERATION, FlingyDat.HALT_DISTANCE, FlingyDat.TURN_RATE),
-           Map.of()),
+    FLINGY(MotionProfile.KIND, FlingyDat.createSchema(), FlingyDat.FLINGY_COUNT,
+           Set.of(FlingyDat.TOP_SPEED, FlingyDat.ACCELERATION, FlingyDat.HALT_DISTANCE, FlingyDat.TURN_RATE),
+           Map.of(),
+           Map.of(FlingyDat.SPRITE, ScrContentProperties.FLINGY_SPRITE)),
     /**
-     * {@code sprites.dat}, the sprite type table.
+     * {@code sprites.dat}, the SC:R sprite types.
      */
-    SPRITES(TableKind.SPRITE, SpritesDat.createSchema(), SpritesDat.SPRITE_COUNT,
-            Set.of(SpritesDat.IMAGE, SpritesDat.SELECTION_CIRCLE),
+    SPRITES(ScrSpriteType.KIND, SpritesDat.createSchema(), SpritesDat.SPRITE_COUNT,
+            Set.of(),
             Map.of(SpritesDat.HEALTH_BAR_WIDTH, ScrSpriteTypeView.FIRST_SELECTABLE_SPRITE,
                    SpritesDat.SELECTION_CIRCLE, ScrSpriteTypeView.FIRST_SELECTABLE_SPRITE,
-                   SpritesDat.SELECTION_CIRCLE_OFFSET, ScrSpriteTypeView.FIRST_SELECTABLE_SPRITE)),
+                   SpritesDat.SELECTION_CIRCLE_OFFSET, ScrSpriteTypeView.FIRST_SELECTABLE_SPRITE),
+            Map.of(SpritesDat.IMAGE, ScrContentProperties.SPRITE_IMAGE)),
     /**
-     * {@code images.dat}, the image type table.
+     * {@code images.dat}, the visual types.
      */
-    IMAGES(TableKind.IMAGE, ImagesDat.createSchema(), ImagesDat.IMAGE_COUNT,
+    IMAGES(VisualType.KIND, ImagesDat.createSchema(), ImagesDat.IMAGE_COUNT,
            Set.of(ImagesDat.ISCRIPT),
+           Map.of(),
            Map.of()),
     /**
-     * {@code upgrades.dat}, the upgrade type table.
+     * {@code upgrades.dat}, the upgrade types.
      */
-    UPGRADES(TableKind.UPGRADE, UpgradesDat.createSchema(), UpgradesDat.UPGRADE_COUNT,
-             Set.of(UpgradesDat.MINERAL_COST, UpgradesDat.MINERAL_COST_FACTOR, UpgradesDat.GAS_COST, UpgradesDat.GAS_COST_FACTOR,
-                    UpgradesDat.RESEARCH_TIME, UpgradesDat.RESEARCH_TIME_FACTOR, UpgradesDat.MAXIMUM_LEVEL),
+    UPGRADES(UpgradeType.KIND, UpgradesDat.createSchema(), UpgradesDat.UPGRADE_COUNT,
+             Set.of(UpgradesDat.MAXIMUM_LEVEL),
+             Map.of(),
              Map.of()),
     /**
-     * {@code techdata.dat}, the tech type table.
+     * {@code techdata.dat}, the tech types.
      */
-    TECHDATA(TableKind.TECH, TechdataDat.createSchema(), TechdataDat.TECH_COUNT,
-             Set.of(TechdataDat.MINERAL_COST, TechdataDat.GAS_COST, TechdataDat.RESEARCH_TIME, TechdataDat.ENERGY_COST),
+    TECHDATA(TechType.KIND, TechdataDat.createSchema(), TechdataDat.TECH_COUNT,
+             Set.of(TechdataDat.MINERAL_COST, TechdataDat.GAS_COST, TechdataDat.RESEARCH_TIME),
+             Map.of(),
              Map.of()),
     /**
-     * {@code orders.dat}, the order type table.
+     * {@code orders.dat}, the order types.
      */
-    ORDERS(TableKind.ORDER, OrdersDat.createSchema(), OrdersDat.ORDER_COUNT,
-           Set.of(OrdersDat.WEAPON, OrdersDat.TECHNOLOGY),
+    ORDERS(OrderType.KIND, OrdersDat.createSchema(), OrdersDat.ORDER_COUNT,
+           Set.of(),
+           Map.of(),
            Map.of()),
     /**
-     * {@code sfxdata.dat}, the sound type table.
+     * {@code sfxdata.dat}, the sound types.
      */
-    SOUNDS(TableKind.SOUND, SfxdataDat.createSchema(), SfxdataDat.SOUND_COUNT,
-           Set.of(SfxdataDat.PRIORITY, SfxdataDat.VOLUME),
+    SOUNDS(SoundType.KIND, SfxdataDat.createSchema(), SfxdataDat.SOUND_COUNT,
+           Set.of(),
+           Map.of(),
            Map.of());
 
     /**
-     * The prefix of the extension column names: {@code scr.<kind>.<field>}.
+     * The prefix of the SC:R property names: {@code scr.<field>}, the field name in lower camel case.
      */
-    private static final @NotNull String COLUMN_NAME_PREFIX = "scr.";
+    private static final @NotNull String PROPERTY_NAME_PREFIX = "scr.";
 
-    private final @NotNull TableKind tableKind;
+    private final @NotNull ContentKind<?> contentKind;
+
     private final @NotNull List<@NotNull String> fields;
     private final int typeCount;
     private final @NotNull Map<String, Integer> firstTypes;
-    private final @NotNull Map<String, @NotNull ColumnKey<IntColumn>> extensionKeys;
 
-    ScrDatKind(@NotNull TableKind tableKind, @NotNull DatSchema schema, int typeCount, @NotNull Set<String> engineFields,
-               @NotNull Map<String, Integer> firstTypes) {
-        Map<String, ColumnKey<IntColumn>> keys = new LinkedHashMap<>();
+    private final @NotNull Map<String, @NotNull TypeProperty<?>> properties;
+
+    ScrDatKind(@NotNull ContentKind<?> contentKind, @NotNull DatSchema schema, int typeCount, @NotNull Set<String> engineFields,
+               @NotNull Map<String, Integer> firstTypes, @NotNull Map<String, @NotNull TypeProperty<?>> typedProperties) {
+        Map<String, TypeProperty<?>> properties = new LinkedHashMap<>();
         List<String> names = new ArrayList<>();
 
         for (DatSchema.Field field : schema.getFields()) {
-            names.add(field.getName());
+            String fieldName = field.getName();
 
-            if (!engineFields.contains(field.getName())) {
-                keys.put(field.getName(), ColumnKey.ofInt(COLUMN_NAME_PREFIX + this.name().toLowerCase(Locale.ROOT) + "." + field.getName(), 0,
-                                                          ColumnReset.KEEP));
+            names.add(fieldName);
+
+            if (engineFields.contains(fieldName)) {
+                continue;
             }
+
+            TypeProperty<?> typedProperty = typedProperties.get(fieldName);
+
+            properties.put(fieldName, typedProperty != null ? typedProperty : new IntProperty(createPropertyName(fieldName)));
         }
 
-        this.tableKind     = tableKind;
-        this.fields        = List.copyOf(names);
-        this.typeCount     = typeCount;
-        this.firstTypes    = firstTypes;
-        this.extensionKeys = keys;
+        this.contentKind = contentKind;
+
+        this.fields     = List.copyOf(names);
+        this.typeCount  = typeCount;
+        this.firstTypes = firstTypes;
+
+        this.properties = properties;
     }
 
     /**
-     * @return the engine type table that holds the fields of this DAT table
+     * Creates the name of the SC:R property of a DAT field: {@link #PROPERTY_NAME_PREFIX} and the ASCII letters and digits of the field name in
+     * lower camel case.
+     *
+     * @param fieldName the field name
+     * @return the property name
      */
-    public @NotNull TableKind getTableKind() {
-        return this.tableKind;
+    private static @NotNull String createPropertyName(@NotNull String fieldName) {
+        StringBuilder name = new StringBuilder(PROPERTY_NAME_PREFIX);
+        boolean wordStart = false;
+
+        for (int index = 0; index < fieldName.length(); index++) {
+            char character = fieldName.charAt(index);
+
+            if (character > Byte.MAX_VALUE || !Character.isLetterOrDigit(character)) {
+                wordStart = name.length() > PROPERTY_NAME_PREFIX.length();
+
+                continue;
+            }
+
+            if (name.length() == PROPERTY_NAME_PREFIX.length()) {
+                name.append(Character.toLowerCase(character));
+            } else {
+                name.append(wordStart ? Character.toUpperCase(character) : character);
+            }
+
+            wordStart = false;
+        }
+
+        return name.toString();
+    }
+
+    /**
+     * @return the content kind whose types are the entries of this DAT table
+     */
+    public @NotNull ContentKind<?> getContentKind() {
+        return this.contentKind;
     }
 
     /**
@@ -138,7 +184,7 @@ public enum ScrDatKind {
     }
 
     /**
-     * @return the number of types of the table: the registered types of the kind
+     * @return the number of native entries of the table: the native types of the kind
      */
     public int getTypeCount() {
         return this.typeCount;
@@ -153,26 +199,27 @@ public enum ScrDatKind {
     }
 
     /**
-     * @return the fields held by extension columns, in DAT field order: the order their columns are registered in
+     * @return the fields held by SC:R properties, in DAT field order: the order their properties are registered in
      */
-    public @NotNull List<@NotNull String> getExtensionFields() {
-        return new ArrayList<>(this.extensionKeys.keySet());
+    public @NotNull List<@NotNull String> getPropertyFields() {
+        return new ArrayList<>(this.properties.keySet());
     }
 
     /**
-     * Returns the key of the extension column of a field.
+     * Returns the SC:R property of a field: an {@link IntProperty} of the native value, or one of the typed {@link ScrContentProperties} for a
+     * reference to a kind without a native "none" entry, whose index is the native entry.
      *
-     * @param fieldName a field of this DAT table held by an extension column
-     * @return the column key, the same instance for every content
-     * @throws IllegalArgumentException if an engine column holds the field or the table has no such field
+     * @param fieldName a field of this DAT table held by an SC:R property
+     * @return the property, the same instance for every content
+     * @throws IllegalArgumentException if an engine property holds the field or the table has no such field
      */
-    public @NotNull ColumnKey<IntColumn> getExtensionKey(@NotNull String fieldName) {
-        ColumnKey<IntColumn> key = this.extensionKeys.get(fieldName);
+    public @NotNull TypeProperty<?> getProperty(@NotNull String fieldName) {
+        TypeProperty<?> property = this.properties.get(fieldName);
 
-        if (key == null) {
-            throw Exceptions.newIllegalArgumentException("The field {0} of {1} has no extension column.", fieldName, this);
+        if (property == null) {
+            throw Exceptions.newIllegalArgumentException("The field {0} of {1} has no SC:R property.", fieldName, this);
         }
 
-        return key;
+        return property;
     }
 }

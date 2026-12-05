@@ -1,6 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.net.lan;
 
-import org.fogofwarlabs.sc4j.engine.net.lobby.MapFolders;
+import org.fogofwarlabs.sc4j.engine.map.storage.MapFolders;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -60,7 +60,7 @@ final class LanLobbyLossTest {
             }
 
             for (int other : clients) {
-                int player = network.sessions[other].getLocalIdentifier();
+                int player = network.sessions[other].getLocalId();
 
                 if (lobby.getPlayerSlot(player) < 0 || (client == HOST_CLIENT && lobby.getDownloadPercent(player) != COMPLETE_PERCENT)) {
                     return false;
@@ -77,7 +77,7 @@ final class LanLobbyLossTest {
         for (int client : clients) {
             LanLobby lobby = network.lobbies[client];
 
-            text.append("\nclient ").append(client).append(" player ").append(network.sessions[client].getLocalIdentifier());
+            text.append("\nclient ").append(client).append(" player ").append(network.sessions[client].getLocalId());
 
             if (lobby == null) {
                 text.append(" without a lobby");
@@ -89,7 +89,7 @@ final class LanLobbyLossTest {
                 .append(" map ").append(lobby.getMapFile());
 
             for (int other : clients) {
-                int player = network.sessions[other].getLocalIdentifier();
+                int player = network.sessions[other].getLocalId();
 
                 text.append(" [player ").append(player).append(" slot ").append(lobby.getPlayerSlot(player)).append(" percent ")
                     .append(lobby.getDownloadPercent(player)).append(']');

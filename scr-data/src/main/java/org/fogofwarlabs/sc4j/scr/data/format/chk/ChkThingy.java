@@ -27,7 +27,8 @@ public final class ChkThingy {
     private static final int NEUTRAL_OWNER = 11;
 
     private final int sourceOffset;
-    private final int typeIdentifier;
+
+    private final int typeId;
     private final int horizontal;
     private final int vertical;
     private final int owner;
@@ -36,20 +37,21 @@ public final class ChkThingy {
     /**
      * Creates a {@link ChkThingy} instance.
      *
-     * @param sourceOffset   the record offset in the supplied CHK buffer
-     * @param typeIdentifier the unsigned unit or sprite type WORD
-     * @param horizontal     the unsigned horizontal position WORD
-     * @param vertical       the unsigned vertical position WORD
-     * @param owner          the unmodified owner byte
-     * @param flags          the unmodified flags WORD
+     * @param sourceOffset the record offset in the supplied CHK buffer
+     * @param typeId       the unsigned unit or sprite type WORD
+     * @param horizontal   the unsigned horizontal position WORD
+     * @param vertical     the unsigned vertical position WORD
+     * @param owner        the unmodified owner byte
+     * @param flags        the unmodified flags WORD
      */
-    ChkThingy(int sourceOffset, int typeIdentifier, int horizontal, int vertical, int owner, int flags) {
-        this.sourceOffset   = sourceOffset;
-        this.typeIdentifier = typeIdentifier;
-        this.horizontal     = horizontal;
-        this.vertical       = vertical;
-        this.owner          = owner;
-        this.flags          = flags;
+    ChkThingy(int sourceOffset, int typeId, int horizontal, int vertical, int owner, int flags) {
+        this.sourceOffset = sourceOffset;
+
+        this.typeId     = typeId;
+        this.horizontal = horizontal;
+        this.vertical   = vertical;
+        this.owner      = owner;
+        this.flags      = flags;
     }
 
     /**
@@ -62,8 +64,8 @@ public final class ChkThingy {
     /**
      * @return the unsigned unit or sprite type WORD
      */
-    public int getTypeIdentifier() {
-        return this.typeIdentifier;
+    public int getTypeId() {
+        return this.typeId;
     }
 
     /**
@@ -98,8 +100,8 @@ public final class ChkThingy {
      * @return the owner passed to the constructor: the neutral player for the door unit types {@code 205..208}, otherwise the record owner
      */
     public int getCreationOwner() {
-        return !this.isSprite() && this.typeIdentifier >= ScrUnitIds.SPECIAL_UPPER_LEVEL_DOOR &&
-               this.typeIdentifier <= ScrUnitIds.SPECIAL_RIGHT_PIT_DOOR
+        return !this.isSprite() && this.typeId >= ScrUnitIds.SPECIAL_UPPER_LEVEL_DOOR &&
+               this.typeId <= ScrUnitIds.SPECIAL_RIGHT_PIT_DOOR
                ? NEUTRAL_OWNER
                : this.owner;
     }

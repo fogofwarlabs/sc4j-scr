@@ -88,7 +88,7 @@ final class UnitQueriesTest {
     private static final int WRAPPING_RANK_INCREASE = 10;
 
     /**
-     * The expected unit types: a Marine, a Firebat, a Hatchery, a Lair, a Sunken Colony and the type identifier {@code None}.
+     * The expected unit types: a Marine, a Firebat, a Hatchery, a Lair, a Sunken Colony and the type ID {@code None}.
      */
     private static final int MARINE_TYPE = 0;
     private static final int FIREBAT_TYPE = 32;
@@ -97,7 +97,7 @@ final class UnitQueriesTest {
     private static final int SUNKEN_COLONY_TYPE = 146;
     private static final int NO_UNIT_TYPE = 228;
     /**
-     * The expected cloaking technologies: Cloaking Field, Personnel Cloaking and the technology identifier {@code None}.
+     * The expected cloaking technologies: Cloaking Field, Personnel Cloaking and the technology ID {@code None}.
      */
     private static final int CLOAKING_FIELD_TECHNOLOGY = 9;
     private static final int PERSONNEL_CLOAKING_TECHNOLOGY = 10;

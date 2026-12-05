@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.ability;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.movement.MovementSystem;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
@@ -124,14 +125,14 @@ public final class UnitInfestation {
 
             queen.setPrimaryOrderState(CAST_STATE_APPROACHING);
         } else if (queen.getPrimaryOrderState() == CAST_STATE_APPROACHING) {
-            if (this.game.getEngineGame().getMovement().isAtDestination(queen)) {
+            if (this.game.getEngineGame().getSystem(MovementSystem.KEY).isAtDestination(queen)) {
                 if (target != null && this.canBeInfested(target) && (queen.getStatus() & UnitStatusFlags.IMMOVABLE) == 0) {
                     this.game.getOrders().issue(queen, ScrOrderIds.INFESTING_COMMAND_CENTER, target, 0, 0, ScrUnitIds.NONE, false, instructionLimit);
                 } else {
                     this.game.getOrders().finishOrder(queen, instructionLimit);
                 }
             } else if (target != null) {
-                this.game.getEngineGame().getCombat().pursueTarget(queen, target, instructionLimit);
+                this.game.getUnitAttack().tryFollowTarget(queen, target, instructionLimit);
             }
         }
     }

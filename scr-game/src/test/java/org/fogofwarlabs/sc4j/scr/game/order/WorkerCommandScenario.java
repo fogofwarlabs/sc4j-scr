@@ -2,7 +2,6 @@ package org.fogofwarlabs.sc4j.scr.game.order;
 
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
-import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.SelectionRequest;
 import org.fogofwarlabs.sc4j.scr.game.player.Player;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerRelations;
@@ -60,7 +59,7 @@ public final class WorkerCommandScenario {
      * @return the created {@link Game} instance
      */
     public static @NotNull Game createGame(@NotNull GameData gameData, int workerType) {
-        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, 0, new int[MAP_TILE_COUNT]), new LcgRandom(RANDOM_SEED));
+        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, 0, new int[MAP_TILE_COUNT]), RANDOM_SEED);
 
         game.getUnitSystem().initializeUnitPool(UNIT_CAPACITY);
         game.getSpriteSystem().initializeSpritePool(SPRITE_CAPACITY);
@@ -92,7 +91,7 @@ public final class WorkerCommandScenario {
         Unit resource = resourceUnitPool.getUnit(RESOURCE_POOL_INDEX);
 
         resource.setUnitId(ScrUnitIds.RESOURCE_MINERAL_FIELD);
-        resource.setSprite(SpriteScenario.createSprite(0, RESOURCE_POSITION, RESOURCE_POSITION, RESOURCE_ELEVATION));
+        resource.setSprite(SpriteScenario.createUnitSprite(game, 0, RESOURCE_POSITION, RESOURCE_POSITION, RESOURCE_ELEVATION));
 
         UnitSelection selection = new UnitSelection(workerPool, false, 0, LOCAL_PLAYER_INDEX);
 

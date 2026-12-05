@@ -1,6 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.unit;
 
-import org.fogofwarlabs.sc4j.engine.content.type.ContentType;
+import org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry;
 import org.fogofwarlabs.sc4j.scr.content.*;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
 import org.fogofwarlabs.sc4j.scr.data.type.constant.UnitTypeFlags;
@@ -583,7 +583,7 @@ public final class UnitQueries {
         int capacity = this.game.requireGameData().getUnitTypes().getHangarCapacity(type);
 
         // The hero and upgrade capacities are the hangar capacity modifier of the game.
-        return capacity == 0 ? 0 : this.game.applyModifiers(ScrStats.HANGAR_CAPACITY, unit.getOwnerIndex(), type, ContentType.NO_INDEX, capacity);
+        return capacity == 0 ? 0 : this.game.applyModifiers(ScrStats.HANGAR_CAPACITY, unit.getOwnerIndex(), type, TypeRegistry.NO_INDEX, capacity);
     }
 
     /**

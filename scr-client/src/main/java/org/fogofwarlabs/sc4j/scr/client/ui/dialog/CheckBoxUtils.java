@@ -1,6 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.client.ui.dialog;
 
-import org.fogofwarlabs.sc4j.engine.resource.dialog.DialogControl;
+import org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrControlType;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrDialogControlUtils;
 import org.jetbrains.annotations.NotNull;
@@ -59,7 +59,7 @@ public final class CheckBoxUtils {
      */
     public static void draw(@NotNull DialogPainter canvas,
                             @NotNull String sheetPath,
-                            @NotNull DialogControl control,
+                            @NotNull ControlDefinition control,
                             float left, float top,
                             @NotNull String text,
                             boolean checked,

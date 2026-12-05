@@ -141,13 +141,13 @@ public final class ReplayCommandDescription {
                 details.add(String.format(Locale.ROOT,
                                           target.getHandleWidthBytes() == Short.BYTES ? "Target 0x%04X" : "Target 0x%08X",
                                           target.getTargetHandle()));
-                details.add("Unit type " + target.getUnitTypeIdentifier() + (target.getQueueFlags() != 0 ? ", queued" : ""));
+                details.add("Unit type " + target.getUnitTypeId() + (target.getQueueFlags() != 0 ? ", queued" : ""));
 
                 if (target.getOperation() == ReplayTargetCommand.Operation.RIGHT_CLICK) {
                     return new ReplayCommandDescription("Right click", details);
                 }
 
-                details.add(0, "Order " + target.getOrderIdentifier());
+                details.add(0, "Order " + target.getOrderId());
 
                 return new ReplayCommandDescription("Targeted order", details);
             } catch (IOException exception) {

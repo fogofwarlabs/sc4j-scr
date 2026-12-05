@@ -22,13 +22,13 @@ import org.jetbrains.annotations.NotNull;
  * Transfers a unit between players while keeping accounting, enemy targeting and upgrade state consistent.
  */
 public final class UnitOwnership {
-    private static final int @NotNull [] NO_IDENTIFIERS = {};
+    private static final int @NotNull [] NO_IDS = {};
 
     /**
      * Returns the technologies a receiving player gains with a unit type.
      *
      * @param unitType the unit type, the base type of an added type ({@link Game#getBaseType(int)})
-     * @return the technology identifiers, in grant order
+     * @return the technology IDs, in grant order
      */
     private static int @NotNull [] getGrantedTechnologies(int unitType) {
         return switch (ScrUnitIds.requireValidOrAdded(unitType)) {
@@ -52,7 +52,7 @@ public final class UnitOwnership {
             case ScrUnitIds.PROTOSS_HIGH_TEMPLAR -> new int[]{ScrTechIds.ARCHON_WARP, ScrTechIds.PSIONIC_STORM, ScrTechIds.HALLUCINATION};
             case ScrUnitIds.PROTOSS_ARBITER -> new int[]{ScrTechIds.RECALL, ScrTechIds.STASIS_FIELD};
             case ScrUnitIds.ZERG_LURKER -> new int[]{ScrTechIds.LURKER_ASPECT};
-            default -> NO_IDENTIFIERS;
+            default -> NO_IDS;
         };
     }
 
@@ -60,7 +60,7 @@ public final class UnitOwnership {
      * Returns the upgrades whose level a receiving player gains with a unit type.
      *
      * @param unitType the unit type, the base type of an added type ({@link Game#getBaseType(int)})
-     * @return the upgrade identifiers, in grant order
+     * @return the upgrade IDs, in grant order
      */
     private static int @NotNull [] getGrantedUpgrades(int unitType) {
         return switch (ScrUnitIds.requireValidOrAdded(unitType)) {
@@ -89,7 +89,7 @@ public final class UnitOwnership {
             case ScrUnitIds.PROTOSS_CARRIER -> new int[]{ScrUpgradeIds.CARRIER_CAPACITY};
             case ScrUnitIds.PROTOSS_REAVER -> new int[]{ScrUpgradeIds.SCARAB_DAMAGE, ScrUpgradeIds.REAVER_CAPACITY};
             case ScrUnitIds.PROTOSS_OBSERVER -> new int[]{ScrUpgradeIds.SENSOR_ARRAY, ScrUpgradeIds.GRAVITIC_BOOSTERS};
-            default -> NO_IDENTIFIERS;
+            default -> NO_IDS;
         };
     }
 
@@ -131,7 +131,7 @@ public final class UnitOwnership {
             simulation.reportOwnerChanged(unit, owner);
         }
 
-        this.game.getEngineGame().getUnitLifecycle().notifyRemoved(unit, false);
+        this.game.getHooks().notifyRemoved(unit, false);
 
         ScrUnitTypeView units = this.game.requireGameData().getUnitTypes();
         UnitAccounting accounting = this.game.getPlayerTable().getUnitAccounting();
@@ -210,7 +210,7 @@ public final class UnitOwnership {
         }
 
         // The new owner's computer AI takes the unit before the turret follows.
-        this.game.getEngineGame().getUnitLifecycle().notifyAdopted(unit, instructionLimit);
+        this.game.getHooks().notifyAdopted(unit, instructionLimit);
 
         // The turret changes owner with its main unit.
         Unit turret = unit.getSubunit();
@@ -222,7 +222,7 @@ public final class UnitOwnership {
 
         this.game.getUnitSpeed().updateUpgradeFlags(unit, instructionLimit);
 
-        this.game.getEngineGame().getUnitLifecycle().notifyOwnerChanged(unit, instructionLimit);
+        this.game.getHooks().notifyOwnerChanged(unit, instructionLimit);
     }
 
     /**
@@ -381,27 +381,27 @@ public final class UnitOwnership {
         PlayerTechnology technology = this.game.getPlayerTable().getPlayerTechnology();
         PlayerUpgrades upgrades = this.game.getPlayerTable().getPlayerUpgrades();
 
-        for (int technologyIdentifier : getGrantedTechnologies(baseType)) {
+        for (int technologyId : getGrantedTechnologies(baseType)) {
             if (technology == null) {
                 throw Exceptions.newUnsupportedOperationException("Unit transfer requires player technology state.");
             }
 
-            if (!technology.isResearched(owner, technologyIdentifier)) {
-                technology.setResearched(owner, technologyIdentifier, true);
+            if (!technology.isResearched(owner, technologyId)) {
+                technology.setResearched(owner, technologyId, true);
             }
         }
 
-        for (int upgradeIdentifier : getGrantedUpgrades(baseType)) {
+        for (int upgradeId : getGrantedUpgrades(baseType)) {
             if (upgrades == null) {
                 throw Exceptions.newUnsupportedOperationException("Unit transfer requires player upgrade state.");
             }
 
-            int level = upgrades.getLevel(unit.getOwnerIndex(), upgradeIdentifier);
+            int level = upgrades.getLevel(unit.getOwnerIndex(), upgradeId);
 
-            if (upgrades.getLevel(owner, upgradeIdentifier) < level) {
+            if (upgrades.getLevel(owner, upgradeId) < level) {
                 upgradesGranted = true;
 
-                upgrades.setLevel(owner, upgradeIdentifier, level);
+                upgrades.setLevel(owner, upgradeId, level);
             }
         }
 

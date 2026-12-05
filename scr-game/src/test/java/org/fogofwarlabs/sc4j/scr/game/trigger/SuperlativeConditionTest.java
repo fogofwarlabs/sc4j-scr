@@ -54,7 +54,7 @@ final class SuperlativeConditionTest {
      *
      * @param context the trigger evaluation context
      */
-    private static void runFirstPass(@NotNull TriggerContext context) {
+    private static void runFirstPass(@NotNull ScrTriggerContext context) {
         ScrTriggerSystem.update(context, FRAME_DURATION, REPLAY_GAME, 0, 0);
         ScrTriggerSystem.update(context, FRAME_DURATION, REPLAY_GAME, 0, 0);
     }
@@ -82,16 +82,16 @@ final class SuperlativeConditionTest {
      * @param records    the encoded trigger records
      * @return the initialized trigger context
      */
-    private static @NotNull TriggerContext createContext(@NotNull Player @NotNull [] players,
-                                                         @NotNull UnitAccounting accounting,
-                                                         byte @NotNull [] records) {
+    private static @NotNull ScrTriggerContext createContext(@NotNull Player @NotNull [] players,
+                                                            @NotNull UnitAccounting accounting,
+                                                            byte @NotNull [] records) {
         int[] types = new int[PlayerTable.PLAYER_SLOTS];
 
         for (int index = 0; index < PlayerTable.PLAYABLE_PLAYER_SLOTS; index++) {
             types[index] = players[index].getType();
         }
 
-        TriggerContext context = new TriggerContext();
+        ScrTriggerContext context = new ScrTriggerContext();
 
         context.initializeClassicPlayerRecords(players);
         context.loadRecords(records);
@@ -106,7 +106,7 @@ final class SuperlativeConditionTest {
         UnitAccounting accounting = PlayerProgressTestUtils.createUnitAccounting();
         byte[] records = createRecord(TriggerConditionIds.MOST_KILLS, ScrUnitIds.ZERG_ZERGLING, 0);
         Player[] players = createPlayers();
-        TriggerContext context = createContext(players, accounting, records);
+        ScrTriggerContext context = createContext(players, accounting, records);
 
         runFirstPass(context);
 
@@ -122,7 +122,7 @@ final class SuperlativeConditionTest {
         players[0].setMinerals(10);
         players[1].setMinerals(5);
 
-        TriggerContext context = createContext(players, PlayerProgressTestUtils.createUnitAccounting(), records);
+        ScrTriggerContext context = createContext(players, PlayerProgressTestUtils.createUnitAccounting(), records);
 
         runFirstPass(context);
 
@@ -138,7 +138,7 @@ final class SuperlativeConditionTest {
         players[0].setMinerals(-1);
         players[1].setMinerals(5);
 
-        TriggerContext context = createContext(players, PlayerProgressTestUtils.createUnitAccounting(), records);
+        ScrTriggerContext context = createContext(players, PlayerProgressTestUtils.createUnitAccounting(), records);
 
         runFirstPass(context);
 

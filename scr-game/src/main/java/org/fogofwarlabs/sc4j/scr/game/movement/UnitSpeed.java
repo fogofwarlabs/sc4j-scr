@@ -1,8 +1,8 @@
 package org.fogofwarlabs.sc4j.scr.game.movement;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.content.modifier.Stat;
-import org.fogofwarlabs.sc4j.engine.content.type.ContentType;
+import org.fogofwarlabs.sc4j.engine.content.type.Stat;
+import org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrFlingyTypeView;
 import org.fogofwarlabs.sc4j.scr.game.extension.ScrSimulationPlugins;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameExecutionScope;
@@ -142,8 +142,8 @@ public final class UnitSpeed {
             throw Exceptions.newUnsupportedOperationException("Ownership speed upgrades require player upgrade levels.");
         }
 
-        boolean cooldown = this.game.applyModifiers(Stat.WEAPON_COOLDOWN, unit.getOwnerIndex(), unitType, ContentType.NO_INDEX, 0) > 0;
-        boolean speed = this.game.applyModifiers(Stat.TOP_SPEED, unit.getOwnerIndex(), unitType, ContentType.NO_INDEX, 0) > 0;
+        boolean cooldown = this.game.applyModifiers(Stat.WEAPON_COOLDOWN, unit.getOwnerIndex(), unitType, TypeRegistry.NO_INDEX, 0) > 0;
+        boolean speed = this.game.applyModifiers(Stat.TOP_SPEED, unit.getOwnerIndex(), unitType, TypeRegistry.NO_INDEX, 0) > 0;
         int status = unit.getStatus();
         boolean changed = ((status & UnitStatusFlags.SPEED_UPGRADE) != 0) != speed || ((status & UnitStatusFlags.COOLDOWN_UPGRADE) != 0) != cooldown;
 

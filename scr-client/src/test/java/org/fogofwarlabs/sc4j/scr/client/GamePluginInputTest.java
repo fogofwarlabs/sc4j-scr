@@ -30,14 +30,16 @@ final class GamePluginInputTest {
     private static final class RecordingPlugin implements ScrGamePlugin {
         private final int consumedKey;
         private final ScrMouseInput.@NotNull Button consumedButton;
+
         private final @NotNull List<ScrKeyInput> keys;
         private final @NotNull List<ScrMouseInput> buttons;
 
         private RecordingPlugin(int consumedKey, ScrMouseInput.@NotNull Button consumedButton) {
             this.consumedKey    = consumedKey;
             this.consumedButton = consumedButton;
-            this.keys           = new ArrayList<>();
-            this.buttons        = new ArrayList<>();
+
+            this.keys    = new ArrayList<>();
+            this.buttons = new ArrayList<>();
         }
 
         @Override

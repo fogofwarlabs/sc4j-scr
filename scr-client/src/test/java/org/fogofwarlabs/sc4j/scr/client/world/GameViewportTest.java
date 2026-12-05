@@ -20,12 +20,10 @@ final class GameViewportTest {
     private static final int TALL_WINDOW_HEIGHT = 1000;
     private static final int WIDE_WINDOW_WIDTH = 1920;
     private static final int WIDE_WINDOW_HEIGHT = 1080;
-    private static final int MAP_SIZE = 128 * 32;
 
     private static final float SCALE_TOLERANCE = 1e-6f;
     private static final float FINE_TOLERANCE = 1e-4f;
     private static final float PIXEL_TOLERANCE = 1e-3f;
-    private static final float CAMERA_TOLERANCE = 1e-2f;
     private static final int ROUNDING_TOLERANCE = 1;
     private static final float HALF = 2f;
 
@@ -170,38 +168,13 @@ final class GameViewportTest {
     }
 
     @Test
-    void camera_limits_follow_game_view_at_any_zoom() {
-        int mapWidth = MAP_SIZE;
-        int mapHeight = MAP_SIZE;
-
+    void view_tiles_follow_the_window_at_any_zoom() {
         for (float zoom : new float[]{0.5f, 1.5f, 2.25f}) {
             GameViewport tall = createViewport(TALL_WINDOW_WIDTH, TALL_WINDOW_HEIGHT, true, true);
 
-            Assertions.assertEquals(0, tall.getMinimumCameraX(zoom), FINE_TOLERANCE);
-            Assertions.assertEquals(mapWidth - TALL_WINDOW_WIDTH / zoom, tall.getMaximumCameraX(zoom, mapWidth), PIXEL_TOLERANCE);
-            Assertions.assertEquals(mapHeight - tall.getPlayRows() / zoom, tall.getMaximumCameraY(zoom, mapHeight), PIXEL_TOLERANCE);
             Assertions.assertEquals(Math.round(TALL_WINDOW_WIDTH / zoom), tall.getViewTileWidth(zoom));
             Assertions.assertEquals(Math.round(TALL_WINDOW_HEIGHT / zoom), tall.getViewTileHeight(zoom));
-
-            GameViewport standardDefinitionViewport = createViewport(WIDE_WINDOW_WIDTH, WIDE_WINDOW_HEIGHT, false, true);
-
-            Assertions.assertEquals(-240 / zoom, standardDefinitionViewport.getMinimumCameraX(zoom), PIXEL_TOLERANCE);
-            Assertions.assertEquals(mapWidth - 1680 / zoom, standardDefinitionViewport.getMaximumCameraX(zoom, mapWidth), PIXEL_TOLERANCE);
         }
-
-        // A camera on the tall viewport reaches the map's top and stops at its bottom above the console.
-        GameViewport viewport = createViewport(TALL_WINDOW_WIDTH, TALL_WINDOW_HEIGHT, true, true);
-        ClientCamera camera = new ClientCamera(mapWidth, mapHeight);
-
-        camera.setViewport(viewport);
-        camera.setNativeZoom();
-        camera.pan(0, -1_000_000);
-
-        Assertions.assertEquals(0, camera.getY(), FINE_TOLERANCE);
-
-        camera.pan(0, 1_000_000);
-
-        Assertions.assertEquals(mapHeight, camera.screenToWorldY(viewport.getPlayRows()), CAMERA_TOLERANCE);
     }
 
     @Test
@@ -339,6 +312,29 @@ final class GameViewportTest {
         viewport.setInterface(false, false, false);
 
         assertClip(0, 0, WIDE_WINDOW_WIDTH, WIDE_WINDOW_HEIGHT, viewport.getPlayClip(), PIXEL_TOLERANCE);
+    }
+
+    @Test
+    void full_height_view_keeps_the_game_columns_and_gives_the_play_view_every_row() {
+        // The 4:3 frame in a 1920x1080 window: the native scale shows 480 rows, 383 of them above the console.
+        GameViewport viewport = createViewport(WIDE_WINDOW_WIDTH, WIDE_WINDOW_HEIGHT, false, true);
+        float zoom = viewport.getNativeZoom();
+
+        Assertions.assertFalse(viewport.isFullHeightView());
+        Assertions.assertEquals(PLAY_VIEW_ROWS, viewport.getPlayMapRows(zoom));
+        Assertions.assertTrue(viewport.getViewInsetBottom(WIDE_WINDOW_HEIGHT) > 0, "the console covers the rows below the play view");
+
+        viewport.setInterface(false, true, true);
+
+        Assertions.assertTrue(viewport.isFullHeightView());
+        Assertions.assertEquals(viewport.getViewTileHeight(zoom), viewport.getPlayMapRows(zoom));
+        Assertions.assertEquals(0, viewport.getViewInsetBottom(WIDE_WINDOW_HEIGHT));
+        Assertions.assertEquals(240, viewport.getGameLeft(), PIXEL_TOLERANCE);
+        Assertions.assertEquals(1680, viewport.getGameRight(), PIXEL_TOLERANCE);
+
+        viewport.setInterface(false, false, false);
+
+        Assertions.assertTrue(viewport.isFullHeightView(), "without a console the play view is the whole window");
     }
 
     @Test

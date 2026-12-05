@@ -86,6 +86,7 @@ public final class AssetResolver {
 
 
     private final @NotNull CascStorage storage;
+
     private final @NotNull AssetSet set;
     private final @NotNull String skinFolder;
     private final @NotNull String locale;
@@ -99,7 +100,8 @@ public final class AssetResolver {
      * @param locale     the locale, such as {@code koKR}
      */
     public AssetResolver(@NotNull CascStorage storage, @NotNull AssetSet set, @NotNull String skinFolder, @NotNull String locale) {
-        this.storage    = storage;
+        this.storage = storage;
+
         this.set        = set;
         this.skinFolder = set.isHd() ? skinFolder : "";
         this.locale     = locale;

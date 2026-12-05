@@ -81,7 +81,7 @@ public final class UnitResourceSearch {
         int candidateY = (short) candidate.requireSprite().getY();
         int candidateX = (short) candidate.requireSprite().getX();
 
-        return this.game.getEngineGame().getPathfinding().isReachable(worker, candidateX, candidateY);
+        return this.game.getUnitPositioning().isGroundReachable(worker, candidateX, candidateY);
     }
 
 

@@ -1,7 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.path;
 
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
-import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
@@ -83,7 +82,7 @@ final class UnitPathUpdateTest {
         Arrays.fill(flags, MapTileFlags.WALKABLE);
 
         GameMap map = new GameMap(MAP_SIDE_TILES, MAP_SIDE_TILES, 0, new int[TILE_COUNT], flags);
-        Game game = Game.create(gameData, map, new LcgRandom(1));
+        Game game = Game.create(gameData, map, 1);
 
         game.getUnitSystem().initializeUnitPool(1);
         game.initializeUnitSpatialIndex();
@@ -112,7 +111,7 @@ final class UnitPathUpdateTest {
         unit.setPathCollisionFlags(UnitInitializer.GROUND_ELEVATION_PATH_FLAG);
         unit.setPositionX(UNIT_POSITION);
         unit.setPositionY(UNIT_POSITION);
-        unit.setSprite(SpriteScenario.createSprite(0, UNIT_POSITION, UNIT_POSITION, 0));
+        unit.setSprite(SpriteScenario.createUnitSprite(game, 0, UNIT_POSITION, UNIT_POSITION, 0));
         unit.setMovementDestinationX(DESTINATION_X);
         unit.setMovementDestinationY(UNIT_POSITION);
 

@@ -92,18 +92,18 @@ final class PlayerSlotsTest {
     }
 
     @Test
-    void is_player_identifier_should_accept_only_player_and_observer_ids() {
+    void is_player_id_should_accept_only_player_and_observer_ids() {
         int lastObserver = PlayerTable.FIRST_OBSERVER_SLOT + PlayerTable.OBSERVER_SLOTS - 1;
 
-        Assertions.assertTrue(PlayerSlots.isPlayerIdentifier(HOST_PLAYER));
-        Assertions.assertTrue(PlayerSlots.isPlayerIdentifier(PlayerTable.PLAYABLE_PLAYER_SLOTS - 1));
-        Assertions.assertTrue(PlayerSlots.isPlayerIdentifier(PlayerTable.FIRST_OBSERVER_SLOT));
-        Assertions.assertTrue(PlayerSlots.isPlayerIdentifier(lastObserver));
+        Assertions.assertTrue(PlayerSlots.isPlayerId(HOST_PLAYER));
+        Assertions.assertTrue(PlayerSlots.isPlayerId(PlayerTable.PLAYABLE_PLAYER_SLOTS - 1));
+        Assertions.assertTrue(PlayerSlots.isPlayerId(PlayerTable.FIRST_OBSERVER_SLOT));
+        Assertions.assertTrue(PlayerSlots.isPlayerId(lastObserver));
 
-        Assertions.assertFalse(PlayerSlots.isPlayerIdentifier(-1));
-        Assertions.assertFalse(PlayerSlots.isPlayerIdentifier(PlayerTable.PLAYABLE_PLAYER_SLOTS), "the ids 8..11 name no one");
-        Assertions.assertFalse(PlayerSlots.isPlayerIdentifier(RECORDS - 1));
-        Assertions.assertFalse(PlayerSlots.isPlayerIdentifier(lastObserver + 1));
+        Assertions.assertFalse(PlayerSlots.isPlayerId(-1));
+        Assertions.assertFalse(PlayerSlots.isPlayerId(PlayerTable.PLAYABLE_PLAYER_SLOTS), "the ids 8..11 name no one");
+        Assertions.assertFalse(PlayerSlots.isPlayerId(RECORDS - 1));
+        Assertions.assertFalse(PlayerSlots.isPlayerId(lastObserver + 1));
     }
 
     @Test

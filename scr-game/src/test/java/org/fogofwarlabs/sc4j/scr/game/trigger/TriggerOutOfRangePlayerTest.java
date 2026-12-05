@@ -50,7 +50,7 @@ final class TriggerOutOfRangePlayerTest {
     private static final int HUMAN_SCRIPT = 0x3069562B;
     private static final int COMPUTER_SCRIPT = 'Z' | 'B' << 8 | '3' << 16 | 'C' << 24;
 
-    private static @NotNull TriggerContext createContext(int location0Left, int location6Left, int switches24) {
+    private static @NotNull ScrTriggerContext createContext(int location0Left, int location6Left, int switches24) {
         int[] types = new int[PlayerTable.PLAYER_SLOTS];
         Player[] players = new Player[PlayerTable.PLAYABLE_PLAYER_SLOTS];
 
@@ -66,7 +66,7 @@ final class TriggerOutOfRangePlayerTest {
         LittleEndianUtils.writeInt32(locations, 0, location0Left);
         LittleEndianUtils.writeInt32(locations, DIAGONAL_LOCATION * LOCATION_SIZE, location6Left);
 
-        TriggerContext context = new TriggerContext();
+        ScrTriggerContext context = new ScrTriggerContext();
 
         context.initializeClassicPlayerRecords(players);
         context.loadLocations(locations);
@@ -80,13 +80,14 @@ final class TriggerOutOfRangePlayerTest {
         return context;
     }
 
-    private static int readSwitchBytes24(@NotNull TriggerContext context) {
+    private static int readSwitchBytes24(@NotNull ScrTriggerContext context) {
         return ((ClassicAddressSpace) ExtendedDeathsUtils.getExtendedDeathsOperations(context)).readDword(GAME_DATA + SWITCH_BYTES_24);
     }
 
+
     @Test
     void set_alliance_status_of_player_131_writes_its_row_after_the_table() {
-        TriggerContext context = createContext(0x0203, 0, 0x00080100);
+        ScrTriggerContext context = createContext(0x0203, 0, 0x00080100);
         byte[] table = context.requireRelations().getAllianceBytes();
 
         context.writeCurrentPlayerDword(OUT_OF_RANGE_PLAYER);
@@ -100,7 +101,7 @@ final class TriggerOutOfRangePlayerTest {
 
     @Test
     void set_alliance_status_keeps_the_row_when_the_diagonal_holds_the_value() {
-        TriggerContext context = createContext(0x0203, 0x01000000, 0x00080100);
+        ScrTriggerContext context = createContext(0x0203, 0x01000000, 0x00080100);
 
         context.writeCurrentPlayerDword(OUT_OF_RANGE_PLAYER);
         TriggerActionsUtils.setAllianceStatus(context, OUT_OF_RANGE_PLAYER, 9, PlayerRelations.ALLIED);
@@ -111,7 +112,7 @@ final class TriggerOutOfRangePlayerTest {
 
     @Test
     void player_12_of_player_11_is_the_first_byte_after_the_table() {
-        TriggerContext context = createContext(0, 0, 0);
+        ScrTriggerContext context = createContext(0, 0, 0);
 
         context.writeCurrentPlayerDword(PlayerTable.NEUTRAL_PLAYER_ID);
         TriggerActionsUtils.setAllianceStatus(context, PlayerTable.NEUTRAL_PLAYER_ID, PlayerTable.PLAYER_SLOTS, PlayerRelations.ALLIED_VICTORY);
@@ -123,11 +124,11 @@ final class TriggerOutOfRangePlayerTest {
 
     @Test
     void foes_of_player_131_compare_the_bytes_after_the_table() {
-        TriggerContext context = createContext(0, 0, 0x00000100);
+        ScrTriggerContext context = createContext(0, 0, 0x00000100);
 
         context.writeCurrentPlayerDword(OUT_OF_RANGE_PLAYER);
 
-        int first = TriggerPlayersUtils.getNextSelectedPlayer(context, TriggerPlayerSelectors.FOES, TriggerContext.WALK_START);
+        int first = TriggerPlayersUtils.getNextSelectedPlayer(context, TriggerPlayerSelectors.FOES, ScrTriggerContext.WALK_START);
 
         Assertions.assertEquals(0, first, "Switch byte 24 is 0: player 0 is a foe.");
         Assertions.assertEquals(PlayerTable.PLAYER_SLOTS, TriggerPlayersUtils.getNextSelectedPlayer(context, TriggerPlayerSelectors.FOES, first),
@@ -136,16 +137,17 @@ final class TriggerOutOfRangePlayerTest {
 
     @Test
     void mission_objectives_of_a_player_past_11_write_the_game_data_dword() {
-        TriggerContext context = createContext(0, 0, 0);
+        ScrTriggerContext context = createContext(0, 0, 0);
 
-        ExtendedDeathsUtils.writeGameDataDword(context, TriggerContext.MISSION_OBJECTIVES_OFFSET + Integer.BYTES * LOCATION_0_OBJECTIVES_PLAYER, 77);
+        ExtendedDeathsUtils.writeGameDataDword(context, ScrTriggerContext.MISSION_OBJECTIVES_OFFSET + Integer.BYTES * LOCATION_0_OBJECTIVES_PLAYER,
+                                               77);
 
         Assertions.assertEquals(77, context.getLocation(0).getLeft());
     }
 
     @Test
     void result_bytes_past_player_7_address_the_trigger_globals() {
-        TriggerContext context = createContext(0, 0, 0);
+        ScrTriggerContext context = createContext(0, 0, 0);
 
         context.setPlayerResult(OUT_OF_RANGE_PLAYER, TriggerPlayerResults.SECURED);
 
@@ -162,7 +164,7 @@ final class TriggerOutOfRangePlayerTest {
 
     @Test
     void waits_of_player_131_use_the_fallback_record_bytes() {
-        TriggerContext context = createContext(0, 0, 0);
+        ScrTriggerContext context = createContext(0, 0, 0);
 
         Assertions.assertFalse(context.isWaiting(OUT_OF_RANGE_PLAYER));
 
@@ -182,7 +184,7 @@ final class TriggerOutOfRangePlayerTest {
 
     @Test
     void player_records_follow_the_native_lookup() {
-        TriggerContext context = createContext(0, 0, 0);
+        ScrTriggerContext context = createContext(0, 0, 0);
 
         Assertions.assertEquals(PlayerTypes.HUMAN, context.getPlayerType(1));
         Assertions.assertEquals(PlayerTypes.NONE, context.getPlayerType(OUT_OF_RANGE_PLAYER), "Observer record 15.");
@@ -194,17 +196,18 @@ final class TriggerOutOfRangePlayerTest {
 
     @Test
     void run_ai_script_reads_the_record_only_for_computer_scripts() {
-        TriggerContext context = createContext(0, 0, 0);
+        ScrTriggerContext context = createContext(0, 0, 0);
 
         Assertions.assertTrue(TriggerActionsUtils.canRunScript(context, HUMAN_SCRIPT, OUT_OF_RANGE_PLAYER));
         Assertions.assertTrue(TriggerActionsUtils.canRunScript(context, HUMAN_SCRIPT, PAST_RECORDS_PLAYER), "No record is read.");
         Assertions.assertFalse(TriggerActionsUtils.canRunScript(context, COMPUTER_SCRIPT, OUT_OF_RANGE_PLAYER));
-        Assertions.assertThrows(UnsupportedOperationException.class, () -> TriggerActionsUtils.canRunScript(context, COMPUTER_SCRIPT, PAST_RECORDS_PLAYER));
+        Assertions.assertThrows(UnsupportedOperationException.class,
+                                () -> TriggerActionsUtils.canRunScript(context, COMPUTER_SCRIPT, PAST_RECORDS_PLAYER));
     }
 
     @Test
     void opponents_of_a_player_from_8_count_none() {
-        TriggerContext context = createContext(0, 0, 0);
+        ScrTriggerContext context = createContext(0, 0, 0);
 
         Assertions.assertEquals(1, TriggerConditions.countOpponents(context, 0));
         Assertions.assertEquals(0, TriggerConditions.countOpponents(context, OUT_OF_RANGE_PLAYER));

@@ -17,7 +17,7 @@ import org.fogofwarlabs.sc4j.scr.game.session.setup.LobbyResolution;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.MeleeGameSetup;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
-import org.fogofwarlabs.sc4j.scr.game.trigger.TriggerContext;
+import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerContext;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitPool;
 import org.jetbrains.annotations.NotNull;
@@ -105,7 +105,7 @@ final class LanTeamCaptureTheFlagTest {
                                                                  VIEWPORT_WIDTH, VIEWPORT_HEIGHT,
                                                                  INSTRUCTION_LIMIT);
 
-            runtime.start(0, 0);
+            runtime.start(0);
 
             Assertions.assertNull(runtime.getFailure());
 
@@ -133,15 +133,13 @@ final class LanTeamCaptureTheFlagTest {
 
             Assertions.assertEquals(TEAMS, beacons, "One beacon per team with a player.");
 
-            TriggerContext triggers = game.getTriggerContext();
+            ScrTriggerContext triggers = game.getTriggerContext();
 
             Assertions.assertNotNull(triggers);
             Assertions.assertEquals(CAPTURE_THE_FLAG_TRIGGER_RECORDS, triggers.getPlayerRecordCount(live.getLocalPlayer()));
 
-            int tick = 0;
-
             while (game.getCurrentFrame() < FRAMES) {
-                Assertions.assertTrue(runtime.step(FRAME_MILLISECONDS, tick += FRAME_MILLISECONDS));
+                Assertions.assertTrue(runtime.step(FRAME_MILLISECONDS));
                 Assertions.assertNull(runtime.getFailure());
             }
         }

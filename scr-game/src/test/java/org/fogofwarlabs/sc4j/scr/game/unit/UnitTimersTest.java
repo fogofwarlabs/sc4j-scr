@@ -2,7 +2,6 @@ package org.fogofwarlabs.sc4j.scr.game.unit;
 
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
-import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.game.sprite.Sprite;
@@ -131,7 +130,7 @@ final class UnitTimersTest {
 
     @Test
     void matches_native_timer_update_cases() throws Exception {
-        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, 0, new int[MAP_TILE_COUNT]), new LcgRandom(0));
+        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, 0, new int[MAP_TILE_COUNT]), 0);
         MessageDigest digest = MessageDigest.getInstance(DIGEST_ALGORITHM);
 
         for (int unitType : new int[]{
@@ -151,8 +150,9 @@ final class UnitTimersTest {
                 ScrUnitIds.HERO_DEVOURING_ONE
         }) {
             for (int caseIndex = 0; caseIndex < TIMER_CASE_COUNT; caseIndex++) {
-                Unit unit = UnitTestUtils.createUnit(1);
-                Sprite sprite = SpriteScenario.createSprite(0, 0, 0, 0);
+                UnitPool unitPool = new UnitPool(1);
+                Unit unit = unitPool.getUnit(1);
+                Sprite sprite = SpriteScenario.createSprite(SpriteScenario.createBoundPool(unitPool, 1), 0, 0, 0, 0);
                 SpriteImage image = SpriteScenario.createImage(0, 0, 0);
 
                 image.setModifier((caseIndex & MODIFIER_CASE_BIT) != 0 ? SECOND_IMAGE_MODIFIER : FIRST_IMAGE_MODIFIER);
@@ -197,12 +197,12 @@ final class UnitTimersTest {
 
     @Test
     void update_should_kill_a_unit_whose_lifetime_expires_after_earlier_timer_writes() {
-        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, 0, new int[MAP_TILE_COUNT]), new LcgRandom(0));
+        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, 0, new int[MAP_TILE_COUNT]), 0);
 
         game.initializeOrderPool(ORDER_CAPACITY);
 
-        Unit unit = UnitTestUtils.createUnit(1);
-        Sprite sprite = SpriteScenario.createSprite(0, 0, 0, 0);
+        Unit unit = UnitPoolScenario.createUnit(game, 1);
+        Sprite sprite = SpriteScenario.createUnitSprite(game, 0, 0, 0, 0);
 
         unit.setSprite(sprite);
 
@@ -229,7 +229,7 @@ final class UnitTimersTest {
 
     @Test
     void update_should_fail_without_a_sprite_after_cooldowns_and_before_shield_writes() {
-        Game game = Game.create(gameData, new GameMap(1, 1, 0, new int[1]), new LcgRandom(0));
+        Game game = Game.create(gameData, new GameMap(1, 1, 0, new int[1]), 0);
         Unit unit = UnitTestUtils.createUnit(1);
 
         unit.setUnitId(LAST_TYPE_WORD);
@@ -249,10 +249,9 @@ final class UnitTimersTest {
 
     @Test
     void update_should_charge_no_cloak_energy_to_a_cloaked_spellcaster_whose_type_is_past_units_dat() {
-        Game game = Game.create(gameData, new GameMap(1, 1, 0, new int[1]), new LcgRandom(0));
-        Unit unit = UnitTestUtils.createUnit(1);
+        Game game = Game.create(gameData, new GameMap(1, 1, 0, new int[1]), 0);
+        Unit unit = SpriteScenario.createUnitWithSprite(1, 0, 0, 0, 0);
 
-        unit.setSprite(SpriteScenario.createSprite(0, 0, 0, 0));
         unit.setUnitId(PAST_UNITS_DAT_SPELLCASTER_TYPE);
         unit.setStatus(UnitStatusFlags.COMPLETED | UnitStatusFlags.CLOAKED);
         unit.setEnergy(CLOAKED_ENERGY);

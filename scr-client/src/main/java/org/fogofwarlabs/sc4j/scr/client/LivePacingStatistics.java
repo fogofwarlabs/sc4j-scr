@@ -17,10 +17,12 @@ final class LivePacingStatistics {
     private static final @NotNull String REPORT_FORMAT = "frames %d/s, step avg %.1f ms max %.1f ms, render %d fps, turn waits %d ms/s longest %d ms";
 
     private long periodStart;
+
     private int frames;
     private long simulationNanoseconds;
     private long longestSimulationNanoseconds;
     private int presentedFrames;
+
     private long waitNanoseconds;
     private long longestWaitNanoseconds;
 
@@ -37,13 +39,15 @@ final class LivePacingStatistics {
      * @param now the current {@link System#nanoTime()} reading
      */
     LivePacingStatistics(long now) {
-        this.periodStart                  = now;
+        this.periodStart = now;
+
         this.frames                       = 0;
         this.simulationNanoseconds        = 0;
         this.longestSimulationNanoseconds = 0;
         this.presentedFrames              = 0;
-        this.waitNanoseconds              = 0;
-        this.longestWaitNanoseconds       = 0;
+
+        this.waitNanoseconds        = 0;
+        this.longestWaitNanoseconds = 0;
 
         this.waiting         = false;
         this.waitStart       = 0;

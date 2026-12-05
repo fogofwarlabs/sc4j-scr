@@ -2,9 +2,11 @@ package org.fogofwarlabs.sc4j.scr.game.combat;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.entity.Projectile;
-import org.fogofwarlabs.sc4j.engine.movement.MotionProfileProperties;
-import org.fogofwarlabs.sc4j.engine.movement.MovementFlags;
-import org.fogofwarlabs.sc4j.engine.movement.StandardMotionStep;
+import org.fogofwarlabs.sc4j.engine.entity.pool.EntityAllocator;
+import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
+import org.fogofwarlabs.sc4j.engine.entity.pool.SlotList;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrWeaponIds;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayLimits;
@@ -14,14 +16,17 @@ import org.fogofwarlabs.sc4j.scr.data.type.ScrWeaponTypeView;
 import org.fogofwarlabs.sc4j.scr.data.type.constant.UnitTypeFlags;
 import org.fogofwarlabs.sc4j.scr.data.type.constant.WeaponBehaviors;
 import org.fogofwarlabs.sc4j.scr.game.extension.ScrSimulationPlugins;
-import org.fogofwarlabs.sc4j.scr.game.movement.FlingyMotionUtils;
+import org.fogofwarlabs.sc4j.scr.game.movement.*;
 import org.fogofwarlabs.sc4j.scr.game.save.SaveReferences;
 import org.fogofwarlabs.sc4j.scr.game.sprite.Sprite;
+import org.fogofwarlabs.sc4j.scr.game.sprite.SpritePool;
 import org.fogofwarlabs.sc4j.scr.game.sprite.script.IscriptExecutor;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
+import org.fogofwarlabs.sc4j.scr.game.state.ScrSnapshotUtils;
 import org.fogofwarlabs.sc4j.scr.game.terrain.GameMap;
 import org.fogofwarlabs.sc4j.scr.game.terrain.MapTileFlags;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
+import org.fogofwarlabs.sc4j.scr.game.unit.UnitPool;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitStatusFlags;
 import org.fogofwarlabs.sc4j.scr.game.unit.finder.UnitSpatialIndex;
 import org.fogofwarlabs.sc4j.scr.game.visibility.SpriteVisibility;
@@ -30,7 +35,6 @@ import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
 import java.nio.ByteBuffer;
-import java.util.Arrays;
 
 /**
  * Retains pooled projectile storage and advances projectile image and order lifetimes.
@@ -236,6 +240,11 @@ public final class ProjectilePhase {
 
     /**
      * Retains bounded bullet storage, intrusive lists and alternating launch direction.
+     * <p>
+     * The bullets are the slots of an engine projectile pool ({@link BulletPoolLayout}): the game's pool, or a pool of the context's own outside an
+     * engine game. Its slot policy keeps the native free list and the active list in the same links ({@link BulletSlotPolicy}); a creation
+     * commits the first free slot and a released bullet is freed through the allocator. The engine pool snapshots the bullets and their links and
+     * motion columns; the list state of the context and the references of the bullets are the context's snapshot side ({@link #writeSnapshot}).
      */
     public static final class Context {
         /**
@@ -243,13 +252,21 @@ public final class ProjectilePhase {
          */
         private final int nativeCapacity;
 
-        private @NotNull Bullet @NotNull [] bullets;
+        private final @NotNull EntityAllocator<Projectile> allocator;
+        private final @NotNull EntityPool<Projectile> pool;
+        /**
+         * The links of both bullet lists, by slot position (bullet index {@code + 1}).
+         */
+        private final @NotNull SlotList links;
+        /**
+         * The flingy motion columns of the pool, which every bullet of the pool is bound to ({@link Bullet#getFlingyMotion()}).
+         */
+        private final @NotNull FlingyMotion flingyMotion;
 
         /**
          * Whether the empty active lists were established before the first frame.
          */
         private boolean emptyListsInitialized;
-        private int firstFree;
         private int firstActive;
         private int activeCount;
         /**
@@ -262,6 +279,7 @@ public final class ProjectilePhase {
          */
         private @Nullable Unit previousSource;
         private boolean previousClockwise;
+
         /**
          * The bullet whose image and order run now, the subject of the bullet script commands.
          */
@@ -275,47 +293,61 @@ public final class ProjectilePhase {
         }
 
         /**
-         * Creates a {@link Context} instance with the replay-established capacity.
+         * Creates a {@link Context} instance with the replay-established capacity over a pool of its own.
          *
          * @param capacity the effective bullet limit
          * @throws IllegalArgumentException if {@code capacity} is not positive
          */
         public Context(int capacity) {
+            this(BulletPoolLayout.createAllocator(), capacity);
+        }
+
+        /**
+         * Creates a {@link Context} instance with the replay-established capacity over an empty projectile pool of {@link BulletPoolLayout}, which
+         * grows to the capacity: entry {@code 0} heads the free list {@code 0, capacity - 1, ..., 1}.
+         *
+         * @param allocator the allocator of the empty pool, for example the game's ({@link Game#findBulletAllocator()})
+         * @param capacity  the effective bullet limit
+         * @throws IllegalArgumentException if {@code capacity} is not positive or the pool lacks a flingy motion column
+         * @throws IllegalStateException    if the pool is not empty or its policy is not the native bullet policy
+         */
+        public Context(@NotNull EntityAllocator<Projectile> allocator, int capacity) {
             if (capacity <= 0) {
                 throw Exceptions.newIllegalArgumentException("Bullet capacity must be positive.");
             }
 
+            EntityPool<Projectile> bulletPool = allocator.getPool();
+
+            if (bulletPool.getCapacity() != 0 || !(bulletPool.getPolicy() instanceof BulletSlotPolicy policy)) {
+                throw Exceptions.newIllegalStateException("The projectile storage needs an empty pool of the bullet layout.");
+            }
+
             this.nativeCapacity = capacity;
 
-            this.bullets = new Bullet[capacity];
+            this.allocator    = allocator;
+            this.pool         = bulletPool;
+            this.links        = policy.getLinks();
+            this.flingyMotion = new FlingyMotion(bulletPool);
 
-            for (int index = 0; index < capacity; index++) {
-                this.bullets[index] = new Bullet(index);
-            }
-
-            this.bullets[0].next = capacity > 1 ? capacity - 1 : NO_BULLET;
-
-            for (int index = 1; index < capacity; index++) {
-                this.bullets[index].previous = index == capacity - 1 ? 0 : index + 1;
-                this.bullets[index].next     = index == 1 ? NO_BULLET : index - 1;
-            }
+            bulletPool.addCapacityListener((pool, previousCapacity) -> this.bindMotion(previousCapacity));
+            allocator.grow(capacity);
 
             this.emptyListsInitialized = false;
-            this.firstFree             = 0;
             this.firstActive           = NO_BULLET;
             this.activeCount           = 0;
             this.generation            = 0;
 
             this.previousSource    = null;
             this.previousClockwise = false;
-            this.currentBullet     = null;
+
+            this.currentBullet = null;
         }
 
         /**
          * @return the first free bullet index, or {@code -1} when exhausted
          */
         public int getFirstFree() {
-            return this.firstFree;
+            return this.links.getFirst() - 1;
         }
 
         /**
@@ -323,7 +355,15 @@ public final class ProjectilePhase {
          * @return the index of the following bullet in its list, or {@code -1}
          */
         public int getNext(int index) {
-            return this.bullets[index].next;
+            return this.links.getNext(index + 1) - 1;
+        }
+
+        /**
+         * @param index the bullet index
+         * @return the index of the preceding bullet in its list, or {@code -1}
+         */
+        public int getPrevious(int index) {
+            return this.links.getPrevious(index + 1) - 1;
         }
 
         /**
@@ -338,14 +378,14 @@ public final class ProjectilePhase {
          * @return the bullet entry at that index, active or free
          */
         public @NotNull Bullet getBullet(int index) {
-            return this.bullets[index];
+            return (Bullet) this.pool.get(index);
         }
 
         /**
          * @return the number of bullet entries, including the ones a free-list commit added
          */
         public int getCapacity() {
-            return this.bullets.length;
+            return this.pool.getCapacity();
         }
 
         /**
@@ -380,7 +420,7 @@ public final class ProjectilePhase {
          * @return {@code true} if the bullet has a sprite, the bullets a saved game keeps, {@code false} otherwise
          */
         public boolean hasSprite(int index) {
-            return this.bullets[index].sprite != null;
+            return this.getBullet(index).sprite != null;
         }
 
 
@@ -406,34 +446,23 @@ public final class ProjectilePhase {
          * @return the pool index of {@code new[0]}
          */
         public int expandFreeList(int count) {
-            int first = this.bullets.length;
+            int first = this.pool.getCapacity();
 
-            this.bullets = Arrays.copyOf(this.bullets, first + count + 1);
-
-            for (int index = first; index < this.bullets.length; index++) {
-                this.bullets[index] = new Bullet(index);
-            }
-
-            Bullet head = this.bullets[first];
-
-            head.previous  = NO_BULLET;
-            head.next      = NO_BULLET;
-            this.firstFree = first;
-
-            for (int entry = 1; entry <= count; entry++) {
-                Bullet bullet = this.bullets[first + entry];
-
-                bullet.previous = first;
-                bullet.next     = head.next;
-
-                if (head.next >= 0) {
-                    this.bullets[head.next].previous = first + entry;
-                }
-
-                head.next = first + entry;
-            }
+            this.allocator.grow(first + count + 1);
 
             return first;
+        }
+
+        /**
+         * Binds the bullets of the pool from an index on to the flingy motion columns of the pool. The capacity listener of the context calls it
+         * after every change of the pool's capacity, a growth or a snapshot restore, with the capacity before the change.
+         *
+         * @param first the index of the first bullet to bind
+         */
+        private void bindMotion(int first) {
+            for (int index = first; index < this.pool.getCapacity(); index++) {
+                this.getBullet(index).bindMotion(this.flingyMotion);
+            }
         }
 
         /**
@@ -442,8 +471,8 @@ public final class ProjectilePhase {
          * @param target the unit leaving targetable world lists
          */
         public void removeTargetReferences(@NotNull Unit target) {
-            for (int index = this.firstActive; index >= 0; index = this.bullets[index].next) {
-                Bullet bullet = this.bullets[index];
+            for (int index = this.firstActive; index >= 0; index = this.getNext(index)) {
+                Bullet bullet = this.getBullet(index);
 
                 if (bullet.ownerUnit == target) {
                     bullet.ownerUnit = null;
@@ -464,10 +493,10 @@ public final class ProjectilePhase {
          * @param references the reference conversions of the game
          */
         public void writeSaveRecord(int index, @NotNull ByteBuffer record, @NotNull SaveReferences references) {
-            Bullet bullet = this.bullets[index];
+            Bullet bullet = this.getBullet(index);
 
-            record.putInt(BULLET_PREVIOUS, bullet.previous + 1);
-            record.putInt(BULLET_NEXT, bullet.next + 1);
+            record.putInt(BULLET_PREVIOUS, this.getPrevious(index) + 1);
+            record.putInt(BULLET_NEXT, this.getNext(index) + 1);
             record.putInt(BULLET_LIFE, BULLET_CREATED_LIFE);
             record.putInt(BULLET_SPRITE, SaveReferences.encodeSprite(bullet.sprite));
             record.putShort(BULLET_MOVE_TARGET_X, (short) bullet.getMovementDestinationX());
@@ -522,7 +551,7 @@ public final class ProjectilePhase {
          * @param references the reference conversions of the game
          */
         public void readSaveRecord(int index, @NotNull ByteBuffer record, @NotNull ScrWeaponTypeView weapons, @NotNull SaveReferences references) {
-            Bullet bullet = this.bullets[index];
+            Bullet bullet = this.getBullet(index);
 
             bullet.sprite = references.decodeSprite(record.getInt(BULLET_SPRITE));
             bullet.setMovementDestinationX(record.getShort(BULLET_MOVE_TARGET_X));
@@ -571,16 +600,18 @@ public final class ProjectilePhase {
          * before restoring a saved game.
          */
         public void clear() {
-            this.currentBullet     = null;
+            this.currentBullet = null;
+
             this.previousClockwise = false;
             this.previousSource    = null;
 
             this.activeCount = 0;
             this.firstActive = NO_BULLET;
-            this.firstFree   = NO_BULLET;
 
-            for (int index = 0; index < this.bullets.length; index++) {
-                this.bullets[index] = new Bullet(index);
+            this.allocator.clear();
+
+            for (int index = 0; index < this.pool.getCapacity(); index++) {
+                this.getBullet(index).reset();
             }
         }
 
@@ -590,35 +621,31 @@ public final class ProjectilePhase {
          * count counts the latter.
          */
         public void rebuildLists() {
-            int lastFree = NO_BULLET;
             int lastActive = NO_BULLET;
 
-            for (Bullet bullet : this.bullets) {
+            for (int index = 0; index < this.pool.getCapacity(); index++) {
+                Bullet bullet = this.getBullet(index);
                 boolean active = bullet.sprite != null;
-                int last = active ? lastActive : lastFree;
 
-                bullet.previous = last;
-                bullet.next     = NO_BULLET;
-                bullet.active   = active;
+                bullet.active = active;
 
-                if (last >= 0) {
-                    this.bullets[last].next = bullet.index;
+                if (!active) {
+                    this.allocator.restoreFree(index);
+
+                    continue;
                 }
 
-                if (active) {
-                    if (last < 0) {
-                        this.firstActive = bullet.index;
-                    }
+                this.allocator.restoreAllocated(index);
+                this.setLinks(index, lastActive, NO_BULLET);
 
-                    lastActive = bullet.index;
-                    this.activeCount++;
+                if (lastActive >= 0) {
+                    this.setNext(lastActive, index);
                 } else {
-                    if (last < 0) {
-                        this.firstFree = bullet.index;
-                    }
-
-                    lastFree = bullet.index;
+                    this.firstActive = index;
                 }
+
+                lastActive = index;
+                this.activeCount++;
             }
 
             this.emptyListsInitialized = true;
@@ -632,15 +659,17 @@ public final class ProjectilePhase {
          */
         public int computeStateHash(int hash) {
             hash = HASH_MULTIPLIER * hash + (this.emptyListsInitialized ? 1 : 0);
-            hash = HASH_MULTIPLIER * hash + this.firstFree;
+            hash = HASH_MULTIPLIER * hash + this.getFirstFree();
             hash = HASH_MULTIPLIER * hash + this.firstActive;
             hash = HASH_MULTIPLIER * hash + this.activeCount;
             hash = HASH_MULTIPLIER * hash + (this.previousSource == null ? -1 : this.previousSource.getIndex());
             hash = HASH_MULTIPLIER * hash + (this.previousClockwise ? 1 : 0);
 
-            for (Bullet bullet : this.bullets) {
-                hash = HASH_MULTIPLIER * hash + bullet.next;
-                hash = HASH_MULTIPLIER * hash + bullet.previous;
+            for (int index = 0; index < this.pool.getCapacity(); index++) {
+                Bullet bullet = this.getBullet(index);
+
+                hash = HASH_MULTIPLIER * hash + this.getNext(index);
+                hash = HASH_MULTIPLIER * hash + this.getPrevious(index);
                 hash = HASH_MULTIPLIER * hash + (bullet.sprite == null ? -1 : bullet.sprite.getPoolIndex());
                 hash = HASH_MULTIPLIER * hash + (bullet.ownerUnit == null ? -1 : bullet.ownerUnit.getIndex());
                 hash = HASH_MULTIPLIER * hash + (bullet.targetUnit == null ? -1 : bullet.targetUnit.getIndex());
@@ -672,6 +701,108 @@ public final class ProjectilePhase {
 
             return hash;
         }
+
+        /**
+         * Writes the state of the context that the bullets and their pool do not hold: the native capacity, the list state, the previous spinning
+         * launch, and the sprite and units of every bullet. No bullet runs between two ticks, so the current bullet is not written.
+         *
+         * @param writer the writer of the snapshot
+         */
+        void writeSnapshot(@NotNull StateSnapshotWriter writer) {
+            writer.writeInt(this.nativeCapacity);
+
+            writer.writeBoolean(this.emptyListsInitialized);
+            writer.writeInt(this.firstActive);
+            writer.writeInt(this.activeCount);
+            writer.writeLong(this.generation);
+
+            ScrSnapshotUtils.writeUnit(writer, this.previousSource);
+            writer.writeBoolean(this.previousClockwise);
+
+            int capacity = this.pool.getCapacity();
+
+            writer.writeInt(capacity);
+
+            for (int index = 0; index < capacity; index++) {
+                Bullet bullet = this.getBullet(index);
+
+                SpritePool.writeSprite(writer, bullet.sprite);
+                ScrSnapshotUtils.writeUnit(writer, bullet.ownerUnit);
+                ScrSnapshotUtils.writeUnit(writer, bullet.targetUnit);
+                ScrSnapshotUtils.writeUnit(writer, bullet.previousBounceTarget);
+            }
+        }
+
+        /**
+         * Reads the state written by {@link #writeSnapshot} into the context, after the bullets, the units and the sprites were read. No bullet runs
+         * after the read. The snapshot fits the context when its native capacity and capacity are the context's and the first active bullet, the
+         * sprites and the units name entries the game has.
+         *
+         * @param reader  the reader of the snapshot
+         * @param units   the unit pool of the game, or {@code null} if the game has none
+         * @param sprites the sprite pool of the game, or {@code null} if the game has none
+         * @throws IOException if the snapshot ends early or does not fit the context
+         */
+        void readSnapshot(@NotNull StateSnapshotReader reader, @Nullable UnitPool units, @Nullable SpritePool sprites) throws IOException {
+            int savedNativeCapacity = reader.readInt();
+
+            if (savedNativeCapacity != this.nativeCapacity) {
+                throw Exceptions.newIOException("The state snapshot has a bullet limit of {0}, the game {1}.",
+                                                savedNativeCapacity, this.nativeCapacity);
+            }
+
+            int capacity = this.pool.getCapacity();
+            boolean listsInitialized = reader.readBoolean();
+            int savedFirstActive = reader.readInt();
+
+            if (savedFirstActive < NO_BULLET || savedFirstActive >= capacity) {
+                throw Exceptions.newIOException("The state snapshot names the first active bullet {0}, which the game does not have.",
+                                                savedFirstActive);
+            }
+
+            this.emptyListsInitialized = listsInitialized;
+            this.firstActive           = savedFirstActive;
+            this.activeCount           = reader.readInt();
+            this.generation            = reader.readLong();
+
+            this.previousSource    = ScrSnapshotUtils.readUnit(reader, units);
+            this.previousClockwise = reader.readBoolean();
+
+            this.currentBullet = null;
+
+            reader.readLength(capacity);
+
+            for (int index = 0; index < capacity; index++) {
+                Bullet bullet = this.getBullet(index);
+
+                bullet.sprite               = SpritePool.readSprite(reader, sprites);
+                bullet.ownerUnit            = ScrSnapshotUtils.readUnit(reader, units);
+                bullet.targetUnit           = ScrSnapshotUtils.readUnit(reader, units);
+                bullet.previousBounceTarget = ScrSnapshotUtils.readUnit(reader, units);
+            }
+        }
+
+        /**
+         * Sets the next link of a bullet without relinking its neighbors.
+         */
+        private void setNext(int index, int next) {
+            this.links.setNext(index + 1, next + 1);
+        }
+
+        /**
+         * Sets the previous link of a bullet without relinking its neighbors.
+         */
+        private void setPrevious(int index, int previous) {
+            this.links.setPrevious(index + 1, previous + 1);
+        }
+
+        /**
+         * Sets both links of a bullet without relinking its neighbors.
+         */
+        private void setLinks(int index, int previous, int next) {
+            this.setPrevious(index, previous);
+            this.setNext(index, next);
+        }
     }
 
     /**
@@ -681,11 +812,11 @@ public final class ProjectilePhase {
      * A bullet that joins the active list takes the next generation of its context ({@link #getGeneration()}), a serial that tells bullets
      * apart that reuse an entry. The generations are bookkeeping of the bullet table: no simulation rule reads them, the state hash and saved
      * games leave them out.
+     * <p>
+     * The snapshot of the bullet holds its position and every scalar field, the generation among them; its sprite and units are the projectile
+     * context's snapshot side ({@link Context#writeSnapshot}), and its motion is the columns of its pool.
      */
-    public static final class Bullet extends Projectile {
-        final int index;
-        int next;
-        int previous;
+    public static final class Bullet extends Projectile implements FlingyEntity {
         boolean active;
         long generation;
 
@@ -708,13 +839,44 @@ public final class ProjectilePhase {
         int nearTargetIndex;
 
         int flingyType;
+        /**
+         * The flingy motion columns of the bullet's pool, bound by the projectile storage of the pool when the pool creates the bullet
+         * ({@link Context}).
+         */
+        private @Nullable FlingyMotion flingyMotion;
 
         Bullet(int index) {
-            super(index + 1);
+            super(index);
 
-            this.index      = index;
-            this.next       = NO_BULLET;
-            this.previous   = NO_BULLET;
+            this.active     = false;
+            this.generation = 0;
+
+            this.sprite    = null;
+            this.ownerUnit = null;
+            this.owner     = 0;
+            this.weapon    = 0;
+            this.behavior  = 0;
+
+            this.orderState    = 0;
+            this.orderSignal   = 0;
+            this.remainingTime = 0;
+            this.hitFlags      = 0;
+
+            this.targetUnit           = null;
+            this.targetX              = 0;
+            this.targetY              = 0;
+            this.remainingBounces     = 0;
+            this.previousBounceTarget = null;
+            this.nearTargetIndex      = 0;
+
+            this.flingyType   = 0;
+            this.flingyMotion = null;
+        }
+
+        /**
+         * Resets every field to its value of a new entry, before a saved game's bullets are read.
+         */
+        void reset() {
             this.active     = false;
             this.generation = 0;
 
@@ -737,13 +899,14 @@ public final class ProjectilePhase {
             this.nearTargetIndex      = 0;
 
             this.flingyType = 0;
+            this.resetMotion();
         }
 
         /**
          * @return the index of the entry in the bullet table, from {@code 0}
          */
         public int getPoolIndex() {
-            return this.index;
+            return this.getIndex();
         }
 
         /**
@@ -871,13 +1034,37 @@ public final class ProjectilePhase {
         }
 
         /**
+         * @return the flingy motion columns of the entity's pool
+         * @throws IllegalStateException if the bullet is not in a projectile storage
+         */
+        @Override
+        public @NotNull FlingyMotion getFlingyMotion() {
+            FlingyMotion motion = this.flingyMotion;
+
+            if (motion == null) {
+                throw Exceptions.newIllegalStateException("The bullet {0} is not in a projectile storage.", this.getIndex());
+            }
+
+            return motion;
+        }
+
+        /**
+         * Binds the bullet to the flingy motion columns of its pool.
+         *
+         * @param flingyMotion the flingy motion columns of the bullet's pool
+         */
+        void bindMotion(@NotNull FlingyMotion flingyMotion) {
+            this.flingyMotion = flingyMotion;
+        }
+
+        /**
          * Sets the movement control, narrowed to its native BYTE.
          *
          * @param movementControl the movement control, truncated to eight bits
          */
         @Override
         public void setMovementControl(int movementControl) {
-            super.setMovementControl(movementControl & BYTE_MASK);
+            FlingyEntity.super.setMovementControl(movementControl & BYTE_MASK);
         }
 
         /**
@@ -887,7 +1074,7 @@ public final class ProjectilePhase {
          */
         @Override
         public void setMovementFlags(int movementFlags) {
-            super.setMovementFlags(movementFlags & BYTE_MASK);
+            FlingyEntity.super.setMovementFlags(movementFlags & BYTE_MASK);
         }
 
         /**
@@ -897,7 +1084,7 @@ public final class ProjectilePhase {
          */
         @Override
         public void setHeading(int heading) {
-            super.setHeading(heading & BYTE_MASK);
+            FlingyEntity.super.setHeading(heading & BYTE_MASK);
         }
 
         /**
@@ -907,7 +1094,7 @@ public final class ProjectilePhase {
          */
         @Override
         public void setTargetHeading(int targetHeading) {
-            super.setTargetHeading(targetHeading & BYTE_MASK);
+            FlingyEntity.super.setTargetHeading(targetHeading & BYTE_MASK);
         }
 
         /**
@@ -917,7 +1104,7 @@ public final class ProjectilePhase {
          */
         @Override
         public void setTurnRate(int turnRate) {
-            super.setTurnRate(turnRate & BYTE_MASK);
+            FlingyEntity.super.setTurnRate(turnRate & BYTE_MASK);
         }
 
         /**
@@ -927,7 +1114,7 @@ public final class ProjectilePhase {
          */
         @Override
         public void setMovementDirection(int movementDirection) {
-            super.setMovementDirection(movementDirection & BYTE_MASK);
+            FlingyEntity.super.setMovementDirection(movementDirection & BYTE_MASK);
         }
 
         /**
@@ -937,7 +1124,7 @@ public final class ProjectilePhase {
          */
         @Override
         public void setDesiredMovementDirection(int desiredMovementDirection) {
-            super.setDesiredMovementDirection(desiredMovementDirection & BYTE_MASK);
+            FlingyEntity.super.setDesiredMovementDirection(desiredMovementDirection & BYTE_MASK);
         }
 
         /**
@@ -947,7 +1134,7 @@ public final class ProjectilePhase {
          */
         @Override
         public void setAcceleration(int acceleration) {
-            super.setAcceleration(acceleration & WORD_MASK);
+            FlingyEntity.super.setAcceleration(acceleration & WORD_MASK);
         }
 
         /**
@@ -957,7 +1144,7 @@ public final class ProjectilePhase {
          */
         @Override
         public void setMovementDestinationX(int movementDestinationX) {
-            super.setMovementDestinationX(movementDestinationX & WORD_MASK);
+            FlingyEntity.super.setMovementDestinationX(movementDestinationX & WORD_MASK);
         }
 
         /**
@@ -967,7 +1154,7 @@ public final class ProjectilePhase {
          */
         @Override
         public void setMovementDestinationY(int movementDestinationY) {
-            super.setMovementDestinationY(movementDestinationY & WORD_MASK);
+            FlingyEntity.super.setMovementDestinationY(movementDestinationY & WORD_MASK);
         }
 
         /**
@@ -977,7 +1164,7 @@ public final class ProjectilePhase {
          */
         @Override
         public void setMovementWaypointX(int movementWaypointX) {
-            super.setMovementWaypointX(movementWaypointX & WORD_MASK);
+            FlingyEntity.super.setMovementWaypointX(movementWaypointX & WORD_MASK);
         }
 
         /**
@@ -987,7 +1174,7 @@ public final class ProjectilePhase {
          */
         @Override
         public void setMovementWaypointY(int movementWaypointY) {
-            super.setMovementWaypointY(movementWaypointY & WORD_MASK);
+            FlingyEntity.super.setMovementWaypointY(movementWaypointY & WORD_MASK);
         }
 
         /**
@@ -997,7 +1184,7 @@ public final class ProjectilePhase {
          */
         @Override
         public void setDirectionTargetX(int directionTargetX) {
-            super.setDirectionTargetX(directionTargetX & WORD_MASK);
+            FlingyEntity.super.setDirectionTargetX(directionTargetX & WORD_MASK);
         }
 
         /**
@@ -1007,7 +1194,69 @@ public final class ProjectilePhase {
          */
         @Override
         public void setDirectionTargetY(int directionTargetY) {
-            super.setDirectionTargetY(directionTargetY & WORD_MASK);
+            FlingyEntity.super.setDirectionTargetY(directionTargetY & WORD_MASK);
+        }
+
+        /**
+         * Writes this part of the simulation state.
+         * <p>
+         * Writes the position, whether the bullet is active and its generation, the owner, weapon and behavior, the order state and signal, the
+         * remaining time and the hit flags, the target position, the remaining bounces and the near target index, and the flingy type.
+         *
+         * @param writer the writer of the snapshot
+         */
+        @Override
+        public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
+            super.writeSnapshot(writer);
+
+            writer.writeBoolean(this.active);
+            writer.writeLong(this.generation);
+
+            writer.writeInt(this.owner);
+            writer.writeInt(this.weapon);
+            writer.writeInt(this.behavior);
+
+            writer.writeInt(this.orderState);
+            writer.writeInt(this.orderSignal);
+            writer.writeInt(this.remainingTime);
+            writer.writeInt(this.hitFlags);
+
+            writer.writeInt(this.targetX);
+            writer.writeInt(this.targetY);
+            writer.writeInt(this.remainingBounces);
+            writer.writeInt(this.nearTargetIndex);
+
+            writer.writeInt(this.flingyType);
+        }
+
+        /**
+         * Reads this part of the simulation state back, replacing the current values.
+         *
+         * @param reader the reader of the snapshot
+         * @throws IOException if the snapshot ends early
+         */
+        @Override
+        public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+            super.readSnapshot(reader);
+
+            this.active     = reader.readBoolean();
+            this.generation = reader.readLong();
+
+            this.owner    = reader.readInt();
+            this.weapon   = reader.readInt();
+            this.behavior = reader.readInt();
+
+            this.orderState    = reader.readInt();
+            this.orderSignal   = reader.readInt();
+            this.remainingTime = reader.readInt();
+            this.hitFlags      = reader.readInt();
+
+            this.targetX          = reader.readInt();
+            this.targetY          = reader.readInt();
+            this.remainingBounces = reader.readInt();
+            this.nearTargetIndex  = reader.readInt();
+
+            this.flingyType = reader.readInt();
         }
     }
 
@@ -1049,7 +1298,7 @@ public final class ProjectilePhase {
         bullet.setMovementDestinationY(positionY);
         bullet.setMovementWaypointX(positionX);
         bullet.setMovementWaypointY(positionY);
-        bullet.setMovementFlags(bullet.getMovementFlags() & ~MovementFlags.BRAKING | MovementFlags.ORDERED);
+        bullet.setMovementFlags(bullet.getMovementFlags() & ~FlingyMovementFlags.BRAKING | FlingyMovementFlags.ORDERED);
     }
 
     private static int clamp(int position, int limit) {
@@ -1067,7 +1316,7 @@ public final class ProjectilePhase {
         Sprite sprite = bullet.sprite;
 
         if (sprite == null) {
-            throw Exceptions.newIllegalStateException("Bullet {0} has no sprite.", bullet.index);
+            throw Exceptions.newIllegalStateException("Bullet {0} has no sprite.", bullet.getIndex());
         }
 
         return sprite;
@@ -1076,8 +1325,8 @@ public final class ProjectilePhase {
 
     private final @NotNull Game game;
 
-    private final @NotNull MotionProfileProperties<Bullet> bulletFlingyProperties;
-    private final @NotNull StandardMotionStep motionStep;
+    private final @NotNull FlingyMotionProperties<Bullet> bulletFlingyProperties;
+    private final @NotNull StandardFlingyMotionStep motionStep;
 
     /**
      * Creates a {@link ProjectilePhase} instance for one game.
@@ -1087,7 +1336,7 @@ public final class ProjectilePhase {
     public ProjectilePhase(@NotNull Game game) {
         this.game = game;
 
-        this.bulletFlingyProperties = new MotionProfileProperties<>() {
+        this.bulletFlingyProperties = new FlingyMotionProperties<>() {
             /**
              * @param object the moving object
              * @return the top speed of the object's motion profile, fixed-point with eight fraction bits
@@ -1124,7 +1373,7 @@ public final class ProjectilePhase {
                 return game.requireGameData().getFlingyProperties().isAcceleratingTurn(object.flingyType);
             }
         };
-        this.motionStep             = new StandardMotionStep();
+        this.motionStep             = new StandardFlingyMotionStep();
     }
 
     /**
@@ -1163,8 +1412,8 @@ public final class ProjectilePhase {
 
         try {
             for (int index = context.firstActive; index >= 0; ) {
-                Bullet bullet = context.bullets[index];
-                int following = bullet.next;
+                Bullet bullet = context.getBullet(index);
+                int following = context.getNext(index);
 
                 context.currentBullet = bullet;
 
@@ -1179,32 +1428,23 @@ public final class ProjectilePhase {
                 this.execute(bullet, instructionLimit);
 
                 if (bullet.orderState == STATE_DYING && bullet.sprite == null) {
-                    if (bullet.previous >= 0) {
-                        context.bullets[bullet.previous].next = bullet.next;
+                    int previous = context.getPrevious(index);
+                    int next = context.getNext(index);
+
+                    if (previous >= 0) {
+                        context.setNext(previous, next);
                     } else {
-                        context.firstActive = bullet.next;
+                        context.firstActive = next;
                     }
 
-                    if (bullet.next >= 0) {
-                        context.bullets[bullet.next].previous = bullet.previous;
+                    if (next >= 0) {
+                        context.setPrevious(next, previous);
                     }
 
-                    bullet.previous = NO_BULLET;
-                    bullet.active   = false;
+                    bullet.active = false;
 
-                    if (context.firstFree < 0) {
-                        bullet.next       = NO_BULLET;
-                        context.firstFree = index;
-                    } else {
-                        bullet.previous = context.firstFree;
-                        bullet.next     = context.bullets[context.firstFree].next;
-
-                        if (bullet.next >= 0) {
-                            context.bullets[bullet.next].previous = index;
-                        }
-
-                        context.bullets[context.firstFree].next = index;
-                    }
+                    // The policy links the freed bullet right after the free head, or makes it the head of an empty free list.
+                    context.allocator.free(bullet);
 
                     context.activeCount--;
                 }
@@ -1420,13 +1660,13 @@ public final class ProjectilePhase {
             }
         }
 
-        if (context.firstFree < 0) {
+        if (context.getFirstFree() < 0) {
             return null;
         }
 
         ScrWeaponTypeView weapons = this.game.requireGameData().getWeaponTypes();
         int behavior = weapons.getBehavior(weapon);
-        Bullet bullet = context.bullets[context.firstFree];
+        Bullet bullet = context.getBullet(context.getFirstFree());
         ScrFlingyTypeView flingies = this.game.requireGameData().getFlingyTypes();
 
         if (flingyType == WEAPON_FLINGY) {
@@ -1465,7 +1705,7 @@ public final class ProjectilePhase {
 
         IscriptExecutor.applySpriteDirection(this.game, sprite, heading);
 
-        bullet.setMovementFlags(bullet.getMovementFlags() | MovementFlags.STARTING_ATTACK);
+        bullet.setMovementFlags(bullet.getMovementFlags() | FlingyMovementFlags.STARTING_ATTACK);
         bullet.orderState       = STATE_INIT;
         bullet.orderSignal      = 0;
         bullet.owner            = source.getOwnerIndex();
@@ -1596,25 +1836,24 @@ public final class ProjectilePhase {
         bullet.targetX = targetX;
         bullet.targetY = targetY;
 
-        context.firstFree = bullet.next;
+        int bulletIndex = bullet.getIndex();
 
-        if (context.firstFree >= 0) {
-            context.bullets[context.firstFree].previous = NO_BULLET;
-        }
+        // The policy moves the free head to the bullet's next link.
+        context.allocator.commit(bullet);
 
         if (context.firstActive < 0) {
-            bullet.previous     = NO_BULLET;
-            bullet.next         = NO_BULLET;
-            context.firstActive = bullet.index;
+            context.setLinks(bulletIndex, NO_BULLET, NO_BULLET);
+            context.firstActive = bulletIndex;
         } else {
-            bullet.previous = context.firstActive;
-            bullet.next     = context.bullets[context.firstActive].next;
+            int nextActive = context.getNext(context.firstActive);
 
-            if (bullet.next >= 0) {
-                context.bullets[bullet.next].previous = bullet.index;
+            context.setLinks(bulletIndex, context.firstActive, nextActive);
+
+            if (nextActive >= 0) {
+                context.setPrevious(nextActive, bulletIndex);
             }
 
-            context.bullets[context.firstActive].next = bullet.index;
+            context.setNext(context.firstActive, bulletIndex);
         }
 
         context.activeCount++;
@@ -1900,7 +2139,7 @@ public final class ProjectilePhase {
                     Unit candidate = spatialIndex.getPlacementCandidate(index);
 
                     if (this.game.getUnitTargeting().canAttackTarget(source, candidate) &&
-                        this.game.getEngineGame().getCombat().isEnemy(source, candidate) &&
+                        this.game.getUnitTargeting().isEnemy(source, candidate) &&
                         candidate != target && candidate != bullet.previousBounceTarget) {
                         next = candidate;
 

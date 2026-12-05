@@ -13,9 +13,9 @@ import java.util.List;
  */
 public final class CampaignEpisodes {
     /**
-     * The field indices of an entry of the tables below: the displayed identifier, the mission, the cinematic and the ready room race with its flags.
+     * The field indices of an entry of the tables below: the displayed ID, the mission, the cinematic and the ready room race with its flags.
      */
-    private static final int IDENTIFIER_FIELD = 0;
+    private static final int ID_FIELD = 0;
     private static final int MISSION_FIELD = 1;
     private static final int CINEMATIC_FIELD = 2;
     private static final int RACE_FIELD = 3;
@@ -29,9 +29,9 @@ public final class CampaignEpisodes {
      */
     private static final int TERMINATOR = 0;
     /**
-     * The identifier of an entry the mission choice does not list.
+     * The ID of an entry the mission choice does not list.
      */
-    private static final int NO_IDENTIFIER = 0;
+    private static final int NO_ID = 0;
     /**
      * The cinematic field of a mission entry.
      */
@@ -145,8 +145,8 @@ public final class CampaignEpisodes {
         /**
          * @return the entry id (the name in {@link CampaignMissionNames}), or {@code 0} for an entry the mission choice does not list
          */
-        public int getIdentifier() {
-            return this.getFields()[IDENTIFIER_FIELD];
+        public int getId() {
+            return this.getFields()[ID_FIELD];
         }
 
         /**
@@ -201,7 +201,7 @@ public final class CampaignEpisodes {
     }
 
     /**
-     * Lists entries with identifiers and mission indices at most the progress, in table order, including cinematics.
+     * Lists entries with IDs and mission indices at most the progress, in table order, including cinematics.
      *
      * @param expansion {@code true} for Brood War
      * @param episode   the chosen race
@@ -213,7 +213,7 @@ public final class CampaignEpisodes {
         List<Entry> unlocked = new ArrayList<>();
 
         for (int index = 0; index < entries.length; index++) {
-            if (entries[index][MISSION_FIELD] <= progress && entries[index][IDENTIFIER_FIELD] != NO_IDENTIFIER) {
+            if (entries[index][MISSION_FIELD] <= progress && entries[index][ID_FIELD] != NO_ID) {
                 unlocked.add(new Entry(expansion, episode, index));
             }
         }

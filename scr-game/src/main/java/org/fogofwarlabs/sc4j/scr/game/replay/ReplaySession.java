@@ -2,10 +2,18 @@ package org.fogofwarlabs.sc4j.scr.game.replay;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.command.CommandSink;
-import org.fogofwarlabs.sc4j.engine.controller.ControllerCommandSource;
-import org.fogofwarlabs.sc4j.engine.controller.ControllerSource;
-import org.fogofwarlabs.sc4j.engine.controller.PlayerController;
+import org.fogofwarlabs.sc4j.engine.file.PlaybackInputs;
 import org.fogofwarlabs.sc4j.engine.player.Player;
+import org.fogofwarlabs.sc4j.engine.session.ReplayEnd;
+import org.fogofwarlabs.sc4j.engine.session.ReplayPlayer;
+import org.fogofwarlabs.sc4j.engine.session.ReplayStart;
+import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
+import org.fogofwarlabs.sc4j.engine.simulation.TickInputs;
+import org.fogofwarlabs.sc4j.engine.simulation.TickListener;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
+import org.fogofwarlabs.sc4j.engine.timeline.Timeline;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayCommand;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayCommandIds;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayCommandUtils;
@@ -19,10 +27,11 @@ import org.fogofwarlabs.sc4j.scr.game.session.OutgoingTurnBuffer;
 import org.fogofwarlabs.sc4j.scr.game.session.SyncRing;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameEnd;
-import org.fogofwarlabs.sc4j.scr.game.trigger.TriggerContext;
+import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerContext;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.util.ArrayList;
@@ -32,9 +41,12 @@ import java.util.List;
 import java.util.function.IntSupplier;
 
 /**
- * Steps a replay against a simulation state.
- * Commands due at the current frame are delivered in order before the established game caller advances the frame.
- * Command processing has its own RNG enable scope.
+ * Plays a replay against a simulation state: the native game loop of a replay or live game as the inputs ({@link TickInputs}, the
+ * {@link PlaybackInputs} of an engine playback, without state hash checkpoints), the end ({@link ReplayEnd}) and a tick listener
+ * ({@link TickListener}) of the engine replay player that runs the game's simulation ({@link #createPlayer}). Each game loop is one engine tick: its
+ * command point runs the native turn and command rules below, then prepares the tick's frame ({@link ReplayFrameRunner#prepareFrame}), or makes the
+ * tick run none ({@link ReplayFrameRunner#skipFrame}); the tick's phases are the game's frame sequence. Commands due at the current frame are
+ * delivered in order before the frame advances. Command processing has its own RNG enable scope.
  * <p>
  * Replay playback runs each frame's command blocks through the {@link ReplayCommandBuffer}, which can run other commands
  * than the recorded ones for a frame whose blocks overflow the buffer and that runs after its loading call. A live game
@@ -61,19 +73,20 @@ import java.util.function.IntSupplier;
  * run through the command handler as the recorded ones do. EUD maps read the buffer and its turn limits and queue
  * commands into it as in a live game, and the viewer's controls queue Replay Speed and Replay Seek commands
  * ({@link #decreaseSpeed()}, {@link #increaseSpeed()}, {@link #playOrPause()}, {@link #seek(int)}). While the viewer's
- * playback is paused, its game loops run the turn steps without a frame ({@link #stepPaused()}).
+ * playback is paused, the player runs its game loops as held paused ticks ({@link ReplayPlayer#runPausedTick()}): the
+ * turn steps run without a frame.
  * <p>
- * A game loop whose commands or turn step end the game ({@link Game#end(GameEnd)}) runs no frame, and the session runs no further
- * game loop ({@link #getEnd()}).
+ * No game loop with a frame runs past the replay's last frame ({@link #isFinished()}), paused loops go on; a game loop whose commands or turn
+ * step end the game ({@link Game#end(GameEnd)}) runs no frame, and no further game loop runs ({@link #getEnd()}).
  * <p>
- * The recorded command stream is an engine {@link PlayerController} ({@link #getController()}): each run of due commands
- * applies the session's command source ({@link #getCommandSource()}), which collects them from the stream into one
- * command dispatch, every record as a {@link RecordedCommandType} command whose player is the engine player of the record
- * its issuer resolves to (the neutral player for an issuer without one); the command handler runs each record as it is.
- * The command source is the session's own over the stream alone, or the one of the client's engine game session, whose
- * game loop this session is: the engine frame runs no command source, so every record is handed over once.
+ * Each run of due commands hands them, at the tick's command point, to the simulation's command sink in one command dispatch, every record as a
+ * {@link RecordedCommandType} command whose player is the engine player of the record its issuer resolves to (the neutral player for an issuer
+ * without one); the command handler runs each record as it is. A command that fails fails the engine tick, so the game runs no further tick.
+ * <p>
+ * The session's state between ticks is part of its game's state snapshot ({@link Game#writeSnapshot}, {@link #writeSnapshot}), so that the ticks
+ * a restored game runs again take the commands and turns they took the first time.
  */
-public final class ReplaySession {
+public final class ReplaySession implements PlaybackInputs, ReplayEnd, TickListener, SnapshotContributor {
     /**
      * The block frame when no block is loaded.
      */
@@ -99,67 +112,9 @@ public final class ReplaySession {
      */
     private static final int MAXIMUM_FACTOR = 16;
 
-    /**
-     * Hands over the due records of the recorded stream, from the next due command up to the end of the current run, each as a
-     * {@link RecordedCommandType} command; a record counts as run once the sink returns, so a failed record stays pending.
-     */
-    private final class RecordedStream implements PlayerController {
-        /**
-         * The source a session set, or {@code null} for the default of the game.
-         */
-        private @Nullable ControllerSource source;
-        /**
-         * The due command index the current run stops at.
-         */
-        private int end;
-
-        private RecordedStream() {
-            this.source = null;
-            this.end    = 0;
-        }
-
-        /**
-         * @return where the commands of this controller come from: the source a session set, else {@link ControllerSource#REPLAY} in replay playback and {@link ControllerSource#HUMAN} in a live game
-         */
-        @Override
-        public @NotNull ControllerSource getSource() {
-            ControllerSource set = this.source;
-
-            if (set != null) {
-                return set;
-            }
-
-            return ReplaySession.this.game.isReplayPlayback() ? ControllerSource.REPLAY : ControllerSource.HUMAN;
-        }
-
-        /**
-         * Hands over the commands due at the frame about to run, in their order.
-         * <p>
-         * The due records of the current run, each for the engine player of its issuer's record, in one command dispatch that the
-         * first record opens; the session sets the run's end (the startup turn step runs a part of the frame's records first) and
-         * closes the dispatch after the run.
-         *
-         * @param game the game
-         * @param sink the sink of the commands
-         */
-        @Override
-        public void collectCommands(org.fogofwarlabs.sc4j.engine.game.@NotNull Game game, @NotNull CommandSink sink) {
-            ReplaySession session = ReplaySession.this;
-
-            while (session.dueIndex < this.end) {
-                ReplayCommand command = session.dueCommands.get(session.dueIndex);
-
-                session.dispatch.open();
-                sink.submit(session.findIssuer(command), session.recordedType, command);
-                session.dueIndex++;
-                session.executedCount++;
-                session.commandIndex = Math.min(session.commandIndex + 1, session.dueEnd);
-            }
-        }
-    }
 
     /**
-     * Runs the commands of the recorded stream in one command dispatch: the first command opens it (random generator enabled,
+     * Runs the recorded commands of a run in one command dispatch: the first command opens it (random generator enabled,
      * the execution scope's command phase), {@link #close()} closes it after the run, also after a failed command.
      */
     private final class RecordedDispatch {
@@ -192,15 +147,39 @@ public final class ReplaySession {
         }
     }
 
+    /**
+     * Creates an engine replay player over the starts of a replay's games, each over a new game ({@link #createStart}), whose pause runs the
+     * game loops as held paused ticks ({@link ReplayPlayer.PauseMode#PAUSED_TICKS}). With an interval of {@code 1} or more the player seeks
+     * back: its timeline captures a snapshot every interval, its ticks run unrecorded through the timeline, and a seek back restores the nearest
+     * snapshot and runs only the replay's own game loops from there, without the ones the playback ran paused
+     * ({@link ReplayPlayer.SeekBackMode#DROP_HELD_TICKS}). With {@link ReplayPlayer#FORWARD_ONLY} the player has no timeline, the simulation
+     * records every tick and the player seeks forward only.
+     *
+     * @param starts           creates the start of the playback over a new game
+     * @param snapshotInterval the ticks between two snapshots of the player's timeline, at least {@code 1}, or {@link ReplayPlayer#FORWARD_ONLY}
+     * @return the created player
+     * @throws IOException              if the replay's start does not fit the created game
+     * @throws IllegalArgumentException if the interval is negative
+     */
+    static @NotNull ReplayPlayer createReplayPlayer(ReplayStart.@NotNull Factory starts, int snapshotInterval) throws IOException {
+        ReplayPlayer player = new ReplayPlayer(starts, ReplayPlayer.PauseMode.PAUSED_TICKS, snapshotInterval);
+
+        player.setSeekBackMode(ReplayPlayer.SeekBackMode.DROP_HELD_TICKS);
+
+        return player;
+    }
+
+
     private final @NotNull Game game;
     private final @NotNull ReplayFile replay;
     private final @NotNull ReplayCommandHandler commandHandler;
-    private final @NotNull List<ReplayCommand> commands;
     private final @NotNull ReplayFrameRunner frameRunner;
     /**
      * The game's speed configuration, whose turn-wait budget schedules the turn steps.
      */
     private final @NotNull GameSpeed timing;
+
+    private final @NotNull List<ReplayCommand> commands;
     private final @NotNull ReplayCommandBuffer commandBuffer;
     /**
      * The commands of the current frame in dispatch order, of which those from {@link #dueIndex} on have not run.
@@ -211,16 +190,26 @@ public final class ReplaySession {
      * ended ({@link #getPendingCommand()}); empty until read.
      */
     private final @NotNull List<ReplayCommand> loadedCommands;
+
     /**
-     * The command type of the recorded commands the stream hands over, the stream and the command dispatch they run in.
+     * The command type of the recorded commands the session hands over and the command dispatch they run in.
      */
     private final @NotNull RecordedCommandType recordedType;
-    private final @NotNull RecordedStream stream;
     private final @NotNull RecordedDispatch dispatch;
     /**
-     * The command source each run of due commands applies, whose controllers include the recorded stream.
+     * The command sink of the running tick's command point, or {@code null} outside it.
      */
-    private @NotNull ControllerCommandSource commandSource;
+    private @Nullable CommandSink sink;
+
+    /**
+     * The host clock read before each tick that runs a frame ({@link #setHostTickSource}), or {@code null} when the readings are given
+     * ({@link #setElapsedHostTicks}).
+     */
+    private @Nullable HostTickSource hostTickSource;
+    /**
+     * The measured host ticks of the next game loop's frame, which that frame takes once.
+     */
+    private int elapsedHostTicks;
 
     private int commandIndex;
     /**
@@ -235,6 +224,7 @@ public final class ReplaySession {
      * The number of due commands the last step ran, the last of them before {@link #dueIndex}.
      */
     private int executedCount;
+
     /**
      * The loaded command block frame, or minus one when no block is loaded.
      */
@@ -247,10 +237,12 @@ public final class ReplaySession {
      * Whether the loaded block has not run yet.
      */
     private boolean blockPending;
+
     /**
      * The last completed frame; another thread (a client's stall watchdog) reads it while the game thread steps.
      */
     private volatile int lastCompletedFrame;
+
     private @Nullable Runnable commandsExecutedListener;
 
     /**
@@ -268,9 +260,9 @@ public final class ReplaySession {
      */
     private final @Nullable LoopbackTurns loopbackTurns;
     /**
-     * The network id the received turns of replay playback run as: the value of the replay's local player, the first
-     * human ({@link ReplayInitialization#findNativeReplayLocalPlayer}), which the replay load also stores as the local
-     * network id.
+     * The network id and the player record the received turns of replay playback run as: the replay's local player, the
+     * first human ({@link ReplayInitialization#findNativeReplayLocalPlayer}), whose slot the replay load also stores as the
+     * local network id.
      */
     private final int loopbackPlayerId;
     /**
@@ -278,6 +270,7 @@ public final class ReplaySession {
      * game, whose session makes its own.
      */
     private final @Nullable SyncRing syncRing;
+
     /**
      * The latency setting of the last Latency command a received turn ran: the extra turns kept in transit.
      */
@@ -308,25 +301,32 @@ public final class ReplaySession {
         this.game           = game;
         this.replay         = replay;
         this.commandHandler = commandHandler;
-        this.commands       = replay.getCommands();
         this.frameRunner    = frameRunner;
         this.timing         = frameRunner.getFrameTiming();
+
+        this.commands       = replay.getCommands();
         this.commandBuffer  = new ReplayCommandBuffer(this.commands, replay.getCommandBlocks());
         this.dueCommands    = new ArrayList<>();
         this.loadedCommands = new ArrayList<>();
-        this.recordedType   = new RecordedCommandType(game, commandHandler);
-        this.stream         = new RecordedStream();
-        this.dispatch       = new RecordedDispatch();
-        this.commandSource  = new ControllerCommandSource(List.of(this.stream));
 
-        this.commandIndex             = 0;
-        this.dueIndex                 = 0;
-        this.dueEnd                   = 0;
-        this.executedCount            = 0;
-        this.blockFrame               = NO_BLOCK;
-        this.blockEnd                 = 0;
-        this.blockPending             = false;
-        this.lastCompletedFrame       = game.getCurrentFrame();
+        this.recordedType = new RecordedCommandType(game, commandHandler);
+        this.dispatch     = new RecordedDispatch();
+        this.sink         = null;
+
+        this.hostTickSource   = null;
+        this.elapsedHostTicks = 0;
+
+        this.commandIndex  = 0;
+        this.dueIndex      = 0;
+        this.dueEnd        = 0;
+        this.executedCount = 0;
+
+        this.blockFrame   = NO_BLOCK;
+        this.blockEnd     = 0;
+        this.blockPending = false;
+
+        this.lastCompletedFrame = game.getCurrentFrame();
+
         this.commandsExecutedListener = null;
 
         this.startupTurnPending      = true;
@@ -339,11 +339,14 @@ public final class ReplaySession {
         this.loopbackTurns    = loopbackTurns;
         this.loopbackPlayerId = ReplayInitialization.findNativeReplayLocalPlayer(replay.getHeader());
         this.syncRing         = outgoingTurn == null ? null : new SyncRing(this.loopbackPlayerId, false);
-        this.latency          = 0;
-        this.playbackControl  = null;
+
+        this.latency         = 0;
+        this.playbackControl = null;
 
         // The session start is the game start, which stores the turn-wait budget.
         this.timing.resetTurnBudget();
+
+        this.game.setReplaySession(this);
 
         if (outgoingTurn != null && loopbackTurns != null) {
             outgoingTurn.setTurnSender(loopbackTurns, LiveGame.LATENCY_TURNS);
@@ -437,14 +440,14 @@ public final class ReplaySession {
 
     /**
      * Returns why the game ended before its last frame: a command ended it ({@link Game#getEnd()}), or a trigger accessed
-     * an EUD address the game does not serve ({@link TriggerContext#hasEudFailure()}). The last completed frame is the
+     * an EUD address the game does not serve ({@link ScrTriggerContext#hasEudFailure()}). The last completed frame is the
      * frame of the end.
      *
      * @return the end, or {@code null} while the game runs
      */
     public @Nullable GameEnd getEnd() {
         GameEnd end = this.game.getEnd();
-        TriggerContext triggers = this.game.getTriggerContext();
+        ScrTriggerContext triggers = this.game.getTriggerContext();
 
         if (end != null) {
             return end;
@@ -454,44 +457,13 @@ public final class ReplaySession {
     }
 
     /**
-     * @return the recorded command stream as the engine controller of its commands: the due records, collected by each run of due commands into one command dispatch
-     */
-    public @NotNull PlayerController getController() {
-        return this.stream;
-    }
-
-    /**
-     * @return the command source each run of due commands applies: the session's own over the recorded stream, or the one set ({@link #setCommandSource})
-     */
-    public @NotNull ControllerCommandSource getCommandSource() {
-        return this.commandSource;
-    }
-
-    /**
-     * Sets the command source each run of due commands applies: the command source of the client's engine game session, whose
-     * game loop this session is, so that the recorded stream reaches the game only through it. Its controllers include the
-     * recorded stream ({@link #getController()}).
+     * Checks whether the running or last game loop completed its frame: it ran one and did not end the game
+     * ({@link ReplayFrameRunner#isFrameCompleted()}).
      *
-     * @param commandSource the command source
-     * @throws IllegalArgumentException if the source does not ask the recorded stream
+     * @return {@code true} if the game loop completed its frame, {@code false} otherwise (a held paused loop, a loop waiting for its turn, a loop that ended the game or one after it)
      */
-    public void setCommandSource(@NotNull ControllerCommandSource commandSource) {
-        if (!commandSource.getControllers().contains(this.stream)) {
-            throw Exceptions.newIllegalArgumentException("The command source does not ask the recorded stream of this session.");
-        }
-
-        this.commandSource = commandSource;
-    }
-
-    /**
-     * Sets where the commands of the recorded stream come from ({@link PlayerController#getSource()}): by default
-     * {@link ControllerSource#REPLAY} in replay playback and {@link ControllerSource#HUMAN} in a live game; a network game's
-     * session sets {@link ControllerSource#NETWORK}.
-     *
-     * @param source the source, or {@code null} for the default
-     */
-    public void setControllerSource(@Nullable ControllerSource source) {
-        this.stream.source = source;
+    public boolean isFrameCompleted() {
+        return this.frameRunner.isFrameCompleted();
     }
 
     /**
@@ -524,35 +496,218 @@ public final class ReplaySession {
         this.playbackControl = playbackControl;
     }
 
-
     /**
-     * Takes the game loop's turn-wait budget, runs the startup turn step in the first step, delivers the due commands in
-     * order (a live game's only in a turn step, which then counts the turn step and adds the timeout back; a turn step of
-     * replay playback first exchanges the local player's turns), then advances the game using measured host ticks.
-     * A failed callback leaves that command pending and closes the command random scope. A failed game phase prevents
-     * retry through the same caller.
+     * Sets the host clock that the session reads before each tick that runs a game loop's frame (not before a held paused tick): the elapsed
+     * tick difference the frame's unit phase gets.
      *
-     * @param elapsedHostTicks the measured DWORD difference for the unit phase
-     * @return {@code true} if a frame was advanced, {@code false} otherwise (the replay is finished or the game ended)
+     * @param hostTickSource the host clock, or {@code null} to take only the readings given by {@link #setElapsedHostTicks}
      */
-    public boolean step(int elapsedHostTicks) {
-        return this.runGameLoop(elapsedHostTicks, true);
+    public void setHostTickSource(@Nullable HostTickSource hostTickSource) {
+        this.hostTickSource = hostTickSource;
     }
 
     /**
-     * Runs a game loop of replay playback while the viewer's playback is paused: as {@link #step(int)}, with the replay
-     * commands of the current frame and the turn step, but without a frame. A finished replay's paused loops go on, so its
-     * viewer's controls still run.
+     * Sets the host reading of the next game loop's frame: its unit phase takes the elapsed ticks once, and a later frame without a new value
+     * gets none (a headless run).
      *
-     * @return {@code true} if the loop ran, {@code false} otherwise (the game ended)
-     * @throws IllegalStateException if the session runs a live game
+     * @param elapsedHostTicks the measured DWORD difference for the unit phase
      */
-    public boolean stepPaused() {
-        if (this.loopbackTurns == null) {
-            throw Exceptions.newIllegalStateException("Only replay playback runs game loops without a frame.");
+    public void setElapsedHostTicks(int elapsedHostTicks) {
+        this.elapsedHostTicks = elapsedHostTicks;
+    }
+
+
+    /**
+     * Creates the engine replay player of this session's game that plays forward only ({@link ReplayPlayer#FORWARD_ONLY}): it runs the game
+     * loops as ticks of the simulation, with this session as its inputs and its end, and while the viewer's playback is paused as held paused
+     * ticks ({@link ReplayPlayer.PauseMode#PAUSED_TICKS}). The player has no timeline and captures no snapshot: it runs the simulation directly,
+     * so the simulation records every tick ({@link Simulation#tick}), and it seeks forward only. The session listens to the simulation's ticks
+     * for the last completed frame.
+     *
+     * @param simulation the simulation of the game that ran the startup phases as setup ticks, without inputs yet
+     * @return the created player
+     * @throws IllegalArgumentException if the simulation runs another game
+     * @throws IllegalStateException    if the simulation has inputs or ran a regular tick
+     */
+    public @NotNull ReplayPlayer createPlayer(@NotNull Simulation simulation) {
+        return this.createPausedTicksPlayer(simulation, ReplayPlayer.FORWARD_ONLY);
+    }
+
+    /**
+     * Creates the engine replay player of this session's game that seeks back: as {@link #createPlayer} does, with a timeline that captures a
+     * snapshot every {@link ReplayPlayer#DEFAULT_SNAPSHOT_INTERVAL} ticks and keeps at most {@link ReplayPlayer#DEFAULT_SNAPSHOT_BYTE_LIMIT}
+     * bytes of them, past which it thins the older ones ({@link Timeline#setSnapshotByteLimit}). The ticks run unrecorded through the timeline,
+     * and a seek back restores the nearest kept snapshot and runs only the replay's own game loops from there, without the ones the playback ran
+     * paused ({@link ReplayPlayer.SeekBackMode#DROP_HELD_TICKS}).
+     *
+     * @param simulation the simulation of the game that ran the startup phases as setup ticks, without inputs yet
+     * @return the created player
+     * @throws IllegalArgumentException if the simulation runs another game
+     * @throws IllegalStateException    if the simulation has inputs or ran a regular tick
+     */
+    @NotNull ReplayPlayer createSeekingPlayer(@NotNull Simulation simulation) {
+        ReplayPlayer player = this.createPausedTicksPlayer(simulation, ReplayPlayer.DEFAULT_SNAPSHOT_INTERVAL);
+
+        player.setSeekBackMode(ReplayPlayer.SeekBackMode.DROP_HELD_TICKS);
+
+        return player;
+    }
+
+    /**
+     * Creates the engine replay player of this session's game over its start ({@link #createStart}), whose pause runs held paused ticks
+     * ({@link ReplayPlayer.PauseMode#PAUSED_TICKS}).
+     *
+     * @param simulation       the simulation of the game that ran the startup phases as setup ticks, without inputs yet
+     * @param snapshotInterval the ticks between two snapshots of the player's timeline, at least {@code 1}, or {@link ReplayPlayer#FORWARD_ONLY}
+     * @return the created player
+     * @throws IllegalArgumentException if the simulation runs another game
+     * @throws IllegalStateException    if the simulation has inputs or ran a regular tick
+     */
+    private @NotNull ReplayPlayer createPausedTicksPlayer(@NotNull Simulation simulation, int snapshotInterval) {
+        ReplayStart start = this.createStart(simulation);
+
+        return new ReplayPlayer(start.getSimulation(), start.getInputs(), start.getEnd(), ReplayPlayer.PauseMode.PAUSED_TICKS, snapshotInterval);
+    }
+
+    /**
+     * Creates the start of an engine replay player over this session's game: the simulation with this session as its inputs and its end, for a
+     * player whose pause runs held paused ticks ({@link ReplayPlayer.PauseMode#PAUSED_TICKS}). The session listens to the simulation's ticks
+     * for the last completed frame.
+     *
+     * @param simulation the simulation of the game that ran the startup phases as setup ticks, without inputs yet
+     * @return the created start
+     * @throws IllegalArgumentException if the simulation runs another game
+     */
+    public @NotNull ReplayStart createStart(@NotNull Simulation simulation) {
+        if (simulation.getGame() != this.game.getEngineGame()) {
+            throw Exceptions.newIllegalArgumentException("The simulation runs another game than the replay session.");
         }
 
-        return this.runGameLoop(0, false);
+        simulation.addTickListener(this);
+
+        return new ReplayStart(simulation, this, this);
+    }
+
+    /**
+     * @return the checkpoints the replayed game did not reach so far: it runs differently from the recorded game, {@code 0} for a format without checkpoints
+     * @implSpec {@code 0}: a {@code .rep} file records no state hash checkpoints.
+     */
+    @Override
+    public int getMismatchCount() {
+        return 0;
+    }
+
+    /**
+     * Tests whether the replay ended before its next tick: then the player runs no further tick of that kind.
+     * <p>
+     * No game loop runs after the game ended ({@link #isEnded()}), and none with a frame past the replay's last frame ({@link #isFinished()});
+     * the paused loops of a finished replay go on, so its viewer's controls still run.
+     *
+     * @param game       the replayed game, between ticks
+     * @param pausedTick whether the next tick runs held paused ({@link ReplayPlayer.PauseMode#PAUSED_TICKS}); an end may let paused ticks run on, so that inputs that act while paused (a viewer's controls) still run after the last recorded tick
+     * @return {@code true} if the next tick does not run, {@code false} otherwise
+     */
+    @Override
+    public boolean isReached(org.fogofwarlabs.sc4j.engine.game.@NotNull Game game, boolean pausedTick) {
+        return this.isEnded() || !pausedTick && this.isFinished();
+    }
+
+    /**
+     * Called after a tick ran, for the first time or again after a restore.
+     * <p>
+     * A game loop that ran a frame and did not end the game completes its frame ({@link #isFrameCompleted()}, {@link #getLastCompletedFrame()}).
+     *
+     * @param game the game in its state after the tick
+     * @param tick the tick, {@code 0} for the first
+     */
+    @Override
+    public void onTick(org.fogofwarlabs.sc4j.engine.game.@NotNull Game game, int tick) {
+        if (this.frameRunner.isFrameCompleted()) {
+            this.lastCompletedFrame = this.game.getCurrentFrame();
+        }
+    }
+
+    /**
+     * Writes this part of the simulation state, between ticks: the command cursor (the next command, the command index the due commands end
+     * at, the loaded block's frame and end and whether it has not run), whether the startup turn step is pending, the latency setting and the
+     * last completed frame, then the replay command buffer ({@link ReplayCommandBuffer#writeSnapshot}) and, in replay playback, the local
+     * player's turns in transit ({@link LoopbackTurns#writeSnapshot}), the outgoing turn ({@link OutgoingTurnBuffer#writeSnapshot}) and the Sync
+     * records its Sync commands carry ({@link SyncRing#writeSnapshot}). The due commands all ran by the end of a tick, so none is written.
+     *
+     * @param writer the writer of the snapshot
+     */
+    @Override
+    public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
+        writer.writeInt(this.commandIndex);
+        writer.writeInt(this.dueEnd);
+        writer.writeInt(this.blockFrame);
+        writer.writeInt(this.blockEnd);
+        writer.writeBoolean(this.blockPending);
+        writer.writeBoolean(this.startupTurnPending);
+        writer.writeInt(this.latency);
+        writer.writeInt(this.lastCompletedFrame);
+
+        this.commandBuffer.writeSnapshot(writer);
+
+        LoopbackTurns loopback = this.loopbackTurns;
+
+        if (writer.writePresence(loopback)) {
+            loopback.writeSnapshot(writer);
+            this.game.getInterfaceLink().getOutgoingTurn().writeSnapshot(writer);
+        }
+
+        SyncRing ring = this.syncRing;
+
+        if (writer.writePresence(ring)) {
+            ring.writeSnapshot(writer);
+        }
+    }
+
+    /**
+     * Reads this part of the simulation state back, replacing the current values: the session goes on from the restored tick without due
+     * commands, executed commands or a loaded block's commands read ahead.
+     *
+     * @param reader the reader of the snapshot
+     * @throws IOException if the snapshot ends early, or the session and the snapshot differ in whether they run replay playback
+     */
+    @Override
+    public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+        this.commandIndex       = reader.readInt();
+        this.dueEnd             = reader.readInt();
+        this.blockFrame         = reader.readInt();
+        this.blockEnd           = reader.readInt();
+        this.blockPending       = reader.readBoolean();
+        this.startupTurnPending = reader.readBoolean();
+        this.latency            = reader.readInt();
+        this.lastCompletedFrame = reader.readInt();
+
+        this.dueCommands.clear();
+        this.loadedCommands.clear();
+
+        this.dueIndex      = 0;
+        this.executedCount = 0;
+
+        this.commandBuffer.readSnapshot(reader);
+
+        LoopbackTurns loopback = this.loopbackTurns;
+
+        if (reader.readPresence(loopback, "loopback turns")) {
+            loopback.readSnapshot(reader);
+            this.game.getInterfaceLink().getOutgoingTurn().readSnapshot(reader);
+        }
+
+        SyncRing ring = this.syncRing;
+
+        if (reader.readPresence(ring, "Sync records")) {
+            ring.readSnapshot(reader);
+        }
+    }
+
+    /**
+     * Forgets the commands the last game loop ran ({@link #getExecutedCommands()}), before a step that may run no game loop.
+     */
+    void clearExecutedCommands() {
+        this.executedCount = 0;
     }
 
     /**
@@ -639,27 +794,72 @@ public final class ReplaySession {
     }
 
     /**
-     * Runs one game loop: takes the turn-wait budget, runs the startup turn step in the first loop, delivers the due
-     * commands, runs the loop's turn step and then the frame, if one runs and the game did not end.
+     * Called before every run of a tick, between ticks: the inputs may complete the tick's commands here, for example with predicted ones.
+     * <p>
+     * Prepares the game loop of the tick: reads the host clock of a tick that is not held ({@link #setHostTickSource}), clears the interface
+     * events the previous loop raised and checks the established contexts before any pending command is consumed
+     * ({@link ReplayFrameRunner#prepareCommands()}).
      *
-     * @param elapsedHostTicks the measured DWORD difference for the unit phase
-     * @param frameRuns        whether the loop runs a frame
-     * @return {@code true} if the loop ran, {@code false} otherwise (the game ended before or in the loop or a frame would run past the finished replay)
+     * @param game the engine game, in its state before the tick
+     * @param tick the tick
+     * @throws IllegalStateException         if an earlier frame stopped part way, or the host clock's platform call fails
+     * @throws UnsupportedOperationException if the world, selection, execution scope, production statistics or foliage state is not established
      */
-    private boolean runGameLoop(int elapsedHostTicks, boolean frameRuns) {
-        this.executedCount = 0;
+    @Override
+    public void prepare(org.fogofwarlabs.sc4j.engine.game.@NotNull Game game, int tick) {
+        HostTickSource source = this.hostTickSource;
 
-        if ((frameRuns && this.isFinished()) || this.isEnded()) {
-            return false;
+        if (source != null && !game.getClock().isHeld()) {
+            this.setElapsedHostTicks(source.readElapsedTicks());
         }
 
-        // Sounds of the previous iteration were drained (or discarded); this iteration's commands and frame raise new ones.
-        this.game.getInterfaceLink().getSoundEvents().clear();
-        // Command errors of the previous iteration were drained; this iteration's commands and frame raise new ones.
+        this.executedCount = 0;
+
+        // The client took the previous iteration's sounds after its tick; this iteration's commands and frame raise new ones.
+        this.game.getUnitSounds().clear();
+        // The client took the previous iteration's command errors after its tick; this iteration's commands and frame raise new ones.
         this.game.getInterfaceLink().getCommandErrorEvents().clear();
         this.game.getInterfaceLink().getNotificationEvents().clear();
         this.frameRunner.prepareCommands();
+    }
 
+    /**
+     * Hands over the commands of a tick at its command point, in their order.
+     * <p>
+     * Runs the game loop of the tick: takes the turn-wait budget, runs the startup turn step in the first loop, delivers the due commands to
+     * the sink, runs the loop's turn step and the commands-executed call, then prepares the tick's frame with the measured host ticks
+     * ({@link #setElapsedHostTicks}), or makes the tick run none when the tick is held paused (the paused viewer's loop) or the game ended.
+     *
+     * @param game the engine game, in its state before the tick's commands
+     * @param tick the tick
+     * @param sink the sink of the commands, which executes them
+     */
+    @Override
+    public void submitInputs(org.fogofwarlabs.sc4j.engine.game.@NotNull Game game, int tick, @NotNull CommandSink sink) {
+        this.sink = sink;
+
+        try {
+            this.runTurnStep();
+        } finally {
+            this.sink = null;
+        }
+
+        int hostTicks = this.elapsedHostTicks;
+
+        this.elapsedHostTicks = 0;
+
+        if (this.game.getEnd() != null || game.getClock().isHeld()) {
+            this.frameRunner.skipFrame();
+        } else {
+            this.frameRunner.prepareFrame(hostTicks);
+        }
+    }
+
+    /**
+     * Runs the turn step and the commands of the running game loop: takes the turn-wait budget, selects the due commands, runs the startup
+     * turn step in the first loop, the due commands and the loop's turn step, then the commands-executed call.
+     */
+    private void runTurnStep() {
         int currentFrame = this.game.getCurrentFrame();
         boolean turnStep = this.timing.takeFrameBudget();
 
@@ -701,45 +901,45 @@ public final class ReplaySession {
         if (executed != null) {
             executed.run();
         }
-
-        if (this.game.getEnd() != null) {
-            return false;
-        }
-
-        if (!frameRuns) {
-            return true;
-        }
-
-        this.frameRunner.advance(elapsedHostTicks);
-        this.lastCompletedFrame = this.game.getCurrentFrame();
-
-        return true;
     }
 
     /**
-     * Runs the due commands before an end index in order, in one command dispatch with the random generator enabled: the
-     * command source ({@link #getCommandSource()}) asks the recorded stream ({@link RecordedStream}), which opens the
-     * dispatch ({@link RecordedDispatch}) and hands each over to be executed. A failed callback leaves that command pending
-     * and closes the dispatch.
+     * Runs the due commands before an end index in order, in one command dispatch with the random generator enabled: each due record goes
+     * to the command point's sink for the engine player of its issuer's record ({@link #findIssuer}); the first record opens the dispatch
+     * ({@link RecordedDispatch}), which closes after the run, also after a failed command. A record counts as run once the sink returns.
      *
      * @param end the due command index the run stops at
+     * @throws IllegalStateException if no tick's command point runs
      */
     private void runDueCommands(int end) {
-        this.stream.end = end;
+        CommandSink target = this.sink;
+
+        if (target == null) {
+            throw Exceptions.newIllegalStateException("The due commands run at the command point of a tick.");
+        }
 
         try {
-            this.commandSource.applyCommands(this.game.getEngineGame());
+            while (this.dueIndex < end) {
+                ReplayCommand command = this.dueCommands.get(this.dueIndex);
+
+                this.dispatch.open();
+                target.submit(this.findIssuer(command), this.recordedType, command);
+                this.dueIndex++;
+                this.executedCount++;
+                this.commandIndex = Math.min(this.commandIndex + 1, this.dueEnd);
+            }
         } finally {
             this.dispatch.close();
         }
     }
+
 
     /**
      * Finds the engine player of a recorded command's issuer: the player of the record it resolves to, or the neutral player
      * for an issuer without a record (whose command the native dispatcher runs as a no-op or a barrier).
      *
      * @param command the recorded command
-     * @return the engine player the stream submits the command as
+     * @return the engine player the session submits the command as
      */
     private @NotNull Player findIssuer(@NotNull ReplayCommand command) {
         org.fogofwarlabs.sc4j.engine.game.Game engineGame = this.game.getEngineGame();
@@ -816,8 +1016,8 @@ public final class ReplaySession {
 
     /**
      * Runs one command of a received turn of replay playback: Restart Game, Pause, Resume and Replay Seek run through the
-     * command handler as the local player's. Keep Alive and Sync only count the turn's marker, which replay playback does
-     * not read.
+     * command handler as the local player's record ({@link ReplayCommandHandler#executeReceived}), whatever record its
+     * network id names. Keep Alive and Sync only count the turn's marker, which replay playback does not read.
      *
      * @param turn   the received turn
      * @param offset the offset of the command's type byte
@@ -835,7 +1035,7 @@ public final class ReplaySession {
                 this.beginCommandDispatch();
 
                 try {
-                    this.commandHandler.execute(this.game, command);
+                    this.commandHandler.executeReceived(this.game, this.loopbackPlayerId, command);
                 } finally {
                     this.endCommandDispatch();
                 }

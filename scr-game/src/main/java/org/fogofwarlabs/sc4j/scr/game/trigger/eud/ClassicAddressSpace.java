@@ -1,6 +1,9 @@
 package org.fogofwarlabs.sc4j.scr.game.trigger.eud;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.game.ai.ComputerPlayerPhase;
 import org.fogofwarlabs.sc4j.scr.game.extension.ScrGamePlugin;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
@@ -14,8 +17,8 @@ import org.fogofwarlabs.sc4j.scr.game.production.CostTests;
 import org.fogofwarlabs.sc4j.scr.game.sprite.SpritePool;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.terrain.GameMap;
+import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerContext;
 import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerSystem;
-import org.fogofwarlabs.sc4j.scr.game.trigger.TriggerContext;
 import org.fogofwarlabs.sc4j.scr.game.trigger.TriggerModifiers;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.*;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.unit.ClassicSpriteTableRegion;
@@ -36,8 +39,11 @@ import java.util.function.IntConsumer;
  * Region access updates the domain owner, and bytes past a region's end read as zero. {@link ClassicAccessFailure}
  * notifies the failure listener on the trigger paths; an unrepresented access throws {@link UnsupportedOperationException}.
  * Set, add and subtract use the value modifier, with subtraction clamped at zero.
+ * <p>
+ * The state snapshot of the address space holds the state of its regions ({@link ClassicRegion#writeSnapshot}); the domain owners write the
+ * state the other regions show.
  */
-public final class ClassicAddressSpace implements ScrTriggerSystem.ExtendedDeathsOperations {
+public final class ClassicAddressSpace implements ScrTriggerSystem.ExtendedDeathsOperations, SnapshotContributor {
     /**
      * The classic address of the death table, the base of the extended Deaths address formula.
      */
@@ -158,8 +164,10 @@ public final class ClassicAddressSpace implements ScrTriggerSystem.ExtendedDeath
      * The next-line byte of the message lines.
      */
     private static final int MESSAGE_CURSOR = 0x640B58;
+
     /**
-     * The multiplier that combines the provided regions into the state hash ({@link #computeProvidedStateHash}).
+     * The multiplier that combines the provided regions into the state hash ({@link #computeProvidedStateHash}) and the region layout into its
+     * digest in the state snapshot ({@link #writeSnapshot}).
      */
     private static final int HASH_MULTIPLIER = 31;
 
@@ -211,6 +219,7 @@ public final class ClassicAddressSpace implements ScrTriggerSystem.ExtendedDeath
         }
 
 
+        private final @Nullable ScrTriggerContext triggers;
         private final @NotNull PlayerScores scores;
         private final @Nullable UnitAccounting accounting;
         private final @Nullable Player @Nullable [] players;
@@ -218,11 +227,11 @@ public final class ClassicAddressSpace implements ScrTriggerSystem.ExtendedDeath
         private final @Nullable PlayerUpgrades upgrades;
         private final @Nullable PlayerRelations relations;
         private final @Nullable UnitSelection selection;
-        private final @Nullable TriggerContext triggers;
 
         private @Nullable GameMap map;
         private @Nullable LocalView view;
         private @Nullable GameContextFields fields;
+        private @Nullable PlayerDeparture departure;
 
         /**
          * Creates a {@link GameDataRegion} instance over the owners of the game-data block.
@@ -236,7 +245,7 @@ public final class ClassicAddressSpace implements ScrTriggerSystem.ExtendedDeath
          * @param relations  the player relations, or {@code null}
          * @param selection  the player selections, or {@code null}
          */
-        GameDataRegion(@Nullable TriggerContext triggers,
+        GameDataRegion(@Nullable ScrTriggerContext triggers,
                        @NotNull PlayerScores scores,
                        @Nullable UnitAccounting accounting,
                        @Nullable Player @Nullable [] players,
@@ -244,6 +253,7 @@ public final class ClassicAddressSpace implements ScrTriggerSystem.ExtendedDeath
                        @Nullable PlayerUpgrades upgrades,
                        @Nullable PlayerRelations relations,
                        @Nullable UnitSelection selection) {
+            this.triggers   = triggers;
             this.scores     = scores;
             this.accounting = accounting;
             this.players    = players;
@@ -251,11 +261,11 @@ public final class ClassicAddressSpace implements ScrTriggerSystem.ExtendedDeath
             this.upgrades   = upgrades;
             this.relations  = relations;
             this.selection  = selection;
-            this.triggers   = triggers;
 
-            this.map    = null;
-            this.view   = null;
-            this.fields = null;
+            this.map       = null;
+            this.view      = null;
+            this.fields    = null;
+            this.departure = null;
         }
 
         /**
@@ -276,6 +286,16 @@ public final class ClassicAddressSpace implements ScrTriggerSystem.ExtendedDeath
          */
         void setFields(@NotNull GameContextFields fields) {
             this.fields = fields;
+        }
+
+        /**
+         * Sets the player departure of the world, which decides a written victory state in the outcome of the game
+         * ({@link PlayerDeparture#decideOutcome}).
+         *
+         * @param departure the player departure of the world
+         */
+        void setPlayerDeparture(@NotNull PlayerDeparture departure) {
+            this.departure = departure;
         }
 
         /**
@@ -316,7 +336,7 @@ public final class ClassicAddressSpace implements ScrTriggerSystem.ExtendedDeath
                 return this.upgrades.readContextByte(offset);
             }
 
-            if (this.triggers != null && TriggerContext.hasGameDataOffset(offset)) {
+            if (this.triggers != null && ScrTriggerContext.hasGameDataOffset(offset)) {
                 return this.triggers.readGameDataByte(offset);
             }
 
@@ -337,6 +357,9 @@ public final class ClassicAddressSpace implements ScrTriggerSystem.ExtendedDeath
 
         /**
          * Stores one byte, changing the domain state that holds it.
+         * <p>
+         * A victory-state byte also decides the player in the outcome of the game when the world's player departure is set
+         * ({@link #setPlayerDeparture}, {@link PlayerDeparture#decideOutcome}); writing {@code 0} later does not undo the decision.
          *
          * @param offset the byte offset, below {@link #getSize()}
          * @param value  the byte value in the low eight bits
@@ -362,7 +385,7 @@ public final class ClassicAddressSpace implements ScrTriggerSystem.ExtendedDeath
                 return;
             }
 
-            if (this.triggers != null && TriggerContext.hasGameDataOffset(offset)) {
+            if (this.triggers != null && ScrTriggerContext.hasGameDataOffset(offset)) {
                 this.triggers.writeGameDataByte(offset, value);
 
                 return;
@@ -381,7 +404,13 @@ public final class ClassicAddressSpace implements ScrTriggerSystem.ExtendedDeath
             }
 
             if (offset >= VICTORY_STATE_OFFSET && offset < VICTORY_STATE_OFFSET + PlayerTable.PLAYABLE_PLAYER_SLOTS) {
-                this.requirePlayer(offset - VICTORY_STATE_OFFSET, offset).setVictoryState(value & BYTE_MASK);
+                int owner = offset - VICTORY_STATE_OFFSET;
+
+                this.requirePlayer(owner, offset).setVictoryState(value & BYTE_MASK);
+
+                if (this.departure != null) {
+                    this.departure.decideOutcome(owner, value & BYTE_MASK);
+                }
 
                 return;
             }
@@ -400,7 +429,7 @@ public final class ClassicAddressSpace implements ScrTriggerSystem.ExtendedDeath
                 if (this.fields != null && GameContextFields.isRepresentedOffset(offset + index) ||
                     this.technology != null && PlayerTechnology.hasContextOffset(offset + index) ||
                     this.upgrades != null && PlayerUpgrades.hasContextOffset(offset + index) ||
-                    this.triggers != null && TriggerContext.hasGameDataOffset(offset + index) ||
+                    this.triggers != null && ScrTriggerContext.hasGameDataOffset(offset + index) ||
                     this.relations != null && PlayerRelations.hasContextOffset(offset + index) ||
                     this.selection != null && UnitSelection.hasContextOffset(offset + index) ||
                     this.players != null && offset + index >= VICTORY_STATE_OFFSET &&
@@ -473,6 +502,8 @@ public final class ClassicAddressSpace implements ScrTriggerSystem.ExtendedDeath
 
         /**
          * Stores a little-endian DWORD; regions whose domain values are DWORDs override it to store them whole.
+         * <p>
+         * A bound of a trigger location is stored whole ({@link ScrTriggerContext#writeLocationBound}), so the location changes once.
          *
          * @param offset the byte offset of the DWORD, with four bytes inside the region
          * @param value  the DWORD
@@ -480,6 +511,12 @@ public final class ClassicAddressSpace implements ScrTriggerSystem.ExtendedDeath
          */
         @Override
         public void writeDword(int offset, int value) {
+            if (this.triggers != null && ScrTriggerContext.isLocationBoundOffset(offset)) {
+                this.triggers.writeLocationBound(offset, value);
+
+                return;
+            }
+
             if ((offset & ClassicRegion.DWORD_OFFSET_MASK) != 0 || this.coversByteTable(offset)) {
                 ClassicRegion.super.writeDword(offset, value);
 
@@ -741,7 +778,7 @@ public final class ClassicAddressSpace implements ScrTriggerSystem.ExtendedDeath
      * @param lines      the displayed message lines of the world
      * @return the created {@link ClassicAddressSpace} instance
      */
-    public static @NotNull ClassicAddressSpace create(@Nullable TriggerContext triggers,
+    public static @NotNull ClassicAddressSpace create(@Nullable ScrTriggerContext triggers,
                                                       @NotNull PlayerScores scores,
                                                       @Nullable UnitAccounting accounting,
                                                       @Nullable Player @Nullable [] players,
@@ -771,9 +808,10 @@ public final class ClassicAddressSpace implements ScrTriggerSystem.ExtendedDeath
     }
 
     /**
-     * Creates a {@link ClassicAddressSpace} instance with a world's represented regions and the trigger state of a
-     * context and the regions of the world's memory sources ({@link ClassicMemorySource}), and hands a read-only view of it to the world's
-     * plugins ({@link ScrGamePlugin#onAddressSpaceCreated}).
+     * Creates a {@link ClassicAddressSpace} instance with a world's represented regions and the trigger state of a context and the regions of the
+     * world's memory sources ({@link ClassicMemorySource}), and hands a read-only view of it to the world's plugins
+     * ({@link ScrGamePlugin#onAddressSpaceCreated}). A victory state written through it is decided in the outcome of the world's game
+     * ({@link PlayerDeparture#decideOutcome}).
      *
      * @param triggers the trigger context whose state the game-data block shows, or {@code null}
      * @param world    the world
@@ -781,7 +819,7 @@ public final class ClassicAddressSpace implements ScrTriggerSystem.ExtendedDeath
      * @throws UnsupportedOperationException if the world has no unit accounting
      * @throws NullPointerException          if the world was built without game data
      */
-    public static @NotNull ClassicAddressSpace create(@Nullable TriggerContext triggers, @NotNull Game world) {
+    public static @NotNull ClassicAddressSpace create(@Nullable ScrTriggerContext triggers, @NotNull Game world) {
         Player[] players = new Player[PlayerTable.PLAYER_SLOTS];
 
         for (int player = 0; player < PlayerTable.PLAYER_SLOTS; player++) {
@@ -805,6 +843,7 @@ public final class ClassicAddressSpace implements ScrTriggerSystem.ExtendedDeath
 
         gameData.setMapAndView(world.getMap(), world.getInterfaceLink().getLocalView());
         gameData.setFields(new GameContextFields(world, triggers == null ? -1 : triggers.getLocalPlayer()));
+        gameData.setPlayerDeparture(world.getPlayerDeparture());
 
         ClassicAddressSpace space = create(gameData, world.getInterfaceLink().getMessageLines());
 
@@ -971,7 +1010,7 @@ public final class ClassicAddressSpace implements ScrTriggerSystem.ExtendedDeath
         byte[] header = world.getGameContext().getGameHeaderSection();
 
         if (header != null) {
-            space.add(new ClassicStorageRegion(ClassicReplayFlagRegion.GAME_HEADER_ADDRESS, header, true));
+            space.add(ClassicStorageRegion.createHostRegion(ClassicReplayFlagRegion.GAME_HEADER_ADDRESS, header, true));
             space.add(new ClassicGameInfoRegion(header));
         }
 
@@ -1016,10 +1055,13 @@ public final class ClassicAddressSpace implements ScrTriggerSystem.ExtendedDeath
         space.statText = ClassicStatTextRegion.load(world.requireGameData());
         space.add(space.statText);
 
+        // The address the allocator continues at after the trigger nodes; the first node's without classic trigger lists.
+        int triggerEnd = ClassicDynamicRegionsUtils.getFirstTriggerNodeBase(strings == null ? 0 : strings.getSize());
+
         if (triggers != null && triggers.getExtendedDeathsMode() != 0) {
-            space.addAll(triggers.getClassicTriggerRegions(
-                    ClassicDynamicRegionsUtils.getFirstTriggerNodeBase(strings == null ? 0 : strings.getSize())
-            ));
+            space.addAll(triggers.getClassicTriggerRegions(triggerEnd));
+
+            triggerEnd = triggers.getClassicTriggerAllocationEnd();
         }
 
         byte[] mapPath = world.getGameContext().getMapArchivePath();
@@ -1029,8 +1071,8 @@ public final class ClassicAddressSpace implements ScrTriggerSystem.ExtendedDeath
         boolean archivesKnown = world.getGameContext().getCodeConstants().hasStormArchives();
 
         if (archiveList && archivesKnown) {
-            // The archive list is built after the trigger nodes; the allocator continues past the highest region.
-            int next = ClassicDynamicRegionsUtils.getFirstTriggerNodeBase(strings == null ? 0 : strings.getSize());
+            // The archive list is built after the trigger nodes; the allocator continues past them and past the highest region.
+            int next = triggerEnd;
 
             for (ClassicRegion region : space.regions) {
                 long end = (region.getBase() & DWORD_MASK) + region.getSize();
@@ -1112,9 +1154,11 @@ public final class ClassicAddressSpace implements ScrTriggerSystem.ExtendedDeath
     private long @NotNull [] sortedEnds;
 
     private @Nullable IntConsumer failureListener;
+
     private @Nullable ClassicStatTextRegion statText;
     private @Nullable ClassicButtonSets buttonSets;
     private @Nullable ClassicPoolHeads poolHeads;
+
     /**
      * Whether the map-dependent regions from {@link NativeRegionLayout#MAP_REGION_BASE} are all present (the trigger nodes,
      * and the Storm archive list, the last allocation, when the game has one): an address there that no region serves
@@ -1142,6 +1186,7 @@ public final class ClassicAddressSpace implements ScrTriggerSystem.ExtendedDeath
      * The index of the successful lookup before {@link #lastHitIndex}, tried second, or {@code -1}.
      */
     private int previousHitIndex;
+
     /**
      * Counts the region additions ({@link #getLayoutVersion}).
      */
@@ -1171,10 +1216,12 @@ public final class ClassicAddressSpace implements ScrTriggerSystem.ExtendedDeath
         this.sortedBases = new long[0];
         this.sortedEnds  = new long[0];
 
-        this.failureListener    = null;
-        this.statText           = null;
-        this.buttonSets         = null;
-        this.poolHeads          = null;
+        this.failureListener = null;
+
+        this.statText   = null;
+        this.buttonSets = null;
+        this.poolHeads  = null;
+
         this.mapRegionsComplete = false;
         this.archiveListAbsent  = false;
 
@@ -1184,7 +1231,8 @@ public final class ClassicAddressSpace implements ScrTriggerSystem.ExtendedDeath
 
         this.lastHitIndex     = -1;
         this.previousHitIndex = -1;
-        this.layoutVersion    = 0;
+
+        this.layoutVersion = 0;
 
         this.writeObservers = new ClassicWriteObserver[0];
         this.observedBases  = new long[0];
@@ -1423,6 +1471,69 @@ public final class ClassicAddressSpace implements ScrTriggerSystem.ExtendedDeath
         }
 
         return hash;
+    }
+
+    /**
+     * Writes this part of the simulation state.
+     * <p>
+     * Writes the region count and a digest of the region layout, then the state of every region in address order
+     * ({@link ClassicRegion#writeSnapshot}). The lookup caches and the running record overlay, which is set only while a record runs, are not
+     * written.
+     *
+     * @param writer the writer of the snapshot
+     */
+    @Override
+    public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
+        writer.writeInt(this.sorted.length);
+        writer.writeInt(this.computeLayoutDigest());
+
+        for (ClassicRegion region : this.sorted) {
+            region.writeSnapshot(writer);
+        }
+    }
+
+    /**
+     * Reads this part of the simulation state back, replacing the current values.
+     * <p>
+     * The digests of the provided regions ({@link #computeProvidedStateHash}) are made again at their next use.
+     *
+     * @param reader the reader of the snapshot
+     * @throws IOException if the snapshot ends early, holds another region layout or values that do not fit a region
+     */
+    @Override
+    public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+        int count = reader.readInt();
+        int digest = reader.readInt();
+
+        if (count != this.sorted.length || digest != this.computeLayoutDigest()) {
+            throw Exceptions.newIOException(
+                    "The state snapshot holds an EUD address space of {0} regions whose layout differs from the {1} regions " +
+                    "of the game.",
+                    count, this.sorted.length
+            );
+        }
+
+        for (ClassicRegion region : this.sorted) {
+            region.readSnapshot(reader);
+        }
+
+        Arrays.fill(this.providedChangeCounts, -1);
+    }
+
+    /**
+     * Computes a digest of the region layout: the base and size of every region in address order.
+     *
+     * @return the digest
+     */
+    private int computeLayoutDigest() {
+        int digest = this.sorted.length;
+
+        for (ClassicRegion region : this.sorted) {
+            digest = HASH_MULTIPLIER * digest + region.getBase();
+            digest = HASH_MULTIPLIER * digest + region.getSize();
+        }
+
+        return digest;
     }
 
     /**

@@ -2,9 +2,9 @@ package org.fogofwarlabs.sc4j.scr.game.creep;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.game.system.GameSystem;
-import org.fogofwarlabs.sc4j.engine.lifecycle.TerrainReleaseHook;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
 import org.fogofwarlabs.sc4j.scr.data.type.constant.UnitGroupFlags;
+import org.fogofwarlabs.sc4j.scr.game.hook.TerrainReleaseHook;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitQueries;
@@ -35,7 +35,7 @@ public final class CreepProviderHook implements TerrainReleaseHook, GameSystem {
      */
     @Override
     public void attach(org.fogofwarlabs.sc4j.engine.game.@NotNull Game game) {
-        this.game = game.getModSystem(Game.SYSTEM_KEY);
+        this.game = game.getSystem(Game.SYSTEM_KEY);
     }
 
     /**
@@ -47,24 +47,22 @@ public final class CreepProviderHook implements TerrainReleaseHook, GameSystem {
      * @param unit     the dying unit
      * @param released {@code true} if the hooks before this one finished their release, {@code false} otherwise; the first hook receives {@code true}
      * @return {@code true} if every release so far is finished, {@code false} if one must be retried before the unit is released
-     * @throws IllegalArgumentException      if the unit is not an SC:R unit
      * @throws IllegalStateException         if the hook is not attached
      * @throws NullPointerException          if the world was built without game data
      * @throws UnsupportedOperationException if a grounded Zerg building dies without the creep field
      */
     @Override
-    public boolean releaseTerrain(org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit unit, boolean released) {
-        Unit scrUnit = Unit.of(unit);
+    public boolean releaseTerrain(@NotNull Unit unit, boolean released) {
         Game attached = this.requireGame();
         ScrUnitTypeView units = attached.requireGameData().getUnitTypes();
-        int type = scrUnit.getUnitId();
+        int type = unit.getUnitId();
 
-        if (!UnitQueries.isGroundedBuilding(scrUnit) || (units.getGroupFlags(type) & UnitGroupFlags.ZERG) == 0) {
+        if (!UnitQueries.isGroundedBuilding(unit) || (units.getGroupFlags(type) & UnitGroupFlags.ZERG) == 0) {
             return released;
         }
 
-        if (UnitQueries.isBuildingMorph(units, scrUnit)) {
-            scrUnit.setStatus(scrUnit.getStatus() | UnitStatusFlags.COMPLETED);
+        if (UnitQueries.isBuildingMorph(units, unit)) {
+            unit.setStatus(unit.getStatus() | UnitStatusFlags.COMPLETED);
         }
 
         CreepField creep = attached.getCreepField();
@@ -73,8 +71,8 @@ public final class CreepProviderHook implements TerrainReleaseHook, GameSystem {
             throw Exceptions.newUnsupportedOperationException("Zerg building death requires the creep field.");
         }
 
-        boolean removed = creep.removeProvider(attached, type, scrUnit.getPositionX(), scrUnit.getPositionY(),
-                                               (scrUnit.getStatus() & UnitStatusFlags.COMPLETED) != 0);
+        boolean removed = creep.removeProvider(attached, type, unit.getPositionX(), unit.getPositionY(),
+                                               (unit.getStatus() & UnitStatusFlags.COMPLETED) != 0);
 
         return released && removed;
     }

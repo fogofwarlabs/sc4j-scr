@@ -18,7 +18,7 @@ import java.nio.ByteOrder;
  * {@link SyncSample#getSpriteVector()} block.
  */
 public final class SyncSampleDefinition extends SampleDefinition<SyncSample> {
-    private static final int SAMPLE_IDENTIFIER = 14;
+    private static final int SAMPLE_ID = 14;
     private static final int PAYLOAD_BYTES = 4708;
 
     private static final long MAXIMUM_UNSIGNED_INTEGER = 0xFFFFFFFFL;
@@ -147,7 +147,7 @@ public final class SyncSampleDefinition extends SampleDefinition<SyncSample> {
      * Creates a {@link SyncSampleDefinition} instance.
      */
     public SyncSampleDefinition() {
-        super(SAMPLE_IDENTIFIER, "sync", SyncSample.class, PAYLOAD_BYTES);
+        super(SAMPLE_ID, "sync", SyncSample.class, PAYLOAD_BYTES);
     }
 
 

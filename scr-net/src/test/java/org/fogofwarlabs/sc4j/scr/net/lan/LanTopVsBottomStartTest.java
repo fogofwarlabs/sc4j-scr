@@ -153,14 +153,14 @@ final class LanTopVsBottomStartTest {
                                                                  VIEWPORT_WIDTH, VIEWPORT_HEIGHT,
                                                                  INSTRUCTION_LIMIT);
 
-            runtime.start(0, 0);
+            runtime.start(0);
 
             Game game = runtime.getGame();
 
             // Record n: tile row n - 1 and the state of frame max(0, n - 3); the odd records are kind 2.
             for (int update = 1; update < words.length; update++) {
                 while (game.getCurrentFrame() < Math.max(0, update - UPDATE_FRAME_LAG)) {
-                    runtime.step(FRAME_MILLISECONDS, 0);
+                    runtime.step(FRAME_MILLISECONDS);
                 }
 
                 int hash = update % 2 == 1 ? SyncChecksumUtils.calculateResourceHash(game) : SyncChecksumUtils.calculateUnitHash(game);

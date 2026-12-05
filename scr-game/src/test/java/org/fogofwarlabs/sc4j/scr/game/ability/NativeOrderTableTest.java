@@ -2,7 +2,6 @@ package org.fogofwarlabs.sc4j.scr.game.ability;
 
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
-import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.game.order.OrderStage;
@@ -58,7 +57,7 @@ final class NativeOrderTableTest {
     private static final int ATTACK_TILE_ORDER = 12;
 
     private static @NotNull ScrOrderBehaviors createOrderBehaviors() {
-        return Game.create(null, new GameMap(1, 1, TILESET, new int[1]), new LcgRandom(0)).getOrderBehaviors();
+        return Game.create(null, new GameMap(1, 1, TILESET, new int[1]), 0).getOrderBehaviors();
     }
 
 

@@ -27,6 +27,7 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.IntUnaryOperator;
 
 /**
  * Builds minimap and map-preview pixels with renderer layers.
@@ -269,7 +270,7 @@ public final class MinimapImage {
         // The terrain and creep layers keep their texels while the terrain is not dirty; the fog layer (one texel per tile) is filled again
         // on every refresh.
         if (showTerrain) {
-            image.updateTerrain(map, assets, previous);
+            image.updateTerrain(map, view.createTileReader(), assets, previous);
 
             int[] fog = sameCanvas && previous.fogLayer != null ? previous.fogLayer : new int[map.getWidth() * map.getHeight()];
             int viewMask = vision.getViewMask();
@@ -311,16 +312,16 @@ public final class MinimapImage {
      * <p>
      * A preview needs a longer map side of {@code 64}, {@code 96}, {@code 128}, {@code 192} or {@code 256} tiles.
      *
-     * @param mapWidth        the map width in tiles
-     * @param mapHeight       the map height in tiles
-     * @param tileIdentifiers the raw MTXM words, row-major, {@code mapWidth * mapHeight} of them
-     * @param units           the preview units of the map-list reader
-     * @param unitTypes       {@code units.dat}, for the placement boxes
-     * @param assets          the interface assets of the map's tileset
+     * @param mapWidth  the map width in tiles
+     * @param mapHeight the map height in tiles
+     * @param tileIds   the raw MTXM words, row-major, {@code mapWidth * mapHeight} of them
+     * @param units     the preview units of the map-list reader
+     * @param unitTypes {@code units.dat}, for the placement boxes
+     * @param assets    the interface assets of the map's tileset
      * @return the created {@link MinimapImage} instance, or {@code null} for an unsupported map size
      */
     public static @Nullable MinimapImage buildPreview(int mapWidth, int mapHeight,
-                                                      short @NotNull [] tileIdentifiers,
+                                                      short @NotNull [] tileIds,
                                                       @NotNull List<MinimapPreviewUnit> units,
                                                       @NotNull ScrUnitTypeView unitTypes,
                                                       @NotNull InterfaceAssets assets) {
@@ -338,8 +339,8 @@ public final class MinimapImage {
         int groups = assets.getTileGroupCount();
         int[] tiles = new int[mapWidth * mapHeight];
 
-        for (int tile = 0; tile < tiles.length && tile < tileIdentifiers.length; tile++) {
-            int word = Short.toUnsignedInt(tileIdentifiers[tile]);
+        for (int tile = 0; tile < tiles.length && tile < tileIds.length; tile++) {
+            int word = Short.toUnsignedInt(tileIds[tile]);
 
             tiles[tile] = TerrainTileset.getGroupIndex(word) >= groups ? FALLBACK_TILE : word;
         }
@@ -513,15 +514,18 @@ public final class MinimapImage {
 
     private final int mapWidth;
     private final int mapHeight;
+
     private final int width;
     private final int height;
     private final int divisor;
     private final int zoom;
+
     private final int scale;
     private final int textureWidth;
     private final int textureHeight;
 
     private byte @Nullable [] rgba;
+
     private int @Nullable [] dotLayer;
     /**
      * The canvas rows this pass drew dots in ({@code dotTop > dotBottom}: none).
@@ -547,6 +551,7 @@ public final class MinimapImage {
      * Whether the terrain is drawn (Tab off clears it).
      */
     private boolean terrainShown;
+
     private int @Nullable [] baseTiles;
     private int @Nullable [] liveTiles;
     private @Nullable InterfaceAssets terrainAssets;
@@ -555,6 +560,7 @@ public final class MinimapImage {
     private @NotNull Map<Integer, int[]> blinks;
     private boolean blinkPhase;
     private int localPlayer;
+
     /**
      * The nearest palette colors of the own-unit and resource dots of the current pass.
      */
@@ -573,17 +579,20 @@ public final class MinimapImage {
      * @param scale     the renderer pixels per tile
      */
     private MinimapImage(int mapWidth, int mapHeight, int width, int height, int divisor, int zoom, int scale) {
-        this.mapWidth      = mapWidth;
-        this.mapHeight     = mapHeight;
-        this.width         = width;
-        this.height        = height;
-        this.divisor       = divisor;
-        this.zoom          = zoom;
+        this.mapWidth  = mapWidth;
+        this.mapHeight = mapHeight;
+
+        this.width   = width;
+        this.height  = height;
+        this.divisor = divisor;
+        this.zoom    = zoom;
+
         this.scale         = scale;
         this.textureWidth  = mapWidth * scale;
         this.textureHeight = mapHeight * scale;
 
-        this.rgba          = null;
+        this.rgba = null;
+
         this.dotLayer      = null;
         this.dotTop        = Integer.MAX_VALUE;
         this.dotBottom     = -1;
@@ -594,14 +603,16 @@ public final class MinimapImage {
         this.terrainChanged = false;
         this.fogLayer       = null;
         this.terrainShown   = false;
-        this.baseTiles      = null;
-        this.liveTiles      = null;
-        this.terrainAssets  = null;
 
-        this.colorMode     = PLAYER_COLOR_MODE;
-        this.blinks        = new HashMap<>();
-        this.blinkPhase    = false;
-        this.localPlayer   = 0;
+        this.baseTiles     = null;
+        this.liveTiles     = null;
+        this.terrainAssets = null;
+
+        this.colorMode   = PLAYER_COLOR_MODE;
+        this.blinks      = new HashMap<>();
+        this.blinkPhase  = false;
+        this.localPlayer = 0;
+
         this.ownUnitColor  = 0;
         this.resourceColor = 0;
     }
@@ -751,18 +762,20 @@ public final class MinimapImage {
     /**
      * Updates changed terrain samples and transfers compatible previous terrain storage.
      *
-     * @param map      the tile identifiers
+     * @param map      the map, whose overlay tiles the samples show first
+     * @param tileIds  the tile ids of the game's terrain by row-major tile index ({@link ScrGameView#createTileReader})
      * @param assets   the tileset assets
      * @param previous the previous view, or {@code null}
      */
-    private void updateTerrain(@NotNull GameMap map, @NotNull InterfaceAssets assets, @Nullable MinimapImage previous) {
+    private void updateTerrain(@NotNull GameMap map, @NotNull IntUnaryOperator tileIds,
+                               @NotNull InterfaceAssets assets, @Nullable MinimapImage previous) {
         int[] base = new int[map.getWidth() * map.getHeight()];
         int[] live = new int[base.length];
 
         for (int tile = 0; tile < base.length; tile++) {
-            live[tile] = map.getTileIdentifier(tile);
+            live[tile] = tileIds.applyAsInt(tile);
 
-            int retained = map.hasOverlayTiles() ? map.getOverlayTileIdentifier(tile) : 0;
+            int retained = map.hasOverlayTiles() ? map.getOverlayTileId(tile) : 0;
 
             base[tile] = retained != 0 ? retained : live[tile];
         }
@@ -771,7 +784,7 @@ public final class MinimapImage {
 
         if (previous != null && previous.terrainLayer != null && previous.terrainAssets == assets && previous.scale == this.scale &&
             previous.mapWidth == this.mapWidth && previous.mapHeight == this.mapHeight) {
-            // Only tiles whose own or right neighbor's identifiers changed are sampled again. The layer passes to the new image (the previous one is
+            // Only tiles whose own or right neighbor's IDs changed are sampled again. The layer passes to the new image (the previous one is
             // replaced by it).
             terrain               = previous.terrainLayer;
             previous.terrainLayer = null;
@@ -799,11 +812,11 @@ public final class MinimapImage {
 
     /**
      * Samples the renderer terrain at the current pixels-per-tile scale.
-     * Live tiles replace base megatiles for creep; compatible previous layers are updated only where relevant tile identifiers changed.
+     * Live tiles replace base megatiles for creep; compatible previous layers are updated only where relevant tile IDs changed.
      *
      * @param assets  the tileset interface assets
-     * @param base    the base tile identifiers
-     * @param live    the live tile identifiers, or {@code null}
+     * @param base    the base tile IDs
+     * @param live    the live tile IDs, or {@code null}
      * @param sampler the terrain sampling mode
      * @param remap   whether palette indices are remapped
      * @return the canvas texels as {@code 0xRRGGBBAA}
@@ -826,8 +839,8 @@ public final class MinimapImage {
      * Samples one source tile into its scaled destination rectangle.
      *
      * @param assets  the tileset interface assets
-     * @param base    the base tile identifiers
-     * @param live    the live tile identifiers, or {@code null}
+     * @param base    the base tile IDs
+     * @param live    the live tile IDs, or {@code null}
      * @param canvas  the destination pixels
      * @param sampler the terrain sampling mode
      * @param remap   whether palette indices are remapped
@@ -1168,7 +1181,7 @@ public final class MinimapImage {
      * @param spriteX  the map horizontal position
      * @param spriteY  the map vertical position
      * @param units    the unit type definitions
-     * @param type     the unit type identifier
+     * @param type     the unit type ID
      * @param building whether the type is a building
      * @param color    the packed color
      */

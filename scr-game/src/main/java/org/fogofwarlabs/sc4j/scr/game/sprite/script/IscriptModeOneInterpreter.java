@@ -5,6 +5,8 @@ import org.fogofwarlabs.sc4j.engine.animation.AnimationInstruction;
 import org.fogofwarlabs.sc4j.engine.animation.AnimationProgram;
 import org.fogofwarlabs.sc4j.engine.animation.instruction.Jump;
 import org.fogofwarlabs.sc4j.engine.animation.instruction.Wait;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.game.sprite.script.instruction.ScrModeOneStep;
 import org.fogofwarlabs.sc4j.scr.game.sprite.script.load.ScrIscriptOffsets;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
@@ -138,6 +140,30 @@ public final class IscriptModeOneInterpreter {
      */
     void clearWait() {
         this.wait = 0;
+    }
+
+
+    /**
+     * Writes the scratch script state: the program counter, the return address and the wait byte.
+     *
+     * @param writer the writer of the snapshot
+     */
+    void writeSnapshot(@NotNull StateSnapshotWriter writer) {
+        writer.writeInt(this.programCounter);
+        writer.writeInt(this.returnAddress);
+        writer.writeInt(this.wait);
+    }
+
+    /**
+     * Reads the scratch script state written by {@link #writeSnapshot} back, replacing the current values.
+     *
+     * @param reader the reader of the snapshot
+     * @throws IOException if the snapshot ends early
+     */
+    void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+        this.programCounter = reader.readInt();
+        this.returnAddress  = reader.readInt();
+        this.wait           = reader.readInt();
     }
 
 

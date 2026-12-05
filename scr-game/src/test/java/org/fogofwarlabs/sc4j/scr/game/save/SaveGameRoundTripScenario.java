@@ -46,8 +46,10 @@ public final class SaveGameRoundTripScenario {
     static final class Result {
         private final @NotNull List<String> differingParts;
         private final boolean resavedIdentically;
+
         private final int firstHashMismatchFrame;
         private final int firstContinuationMismatchFrame;
+
         private final int savedBytes;
 
         /**
@@ -64,11 +66,13 @@ public final class SaveGameRoundTripScenario {
                        int firstHashMismatchFrame,
                        int firstContinuationMismatchFrame,
                        int savedBytes) {
-            this.differingParts                 = differingParts;
-            this.resavedIdentically             = resavedIdentically;
+            this.differingParts     = differingParts;
+            this.resavedIdentically = resavedIdentically;
+
             this.firstHashMismatchFrame         = firstHashMismatchFrame;
             this.firstContinuationMismatchFrame = firstContinuationMismatchFrame;
-            this.savedBytes                     = savedBytes;
+
+            this.savedBytes = savedBytes;
         }
 
         /**
@@ -232,7 +236,7 @@ public final class SaveGameRoundTripScenario {
                                                   RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT,
                                                   RunningGameScenario.INSTRUCTION_LIMIT);
 
-        runtime.start(0, 0);
+        runtime.start(0);
 
         if (runtime.getFailure() != null) {
             throw Exceptions.newIllegalStateException(runtime.getFailure(), "The replay did not start.");
@@ -298,7 +302,7 @@ public final class SaveGameRoundTripScenario {
                                                   RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT,
                                                   RunningGameScenario.INSTRUCTION_LIMIT);
 
-        runtime.start(0, 0);
+        runtime.start(0);
 
         if (runtime.getFailure() != null) {
             throw Exceptions.newIllegalStateException(runtime.getFailure(), "The saved game did not start.");
@@ -330,7 +334,7 @@ public final class SaveGameRoundTripScenario {
      * @return {@code true} if a frame was advanced, {@code false} otherwise
      */
     static boolean stepFrame(@NotNull ReplayRuntime runtime) {
-        return runtime.step(0, runtime.getGame().getCurrentFrame() * runtime.getFrameDuration());
+        return runtime.step(0);
     }
 
     /**
@@ -410,13 +414,13 @@ public final class SaveGameRoundTripScenario {
                 break;
             }
 
-            long firstHash = first.getRuntime().getGame().computeStateHash();
+            long firstHash = first.getRuntime().getGame().getEngineGame().computeStateHash();
 
-            if (continuationMismatchFrame < 0 && saved.getGame().computeStateHash() != firstHash) {
+            if (continuationMismatchFrame < 0 && saved.getGame().getEngineGame().computeStateHash() != firstHash) {
                 continuationMismatchFrame = saved.getGame().getCurrentFrame();
             }
 
-            if (second.getRuntime().getGame().computeStateHash() != firstHash) {
+            if (second.getRuntime().getGame().getEngineGame().computeStateHash() != firstHash) {
                 hashMismatchFrame = first.getRuntime().getGame().getCurrentFrame();
 
                 break;

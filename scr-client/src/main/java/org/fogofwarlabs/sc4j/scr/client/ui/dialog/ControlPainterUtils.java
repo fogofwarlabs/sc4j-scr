@@ -1,6 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.client.ui.dialog;
 
-import org.fogofwarlabs.sc4j.engine.resource.dialog.DialogControl;
+import org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition;
 import org.fogofwarlabs.sc4j.scr.client.ui.text.StatText;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrControlType;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrDialogControlUtils;
@@ -131,7 +131,7 @@ public final class ControlPainterUtils {
      */
     public static void drawPushButton(@NotNull DialogPainter painter,
                                       @NotNull String sheet,
-                                      @NotNull DialogControl control,
+                                      @NotNull ControlDefinition control,
                                       float left, float top,
                                       @NotNull String text,
                                       int base,
@@ -180,7 +180,7 @@ public final class ControlPainterUtils {
      * @param code    the color code of an enabled control ({@code 2} by default)
      */
     public static void drawText(@NotNull DialogPainter painter,
-                                @NotNull DialogControl control,
+                                @NotNull ControlDefinition control,
                                 float left, float top,
                                 @NotNull String text,
                                 boolean enabled,
@@ -190,7 +190,7 @@ public final class ControlPainterUtils {
 
     /**
      * Draws a text control with a format set by its owner instead of the type's (a screen that overrides the format of one control),
-     * otherwise as {@link #drawText(DialogPainter, DialogControl, float, float, String, boolean, int)}.
+     * otherwise as {@link #drawText(DialogPainter, ControlDefinition, float, float, String, boolean, int)}.
      *
      * @param painter the painter
      * @param control the control
@@ -202,7 +202,7 @@ public final class ControlPainterUtils {
      * @param format  the {@link InterfaceText} format
      */
     public static void drawText(@NotNull DialogPainter painter,
-                                @NotNull DialogControl control,
+                                @NotNull ControlDefinition control,
                                 float left, float top,
                                 @NotNull String text,
                                 boolean enabled,
@@ -377,7 +377,7 @@ public final class ControlPainterUtils {
      * @param control a text control
      * @return the format its type procedure sets: {@code 0x92} {@code CTEXT}, {@code 0x94} {@code RTEXT}, else {@code 0x91} ({@code LTEXT})
      */
-    public static int getTextFormat(@NotNull DialogControl control) {
+    public static int getTextFormat(@NotNull ControlDefinition control) {
         return switch (ScrDialogControlUtils.getType(control)) {
             case CTEXT -> CTEXT_FORMAT;
             case RTEXT -> RTEXT_FORMAT;
@@ -391,7 +391,7 @@ public final class ControlPainterUtils {
      * @param control the control
      * @return the {@link InterfaceFonts} slot
      */
-    public static int getFontSlot(@NotNull DialogControl control) {
+    public static int getFontSlot(@NotNull ControlDefinition control) {
         return InterfaceFonts.getSlot(ScrDialogControlUtils.hasFlag(control, SMALL_TEXT_FLAG), ScrDialogControlUtils.hasFlag(control, BIG_TEXT_FLAG),
                                       ScrDialogControlUtils.hasFlag(control, BIGGER_TEXT_FLAG));
     }
@@ -412,7 +412,7 @@ public final class ControlPainterUtils {
      * @param control the control
      * @return the {@link InterfaceText} format
      */
-    public static int getButtonFormat(@NotNull DialogControl control) {
+    public static int getButtonFormat(@NotNull ControlDefinition control) {
         int format = 0;
 
         if (ScrDialogControlUtils.hasFlag(control, "FB_HTEXTLEFT")) {
@@ -447,7 +447,7 @@ public final class ControlPainterUtils {
      * @param level   the hover level from {@code 0} through {@code 1}
      */
     public static void drawFlicButtonLabel(@NotNull DialogPainter painter,
-                                           @NotNull DialogControl control,
+                                           @NotNull ControlDefinition control,
                                            float left, float top,
                                            @NotNull String text,
                                            boolean enabled,
@@ -456,7 +456,7 @@ public final class ControlPainterUtils {
             return;
         }
 
-        DialogControl textBox = ScrDialogControlUtils.findChild(control, ScrControlType.TEXTBOX);
+        ControlDefinition textBox = ScrDialogControlUtils.findChild(control, ScrControlType.TEXTBOX);
         float textLeft = textBox == null ? left : left + textBox.getX();
         float textTop = textBox == null ? top : top + textBox.getY();
         float width = textBox == null ? control.getWidth() : textBox.getWidth();
@@ -520,7 +520,7 @@ public final class ControlPainterUtils {
      */
     public static boolean draw(@NotNull DialogPainter painter,
                                @NotNull ScrDialog dialog,
-                               @NotNull DialogControl control,
+                               @NotNull ControlDefinition control,
                                float left, float top,
                                @NotNull String sheet,
                                @NotNull String text,

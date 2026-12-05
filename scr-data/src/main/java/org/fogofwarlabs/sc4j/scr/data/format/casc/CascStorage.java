@@ -102,8 +102,10 @@ public final class CascStorage implements AutoCloseable {
 
     private @Nullable CascIndex cascIndex;
     private final @NotNull Map<Integer, RandomAccessFile> dataFiles;
+
     private @Nullable EncodingFile encodingFile;
     private @Nullable RootFile rootFile;
+
     private final @NotNull Map<String, Object> parsedFiles;
 
     /**
@@ -117,11 +119,13 @@ public final class CascStorage implements AutoCloseable {
         this.dataRoot  = dataRoot;
         this.buildInfo = buildInfo;
 
-        this.cascIndex    = cascIndex;
-        this.dataFiles    = new HashMap<>();
+        this.cascIndex = cascIndex;
+        this.dataFiles = new HashMap<>();
+
         this.encodingFile = null;
         this.rootFile     = null;
-        this.parsedFiles  = new HashMap<>();
+
+        this.parsedFiles = new HashMap<>();
     }
 
     /**

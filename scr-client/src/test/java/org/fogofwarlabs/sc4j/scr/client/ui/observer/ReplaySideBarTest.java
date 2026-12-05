@@ -6,6 +6,7 @@ import org.fogofwarlabs.sc4j.scr.client.ui.text.GluText;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.CascStorage;
+import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceProvider;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
@@ -246,7 +247,8 @@ final class ReplaySideBarTest {
     @Test
     void build_tooltip_should_use_installed_strings_and_hotkeys() throws IOException {
         try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath())) {
-            GluText text = GluText.load(storage, "koKR");
+            ScrResourceProvider resources = ScrResourceProvider.borrow(storage);
+            GluText text = GluText.load(resources, "koKR");
             List<ReplaySideBar.TooltipPart> map = ReplaySideBar.buildTooltip(ReplaySideBar.Button.MAP, text);
 
             Assertions.assertEquals("미니맵을 표시하거나 감춥니다.", map.get(0).getText());

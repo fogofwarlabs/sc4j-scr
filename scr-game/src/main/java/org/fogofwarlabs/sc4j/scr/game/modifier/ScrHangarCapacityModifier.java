@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.modifier;
 
+import org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry;
 import org.fogofwarlabs.sc4j.scr.content.ScrStats;
 import org.fogofwarlabs.sc4j.scr.content.ScrUpgradeIds;
 import org.fogofwarlabs.sc4j.scr.data.type.constant.UnitTypeFlags;
@@ -28,7 +29,7 @@ public final class ScrHangarCapacityModifier extends ScrStatModifier {
      *
      * @param player          the player slot index of the owner
      * @param unitTypeIndex   the index of the unit type, its units.dat entry
-     * @param weaponTypeIndex unused, {@link org.fogofwarlabs.sc4j.engine.content.type.ContentType#NO_INDEX}
+     * @param weaponTypeIndex unused, {@link TypeRegistry#NO_INDEX}
      * @param value           the hangar capacity before this modifier
      * @return the capacity, upgraded for a Carrier or Reaver type that is a hero or whose upgrade the owner has
      * @throws UnsupportedOperationException if the upgrade applies to a type that is not a hero and the upgrade storage is missing

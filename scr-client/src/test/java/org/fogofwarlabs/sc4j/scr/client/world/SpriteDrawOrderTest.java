@@ -4,7 +4,6 @@ import org.fogofwarlabs.sc4j.scr.client.ClientReplayScenario;
 import org.fogofwarlabs.sc4j.scr.client.ClientSession;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
-import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.data.type.constant.SpriteIds;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
@@ -99,7 +98,7 @@ final class SpriteDrawOrderTest {
      * @return the vision of the game view
      */
     private static @NotNull LocalVision createGameVision(int mask) {
-        Game game = Game.create(null, new GameMap(1, 1, 0, new int[1]), new LcgRandom(0));
+        Game game = Game.create(null, new GameMap(1, 1, 0, new int[1]), 0);
 
         game.getLocalVision().setComparisonMask(mask);
 
@@ -113,7 +112,7 @@ final class SpriteDrawOrderTest {
      * @return the vision of the replay view
      */
     private static @NotNull LocalVision createReplayVision(boolean revealed) {
-        Game game = Game.create(null, new GameMap(1, 1, 0, new int[1]), new LcgRandom(0));
+        Game game = Game.create(null, new GameMap(1, 1, 0, new int[1]), 0);
 
         game.setReplayPlayback(true);
         game.getLocalVision().acceptDialog(FIRST_PLAYER_VISION, revealed);

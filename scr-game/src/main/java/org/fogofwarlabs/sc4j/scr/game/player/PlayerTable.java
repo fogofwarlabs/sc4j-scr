@@ -1,10 +1,19 @@
 package org.fogofwarlabs.sc4j.scr.game.player;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.game.Game;
+import org.fogofwarlabs.sc4j.engine.game.system.GameSystem;
+import org.fogofwarlabs.sc4j.engine.game.system.SystemKey;
+import org.fogofwarlabs.sc4j.engine.state.StateHash;
+import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -15,8 +24,16 @@ import java.util.List;
  * <p>
  * The tables other than the slots and start locations are installed by world initialization and stay {@code null} until then. The class also owns the
  * player slot numbers every game package uses.
+ * <p>
+ * The SC:R game creates its player table with itself, and the engine game registers that instance under {@link #KEY}, so the engine state hash
+ * and the state snapshot hold the per-player state through this system.
  */
-public final class PlayerTable {
+public final class PlayerTable implements GameSystem, StateHashContributor, SnapshotContributor {
+    /**
+     * The key of the player table of an SC:R game.
+     */
+    public static final @NotNull SystemKey<PlayerTable> KEY = SystemKey.of("scr-players", PlayerTable.class);
+
     /**
      * The number of player slots, including the unused and the neutral slots.
      */
@@ -38,7 +55,7 @@ public final class PlayerTable {
      */
     public static final int FIRST_FORCE = 1;
     /**
-     * The first local slot of an observer, which is also its network player identifier; the observer slots follow it.
+     * The first local slot of an observer, which is also its network player ID; the observer slots follow it.
      */
     public static final int FIRST_OBSERVER_SLOT = 0x80;
     /**
@@ -54,6 +71,11 @@ public final class PlayerTable {
      * The mask of a bit index within its byte in the per-player bit sets.
      */
     static final int BIT_SET_BIT_MASK = Byte.SIZE - 1;
+
+    /**
+     * The number of values a start location is written as in the state snapshot.
+     */
+    private static final int START_LOCATION_VALUES = 3;
 
     /*
      * Rows of a map's per-player settings section (UPGR and PUPx, PTEC and PTEx), in units of the entry count: the first
@@ -111,6 +133,11 @@ public final class PlayerTable {
     private final @Nullable Player @NotNull [] players;
     private final @NotNull List<StartLocation> startLocations;
 
+    /**
+     * The engine game of the table, whose relations mirror the player relations ({@link #attach}), or {@code null} before it attaches.
+     */
+    private @Nullable Game engineGame;
+
     private @Nullable PlayerRelations playerRelations;
     private @Nullable PlayerUpgrades playerUpgrades;
     private @Nullable PlayerTechnology playerTechnology;
@@ -126,6 +153,7 @@ public final class PlayerTable {
      * Whether the first use filled {@link #playerColorRows}, which stays {@code null} if a player's color lies outside the {@code tunit.pcx} rows.
      */
     private boolean playerColorRowsCreated;
+
     /**
      * The map's {@code COLR} sections that remap the player color rows when they are filled.
      */
@@ -146,6 +174,8 @@ public final class PlayerTable {
         this.players        = new Player[PLAYER_SLOTS];
         this.startLocations = new ArrayList<>();
 
+        this.engineGame = null;
+
         this.playerRelations        = null;
         this.playerUpgrades         = null;
         this.playerTechnology       = null;
@@ -155,8 +185,9 @@ public final class PlayerTable {
 
         this.playerColorRows        = null;
         this.playerColorRowsCreated = false;
-        this.mapColorSections       = List.of();
-        this.customColorTable       = null;
+
+        this.mapColorSections = List.of();
+        this.customColorTable = null;
     }
 
     /**
@@ -217,6 +248,25 @@ public final class PlayerTable {
     }
 
     /**
+     * Resolves what this system uses from the game. Called once, after every system exists.
+     * <p>
+     * Binds the engine game of the table: the engine relations ({@link Game#getRelations()}) mirror the player relations, those installed now and
+     * those installed later ({@link #setPlayerRelations}).
+     *
+     * @param game the game
+     */
+    @Override
+    public void attach(@NotNull Game game) {
+        this.engineGame = game;
+
+        PlayerRelations relations = this.playerRelations;
+
+        if (relations != null) {
+            relations.setMirror(game);
+        }
+    }
+
+    /**
      * @return the player relations, or {@code null} before initialization
      */
     public @Nullable PlayerRelations getPlayerRelations() {
@@ -240,12 +290,21 @@ public final class PlayerTable {
     }
 
     /**
-     * Sets the player relations produced by world initialization.
+     * Sets the player relations produced by world initialization; with an engine game ({@link #attach}) the engine relations mirror them from now
+     * on, and no longer the relations they replace.
      *
      * @param relations the player relations produced by world initialization
      */
     public void setPlayerRelations(@NotNull PlayerRelations relations) {
+        PlayerRelations previous = this.playerRelations;
+
+        if (previous != null && previous != relations) {
+            previous.setMirror(null);
+        }
+
         this.playerRelations = relations;
+
+        relations.setMirror(this.engineGame);
     }
 
     /**
@@ -470,6 +529,250 @@ public final class PlayerTable {
         }
 
         return this.playerColorRows;
+    }
+
+    /**
+     * Mixes this part of the simulation state into the hash.
+     * <p>
+     * Mixes whether the player relations are installed, their state ({@link PlayerRelations#computeStateHash}), then for the upgrades, the unit
+     * accounting and the production statistics whether each is installed and its state, then the hashed values of every player slot ({@code -1}
+     * for an empty one) and the owner and position of every start location.
+     *
+     * @param hash the hash being computed
+     */
+    @Override
+    public void contributeStateHash(@NotNull StateHash hash) {
+        PlayerRelations relations = this.playerRelations;
+
+        hash.mixBoolean(relations != null);
+
+        if (relations != null) {
+            hash.mix(relations.computeStateHash(0));
+        }
+
+        PlayerUpgrades upgrades = this.playerUpgrades;
+
+        hash.mixBoolean(upgrades != null);
+
+        if (upgrades != null) {
+            hash.mix(upgrades.computeStateHash(0));
+        }
+
+        UnitAccounting accounting = this.unitAccounting;
+
+        hash.mixBoolean(accounting != null);
+
+        if (accounting != null) {
+            accounting.contributeStateHash(hash);
+        }
+
+        ProductionStatistics statistics = this.productionStatistics;
+
+        hash.mixBoolean(statistics != null);
+
+        if (statistics != null) {
+            hash.mix(statistics.computeStateHash(0));
+        }
+
+        for (Player player : this.players) {
+            if (player == null) {
+                hash.mix(-1);
+            } else {
+                hash.mix(player.getCommandPlayerIndex());
+                hash.mix(player.getId());
+                hash.mix(player.getType());
+                hash.mix(player.getRace());
+                hash.mix(player.getTeam());
+                hash.mix(player.getVictoryState());
+                hash.mix(player.getMinerals());
+                hash.mix(player.getGatheredMinerals());
+                hash.mix(player.getGatheredGas());
+                hash.mix(player.getGas());
+            }
+        }
+
+        for (StartLocation startLocation : this.startLocations) {
+            hash.mix(startLocation.getOwner());
+            hash.mix(startLocation.getX());
+            hash.mix(startLocation.getY());
+        }
+    }
+
+    /**
+     * Writes this part of the simulation state.
+     * <p>
+     * Writes every player slot ({@link Player#writeSnapshot}) after whether it is occupied, the start locations, then for the relations, the
+     * upgrades (with the expansion BYTE they share with the technology), the technology, the unit availability, the production statistics, the
+     * unit accounting and the player color rows whether each is installed and its state. The upgrade, technology, availability, type count, death
+     * and kill columns of the content tables are the engine snapshot's own part.
+     *
+     * @param writer the writer of the snapshot
+     */
+    @Override
+    public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
+        for (Player player : this.players) {
+            if (writer.writePresence(player)) {
+                player.writeSnapshot(writer);
+            }
+        }
+
+        this.writeStartLocations(writer);
+
+        PlayerRelations relations = this.playerRelations;
+
+        if (writer.writePresence(relations)) {
+            relations.writeSnapshot(writer);
+        }
+
+        PlayerUpgrades upgrades = this.playerUpgrades;
+
+        if (writer.writePresence(upgrades)) {
+            writer.writeInt(upgrades.getExpansion().getValue());
+        }
+
+        writer.writePresence(this.playerTechnology);
+        writer.writePresence(this.playerUnitAvailability);
+
+        ProductionStatistics statistics = this.productionStatistics;
+
+        if (writer.writePresence(statistics)) {
+            statistics.writeSnapshot(writer);
+        }
+
+        UnitAccounting accounting = this.unitAccounting;
+
+        if (writer.writePresence(accounting)) {
+            accounting.writeSnapshot(writer);
+        }
+
+        this.writeColorRows(writer);
+    }
+
+    /**
+     * Reads this part of the simulation state back, replacing the current values.
+     * <p>
+     * Color rows the snapshot does not hold are created again from the start colors at their next use.
+     *
+     * @param reader the reader of the snapshot
+     * @throws IOException if the snapshot ends early, differs in the occupied slots or installed tables, or its values do not fit the tables
+     */
+    @Override
+    public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+        for (int slotId = 0; slotId < PLAYER_SLOTS; slotId++) {
+            Player player = this.players[slotId];
+
+            if (reader.readPresence(player, "player slot " + slotId)) {
+                player.readSnapshot(reader);
+            }
+        }
+
+        this.readStartLocations(reader);
+
+        PlayerRelations relations = this.playerRelations;
+
+        if (reader.readPresence(relations, "player relations")) {
+            relations.readSnapshot(reader);
+        }
+
+        PlayerUpgrades upgrades = this.playerUpgrades;
+
+        if (reader.readPresence(upgrades, "player upgrades")) {
+            upgrades.getExpansion().setValue(reader.readInt());
+        }
+
+        reader.readPresence(this.playerTechnology, "player technology");
+        reader.readPresence(this.playerUnitAvailability, "player unit availability");
+
+        ProductionStatistics statistics = this.productionStatistics;
+
+        if (reader.readPresence(statistics, "production statistics")) {
+            statistics.readSnapshot(reader);
+        }
+
+        UnitAccounting accounting = this.unitAccounting;
+
+        if (reader.readPresence(accounting, "unit accounting")) {
+            accounting.readSnapshot(reader);
+        }
+
+        this.readColorRows(reader);
+    }
+
+    /**
+     * Writes the start locations as {@link #START_LOCATION_VALUES} values each: owner, horizontal and vertical position.
+     *
+     * @param writer the writer of the snapshot
+     */
+    private void writeStartLocations(@NotNull StateSnapshotWriter writer) {
+        int[] values = new int[this.startLocations.size() * START_LOCATION_VALUES];
+
+        for (int index = 0; index < this.startLocations.size(); index++) {
+            StartLocation startLocation = this.startLocations.get(index);
+            int offset = index * START_LOCATION_VALUES;
+
+            values[offset]     = startLocation.getOwner();
+            values[offset + 1] = startLocation.getX();
+            values[offset + 2] = startLocation.getY();
+        }
+
+        writer.writeInts(values);
+    }
+
+    /**
+     * Reads the start locations written by {@link #writeStartLocations}, replacing the current ones.
+     *
+     * @param reader the reader of the snapshot
+     * @throws IOException if the snapshot ends early or the values are no whole number of start locations
+     */
+    private void readStartLocations(@NotNull StateSnapshotReader reader) throws IOException {
+        int[] values = reader.readIntArray();
+
+        if (values.length % START_LOCATION_VALUES != 0) {
+            throw Exceptions.newIOException("The state snapshot holds start locations of {0} values.", values.length);
+        }
+
+        this.startLocations.clear();
+
+        for (int offset = 0; offset < values.length; offset += START_LOCATION_VALUES) {
+            this.startLocations.add(new StartLocation(values[offset], values[offset + 1], values[offset + 2]));
+        }
+    }
+
+    /**
+     * Writes whether the player color rows are filled, then the rows.
+     *
+     * @param writer the writer of the snapshot
+     */
+    private synchronized void writeColorRows(@NotNull StateSnapshotWriter writer) {
+        PlayerColorRows rows = this.playerColorRowsCreated ? this.playerColorRows : null;
+
+        if (writer.writePresence(rows)) {
+            rows.writeSnapshot(writer);
+        }
+    }
+
+    /**
+     * Reads the player color rows written by {@link #writeColorRows}: into the rows, created from the start colors if they are not yet, or the
+     * rows are dropped to be created again at their next use.
+     *
+     * @param reader the reader of the snapshot
+     * @throws IOException if the snapshot ends early, holds rows the game cannot create or holds rows of another size
+     */
+    private synchronized void readColorRows(@NotNull StateSnapshotReader reader) throws IOException {
+        if (!reader.readBoolean()) {
+            this.playerColorRows        = null;
+            this.playerColorRowsCreated = false;
+
+            return;
+        }
+
+        PlayerColorRows rows = this.getPlayerColorRows();
+
+        if (rows == null) {
+            throw Exceptions.newIOException("The state snapshot holds player color rows, which the game cannot create.");
+        }
+
+        rows.readSnapshot(reader);
     }
 
     /**

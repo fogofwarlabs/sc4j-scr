@@ -1,12 +1,13 @@
 package org.fogofwarlabs.sc4j.scr.game.combat;
 
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
-import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrFlingyTypeView;
+import org.fogofwarlabs.sc4j.scr.game.ai.ComputerPlayerPhase;
 import org.fogofwarlabs.sc4j.scr.game.ai.ComputerUnitRecord;
+import org.fogofwarlabs.sc4j.scr.game.ai.ComputerUnitRecordScenario;
 import org.fogofwarlabs.sc4j.scr.game.replay.ReplayRuntime;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
@@ -100,7 +101,7 @@ final class UnitTargetingTest {
         flags[VISIBLE_TILE]          = SEEN_BY_FIRST_PLAYER;
         flags[VISIBLE_PREVIOUS_TILE] = SEEN_BY_FIRST_PLAYER;
 
-        return Game.create(null, new GameMap(MAP_WIDTH, MAP_HEIGHT, 0, new int[TILE_COUNT], flags), new LcgRandom(1));
+        return Game.create(null, new GameMap(MAP_WIDTH, MAP_HEIGHT, 0, new int[TILE_COUNT], flags), 1);
     }
 
     /**
@@ -182,7 +183,9 @@ final class UnitTargetingTest {
 
                 Assertions.assertTrue(game.getUnitTargeting().canAttackTarget(arbiter, marine));
 
-                arbiter.setComputerRecord(new ComputerUnitRecord(ComputerUnitRecord.KIND_MILITARY, arbiter.getIndex()));
+                ComputerPlayerPhase phase = game.requireComputerPlayerPhase();
+
+                arbiter.setComputerRecord(ComputerUnitRecordScenario.takeFreeRecord(phase, ComputerUnitRecord.KIND_MILITARY));
 
                 Assertions.assertFalse(game.getUnitTargeting().canAttackTarget(arbiter, marine));
             });
@@ -346,7 +349,7 @@ final class UnitTargetingTest {
     @Test
     void get_halt_distance_should_wrap_the_squared_speed_to_a_signed_dword() throws IOException {
         try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
-            Game game = Game.create(data, new GameMap(MAP_WIDTH, MAP_HEIGHT, 0, new int[TILE_COUNT], new int[TILE_COUNT]), new LcgRandom(1));
+            Game game = Game.create(data, new GameMap(MAP_WIDTH, MAP_HEIGHT, 0, new int[TILE_COUNT], new int[TILE_COUNT]), 1);
             Unit unit = UnitTestUtils.createUnit(1);
 
             unit.setMovementControl(ScrFlingyTypeView.MOVEMENT_CONTROL_FLINGY);

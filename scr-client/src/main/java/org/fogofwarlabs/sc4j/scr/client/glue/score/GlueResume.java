@@ -164,6 +164,7 @@ public final class GlueResume {
 
     private @Nullable GlueGameRequest nextScenario;
     private @Nullable String campaignScenario;
+
     private @Nullable ScoreScreen score;
     private @NotNull ReplaySaver replaySaver;
 
@@ -192,8 +193,9 @@ public final class GlueResume {
 
         this.nextScenario     = null;
         this.campaignScenario = null;
-        this.score            = null;
-        this.replaySaver      = NO_REPLAY;
+
+        this.score       = null;
+        this.replaySaver = NO_REPLAY;
     }
 
     /**

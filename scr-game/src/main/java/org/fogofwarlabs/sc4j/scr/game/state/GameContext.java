@@ -2,8 +2,15 @@ package org.fogofwarlabs.sc4j.scr.game.state;
 
 import org.fogofwarlabs.sc4j.base.binary.LittleEndianUtils;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.base.text.TerminatedStringUtils;
+import org.fogofwarlabs.sc4j.engine.game.system.GameSystem;
+import org.fogofwarlabs.sc4j.engine.game.system.SystemKey;
+import org.fogofwarlabs.sc4j.engine.state.StateHash;
+import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.core.FileNameUtils;
+import org.fogofwarlabs.sc4j.scr.core.TerminatedStringUtils;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.presentation.HostButtonSets;
 import org.fogofwarlabs.sc4j.scr.game.terrain.GameMap;
@@ -11,15 +18,23 @@ import org.fogofwarlabs.sc4j.scr.game.trigger.eud.NativeCodeConstants;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.io.IOException;
 import java.util.Arrays;
 
 /**
- * Owns the parts of the game context and the host values of one game that no simulation system owns: the
- * game-start snapshots, the lobby the game started from, the map file, the committed {@code stat_txt} table, the pool
- * limits, the elapsed-time base, and the host tables that EUD writes reach (code constants, button sets, the visible fog
- * level, the last error string).
+ * Owns the parts of the game context and the host values of one game that no other simulation system owns: the game-start snapshots, the lobby
+ * the game started from, the map file, the committed {@code stat_txt} table, the pool limits, the elapsed-time base, and the host tables that
+ * EUD writes reach (code constants, button sets, the visible fog level, the last error string).
+ * <p>
+ * The SC:R game creates its game context with itself, and the engine game registers that instance under {@link #KEY}, so the engine state hash
+ * mixes the context values the later ticks read through this system, and the state snapshot holds every value of the context through it.
  */
-public final class GameContext {
+public final class GameContext implements GameSystem, StateHashContributor, SnapshotContributor {
+    /**
+     * The key of the game context of an SC:R game.
+     */
+    public static final @NotNull SystemKey<GameContext> KEY = SystemKey.of("scr-context", GameContext.class);
+
     /**
      * The size of the game context, the game structure a saved game keeps.
      */
@@ -67,20 +82,20 @@ public final class GameContext {
      * offsets and the strings) from the string's start plus a skip up to the next {@code 0} byte, as {@link #getStatTextBytes} reads the
      * committed table.
      *
-     * @param table      the table bytes
-     * @param identifier the 1-based string identifier
-     * @param skip       the bytes to skip from the string's start
-     * @return the bytes, or {@code null} for an identifier outside the count
+     * @param table the table bytes
+     * @param id    the 1-based string ID
+     * @param skip  the bytes to skip from the string's start
+     * @return the bytes, or {@code null} for an ID outside the count
      */
-    public static byte @Nullable [] readStatTextBytes(byte @NotNull [] table, int identifier, int skip) {
+    public static byte @Nullable [] readStatTextBytes(byte @NotNull [] table, int id, int skip) {
         if (table.length < Short.BYTES) {
             return null;
         }
 
         int count = LittleEndianUtils.readUnsigned16(table, 0);
-        int entry = identifier * Short.BYTES;
+        int entry = id * Short.BYTES;
 
-        if (identifier < 1 || identifier > count || entry + 1 >= table.length) {
+        if (id < 1 || id > count || entry + 1 >= table.length) {
             return null;
         }
 
@@ -115,11 +130,13 @@ public final class GameContext {
      * The seven pool limits the game started with ({@code LMTS}), in native field order.
      */
     private int @Nullable [] limits;
+
     /**
      * The elapsed seconds and the frame the elapsed time counts from: the game start, or the saved game's values.
      */
     private int elapsedSecondsBase;
     private int elapsedFrameBase;
+
     /**
      * The lobby a network game started from, as the game start copies it into the game context: the local lobby slot and
      * the lobby types and races of players 0..7, or {@code null} for a game whose final player records are its lobby.
@@ -146,11 +163,14 @@ public final class GameContext {
      * Whether {@link #contextStorage} holds the game-start snapshots (taken once, or read from a saved game).
      */
     private boolean contextSnapshotsTaken;
+
     private byte @Nullable [] statTextTable;
+
     private byte @Nullable [] mapArchivePath;
     private byte @Nullable [] mapArchiveFile;
 
     private final @NotNull NativeCodeConstants codeConstants;
+
     private final @NotNull HostButtonSets hostButtonSets;
     /**
      * The minimap color BYTE of visible tiles; EUD writes change it.
@@ -170,22 +190,26 @@ public final class GameContext {
         this.contextTileset = MAP_TILESET;
         this.gameSeed       = 0;
 
-        this.gameHeaderSection  = null;
-        this.forceSnapshot      = null;
-        this.limits             = null;
+        this.gameHeaderSection = null;
+        this.forceSnapshot     = null;
+        this.limits            = null;
+
         this.elapsedSecondsBase = 0;
         this.elapsedFrameBase   = 0;
-        this.lobbyTypes         = null;
-        this.lobbyRaces         = null;
-        this.lobbySlot          = 0;
+
+        this.lobbyTypes = null;
+        this.lobbyRaces = null;
+        this.lobbySlot  = 0;
 
         this.contextLobbyColors    = new byte[PlayerTable.PLAYER_SLOTS];
         this.contextPauses         = new byte[PlayerTable.PLAYABLE_PLAYER_SLOTS];
         this.contextStorage        = new byte[CONTEXT_SIZE];
         this.contextSnapshotsTaken = false;
-        this.statTextTable         = null;
-        this.mapArchivePath        = null;
-        this.mapArchiveFile        = null;
+
+        this.statTextTable = null;
+
+        this.mapArchivePath = null;
+        this.mapArchiveFile = null;
 
         Arrays.fill(this.contextLobbyColors, (byte) CONTEXT_LOBBY_COLOR_NONE);
         Arrays.fill(this.contextPauses, (byte) INITIAL_PAUSES);
@@ -439,14 +463,14 @@ public final class GameContext {
      * byte: a button string is read as its hotkey byte, its type byte and the text from the pointer plus two, whatever the
      * type byte is.
      *
-     * @param identifier the 1-based string identifier
-     * @param skip       the bytes to skip from the string's start
-     * @return the bytes, or {@code null} while the installed table is in effect or for an identifier outside the count
+     * @param id   the 1-based string ID
+     * @param skip the bytes to skip from the string's start
+     * @return the bytes, or {@code null} while the installed table is in effect or for an ID outside the count
      */
-    public byte @Nullable [] getStatTextBytes(int identifier, int skip) {
+    public byte @Nullable [] getStatTextBytes(int id, int skip) {
         byte[] table = this.statTextTable;
 
-        return table == null ? null : readStatTextBytes(table, identifier, skip);
+        return table == null ? null : readStatTextBytes(table, id, skip);
     }
 
     /**
@@ -554,10 +578,147 @@ public final class GameContext {
 
 
     /**
-     * Records that the context storage holds the game-start snapshots, taken by the EUD emulation or read from a saved
-     * game.
+     * Records that the context storage holds the game-start snapshots, taken by the EUD emulation or read from a saved game.
      */
     public void markContextSnapshotsTaken() {
         this.contextSnapshotsTaken = true;
+    }
+
+    /**
+     * Resolves what this system uses from the game. Called once, after every system exists.
+     * <p>
+     * The game context uses nothing from the engine game: the SC:R game and world initialization set its values.
+     *
+     * @param game the game
+     */
+    @Override
+    public void attach(org.fogofwarlabs.sc4j.engine.game.@NotNull Game game) {
+    }
+
+    /**
+     * Mixes this part of the simulation state into the hash.
+     * <p>
+     * Mixes the context tileset an EUD write replaced, if one did, then the length of the last error string ({@code -1} while its value is
+     * unknown) and its bytes.
+     *
+     * @param hash the hash being computed
+     */
+    @Override
+    public void contributeStateHash(@NotNull StateHash hash) {
+        if (this.hasContextTilesetOverride()) {
+            hash.mix(this.contextTileset);
+        }
+
+        byte[] error = this.lastErrorBytes;
+
+        hash.mix(error == null ? -1 : error.length);
+
+        if (error != null) {
+            for (byte value : error) {
+                hash.mix(Byte.toUnsignedInt(value));
+            }
+        }
+    }
+
+    /**
+     * Writes this part of the simulation state.
+     * <p>
+     * Writes every value of the context in field order: the context tileset, the game seed, the game header section, the force snapshot, the
+     * pool limits, the elapsed-time base, the lobby, the lobby colors, the pauses, the context storage, the committed {@code stat_txt} table,
+     * the map file, the button sets, the visible fog level and the last error string. The code constants are the installation's.
+     *
+     * @param writer the writer of the snapshot
+     */
+    @Override
+    public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
+        writer.writeInt(this.contextTileset);
+        writer.writeInt(this.gameSeed);
+
+        if (writer.writePresence(this.gameHeaderSection)) {
+            writer.writeBytes(this.gameHeaderSection);
+        }
+
+        if (writer.writePresence(this.forceSnapshot)) {
+            writer.writeBytes(this.forceSnapshot);
+        }
+
+        if (writer.writePresence(this.limits)) {
+            writer.writeInts(this.limits);
+        }
+
+        writer.writeInt(this.elapsedSecondsBase);
+        writer.writeInt(this.elapsedFrameBase);
+
+        if (writer.writePresence(this.lobbyTypes)) {
+            writer.writeBytes(this.lobbyTypes);
+        }
+
+        if (writer.writePresence(this.lobbyRaces)) {
+            writer.writeBytes(this.lobbyRaces);
+        }
+
+        writer.writeInt(this.lobbySlot);
+
+        writer.writeBytes(this.contextLobbyColors);
+        writer.writeBytes(this.contextPauses);
+        writer.writeBytes(this.contextStorage);
+        writer.writeBoolean(this.contextSnapshotsTaken);
+
+        if (writer.writePresence(this.statTextTable)) {
+            writer.writeBytes(this.statTextTable);
+        }
+
+        if (writer.writePresence(this.mapArchivePath)) {
+            writer.writeBytes(this.mapArchivePath);
+        }
+
+        if (writer.writePresence(this.mapArchiveFile)) {
+            writer.writeBytes(this.mapArchiveFile);
+        }
+
+        this.hostButtonSets.writeSnapshot(writer);
+        writer.writeInt(this.visibleFogLevel);
+
+        if (writer.writePresence(this.lastErrorBytes)) {
+            writer.writeBytes(this.lastErrorBytes);
+        }
+    }
+
+    /**
+     * Reads this part of the simulation state back, replacing the current values. The arrays that other holders share (the game header section
+     * and the force snapshot) are restored in place while they keep their length.
+     *
+     * @param reader the reader of the snapshot
+     * @throws IOException if the snapshot ends early or its values do not fit the context
+     */
+    @Override
+    public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+        this.contextTileset = reader.readInt();
+        this.gameSeed       = reader.readInt();
+
+        this.gameHeaderSection = ScrSnapshotUtils.readByteArray(reader, this.gameHeaderSection);
+        this.forceSnapshot     = ScrSnapshotUtils.readByteArray(reader, this.forceSnapshot);
+        this.limits            = reader.readBoolean() ? reader.readIntArray() : null;
+
+        this.elapsedSecondsBase = reader.readInt();
+        this.elapsedFrameBase   = reader.readInt();
+
+        this.lobbyTypes = reader.readBoolean() ? reader.readByteArray() : null;
+        this.lobbyRaces = reader.readBoolean() ? reader.readByteArray() : null;
+        this.lobbySlot  = reader.readInt();
+
+        reader.readBytes(this.contextLobbyColors);
+        reader.readBytes(this.contextPauses);
+        reader.readBytes(this.contextStorage);
+        this.contextSnapshotsTaken = reader.readBoolean();
+
+        this.statTextTable = reader.readBoolean() ? reader.readByteArray() : null;
+
+        this.mapArchivePath = reader.readBoolean() ? reader.readByteArray() : null;
+        this.mapArchiveFile = reader.readBoolean() ? reader.readByteArray() : null;
+
+        this.hostButtonSets.readSnapshot(reader);
+        this.visibleFogLevel = reader.readInt();
+        this.lastErrorBytes  = reader.readBoolean() ? reader.readByteArray() : null;
     }
 }

@@ -2,7 +2,6 @@ package org.fogofwarlabs.sc4j.scr.game.movement;
 
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
-import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrFlingyTypeView;
@@ -103,7 +102,7 @@ final class UnitFollowMovementTest {
     }
 
     private static @NotNull Game createState() {
-        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, 0, new int[MAP_TILE_COUNT]), new LcgRandom(1));
+        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, 0, new int[MAP_TILE_COUNT]), 1);
 
         game.getUnitSystem().initializeUnitPool(UNIT_COUNT);
         game.initializeOrderPool(ORDER_CAPACITY);
@@ -126,7 +125,7 @@ final class UnitFollowMovementTest {
             unit.setFixedPositionY(UNIT_POSITION << FIXED_POSITION_SHIFT);
             unit.setMovementControl(ScrFlingyTypeView.MOVEMENT_CONTROL_ISCRIPT);
 
-            Sprite sprite = SpriteScenario.createSprite(0, UNIT_POSITION, UNIT_POSITION, 0);
+            Sprite sprite = SpriteScenario.createUnitSprite(game, 0, UNIT_POSITION, UNIT_POSITION, 0);
             SpriteImage image = SpriteScenario.createImage(0, 0, 0);
 
             image.setAnimationType(IscriptExecutor.ANIMATION_BUILT);

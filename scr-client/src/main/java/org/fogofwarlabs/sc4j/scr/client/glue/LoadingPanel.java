@@ -54,7 +54,7 @@ public final class LoadingPanel {
     static @NotNull LoadingPanel load(@NotNull GlueContext glueContext) throws IOException {
         String text = glueContext.getControlText().get(LOADING_KEY);
 
-        return new LoadingPanel(GluePalette.load(glueContext.getCanvas().getStorage(), GlueScreen.SHARED_PALETTE_FOLDER),
+        return new LoadingPanel(GluePalette.load(glueContext.getCanvas().getResources(), GlueScreen.SHARED_PALETTE_FOLDER),
                                 text.isEmpty() ? DEFAULT_LOADING_TEXT : text);
     }
 

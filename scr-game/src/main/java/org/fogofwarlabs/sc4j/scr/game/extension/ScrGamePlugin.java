@@ -7,7 +7,7 @@ import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
 import org.fogofwarlabs.sc4j.scr.data.resource.ScrImageAnimation;
 import org.fogofwarlabs.sc4j.scr.data.resource.ScrImageSheet;
 import org.fogofwarlabs.sc4j.scr.game.presentation.InterfaceLink;
-import org.fogofwarlabs.sc4j.scr.game.presentation.SoundEvents;
+import org.fogofwarlabs.sc4j.scr.game.presentation.UnitSounds;
 import org.fogofwarlabs.sc4j.scr.game.session.NativeWaitRule;
 import org.fogofwarlabs.sc4j.scr.game.session.PauseNotice;
 import org.fogofwarlabs.sc4j.scr.game.session.WaitRule;
@@ -35,7 +35,8 @@ import java.util.Locale;
  * ({@link InterfaceLink#getLocalView()}):the screen position of the last frame ({@link LocalView#getScreenX()}, {@link LocalView#getScreenY()})
  * and the centering of the network game's Center View trigger action ({@link LocalView#centerScreen}), which the client applies after the input
  * method or the frame that called it. It reads the game screen the client last drew, its size, scale, graphics and font measure, through the
- * game's local display ({@link InterfaceLink#getLocalDisplay()}).
+ * game's local display ({@link InterfaceLink#getLocalDisplay()}), and blocks kinds of the local player's camera input
+ * ({@link #isCameraInputBlocked}).
  */
 public interface ScrGamePlugin {
     /**
@@ -103,6 +104,18 @@ public interface ScrGamePlugin {
      * @return {@code true} if the plugin consumed the input, which then reaches neither the later plugins nor the game, {@code false} otherwise
      */
     default boolean onButtonInput(@NotNull ScrButtonInput input) {
+        return false;
+    }
+
+    /**
+     * Tells whether the plugin blocks a kind of the local player's camera input, which then does not move the camera; the trigger camera moves
+     * and the plugin's own moves ({@link LocalView#moveScreen}) still do. The client asks at every interface tick and at every input of the
+     * kind, live and in replays; an input is blocked while any plugin of the game blocks it. The player's own scroll settings stay as they are.
+     *
+     * @param input the kind of camera input
+     * @return {@code true} if the plugin blocks the input, {@code false} otherwise
+     */
+    default boolean isCameraInputBlocked(@NotNull ScrCameraInput input) {
         return false;
     }
 
@@ -221,6 +234,18 @@ public interface ScrGamePlugin {
     }
 
     /**
+     * Tells whether the console covers no rows of the game screen, so that the play view is the whole game screen height: the selection box,
+     * the captured pointer, the camera's scroll range and jumps and the Center View centering reach the bottom edge, and the art of a hidden
+     * console takes no press. The client asks every frame; by default the play view is the whole height while the console is hidden
+     * ({@link #isConsoleHidden}).
+     *
+     * @return {@code true} if the play view is the whole game screen height, {@code false} for the play view above the console
+     */
+    default boolean isPlayViewFullHeight() {
+        return this.isConsoleHidden();
+    }
+
+    /**
      * Finds the resource icons the console draws instead of its installed ones: an indexed sheet whose frames the resource icon frames select,
      * {@code 0} minerals, {@code 1} to {@code 3} gas and {@code 4} to {@code 6} supply of the Zerg, Terran and Protoss. Each frame is drawn at
      * its offset in the frame box from the icon's place. The same sheet is returned while the icons are unchanged.
@@ -267,11 +292,11 @@ public interface ScrGamePlugin {
     }
 
     /**
-     * Finds the sound file a played sound event plays instead of its sound table entry ({@link SoundEvents}): a WAVE or Ogg Vorbis file on the
+     * Finds the sound file a played game sound plays instead of its sound table entry ({@link UnitSounds}): a WAVE or Ogg Vorbis file on the
      * map sound channels, at the volume of its position. The sound ids from {@value SfxdataDat#SOUND_COUNT} up have no table entry and are free
      * for plugins; they fade to silence outside the screen. The same array is returned while the sound is unchanged.
      *
-     * @param soundId the sound id of a played sound event
+     * @param soundId the sound id of a played game sound
      * @return the sound file, or {@code null} for the sound table entry
      */
     default byte @Nullable [] findSoundFile(int soundId) {
@@ -334,7 +359,7 @@ public interface ScrGamePlugin {
      * Called when the local player presses a control of the waiting-for-players dialog ({@code timeout}) other than its Drop Players button, for
      * example a button a mod adds to the dialog through its resources. The plugins see a press in extension order until one consumes it.
      *
-     * @param control   the control identifier
+     * @param control   the control ID
      * @param requester the network actions of the local player
      * @return {@code true} if the plugin consumed the press, which then reaches no later plugin, {@code false} otherwise
      */

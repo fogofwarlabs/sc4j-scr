@@ -2,6 +2,8 @@ package org.fogofwarlabs.sc4j.scr.game.trigger.eud;
 
 import org.fogofwarlabs.sc4j.base.binary.LittleEndianUtils;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.game.map.MapStringSection;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.ClassicStorageRegion;
@@ -240,6 +242,29 @@ public final class ClassicDynamicRegionsUtils {
             int shift = offset * Byte.SIZE;
 
             this.value = LittleEndianUtils.replaceByte(this.value, shift, value);
+        }
+
+        /**
+         * Writes this part of the simulation state.
+         * <p>
+         * Writes the DWORD.
+         *
+         * @param writer the writer of the snapshot
+         */
+        @Override
+        public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
+            writer.writeInt(this.value);
+        }
+
+        /**
+         * Reads this part of the simulation state back, replacing the current values.
+         *
+         * @param reader the reader of the snapshot
+         * @throws IOException if the snapshot ends early
+         */
+        @Override
+        public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+            this.value = reader.readInt();
         }
     }
 
@@ -610,19 +635,19 @@ public final class ClassicDynamicRegionsUtils {
 
         // Bind the count grid and script buffers only when their sizes match the region descriptors.
         if (flyingUnitCounts != null && flyingUnitCounts.length == UnitSpatialIndex.FLYING_GRID_SIZE) {
-            regions.add(new ClassicStorageRegion(typeThree, flyingUnitCounts));
+            regions.add(ClassicStorageRegion.createHostRegion(typeThree, flyingUnitCounts));
         } else {
             regions.add(new UnrepresentedHost(typeThree, UnitSpatialIndex.FLYING_GRID_SIZE, "the 0x7239-byte buffer of 0x6D5CD8"));
         }
 
         if (mainScripts != null && mainScripts.length == TYPE_18_SIZE) {
-            regions.add(new ClassicStorageRegion(typeEighteen, mainScripts));
+            regions.add(ClassicStorageRegion.createHostRegion(typeEighteen, mainScripts));
         } else {
             regions.add(new UnrepresentedHost(typeEighteen, TYPE_18_SIZE, "the aiscript.bin buffer of 0x68C104"));
         }
 
         if (expansionScripts != null && expansionScripts.length == TYPE_19_SIZE) {
-            regions.add(new ClassicStorageRegion(getTypeNineteenBase(stringSize), expansionScripts));
+            regions.add(ClassicStorageRegion.createHostRegion(getTypeNineteenBase(stringSize), expansionScripts));
         } else {
             regions.add(new UnrepresentedHost(getTypeNineteenBase(stringSize), TYPE_19_SIZE, "the bwscript.bin buffer of 0x68C108"));
         }

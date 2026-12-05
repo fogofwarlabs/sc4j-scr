@@ -1,7 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.production;
 
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
-import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.data.format.dat.DatTable;
@@ -39,7 +38,7 @@ final class SupplyCheckTest {
     @Test
     void supply_check_charges_lurker_difference_and_zergling_pair_and_passes_exempt_types() throws Exception {
         try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
-            Game game = Game.create(data.createGameCopy(), new GameMap(1, 1, TILESET, new int[1]), new LcgRandom(0));
+            Game game = Game.create(data.createGameCopy(), new GameMap(1, 1, TILESET, new int[1]), 0);
             DatTable units = data.getUnits();
 
             Assertions.assertEquals(units.get("Supply Required", ScrUnitIds.ZERG_LURKER) -

@@ -15,7 +15,7 @@ import java.util.Arrays;
  * Defines the fixed context memory image payload and bulk sampling.
  */
 public final class ContextSampleDefinition extends SampleDefinition<ContextSample> {
-    private static final int SAMPLE_IDENTIFIER = 8;
+    private static final int SAMPLE_ID = 8;
 
     private static final int MAP_PATH_OFFSET = 0xC4C;
     private static final int MAP_PATH_BYTES = 260;
@@ -57,7 +57,7 @@ public final class ContextSampleDefinition extends SampleDefinition<ContextSampl
      * Creates a {@link ContextSampleDefinition} instance.
      */
     public ContextSampleDefinition() {
-        super(SAMPLE_IDENTIFIER, "context", ContextSample.class, ContextSample.MEMORY_BYTES);
+        super(SAMPLE_ID, "context", ContextSample.class, ContextSample.MEMORY_BYTES);
     }
 
 

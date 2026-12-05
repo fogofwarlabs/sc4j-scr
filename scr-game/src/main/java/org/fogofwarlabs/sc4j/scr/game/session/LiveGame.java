@@ -4,10 +4,9 @@ import org.fogofwarlabs.sc4j.base.binary.LittleEndianUtils;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.io.AtomicFileUtils;
 import org.fogofwarlabs.sc4j.base.log.Logger;
-import org.fogofwarlabs.sc4j.base.text.TerminatedStringUtils;
-import org.fogofwarlabs.sc4j.engine.controller.ControllerSource;
 import org.fogofwarlabs.sc4j.engine.lockstep.*;
 import org.fogofwarlabs.sc4j.scr.core.FileNameUtils;
+import org.fogofwarlabs.sc4j.scr.core.TerminatedStringUtils;
 import org.fogofwarlabs.sc4j.scr.data.format.mpq.MpqArchive;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.*;
 import org.fogofwarlabs.sc4j.scr.game.extension.*;
@@ -22,7 +21,7 @@ import org.fogofwarlabs.sc4j.scr.game.session.setup.MeleeGameSetup;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.PlayerSlots;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.SavedGamePlayers;
 import org.fogofwarlabs.sc4j.scr.game.state.*;
-import org.fogofwarlabs.sc4j.scr.game.trigger.TriggerContext;
+import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerContext;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -138,6 +137,10 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
      * The most players the waiting-for-players dialog lists.
      */
     private static final int WAITING_LIST_LIMIT = 8;
+    /**
+     * The milliseconds of one second of the waiting-for-players countdown.
+     */
+    private static final int MILLISECONDS_PER_SECOND = 1000;
 
     /**
      * The desync dump file name: date and time, then the map and the local player.
@@ -360,6 +363,12 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
     private final int localSlot;
     private final int localPlayerId;
 
+    private final @NotNull OutgoingTurnBuffer outgoingTurn;
+    /**
+     * The single-player game's sent turns on their way back to the local player.
+     */
+    private final @NotNull LoopbackTurns loopbackTurns;
+
     /**
      * Guards the recorded commands and chat lines: the game thread appends them, and a replay write may copy them from another
      * thread ({@link #writeReplay}).
@@ -367,11 +376,6 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
     private final @NotNull Object replayLock;
     private final @NotNull List<ReplayCommand> history;
     private final @NotNull List<ReplayCommand> chatRecords;
-    private final @NotNull OutgoingTurnBuffer outgoingTurn;
-    /**
-     * The single-player game's sent turns on their way back to the local player.
-     */
-    private final @NotNull LoopbackTurns loopbackTurns;
     private final @NotNull ReplayFile replay;
 
     private int localOutcome;
@@ -381,6 +385,7 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
      * The game's speed configuration, whose turn-wait budget tells whether a frame exchanges a turn.
      */
     private @Nullable GameSpeed timing;
+
     /**
      * The rule of the Pause and Resume commands: a native rule until the session start takes the game's rule ({@link #startSession}).
      */
@@ -390,8 +395,10 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
      * Whether a Pause command's pause is in effect, which the rule may end at a turn step ({@link PauseRule#shouldResume}).
      */
     private boolean commandPaused;
+
     private final @NotNull List<PauseNotice> pauseNotices;
     private final @NotNull List<int[]> latencyNotices;
+
     private @Nullable SavedGameHandler savedGameHandler;
 
     private @Nullable LockstepTransport transport;
@@ -408,9 +415,11 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
      * it; {@code null} while it takes part.
      */
     private @Nullable PeerDeparture localDeparture;
+
     private int turnsInTransit;
     private int baseTurnsInTransit;
     private int latency;
+
     /**
      * The network game's turns per second, which the Turn Rate and Dynamic Turn Rate commands change.
      */
@@ -427,11 +436,13 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
      * Whether the local player was the present player of the lowest network id below {@code 8} at the last completed turn step.
      */
     private boolean lowestPresentPlayer;
+
     private boolean networkStarted;
     /**
      * The number of commands the startup turn recorded, the first commands of the history.
      */
     private int startupTurnCommandCount;
+
     private @Nullable SyncRing syncRing;
     private @Nullable Game syncGame;
     private @Nullable IntSupplier cameraRow;
@@ -439,12 +450,14 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
      * Checks the received Sync commands against the local records and counts the mismatches.
      */
     private final @NotNull DesyncMonitor syncMonitor;
+
     /**
      * The folder of the desync dump, written at the first Sync mismatch ({@link #setDesyncDumpTarget}), or {@code null} for none.
      */
     private @Nullable Path desyncFolder;
     private @NotNull String desyncMapName;
     private @NotNull String desyncBuild;
+
     private boolean localCheatsAllowed;
 
     /**
@@ -515,9 +528,6 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
         this.localSlot     = local < 0 ? observer : local;
         this.localPlayerId = localPlayerId;
 
-        this.replayLock    = new Object();
-        this.history       = new ArrayList<>();
-        this.chatRecords   = new ArrayList<>();
         this.outgoingTurn  = new OutgoingTurnBuffer(MAXIMUM_TURN_BYTES);
         this.loopbackTurns = new LoopbackTurns(this.outgoingTurn);
 
@@ -526,9 +536,13 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
         if (this.isLocalObserver()) {
             this.outgoingTurn.useObserverTurns();
         }
-        this.replay = ReplayFile.create(this.buildHeader(RUNNING_FRAMES, true), this.history, setup.getMapData(),
-                                        this.getLimits(), ReplayWriter.encodeVersionBlock(GameRulesVersion.CURRENT_BUILD, 0),
-                                        ReplayWriter.CURRENT_FIX_FLAGS);
+
+        this.replayLock  = new Object();
+        this.history     = new ArrayList<>();
+        this.chatRecords = new ArrayList<>();
+        this.replay      = ReplayFile.create(this.buildHeader(RUNNING_FRAMES, true), this.history, setup.getMapData(),
+                                             this.getLimits(), ReplayWriter.encodeVersionBlock(GameRulesVersion.CURRENT_BUILD, 0),
+                                             ReplayWriter.CURRENT_FIX_FLAGS);
 
         if (setup.getSavedHeader() != null) {
             this.replay.markSavedGameStart();
@@ -539,6 +553,12 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
         this.replay.setSpeedOverrideIndex(setup.getSpeedOverrideIndex());
         this.replay.setCustomColors(PlayerColorRows.encodeCustomColors(setup.getResolvedCustomColors()));
 
+        int[] teamSlotRaces = this.getTeamSlotRaces();
+
+        if (teamSlotRaces != null) {
+            this.replay.setTeamSlotRaces(teamSlotRaces);
+        }
+
         MpqArchive mapArchive = setup.getMapArchive();
 
         if (mapArchive != null) {
@@ -547,36 +567,45 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
 
         this.localOutcome = 0;
 
-        this.game             = null;
-        this.timing           = null;
-        this.pauseRule        = new NativePauseRule(new byte[PlayerTable.PLAYABLE_PLAYER_SLOTS]);
-        this.pauseState       = new LivePauseState();
-        this.commandPaused    = false;
-        this.pauseNotices     = new ArrayList<>();
-        this.latencyNotices   = new ArrayList<>();
+        this.game   = null;
+        this.timing = null;
+
+        this.pauseRule     = new NativePauseRule(new byte[PlayerTable.PLAYABLE_PLAYER_SLOTS]);
+        this.pauseState    = new LivePauseState();
+        this.commandPaused = false;
+
+        this.pauseNotices   = new ArrayList<>();
+        this.latencyNotices = new ArrayList<>();
+
         this.savedGameHandler = null;
 
-        this.transport               = null;
-        this.turnExchange            = null;
-        this.waitingTransport        = null;
-        this.localDeparture          = null;
-        this.turnsInTransit          = 0;
-        this.baseTurnsInTransit      = 0;
-        this.latency                 = 0;
-        this.turnRate                = 0;
-        this.gameFlags               = 0;
-        this.dynamicTurnRate         = null;
-        this.lowestPresentPlayer     = false;
+        this.transport        = null;
+        this.turnExchange     = null;
+        this.waitingTransport = null;
+        this.localDeparture   = null;
+
+        this.turnsInTransit     = 0;
+        this.baseTurnsInTransit = 0;
+        this.latency            = 0;
+
+        this.turnRate            = 0;
+        this.gameFlags           = 0;
+        this.dynamicTurnRate     = null;
+        this.lowestPresentPlayer = false;
+
         this.networkStarted          = false;
         this.startupTurnCommandCount = 0;
-        this.syncRing                = null;
-        this.syncGame                = null;
-        this.cameraRow               = null;
-        this.syncMonitor             = new DesyncMonitor(this::checkSyncTurn, this::logSyncMismatch);
-        this.desyncFolder            = null;
-        this.desyncMapName           = "";
-        this.desyncBuild             = "";
-        this.localCheatsAllowed      = false;
+
+        this.syncRing    = null;
+        this.syncGame    = null;
+        this.cameraRow   = null;
+        this.syncMonitor = new DesyncMonitor(this::checkSyncTurn, this::logSyncMismatch);
+
+        this.desyncFolder  = null;
+        this.desyncMapName = "";
+        this.desyncBuild   = "";
+
+        this.localCheatsAllowed = false;
 
         this.updatePauseState();
     }
@@ -744,7 +773,7 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
      */
     public boolean isPaused() {
         Game game = this.game;
-        TriggerContext triggers = game == null ? null : game.getTriggerContext();
+        ScrTriggerContext triggers = game == null ? null : game.getTriggerContext();
 
         return triggers != null && triggers.getPhaseGate() != 0;
     }
@@ -814,13 +843,28 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
     }
 
     /**
-     * @return the waiting-for-players countdown in seconds ({@link WaitingPeers#getCountdownSeconds()}), or {@code -1} if no turns are overdue or the local participant left the network session
+     * Returns the waiting-for-players countdown in seconds: the count of the transport's own countdown rule
+     * ({@link WaitingTransport#getWaitCountdown()}), otherwise the time until the first overdue participant is dropped
+     * ({@link WaitingPeers#getCountdownMillis()}) in whole seconds, rounded up.
+     *
+     * @return the countdown in seconds, or {@link WaitCountdown#CLOSED} if no turns are overdue or the local participant left the network session
      */
     public int getWaitCountdown() {
         LockstepTransport network = this.transport;
         WaitingPeers waiting = network == null || this.localDeparture != null ? null : network.getWaitingPeers();
+        WaitingTransport waitingSide = this.waitingTransport;
 
-        return waiting == null ? WaitCountdown.CLOSED : waiting.getCountdownSeconds();
+        if (waiting == null) {
+            return WaitCountdown.CLOSED;
+        }
+
+        if (waitingSide != null) {
+            return waitingSide.getWaitCountdown();
+        }
+
+        long countdownMillis = waiting.getCountdownMillis();
+
+        return countdownMillis < 0L ? WaitCountdown.CLOSED : (int) Math.ceilDiv(countdownMillis, MILLISECONDS_PER_SECOND);
     }
 
     /**
@@ -1041,7 +1085,7 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
      */
     public void startSession(@NotNull Game game, @NotNull GameSpeed timing) {
         LockstepTransport network = this.transport;
-        TurnRate turnRate = network == null ? TurnRate.UNSPECIFIED : network.getTurnRate();
+        TurnRate turnRate = network instanceof TurnRateTransport rated ? rated.getTurnRate() : TurnRate.UNSPECIFIED;
 
         int latencyTurns = LATENCY_TURNS;
 
@@ -1074,8 +1118,9 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
             game.getGameContext().setLobby(Math.max(this.setup.getLobbySlot(this.localPlayerId), 0), types, races);
         }
 
-        this.game      = game;
-        this.timing    = timing;
+        this.game   = game;
+        this.timing = timing;
+
         this.pauseRule = findPauseRule(game);
 
         // A single-player game makes its Sync records from the game state without drawing values.
@@ -1343,7 +1388,7 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
      */
     private void executePause(int typeId, int slot) {
         Game game = this.game;
-        TriggerContext triggers = game == null ? null : game.getTriggerContext();
+        ScrTriggerContext triggers = game == null ? null : game.getTriggerContext();
 
         if (triggers == null) {
             return;
@@ -1397,7 +1442,7 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
         }
 
         Game game = this.game;
-        TriggerContext triggers = game == null ? null : game.getTriggerContext();
+        ScrTriggerContext triggers = game == null ? null : game.getTriggerContext();
 
         // A pause that ended otherwise (the Unpause Game trigger action) is no longer the command's.
         if (triggers == null || !this.isPaused()) {
@@ -1503,12 +1548,14 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
      * @param keepAlive      whether turns carry Keep Alive instead of the Sync command ({@link OutgoingTurnBuffer#useKeepAlive()}), so that peers do not drop this player
      */
     public void attachNetwork(@NotNull LockstepTransport transport, int turnsInTransit, boolean keepAlive) {
-        this.transport          = transport;
-        this.turnExchange       = new TurnExchange(transport, this.outgoingTurn::send);
-        this.waitingTransport   = transport instanceof WaitingTransport waiting ? waiting : null;
-        this.baseTurnsInTransit = turnsInTransit;
+        this.transport        = transport;
+        this.turnExchange     = new TurnExchange(transport, this.outgoingTurn::send);
+        this.waitingTransport = transport instanceof WaitingTransport waiting ? waiting : null;
+
         this.turnsInTransit     = turnsInTransit + this.latency;
-        this.turnRate           = transport.getTurnRate().getTurnsPerSecond();
+        this.baseTurnsInTransit = turnsInTransit;
+
+        this.turnRate = transport instanceof TurnRateTransport rated ? rated.getTurnRate().getTurnsPerSecond() : 0;
 
         this.outgoingTurn.setTurnSender(new TransportTurnSender(transport), turnsInTransit);
 
@@ -1568,15 +1615,13 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
     /**
      * Attaches the session that runs this game's recorded commands: it makes the Sync record after the commands of each
      * step ({@link #onCommandsExecuted()}) and runs the startup turn's commands ({@link #getStartupTurnCommandCount()}) as the
-     * startup turn step. Its recorded stream's controller source is the network game's turns or the local person
-     * ({@link ReplaySession#setControllerSource}); the network is attached before.
+     * startup turn step; the network is attached before.
      *
      * @param session the session of this game's runtime
      */
     public void attachReplaySession(@NotNull ReplaySession session) {
         session.setCommandsExecutedListener(this::onCommandsExecuted);
         session.setStartupTurnCommandCount(this::getStartupTurnCommandCount);
-        session.setControllerSource(this.isNetworkGame() ? ControllerSource.NETWORK : ControllerSource.HUMAN);
     }
 
     /**
@@ -1749,14 +1794,14 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
     }
 
     /**
-     * Checks a player's Sync command against the local record it names: the sync check of {@link #syncMonitor}, which
-     * reports a mismatch ({@link #logSyncMismatch}) without dropping the sender. An observer's turns are not checked, since its records take its
-     * own slot masks ({@link SyncChecksumUtils#calculateSlotMasks}).
+     * Checks a player's Sync command against the local record it names: the sync check of {@link #syncMonitor}, which reports a mismatch
+     * ({@link #logSyncMismatch}) without dropping the sender. An observer's turns are not checked, since its records take its own slot masks
+     * ({@link SyncChecksumUtils#calculateSlotMasks}).
      *
      * @param received the player's received turn, the peer its network id
-     * @return the description of the mismatch, or {@code null} if the turn matches, has no leading Sync command or comes from no record or an observer
+     * @return the mismatch of the Sync command ({@link SyncRing#findMismatch}), or {@code null} if the turn matches, has no leading Sync command or comes from no record or an observer
      */
-    private @Nullable String checkSyncTurn(@NotNull PeerTurn received) {
+    private @Nullable SyncMismatch checkSyncTurn(@NotNull PeerTurn received) {
         SyncRing ring = this.syncRing;
         byte[] turn = received.getTurn();
 
@@ -1771,24 +1816,28 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
             return null;
         }
 
-        return ring.check(turn, this.commandSlots[recordSlot]);
+        return ring.findMismatch(received.getPeer(), turn, this.commandSlots[recordSlot]);
     }
 
     /**
-     * Logs a Sync mismatch: one by one up to {@link #MISMATCH_LOG_FIRST}, then one in {@link #MISMATCH_LOG_INTERVAL}, and
-     * the local record's hash inputs for the first {@link #MISMATCH_DETAIL_FIRST}. The first mismatch also writes the desync dump
-     * ({@link #setDesyncDumpTarget}).
+     * Logs a Sync mismatch: one by one up to {@link #MISMATCH_LOG_FIRST}, then one in {@link #MISMATCH_LOG_INTERVAL}, and the local record's hash
+     * inputs for the first {@link #MISMATCH_DETAIL_FIRST}. The first mismatch also writes the desync dump ({@link #setDesyncDumpTarget}).
      *
-     * @param received   the player's received turn, the peer its network id
+     * @param mismatch   the mismatch, the received payload the sent Sync command
      * @param frame      the frame about to execute
-     * @param failure    the description of the mismatch
      * @param mismatches the mismatches so far, this one included
      */
-    private void logSyncMismatch(@NotNull PeerTurn received, int frame, @NotNull String failure, int mismatches) {
+    private void logSyncMismatch(@NotNull SyncMismatch mismatch, int frame, int mismatches) {
         SyncRing ring = this.syncRing;
-        byte[] turn = received.getTurn();
-        int playerId = received.getPeer().getNumber();
+        byte[] turn = mismatch.getReceivedPayload();
+        int playerId = mismatch.getPeer().getNumber();
         int senderSlot = this.commandSlots[this.findSlot(playerId)];
+        String failure = ring == null ? null : ring.check(turn, senderSlot);
+
+        // A mismatch comes from the failed checks of the ring.
+        if (ring == null || failure == null) {
+            return;
+        }
 
         if (mismatches <= MISMATCH_LOG_FIRST || mismatches % MISMATCH_LOG_INTERVAL == 0) {
             LOGGER.warning(String.format("LAN GAME SYNC MISMATCH: frame %d, player %d (slot %d) sent %s, local %s; %d mismatches",
@@ -1797,7 +1846,7 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
                                          mismatches));
         }
 
-        if (mismatches <= MISMATCH_DETAIL_FIRST && ring != null) {
+        if (mismatches <= MISMATCH_DETAIL_FIRST) {
             LOGGER.warning("LAN GAME SYNC MISMATCH DETAIL: frame " + frame + ", local " + ring.describe(turn));
         }
 
@@ -1979,7 +2028,7 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
      * @return the retained outcome: {@code 0} none, {@code 2} defeat screen, {@code 3} victory screen
      */
     public int updateOutcome(@NotNull Game game) {
-        TriggerContext triggers = game.getTriggerContext();
+        ScrTriggerContext triggers = game.getTriggerContext();
         int due = triggers == null ? 0 : triggers.consumeOutcomeDisplay();
 
         if (this.localOutcome == 0 && due != 0) {
@@ -1992,8 +2041,9 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
     /**
      * Writes the played game as a SC:R replay with chat records merged in frame order. The commands and chat lines are copied
      * under the lock their appends take, so the replay can be written from another thread while the game runs. A game with a speed override
-     * ({@link MeleeGameSetup#getSpeedOverrideIndex}) keeps it in the replay's {@code XSPD} section, which its playback takes. The replay sections
-     * of the started game ({@link Game#setReplaySection}) follow as mod sections ({@link ReplayWriter#addModSection}).
+     * ({@link MeleeGameSetup#getSpeedOverrideIndex}) keeps it in the replay's {@code XSPD} section, and a team game its lobby slot races in the
+     * {@code XTSR} section ({@link #getTeamSlotRaces}), which its playback takes. The replay sections of the started game
+     * ({@link Game#setReplaySection}) follow as mod sections ({@link ReplayWriter#addModSection}).
      *
      * @param frames      the number of completed frames
      * @param unixSeconds the save time for the {@code GCFG} block
@@ -2026,7 +2076,12 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
                                                PlayerColorRows.encodeCustomColors(this.setup.getResolvedCustomColors()),
                                                ReplayWriter.encodeVersionBlock(GameRulesVersion.CURRENT_BUILD, unixSeconds),
                                                this.setup.getSpeedOverrideIndex());
+        int[] teamSlotRaces = this.getTeamSlotRaces();
         Game running = this.game;
+
+        if (teamSlotRaces != null) {
+            writer.setTeamSlotRaces(teamSlotRaces);
+        }
 
         if (running != null) {
             for (Map.Entry<String, byte[]> section : running.getReplaySections().entrySet()) {
@@ -2064,7 +2119,8 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
      * names are the single-byte conversion of a written replay's header, except that the header of the game's start holds
      * the game's player table, where a computer's record keeps its nation name's bytes
      * ({@link ReplayHeaderBuilder#setPlayerTableName}) and a human's record its UTF-8 network name cut on whole characters
-     * ({@link ReplayHeaderBuilder#setPlayerTableNetworkName}).
+     * ({@link ReplayHeaderBuilder#setPlayerTableNetworkName}). Every record names its own slot; the game start gives a team
+     * game's humans their force leader's slot.
      *
      * @param frames      the frame count the header stores
      * @param playerTable whether the header holds the game's player table (the header of the game's start)
@@ -2122,8 +2178,7 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
         for (int slot = 0; slot < PlayerTable.PLAYER_SLOTS; slot++) {
             MeleeGameSetup.PlayerRecord record = this.records[slot];
 
-            header.setPlayer(slot, slot < this.commandSlots.length ? this.commandSlots[slot] : slot, record.getPlayerId(), record.getType(),
-                             record.getRace(), record.getTeam(), record.getName());
+            header.setPlayer(slot, slot, record.getPlayerId(), record.getType(), record.getRace(), record.getTeam(), record.getName());
 
             if (playerTable && record.getType() == PlayerTypes.COMPUTER) {
                 header.setPlayerTableName(slot, record.getNameBytes());

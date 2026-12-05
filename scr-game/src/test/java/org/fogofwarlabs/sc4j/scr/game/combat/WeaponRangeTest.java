@@ -140,22 +140,22 @@ final class WeaponRangeTest {
         Unit scout = game.getUnitSystem().requireUnitPool().getUnit(SCOUT_INDEX);
         Unit enemy = game.getUnitSystem().requireUnitPool().getUnit(ENEMY_INDEX);
         DatTable weapons = game.requireGameData().getWeapons();
-        int groundWeaponIdentifier = game.requireGameData().getUnits().get("Ground Weapon", ScrUnitIds.PROTOSS_SCOUT);
-        int airWeaponIdentifier = game.requireGameData().getUnits().get("Air Weapon", ScrUnitIds.PROTOSS_SCOUT);
+        int groundWeaponId = game.requireGameData().getUnits().get("Ground Weapon", ScrUnitIds.PROTOSS_SCOUT);
+        int airWeaponId = game.requireGameData().getUnits().get("Air Weapon", ScrUnitIds.PROTOSS_SCOUT);
 
-        Assertions.assertNotEquals(groundWeaponIdentifier, airWeaponIdentifier);
+        Assertions.assertNotEquals(groundWeaponId, airWeaponId);
 
-        int groundMinimum = weapons.get("Minimum Range", groundWeaponIdentifier);
-        int airMinimum = weapons.get("Minimum Range", airWeaponIdentifier);
+        int groundMinimum = weapons.get("Minimum Range", groundWeaponId);
+        int airMinimum = weapons.get("Minimum Range", airWeaponId);
 
         try {
             // -1 compares as the larger DWORD, so 10 is the minimum range.
-            weapons.set("Minimum Range", groundWeaponIdentifier, -1);
-            weapons.set("Minimum Range", airWeaponIdentifier, AIR_MINIMUM_RANGE);
+            weapons.set("Minimum Range", groundWeaponId, -1);
+            weapons.set("Minimum Range", airWeaponId, AIR_MINIMUM_RANGE);
 
             Assertions.assertEquals(AIR_MINIMUM_RANGE, game.getUnitTargeting().getAcquisitionMinimumRange(scout));
 
-            weapons.set("Minimum Range", airWeaponIdentifier, -1);
+            weapons.set("Minimum Range", airWeaponId, -1);
 
             Assertions.assertEquals(-1, game.getUnitTargeting().getAcquisitionMinimumRange(scout));
 
@@ -165,8 +165,8 @@ final class WeaponRangeTest {
                                   "an acquisition distance of -1 reaches every target");
             Assertions.assertFalse(game.getUnitTargeting().isWithinAcquisitionDistance(scout, enemy, 0, SHORT_RANGE));
         } finally {
-            weapons.set("Minimum Range", groundWeaponIdentifier, groundMinimum);
-            weapons.set("Minimum Range", airWeaponIdentifier, airMinimum);
+            weapons.set("Minimum Range", groundWeaponId, groundMinimum);
+            weapons.set("Minimum Range", airWeaponId, airMinimum);
         }
     }
 

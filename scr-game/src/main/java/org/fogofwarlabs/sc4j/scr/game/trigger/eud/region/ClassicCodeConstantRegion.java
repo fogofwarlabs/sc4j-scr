@@ -1,9 +1,13 @@
 package org.fogofwarlabs.sc4j.scr.game.trigger.eud.region;
 
 import org.fogofwarlabs.sc4j.base.binary.LittleEndianUtils;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicRegion;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.NativeCodeConstants;
 import org.jetbrains.annotations.NotNull;
+
+import java.io.IOException;
 
 /**
  * A 4-byte code-constant region of the classic type-7 records: the region keeps its own DWORD, which starts as the
@@ -109,5 +113,30 @@ public final class ClassicCodeConstantRegion implements ClassicRegion {
 
         this.storedValue = value;
         this.written     = true;
+    }
+
+    /**
+     * Writes this part of the simulation state.
+     * <p>
+     * Writes whether a write replaced the constant and the stored DWORD.
+     *
+     * @param writer the writer of the snapshot
+     */
+    @Override
+    public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
+        writer.writeBoolean(this.written);
+        writer.writeInt(this.storedValue);
+    }
+
+    /**
+     * Reads this part of the simulation state back, replacing the current values.
+     *
+     * @param reader the reader of the snapshot
+     * @throws IOException if the snapshot ends early
+     */
+    @Override
+    public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+        this.written     = reader.readBoolean();
+        this.storedValue = reader.readInt();
     }
 }

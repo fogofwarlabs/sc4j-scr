@@ -47,12 +47,12 @@ final class UnitLimitTest {
      */
     private static @Nullable Unit createMarine(@NotNull Game state, @NotNull UnitAccounting accounting, int player) {
         UnitStorageConstructor constructor = state.getUnitStorageConstructor();
-        int unitTypeIdentifier = ScrUnitIds.TERRAN_MARINE;
+        int unitTypeId = ScrUnitIds.TERRAN_MARINE;
         UnitCreationContext creationContext = state.getUnitSystem().getUnitCreationContext();
 
         Assertions.assertNotNull(creationContext);
 
-        return constructor.create(creationContext, accounting, unitTypeIdentifier, UNIT_POSITION, UNIT_POSITION, player, 0,
+        return constructor.create(creationContext, accounting, unitTypeId, UNIT_POSITION, UNIT_POSITION, player, 0,
                                   RunningGameScenario.INSTRUCTION_LIMIT);
     }
 
@@ -93,7 +93,7 @@ final class UnitLimitTest {
                                                               RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT,
                                                               RunningGameScenario.INSTRUCTION_LIMIT);
 
-            live.start(0, 0);
+            live.start(0);
 
             Game state = live.getGame();
             UnitPool pool = state.getUnitSystem().getUnitPool();

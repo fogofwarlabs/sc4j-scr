@@ -1,8 +1,9 @@
 package org.fogofwarlabs.sc4j.scr.render.hd;
 
-import org.fogofwarlabs.sc4j.engine.content.type.ImageType;
+import org.fogofwarlabs.sc4j.engine.content.type.VisualType;
 import org.fogofwarlabs.sc4j.scr.content.ScrAddedGraphics;
 import org.fogofwarlabs.sc4j.scr.content.ScrAddedImage;
+import org.fogofwarlabs.sc4j.scr.content.ScrContentIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.CascStorage;
@@ -34,11 +35,11 @@ final class HdAnimationsTest {
             DatTable images = ImagesDat.createSchema().parse(storage.readFile("arr/images.dat"));
             ScrAddedGraphics graphics = new ScrAddedGraphics(FIRST_SCRIPT_ID);
             ScrModFiles files = path -> new byte[0];
-            int plain = graphics.addImage(new ScrAddedImage.Builder(new ImageType("plain"), BASE_IMAGE, images).build());
-            int framesOnly = graphics.addImage(new ScrAddedImage.Builder(new ImageType("frames only"), BASE_IMAGE, images)
+            int plain = graphics.addImage(new ScrAddedImage.Builder(new VisualType(ScrContentIds.of("plain")), BASE_IMAGE, images).build());
+            int framesOnly = graphics.addImage(new ScrAddedImage.Builder(new VisualType(ScrContentIds.of("frames only")), BASE_IMAGE, images)
                                                        .setGraphics(new ScrModGraphics.Builder(files, "frames.grp").build())
                                                        .build());
-            int animated = graphics.addImage(new ScrAddedImage.Builder(new ImageType("animated"), BASE_IMAGE, images)
+            int animated = graphics.addImage(new ScrAddedImage.Builder(new VisualType(ScrContentIds.of("animated")), BASE_IMAGE, images)
                                                      .setGraphics(new ScrModGraphics.Builder(files, "frames.grp").setHd2Animation("frames-hd2.anim")
                                                                                                                  .build())
                                                      .build());

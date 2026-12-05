@@ -109,6 +109,7 @@ final class EudMemory {
     }
 
     private final @NotNull CaptureContext context;
+
     private final byte @NotNull [] globals;
     private final byte @NotNull [] tree;
     private final byte @NotNull [] node;
@@ -116,6 +117,7 @@ final class EudMemory {
 
     EudMemory(@NotNull CaptureContext context) {
         this.context = context;
+
         this.globals = new byte[GLOBALS_BYTES];
         this.tree    = new byte[TREE_BYTES];
         this.node    = new byte[NODE_BYTES];

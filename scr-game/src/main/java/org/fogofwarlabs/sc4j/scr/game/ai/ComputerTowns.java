@@ -1,10 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.ai;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
-import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
-import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
-import org.fogofwarlabs.sc4j.scr.content.ScrUpgradeIds;
+import org.fogofwarlabs.sc4j.scr.content.*;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
 import org.fogofwarlabs.sc4j.scr.data.type.constant.UnitTypeFlags;
 import org.fogofwarlabs.sc4j.scr.game.movement.FlingyMotionUtils;
@@ -15,7 +12,7 @@ import org.fogofwarlabs.sc4j.scr.game.sprite.Sprite;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.terrain.RegionPathSearch;
 import org.fogofwarlabs.sc4j.scr.game.terrain.TerrainRegionLookupUtils;
-import org.fogofwarlabs.sc4j.scr.game.trigger.TriggerContext;
+import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerContext;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitPool;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitStatusFlags;
@@ -320,7 +317,7 @@ public final class ComputerTowns {
      * @return the elapsed clock ticks of the trigger context, or {@code 0} without one
      */
     int getElapsedClockTicks() {
-        TriggerContext triggers = this.game.getTriggerContext();
+        ScrTriggerContext triggers = this.game.getTriggerContext();
 
         return triggers == null ? 0 : triggers.getElapsedClockTicks();
     }
@@ -1133,7 +1130,7 @@ public final class ComputerTowns {
                 (unit.getStatus() & UnitStatusFlags.LOADED) != 0) {
                 record.lastUpdateClock = now;
             } else if (Integer.compareUnsigned(now - record.lastUpdateClock, WORKER_IDLE_LIMIT) >= 0) {
-                phase.issueOrder(unit, ScrOrderIds.COMPUTER_AI);
+                phase.assignOrder(unit, ScrOrders.COMPUTER_AI);
 
                 record.workerDelay     = WORKER_RETRY_DELAY;
                 record.workerState     = (record.workerState + 1) & BYTE_MASK;

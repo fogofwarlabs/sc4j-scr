@@ -17,8 +17,8 @@ import java.util.regex.Pattern;
 /**
  * Selects an installed locale for interface text and speech.
  * <p>
- * Selection tries the requested installed locale, the installed non-English text locale, then English. A run's text locale
- * ({@link #selectInstalled}) is the requested one when the installation lists it, English otherwise.
+ * Selection tries the requested installed locale, the installed non-English text locale, then English ({@link #select}). A run's text locale
+ * is the requested one when the installation lists it, English otherwise ({@link #selectInstalled}).
  */
 public final class GameLocaleUtils {
     /**

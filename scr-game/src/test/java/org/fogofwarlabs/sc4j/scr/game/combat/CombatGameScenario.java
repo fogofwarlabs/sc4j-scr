@@ -2,7 +2,6 @@ package org.fogofwarlabs.sc4j.scr.game.combat;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
-import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.SelectionRequest;
 import org.fogofwarlabs.sc4j.scr.game.ai.ComputerPlayerPhase;
 import org.fogofwarlabs.sc4j.scr.game.ai.UnitStrengthTable;
@@ -102,7 +101,7 @@ public final class CombatGameScenario {
 
     /**
      * Creates a {@link Game} instance on a map of {@link #MAP_SIDE_TILES} by {@link #MAP_SIDE_TILES} tiles of the first tileset, with zero tile
-     * identifiers and overlays, its terrain contours and the random seed {@code 1}.
+     * IDs and overlays, its terrain contours and the random seed {@code 1}.
      *
      * @param gameData the installed data that holds the tileset
      * @return the created {@link Game} instance
@@ -112,16 +111,16 @@ public final class CombatGameScenario {
         GameMap map;
 
         try {
-            int[] tileIdentifiers = new int[TILE_COUNT];
+            int[] tileIds = new int[TILE_COUNT];
 
-            map = new GameMap(MAP_SIDE_TILES, MAP_SIDE_TILES, 0, tileIdentifiers, gameData.getTerrainTileset(0).expandTileFlags(tileIdentifiers));
+            map = new GameMap(MAP_SIDE_TILES, MAP_SIDE_TILES, 0, tileIds, gameData.getTerrainTileset(0).expandTileFlags(tileIds));
         } catch (IOException exception) {
             throw Exceptions.newIllegalStateException(exception, "{0}", exception);
         }
 
         GameMapScenario.setOverlays(map, new int[TILE_COUNT]);
 
-        Game game = Game.create(gameData, map, new LcgRandom(1));
+        Game game = Game.create(gameData, map, 1);
 
         try {
             game.getPathSystem().setTerrainContours(TerrainContours.create(map, gameData.getTerrainTileset(0)));
@@ -182,7 +181,7 @@ public final class CombatGameScenario {
         game.getLocalVision().setComparisonMask(FIRST_PLAYER_BIT);
 
         try {
-            game.setFrame(GameFrameScenario.createFrame(gameData));
+            game.setFrame(GameFrameScenario.createFrame(game, gameData));
         } catch (IOException exception) {
             throw Exceptions.newIllegalStateException(exception, "{0}", exception);
         }

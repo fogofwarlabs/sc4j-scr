@@ -1,6 +1,10 @@
 package org.fogofwarlabs.sc4j.scr.game.trigger;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.map.MapModel;
+import org.fogofwarlabs.sc4j.engine.map.WorldRegion;
+import org.fogofwarlabs.sc4j.engine.trigger.RegionChangeListener;
+import org.fogofwarlabs.sc4j.engine.trigger.TriggerRegions;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUpgradeIds;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
@@ -8,6 +12,9 @@ import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
 import org.fogofwarlabs.sc4j.scr.data.type.constant.TriggerUnitGroups;
 import org.fogofwarlabs.sc4j.scr.data.type.constant.UnitGroupFlags;
 import org.fogofwarlabs.sc4j.scr.data.type.constant.UnitTypeFlags;
+import org.fogofwarlabs.sc4j.scr.game.map.MapLocation;
+import org.fogofwarlabs.sc4j.scr.game.map.MapLocations;
+import org.fogofwarlabs.sc4j.scr.game.map.ScrMapModelUtils;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerUpgrades;
 import org.fogofwarlabs.sc4j.scr.game.sprite.Sprite;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
@@ -18,12 +25,19 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * Runs the location handlers of the trigger actions and conditions: unit searches in locations, location moves and the
  * elevation filter.
+ * <p>
+ * It is the engine trigger regions of the game too ({@link TriggerRegions}, {@link ScrTriggerContext#findRegions}): every location of the
+ * game's map ({@link MapLocation}, {@link ScrMapModelUtils#LOCATIONS}) resolves to the game's location of its index ({@link TriggerLocation}),
+ * which reads its current bounds, and moves there with the clamp of Move Location ({@link #moveLocation}). The listeners hear every change of a
+ * location's bounds, a move and an EUD write of a bound, with the map location as the region the map names.
  */
-public final class TriggerLocations {
+public final class TriggerLocations implements TriggerRegions {
     /**
      * The location elevation flag of a ground unit at height {@code 0}; heights {@code 1} and {@code 2} follow.
      */
@@ -91,6 +105,8 @@ public final class TriggerLocations {
 
     private final @NotNull Game game;
 
+    private final @NotNull List<@NotNull RegionChangeListener> listeners;
+
     /**
      * Creates a {@link TriggerLocations} instance for one game.
      *
@@ -98,6 +114,72 @@ public final class TriggerLocations {
      */
     public TriggerLocations(@NotNull Game game) {
         this.game = game;
+
+        this.listeners = new ArrayList<>();
+    }
+
+    /**
+     * Returns a location as the game has it now: a location of the game's map resolves to the game's location of its index, any other region to
+     * itself.
+     *
+     * @param region the region as the map names it
+     * @return the game's location of the region's index, or the region itself
+     */
+    @Override
+    public @NotNull WorldRegion resolve(@NotNull WorldRegion region) {
+        TriggerLocation location = this.findLocation(region);
+
+        return location != null ? location : region;
+    }
+
+    /**
+     * Checks whether the game moves a region: it moves every location of its map while it has its trigger state.
+     *
+     * @param region the region as the map names it
+     * @return {@code true} if the region is a location of the game's map and the game has its trigger state, {@code false} otherwise
+     */
+    @Override
+    public boolean isMovable(@NotNull WorldRegion region) {
+        return this.findLocation(region) != null;
+    }
+
+    /**
+     * Moves a location so that its centre lies at a point, with the clamp of Move Location ({@link #moveLocation}).
+     *
+     * @param region  the location as the map names it
+     * @param centerX the x coordinate of the new centre
+     * @param centerY the y coordinate of the new centre
+     * @throws IllegalArgumentException if the region is not a location of the game's map ({@link #isMovable})
+     */
+    @Override
+    public void move(@NotNull WorldRegion region, int centerX, int centerY) {
+        TriggerLocation location = this.findLocation(region);
+
+        if (location == null) {
+            throw Exceptions.newIllegalArgumentException("The region {0} is no location of the game's map.", region);
+        }
+
+        this.moveLocation(location, centerX, centerY);
+    }
+
+    /**
+     * Adds a receiver of the location changes; it hears each change after the receivers added before it.
+     *
+     * @param listener the receiver
+     */
+    @Override
+    public void addChangeListener(@NotNull RegionChangeListener listener) {
+        this.listeners.add(listener);
+    }
+
+    /**
+     * Removes a receiver of the location changes; a receiver that was not added is ignored.
+     *
+     * @param listener the receiver
+     */
+    @Override
+    public void removeChangeListener(@NotNull RegionChangeListener listener) {
+        this.listeners.remove(listener);
     }
 
     /**
@@ -124,9 +206,10 @@ public final class TriggerLocations {
     /**
      * Moves a location: the rectangle is offset so its center is the given point, a negative left or top edge moves the
      * rectangle to zero keeping its extent, and a right or bottom edge at or beyond the map pixel extent moves it back to
-     * end at the last pixel. Move Location moves its destination location here.
+     * end at the last pixel. Move Location moves its destination location here. The listeners hear a move that changes the bounds
+     * ({@link #notifyChanged}).
      *
-     * @param location the location, one of the game's trigger locations ({@link TriggerContext#getLocation})
+     * @param location the location, one of the game's trigger locations ({@link ScrTriggerContext#getLocation})
      * @param centerX  the new horizontal center
      * @param centerY  the new vertical center
      */
@@ -166,7 +249,65 @@ public final class TriggerLocations {
             bottom = mapHeight - 1;
         }
 
+        if (left == location.getLeft() && top == location.getTop() && right == location.getRight() && bottom == location.getBottom()) {
+            return;
+        }
+
         location.setBounds(left, top, right, bottom);
+        this.notifyChanged(location);
+    }
+
+    /**
+     * Tells the listeners, in registration order, that the bounds of a location changed, as a move or an EUD write of a bound changes them: the
+     * region is the location of the game's map of the same index ({@link #findMapRegion}).
+     *
+     * @param location the game's location with its new bounds
+     */
+    void notifyChanged(@NotNull TriggerLocation location) {
+        WorldRegion region = this.findMapRegion(location);
+
+        for (int index = 0; index < this.listeners.size(); index++) {
+            this.listeners.get(index).onRegionChanged(region, location);
+        }
+    }
+
+    /**
+     * Finds the game's location of a region.
+     *
+     * @param region the region as the map names it
+     * @return the game's location of the region's index, or {@code null} if the region is no location of the game's map or the game has no
+     *         trigger state
+     */
+    private @Nullable TriggerLocation findLocation(@NotNull WorldRegion region) {
+        ScrTriggerContext context = this.game.getTriggerContext();
+        MapLocations locations = this.findMapLocations();
+
+        if (!(region instanceof MapLocation location) || context == null || locations == null) {
+            return null;
+        }
+
+        return locations.getLocation(location.getIndex()) == location ? context.locations[location.getIndex()] : null;
+    }
+
+    /**
+     * Finds the region the map names for a location of the game.
+     *
+     * @param location the game's location
+     * @return the location of the game's map of the same index, or the game's location while the game has no map
+     */
+    private @NotNull WorldRegion findMapRegion(@NotNull TriggerLocation location) {
+        MapLocations locations = this.findMapLocations();
+
+        return locations != null ? locations.getLocation(location.getIndex()) : location;
+    }
+
+    /**
+     * @return the locations of the game's map, or {@code null} while the game has no map
+     */
+    private @Nullable MapLocations findMapLocations() {
+        MapModel map = this.game.getEngineGame().findMap();
+
+        return map != null ? map.find(ScrMapModelUtils.LOCATIONS) : null;
     }
 
     /**
@@ -181,7 +322,7 @@ public final class TriggerLocations {
      * @throws NullPointerException          if the world was built without game data
      * @throws IllegalStateException         if the terrain tileset cannot be read
      */
-    @Nullable Unit findLocationUnit(@NotNull TriggerContext context, int unitType, int selector, int location) {
+    @Nullable Unit findLocationUnit(@NotNull ScrTriggerContext context, int unitType, int selector, int location) {
         UnitSpatialIndex spatial = this.game.getUnitSystem().getUnitSpatialIndex();
 
         if (spatial == null) {
@@ -225,7 +366,7 @@ public final class TriggerLocations {
      * @param checkElevation {@code true} to apply the elevation filter
      * @return {@code true} if the unit, its powerup or a loaded unit matches, {@code false} otherwise
      */
-    private boolean matchesLocationSearch(@NotNull TriggerContext context,
+    private boolean matchesLocationSearch(@NotNull ScrTriggerContext context,
                                           @NotNull ScrUnitTypeView units,
                                           @NotNull TerrainTileset tileset,
                                           @NotNull Unit unit,
@@ -288,7 +429,7 @@ public final class TriggerLocations {
      * @throws UnsupportedOperationException if the game has no unit spatial index
      * @throws NullPointerException          if the world was built without game data
      */
-    int @NotNull [] findLocationUnits(@NotNull TriggerContext context, int location) {
+    int @NotNull [] findLocationUnits(@NotNull ScrTriggerContext context, int location) {
         UnitSpatialIndex spatial = this.game.getUnitSystem().getUnitSpatialIndex();
 
         if (spatial == null) {

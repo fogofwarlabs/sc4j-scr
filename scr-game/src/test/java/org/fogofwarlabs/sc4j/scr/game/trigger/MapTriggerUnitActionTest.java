@@ -73,9 +73,9 @@ final class MapTriggerUnitActionTest {
     private static final int MINIMUM_TRAVEL = 128;
 
     /**
-     * The 1-based {@code stat_txt} identifier of the Terran Command Center name.
+     * The 1-based {@code stat_txt} ID of the Terran Command Center name.
      */
-    private static final int COMMAND_CENTER_TEXT_IDENTIFIER = 107;
+    private static final int COMMAND_CENTER_TEXT_ID = 107;
     /**
      * The half extent of the Create Unit location around the anchor unit of the hangar test.
      */
@@ -109,7 +109,7 @@ final class MapTriggerUnitActionTest {
         ReplayFile replay = ReplayFile.parse(Files.readAllBytes(GameTestResources.getPath(GameTestResources.REPLAY_UMS_TEAM_FIGHTING_SPIRIT)));
         ReplayRuntime runtime = RunningGameScenario.createRuntime(replay, gameData);
 
-        runtime.start(0, 0);
+        runtime.start(0);
 
         Assertions.assertNull(runtime.getFailure());
 
@@ -118,10 +118,9 @@ final class MapTriggerUnitActionTest {
 
     private static void runFrames(@NotNull ReplayRuntime runtime, int frames) {
         int targetFrame = runtime.getGame().getCurrentFrame() + frames;
-        int hostTimeMilliseconds = 0;
 
         while (runtime.getGame().getCurrentFrame() < targetFrame) {
-            Assertions.assertTrue(runtime.step(HOST_TICK_INTERVAL, hostTimeMilliseconds += HOST_TICK_INTERVAL));
+            Assertions.assertTrue(runtime.step(HOST_TICK_INTERVAL));
             Assertions.assertNull(runtime.getFailure());
         }
     }
@@ -141,7 +140,7 @@ final class MapTriggerUnitActionTest {
         }
 
         for (int bound = 0; bound < LOCATION_BOUND_COUNT; bound++) {
-            buffer.putInt(TriggerContext.LOCATION_RECORD_SIZE + bound * Integer.BYTES, second[bound]);
+            buffer.putInt(ScrTriggerContext.LOCATION_RECORD_SIZE + bound * Integer.BYTES, second[bound]);
         }
 
         return buffer.array();
@@ -218,7 +217,7 @@ final class MapTriggerUnitActionTest {
             int y = sourceSprite.getY();
             int mapWidth = game.getMap().getWidth() * TerrainTileset.TILE_SIZE;
             int targetX = x < mapWidth / 2 ? x + MOVE_DISTANCE : x - MOVE_DISTANCE;
-            TriggerContext context = game.getTriggerContext();
+            ScrTriggerContext context = game.getTriggerContext();
 
             Assertions.assertNotNull(context);
 
@@ -272,7 +271,7 @@ final class MapTriggerUnitActionTest {
 
             int x = anchorSprite.getX();
             int y = anchorSprite.getY();
-            TriggerContext context = game.getTriggerContext();
+            ScrTriggerContext context = game.getTriggerContext();
 
             Assertions.assertNotNull(context);
 
@@ -374,17 +373,17 @@ final class MapTriggerUnitActionTest {
                 /**
                  * Resolves a localized numbered text.
                  *
-                 * @param textIdentifier the 1-based {@code stat_txt} id
+                 * @param textId the 1-based {@code stat_txt} id
                  * @return the localized text bytes, or {@code null} when the id is unknown
-                 * @implSpec Returns fixture unit-name bytes for the recognized identifier.
+                 * @implSpec Returns fixture unit-name bytes for the recognized ID.
                  */
                 @Override
-                public byte @Nullable [] resolveNumberedText(int textIdentifier) {
-                    return textIdentifier == COMMAND_CENTER_TEXT_IDENTIFIER ? "Terran Command Center\0*\0".getBytes(StandardCharsets.UTF_8) : null;
+                public byte @Nullable [] resolveNumberedText(int textId) {
+                    return textId == COMMAND_CENTER_TEXT_ID ? "Terran Command Center\0*\0".getBytes(StandardCharsets.UTF_8) : null;
                 }
             });
 
-            TriggerContext context = game.getTriggerContext();
+            ScrTriggerContext context = game.getTriggerContext();
 
             Assertions.assertNotNull(context);
 

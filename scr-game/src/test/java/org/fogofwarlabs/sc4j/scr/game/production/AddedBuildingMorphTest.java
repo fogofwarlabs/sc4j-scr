@@ -126,6 +126,7 @@ final class AddedBuildingMorphTest {
         private final @NotNull LiveGame live;
         private final @NotNull ReplayRuntime runtime;
         private final @NotNull Game game;
+
         private final int player;
 
         private ZergGame() throws IOException {
@@ -137,8 +138,9 @@ final class AddedBuildingMorphTest {
                                                         this.live.getLocalPlayer(),
                                                         RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT,
                                                         RunningGameScenario.INSTRUCTION_LIMIT);
-            this.runtime.start(0, 0);
-            this.game   = this.runtime.getGame();
+            this.runtime.start(0);
+            this.game = this.runtime.getGame();
+
             this.player = this.live.getLocalPlayer();
 
             Assertions.assertNull(this.runtime.getFailure());
@@ -152,7 +154,7 @@ final class AddedBuildingMorphTest {
 
             this.live.exchangeTurn(frame);
 
-            Assertions.assertTrue(this.runtime.step(GameSpeed.FASTEST_DURATION, frame * GameSpeed.FASTEST_DURATION));
+            Assertions.assertTrue(this.runtime.step(GameSpeed.FASTEST_DURATION));
             Assertions.assertNull(this.runtime.getFailure());
         }
 
@@ -299,7 +301,8 @@ final class AddedBuildingMorphTest {
     @BeforeAll
     static void loadGameData() throws IOException {
         GameData installedData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath());
-        ScrAddedUnitType titan = new ScrAddedUnitType.Builder(new UnitType(TITAN_NAME), TITAN_NAME, ScrUnits.ZERG_ULTRALISK, installedData.getUnits())
+        ScrAddedUnitType titan = new ScrAddedUnitType.Builder(new UnitType(ScrContentIds.of(TITAN_NAME)), TITAN_NAME, ScrUnits.ZERG_ULTRALISK,
+                                                              installedData.getUnits())
                 .setValue(UnitsDat.MINERAL_COST, TITAN_MINERAL_COST)
                 .setValue(UnitsDat.GAS_COST, TITAN_GAS_COST)
                 .setValue(UnitsDat.BUILD_TIME, TITAN_BUILD_TIME)
@@ -309,15 +312,15 @@ final class AddedBuildingMorphTest {
                                                                  ScrAddedUnitType.ProductionAction.BUILDING_MORPH,
                                                                  TITAN_BUTTON_HOTKEY, TITAN_BUTTON_TEXT))
                 .build();
-        ScrAddedUnitType locked = new ScrAddedUnitType.Builder(new UnitType(LOCKED_NAME), LOCKED_NAME, ScrUnits.ZERG_ULTRALISK,
+        ScrAddedUnitType locked = new ScrAddedUnitType.Builder(new UnitType(ScrContentIds.of(LOCKED_NAME)), LOCKED_NAME, ScrUnits.ZERG_ULTRALISK,
                                                                installedData.getUnits())
                 .setTrait(ScrUnitTypeView.TraitColumn.TRAITS, UnitTraitFlags.BUILDING_MORPH_RESULT)
                 .setRequirementScript(new ScrRequirementScript.Builder().requireProducer(ScrUnits.ZERG_HATCHERY)
                                                                         .requireCompleted(ScrUnits.ZERG_HIVE)
                                                                         .build())
                 .build();
-        ScrAddedUnitType colossal = new ScrAddedUnitType.Builder(new UnitType(COLOSSAL_NAME), COLOSSAL_NAME, ScrUnits.ZERG_ULTRALISK,
-                                                                 installedData.getUnits())
+        ScrAddedUnitType colossal = new ScrAddedUnitType.Builder(new UnitType(ScrContentIds.of(COLOSSAL_NAME)), COLOSSAL_NAME,
+                                                                 ScrUnits.ZERG_ULTRALISK, installedData.getUnits())
                 .setValue(UnitsDat.DIMENSION_LEFT, COLOSSAL_EXTENT)
                 .setValue(UnitsDat.DIMENSION_UP, COLOSSAL_EXTENT)
                 .setValue(UnitsDat.DIMENSION_RIGHT, COLOSSAL_EXTENT)
@@ -361,14 +364,14 @@ final class AddedBuildingMorphTest {
                                                    RunningGameScenario.INSTRUCTION_LIMIT);
         List<Long> hashes = new ArrayList<>();
 
-        playback.start(0, 0);
+        playback.start(0);
 
         Game game = playback.getGame();
 
-        for (int frame = 0; playback.step(GameSpeed.FASTEST_DURATION, frame * GameSpeed.FASTEST_DURATION); frame++) {
+        while (playback.step(GameSpeed.FASTEST_DURATION)) {
             Assertions.assertNull(playback.getFailure());
 
-            hashes.add(game.computeStateHash());
+            hashes.add(game.getEngineGame().computeStateHash());
         }
 
         UnitAccounting accounting = game.getPlayerTable().requireUnitAccounting();
@@ -589,8 +592,8 @@ final class AddedBuildingMorphTest {
     @Test
     void building_morph_button_needs_a_building_morph_result() {
         GameData installedData = requireGameData();
-        ScrAddedUnitType.Builder builder = new ScrAddedUnitType.Builder(new UnitType("Plain Titan"), "Plain Titan", ScrUnits.ZERG_ULTRALISK,
-                                                                        installedData.getUnits())
+        ScrAddedUnitType.Builder builder = new ScrAddedUnitType.Builder(new UnitType(ScrContentIds.of("Plain Titan")), "Plain Titan",
+                                                                        ScrUnits.ZERG_ULTRALISK, installedData.getUnits())
                 .setTrainButton(new ScrAddedUnitType.TrainButton(ScrUnits.ZERG_HATCHERY, TITAN_BUTTON_POSITION,
                                                                  ScrAddedUnitType.ProductionAction.BUILDING_MORPH,
                                                                  TITAN_BUTTON_HOTKEY, TITAN_BUTTON_TEXT));

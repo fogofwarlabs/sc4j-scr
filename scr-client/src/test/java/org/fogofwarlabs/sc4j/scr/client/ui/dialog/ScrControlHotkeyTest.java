@@ -1,10 +1,12 @@
 package org.fogofwarlabs.sc4j.scr.client.ui.dialog;
 
-import org.fogofwarlabs.sc4j.engine.resource.dialog.DialogControl;
+import org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition;
 import org.fogofwarlabs.sc4j.scr.client.ui.text.GluText;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.CascStorage;
+import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceProvider;
+import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrControlKinds;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrControlType;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrDialogControlUtils;
 import org.jetbrains.annotations.NotNull;
@@ -12,7 +14,6 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
-import java.nio.file.Path;
 import java.util.List;
 import java.util.Set;
 import java.util.function.Function;
@@ -32,8 +33,9 @@ final class ScrControlHotkeyTest {
     private static final int CONTROL_SIZE = 10;
 
     private static @NotNull ScrControl createPageControl(@NotNull ScrControlType type, @NotNull String text) {
-        DialogControl definition = ScrDialogControlUtils.createControl(type, CONTROL_ID, 0, 0, CONTROL_SIZE, CONTROL_SIZE,
-                                                                       Set.of("WS_VISIBLE", WebPanelStyleUtils.FLAG), "", List.of());
+        ControlDefinition definition = ScrDialogControlUtils.createControl(ScrControlKinds.of(type), CONTROL_ID,
+                                                                           0, 0, CONTROL_SIZE, CONTROL_SIZE,
+                                                                           Set.of("WS_VISIBLE", WebPanelStyleUtils.FLAG), "", List.of());
         ScrControl control = new ScrControl(definition);
 
         control.setReplacedText(text);
@@ -43,13 +45,10 @@ final class ScrControlHotkeyTest {
 
     @Test
     void latency_labels_should_drop_the_hotkey_character_and_keep_the_marked_letter() throws IOException {
-        Path installationPath = ExternalInput.INSTALLATION.getPath();
-
-        Assertions.assertNotNull(installationPath);
-
-        try (CascStorage storage = CascStorage.open(installationPath)) {
-            GluText english = GluText.load(storage, "enUS");
-            GluText korean = GluText.load(storage, "koKR");
+        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath())) {
+            ScrResourceProvider resources = ScrResourceProvider.borrow(storage);
+            GluText english = GluText.load(resources, "enUS");
+            GluText korean = GluText.load(resources, "koKR");
 
             Assertions.assertEquals("\u0004L\u0001ow", getDrawnString(english, LOW_KEY));
             Assertions.assertEquals("\u0004H\u0001igh", getDrawnString(english, HIGH_KEY));

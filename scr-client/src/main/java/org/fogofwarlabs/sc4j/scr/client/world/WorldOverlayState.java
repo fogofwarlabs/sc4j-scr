@@ -102,7 +102,7 @@ public interface WorldOverlayState {
 
     /**
      * @param index the marker index
-     * @return the {@code orders.dat} identifier of a targeted order, or {@code -1} for a right click
+     * @return the {@code orders.dat} ID of a targeted order, or {@code -1} for a right click
      */
     int getMarkerOrder(int index);
 

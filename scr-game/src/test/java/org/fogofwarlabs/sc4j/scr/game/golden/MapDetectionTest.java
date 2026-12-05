@@ -66,15 +66,19 @@ final class MapDetectionTest {
      */
     private static final class SectionWalk {
         private final @NotNull List<String> sections;
+
         private final int dimensionsOffset;
         private final int tilesetOffset;
+
         private final boolean strictlyValid;
 
         private SectionWalk(@NotNull List<String> sections, int dimensionsOffset, int tilesetOffset, boolean strictlyValid) {
-            this.sections         = sections;
+            this.sections = sections;
+
             this.dimensionsOffset = dimensionsOffset;
             this.tilesetOffset    = tilesetOffset;
-            this.strictlyValid    = strictlyValid;
+
+            this.strictlyValid = strictlyValid;
         }
 
         /**

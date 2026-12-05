@@ -1,10 +1,9 @@
 package org.fogofwarlabs.sc4j.scr.game.test;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.content.type.ImageType;
 import org.fogofwarlabs.sc4j.engine.content.type.MotionProfile;
-import org.fogofwarlabs.sc4j.engine.content.type.SpriteType;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
+import org.fogofwarlabs.sc4j.engine.content.type.VisualType;
 import org.fogofwarlabs.sc4j.scr.content.*;
 import org.fogofwarlabs.sc4j.scr.data.format.dat.FlingyDat;
 import org.fogofwarlabs.sc4j.scr.data.format.dat.ImagesDat;
@@ -264,26 +263,29 @@ public final class AddedGraphicsScenario {
 
             return contents.clone();
         };
+
         ScrAddedGraphics graphics = gameData.getAddedGraphics();
-        int shadowImage = graphics.addImage(new ScrAddedImage.Builder(new ImageType(NAME + " shadow"), baseShadow, gameData.getImages())
+        int shadowImage = graphics.addImage(new ScrAddedImage.Builder(new VisualType(ScrContentIds.of(NAME + " shadow")),
+                                                                      baseShadow, gameData.getImages())
                                                     .setGraphics(new ScrModGraphics.Builder(modFiles, SHADOW_FRAMES).setHdAnimation(SHADOW_HD)
                                                                                                                     .setHd2Animation(SHADOW_HD2)
                                                                                                                     .build())
                                                     .build());
         int script = graphics.addScript(createScript(gameData, baseScript, shadowImage));
-        int image = graphics.addImage(new ScrAddedImage.Builder(new ImageType(NAME), baseImage, gameData.getImages())
+        int image = graphics.addImage(new ScrAddedImage.Builder(new VisualType(ScrContentIds.of(NAME)), baseImage, gameData.getImages())
                                               .setValue(ImagesDat.ISCRIPT, script)
                                               .setGraphics(new ScrModGraphics.Builder(modFiles, MAIN_FRAMES).setHdAnimation(MAIN_HD)
                                                                                                             .setHd2Animation(MAIN_HD2)
                                                                                                             .build())
                                               .build());
-        int sprite = graphics.addSprite(new ScrAddedSprite.Builder(new SpriteType(NAME), baseSprite, gameData.getSprites())
+        int sprite = graphics.addSprite(new ScrAddedSprite.Builder(new ScrSpriteType(ScrContentIds.of(NAME)), baseSprite, gameData.getSprites())
                                                 .setValue(SpritesDat.IMAGE, image)
                                                 .build());
-        int flingy = graphics.addFlingy(new ScrAddedFlingy.Builder(new MotionProfile(NAME), baseFlingy, gameData.getFlingy())
+        int flingy = graphics.addFlingy(new ScrAddedFlingy.Builder(new MotionProfile(ScrContentIds.of(NAME)), baseFlingy, gameData.getFlingy())
                                                 .setValue(FlingyDat.SPRITE, sprite)
                                                 .build());
-        ScrAddedUnitType.Builder unit = new ScrAddedUnitType.Builder(new UnitType(NAME), NAME, ScrUnits.TERRAN_MARINE, gameData.getUnits())
+        ScrAddedUnitType.Builder unit = new ScrAddedUnitType.Builder(new UnitType(ScrContentIds.of(NAME)), NAME,
+                                                                     ScrUnits.TERRAN_MARINE, gameData.getUnits())
                 .setRequirementType(ScrUnits.TERRAN_SCV)
                 .setValue(UnitsDat.FLINGY_TYPE, flingy)
                 .setValue(UnitsDat.MINERAL_COST, 0)
@@ -538,6 +540,7 @@ public final class AddedGraphicsScenario {
 
 
     private final @NotNull GameData gameData;
+
     private final @NotNull ScrModFiles files;
     private final @NotNull AtomicInteger fileReads;
 
@@ -548,7 +551,8 @@ public final class AddedGraphicsScenario {
 
     private AddedGraphicsScenario(@NotNull GameData gameData, @NotNull ScrModFiles files, @NotNull AtomicInteger fileReads,
                                   int imageId, int shadowImageId, int spriteId, int unitTypeId) {
-        this.gameData  = gameData;
+        this.gameData = gameData;
+
         this.files     = files;
         this.fileReads = fileReads;
 
@@ -659,14 +663,14 @@ public final class AddedGraphicsScenario {
         ReplayRuntime runtime = RunningGameScenario.createRuntime(replay, this.gameData);
         List<Long> hashes = new ArrayList<>();
 
-        runtime.start(0, 0);
+        runtime.start(0);
 
         Game game = runtime.getGame();
 
         while (game.getCurrentFrame() < lastFrame) {
-            Assertions.assertTrue(runtime.step(0, game.getCurrentFrame() * runtime.getFrameDuration()));
+            Assertions.assertTrue(runtime.step(0));
 
-            hashes.add(game.computeStateHash());
+            hashes.add(game.getEngineGame().computeStateHash());
         }
 
         runtimes.add(runtime);

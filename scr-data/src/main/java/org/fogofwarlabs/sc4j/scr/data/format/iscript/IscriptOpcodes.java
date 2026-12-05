@@ -10,7 +10,7 @@ import java.util.Objects;
 
 /**
  * Provides fixed and count-prefixed iscript opcode operand layouts. The {@code playsndrand} and {@code attackmelee} opcodes carry a count byte
- * followed by that many sound identifiers.
+ * followed by that many sound IDs.
  */
 public final class IscriptOpcodes {
     /**
@@ -30,7 +30,7 @@ public final class IscriptOpcodes {
      */
     public static final int OPERAND_VARIABLE = 4;
 
-    // Opcode mnemonics; unnamed entries use UNKNOWN_* identifiers.
+    // Opcode mnemonics; unnamed entries use UNKNOWN_* IDs.
     /**
      * Opcode {@code playfram}.
      */
@@ -556,7 +556,7 @@ public final class IscriptOpcodes {
 
     /**
      * Writes one instruction: the opcode byte and its operands in the opcode's layout. A count-prefixed opcode takes the count as its first
-     * operand, followed by that many sound identifiers.
+     * operand, followed by that many sound IDs.
      *
      * @param opcode   the opcode
      * @param operands the operand values; a signed byte takes {@code -128..127}, an unsigned byte {@code 0..255}, a word {@code 0..0xFFFF}

@@ -3,7 +3,6 @@ package org.fogofwarlabs.sc4j.scr.game.trigger;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.core.GameSettings;
-import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayFile;
@@ -79,17 +78,14 @@ final class CaptureTheFlagTest {
         ReplayFile replay = ReplayFile.parse(Files.readAllBytes(GameTestResources.getPath(GameTestResources.REPLAY_UMS_CAPTURE_THE_FLAG)));
         ReplayRuntime runtime = RunningGameScenario.createRuntime(replay, gameData);
 
-        runtime.start(0, 0);
+        runtime.start(0);
 
         Assertions.assertNull(runtime.getFailure());
 
         Game game = runtime.getGame();
-        int hostTick = 0;
 
         while (game.getCurrentFrame() < INITIAL_FRAME_COUNT) {
-            hostTick += HOST_TICK_INTERVAL;
-
-            Assertions.assertTrue(runtime.step(HOST_TICK_INTERVAL, hostTick));
+            Assertions.assertTrue(runtime.step(HOST_TICK_INTERVAL));
             Assertions.assertNull(runtime.getFailure());
         }
 
@@ -356,7 +352,7 @@ final class CaptureTheFlagTest {
 
         Assertions.assertNotNull(installedData);
 
-        Game game = Game.create(installedData, new GameMap(1, 1, 0, new int[1]), new LcgRandom(0));
+        Game game = Game.create(installedData, new GameMap(1, 1, 0, new int[1]), 0);
         CaptureTheFlag flags = game.getCaptureTheFlag();
         int flagOwner = PlayerTable.NEUTRAL_PLAYER_ID;
 

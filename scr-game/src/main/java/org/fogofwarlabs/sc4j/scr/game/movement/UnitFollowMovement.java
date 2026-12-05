@@ -82,7 +82,7 @@ public final class UnitFollowMovement {
             }
 
             // A target the unit can use (a Nydus Canal it can enter, a Shield Battery it can recharge at) turns Follow into the order that uses it.
-            if (this.game.getHooks().useFollowTarget(unit, target, instructionLimit)) {
+            if (this.game.getHooks().useFollowTarget(unit, target)) {
                 return;
             }
 

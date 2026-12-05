@@ -1,7 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.presentation;
 
-import org.fogofwarlabs.sc4j.scr.game.test.UnitTestUtils;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
+import org.fogofwarlabs.sc4j.scr.game.unit.UnitPool;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -85,14 +85,15 @@ final class HeadlessLocalSelectionTest {
     @Test
     void remove_unit_should_move_later_slots_down_over_the_unit() {
         LocalSelection selection = new HeadlessLocalSelection();
+        UnitPool units = new UnitPool(THIRD_UNIT_POOL_INDEX);
 
         writeSlots(selection, THREE_UNITS);
 
-        selection.removeUnit(UnitTestUtils.createUnit(SECOND_UNIT_POOL_INDEX));
+        selection.removeUnit(units.getUnit(SECOND_UNIT_POOL_INDEX));
 
         Assertions.assertArrayEquals(AFTER_SECOND_UNIT_REMOVAL, readSlots(selection));
 
-        selection.removeUnit(UnitTestUtils.createUnit(SECOND_UNIT_POOL_INDEX));
+        selection.removeUnit(units.getUnit(SECOND_UNIT_POOL_INDEX));
 
         Assertions.assertArrayEquals(AFTER_SECOND_UNIT_REMOVAL, readSlots(selection));
     }
@@ -100,14 +101,15 @@ final class HeadlessLocalSelectionTest {
     @Test
     void remove_unit_should_clear_every_slot_of_the_unit_before_the_first_empty_slot_only() {
         LocalSelection selection = new HeadlessLocalSelection();
+        UnitPool units = new UnitPool(THIRD_UNIT_POOL_INDEX);
 
         writeSlots(selection, SLOTS_WITH_GAP);
 
-        selection.removeUnit(UnitTestUtils.createUnit(FIRST_UNIT_POOL_INDEX));
+        selection.removeUnit(units.getUnit(FIRST_UNIT_POOL_INDEX));
 
         Assertions.assertArrayEquals(AFTER_FIRST_UNIT_REMOVAL, readSlots(selection));
 
-        selection.removeUnit(UnitTestUtils.createUnit(THIRD_UNIT_POOL_INDEX));
+        selection.removeUnit(units.getUnit(THIRD_UNIT_POOL_INDEX));
 
         Assertions.assertArrayEquals(AFTER_FIRST_UNIT_REMOVAL, readSlots(selection));
     }
@@ -115,15 +117,16 @@ final class HeadlessLocalSelectionTest {
     @Test
     void show_selection_should_replace_the_slots_as_a_local_select_does() {
         LocalSelection selection = new HeadlessLocalSelection();
+        UnitPool units = new UnitPool(THIRD_UNIT_POOL_INDEX);
 
         writeSlots(selection, SLOTS_WITH_GAP);
 
-        selection.showSelection(new Unit[]{UnitTestUtils.createUnit(THIRD_UNIT_POOL_INDEX)});
+        selection.showSelection(new Unit[]{units.getUnit(THIRD_UNIT_POOL_INDEX)});
 
         Assertions.assertArrayEquals(AFTER_THIRD_UNIT_SHOWN, readSlots(selection));
 
-        selection.showSelection(new Unit[]{UnitTestUtils.createUnit(FIRST_UNIT_POOL_INDEX), UnitTestUtils.createUnit(SECOND_UNIT_POOL_INDEX),
-                                           UnitTestUtils.createUnit(THIRD_UNIT_POOL_INDEX)});
+        selection.showSelection(new Unit[]{units.getUnit(FIRST_UNIT_POOL_INDEX), units.getUnit(SECOND_UNIT_POOL_INDEX),
+                                           units.getUnit(THIRD_UNIT_POOL_INDEX)});
 
         Assertions.assertArrayEquals(new int[]{5, 6, 7, 0, 7, 0, 0, 0, 0, 0, 0, 0}, readSlots(selection));
     }

@@ -76,7 +76,7 @@ public final class CommandErrorEvents {
     /**
      * The text id of an event without a {@code stat_txt} text: a keyed text or the error-message sound.
      */
-    private static final int NO_TEXT_IDENTIFIER = 0;
+    private static final int NO_TEXT_ID = 0;
     /**
      * The pool index of an event without a source unit.
      */
@@ -137,8 +137,10 @@ public final class CommandErrorEvents {
      */
     public static final class Event {
         private final int player;
-        private final int textIdentifier;
+
+        private final int textId;
         private final @Nullable String textKey;
+
         private final @NotNull Sound sound;
         private final int race;
         private final int poolIndex;
@@ -146,33 +148,35 @@ public final class CommandErrorEvents {
         /**
          * Creates an {@link Event} instance for a command error with an id text.
          *
-         * @param player         the player compared with the local player
-         * @param textIdentifier the status-line string id
-         * @param sound          the error sound
-         * @param race           the sound race
-         * @param poolIndex      the source unit pool index, or {@code 0} for none
+         * @param player    the player compared with the local player
+         * @param textId    the status-line string id
+         * @param sound     the error sound
+         * @param race      the sound race
+         * @param poolIndex the source unit pool index, or {@code 0} for none
          */
-        Event(int player, int textIdentifier, @NotNull Sound sound, int race, int poolIndex) {
-            this(player, textIdentifier, null, sound, race, poolIndex);
+        Event(int player, int textId, @NotNull Sound sound, int race, int poolIndex) {
+            this(player, textId, null, sound, race, poolIndex);
         }
 
         /**
          * Creates an {@link Event} instance for a command error.
          *
-         * @param player         the player compared with the local player
-         * @param textIdentifier the status-line string id
-         * @param textKey        the localized string key, or {@code null} for an id text
-         * @param sound          the error sound
-         * @param race           the sound race
-         * @param poolIndex      the source unit pool index, or {@code 0} for none
+         * @param player    the player compared with the local player
+         * @param textId    the status-line string id
+         * @param textKey   the localized string key, or {@code null} for an id text
+         * @param sound     the error sound
+         * @param race      the sound race
+         * @param poolIndex the source unit pool index, or {@code 0} for none
          */
-        Event(int player, int textIdentifier, @Nullable String textKey, @NotNull Sound sound, int race, int poolIndex) {
-            this.player         = player;
-            this.textIdentifier = textIdentifier;
-            this.textKey        = textKey;
-            this.sound          = sound;
-            this.race           = race;
-            this.poolIndex      = poolIndex;
+        Event(int player, int textId, @Nullable String textKey, @NotNull Sound sound, int race, int poolIndex) {
+            this.player = player;
+
+            this.textId  = textId;
+            this.textKey = textKey;
+
+            this.sound     = sound;
+            this.race      = race;
+            this.poolIndex = poolIndex;
         }
 
         /**
@@ -185,8 +189,8 @@ public final class CommandErrorEvents {
         /**
          * @return the 1-based {@code stat_txt} id of the status-line text, or {@code 0} for a keyed text or no text
          */
-        public int getTextIdentifier() {
-            return this.textIdentifier;
+        public int getTextId() {
+            return this.textId;
         }
 
         /**
@@ -315,15 +319,15 @@ public final class CommandErrorEvents {
     /**
      * Records a unit error using the unit's display race or the console race without a unit.
      *
-     * @param game           the game state
-     * @param unit           the unit, or {@code null}
-     * @param textIdentifier the 1-based {@code stat_txt} id
-     * @param player         the player compared with the local one
+     * @param game   the game state
+     * @param unit   the unit, or {@code null}
+     * @param textId the 1-based {@code stat_txt} id
+     * @param player the player compared with the local one
      * @throws NullPointerException if the world was built without game data
      */
-    public void raiseUnitError(@NotNull Game game, @Nullable Unit unit, int textIdentifier, int player) {
+    public void raiseUnitError(@NotNull Game game, @Nullable Unit unit, int textId, int player) {
         this.events.add(new Event(player,
-                                  textIdentifier,
+                                  textId,
                                   Sound.ERROR,
                                   unit == null ? CONSOLE_RACE
                                                : UnitRacesUtils.getDisplayRace(game.requireGameData().getUnitTypes(), unit.getUnitId()),
@@ -346,11 +350,11 @@ public final class CommandErrorEvents {
     /**
      * Records status-line text without a sound.
      *
-     * @param player         the player compared with the local one
-     * @param textIdentifier the 1-based {@code stat_txt} id
+     * @param player the player compared with the local one
+     * @param textId the 1-based {@code stat_txt} id
      */
-    public void raiseStatusText(int player, int textIdentifier) {
-        this.events.add(new Event(player, textIdentifier, Sound.NONE, NO_RACE, NO_SOURCE_UNIT));
+    public void raiseStatusText(int player, int textId) {
+        this.events.add(new Event(player, textId, Sound.NONE, NO_RACE, NO_SOURCE_UNIT));
     }
 
     /**
@@ -360,14 +364,14 @@ public final class CommandErrorEvents {
      * @param textKey the string key
      */
     public void raiseStatusKey(int player, @NotNull String textKey) {
-        this.events.add(new Event(player, NO_TEXT_IDENTIFIER, textKey, Sound.NONE, NO_RACE, NO_SOURCE_UNIT));
+        this.events.add(new Event(player, NO_TEXT_ID, textKey, Sound.NONE, NO_RACE, NO_SOURCE_UNIT));
     }
 
     /**
      * Records the error-message sound without local-player or replay checks; message-line text was already written.
      */
     public void raiseErrorMessage() {
-        this.events.add(new Event(EVERY_PLAYER, NO_TEXT_IDENTIFIER, Sound.ERROR_MESSAGE, NO_RACE, NO_SOURCE_UNIT));
+        this.events.add(new Event(EVERY_PLAYER, NO_TEXT_ID, Sound.ERROR_MESSAGE, NO_RACE, NO_SOURCE_UNIT));
     }
 
     /**

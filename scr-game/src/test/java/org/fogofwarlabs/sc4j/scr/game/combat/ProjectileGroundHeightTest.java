@@ -34,9 +34,9 @@ final class ProjectileGroundHeightTest {
      */
     private static final int MISS_CHANCE_COVERED = 119;
     /**
-     * The tile identifier of creep variant {@code 0}.
+     * The tile ID of creep variant {@code 0}.
      */
-    private static final int CREEP_TILE_IDENTIFIER = 0x10;
+    private static final int CREEP_TILE_ID = 0x10;
 
     /**
      * Sets the required low and high terrain under two genuine, completed ground units.
@@ -66,10 +66,10 @@ final class ProjectileGroundHeightTest {
         Assertions.assertTrue(sourceTile >= 0 && targetTile >= 0, "Installed terrain must represent the required miniature heights.");
         Assertions.assertTrue(map.hasOverlayTiles());
 
-        map.restoreTileIdentifier(sourceIndex, sourceTile);
-        map.restoreTileIdentifier(targetIndex, targetTile);
-        map.restoreOverlayTileIdentifier(sourceIndex, 0);
-        map.restoreOverlayTileIdentifier(targetIndex, 0);
+        map.restoreTileId(sourceIndex, sourceTile);
+        map.restoreTileId(targetIndex, targetTile);
+        map.restoreOverlayTileId(sourceIndex, 0);
+        map.restoreOverlayTileId(targetIndex, 0);
         map.restoreTileFlags(targetIndex, map.getTileFlags(targetIndex) & ~MapTileFlags.PROVIDES_COVER);
 
         Assertions.assertEquals(0, game.getProjectilePhase().getDodgeChance(target));
@@ -151,7 +151,7 @@ final class ProjectileGroundHeightTest {
                 map.retainTerrainUnderCreep(targetIndex);
                 map.setCreepVariant(targetIndex, 0);
 
-                Assertions.assertEquals(CREEP_TILE_IDENTIFIER, map.getTileIdentifier(targetIndex));
+                Assertions.assertEquals(CREEP_TILE_ID, map.getTileId(targetIndex));
                 Assertions.assertEquals(MISS_CHANCE_COVERED, game.getProjectilePhase().getMissChance(source, target));
             });
         }

@@ -125,7 +125,7 @@ final class RecordsInStringSectionTest {
         }
 
         UnitAccounting accounting = PlayerProgressTestUtils.createUnitAccounting();
-        TriggerContext context = new TriggerContext();
+        ScrTriggerContext context = new ScrTriggerContext();
 
         context.initializeClassicPlayerRecords(players);
         context.loadRecords(records);
@@ -154,7 +154,7 @@ final class RecordsInStringSectionTest {
         stringSection.writeDword(FIRST_RESULT, 0);
 
         // The cycle countdown reloads with 30 and reaches zero on the next pass.
-        for (int frame = 0; frame <= TriggerContext.CYCLE_COUNTDOWN_RELOAD; frame++) {
+        for (int frame = 0; frame <= ScrTriggerContext.CYCLE_COUNTDOWN_RELOAD; frame++) {
             ScrTriggerSystem.update(context, FRAME_DURATION, REPLAY_GAME, 0, 0);
         }
 

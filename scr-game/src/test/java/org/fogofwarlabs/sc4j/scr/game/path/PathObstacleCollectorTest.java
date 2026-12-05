@@ -1,7 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.path;
 
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
-import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
@@ -112,7 +111,7 @@ final class PathObstacleCollectorTest {
         Arrays.fill(flags, MapTileFlags.WALKABLE);
 
         GameMap map = new GameMap(MAP_SIDE_TILES, MAP_SIDE_TILES, 0, new int[TILE_COUNT], flags);
-        Game game = Game.create(data, map, new LcgRandom(1));
+        Game game = Game.create(data, map, 1);
         int rowLength = (ROW_END - ROW_START) / spacing + 1;
 
         game.getUnitSystem().initializeUnitPool(1 + 2 * rowLength);
@@ -157,7 +156,7 @@ final class PathObstacleCollectorTest {
         unit.setPathCollisionFlags(UnitInitializer.GROUND_ELEVATION_PATH_FLAG);
         unit.setPositionX(horizontal);
         unit.setPositionY(vertical);
-        unit.setSprite(SpriteScenario.createSprite(0, horizontal, vertical, 0));
+        unit.setSprite(SpriteScenario.createUnitSprite(game, 0, horizontal, vertical, 0));
         unit.setMovementDestinationX(horizontal);
         unit.setMovementDestinationY(vertical);
 

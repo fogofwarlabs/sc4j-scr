@@ -46,7 +46,7 @@ public final class ScrPlaySoundBetween extends ScrInstruction {
         Sprite sprite = target.getSprite();
         int sound = this.firstSound + target.getGame().getRandom().next(RANDOM_SOURCE) % (this.lastSound - this.firstSound + 1);
 
-        target.getExecutor().playSound(sound, sprite.getX(), sprite.getY());
+        target.getExecutor().playSound(sound, sprite);
 
         return AnimationStep.CONTINUE;
     }

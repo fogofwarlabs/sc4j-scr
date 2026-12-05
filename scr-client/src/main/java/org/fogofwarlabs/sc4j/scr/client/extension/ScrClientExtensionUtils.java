@@ -9,9 +9,9 @@ import java.util.Locale;
 import java.util.ServiceLoader;
 
 /**
- * Creates the text presenter and finds the texts of the {@link ScrClientExtension} implementations that the jar of the running mod names. They
- * are found once per class loader, with the class loader of {@link ScrClientExtension}, so a mod jar in its own class loader finds its own
- * implementations.
+ * Creates the text presenter, finds the texts and asks the slot rules of the {@link ScrClientExtension} implementations that the jar of the
+ * running mod names. They are found once per class loader, with the class loader of {@link ScrClientExtension}, so a mod jar in its own class
+ * loader finds its own implementations.
  */
 public final class ScrClientExtensionUtils {
     private static final @NotNull List<@NotNull ScrClientExtension> EXTENSIONS = ServiceLoader.load(ScrClientExtension.class,
@@ -55,6 +55,16 @@ public final class ScrClientExtensionUtils {
         }
 
         return null;
+    }
+
+    /**
+     * Tells whether an extension lets the single-player create screen offer computers in the human slots of a Use Map Settings map
+     * ({@link ScrClientExtension#allowsComputersInHumanSlots()}).
+     *
+     * @return {@code true} if an extension allows them, {@code false} otherwise
+     */
+    public static boolean allowsComputersInHumanSlots() {
+        return EXTENSIONS.stream().anyMatch(ScrClientExtension::allowsComputersInHumanSlots);
     }
 
     private ScrClientExtensionUtils() {

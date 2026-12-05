@@ -51,7 +51,7 @@ final class TerrainRegionCheck {
     static final int PARTIAL_SECOND_REGION = PARTIAL_FIRST_REGION + Short.BYTES;
     static final int PARTIAL_COUNT = 25000;
     /**
-     * The first tile-region identifier that refers to a split tile record.
+     * The first tile-region ID that refers to a split tile record.
      */
     static final int PARTIAL_REGION_BASE = 0x2000;
     /**
@@ -297,7 +297,7 @@ final class TerrainRegionCheck {
      *
      * @param positionX the horizontal pixel position
      * @param positionY the vertical pixel position
-     * @return the unsigned region identifier of the image
+     * @return the unsigned region ID of the image
      * @throws UnsupportedOperationException if the tile lies outside the image
      */
     int lookupRegion(int positionX, int positionY) {

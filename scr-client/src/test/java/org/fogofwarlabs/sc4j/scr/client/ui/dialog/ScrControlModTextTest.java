@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.client.ui.dialog;
 
-import org.fogofwarlabs.sc4j.engine.resource.dialog.DialogControl;
+import org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition;
+import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrControlKinds;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrControlType;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrDialogControlUtils;
 import org.jetbrains.annotations.NotNull;
@@ -26,8 +27,9 @@ final class ScrControlModTextTest {
     private static final int CONTROL_HEIGHT = 28;
 
     private static @NotNull ScrControl createButton(@NotNull String content, @Nullable String modTextKey) {
-        DialogControl definition = ScrDialogControlUtils.createControl(ScrControlType.PUSHBUTTON, CONTROL_ID, 0, 0, CONTROL_WIDTH, CONTROL_HEIGHT,
-                                                                       HOTKEY_FLAGS, content, modTextKey, List.of());
+        ControlDefinition definition = ScrDialogControlUtils.createControl(ScrControlKinds.of(ScrControlType.PUSHBUTTON), CONTROL_ID,
+                                                                           0, 0, CONTROL_WIDTH, CONTROL_HEIGHT,
+                                                                           HOTKEY_FLAGS, content, modTextKey, List.of());
 
         return new ScrControl(definition);
     }

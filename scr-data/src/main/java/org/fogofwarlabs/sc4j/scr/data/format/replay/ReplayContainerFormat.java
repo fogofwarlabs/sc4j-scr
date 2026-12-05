@@ -15,7 +15,7 @@ public enum ReplayContainerFormat {
      */
     MODERN,
     /**
-     * The zlib-compressed format with the {@code seRS} identifier and extension offset (1.21 and later).
+     * The zlib-compressed format with the {@code seRS} ID and extension offset (1.21 and later).
      */
     MODERN_121;
 

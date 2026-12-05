@@ -198,7 +198,7 @@ final class ComputerOrdersTest {
 
             Unit gateway = RunningGameScenario.createUnit(game, ScrUnitIds.PROTOSS_GATEWAY, GATEWAY_POSITION_X, GROUND_POSITION_Y, COMPUTER);
 
-            gateway.setComputerRecord(new ComputerUnitRecord(ComputerUnitRecord.KIND_BUILDING, gateway.getIndex()));
+            gateway.setComputerRecord(ComputerUnitRecordScenario.takeFreeRecord(phase, ComputerUnitRecord.KIND_BUILDING));
 
             Player buildingPlayer = game.getPlayerTable().getPlayer(COMPUTER);
 

@@ -1,7 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.net.beaconlink;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.RoomSettings;
+import org.fogofwarlabs.sc4j.net.discovery.RoomDescription;
 import org.fogofwarlabs.sc4j.scr.net.discovery.LanGameInformation;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -9,7 +9,7 @@ import org.jetbrains.annotations.Nullable;
 import java.nio.ByteBuffer;
 
 /**
- * Holds the SC:R mod's data about a Beacon.Link room, which the room advertisement carries unread ({@link RoomSettings#getModData()}): the
+ * Holds the SC:R mod's data about a Beacon.Link room, which the room advertisement carries unread ({@link RoomDescription#getModData()}): the
  * game type and its subtype, the game speed and the map size, which the game list shows and filters by before a join.
  * <p>
  * Encoded, big endian: the format ({@value #FORMAT}), the game type and the subtype (two bytes each), the speed (one byte), and the map width
@@ -85,7 +85,7 @@ public final class ScrRoomData {
     /**
      * Creates a {@link ScrRoomData} instance.
      *
-     * @param gameType  the game type identifier
+     * @param gameType  the game type ID
      * @param subtype   the game type's subtype
      * @param speed     the game speed, {@code 0..6}
      * @param mapWidth  the map width in tiles
@@ -102,7 +102,7 @@ public final class ScrRoomData {
     }
 
     /**
-     * @return the game type identifier
+     * @return the game type ID
      */
     public int getGameType() {
         return this.gameType;

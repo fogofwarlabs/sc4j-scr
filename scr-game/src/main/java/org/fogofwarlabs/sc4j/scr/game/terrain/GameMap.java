@@ -2,19 +2,26 @@ package org.fogofwarlabs.sc4j.scr.game.terrain;
 
 import org.fogofwarlabs.sc4j.base.binary.LittleEndianUtils;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.visibility.SightGrid;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
+import org.fogofwarlabs.sc4j.scr.game.visibility.SightGrid;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.io.IOException;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.VarHandle;
 import java.nio.ByteOrder;
 
 /**
- * Retains row-major terrain tiles, mutable tile flags and overlay identifiers for a game world. The tile flags are the SC:R storage of the engine
+ * Retains row-major terrain tiles, mutable tile flags and overlay IDs for a game world. The tile flags are the SC:R storage of the engine
  * sight algorithm ({@link SightGrid}): their native layout, which EUD and saves read, holds the unseen and unexplored player bytes and the
  * terrain height bits.
+ * <p>
+ * The terrain bits of the tile flags (the high WORD: walkability, creep, buildability, height, occupancy) also back layers of the engine terrain;
+ * every write of the game that changes them is heard ({@link #setTerrainFlagsListener}). The visibility writes keep them. The tile IDs back
+ * the tile layer of the engine terrain; every write of the game that changes one is heard ({@link #setTileListener}).
  */
 public final class GameMap implements SightGrid {
     /**
@@ -41,6 +48,10 @@ public final class GameMap implements SightGrid {
      * The flags a new game keeps past the map's tiles in the fixed tile flag array: no player sees or explored the tile.
      */
     public static final int UNUSED_TILE_FLAGS = MapTileFlags.NOT_VISIBLE_OR_EXPLORED;
+    /**
+     * The terrain bits of the tile flags: every bit above the unseen and unexplored player bytes.
+     */
+    public static final int TERRAIN_FLAGS = ~MapTileFlags.NOT_VISIBLE_OR_EXPLORED;
 
     /**
      * The tile heights that block the sight of a unit on high ground.
@@ -75,7 +86,7 @@ public final class GameMap implements SightGrid {
      */
     private static final int RUNTIME_FLAGS = MapTileFlags.OCCUPIED | MapTileFlags.CREEP_RECEDING | MapTileFlags.TEMPORARY_CREEP;
     /**
-     * The mask of an unsigned WORD: a tile identifier.
+     * The mask of an unsigned WORD: a tile ID.
      */
     private static final int WORD_MASK = 0xFFFF;
     /**
@@ -87,14 +98,46 @@ public final class GameMap implements SightGrid {
      */
     private static final @NotNull VarHandle LITTLE_ENDIAN_DWORD = MethodHandles.byteArrayViewVarHandle(int[].class, ByteOrder.LITTLE_ENDIAN);
 
+    /**
+     * Hears the writes of the game that change the terrain bits of a tile's flags ({@link #TERRAIN_FLAGS}).
+     */
+    @FunctionalInterface
+    public interface TerrainFlagsListener {
+        /**
+         * Called after a write of the game changed the terrain bits of a tile's flags.
+         *
+         * @param tileIndex     the row-major tile index
+         * @param previousFlags the tile flags before the write
+         * @param flags         the tile flags after the write
+         */
+        void onTerrainFlagsChanged(int tileIndex, int previousFlags, int flags);
+    }
+
+    /**
+     * Hears the writes of the game that change a tile's ID.
+     */
+    @FunctionalInterface
+    public interface TileListener {
+        /**
+         * Called after a write of the game changed a tile's ID.
+         *
+         * @param tileIndex  the row-major tile index
+         * @param previousId the tile ID before the write
+         * @param id         the tile ID after the write
+         */
+        void onTileChanged(int tileIndex, int previousId, int id);
+    }
+
+
     private final int width;
     private final int height;
     private final int tileset;
 
-    private final int @NotNull [] tileIdentifiers;
+    private final int @NotNull [] tileIds;
     private final int @Nullable [] tileFlags;
 
-    private int @Nullable [] overlayTileIdentifiers;
+    private int @Nullable [] overlayTileIds;
+
     /**
      * The fixed {@link #MAXIMUM_DIMENSION} x {@link #MAXIMUM_DIMENSION} tile, graphics cache and flag arrays a saved game's reader filled, or
      * {@code null}: past the map's tiles the arrays keep the loaded bytes, which the next save writes again.
@@ -106,16 +149,19 @@ public final class GameMap implements SightGrid {
      */
     private byte @Nullable [] savedDecals;
 
+    private @Nullable TerrainFlagsListener terrainFlagsListener;
+    private @Nullable TileListener tileListener;
+
     /**
      * Creates a {@link GameMap} instance without expanded terrain flags.
      *
-     * @param width           the width in tiles
-     * @param height          the height in tiles
-     * @param tileset         the tileset index
-     * @param tileIdentifiers the tile identifiers in row-major order
+     * @param width   the width in tiles
+     * @param height  the height in tiles
+     * @param tileset the tileset index
+     * @param tileIds the tile IDs in row-major order
      */
-    public GameMap(int width, int height, int tileset, int @NotNull [] tileIdentifiers) {
-        this(width, height, tileset, tileIdentifiers, null);
+    public GameMap(int width, int height, int tileset, int @NotNull [] tileIds) {
+        this(width, height, tileset, tileIds, null);
     }
 
     /**
@@ -123,15 +169,15 @@ public final class GameMap implements SightGrid {
      * <p>
      * Input arrays are copied once. Subsequent occupancy, creep and visibility changes belong to this map.
      *
-     * @param width           the width in tiles
-     * @param height          the height in tiles
-     * @param tileset         the tileset index
-     * @param tileIdentifiers the tile identifiers in row-major order
-     * @param tileFlags       the expanded terrain flags, or {@code null} when unavailable
+     * @param width     the width in tiles
+     * @param height    the height in tiles
+     * @param tileset   the tileset index
+     * @param tileIds   the tile IDs in row-major order
+     * @param tileFlags the expanded terrain flags, or {@code null} when unavailable
      * @throws IllegalArgumentException if supplied terrain flags do not match the map extent
      */
-    public GameMap(int width, int height, int tileset, int @NotNull [] tileIdentifiers, int @Nullable [] tileFlags) {
-        if (tileFlags != null && ((long) width * height != tileFlags.length || tileIdentifiers.length != tileFlags.length)) {
+    public GameMap(int width, int height, int tileset, int @NotNull [] tileIds, int @Nullable [] tileFlags) {
+        if (tileFlags != null && ((long) width * height != tileFlags.length || tileIds.length != tileFlags.length)) {
             throw Exceptions.newIllegalArgumentException("Terrain flags do not match the map extent.");
         }
 
@@ -139,12 +185,16 @@ public final class GameMap implements SightGrid {
         this.height  = height;
         this.tileset = tileset;
 
-        this.tileIdentifiers = tileIdentifiers.clone();
-        this.tileFlags       = tileFlags == null ? null : tileFlags.clone();
+        this.tileIds   = tileIds.clone();
+        this.tileFlags = tileFlags == null ? null : tileFlags.clone();
 
-        this.overlayTileIdentifiers = null;
-        this.savedArrays            = null;
-        this.savedDecals            = null;
+        this.overlayTileIds = null;
+
+        this.savedArrays = null;
+        this.savedDecals = null;
+
+        this.terrainFlagsListener = null;
+        this.tileListener         = null;
     }
 
     /**
@@ -174,46 +224,59 @@ public final class GameMap implements SightGrid {
      * @return the number of represented base tiles
      */
     public int getTileCount() {
-        return this.tileIdentifiers.length;
+        return this.tileIds.length;
     }
 
     /**
-     * Reads the tile identifier at the given coordinates.
+     * Reads the tile ID at the given coordinates.
      *
      * @param tileX the horizontal coordinate in tiles
      * @param tileY the vertical coordinate in tiles
-     * @return the tile identifier
+     * @return the tile ID
      */
-    public int getTileIdentifier(int tileX, int tileY) {
-        return this.tileIdentifiers[tileY * this.width + tileX];
+    public int getTileId(int tileX, int tileY) {
+        return this.tileIds[tileY * this.width + tileX];
     }
 
     /**
      * @param tileIndex the row-major tile index
-     * @return the current base terrain identifier
+     * @return the current base terrain ID
      */
-    public int getTileIdentifier(int tileIndex) {
-        return this.tileIdentifiers[tileIndex];
+    public int getTileId(int tileIndex) {
+        return this.tileIds[tileIndex];
     }
 
     /**
-     * Copies the tile identifiers as the initial terrain image for renderer upload.
+     * Returns the part of a tile ID that every client of a game shares: a creep tile's group and creep bit without its variant, which each
+     * client draws from its own runtime random generator, and any other tile's whole ID ({@link TerrainTileset#clearCreepVariant}).
      *
-     * @return an independent copy of the tile identifiers
+     * @param tileIndex the row-major tile index
+     * @return the tile WORD with the variant of a creep tile cleared
      */
-    public int @NotNull [] copyTileIdentifiersForRendering() {
-        return this.tileIdentifiers.clone();
+    public int getSharedTileId(int tileIndex) {
+        return TerrainTileset.clearCreepVariant(this.tileIds[tileIndex]);
+    }
+
+    /**
+     * Writes the ID of a tile as the storage of an engine terrain layer writes it: the terrain hears its own writes, so the listener
+     * does not ({@link #setTileListener}).
+     *
+     * @param tileIndex the row-major tile index
+     * @param tileId    the tile WORD
+     */
+    public void setTileId(int tileIndex, int tileId) {
+        this.tileIds[tileIndex] = tileId & WORD_MASK;
     }
 
     /**
      * @return {@code true} if terrain overlays have been initialized, {@code false} otherwise
      */
     public boolean hasOverlayTiles() {
-        return this.overlayTileIdentifiers != null;
+        return this.overlayTileIds != null;
     }
 
-    private int @NotNull [] requireOverlayTileIdentifiers() {
-        int[] overlays = this.overlayTileIdentifiers;
+    private int @NotNull [] requireOverlayTileIds() {
+        int[] overlays = this.overlayTileIds;
 
         if (overlays == null) {
             throw Exceptions.newIllegalStateException("Terrain overlays are unavailable.");
@@ -227,20 +290,20 @@ public final class GameMap implements SightGrid {
      * @return the retained terrain below an overlay, or {@code 0} when there is no overlay
      * @throws IllegalStateException if overlays have not been initialized
      */
-    public int getOverlayTileIdentifier(int tileIndex) {
-        return this.requireOverlayTileIdentifiers()[tileIndex];
+    public int getOverlayTileId(int tileIndex) {
+        return this.requireOverlayTileIds()[tileIndex];
     }
 
     /**
-     * Returns the terrain of a tile: the tile retained below creep, otherwise the tile identifier.
+     * Returns the terrain of a tile: the tile retained below creep, otherwise the tile ID.
      *
      * @param tileIndex the row-major tile index
      * @return the terrain tile WORD
      */
-    public int getTerrainTileIdentifier(int tileIndex) {
-        int retained = this.overlayTileIdentifiers == null ? 0 : this.overlayTileIdentifiers[tileIndex] & WORD_MASK;
+    public int getTerrainTileId(int tileIndex) {
+        int retained = this.overlayTileIds == null ? 0 : this.overlayTileIds[tileIndex] & WORD_MASK;
 
-        return retained != 0 ? retained : this.tileIdentifiers[tileIndex];
+        return retained != 0 ? retained : this.tileIds[tileIndex];
     }
 
     /**
@@ -259,13 +322,13 @@ public final class GameMap implements SightGrid {
      */
     public int getTerrainHeight(@NotNull TerrainTileset terrain, int positionX, int positionY) {
         int tileIndex = positionY / TerrainTileset.TILE_SIZE * this.width + positionX / TerrainTileset.TILE_SIZE;
-        int tileIdentifier = this.getOverlayTileIdentifier(tileIndex) & WORD_MASK;
+        int tileId = this.getOverlayTileId(tileIndex) & WORD_MASK;
 
-        if (tileIdentifier == 0) {
-            tileIdentifier = this.getTileIdentifier(tileIndex) & WORD_MASK;
+        if (tileId == 0) {
+            tileId = this.getTileId(tileIndex) & WORD_MASK;
         }
 
-        return terrain.getTerrainHeight(tileIdentifier, positionX, positionY);
+        return terrain.getTerrainHeight(tileId, positionX, positionY);
     }
 
     /**
@@ -448,38 +511,103 @@ public final class GameMap implements SightGrid {
 
 
     /**
+     * Sets the listener that hears the writes of the game that change the terrain bits of a tile's flags ({@link #TERRAIN_FLAGS}): creep,
+     * occupancy, the terrain a tile is replaced with and a saved game's flags. Writes of the visibility bits are not heard.
+     *
+     * @param terrainFlagsListener the listener, or {@code null} for none
+     */
+    public void setTerrainFlagsListener(@Nullable TerrainFlagsListener terrainFlagsListener) {
+        this.terrainFlagsListener = terrainFlagsListener;
+    }
+
+    /**
+     * Sets the listener that hears the writes of the game that change a tile's ID: creep, its recession, the terrain a tile is replaced
+     * with and a saved game's tiles.
+     *
+     * @param tileListener the listener, or {@code null} for none
+     */
+    public void setTileListener(@Nullable TileListener tileListener) {
+        this.tileListener = tileListener;
+    }
+
+    /**
+     * Writes the flags of a tile as the storage of an engine terrain layer writes them: the terrain hears its own writes, so the listener does
+     * not ({@link #setTerrainFlagsListener}).
+     *
+     * @param tileIndex the row-major tile index
+     * @param flags     the flag DWORD
+     * @throws IllegalStateException if expanded terrain flags are unavailable
+     */
+    public void setTileFlags(int tileIndex, int flags) {
+        if (this.tileFlags == null) {
+            throw Exceptions.newIllegalStateException("Expanded terrain flags are unavailable.");
+        }
+
+        this.tileFlags[tileIndex] = flags;
+    }
+
+    /**
+     * Writes the flags of a tile and lets the listener hear a change of their terrain bits.
+     */
+    private void writeTerrainFlags(int tileIndex, int flags) {
+        int previousFlags = this.getTileFlags(tileIndex);
+        TerrainFlagsListener listener = this.terrainFlagsListener;
+
+        this.tileFlags[tileIndex] = flags;
+
+        if (listener != null && ((previousFlags ^ flags) & TERRAIN_FLAGS) != 0) {
+            listener.onTerrainFlagsChanged(tileIndex, previousFlags, flags);
+        }
+    }
+
+    /**
+     * Writes the ID of a tile and lets the listener hear a change.
+     */
+    private void writeTileId(int tileIndex, int tileId) {
+        int previousId = this.tileIds[tileIndex];
+        TileListener listener = this.tileListener;
+
+        this.tileIds[tileIndex] = tileId;
+
+        if (listener != null && previousId != tileId) {
+            listener.onTileChanged(tileIndex, previousId, tileId);
+        }
+    }
+
+    /**
      * Retains the base tile before creep replaces its visible terrain. An already retained overlay is left unchanged.
      *
      * @param tileIndex the row-major tile index
      * @throws IllegalStateException if overlays have not been initialized
      */
     public void retainTerrainUnderCreep(int tileIndex) {
-        int[] overlays = this.requireOverlayTileIdentifiers();
+        int[] overlays = this.requireOverlayTileIds();
 
         if (overlays[tileIndex] == 0) {
-            overlays[tileIndex] = this.tileIdentifiers[tileIndex];
+            overlays[tileIndex] = this.tileIds[tileIndex];
         }
     }
 
     /**
      * Restores the terrain retained below creep.
      * <p>
-     * A retained identifier of {@code 0} leaves the tile unchanged.
+     * A retained ID of {@code 0} leaves the tile unchanged.
      *
      * @param tileIndex the row-major tile index
-     * @return {@code true} if the tile identifier was restored and the retained value cleared, {@code false} otherwise
+     * @return {@code true} if the tile ID was restored and the retained value cleared, {@code false} otherwise
      * @throws IllegalStateException if overlays have not been initialized
      */
     public boolean restoreTerrainUnderCreep(int tileIndex) {
-        int[] overlays = this.requireOverlayTileIdentifiers();
+        int[] overlays = this.requireOverlayTileIds();
         int retained = overlays[tileIndex];
 
         if (retained == 0) {
             return false;
         }
 
-        this.tileIdentifiers[tileIndex] = retained;
-        overlays[tileIndex]             = 0;
+        overlays[tileIndex] = 0;
+
+        this.writeTileId(tileIndex, retained);
 
         return true;
     }
@@ -493,17 +621,17 @@ public final class GameMap implements SightGrid {
     public void setCreepReceding(int tileIndex, boolean receding) {
         int flags = this.getTileFlags(tileIndex);
 
-        this.tileFlags[tileIndex] = receding ? flags | MapTileFlags.CREEP_RECEDING : flags & ~MapTileFlags.CREEP_RECEDING;
+        this.writeTerrainFlags(tileIndex, receding ? flags | MapTileFlags.CREEP_RECEDING : flags & ~MapTileFlags.CREEP_RECEDING);
     }
 
     /**
-     * Sets the tile identifier to a creep tile.
+     * Sets the tile ID to a creep tile.
      *
      * @param tileIndex the row-major tile index
-     * @param variant   the creep terrain variant chosen by the game random stream
+     * @param variant   the creep tile variant, which each client draws from its own runtime random generator
      */
     public void setCreepVariant(int tileIndex, int variant) {
-        this.tileIdentifiers[tileIndex] = TerrainTileset.CREEP_TILE + variant;
+        this.writeTileId(tileIndex, TerrainTileset.CREEP_TILE + variant);
     }
 
     /**
@@ -530,7 +658,7 @@ public final class GameMap implements SightGrid {
             flags |= MapTileFlags.UNWALKABLE;
         }
 
-        this.tileFlags[tileIndex] = flags;
+        this.writeTerrainFlags(tileIndex, flags);
     }
 
     /**
@@ -541,9 +669,9 @@ public final class GameMap implements SightGrid {
     public void refreshCreepGraphicsFlag(int tileIndex) {
         int flags = this.getTileFlags(tileIndex);
 
-        this.tileFlags[tileIndex] = TerrainTileset.isCreepTile(this.tileIdentifiers[tileIndex])
-                                    ? flags | MapTileFlags.TEMPORARY_CREEP
-                                    : flags & ~MapTileFlags.TEMPORARY_CREEP;
+        this.writeTerrainFlags(tileIndex, TerrainTileset.isCreepTile(this.tileIds[tileIndex])
+                                          ? flags | MapTileFlags.TEMPORARY_CREEP
+                                          : flags & ~MapTileFlags.TEMPORARY_CREEP);
     }
 
     /**
@@ -552,7 +680,7 @@ public final class GameMap implements SightGrid {
      * @param tileIndex the row-major tile index covered by a building footprint
      */
     public void occupyTile(int tileIndex) {
-        this.tileFlags[tileIndex] = this.getTileFlags(tileIndex) | MapTileFlags.OCCUPIED;
+        this.writeTerrainFlags(tileIndex, this.getTileFlags(tileIndex) | MapTileFlags.OCCUPIED);
     }
 
     /**
@@ -561,7 +689,7 @@ public final class GameMap implements SightGrid {
      * @param tileIndex the row-major tile index
      */
     public void vacateTile(int tileIndex) {
-        this.tileFlags[tileIndex] = this.getTileFlags(tileIndex) & ~MapTileFlags.OCCUPIED;
+        this.writeTerrainFlags(tileIndex, this.getTileFlags(tileIndex) & ~MapTileFlags.OCCUPIED);
     }
 
     /**
@@ -669,7 +797,7 @@ public final class GameMap implements SightGrid {
      * @throws UnsupportedOperationException if the dimensions exceed represented Java array storage
      */
     public void initializeOverlayTiles() {
-        if (this.overlayTileIdentifiers != null) {
+        if (this.overlayTileIds != null) {
             throw Exceptions.newIllegalStateException("Terrain overlays are already initialized.");
         }
 
@@ -679,17 +807,17 @@ public final class GameMap implements SightGrid {
             throw Exceptions.newUnsupportedOperationException("Native overlay extent exceeds represented array storage.");
         }
 
-        this.overlayTileIdentifiers = new int[(int) tileCount];
+        this.overlayTileIds = new int[(int) tileCount];
     }
 
     /**
-     * Stores a tile identifier read from a saved game's MTXM array.
+     * Stores a tile ID read from a saved game's MTXM array.
      *
-     * @param tileIndex      the row-major tile index
-     * @param tileIdentifier the tile WORD
+     * @param tileIndex the row-major tile index
+     * @param tileId    the tile WORD
      */
-    public void restoreTileIdentifier(int tileIndex, int tileIdentifier) {
-        this.tileIdentifiers[tileIndex] = tileIdentifier & WORD_MASK;
+    public void restoreTileId(int tileIndex, int tileId) {
+        this.writeTileId(tileIndex, tileId & WORD_MASK);
     }
 
     /**
@@ -720,22 +848,88 @@ public final class GameMap implements SightGrid {
      * @throws IllegalStateException if expanded terrain flags are unavailable
      */
     public void restoreTileFlags(int tileIndex, int flags) {
-        if (this.tileFlags == null) {
-            throw Exceptions.newIllegalStateException("Expanded terrain flags are unavailable.");
-        }
-
-        this.tileFlags[tileIndex] = flags;
+        this.writeTerrainFlags(tileIndex, flags);
     }
 
     /**
      * Stores the terrain retained below an overlay, read from a saved game's overlay array.
      *
-     * @param tileIndex      the row-major tile index
-     * @param tileIdentifier the retained tile WORD, or {@code 0}
+     * @param tileIndex the row-major tile index
+     * @param tileId    the retained tile WORD, or {@code 0}
      * @throws IllegalStateException if overlays have not been initialized
      */
-    public void restoreOverlayTileIdentifier(int tileIndex, int tileIdentifier) {
-        this.requireOverlayTileIdentifiers()[tileIndex] = tileIdentifier & WORD_MASK;
+    public void restoreOverlayTileId(int tileIndex, int tileId) {
+        this.requireOverlayTileIds()[tileIndex] = tileId & WORD_MASK;
+    }
+
+    /**
+     * Writes the tile IDs, then whether the overlays and the tile flags exist and their values, the tile flags without the bits the local
+     * machine keeps.
+     *
+     * @param writer     the writer of the snapshot
+     * @param localFlags the flag bits the local machine keeps, written as {@code 0}
+     */
+    public void writeSnapshot(@NotNull StateSnapshotWriter writer, int localFlags) {
+        writer.writeInts(this.tileIds);
+
+        int[] overlays = this.overlayTileIds;
+
+        if (writer.writePresence(overlays)) {
+            writer.writeInts(overlays);
+        }
+
+        int[] flags = this.tileFlags;
+
+        if (writer.writePresence(flags)) {
+            int[] sharedFlags = new int[flags.length];
+
+            for (int tileIndex = 0; tileIndex < flags.length; tileIndex++) {
+                sharedFlags[tileIndex] = flags[tileIndex] & ~localFlags;
+            }
+
+            writer.writeInts(sharedFlags);
+        }
+    }
+
+    /**
+     * Reads the values written by {@link #writeSnapshot} back, replacing the current values as a saved game's tiles and flags do
+     * ({@link #restoreTileId}, {@link #restoreTileFlags}), so the listeners hear every change. The flag bits the local machine keeps stay
+     * as they are.
+     *
+     * @param reader     the reader of the snapshot
+     * @param localFlags the flag bits the local machine keeps
+     * @throws IOException if the snapshot ends early, holds tables of another size or holds tile flags the map does not have, or the other way round
+     */
+    public void readSnapshot(@NotNull StateSnapshotReader reader, int localFlags) throws IOException {
+        int[] tiles = new int[this.tileIds.length];
+
+        reader.readInts(tiles);
+
+        for (int tileIndex = 0; tileIndex < tiles.length; tileIndex++) {
+            this.writeTileId(tileIndex, tiles[tileIndex]);
+        }
+
+        if (reader.readBoolean()) {
+            if (this.overlayTileIds == null) {
+                this.initializeOverlayTiles();
+            }
+
+            reader.readInts(this.requireOverlayTileIds());
+        } else {
+            this.overlayTileIds = null;
+        }
+
+        int[] current = this.tileFlags;
+
+        if (reader.readPresence(current, "tile flags")) {
+            int[] flags = new int[current.length];
+
+            reader.readInts(flags);
+
+            for (int tileIndex = 0; tileIndex < flags.length; tileIndex++) {
+                this.writeTerrainFlags(tileIndex, flags[tileIndex] & ~localFlags | current[tileIndex] & localFlags);
+            }
+        }
     }
 
     /**
@@ -758,7 +952,7 @@ public final class GameMap implements SightGrid {
             for (int tileX = 0; tileX < this.width; tileX++) {
                 int tileIndex = tileY * this.width + tileX;
 
-                flags[tileIndex] = this.applyTerrainBorder(tileIndex, flags[tileIndex]);
+                this.writeTerrainFlags(tileIndex, this.applyTerrainBorder(tileIndex, flags[tileIndex]));
             }
         }
     }
@@ -790,25 +984,25 @@ public final class GameMap implements SightGrid {
      * new tile below the creep, which the creep's recession restores.
      *
      * @param tileIndex            the row-major tile index
-     * @param tileIdentifier       the new tile WORD
-     * @param previousTerrainFlags the loaded terrain flags of the previous terrain ({@link #getTerrainTileIdentifier})
+     * @param tileId               the new tile WORD
+     * @param previousTerrainFlags the loaded terrain flags of the previous terrain ({@link #getTerrainTileId})
      * @param terrainFlags         the loaded terrain flags of the new tile ({@link #applyTerrainBorder})
      * @throws IllegalStateException if expanded terrain flags or overlays are unavailable
      */
-    public void replaceTerrain(int tileIndex, int tileIdentifier, int previousTerrainFlags, int terrainFlags) {
-        int[] overlays = this.requireOverlayTileIdentifiers();
+    public void replaceTerrain(int tileIndex, int tileId, int previousTerrainFlags, int terrainFlags) {
+        int[] overlays = this.requireOverlayTileIds();
         int flags = this.getTileFlags(tileIndex);
         int set = flags & ~previousTerrainFlags & RUNTIME_FLAGS;
         int cleared = ~flags & previousTerrainFlags & RUNTIME_FLAGS;
         int replaced = (terrainFlags | set) & ~cleared & ~MapTileFlags.NOT_VISIBLE_OR_EXPLORED | flags & MapTileFlags.NOT_VISIBLE_OR_EXPLORED;
 
         if (overlays[tileIndex] != 0) {
-            overlays[tileIndex] = tileIdentifier & WORD_MASK;
+            overlays[tileIndex] = tileId & WORD_MASK;
             replaced            = replaced & ~CREEP_TERRAIN_FLAGS | flags & CREEP_TERRAIN_FLAGS;
         } else {
-            this.tileIdentifiers[tileIndex] = tileIdentifier & WORD_MASK;
+            this.writeTileId(tileIndex, tileId & WORD_MASK);
         }
 
-        this.tileFlags[tileIndex] = replaced;
+        this.writeTerrainFlags(tileIndex, replaced);
     }
 }

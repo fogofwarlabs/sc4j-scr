@@ -1,11 +1,15 @@
 package org.fogofwarlabs.sc4j.scr.game.session;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayCommandIds;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayCommandUtils;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.io.IOException;
 import java.util.Arrays;
 import java.util.HexFormat;
 import java.util.Locale;
@@ -20,8 +24,11 @@ import java.util.Locale;
  * <p>
  * A command that does not fit the turn sends the turn early through the game's turn sender ({@link #setTurnSender}), as an extra turn,
  * and starts the next turn with it; while too many turns are in transit ({@link #MAXIMUM_TURNS_IN_TRANSIT}) the command is dropped.
+ * <p>
+ * The state snapshot holds the bytes and the length ({@link #writeSnapshot}); the turn sender and the Keep Alive and observer choices are the
+ * game's setup, and the game's Sync records write their own ({@link SyncRing#writeSnapshot}).
  */
-public final class OutgoingTurnBuffer {
+public final class OutgoingTurnBuffer implements SnapshotContributor {
     /**
      * The buffer size.
      */
@@ -85,6 +92,7 @@ public final class OutgoingTurnBuffer {
     private int baseTurnsInTransit;
 
     private int length;
+
     private boolean keepAlive;
     /**
      * Whether a send queues no Sync command for the next turn: an observer's game.
@@ -107,7 +115,8 @@ public final class OutgoingTurnBuffer {
         this.turnSender         = null;
         this.baseTurnsInTransit = 0;
 
-        this.length    = 0;
+        this.length = 0;
+
         this.keepAlive = false;
         this.observer  = false;
         this.syncRing  = null;
@@ -267,6 +276,29 @@ public final class OutgoingTurnBuffer {
         }
 
         return turn;
+    }
+
+    /**
+     * Writes this part of the simulation state: the turn bytes, also those beyond the length, and the length.
+     *
+     * @param writer the writer of the snapshot
+     */
+    @Override
+    public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
+        writer.writeBytes(this.bytes);
+        writer.writeInt(this.length);
+    }
+
+    /**
+     * Reads this part of the simulation state back, replacing the turn bytes and the length.
+     *
+     * @param reader the reader of the snapshot
+     * @throws IOException if the snapshot ends early or its turn bytes have another size
+     */
+    @Override
+    public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+        reader.readBytes(this.bytes);
+        this.length = reader.readInt();
     }
 
     /**

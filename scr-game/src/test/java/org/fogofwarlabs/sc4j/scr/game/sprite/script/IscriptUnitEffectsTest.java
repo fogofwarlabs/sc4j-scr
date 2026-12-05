@@ -1,6 +1,5 @@
 package org.fogofwarlabs.sc4j.scr.game.sprite.script;
 
-import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.game.sprite.Sprite;
@@ -337,7 +336,7 @@ final class IscriptUnitEffectsTest {
 
     @Test
     void execute_should_skip_vertical_offset_for_cloaked_or_detector_required_units() {
-        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, TILESET, new int[MAP_TILE_COUNT]), new LcgRandom(RANDOM_SEED));
+        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, TILESET, new int[MAP_TILE_COUNT]), RANDOM_SEED);
         Sprite sprite = SpriteScenario.createSprite(game, SPRITE_TYPE, 0, 0, 0);
 
         for (int status : new int[]{
@@ -386,7 +385,7 @@ final class IscriptUnitEffectsTest {
 
     @Test
     void execute_image_preview_should_permit_vertical_offset_but_reject_move_without_unit() {
-        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, TILESET, new int[MAP_TILE_COUNT]), new LcgRandom(RANDOM_SEED));
+        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, TILESET, new int[MAP_TILE_COUNT]), RANDOM_SEED);
         Sprite sprite = SpriteScenario.createSprite(game, SPRITE_TYPE, 0, 0, 0);
 
         for (int oldOffset : OLD_OFFSETS) {
@@ -417,7 +416,7 @@ final class IscriptUnitEffectsTest {
 
     @Test
     void execute_should_apply_move_effects_from_canonical_unit_fields() {
-        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, TILESET, new int[MAP_TILE_COUNT]), new LcgRandom(RANDOM_SEED));
+        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, TILESET, new int[MAP_TILE_COUNT]), RANDOM_SEED);
         Sprite sprite = SpriteScenario.createSprite(game, SPRITE_TYPE, 0, 0, 0);
         SpriteImage image = SpriteScenario.createImage(game, MARINE_IMAGE, 0, 0);
 
@@ -453,7 +452,7 @@ final class IscriptUnitEffectsTest {
     @Test
     void execute_should_use_zero_initialized_pooled_movement_fields() {
         for (int instructionOffset : new int[]{repeatAttackOffset, setSpeedOffset}) {
-            Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, TILESET, new int[MAP_TILE_COUNT]), new LcgRandom(RANDOM_SEED));
+            Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, TILESET, new int[MAP_TILE_COUNT]), RANDOM_SEED);
             Sprite sprite = SpriteScenario.createSprite(game, SPRITE_TYPE, 0, 0, 0);
             SpriteImage image = SpriteScenario.createImage(game, IMAGE_TYPE, 0, 0);
 
@@ -473,7 +472,7 @@ final class IscriptUnitEffectsTest {
 
     @Test
     void execute_should_clear_only_the_repeat_attack_flag_and_permit_absent_unit() {
-        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, TILESET, new int[MAP_TILE_COUNT]), new LcgRandom(RANDOM_SEED));
+        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, TILESET, new int[MAP_TILE_COUNT]), RANDOM_SEED);
         Sprite sprite = SpriteScenario.createSprite(game, SPRITE_TYPE, 0, 0, 0);
         Unit unit = createUnit(game, UNIT_POSITION_X, UNIT_POSITION_Y);
 
@@ -531,7 +530,7 @@ final class IscriptUnitEffectsTest {
 
     @Test
     void execute_should_write_top_speed_without_changing_current_speed_next_speed_or_velocity() {
-        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, TILESET, new int[MAP_TILE_COUNT]), new LcgRandom(RANDOM_SEED));
+        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, TILESET, new int[MAP_TILE_COUNT]), RANDOM_SEED);
         Sprite sprite = SpriteScenario.createSprite(game, SPRITE_TYPE, 0, 0, 0);
         SpriteImage image = SpriteScenario.createImage(game, IMAGE_TYPE, 0, 0);
 
@@ -580,7 +579,7 @@ final class IscriptUnitEffectsTest {
 
     @Test
     void execute_should_set_the_direction_target_sixteen_pixels_ahead_in_the_spawn_frame_direction() {
-        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, TILESET, new int[MAP_TILE_COUNT]), new LcgRandom(RANDOM_SEED));
+        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, TILESET, new int[MAP_TILE_COUNT]), RANDOM_SEED);
         Sprite sprite = SpriteScenario.createSprite(game, SPRITE_TYPE, 0, 0, 0);
         SpriteImage image = SpriteScenario.createImage(game, IMAGE_TYPE, 0, 0);
 

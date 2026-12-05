@@ -2,7 +2,6 @@ package org.fogofwarlabs.sc4j.scr.game.sprite.script;
 
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
-import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.game.sprite.Sprite;
@@ -11,8 +10,8 @@ import org.fogofwarlabs.sc4j.scr.game.sprite.SpriteScenario;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.fogofwarlabs.sc4j.scr.game.terrain.GameMap;
-import org.fogofwarlabs.sc4j.scr.game.test.UnitTestUtils;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
+import org.fogofwarlabs.sc4j.scr.game.unit.UnitPoolScenario;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
@@ -121,7 +120,7 @@ final class IscriptNonbreakingTest {
     @Test
     void nonbreaking_code_blocks_animation_until_its_end_opcode_releases_the_queued_order() throws Exception {
         try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
-            Game game = Game.create(data, new GameMap(MAP_DIMENSION, MAP_DIMENSION, TILESET, new int[MAP_TILE_COUNT]), new LcgRandom(RANDOM_SEED));
+            Game game = Game.create(data, new GameMap(MAP_DIMENSION, MAP_DIMENSION, TILESET, new int[MAP_TILE_COUNT]), RANDOM_SEED);
 
             game.getSpriteSystem().initializeImagePool(IMAGE_POOL_CAPACITY);
             game.initializeOrderPool(ORDER_POOL_CAPACITY);
@@ -132,7 +131,7 @@ final class IscriptNonbreakingTest {
             sprite.insertHeadImage(image);
             sprite.setMainImage(image);
 
-            Unit unit = UnitTestUtils.createUnit(UNIT_POOL_INDEX);
+            Unit unit = UnitPoolScenario.createUnit(game, UNIT_POOL_INDEX);
 
             unit.setUnitId(ScrUnitIds.TERRAN_SCV);
             unit.setSprite(sprite);

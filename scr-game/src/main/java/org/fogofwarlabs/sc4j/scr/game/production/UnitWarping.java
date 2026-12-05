@@ -154,7 +154,7 @@ public final class UnitWarping {
         }
 
         if ((this.game.requireGameData().getUnitTypes().getFlags(unit.getUnitId()) & UnitTypeFlags.PERMANENT_CLOAK) != 0) {
-            this.game.getEngineGame().getVisibility().setCloaked(unit, true);
+            this.game.getUnitCloaking().cloakUnit(unit);
         }
 
         this.game.getOrders().completeOrder(unit, instructionLimit);

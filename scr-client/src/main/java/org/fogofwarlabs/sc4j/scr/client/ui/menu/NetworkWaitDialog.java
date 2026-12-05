@@ -1,8 +1,8 @@
 package org.fogofwarlabs.sc4j.scr.client.ui.menu;
 
-import org.fogofwarlabs.sc4j.engine.resource.dialog.DialogDefinition;
+import org.fogofwarlabs.sc4j.engine.client.ui.definition.DialogDefinition;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.ScrDialog;
-import org.fogofwarlabs.sc4j.scr.data.format.casc.CascStorage;
+import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceProvider;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrDialogImportUtils;
 import org.fogofwarlabs.sc4j.scr.game.extension.ScrGamePlugin;
 import org.fogofwarlabs.sc4j.scr.game.extension.ScrNetworkRequester;
@@ -69,11 +69,11 @@ public final class NetworkWaitDialog {
     /**
      * Creates a {@link NetworkWaitDialog} instance.
      *
-     * @param storage the game storage
+     * @param resources the resource provider of the installation
      * @throws IOException if the dialog cannot be read
      */
-    public NetworkWaitDialog(@NotNull CascStorage storage) throws IOException {
-        this(ScrDialogImportUtils.load(storage, FILE));
+    public NetworkWaitDialog(@NotNull ScrResourceProvider resources) throws IOException {
+        this(resources.readDialog(FILE));
     }
 
     /**
@@ -82,7 +82,7 @@ public final class NetworkWaitDialog {
      * @param definition the {@code timeout} dialog
      */
     NetworkWaitDialog(@NotNull DialogDefinition definition) {
-        this.dialog = new ScrDialog(definition);
+        this.dialog = new ScrDialog(definition, true);
         this.open   = false;
     }
 
@@ -97,7 +97,7 @@ public final class NetworkWaitDialog {
      * Runs the press of a dialog control: Drop Players presses the requester's drop ({@link ScrNetworkRequester#dropWaitingPlayers()}); any
      * other control goes to the game plugins in extension order until one consumes it ({@link ScrGamePlugin#onWaitDialogPress}).
      *
-     * @param control   the pressed control's identifier
+     * @param control   the pressed control's ID
      * @param plugins   the game's plugins
      * @param requester the network actions of the local player
      * @return {@code true} if Drop Players or a plugin took the press, {@code false} otherwise

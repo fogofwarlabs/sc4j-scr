@@ -132,14 +132,12 @@ final class CommandErrorEventsTest {
         ReplayFile replay = ReplayFile.parse(Files.readAllBytes(GameTestResources.getPath(GameTestResources.REPLAY_TVT_BAEKDUDAEGAN)));
         ReplayRuntime runtime = RunningGameScenario.createRuntime(replay, gameData);
 
-        runtime.start(0, 0);
+        runtime.start(0);
 
         Assertions.assertNull(runtime.getFailure());
 
-        int hostTicks = 0;
-
         while (runtime.getGame().getCurrentFrame() < INITIAL_FRAME_COUNT) {
-            Assertions.assertTrue(runtime.step(GameSpeed.FASTEST_DURATION, hostTicks += GameSpeed.FASTEST_DURATION));
+            Assertions.assertTrue(runtime.step(GameSpeed.FASTEST_DURATION));
         }
 
         return runtime.getGame();
@@ -190,7 +188,7 @@ final class CommandErrorEventsTest {
             CommandErrorEvents.Event event = events.get(FIRST_EVENT);
 
             Assertions.assertEquals(owner, event.getPlayer());
-            Assertions.assertEquals(INSUFFICIENT_MINERALS_TEXT, event.getTextIdentifier());
+            Assertions.assertEquals(INSUFFICIENT_MINERALS_TEXT, event.getTextId());
             Assertions.assertEquals(CommandErrorEvents.Sound.INSUFFICIENT_MINERALS, event.getSound());
             Assertions.assertEquals(CONSOLE_RACE, event.getRace());
 
@@ -199,7 +197,7 @@ final class CommandErrorEventsTest {
             events.clear();
 
             Assertions.assertFalse(game.getCostTests().testUnit(game, owner, ScrUnitIds.TERRAN_SIEGE_TANK_TANK_MODE, false, true));
-            Assertions.assertEquals(INSUFFICIENT_GAS_TEXT, events.get(FIRST_EVENT).getTextIdentifier(), "Gas is tested after minerals.");
+            Assertions.assertEquals(INSUFFICIENT_GAS_TEXT, events.get(FIRST_EVENT).getTextId(), "Gas is tested after minerals.");
 
             player.setGas(FIXTURE_RESOURCES);
 
@@ -238,7 +236,7 @@ final class CommandErrorEventsTest {
 
             Assertions.assertEquals(ONE_EVENT, events.getCount(), "The supply error shows in state 0.");
             Assertions.assertEquals(CommandErrorEvents.Sound.SUPPLY_LIMIT, events.get(FIRST_EVENT).getSound());
-            Assertions.assertEquals(SUPPLY_LIMIT_TEXT + TERRAN_RACE, events.get(FIRST_EVENT).getTextIdentifier());
+            Assertions.assertEquals(SUPPLY_LIMIT_TEXT + TERRAN_RACE, events.get(FIRST_EVENT).getTextId());
             Assertions.assertEquals(WAITING_STATE, commandCenter.getSecondaryOrderState());
 
             events.clear();
@@ -266,7 +264,7 @@ final class CommandErrorEventsTest {
 
             events.raiseNotEnoughEnergy(game, commandCenter);
 
-            Assertions.assertEquals(NOT_ENOUGH_ENERGY_TEXT + TERRAN_RACE, events.get(SECOND_EVENT).getTextIdentifier(),
+            Assertions.assertEquals(NOT_ENOUGH_ENERGY_TEXT + TERRAN_RACE, events.get(SECOND_EVENT).getTextId(),
                                     "0x360 plus the Terran race.");
             Assertions.assertEquals(CommandErrorEvents.Sound.NONE, events.get(SECOND_EVENT).getSound());
 
@@ -290,18 +288,18 @@ final class CommandErrorEventsTest {
 
             CommandErrorEvents.Event blocked = events.get(FIRST_EVENT);
 
-            Assertions.assertEquals(CANNOT_BUILD_THERE_TEXT, blocked.getTextIdentifier());
+            Assertions.assertEquals(CANNOT_BUILD_THERE_TEXT, blocked.getTextId());
             Assertions.assertEquals(CommandErrorEvents.Sound.BLOCKED_BUILD_LOCATION, blocked.getSound());
             Assertions.assertEquals(TERRAN_RACE, blocked.getRace(), "Terran is race 1.");
             Assertions.assertEquals(commandCenter.getIndex(), blocked.getPoolIndex());
 
             events.raiseInvalidBuildLocation(game, commandCenter, PlacementResult.BLOCKED);
 
-            Assertions.assertEquals(CANNOT_BUILD_THERE_TEXT, events.get(SECOND_EVENT).getTextIdentifier());
+            Assertions.assertEquals(CANNOT_BUILD_THERE_TEXT, events.get(SECOND_EVENT).getTextId());
 
             events.raiseGasDepleted(commandCenter);
 
-            Assertions.assertEquals(GAS_DEPLETED_TEXT, events.get(THIRD_EVENT).getTextIdentifier());
+            Assertions.assertEquals(GAS_DEPLETED_TEXT, events.get(THIRD_EVENT).getTextId());
             Assertions.assertEquals(NO_RACE, events.get(THIRD_EVENT).getRace());
         }
     }

@@ -1,8 +1,9 @@
 package org.fogofwarlabs.sc4j.scr.client.ui.menu;
 
-import org.fogofwarlabs.sc4j.engine.resource.dialog.DialogControl;
-import org.fogofwarlabs.sc4j.engine.resource.dialog.DialogDefinition;
+import org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition;
+import org.fogofwarlabs.sc4j.engine.client.ui.definition.DialogDefinition;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.ScrDialog;
+import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrControlKinds;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrControlType;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrDialogControlUtils;
 import org.fogofwarlabs.sc4j.scr.game.extension.ScrGamePlugin;
@@ -63,17 +64,17 @@ final class NetworkWaitDialogTest {
      * @return the created {@link DialogDefinition} instance
      */
     private static @NotNull DialogDefinition createTimeoutDialogDefinition() {
-        List<DialogControl> controls = new ArrayList<>();
+        List<ControlDefinition> controls = new ArrayList<>();
 
-        controls.add(ScrDialogControlUtils.createControl(ScrControlType.PUSHBUTTON, NetworkWaitDialog.DROP,
+        controls.add(ScrDialogControlUtils.createControl(ScrControlKinds.of(ScrControlType.PUSHBUTTON), NetworkWaitDialog.DROP,
                                                          BUTTON_LEFT, DROP_TOP, BUTTON_WIDTH, BUTTON_HEIGHT,
                                                          Set.of("WS_VISIBLE"), "", List.of()));
-        controls.add(ScrDialogControlUtils.createControl(ScrControlType.CTEXT, COUNTDOWN,
+        controls.add(ScrDialogControlUtils.createControl(ScrControlKinds.of(ScrControlType.CTEXT), COUNTDOWN,
                                                          BUTTON_LEFT, COUNTDOWN_TOP, BUTTON_WIDTH, BUTTON_HEIGHT,
                                                          Set.of("WS_VISIBLE"), "", List.of()));
 
         for (int line = 0; line < NAME_LINES; line++) {
-            controls.add(ScrDialogControlUtils.createControl(ScrControlType.LTEXT, FIRST_NAME - line,
+            controls.add(ScrDialogControlUtils.createControl(ScrControlKinds.of(ScrControlType.LTEXT), FIRST_NAME - line,
                                                              NAME_LEFT, FIRST_NAME_TOP + NAME_PITCH * line, NAME_WIDTH, NAME_HEIGHT,
                                                              Set.of("WS_VISIBLE"), "", List.of()));
         }
@@ -100,12 +101,12 @@ final class NetworkWaitDialogTest {
         Assertions.assertEquals("Player B", dialog.requireControl(FIRST_NAME).getReplacedText());
         Assertions.assertEquals("", dialog.requireControl(FIRST_NAME - 1).getReplacedText());
 
-        DialogControl countdownControl = definition.findControl(COUNTDOWN);
+        ControlDefinition countdownControl = definition.findControl(COUNTDOWN);
 
         Assertions.assertNotNull(countdownControl);
         Assertions.assertTrue(dialog.isVisible(countdownControl));
 
-        DialogControl dropControl = definition.findControl(NetworkWaitDialog.DROP);
+        ControlDefinition dropControl = definition.findControl(NetworkWaitDialog.DROP);
 
         Assertions.assertNotNull(dropControl);
         Assertions.assertFalse(dialog.isEnabled(dropControl));

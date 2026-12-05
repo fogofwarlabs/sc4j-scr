@@ -36,12 +36,12 @@ public final class ProductionGate {
          */
         GAS(851, false, "SND_Z_NEED_GAS");
 
-        private final int textIdentifier;
+        private final int textId;
         private final boolean raceSpecificText;
         private final @NotNull String soundName;
 
-        Failure(int textIdentifier, boolean raceSpecificText, @NotNull String soundName) {
-            this.textIdentifier   = textIdentifier;
+        Failure(int textId, boolean raceSpecificText, @NotNull String soundName) {
+            this.textId           = textId;
             this.raceSpecificText = raceSpecificText;
             this.soundName        = soundName;
         }
@@ -50,8 +50,8 @@ public final class ProductionGate {
          * @param race the race of the failure's sound ({@link #getSoundRace})
          * @return the one-based {@code stat_txt} id of the message
          */
-        public int getTextIdentifier(int race) {
-            return this.raceSpecificText ? this.textIdentifier + race : this.textIdentifier;
+        public int getTextId(int race) {
+            return this.raceSpecificText ? this.textId + race : this.textId;
         }
 
         /**

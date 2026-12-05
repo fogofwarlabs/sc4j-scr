@@ -1,6 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.net.lan;
 
-import org.fogofwarlabs.sc4j.engine.net.lobby.MapFolders;
+import org.fogofwarlabs.sc4j.engine.map.storage.MapFolders;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
 import org.fogofwarlabs.sc4j.scr.data.format.mpq.MpqArchive;
@@ -330,7 +330,7 @@ public final class LanProbeScenario {
                 }
 
                 if (state != previous) {
-                    System.out.println("JOIN " + state + " local=" + session.getLocalIdentifier() +
+                    System.out.println("JOIN " + state + " local=" + session.getLocalId() +
                                        " game=" + escapeText(session.getGameName()) + " statistics=" +
                                        escapeText(session.getGameStatistics()));
                     previous = state;
@@ -416,7 +416,7 @@ public final class LanProbeScenario {
             boolean player = index < PlayerTable.PLAYABLE_PLAYER_SLOTS;
 
             if (record.getPlayerId() >= 0 || record.getType() == LanLobby.TYPE_OPEN) {
-                table.append("  slot ").append(player ? index : "0x" + Integer.toHexString(LanLobby.getSlotIdentifier(index)))
+                table.append("  slot ").append(player ? index : "0x" + Integer.toHexString(LanLobby.getSlotId(index)))
                      .append(": player ").append(record.getPlayerId())
                      .append(" name=").append(escapeText(record.getName())).append(" type=").append(record.getType())
                      .append(" race=").append(record.getRace())

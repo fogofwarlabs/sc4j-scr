@@ -2,7 +2,6 @@ package org.fogofwarlabs.sc4j.scr.game.trigger.eud;
 
 import org.fogofwarlabs.sc4j.scr.content.ScrTechIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUpgradeIds;
-import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTechnology;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerUpgrades;
@@ -82,7 +81,7 @@ final class EudGameContextWritesTest {
     private static @NotNull Game createWorld() {
         GameMap map = new GameMap(MAP_DIMENSION, MAP_DIMENSION, 0, new int[MAP_DIMENSION * MAP_DIMENSION], new int[MAP_DIMENSION * MAP_DIMENSION]);
 
-        return Game.create(null, map, new LcgRandom(1));
+        return Game.create(null, map, 1);
     }
 
     /**

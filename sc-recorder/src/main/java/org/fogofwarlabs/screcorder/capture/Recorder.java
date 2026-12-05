@@ -84,10 +84,12 @@ public final class Recorder implements RecordingProducer {
 
     private final @NotNull RecordingTarget target;
     private final long moduleBase;
+
     private final boolean replayMode;
     private final @NotNull List<SampleDefinition<?>> definitions;
     private final @NotNull CaptureOptions options;
     private final long timeoutNanoseconds;
+
     private final @NotNull AtomicBoolean canceled;
 
     private long lostFrameCount;
@@ -112,13 +114,15 @@ public final class Recorder implements RecordingProducer {
             throw Exceptions.newIllegalArgumentException("Invalid sample selection or capture timing");
         }
 
-        this.target             = target;
-        this.moduleBase         = moduleBase;
+        this.target     = target;
+        this.moduleBase = moduleBase;
+
         this.replayMode         = replayMode;
         this.definitions        = List.copyOf(definitions);
         this.options            = options;
         this.timeoutNanoseconds = timeoutSeconds * NANOSECONDS_PER_SECOND;
-        this.canceled           = canceled;
+
+        this.canceled = canceled;
 
         this.lostFrameCount    = 0;
         this.droppedFrameCount = 0;

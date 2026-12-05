@@ -38,12 +38,14 @@ final class TilesSampleTest {
 
     private static final class TileMemoryScenario {
         private final @NotNull RangeMemoryScenario memory;
+
         private final @NotNull ByteBuffer context;
         private final @NotNull ByteBuffer pointer;
         private final @NotNull ByteBuffer tiles;
 
         private TileMemoryScenario() {
-            this.memory  = new RangeMemoryScenario();
+            this.memory = new RangeMemoryScenario();
+
             this.context = ByteBuffer.wrap(this.memory.allocateRange(CONTEXT_ADDRESS, CONTEXT_BYTES)).order(ByteOrder.LITTLE_ENDIAN);
             this.pointer = ByteBuffer.wrap(this.memory.allocateRange(MODULE_BASE + TILES_POINTER_OFFSET, Long.BYTES)).order(ByteOrder.LITTLE_ENDIAN);
             this.tiles   = ByteBuffer.wrap(this.memory.allocateRange(TILES_ADDRESS, TILE_ARRAY_BYTES)).order(ByteOrder.LITTLE_ENDIAN);

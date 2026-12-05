@@ -1,9 +1,10 @@
 package org.fogofwarlabs.sc4j.scr.game.production;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.entity.column.ColumnKey;
-import org.fogofwarlabs.sc4j.engine.entity.column.ColumnReset;
-import org.fogofwarlabs.sc4j.engine.entity.column.IntColumn;
+import org.fogofwarlabs.sc4j.engine.column.ColumnKey;
+import org.fogofwarlabs.sc4j.engine.column.ColumnReset;
+import org.fogofwarlabs.sc4j.engine.column.IntColumn;
+import org.fogofwarlabs.sc4j.engine.movement.MovementSystem;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
@@ -162,7 +163,7 @@ public final class UnitAddons {
                                FIXED_POINT_FRACTION_BITS;
 
                 if (distance == 0) {
-                    this.game.getEngineGame().getMovement().setDestination(building, positionX, positionY);
+                    this.game.getEngineGame().getSystem(MovementSystem.KEY).setDestination(building, positionX, positionY);
                     building.setDirectionTargetX(positionX);
                     building.setDirectionTargetY(positionY);
                     building.setPrimaryOrderState(PLACE_STATE_PLACING);
@@ -188,7 +189,8 @@ public final class UnitAddons {
             }
         }
 
-        if (building.getPrimaryOrderState() != PLACE_STATE_PLACING || !this.game.getEngineGame().getMovement().isAtDestination(building)) {
+        if (building.getPrimaryOrderState() != PLACE_STATE_PLACING ||
+            !this.game.getEngineGame().getSystem(MovementSystem.KEY).isAtDestination(building)) {
             return;
         }
 

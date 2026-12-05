@@ -44,7 +44,7 @@ public final class ScrSetTopSpeed extends ScrInstruction {
     public @NotNull AnimationStep execute(@NotNull AnimationContext context) {
         ScrImageTarget target = getTarget(context);
 
-        this.checkPreviewSupport(context, target);
+        this.checkPreviewSupport(target);
 
         this.requireUnit(target).setTopSpeed(this.topSpeed & WORD_MASK);
 

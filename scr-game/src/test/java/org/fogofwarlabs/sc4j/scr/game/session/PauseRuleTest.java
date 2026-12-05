@@ -181,8 +181,9 @@ final class PauseRuleTest {
                                                                   RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT,
                                                                   RunningGameScenario.INSTRUCTION_LIMIT);
 
-                live.start(0, 0);
+                live.start(0);
                 game.startSession(live.getGame(), live.getFrameTiming());
+
                 LiveSessionScenario.runIterations(game, live, 0, RUNNING_ITERATIONS);
 
                 int frame = live.getGame().getCurrentFrame();
@@ -213,7 +214,7 @@ final class PauseRuleTest {
                                                           RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT,
                                                           RunningGameScenario.INSTRUCTION_LIMIT);
 
-        live.start(0, 0);
+        live.start(0);
         game.startSession(live.getGame(), live.getFrameTiming());
 
         Assertions.assertInstanceOf(TimedPauseRule.class, game.getPauseRule());
@@ -244,7 +245,8 @@ final class PauseRuleTest {
         while (game.isPaused()) {
             Assertions.assertTrue(pausedIterations < RESUME_TURN_STEPS + MAXIMUM_WAIT_ITERATIONS, "the rule resumes the game by itself");
 
-            LiveSessionScenario.exchangeTurnAndStep(game, live, iteration++);
+            LiveSessionScenario.exchangeTurnAndStep(game, live);
+            iteration++;
             pausedIterations++;
         }
 
@@ -279,7 +281,8 @@ final class PauseRuleTest {
         while (game.isPaused() != paused) {
             Assertions.assertTrue(iteration < first + MAXIMUM_WAIT_ITERATIONS, "the command arrives with its turn");
 
-            LiveSessionScenario.exchangeTurnAndStep(game, live, iteration++);
+            LiveSessionScenario.exchangeTurnAndStep(game, live);
+            iteration++;
         }
 
         return iteration;

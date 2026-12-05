@@ -18,10 +18,10 @@ public final class BattleNetServiceHeader {
     /**
      * The scalar fields of the header; fields {@code 7} and {@code 10} are messages and fields from {@code 12} on are not read.
      */
-    private static final int SERVICE_IDENTIFIER_FIELD = 1;
-    private static final int METHOD_IDENTIFIER_FIELD = 2;
+    private static final int SERVICE_ID_FIELD = 1;
+    private static final int METHOD_ID_FIELD = 2;
     private static final int TOKEN_FIELD = 3;
-    private static final int OBJECT_IDENTIFIER_FIELD = 4;
+    private static final int OBJECT_ID_FIELD = 4;
     private static final int PAYLOAD_SIZE_FIELD = 5;
     private static final int STATUS_FIELD = 6;
     private static final int FIRST_MESSAGE_FIELD = 7;
@@ -36,8 +36,8 @@ public final class BattleNetServiceHeader {
 
     private static final long MAXIMUM_UNSIGNED_INTEGER = 0xFFFFFFFFL;
     private static final long DWORD_MASK = 0xFFFFFFFFL;
-    private static final int REQUIRED_FIELDS = (1 << SERVICE_IDENTIFIER_FIELD) | (1 << TOKEN_FIELD);
-    private static final int REQUEST_FIELDS = REQUIRED_FIELDS | (1 << METHOD_IDENTIFIER_FIELD) | (1 << PAYLOAD_SIZE_FIELD) |
+    private static final int REQUIRED_FIELDS = (1 << SERVICE_ID_FIELD) | (1 << TOKEN_FIELD);
+    private static final int REQUEST_FIELDS = REQUIRED_FIELDS | (1 << METHOD_ID_FIELD) | (1 << PAYLOAD_SIZE_FIELD) |
                                               (1 << SERVICE_HASH_FIELD);
     /**
      * The longest request: five one-byte tags, four five-byte variable integers and the fixed 32-bit hash.
@@ -47,32 +47,32 @@ public final class BattleNetServiceHeader {
     /**
      * Creates a {@link BattleNetServiceHeader} instance with the five supplied request fields present.
      * <p>
-     * The caller supplies every encoded value; this method selects no routing identifiers or token.
+     * The caller supplies every encoded value; this method selects no routing IDs or token.
      *
-     * @param serviceIdentifier the unsigned service identifier
-     * @param methodIdentifier  the unsigned method identifier
-     * @param token             the unsigned request correlation token
-     * @param payloadSize       the unsigned message body size
-     * @param serviceHash       the unsigned fixed-width service hash
+     * @param serviceId   the unsigned service ID
+     * @param methodId    the unsigned method ID
+     * @param token       the unsigned request correlation token
+     * @param payloadSize the unsigned message body size
+     * @param serviceHash the unsigned fixed-width service hash
      * @return the created {@link BattleNetServiceHeader} instance
      * @throws IllegalArgumentException if any value is outside the unsigned 32-bit range
      */
-    public static @NotNull BattleNetServiceHeader createRequest(long serviceIdentifier, long methodIdentifier,
+    public static @NotNull BattleNetServiceHeader createRequest(long serviceId, long methodId,
                                                                 long token,
                                                                 long payloadSize,
                                                                 long serviceHash) {
         long[] values = new long[FIELD_SLOTS];
 
-        values[SERVICE_IDENTIFIER_FIELD] = serviceIdentifier;
-        values[METHOD_IDENTIFIER_FIELD]  = methodIdentifier;
-        values[TOKEN_FIELD]              = token;
-        values[PAYLOAD_SIZE_FIELD]       = payloadSize;
-        values[SERVICE_HASH_FIELD]       = serviceHash;
+        values[SERVICE_ID_FIELD]   = serviceId;
+        values[METHOD_ID_FIELD]    = methodId;
+        values[TOKEN_FIELD]        = token;
+        values[PAYLOAD_SIZE_FIELD] = payloadSize;
+        values[SERVICE_HASH_FIELD] = serviceHash;
 
         int presentFields = REQUEST_FIELDS;
         ByteArrayOutputStream output = new ByteArrayOutputStream(REQUEST_CAPACITY);
 
-        for (int fieldNumber = SERVICE_IDENTIFIER_FIELD; fieldNumber < values.length; fieldNumber++) {
+        for (int fieldNumber = SERVICE_ID_FIELD; fieldNumber < values.length; fieldNumber++) {
             if ((presentFields & (1 << fieldNumber)) == 0) {
                 continue;
             }
@@ -132,7 +132,7 @@ public final class BattleNetServiceHeader {
                     value = readVariableInteger(input);
 
                     if (fieldNumber <= RESPONSE_FIELD && fieldNumber != FIRST_MESSAGE_FIELD) {
-                        values[fieldNumber] = fieldNumber == OBJECT_IDENTIFIER_FIELD || fieldNumber == TIMEOUT_FIELD
+                        values[fieldNumber] = fieldNumber == OBJECT_ID_FIELD || fieldNumber == TIMEOUT_FIELD
                                               ? value
                                               : fieldNumber == RESPONSE_FIELD ? (value == 0 ? 0 : 1) : value & DWORD_MASK;
                         presentFields |= 1 << fieldNumber;
@@ -211,17 +211,17 @@ public final class BattleNetServiceHeader {
     }
 
     /**
-     * @return the unsigned service identifier
+     * @return the unsigned service ID
      */
-    public long getServiceIdentifier() {
-        return this.values[SERVICE_IDENTIFIER_FIELD];
+    public long getServiceId() {
+        return this.values[SERVICE_ID_FIELD];
     }
 
     /**
-     * @return the unsigned method identifier, or {@code 0} when absent
+     * @return the unsigned method ID, or {@code 0} when absent
      */
-    public long getMethodIdentifier() {
-        return this.values[METHOD_IDENTIFIER_FIELD];
+    public long getMethodId() {
+        return this.values[METHOD_ID_FIELD];
     }
 
     /**
@@ -232,10 +232,10 @@ public final class BattleNetServiceHeader {
     }
 
     /**
-     * @return all unsigned object identifier bits, or {@code 0} when absent
+     * @return all unsigned object ID bits, or {@code 0} when absent
      */
-    public long getObjectIdentifier() {
-        return this.values[OBJECT_IDENTIFIER_FIELD];
+    public long getObjectId() {
+        return this.values[OBJECT_ID_FIELD];
     }
 
     /**
@@ -288,7 +288,7 @@ public final class BattleNetServiceHeader {
      * @throws IllegalArgumentException if the field number is not a supported scalar
      */
     public boolean hasScalarField(int fieldNumber) {
-        if (fieldNumber < SERVICE_IDENTIFIER_FIELD || fieldNumber > SERVICE_HASH_FIELD || fieldNumber == FIRST_MESSAGE_FIELD ||
+        if (fieldNumber < SERVICE_ID_FIELD || fieldNumber > SERVICE_HASH_FIELD || fieldNumber == FIRST_MESSAGE_FIELD ||
             fieldNumber == SECOND_MESSAGE_FIELD) {
             throw Exceptions.newIllegalArgumentException("Not a supported service header scalar: {0}", fieldNumber);
         }

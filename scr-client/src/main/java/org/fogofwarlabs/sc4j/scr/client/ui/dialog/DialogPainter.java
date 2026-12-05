@@ -1,7 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.client.ui.dialog;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.resource.dialog.DialogControl;
+import org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition;
 import org.fogofwarlabs.sc4j.scr.render.ui.InterfaceImage;
 import org.fogofwarlabs.sc4j.scr.render.ui.InterfaceText;
 import org.jetbrains.annotations.NotNull;
@@ -271,7 +271,7 @@ public interface DialogPainter {
      * @param control a control
      * @return its font slot by its {@code RC_*TEXT} flags
      */
-    default int getControlFontSlot(@NotNull DialogControl control) {
+    default int getControlFontSlot(@NotNull ControlDefinition control) {
         return ControlPainterUtils.getFontSlot(control);
     }
 

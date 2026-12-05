@@ -26,6 +26,7 @@ public final class CaptureSchedule {
 
     private final long firstFrame;
     private final long lastFrame;
+
     private final long densePrefix;
     private final long stride;
 
@@ -44,8 +45,9 @@ public final class CaptureSchedule {
                                                          firstFrame, lastFrame, densePrefix, stride);
         }
 
-        this.firstFrame  = firstFrame;
-        this.lastFrame   = lastFrame;
+        this.firstFrame = firstFrame;
+        this.lastFrame  = lastFrame;
+
         this.densePrefix = densePrefix;
         this.stride      = stride;
     }

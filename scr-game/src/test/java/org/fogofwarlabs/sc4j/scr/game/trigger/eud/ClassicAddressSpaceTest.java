@@ -7,11 +7,11 @@ import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayFile;
 import org.fogofwarlabs.sc4j.scr.game.replay.ReplayRuntime;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
-import org.fogofwarlabs.sc4j.scr.game.test.GameResourcesExtension;
-import org.fogofwarlabs.sc4j.scr.game.test.GameTestResources;
-import org.fogofwarlabs.sc4j.scr.game.test.InstallationTestResources;
-import org.fogofwarlabs.sc4j.scr.game.test.RunningGameScenario;
+import org.fogofwarlabs.sc4j.scr.game.test.*;
+import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.ClassicShadowedHostRegion;
+import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.ClassicStatTextRegion;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.ClassicStorageRegion;
+import org.fogofwarlabs.sc4j.scr.game.trigger.eud.unit.ClassicUnitPointerRegion;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.unit.ClassicUnitTableRegion;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitPool;
@@ -22,14 +22,14 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Checks which trigger accesses of a game's EUD address space are native access failures, and the live unit state that its classic regions serve.
+ * Checks which trigger accesses of a game's EUD address space are native access failures, the live unit state that its classic regions serve, and
+ * the state snapshot of its regions: their own storage, their shadows and their layout.
  */
-@RequiresInstallation
-@ExtendWith(GameResourcesExtension.class)
 final class ClassicAddressSpaceTest {
     /**
      * The extended Deaths address that the replay branch of the civilization defense map reads: above every region of the
@@ -48,12 +48,31 @@ final class ClassicAddressSpaceTest {
     private static final int ATTACK_ALERT_MARK = 100;
     private static final int FULL_ALERT_MARK = 255;
     private static final int IGNORED_WRITE_SAMPLE = 7;
+
     /**
      * The Terran console area table, a type-7 record region, and its size.
      */
     private static final int CONSOLE_AREAS = 0x515300;
     private static final int CONSOLE_AREAS_SIZE = 0x48;
 
+    /**
+     * Addresses of regions with state of their own: an image entry, zero-initialized storage, the local player, the first active unit and a
+     * stat_txt word.
+     */
+    private static final int IMAGE_ENTRY = ClassicStorageRegion.IMAGE_TABLE + 2 * ClassicStorageRegion.IMAGE_ENTRY_SIZE;
+    private static final int ZERO_STORAGE = 0x5193A0;
+    private static final int LOCAL_PLAYER = 0x512684;
+    private static final int ACTIVE_HEAD = 0x628430;
+    private static final int STAT_TEXT_WORD = ClassicStatTextRegion.BASE + 0x10;
+
+    private static final int LOCAL_PLAYER_ID = 1;
+    private static final int WRITTEN_VALUE = 0x11223344;
+    private static final int UNMAPPED_POINTER = 0x1234;
+    private static final byte @NotNull [] STAT_TEXT_FILE = {3, 0, 8, 0, 9, 0, 10, 0, 'A', 0, 'B', 0, 'C', 0};
+    private static final byte @NotNull [] OTHER_STAT_TEXT_FILE = {3, 0, 8, 0, 9, 0, 10, 0, 'X', 0, 'Y', 0, 'Z', 0};
+
+    @RequiresInstallation
+    @ExtendWith(GameResourcesExtension.class)
     @Test
     void read_for_trigger_should_report_access_failures_when_the_game_has_no_source_file(@NotNull InstallationTestResources resources) throws Exception {
         ReplayFile replay = ReplayFile.parse(GameTestResources.readAllBytes(GameTestResources.REPLAY_CIVILIZATION_DEFENSE_EUD_FAILURE));
@@ -65,7 +84,7 @@ final class ClassicAddressSpaceTest {
                                                   RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT,
                                                   RunningGameScenario.INSTRUCTION_LIMIT);
 
-        runtime.start(0, 0);
+        runtime.start(0);
 
         Assertions.assertNull(runtime.getFailure());
 
@@ -80,6 +99,7 @@ final class ClassicAddressSpaceTest {
         Assertions.assertEquals(List.of(ADDRESS_ABOVE_MAP_REGIONS, STORM_ARCHIVE_HEAD), failures);
     }
 
+    @RequiresInstallation
     @Test
     void attack_alert_marks_and_finder_stamps_are_served_by_classic_regions() throws Exception {
         try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
@@ -128,6 +148,7 @@ final class ClassicAddressSpaceTest {
         }
     }
 
+    @RequiresInstallation
     @Test
     void type_7_records_are_emulation_storage_that_a_memory_source_may_replace() throws Exception {
         try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
@@ -149,5 +170,76 @@ final class ClassicAddressSpaceTest {
             Assertions.assertEquals(IGNORED_WRITE_SAMPLE, space.readDword(CONSOLE_AREAS));
             Assertions.assertFalse(space.findRegion(CONSOLE_AREAS).isEmulatorStorage());
         }
+    }
+
+    @Test
+    void read_snapshot_should_restore_the_written_storage_and_shadows() throws IOException {
+        ClassicAddressSpace source = createSnapshotSpace(STAT_TEXT_FILE);
+        ClassicAddressSpace target = createSnapshotSpace(STAT_TEXT_FILE);
+
+        source.writeDword(IMAGE_ENTRY, WRITTEN_VALUE);
+        source.writeDword(STAT_TEXT_WORD, WRITTEN_VALUE);
+        source.writeDword(LOCAL_PLAYER, WRITTEN_VALUE);
+        source.writeDword(ACTIVE_HEAD, UNMAPPED_POINTER);
+
+        target.writeDword(ZERO_STORAGE, WRITTEN_VALUE);
+
+        SystemSnapshotScenario.copySnapshot(source, target);
+
+        Assertions.assertEquals(WRITTEN_VALUE, target.readDword(IMAGE_ENTRY));
+        Assertions.assertEquals(WRITTEN_VALUE, target.readDword(STAT_TEXT_WORD));
+        Assertions.assertEquals(WRITTEN_VALUE, target.readDword(LOCAL_PLAYER), "The shadow of the local player is restored.");
+        Assertions.assertEquals(UNMAPPED_POINTER, target.readDword(ACTIVE_HEAD), "The shadow of the unit list head is restored.");
+        Assertions.assertEquals(0, target.readDword(ZERO_STORAGE), "Storage the source never wrote gets its created bytes back.");
+        Assertions.assertArrayEquals(SystemSnapshotScenario.captureSnapshot(source), SystemSnapshotScenario.captureSnapshot(target));
+    }
+
+    @Test
+    void write_snapshot_should_write_storage_with_its_created_bytes_as_unchanged() throws IOException {
+        ClassicAddressSpace written = createSnapshotSpace(STAT_TEXT_FILE);
+        ClassicAddressSpace created = createSnapshotSpace(STAT_TEXT_FILE);
+
+        written.writeDword(ZERO_STORAGE, WRITTEN_VALUE);
+        written.writeDword(ZERO_STORAGE, 0);
+
+        Assertions.assertArrayEquals(SystemSnapshotScenario.captureSnapshot(created), SystemSnapshotScenario.captureSnapshot(written));
+    }
+
+    @Test
+    void read_snapshot_should_fail_for_storage_created_with_other_bytes() {
+        ClassicAddressSpace source = createSnapshotSpace(STAT_TEXT_FILE);
+        ClassicAddressSpace target = createSnapshotSpace(OTHER_STAT_TEXT_FILE);
+
+        Assertions.assertThrows(IOException.class, () -> SystemSnapshotScenario.copySnapshot(source, target));
+    }
+
+    @Test
+    void read_snapshot_should_fail_for_another_region_layout() {
+        ClassicAddressSpace source = createSnapshotSpace(STAT_TEXT_FILE);
+        ClassicAddressSpace target = createSnapshotSpace(STAT_TEXT_FILE);
+
+        source.add(ClassicStorageRegion.createBulletTableRegion());
+
+        Assertions.assertThrows(IOException.class, () -> SystemSnapshotScenario.copySnapshot(source, target));
+    }
+
+    /**
+     * Creates an address space with regions of own storage, shadows and a stat_txt copy over a unit pool of its own.
+     *
+     * @param statText the table bytes the stat_txt copy is created with
+     * @return the created address space
+     */
+    private static @NotNull ClassicAddressSpace createSnapshotSpace(byte @NotNull [] statText) {
+        UnitPool pool = new UnitPool(UnitPool.CLASSIC_UNIT_CAPACITY);
+        ClassicAddressSpace space = new ClassicAddressSpace();
+
+        space.add(ClassicStorageRegion.createImageTableRegion());
+        space.addAll(ClassicStorageRegion.createEmulatorStorageRegions());
+        space.addAll(ClassicShadowedHostRegion.createLocalPlayerRegions(() -> LOCAL_PLAYER_ID));
+        space.add(new ClassicUnitTableRegion(pool));
+        space.add(ClassicUnitPointerRegion.createUnitListRegion(pool));
+        space.add(new ClassicStatTextRegion(statText));
+
+        return space;
     }
 }

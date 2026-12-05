@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.ability;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.movement.MovementSystem;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrWeaponIds;
@@ -14,7 +15,6 @@ import org.fogofwarlabs.sc4j.scr.game.ai.ComputerPlayerPhase;
 import org.fogofwarlabs.sc4j.scr.game.extension.ScrSimulationPlugins;
 import org.fogofwarlabs.sc4j.scr.game.movement.FlingyMotionUtils;
 import org.fogofwarlabs.sc4j.scr.game.order.UnitOrderEligibility;
-import org.fogofwarlabs.sc4j.scr.game.order.UnitSelection;
 import org.fogofwarlabs.sc4j.scr.game.sprite.Sprite;
 import org.fogofwarlabs.sc4j.scr.game.sprite.SpriteEffect;
 import org.fogofwarlabs.sc4j.scr.game.sprite.SpriteImage;
@@ -246,40 +246,6 @@ public final class UnitTransport implements TransportCargo {
     }
 
     /**
-     * Issues {@link ScrOrderIds#UNLOAD} to eligible selected transports that hold units.
-     *
-     * @param owner            the command player
-     * @param queue            whether to append the order
-     * @param instructionLimit the order activation budget
-     * @throws UnsupportedOperationException if the selection storage is missing
-     */
-    public void unloadAll(int owner, boolean queue, int instructionLimit) {
-        UnitSelection selection = this.game.getSelection();
-
-        if (selection == null) {
-            throw Exceptions.newUnsupportedOperationException("Unloading requires initialized selection storage.");
-        }
-
-        for (int position = 0; position < UnitSelection.MAXIMUM_SELECTED; position++) {
-            Unit unit = selection.getSelectedUnit(owner, position);
-
-            if (unit == null) {
-                break;
-            }
-
-            if (unit.isDestroyed()) {
-                continue;
-            }
-
-            if (!this.game.getUnitOrderEligibility().canReceiveOrder(unit, ScrOrderIds.UNLOAD, owner) || !this.hasLoadedUnits(unit)) {
-                continue;
-            }
-
-            this.game.getOrders().issue(unit, ScrOrderIds.UNLOAD, null, 0, 0, ScrUnitIds.NONE, queue, instructionLimit);
-        }
-    }
-
-    /**
      * Unloads a loaded unit belonging to the command player.
      *
      * @param owner            the command player
@@ -331,7 +297,7 @@ public final class UnitTransport implements TransportCargo {
 
         unit.setDirectionTargetX(targetSprite.getX());
         unit.setDirectionTargetY(targetSprite.getY());
-        this.game.getEngineGame().getCombat().pursueTarget(unit, target, instructionLimit);
+        this.game.getUnitAttack().tryFollowTarget(unit, target, instructionLimit);
 
         if (this.game.getUnitTargeting().isInRange(unit, target, BOARDING_RANGE)) {
             this.load(target, unit, instructionLimit);
@@ -526,7 +492,7 @@ public final class UnitTransport implements TransportCargo {
             this.game.getOrders().queueFront(unit, ScrOrderIds.UNLOAD, null, 0, 0, ScrUnitIds.NONE);
             this.game.getOrders().activateNext(unit, instructionLimit);
         } else {
-            this.game.getEngineGame().getMovement().setDestination(unit, positionX, positionY);
+            this.game.getEngineGame().getSystem(MovementSystem.KEY).setDestination(unit, positionX, positionY);
             unit.setDirectionTargetX(positionX);
             unit.setDirectionTargetY(positionY);
 

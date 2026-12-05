@@ -126,13 +126,13 @@ final class CreepEdgeTable {
             edgeMasks[neighbors] = mask;
         }
 
-        int[] identifiers = new int[EDGE_MASKS];
-        int nextIdentifier = 0;
+        int[] ids = new int[EDGE_MASKS];
+        int nextId = 0;
 
-        for (int mask = 0; mask < identifiers.length; mask++) {
+        for (int mask = 0; mask < ids.length; mask++) {
             for (int edgeMask : edgeMasks) {
                 if (edgeMask == mask) {
-                    identifiers[mask] = nextIdentifier++;
+                    ids[mask] = nextId++;
 
                     break;
                 }
@@ -140,7 +140,7 @@ final class CreepEdgeTable {
         }
 
         for (int neighbors = 0; neighbors < NEIGHBOR_MASKS; neighbors++) {
-            FRAMES[neighbors] = identifiers[edgeMasks[neighbors]];
+            FRAMES[neighbors] = ids[edgeMasks[neighbors]];
         }
     }
 

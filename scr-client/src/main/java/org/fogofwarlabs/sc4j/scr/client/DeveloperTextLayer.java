@@ -22,8 +22,10 @@ final class DeveloperTextLayer {
      */
     private static final class Line {
         private final @NotNull String text;
+
         private final float x;
         private final float y;
+
         private final float height;
         private final int color;
 
@@ -37,9 +39,11 @@ final class DeveloperTextLayer {
          * @param color  the packed color
          */
         private Line(@NotNull String text, float x, float y, float height, int color) {
-            this.text   = text;
-            this.x      = x;
-            this.y      = y;
+            this.text = text;
+
+            this.x = x;
+            this.y = y;
+
             this.height = height;
             this.color  = color;
         }

@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.scr.game.ai;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
+import org.fogofwarlabs.sc4j.scr.content.ScrOrders;
 import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
@@ -253,11 +254,13 @@ final class ComputerRegions {
      * The slowest unit of the region's military, chosen as leader (campaign owners only).
      */
     private final @Nullable Unit @NotNull [] leaders;
+
     private final @Nullable ComputerUnitRecord @NotNull [] firstMilitaryRecords;
     /**
      * The number of non-flying units in the military list.
      */
     private final short @NotNull [] militaryCounts;
+
     private final int @NotNull [] scoutCandidates;
 
     /**
@@ -289,13 +292,15 @@ final class ComputerRegions {
         this.enemyAirStrength       = new short[count];
         this.enemyGroundStrength    = new short[count];
 
-        this.airTargets           = new Unit[count];
-        this.groundTargets        = new Unit[count];
-        this.patrolUnits          = new Unit[count];
-        this.leaders              = new Unit[count];
+        this.airTargets    = new Unit[count];
+        this.groundTargets = new Unit[count];
+        this.patrolUnits   = new Unit[count];
+        this.leaders       = new Unit[count];
+
         this.firstMilitaryRecords = new ComputerUnitRecord[count];
         this.militaryCounts       = new short[count];
-        this.scoutCandidates      = new int[SCOUT_CANDIDATE_CAPACITY];
+
+        this.scoutCandidates = new int[SCOUT_CANDIDATE_CAPACITY];
     }
 
     /**
@@ -1647,7 +1652,7 @@ final class ComputerRegions {
             if ((unit.getStatus() & UnitStatusFlags.BURROWED) != 0) {
                 this.game.getComputerOrders().unburrowToAttack(unit, phase.getInstructionLimit());
             } else if (orderTarget == null) {
-                phase.issueOrder(unit, ScrOrderIds.COMPUTER_AI);
+                phase.assignOrder(unit, ScrOrders.COMPUTER_AI);
             }
         }
     }
@@ -1938,7 +1943,7 @@ final class ComputerRegions {
 
                 Sprite sprite = unit.requireSprite();
 
-                this.game.getComputerOrders().moveTo(unit, (short) sprite.getX(), (short) sprite.getY());
+                this.game.getUnitPointMovement().moveToPoint(unit, (short) sprite.getX(), (short) sprite.getY());
 
                 return false;
             }
@@ -1951,7 +1956,7 @@ final class ComputerRegions {
             if (ComputerTargets.isNear(unit, PATROL_ARRIVAL_DISTANCE, centerX, centerY)) {
                 this.game.getUnitPointMovement().stopAndFaceDestination(unit);
             } else {
-                this.game.getComputerOrders().moveTo(unit, centerX, centerY);
+                this.game.getUnitPointMovement().moveToPoint(unit, centerX, centerY);
             }
 
             return true;
@@ -1985,9 +1990,9 @@ final class ComputerRegions {
 
             this.patrolUnits[index] = unit;
 
-            this.game.getComputerOrders().moveTo(unit,
-                                                 this.game.getComputerTerrain().getRegions().getCenterX(region),
-                                                 this.game.getComputerTerrain().getRegions().getCenterY(region));
+            this.game.getUnitPointMovement().moveToPoint(unit,
+                                                         this.game.getComputerTerrain().getRegions().getCenterX(region),
+                                                         this.game.getComputerTerrain().getRegions().getCenterY(region));
 
             return true;
         }

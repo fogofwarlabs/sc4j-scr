@@ -1,6 +1,8 @@
 package org.fogofwarlabs.sc4j.scr.game.replay;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.entity.Projectile;
+import org.fogofwarlabs.sc4j.engine.entity.pool.EntityAllocator;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkSection;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayFile;
@@ -20,12 +22,11 @@ import org.fogofwarlabs.sc4j.scr.game.player.StartLocation;
 import org.fogofwarlabs.sc4j.scr.game.presentation.MessageLines;
 import org.fogofwarlabs.sc4j.scr.game.presentation.ObserverOverlay;
 import org.fogofwarlabs.sc4j.scr.game.resource.ResourceAreas;
-import org.fogofwarlabs.sc4j.scr.game.sprite.SpriteEffectPool;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.fogofwarlabs.sc4j.scr.game.state.GameSetup;
 import org.fogofwarlabs.sc4j.scr.game.state.VictoryCondition;
-import org.fogofwarlabs.sc4j.scr.game.trigger.TriggerContext;
+import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerContext;
 import org.fogofwarlabs.sc4j.scr.game.visibility.MapVisibility;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -63,6 +64,52 @@ public final class ReplayStartup {
         return settings.getVictoryCondition() != 0 || settings.getCreateInitialUnits() != 0 || settings.getTournamentMode() != 0;
     }
 
+    /**
+     * Checks that a replay's game can start: its victory condition has a trigger resource for the subtype value, and a map-settings game's map
+     * has triggers.
+     *
+     * @return the victory condition of the replay
+     * @throws UnsupportedOperationException if the game start fails
+     */
+    private static @NotNull VictoryCondition checkStart(@NotNull ReplayFile replay, @NotNull ChkFile mapFile) {
+        ReplaySettings settings = replay.getHeader().getSettings();
+        VictoryCondition victory = VictoryCondition.of(settings.getVictoryCondition());
+
+        if (!victory.acceptsSubtypeValue(settings.getSubtypeValue())) {
+            throw Exceptions.newUnsupportedOperationException("Game start fails: {0} has no trigger resource for subtype value {1}.",
+                                                              victory,
+                                                              settings.getSubtypeValue());
+        }
+
+        if (settings.usesMapSettings() && mapFile.getSections(ChkFile.TRIGGER_SECTION).isEmpty()) {
+            throw Exceptions.newUnsupportedOperationException("Map-settings loading requires the TRIG section.");
+        }
+
+        return victory;
+    }
+
+    /**
+     * Creates the world of a replay's start once the start passes its checks ({@link #checkStart}).
+     *
+     * @throws IOException                   if a required installed resource cannot be read
+     * @throws UnsupportedOperationException if the game start fails or the game mode is not represented
+     */
+    private static @NotNull Game createWorld(@NotNull ReplayFile replay,
+                                             @NotNull ChkFile mapFile,
+                                             @NotNull GameData gameData,
+                                             @NotNull ReplayInitialization initialization,
+                                             int viewportWidth, int viewportHeight,
+                                             int instructionLimit) throws IOException {
+        checkStart(replay, mapFile);
+
+        return ReplayLoaderUtils.createInitializedReplayWorld(initialization,
+                                                              replay, mapFile,
+                                                              gameData,
+                                                              viewportWidth, viewportHeight,
+                                                              instructionLimit);
+    }
+
+
     private final @NotNull ReplayInitialization initialization;
     /**
      * The trigger resource of the victory condition ({@link VictoryCondition#getTriggerFile}), or {@code null}.
@@ -81,7 +128,6 @@ public final class ReplayStartup {
 
     private final @NotNull MapVisibility visibility;
     private final ProjectilePhase.@NotNull Context projectiles;
-    private final @NotNull SpriteEffectPool secondarySpriteEffects;
 
     /**
      * Creates a {@link ReplayStartup} instance using installed resources and actual map creation.
@@ -102,16 +148,34 @@ public final class ReplayStartup {
                          @NotNull ReplayInitialization initialization,
                          int viewportWidth, int viewportHeight,
                          int instructionLimit) throws IOException {
+        this(replay, mapFile, gameData, initialization,
+             createWorld(replay, mapFile, gameData, initialization, viewportWidth, viewportHeight, instructionLimit),
+             instructionLimit);
+    }
+
+    /**
+     * Creates a {@link ReplayStartup} instance over the world of the replay created from the session's setup
+     * ({@link ReplayLoaderUtils#createReplaySetup}) with the session's player relations and settings ({@link ReplayLoaderUtils#finishReplayWorld}).
+     *
+     * @param replay           the accepted expansion Melee replay
+     * @param mapFile          the embedded map in original section order
+     * @param gameData         the installed resources
+     * @param initialization   the established fresh offline lifecycle the setup was created with
+     * @param game             the world created from the session's setup, before its startup
+     * @param instructionLimit the interpreter and movement budget
+     * @throws IOException                   if a required installed resource cannot be read
+     * @throws UnsupportedOperationException if the game type, the map triggers or the start locations are not supported, or required state is not initialized
+     */
+    public ReplayStartup(@NotNull ReplayFile replay,
+                         @NotNull ChkFile mapFile,
+                         @NotNull GameData gameData,
+                         @NotNull ReplayInitialization initialization,
+                         @NotNull Game game,
+                         int instructionLimit) throws IOException {
         this.initialization = initialization;
 
         ReplaySettings settings = replay.getHeader().getSettings();
-        VictoryCondition victory = VictoryCondition.of(settings.getVictoryCondition());
-
-        if (!victory.acceptsSubtypeValue(settings.getSubtypeValue())) {
-            throw Exceptions.newUnsupportedOperationException("Game start fails: {0} has no trigger resource for subtype value {1}.",
-                                                              victory,
-                                                              settings.getSubtypeValue());
-        }
+        VictoryCondition victory = checkStart(replay, mapFile);
 
         this.victoryTriggers = victory.getTriggerFile(settings.getSubtypeValue());
         this.teamLeaders     = ReplayLoaderUtils.getTeamLeaders(replay.getHeader());
@@ -123,10 +187,6 @@ public final class ReplayStartup {
         if (settings.usesMapSettings()) {
             for (ChkSection section : mapFile.getSections(ChkFile.TRIGGER_SECTION)) {
                 mapTriggers.add(section.getPayload());
-            }
-
-            if (mapTriggers.isEmpty()) {
-                throw Exceptions.newUnsupportedOperationException("Map-settings loading requires the TRIG section.");
             }
 
             for (ChkSection section : mapFile.getSections(ChkFile.LOCATION_SECTION)) {
@@ -142,11 +202,7 @@ public final class ReplayStartup {
         this.mapLocations      = mapLocations;
         this.mapUnitProperties = mapUnitProperties;
 
-        this.game = ReplayLoaderUtils.createInitializedReplayWorld(initialization,
-                                                                   replay, mapFile,
-                                                                   gameData,
-                                                                   viewportWidth, viewportHeight,
-                                                                   instructionLimit);
+        this.game = game;
 
         MessageLines messageLines = this.game.getInterfaceLink().getMessageLines();
 
@@ -220,19 +276,24 @@ public final class ReplayStartup {
         this.game.setCreepRecession(new CreepRecession(0, CreepRecession.RECORD_COUNT, new int[CreepRecession.LIST_COUNT]));
         this.game.getPathSystem().requireLocalPathSearch().initializeMovementContext(false, 0);
 
-        this.visibility  = new MapVisibility(gameData.getTerrainTileset(this.game.getMap().getTileset()),
-                                             initialization.createInitialMapVisibilityControls());
-        this.projectiles = new ProjectilePhase.Context(replay.getLimits().getEffectiveValues()[GameSetup.BULLET_LIMIT]);
-        this.projectiles.initializeEmptyLists();
-        this.secondarySpriteEffects = new SpriteEffectPool(replay.getLimits().getEffectiveValues()[GameSetup.SECONDARY_SPRITE_EFFECT_LIMIT]);
+        this.visibility = new MapVisibility(gameData.getTerrainTileset(this.game.getMap().getTileset()),
+                                            initialization.createInitialMapVisibilityControls());
 
-        this.game.getUnitSystem().requireUnitRegistry().populateReplayOwners(this.game, initialization.getFrameTiming().getFrameDuration());
+        int bulletLimit = replay.getLimits().getEffectiveValues()[GameSetup.BULLET_LIMIT];
+        EntityAllocator<Projectile> bulletAllocator = this.game.findBulletAllocator();
+
+        this.projectiles = bulletAllocator == null
+                           ? new ProjectilePhase.Context(bulletLimit)
+                           : new ProjectilePhase.Context(bulletAllocator, bulletLimit);
+        this.projectiles.initializeEmptyLists();
+
+        this.game.getUnitRegistrySystem().requireRegistry().populateReplayOwners(this.game, initialization.getFrameTiming().getFrameDuration());
 
         ObserverOverlay observer = gameData.loadObserverOverlay();
 
-        this.game.getUnitSystem().requireUnitRegistry().bindReplaySubscriber(observer.getRecordIdentifier(),
-                                                                             observer.getRecordType(),
-                                                                             observer.getBindingRuntimeFlags());
+        this.game.getUnitRegistrySystem().requireRegistry().bindReplaySubscriber(observer.getRecordId(),
+                                                                                 observer.getRecordType(),
+                                                                                 observer.getBindingRuntimeFlags());
 
         ProductionStatistics statistics = this.game.getPlayerTable().requireProductionStatistics();
 
@@ -254,7 +315,8 @@ public final class ReplayStartup {
 
 
     /**
-     * Creates a {@link GameFrame} instance with the phase contexts once their UI state has been established, and attaches it.
+     * Creates a {@link GameFrame} instance with the phase contexts once their UI state has been established, and attaches it; the secondary sprite
+     * effects are the game's local pool, which the replay's limits established.
      *
      * @param units the startup unit and panel context
      * @return the created {@link GameFrame} instance, which the game retains
@@ -268,7 +330,7 @@ public final class ReplayStartup {
         GameFrame frame = new GameFrame(units,
                                         this.initialization.createMovementContext(),
                                         this.projectiles,
-                                        this.secondarySpriteEffects,
+                                        this.game.getSpriteSystem(),
                                         this.visibility);
 
         this.game.setFrame(frame);
@@ -277,24 +339,24 @@ public final class ReplayStartup {
     }
 
     /**
-     * Creates a {@link TriggerContext} instance with the classic triggers initialized from the established player outcomes,
+     * Creates a {@link ScrTriggerContext} instance with the classic triggers initialized from the established player outcomes,
      * map records and victory resources.
      *
      * @param playerOutcomes      the eight retained main-context outcome bytes
      * @param decodedSessionState the established decoded session state
-     * @return the created {@link TriggerContext} instance
+     * @return the created {@link ScrTriggerContext} instance
      * @throws IOException                   if the installed trigger resource cannot be read
      * @throws IllegalArgumentException      if the outcomes are not eight bytes
      * @throws IllegalStateException         if a playable player slot is empty
      * @throws NullPointerException          if the world was built without game data
      * @throws UnsupportedOperationException if the unit accounting or the player relations are not initialized
      */
-    public @NotNull TriggerContext createTriggers(byte @NotNull [] playerOutcomes, int decodedSessionState) throws IOException {
+    public @NotNull ScrTriggerContext createTriggers(byte @NotNull [] playerOutcomes, int decodedSessionState) throws IOException {
         if (playerOutcomes.length != PlayerTable.PLAYABLE_PLAYER_SLOTS) {
             throw Exceptions.newIllegalArgumentException("Replay trigger outcomes require eight players.");
         }
 
-        TriggerContext triggers = new TriggerContext();
+        ScrTriggerContext triggers = new ScrTriggerContext();
         Player[] triggerPlayers = new Player[PlayerTable.PLAYABLE_PLAYER_SLOTS];
 
         for (int player = 0; player < triggerPlayers.length; player++) {

@@ -1,9 +1,11 @@
 package org.fogofwarlabs.sc4j.scr.game.unit;
 
+import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.entity.pool.GenerationTiming;
 import org.fogofwarlabs.sc4j.engine.entity.pool.SlotList;
 import org.fogofwarlabs.sc4j.engine.entity.pool.SlotPolicy;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * Orders the free unit slots and advances their generations as the native unit pool does.
@@ -13,17 +15,40 @@ import org.jetbrains.annotations.NotNull;
  * moves the head to the next slot, relinks both neighbors and replaces the tail only when the slot is the tail; a freed
  * slot goes right after the head, or becomes head and tail of an empty list with its links unchanged. The generation
  * advances modulo {@code 32} when a slot is initialized, before its commit, and a release keeps it.
+ * <p>
+ * One instance serves one pool: it keeps the free list the pool gives it when it is initialized ({@link #getFreeSlots()}), so the unit pool
+ * reads and writes the native free list links directly, as EUD and saved games do.
  */
-enum UnitSlotPolicy implements SlotPolicy {
-    /**
-     * The native unit slot policy.
-     */
-    INSTANCE;
-
+final class UnitSlotPolicy implements SlotPolicy {
     /**
      * The second pool slot, the tail of the initial free list.
      */
     private static final int SECOND_SLOT = 2;
+
+    private @Nullable SlotList freeSlots;
+
+    /**
+     * Creates a {@link UnitSlotPolicy} instance for one pool, before the pool initializes it.
+     */
+    UnitSlotPolicy() {
+        this.freeSlots = null;
+    }
+
+    /**
+     * Returns the free list of the pool this policy initialized.
+     *
+     * @return the free list
+     * @throws IllegalStateException if no pool initialized this policy yet
+     */
+    @NotNull SlotList getFreeSlots() {
+        SlotList list = this.freeSlots;
+
+        if (list == null) {
+            throw Exceptions.newIllegalStateException("The unit slot policy has no pool yet.");
+        }
+
+        return list;
+    }
 
     /**
      * @return when the pool advances the generation of a slot: {@link GenerationTiming#ON_INITIALIZE}
@@ -34,7 +59,8 @@ enum UnitSlotPolicy implements SlotPolicy {
     }
 
     /**
-     * Returns the generation that follows a generation; the pool keeps the low {@code 16} bits of the result.
+     * Returns the generation that follows a generation; the pool keeps all {@code 32} bits of the result, which an encoded reference holds
+     * ({@link org.fogofwarlabs.sc4j.engine.entity.EntityRef#encode()}). The unit generation counts up by one modulo {@code 32}.
      *
      * @param generation the current generation
      * @return the next generation, {@link UnitHandle#nextGeneration(int)}
@@ -54,6 +80,8 @@ enum UnitSlotPolicy implements SlotPolicy {
      */
     @Override
     public void initialize(@NotNull SlotList freeSlots, int capacity) {
+        this.freeSlots = freeSlots;
+
         freeSlots.setFirst(capacity == 0 ? SlotList.NONE : 1);
         freeSlots.setLast(Math.min(capacity, SECOND_SLOT));
 

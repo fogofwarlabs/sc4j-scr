@@ -80,8 +80,10 @@ final class ComputerSectionTest {
 
 
         private final @NotNull GameData gameData;
+
         private final @NotNull SaveGameLayoutCheck layout;
         private final int frame;
+
         private final @NotNull SaveGameContext context;
 
         /**
@@ -94,9 +96,11 @@ final class ComputerSectionTest {
          */
         private Case(@NotNull GameData gameData, @NotNull SaveGameLayoutCheck layout, int frame, @NotNull SaveGameContext context) {
             this.gameData = gameData;
-            this.layout   = layout;
-            this.frame    = frame;
-            this.context  = context;
+
+            this.layout = layout;
+            this.frame  = frame;
+
+            this.context = context;
         }
 
         /**

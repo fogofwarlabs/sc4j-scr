@@ -1,12 +1,11 @@
 package org.fogofwarlabs.sc4j.scr.game.unit.finder;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.collision.BlockingTest;
-import org.fogofwarlabs.sc4j.engine.collision.UnitCollisionSearch;
-import org.fogofwarlabs.sc4j.engine.spatial.SearchCounter;
-import org.fogofwarlabs.sc4j.engine.spatial.SortedEdgeIndex;
 import org.fogofwarlabs.sc4j.engine.spatial.UnitFilter;
 import org.fogofwarlabs.sc4j.engine.spatial.UnitList;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.content.ScrAddedUnitTypes;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
@@ -22,6 +21,7 @@ import org.fogofwarlabs.sc4j.scr.game.unit.*;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.io.IOException;
 import java.util.Arrays;
 import java.util.function.BiPredicate;
 import java.util.function.Predicate;
@@ -35,8 +35,11 @@ import java.util.function.Predicate;
  * The finder adds what is SC:R: the checks of the classic insertion (pool, type range, subunits), the minimum query dimensions from the
  * {@code units.dat} extents, the collision, placement, movement, Larva and path target queries over the engine queries, and the flying-unit count
  * grid of the flyer repulsion. Terrain occupancy and region notification are separate.
+ * <p>
+ * The finder writes its edges, query markers, search counter and flying-unit counts to a state snapshot and reads them back in place
+ * ({@link #writeSnapshot}, {@link #readSnapshot}).
  */
-public final class UnitSpatialIndex {
+public final class UnitSpatialIndex implements SnapshotContributor {
     /**
      * The number of cells of the flying-unit count grid on each axis.
      */
@@ -163,6 +166,7 @@ public final class UnitSpatialIndex {
     private final @NotNull UnitPool pool;
     private final @NotNull ScrUnitBounds bounds;
     private final @NotNull SortedEdgeIndex<Unit> edges;
+
     private final @NotNull UnitCollisionSearch<Unit> collision;
     private final @NotNull PlacementTest placementTest;
 
@@ -352,6 +356,42 @@ public final class UnitSpatialIndex {
     public void clear() {
         this.repulsion.clear();
         this.edges.clear();
+    }
+
+    /**
+     * Writes this part of the simulation state: the sorted edges with the query markers, the search counter and the query dimensions
+     * ({@link SortedEdgeIndex#writeSnapshot}), then whether the flying-unit count grid is allocated and its counts. The edge indices on the units
+     * are written with the units.
+     *
+     * @param writer the writer of the snapshot
+     */
+    @Override
+    public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
+        this.edges.writeSnapshot(writer);
+
+        byte[] flyingCounts = this.repulsion.getCellCounts();
+
+        if (writer.writePresence(flyingCounts)) {
+            writer.writeBytes(flyingCounts);
+        }
+    }
+
+    /**
+     * Reads this part of the simulation state back, replacing the current values: the sorted edges with the query markers, the search counter
+     * and the query dimensions, then the counts of the flying-unit count grid, into the grid's own storage.
+     *
+     * @param reader the reader of the snapshot
+     * @throws IOException if the snapshot ends early or its values do not fit this part (another size, an unknown reference or a part one side lacks)
+     */
+    @Override
+    public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+        this.edges.readSnapshot(reader);
+
+        byte[] flyingCounts = this.repulsion.getCellCounts();
+
+        if (reader.readPresence(flyingCounts, "flying unit grid")) {
+            reader.readBytes(flyingCounts);
+        }
     }
 
     /**

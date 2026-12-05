@@ -5,9 +5,9 @@ import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.engine.client.audio.AudioBuffer;
 import org.fogofwarlabs.sc4j.engine.client.audio.MusicChannel;
 import org.fogofwarlabs.sc4j.engine.client.audio.MusicPlayer;
-import org.fogofwarlabs.sc4j.engine.client.audio.WaveData;
-import org.fogofwarlabs.sc4j.scr.data.format.casc.CascStorage;
+import org.fogofwarlabs.sc4j.engine.client.audio.VolumeSource;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.SoundPathResolver;
+import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceProvider;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -20,8 +20,9 @@ import java.util.Set;
  * tracks; the engine {@link MusicPlayer} plays them and applies volume, ducking and timed fades on the music bus. Missing output devices or
  * tracks are logged and skipped.
  * <p>
- * The music volume follows the sound settings of the client audio ({@link #applySettings}) from its creation on, so the first track starts at
- * the saved volume.
+ * The player follows the music volume of the client audio ({@link ClientAudio#getMusicVolume()}) from the music's creation on, so the first
+ * track starts at the saved volume: each change of its gain ends a fade-in, a silent gain stops the track, and a gain above silent while no
+ * track is active resumes the current track.
  */
 public final class Music implements AutoCloseable {
     /**
@@ -49,11 +50,6 @@ public final class Music implements AutoCloseable {
      * The gain factor while ducked.
      */
     private static final float DUCKED_LEVEL = 0.75f;
-
-    /**
-     * The applied music gain before the sound settings are first applied.
-     */
-    private static final float UNAPPLIED_VOLUME = -1.0f;
 
     /**
      * The music folder and the extension of the table names (the loader tries {@code .ogg} first for remastered).
@@ -98,7 +94,7 @@ public final class Music implements AutoCloseable {
     private static final int EXPANSION_FOURTH_TRACK_OFFSET = 3;
 
     /**
-     * Track records indexed by track identifier.
+     * Track records indexed by track ID.
      */
     private static final @NotNull List<Track> TRACKS = List.of(new Track("", TrackType.NONE, false, NONE),
                                                                new Track("zerg1", TrackType.GAME, false, 2),
@@ -162,7 +158,7 @@ public final class Music implements AutoCloseable {
          * @param name   the asset name
          * @param type   the playback mode
          * @param fadeIn whether startup fades in
-         * @param next   the following track identifier
+         * @param next   the following track ID
          */
         private Track(@NotNull String name, @NotNull TrackType type, boolean fadeIn, int next) {
             this.name   = name;
@@ -200,7 +196,7 @@ public final class Music implements AutoCloseable {
      * @param race            the race index: Zerg, Terran or Protoss
      * @param campaignMission the campaign mission, {@code 0} outside campaigns
      * @param rotation        the rotation from {@code 0} to {@code 3}
-     * @return the track identifier
+     * @return the track ID
      */
     public static int getGameTrack(int race, int campaignMission, int rotation) {
         boolean knownRace = race >= 0 && race < RACE_TRACKS.length;
@@ -222,27 +218,27 @@ public final class Music implements AutoCloseable {
     }
 
     /**
-     * Returns the track identifier of a table name, for the glue screens that name their track.
+     * Returns the track ID of a table name, for the glue screens that name their track.
      *
      * @param name the track name, for example {@code title} or {@code zrdyroom}
-     * @return the first track identifier of that name, or {@link #NONE}
+     * @return the first track ID of that name, or {@link #NONE}
      */
     public static int findTrack(@NotNull String name) {
-        for (int trackIdentifier = NONE + 1; trackIdentifier < TRACKS.size(); trackIdentifier++) {
-            if (TRACKS.get(trackIdentifier).name.equalsIgnoreCase(name)) {
-                return trackIdentifier;
+        for (int trackId = NONE + 1; trackId < TRACKS.size(); trackId++) {
+            if (TRACKS.get(trackId).name.equalsIgnoreCase(name)) {
+                return trackId;
             }
         }
 
         return NONE;
     }
 
-    private static boolean isTrack(int trackIdentifier) {
-        return trackIdentifier > NONE && trackIdentifier < TRACKS.size();
+    private static boolean isTrack(int trackId) {
+        return trackId > NONE && trackId < TRACKS.size();
     }
 
-    private static boolean isGameTrack(int trackIdentifier) {
-        return isTrack(trackIdentifier) && TRACKS.get(trackIdentifier).type == TrackType.GAME;
+    private static boolean isGameTrack(int trackId) {
+        return isTrack(trackId) && TRACKS.get(trackId).type == TrackType.GAME;
     }
 
     private static @Nullable MusicChannel openChannel(@Nullable ClientAudio audio) {
@@ -260,39 +256,43 @@ public final class Music implements AutoCloseable {
     }
 
 
-    private final @NotNull CascStorage storage;
+    private final @NotNull ScrResourceProvider resources;
     private @NotNull SoundPathResolver.AudioSet audioSet;
 
     private final @Nullable ClientAudio audio;
     private final @NotNull MusicPlayer player;
+    /**
+     * Resumes the current track when the music volume rises from silent ({@link #followVolume}).
+     */
+    private final VolumeSource.@NotNull Listener volumeListener;
 
     /**
      * The current track.
      */
     private int track;
-    /**
-     * The music gain of the sound settings last applied, {@link #UNAPPLIED_VOLUME} before the first.
-     */
-    private float appliedVolume;
 
     /**
-     * Creates a {@link Music} instance with its music channel on the client audio, at the music volume of the audio's sound settings.
+     * Creates a {@link Music} instance with its music channel on the client audio, at the audio's music volume, which it follows from then on.
      *
-     * @param storage the installed game storage
-     * @param audio   the client audio, or {@code null} to play no music
+     * @param resources the resource provider of the installation
+     * @param audio     the client audio, or {@code null} to play no music
      */
-    public Music(@NotNull CascStorage storage, @Nullable ClientAudio audio) {
-        this.storage  = storage;
-        this.audioSet = SoundPathResolver.AudioSet.REMASTERED;
+    public Music(@NotNull ScrResourceProvider resources, @Nullable ClientAudio audio) {
+        this.resources = resources;
+        this.audioSet  = SoundPathResolver.AudioSet.REMASTERED;
 
-        this.audio  = audio;
-        this.player = new MusicPlayer(openChannel(audio), audio == null ? null : audio.getMusicBus(),
-                                      DUCKED_LEVEL, FADE_IN_STEP, FADE_OUT_STEP, FADE_PERIOD_MILLISECONDS);
+        this.audio          = audio;
+        this.player         = new MusicPlayer(openChannel(audio), audio == null ? null : audio.getMusicBus(),
+                                              DUCKED_LEVEL, FADE_IN_STEP, FADE_OUT_STEP, FADE_PERIOD_MILLISECONDS);
+        this.volumeListener = this::followVolume;
 
-        this.track         = NONE;
-        this.appliedVolume = UNAPPLIED_VOLUME;
+        this.track = NONE;
 
-        this.applySettings();
+        // The player takes each new gain first; the resume rule hears the change after it.
+        if (audio != null) {
+            this.player.setVolumeSource(audio.getMusicVolume());
+            audio.getMusicVolume().addListener(this.volumeListener);
+        }
     }
 
     /**
@@ -319,45 +319,6 @@ public final class Music implements AutoCloseable {
     }
 
     /**
-     * Sets the volume and audibility, resets fading and applies the gain; a volume of {@code 0} stops playback, otherwise an inactive channel
-     * resumes.
-     *
-     * @param volume  the music gain from the settings
-     * @param audible whether music is audible
-     */
-    public void setVolume(float volume, boolean audible) {
-        this.player.setVolume(volume, audible);
-
-        if (this.player.getVolume() == 0.0f) {
-            this.stop();
-        } else if (!this.player.isActive()) {
-            this.resume();
-        }
-    }
-
-    /**
-     * Applies the music gain and audibility of the client audio's sound settings ({@link #setVolume}) when the gain changed since it was last
-     * applied; without client audio nothing plays and nothing is applied.
-     */
-    public void applySettings() {
-        ClientAudio current = this.audio;
-
-        if (current == null) {
-            return;
-        }
-
-        SoundSettings sound = current.getSoundSettings();
-        float volume = sound.getMusicGain();
-
-        if (volume == this.appliedVolume) {
-            return;
-        }
-
-        this.appliedVolume = volume;
-        this.setVolume(volume, sound.isMusicAudible());
-    }
-
-    /**
      * Sets whether music is ducked and immediately applies the resulting gain.
      *
      * @param ducked whether music is ducked
@@ -370,24 +331,24 @@ public final class Music implements AutoCloseable {
     /**
      * Starts a track when the music channel is idle, applying the track's fade-in flag.
      *
-     * @param trackIdentifier the track identifier
+     * @param trackId the track ID
      */
-    public void start(int trackIdentifier) {
+    public void start(int trackId) {
         if (this.player.isPlaying()) {
             return;
         }
 
-        this.startTrack(trackIdentifier);
+        this.startTrack(trackId);
     }
 
     /**
      * Fades out the current music before starting the requested track.
      *
-     * @param trackIdentifier the track identifier
+     * @param trackId the track ID
      */
-    public void switchTo(int trackIdentifier) {
+    public void switchTo(int trackId) {
         this.fadeOut();
-        this.start(trackIdentifier);
+        this.start(trackId);
     }
 
     /**
@@ -401,35 +362,35 @@ public final class Music implements AutoCloseable {
         this.startTrack(this.track);
     }
 
-    private void startTrack(int trackIdentifier) {
-        if (!isTrack(trackIdentifier) || !TRACKS.get(trackIdentifier).fadeIn) {
-            this.play(trackIdentifier);
+    private void startTrack(int trackId) {
+        if (!isTrack(trackId) || !TRACKS.get(trackId).fadeIn) {
+            this.play(trackId);
 
             return;
         }
 
         this.player.startFadeIn();
-        this.play(trackIdentifier);
+        this.play(trackId);
     }
 
     /**
      * Selects a track, stops previous playback and loads it without ducking, repeating tracks marked for looping.
      *
-     * @param trackIdentifier the track identifier
+     * @param trackId the track ID
      */
-    public void play(int trackIdentifier) {
-        if (this.player.isActive() && trackIdentifier == this.track && this.player.isPlaying()) {
+    public void play(int trackId) {
+        if (this.player.isActive() && trackId == this.track && this.player.isPlaying()) {
             return;
         }
 
-        this.track = trackIdentifier;
+        this.track = trackId;
         this.stop();
 
-        if (!isTrack(trackIdentifier)) {
+        if (!isTrack(trackId)) {
             return;
         }
 
-        Track entry = TRACKS.get(trackIdentifier);
+        Track entry = TRACKS.get(trackId);
 
         this.player.clearDucking();
 
@@ -439,7 +400,7 @@ public final class Music implements AutoCloseable {
             return;
         }
 
-        String path = new SoundPathResolver(this.storage, "", this.audioSet).resolveAsset(TRACK_FOLDER + entry.name + TRACK_EXTENSION);
+        String path = this.resources.createSoundPaths("", this.audioSet).resolveAsset(TRACK_FOLDER + entry.name + TRACK_EXTENSION);
 
         if (path == null) {
             LOGGER.warning("MUSIC SKIPPED: " + TRACK_FOLDER + entry.name + " is not installed.");
@@ -448,7 +409,7 @@ public final class Music implements AutoCloseable {
         }
 
         try {
-            AudioBuffer track = current.getMixer().createBuffer(WaveData.decode(this.storage.readFile(path)).toSoundClip());
+            AudioBuffer track = current.getMixer().createBuffer(current.getSoundDecoder().decode(this.resources.readFile(path)).toSoundClip());
 
             this.player.play(track, entry.type == TrackType.LOOP);
         } catch (IOException | RuntimeException exception) {
@@ -485,6 +446,18 @@ public final class Music implements AutoCloseable {
         }
 
         this.play(getNextTrack(this.track, campaignMission));
+    }
+
+    /**
+     * Resumes the current track when the music volume is above silent and no track is active, after the player took the volume's new gain: a
+     * silent gain has stopped the track, and a gain that rises again starts it once more.
+     *
+     * @param volume the music volume
+     */
+    private void followVolume(@NotNull VolumeSource volume) {
+        if (volume.getGain() > 0.0f && !this.player.isActive()) {
+            this.resume();
+        }
     }
 
 
@@ -536,11 +509,18 @@ public final class Music implements AutoCloseable {
      *         <p>
      *         However, implementers of this interface are strongly encouraged
      *         to make their {@code close} methods idempotent.
-     * @implSpec Stops the music and releases its music channel; the client audio stays open.
+     * @implSpec Stops following the music volume, stops the music and releases its music channel; the client audio stays open.
      */
     @Override
     public void close() {
+        ClientAudio current = this.audio;
+
         IgnoreException.execute(
+                () -> {
+                    if (current != null) {
+                        current.getMusicVolume().removeListener(this.volumeListener);
+                    }
+                },
                 this.player::close
         );
     }

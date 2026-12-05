@@ -15,6 +15,10 @@ import org.fogofwarlabs.sc4j.scr.game.save.pool.*;
 import org.fogofwarlabs.sc4j.scr.game.save.section.*;
 import org.fogofwarlabs.sc4j.scr.game.session.LiveGame;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.MeleeGameSetup;
+import org.fogofwarlabs.sc4j.scr.game.sprite.SpriteEffect;
+import org.fogofwarlabs.sc4j.scr.game.sprite.SpriteEffectPool;
+import org.fogofwarlabs.sc4j.scr.game.sprite.SpritePool;
+import org.fogofwarlabs.sc4j.scr.game.sprite.SpriteSystem;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.fogofwarlabs.sc4j.scr.game.test.GameTestResources;
@@ -35,9 +39,9 @@ import java.nio.file.Path;
 import java.util.*;
 
 /**
- * Checks the local relation table that a saved game holds after it is read into a started replay or live game, and compares the saved games that SC4J
- * writes and reads with the native saves made at the same frame of the replayed game. The table is read and written at its offset in the saved game
- * structure, whose layout is part of the save file format.
+ * Checks the local relation table that a saved game holds after it is read into a started replay or live game and the fog metadata that the reader
+ * registers for its secondary thingies, and compares the saved games that SC4J writes and reads with the native saves made at the same frame of the
+ * replayed game. The table is read and written at its offset in the saved game structure, whose layout is part of the save file format.
  */
 @RequiresInstallation
 final class SaveGameTest {
@@ -99,6 +103,11 @@ final class SaveGameTest {
     private static final int PATH_RECORD_SIZE = 0x80;
 
     private static final int SETTINGS_COUNT = 19;
+
+    /**
+     * The mask of the unit type word of a secondary thingy's life.
+     */
+    private static final int WORD_MASK = 0xFFFF;
 
     private static final @NotNull Set<String> TRIGGERS_AND_SETTINGS = Set.of("forces", "triggers", "settings");
     private static final @NotNull Set<String> ALL_PARTS = Set.of("random", "resources", "forces", "units", "bullets", "orders", "triggers",
@@ -281,6 +290,24 @@ final class SaveGameTest {
         return copy;
     }
 
+    /**
+     * Collects the fog sprites of the active secondary thingies.
+     *
+     * @param thingies the secondary thingies
+     * @return the unit type word of each thingy's life by the pool index of its sprite
+     */
+    private static @NotNull Map<Integer, Integer> collectFogSprites(@NotNull SpriteEffectPool thingies) {
+        Map<Integer, Integer> fogSprites = new TreeMap<>();
+
+        for (int poolIndex = thingies.getFirstActiveIndex(); poolIndex >= 0; poolIndex = thingies.getNextIndex(poolIndex)) {
+            SpriteEffect thingy = thingies.getSpriteEffect(poolIndex);
+
+            fogSprites.put(thingy.getSprite().getPoolIndex(), thingy.getLife() & WORD_MASK);
+        }
+
+        return fogSprites;
+    }
+
 
     @Test
     void read_should_rebuild_the_local_relation_table_when_the_saved_bytes_differ() throws Exception {
@@ -331,7 +358,7 @@ final class SaveGameTest {
                                                                    RunningGameScenario.INSTRUCTION_LIMIT);
 
                 savedLive.startSession(saved.getGame(), saved.getFrameTiming());
-                saved.start(0, 0);
+                saved.start(0);
 
                 Assertions.assertNull(saved.getFailure(), "The live game must start before it is saved.");
 
@@ -393,7 +420,7 @@ final class SaveGameTest {
                                                                     RunningGameScenario.INSTRUCTION_LIMIT);
 
                 loadedLive.startSession(loaded.getGame(), loaded.getFrameTiming());
-                loaded.start(0, 0);
+                loaded.start(0);
 
                 Assertions.assertNull(loaded.getFailure(), "The saved live game must start before its parts are read.");
                 Assertions.assertEquals(localPlayer, loadedLive.getLocalPlayer());
@@ -422,6 +449,36 @@ final class SaveGameTest {
                                             "A loaded live game colors player " + player + " for alliance " + alliance + ".");
                 }
             }
+        }
+    }
+
+    @Test
+    void read_should_register_the_fog_metadata_of_the_secondary_thingies() throws Exception {
+        String saveName = GameTestResources.SAVE_TOM_AND_JERRY;
+        SaveGameFile file = SaveGameFile.parse(Files.readAllBytes(GameTestResources.getPath(saveName)));
+        int frame = SaveGameLayoutCheck.readGameFrame(file.getGameStructure());
+        ReplayFile replay = ReplayFile.parse(Files.readAllBytes(GameTestResources.getPath(GameTestResources.getSaveReplay(saveName))));
+
+        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
+            ReplayRuntime loaded = SaveGameRoundTripScenario.startSavedGame(gameData, file, replay, frame);
+
+            SaveGameUtils.read(file, new SaveGameContext(loaded, null));
+
+            SpriteSystem sprites = loaded.getGame().getSpriteSystem();
+            SpritePool spritePool = sprites.requireSpritePool();
+            Map<Integer, Integer> loadedFogSprites = collectFogSprites(sprites.requireSecondarySpriteEffectPool());
+
+            Assertions.assertFalse(loadedFogSprites.isEmpty(), "The saved game keeps fog sprites.");
+
+            for (Map.Entry<Integer, Integer> fogSprite : loadedFogSprites.entrySet()) {
+                Assertions.assertTrue(spritePool.hasFogMetadata(fogSprite.getKey()), "A loaded fog sprite has fog metadata.");
+                Assertions.assertEquals(fogSprite.getValue(), spritePool.getFogUnitType(fogSprite.getKey()));
+            }
+
+            // A restore rebuilds the secondary thingies from the fog metadata of the sprites.
+            sprites.rebuildSecondarySpriteEffects();
+
+            Assertions.assertEquals(loadedFogSprites, collectFogSprites(sprites.requireSecondarySpriteEffectPool()));
         }
     }
 
@@ -932,7 +989,7 @@ final class SaveGameTest {
             int mismatch = -1;
 
             while (SaveGameRoundTripScenario.stepFrame(simulated) & SaveGameRoundTripScenario.stepFrame(loaded)) {
-                if (simulated.getGame().computeStateHash() != loaded.getGame().computeStateHash()) {
+                if (simulated.getGame().getEngineGame().computeStateHash() != loaded.getGame().getEngineGame().computeStateHash()) {
                     mismatch = simulated.getGame().getCurrentFrame();
 
                     break;

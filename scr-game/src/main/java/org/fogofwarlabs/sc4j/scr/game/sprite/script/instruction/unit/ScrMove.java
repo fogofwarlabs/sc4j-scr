@@ -44,7 +44,7 @@ public final class ScrMove extends ScrInstruction implements ScrModeOneStep {
     public @NotNull AnimationStep execute(@NotNull AnimationContext context) {
         ScrImageTarget target = getTarget(context);
 
-        this.checkPreviewSupport(context, target);
+        this.checkPreviewSupport(target);
 
         Unit unit = this.requireUnit(target);
         int speed = target.getGame().getUnitSpeed().calculateModifiedSpeed(unit, this.speed << IscriptExecutor.MOVEMENT_FRACTION_BITS);

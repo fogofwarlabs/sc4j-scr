@@ -1,8 +1,8 @@
 package org.fogofwarlabs.sc4j.scr.render.hd;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.scr.data.format.casc.CascStorage;
 import org.fogofwarlabs.sc4j.scr.data.format.image.AnimFile;
+import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceProvider;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -125,24 +125,26 @@ final class HdFoliage {
     /**
      * Creates an {@link HdFoliage} instance with the foliage of a tileset, or returns {@code null} when the installed data has none for it.
      *
-     * @param storage     the borrowed CASC storage
+     * @param resources   the resource provider of the installation
      * @param prefix      the asset quality prefix ({@code ""} or {@code "HD2/"})
      * @param skin        the skin folder, or {@code null}
      * @param tilesetName the tileset file name
      * @return the created {@link HdFoliage} instance, or {@code null} without foliage data or when type counts differ
      * @throws IOException if a foliage resource cannot be read or parsed
      */
-    static @Nullable HdFoliage load(@NotNull CascStorage storage, @NotNull String prefix, @Nullable String skin, @NotNull String tilesetName) throws IOException {
-        String folder = skin != null && storage.hasFile(skin + "/TileSet/foliage.bin") ? skin + "/TileSet/" : "TileSet/";
-        String animationPath = skin != null && storage.hasFile(prefix + skin + "/TileSet/foliage.anim")
+    static @Nullable HdFoliage load(@NotNull ScrResourceProvider resources, @NotNull String prefix, @Nullable String skin,
+                                    @NotNull String tilesetName) throws IOException {
+        String folder = skin != null && resources.containsFile(skin + "/TileSet/foliage.bin") ? skin + "/TileSet/" : "TileSet/";
+        String animationPath = skin != null && resources.containsFile(prefix + skin + "/TileSet/foliage.anim")
                                ? prefix + skin + "/TileSet/foliage.anim"
                                : prefix + "TileSet/foliage.anim";
 
-        if (!storage.hasFile(folder + "foliage.bin") || !storage.hasFile(folder + tilesetName + ".fol") || !storage.hasFile(animationPath)) {
+        if (!resources.containsFile(folder + "foliage.bin") || !resources.containsFile(folder + tilesetName + ".fol") ||
+            !resources.containsFile(animationPath)) {
             return null;
         }
 
-        ByteBuffer types = ByteBuffer.wrap(storage.readFile(folder + "foliage.bin")).order(ByteOrder.LITTLE_ENDIAN);
+        ByteBuffer types = ByteBuffer.wrap(resources.readFile(folder + "foliage.bin")).order(ByteOrder.LITTLE_ENDIAN);
         int typeCount = types.capacity() / TYPE_SIZE;
         float[] typeFloats = new float[typeCount * TYPE_FLOATS];
         int[] typeInts = new int[typeCount * TYPE_INTS];
@@ -157,7 +159,7 @@ final class HdFoliage {
             }
         }
 
-        byte[] contents = storage.readFile(folder + tilesetName + ".fol");
+        byte[] contents = resources.readFile(folder + tilesetName + ".fol");
         ByteBuffer foliage = ByteBuffer.wrap(contents).order(ByteOrder.LITTLE_ENDIAN);
         int entryCount = foliage.getInt(FOL_ENTRY_COUNT_OFFSET);
 
@@ -181,7 +183,7 @@ final class HdFoliage {
             System.arraycopy(contents, offset + Float.BYTES, bitSets, entry * bitSetBytes, bitSetBytes);
         }
 
-        return new HdFoliage(typeFloats, typeInts, typeCount, chances, bitSets, bitSetBytes, AnimFile.parse(storage.readFile(animationPath)));
+        return new HdFoliage(typeFloats, typeInts, typeCount, chances, bitSets, bitSetBytes, AnimFile.parse(resources.readFile(animationPath)));
     }
 
     /**
@@ -249,10 +251,12 @@ final class HdFoliage {
     private final float @NotNull [] typeFloats;
     private final int @NotNull [] typeInts;
     private final int typeCount;
+
     private final float @NotNull [] chances;
     private final byte @NotNull [] bitSets;
     private final int bitSetBytes;
     private final int entryCount;
+
     private final @NotNull AnimFile animations;
 
     private int width;
@@ -275,14 +279,16 @@ final class HdFoliage {
     private HdFoliage(float @NotNull [] typeFloats, int @NotNull [] typeInts, int typeCount,
                       float @NotNull [] chances, byte @NotNull [] bitSets, int bitSetBytes,
                       @NotNull AnimFile animations) {
-        this.typeFloats  = typeFloats;
-        this.typeInts    = typeInts;
-        this.typeCount   = typeCount;
+        this.typeFloats = typeFloats;
+        this.typeInts   = typeInts;
+        this.typeCount  = typeCount;
+
         this.chances     = chances;
         this.bitSets     = bitSets;
         this.bitSetBytes = bitSetBytes;
         this.entryCount  = chances.length;
-        this.animations  = animations;
+
+        this.animations = animations;
 
         this.width  = 0;
         this.height = 0;

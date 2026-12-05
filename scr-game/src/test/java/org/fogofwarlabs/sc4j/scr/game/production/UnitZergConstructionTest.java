@@ -1,19 +1,24 @@
 package org.fogofwarlabs.sc4j.scr.game.production;
 
+import org.fogofwarlabs.sc4j.engine.action.ActionRequest;
+import org.fogofwarlabs.sc4j.engine.action.ActionVerdict;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
-import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
+import org.fogofwarlabs.sc4j.scr.content.ScrUnits;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.data.format.dat.DatTable;
 import org.fogofwarlabs.sc4j.scr.data.format.dat.UnitsDat;
+import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayCommandIds;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.SelectionRequest;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
 import org.fogofwarlabs.sc4j.scr.game.ai.UnitStrengthTable;
 import org.fogofwarlabs.sc4j.scr.game.creep.CreepField;
 import org.fogofwarlabs.sc4j.scr.game.creep.CreepRecession;
+import org.fogofwarlabs.sc4j.scr.game.frame.GameFrame;
+import org.fogofwarlabs.sc4j.scr.game.frame.GameFrameScenario;
 import org.fogofwarlabs.sc4j.scr.game.order.OrderPool;
 import org.fogofwarlabs.sc4j.scr.game.order.UnitSelection;
 import org.fogofwarlabs.sc4j.scr.game.player.Player;
@@ -21,6 +26,7 @@ import org.fogofwarlabs.sc4j.scr.game.player.PlayerTypes;
 import org.fogofwarlabs.sc4j.scr.game.player.ProductionStatistics;
 import org.fogofwarlabs.sc4j.scr.game.player.UnitAccounting;
 import org.fogofwarlabs.sc4j.scr.game.presentation.CommandErrorEvents;
+import org.fogofwarlabs.sc4j.scr.game.replay.NativeCommandScenario;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.fogofwarlabs.sc4j.scr.game.state.GameRulesVersion;
@@ -29,7 +35,6 @@ import org.fogofwarlabs.sc4j.scr.game.terrain.GameMapScenario;
 import org.fogofwarlabs.sc4j.scr.game.terrain.MapTileFlags;
 import org.fogofwarlabs.sc4j.scr.game.terrain.TerrainContours;
 import org.fogofwarlabs.sc4j.scr.game.test.PlayerProgressTestUtils;
-import org.fogofwarlabs.sc4j.scr.game.test.UnitTestUtils;
 import org.fogofwarlabs.sc4j.scr.game.unit.*;
 import org.fogofwarlabs.sc4j.scr.game.unit.finder.UnitSpatialIndex;
 import org.jetbrains.annotations.NotNull;
@@ -70,7 +75,7 @@ final class UnitZergConstructionTest {
     private static final int NYDUS_X = HATCHERY_TILE * TerrainTileset.TILE_SIZE;
     private static final int NYDUS_Y = HATCHERY_TILE * TerrainTileset.TILE_SIZE;
     /**
-     * The pool index of the unit that stands in for a Nydus Canal's exit.
+     * The pool index of the unit that stands in for a Nydus Canal's exit, a free slot of the world's unit pool.
      */
     private static final int NYDUS_EXIT_POOL_INDEX = 2;
     /**
@@ -90,7 +95,7 @@ final class UnitZergConstructionTest {
      */
     private static final int TILESET = 0;
     /**
-     * The tile identifier of every tile of the world: tile group {@code 8}, without creep.
+     * The tile ID of every tile of the world: tile group {@code 8}, without creep.
      */
     private static final int PLAIN_TILE = 128;
     /**
@@ -111,7 +116,7 @@ final class UnitZergConstructionTest {
      */
     private static final int PLAYER = 0;
     /**
-     * The player identifier of the test player.
+     * The player ID of the test player.
      */
     private static final int PLAYER_ID = 0;
     /**
@@ -190,7 +195,7 @@ final class UnitZergConstructionTest {
      */
     private static final int CREEP_TILE_GROUP = 0x10;
     /**
-     * The tile group bits of a tile identifier.
+     * The tile group bits of a tile ID.
      */
     private static final int TILE_GROUP_MASK = 0x7FF0;
     /**
@@ -248,7 +253,7 @@ final class UnitZergConstructionTest {
 
         GameMapScenario.setOverlays(map, new int[MAP_TILE_COUNT]);
 
-        Game game = Game.create(gameData, map, new LcgRandom(0));
+        Game game = Game.create(gameData, map, 0);
 
         game.getUnitSystem().initializeUnitPool(UNIT_CAPACITY);
         game.getSpriteSystem().initializeSpritePool(SPRITE_POOL_CAPACITY);
@@ -428,6 +433,13 @@ final class UnitZergConstructionTest {
         hatchery.setThirdLarvaSideCount(THIRD_LARVA_SIDE_COUNT);
         hatchery.setFourthLarvaSideCount(FOURTH_LARVA_SIDE_COUNT);
 
+        UnitPoolScenario.commitInitializedUnits(pool, UNIT_POOL_INDEX);
+
+        GameFrame gameFrame = GameFrameScenario.createFrame(game, gameData);
+
+        gameFrame.prepare(0, gameFrame.getViewport(), INSTRUCTION_LIMIT);
+        game.setFrame(gameFrame);
+
         UnitSelection selection = new UnitSelection(pool, false, NO_TEAM_SIZE, LOCAL_PLAYER);
 
         game.setSelection(selection);
@@ -437,9 +449,13 @@ final class UnitZergConstructionTest {
         selection.execute(game, new SelectionRequest(SelectionRequest.Operation.REPLACE, HANDLE_WIDTH, new long[]{handle}), PLAYER);
 
         Player player = game.getPlayerTable().getPlayer(PLAYER);
+        ActionRequest request = NativeCommandScenario.createRequest(game, PLAYER, ReplayCommandIds.BUILDING_MORPH);
 
-        Assertions.assertTrue(game.getUnitProduction().morphBuilding(PLAYER, ScrUnitIds.ZERG_LAIR, INSTRUCTION_LIMIT));
         Assertions.assertNotNull(player);
+        Assertions.assertSame(ActionVerdict.ALLOWED, game.getEngineGame().getPlayerActions().checkTraining(request, hatchery, ScrUnits.ZERG_LAIR));
+        Assertions.assertEquals(ScrUnitIds.NONE, hatchery.getFirstBuildQueueType());
+        Assertions.assertEquals(STARTING_MINERALS, player.getMinerals());
+        Assertions.assertTrue(game.getUnitProduction().morph(request, ScrUnitIds.ZERG_LAIR));
 
         Assertions.assertEquals(STARTING_MINERALS, player.getMinerals());
         Assertions.assertEquals(STARTING_GAS, player.getGas());
@@ -492,7 +508,7 @@ final class UnitZergConstructionTest {
         int centerTile = HATCHERY_Y / TerrainTileset.TILE_SIZE * map.getWidth() + HATCHERY_X / TerrainTileset.TILE_SIZE;
 
         Assertions.assertNotEquals(0, map.getTileFlags(centerTile) & MapTileFlags.OCCUPIED);
-        Assertions.assertEquals(CREEP_TILE_GROUP, map.getTileIdentifier(centerTile) & TILE_GROUP_MASK);
+        Assertions.assertEquals(CREEP_TILE_GROUP, map.getTileId(centerTile) & TILE_GROUP_MASK);
     }
 
     @Test
@@ -714,7 +730,7 @@ final class UnitZergConstructionTest {
 
         int minerals = player.getMinerals();
 
-        canal.setNydusExit(UnitTestUtils.createUnit(NYDUS_EXIT_POOL_INDEX));
+        canal.setNydusExit(game.getUnitSystem().requireUnitPool().getUnit(NYDUS_EXIT_POOL_INDEX));
 
         Assertions.assertFalse(game.getUnitConstruction().cancelBuildingUnit(canal, INSTRUCTION_LIMIT));
         Assertions.assertEquals(minerals, player.getMinerals());
@@ -783,7 +799,7 @@ final class UnitZergConstructionTest {
         Assertions.assertEquals(DRONE_TYPE, drone.getUnitId());
         Assertions.assertEquals(RESET_COLLISION_ORDER, drone.getPrimaryOrder());
         Assertions.assertEquals(1, events.getCount());
-        Assertions.assertEquals(CANNOT_BUILD_THERE_TEXT, events.get(0).getTextIdentifier());
+        Assertions.assertEquals(CANNOT_BUILD_THERE_TEXT, events.get(0).getTextId());
         Assertions.assertEquals(CommandErrorEvents.Sound.BLOCKED_BUILD_LOCATION, events.get(0).getSound());
         Assertions.assertEquals(PLAYER, events.get(0).getPlayer());
     }

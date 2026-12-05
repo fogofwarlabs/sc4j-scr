@@ -1,7 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.unit.finder;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.spatial.UnitBounds;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
 import org.fogofwarlabs.sc4j.scr.game.sprite.Sprite;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
@@ -13,7 +12,7 @@ import org.jetbrains.annotations.Nullable;
  * dimensions of the unit type, read as signed WORDs, from the type table the finder last received. A unit with a hidden sprite is not placed.
  * Every read requires the unit sprite.
  */
-final class ScrUnitBounds implements UnitBounds<Unit> {
+final class ScrUnitBounds {
     private @Nullable ScrUnitTypeView units;
 
     /**
@@ -37,7 +36,6 @@ final class ScrUnitBounds implements UnitBounds<Unit> {
      * @return the left edge of the unit
      * @throws IllegalStateException if the unit has no sprite or no type table is set
      */
-    @Override
     public int getLeft(@NotNull Unit unit) {
         return (short) unit.requireSprite().getX() - (short) this.requireUnitTypes().getDimensionLeft(unit.getUnitId());
     }
@@ -47,7 +45,6 @@ final class ScrUnitBounds implements UnitBounds<Unit> {
      * @return the top edge of the unit
      * @throws IllegalStateException if the unit has no sprite or no type table is set
      */
-    @Override
     public int getTop(@NotNull Unit unit) {
         return (short) unit.requireSprite().getY() - (short) this.requireUnitTypes().getDimensionUp(unit.getUnitId());
     }
@@ -57,7 +54,6 @@ final class ScrUnitBounds implements UnitBounds<Unit> {
      * @return the right edge of the unit, inclusive
      * @throws IllegalStateException if the unit has no sprite or no type table is set
      */
-    @Override
     public int getRight(@NotNull Unit unit) {
         return (short) unit.requireSprite().getX() + (short) this.requireUnitTypes().getDimensionRight(unit.getUnitId());
     }
@@ -67,7 +63,6 @@ final class ScrUnitBounds implements UnitBounds<Unit> {
      * @return the bottom edge of the unit, inclusive
      * @throws IllegalStateException if the unit has no sprite or no type table is set
      */
-    @Override
     public int getBottom(@NotNull Unit unit) {
         return (short) unit.requireSprite().getY() + (short) this.requireUnitTypes().getDimensionDown(unit.getUnitId());
     }
@@ -77,7 +72,6 @@ final class ScrUnitBounds implements UnitBounds<Unit> {
      * @return the width of the unit's bounds in pixels: the left and right dimensions plus one, as a signed WORD
      * @throws IllegalStateException if no type table is set
      */
-    @Override
     public int getWidth(@NotNull Unit unit) {
         ScrUnitTypeView unitTypes = this.requireUnitTypes();
         int unitType = unit.getUnitId();
@@ -90,7 +84,6 @@ final class ScrUnitBounds implements UnitBounds<Unit> {
      * @return the height of the unit's bounds in pixels: the up and down dimensions plus one, as a signed WORD
      * @throws IllegalStateException if no type table is set
      */
-    @Override
     public int getHeight(@NotNull Unit unit) {
         ScrUnitTypeView unitTypes = this.requireUnitTypes();
         int unitType = unit.getUnitId();
@@ -103,7 +96,6 @@ final class ScrUnitBounds implements UnitBounds<Unit> {
      * @return the x coordinate of the point a nearest search measures the unit from: the sprite position as a signed WORD
      * @throws IllegalStateException if the unit has no sprite
      */
-    @Override
     public int getCenterX(@NotNull Unit unit) {
         return (short) unit.requireSprite().getX();
     }
@@ -113,7 +105,6 @@ final class ScrUnitBounds implements UnitBounds<Unit> {
      * @return the y coordinate of the point a nearest search measures the unit from: the sprite position as a signed WORD
      * @throws IllegalStateException if the unit has no sprite
      */
-    @Override
     public int getCenterY(@NotNull Unit unit) {
         return (short) unit.requireSprite().getY();
     }
@@ -123,7 +114,6 @@ final class ScrUnitBounds implements UnitBounds<Unit> {
      * @return {@code true} if the unit's sprite is not hidden, so a search around it starts at its own edges, {@code false} if it is hidden and a search around it starts at its sprite position
      * @throws IllegalStateException if the unit has no sprite
      */
-    @Override
     public boolean isPlaced(@NotNull Unit unit) {
         return (unit.requireSprite().getFlags() & Sprite.FLAG_HIDDEN) == 0;
     }

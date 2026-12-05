@@ -2,7 +2,6 @@ package org.fogofwarlabs.sc4j.scr.game.unit;
 
 import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
-import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayFile;
@@ -62,7 +61,7 @@ final class UnitLifecycleTest {
      */
     private static final int CURRENT_QUEUE_INDEX = 2;
     /**
-     * The unit type identifier {@code None} that an emptied queue WORD holds.
+     * The unit type ID {@code None} that an emptied queue WORD holds.
      */
     private static final int NO_UNIT_TYPE = 228;
     private static final int INSTRUCTION_LIMIT = 1000;
@@ -97,7 +96,7 @@ final class UnitLifecycleTest {
      * @return the created {@link Game} instance
      */
     private static @NotNull Game createGame(@NotNull GameData data, @NotNull Player player) {
-        Game game = Game.create(data, new GameMap(MAP_DIMENSION, MAP_DIMENSION, 0, new int[MAP_TILE_COUNT]), new LcgRandom(1));
+        Game game = Game.create(data, new GameMap(MAP_DIMENSION, MAP_DIMENSION, 0, new int[MAP_TILE_COUNT]), 1);
 
         game.getPlayerTable().setPlayer(PLAYER, player);
 
@@ -324,7 +323,7 @@ final class UnitLifecycleTest {
         try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
             ReplayRuntime runtime = RunningGameScenario.createRuntime(replay, gameData);
 
-            runtime.start(0, 0);
+            runtime.start(0);
 
             Assertions.assertNull(runtime.getFailure());
 
@@ -333,11 +332,10 @@ final class UnitLifecycleTest {
 
             Assertions.assertNotNull(pool);
 
-            int tick = 0;
             Unit refinery = null;
 
             while (refinery == null && game.getCurrentFrame() < REFINERY_SEARCH_FRAME_LIMIT) {
-                Assertions.assertTrue(runtime.step(STEP_MILLISECONDS, tick += STEP_MILLISECONDS));
+                Assertions.assertTrue(runtime.step(STEP_MILLISECONDS));
 
                 for (int index = pool.getFirstCreatedIndex(true); index != 0 && refinery == null; index = pool.getNextCreatedIndex(index)) {
                     Unit unit = pool.getUnit(index);
@@ -358,7 +356,7 @@ final class UnitLifecycleTest {
             game.getUnitLifecycle().hide(refinery, true);
             game.getUnitLifecycle().kill(refinery, RunningGameScenario.INSTRUCTION_LIMIT);
 
-            Assertions.assertTrue(runtime.step(STEP_MILLISECONDS, tick + STEP_MILLISECONDS));
+            Assertions.assertTrue(runtime.step(STEP_MILLISECONDS));
             Assertions.assertNull(runtime.getFailure());
             Assertions.assertNotEquals(VESPENE_GEYSER_TYPE, refinery.getUnitId(), "A hidden refinery does not turn back into a geyser.");
             Assertions.assertNull(refinery.getSpriteOrNull(), "The hidden refinery's sprite is destroyed with it.");

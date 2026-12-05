@@ -127,12 +127,12 @@ final class ColumnGetterAssert {
 
             boundColumns.add(binding.getColumnName());
 
-            for (int identifier = binding.getOffset() - OUTSIDE_IDS; identifier < binding.getOffset() + count + OUTSIDE_IDS; identifier++) {
-                int typedIdentifier = identifier;
-                Object expected = readExpectedValue(table, binding, identifier);
-                Object actual = getReadOutcome(() -> readTypedValue(binding.getGetter(), typed, typedIdentifier));
+            for (int id = binding.getOffset() - OUTSIDE_IDS; id < binding.getOffset() + count + OUTSIDE_IDS; id++) {
+                int typedId = id;
+                Object expected = readExpectedValue(table, binding, id);
+                Object actual = getReadOutcome(() -> readTypedValue(binding.getGetter(), typed, typedId));
 
-                Assertions.assertEquals(expected, actual, fileName + " " + binding.getGetter().getName() + " id " + identifier);
+                Assertions.assertEquals(expected, actual, fileName + " " + binding.getGetter().getName() + " id " + id);
             }
         }
 
@@ -235,17 +235,17 @@ final class ColumnGetterAssert {
      * ({@link DatTable#readNativeElement(String, int)}) outside it, which the typed tables reach through their {@link ColumnOverrunReader}, and for
      * the unit build-time lookup from type {@code 228} on the requirement index column.
      *
-     * @param table      the parsed table
-     * @param binding    the getter and its column
-     * @param identifier the id the getter reads
+     * @param table   the parsed table
+     * @param binding the getter and its column
+     * @param id      the id the getter reads
      * @return the value, or the class name of the exception
      */
-    private static @NotNull Object readExpectedValue(@NotNull DatTable table, @NotNull Binding binding, int identifier) {
+    private static @NotNull Object readExpectedValue(@NotNull DatTable table, @NotNull Binding binding, int id) {
         String column = binding.getColumnName();
-        int elementIndex = identifier - binding.getOffset();
+        int elementIndex = id - binding.getOffset();
 
-        if (binding.getGetter().getName().equals(BUILD_TIME_LOOKUP) && identifier >= UnitsDat.UNIT_COUNT) {
-            return getReadOutcome(() -> table.readNativeElement(UnitsDat.REQUIREMENT_INDEX, identifier - UnitsDat.UNIT_COUNT));
+        if (binding.getGetter().getName().equals(BUILD_TIME_LOOKUP) && id >= UnitsDat.UNIT_COUNT) {
+            return getReadOutcome(() -> table.readNativeElement(UnitsDat.REQUIREMENT_INDEX, id - UnitsDat.UNIT_COUNT));
         }
 
         if (elementIndex < 0 || elementIndex >= table.getCount(column)) {
@@ -255,9 +255,9 @@ final class ColumnGetterAssert {
         return getReadOutcome(() -> table.get(column, elementIndex));
     }
 
-    private static int readTypedValue(@NotNull Method getter, @NotNull Object table, int identifier) {
+    private static int readTypedValue(@NotNull Method getter, @NotNull Object table, int id) {
         try {
-            return (int) getter.invoke(table, identifier);
+            return (int) getter.invoke(table, id);
         } catch (InvocationTargetException exception) {
             if (exception.getCause() instanceof RuntimeException runtime) {
                 throw runtime;

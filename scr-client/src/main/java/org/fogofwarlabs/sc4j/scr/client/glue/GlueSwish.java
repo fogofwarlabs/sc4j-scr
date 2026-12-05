@@ -1,7 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.client.glue;
 
-import org.fogofwarlabs.sc4j.engine.resource.dialog.DialogControl;
-import org.fogofwarlabs.sc4j.engine.resource.dialog.DialogDefinition;
+import org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition;
+import org.fogofwarlabs.sc4j.engine.client.ui.definition.DialogDefinition;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrDialogControlUtils;
 import org.fogofwarlabs.sc4j.scr.game.presentation.InterfaceTimers;
 import org.jetbrains.annotations.NotNull;
@@ -16,7 +16,7 @@ import java.util.function.Consumer;
 /**
  * Slides glue panels in after a delay on a {@code 25}-millisecond timer, moving one quarter of the remaining distance and
  * snapping below four pixels.
- * Controls following the highest listed panel identifier remain hidden until the panels lock.
+ * Controls following the highest listed panel ID remain hidden until the panels lock.
  * Leaving doubles each panel's outward step each tick. Sounds play at the first move, lock and start of leaving.
  * <p>
  * Each panel moves by its own motion. Opening the screen sets every listed panel except the held ones entering; a panel stops once it is in
@@ -26,7 +26,7 @@ import java.util.function.Consumer;
 final class GlueSwish {
     private static final int TICK_MILLISECONDS = 25;
     /**
-     * The swish timer identifier of the screen dialog ({@code 7}).
+     * The swish timer ID of the screen dialog ({@code 7}).
      */
     private static final int SWISH_TIMER = 7;
     /**
@@ -112,20 +112,22 @@ final class GlueSwish {
      * One listed panel, its offset from its place and its move.
      */
     private static final class Panel {
-        private final @NotNull DialogControl control;
+        private final @NotNull ControlDefinition control;
         private final @NotNull Direction direction;
 
         private int offsetX;
         private int offsetY;
+
         private int outStep;
         private @NotNull Motion motion;
 
-        private Panel(@NotNull DialogControl control, @NotNull Direction direction) {
+        private Panel(@NotNull ControlDefinition control, @NotNull Direction direction) {
             this.control   = control;
             this.direction = direction;
 
             this.offsetX = 0;
             this.offsetY = 0;
+
             this.outStep = FIRST_OUT_STEP;
             this.motion  = Motion.ENTERING;
         }
@@ -143,7 +145,7 @@ final class GlueSwish {
 
     private final @NotNull List<Panel> panels;
     /**
-     * The listed panel each attached control moves with, by control identifier.
+     * The listed panel each attached control moves with, by control ID.
      */
     private final @NotNull Map<Integer, Integer> attachments;
 
@@ -178,7 +180,7 @@ final class GlueSwish {
     }
 
     /**
-     * @param control a control identifier
+     * @param control a control ID
      * @return the control's horizontal offset from its place: the offset of the listed panel it is or is attached to
      */
     int getOffsetX(int control) {
@@ -188,7 +190,7 @@ final class GlueSwish {
     }
 
     /**
-     * @param control a control identifier
+     * @param control a control ID
      * @return the control's vertical offset from its place: the offset of the listed panel it is or is attached to
      */
     int getOffsetY(int control) {
@@ -200,14 +202,14 @@ final class GlueSwish {
     /**
      * @param dialog       the dialog
      * @param controlIndex a child index of the dialog
-     * @return {@code true} if the control is hidden by the slide: it comes after the listed panel with the highest identifier and the panels are not locked, {@code false} otherwise
+     * @return {@code true} if the control is hidden by the slide: it comes after the listed panel with the highest ID and the panels are not locked, {@code false} otherwise
      */
     boolean isControlHidden(@NotNull DialogDefinition dialog, int controlIndex) {
         if (this.phase == Phase.NONE || this.phase == Phase.LOCKED) {
             return false;
         }
 
-        List<DialogControl> controls = dialog.getControls();
+        List<ControlDefinition> controls = dialog.getControls();
 
         for (int index = 0; index < controlIndex; index++) {
             if (controls.get(index).getId() == this.highestControl) {
@@ -219,7 +221,7 @@ final class GlueSwish {
     }
 
     /**
-     * @param control a listed panel's identifier
+     * @param control a listed panel's ID
      * @return {@code true} if the panel is listed and at least partly inside the screen, {@code false} otherwise
      */
     boolean isPanelOnScreen(int control) {
@@ -243,7 +245,7 @@ final class GlueSwish {
     }
 
     /**
-     * @param control a listed panel's identifier
+     * @param control a listed panel's ID
      * @return {@code true} if the panel is listed and moves, {@code false} otherwise
      */
     boolean isPanelMoving(int control) {
@@ -265,7 +267,7 @@ final class GlueSwish {
     /**
      * Finds the first listed panel of a control.
      *
-     * @param control a control identifier
+     * @param control a control ID
      * @return the panel, or {@code null} if the control is not listed
      */
     private @Nullable Panel findPanel(int control) {
@@ -285,7 +287,7 @@ final class GlueSwish {
      * @return {@code true} if the panel is out, {@code false} otherwise
      */
     private boolean isOut(@NotNull Panel panel) {
-        DialogControl control = panel.control;
+        ControlDefinition control = panel.control;
         int left = control.getX() + panel.offsetX;
         int top = control.getY() + panel.offsetY;
 
@@ -301,8 +303,8 @@ final class GlueSwish {
     /**
      * Makes a control move with a listed panel: it is drawn at the panel's offset.
      *
-     * @param control the control identifier
-     * @param panel   the listed panel's identifier
+     * @param control the control ID
+     * @param panel   the listed panel's ID
      */
     void attach(int control, int panel) {
         this.attachments.put(control, panel);
@@ -312,7 +314,7 @@ final class GlueSwish {
      * Lists the panels, moves them off-screen and sets them all entering.
      *
      * @param dialog         the dialog
-     * @param entries        pairs of control identifier and direction code
+     * @param entries        pairs of control ID and direction code
      * @param delay          the delay in milliseconds before the panels move
      * @param dialogLeft     the dialog's left edge
      * @param interfaceWidth the interface width
@@ -322,7 +324,7 @@ final class GlueSwish {
         this.interfaceWidth = interfaceWidth;
 
         for (int index = 0; index + 1 < entries.length; index += ENTRY_SIZE) {
-            DialogControl control = ScrDialogControlUtils.findControl(dialog, entries[index]);
+            ControlDefinition control = ScrDialogControlUtils.findControl(dialog, entries[index]);
 
             if (control == null) {
                 continue;
@@ -350,7 +352,7 @@ final class GlueSwish {
     /**
      * Keeps a listed panel out while the other panels enter: it stays off-screen until {@link #startPanelEntering} brings it in.
      *
-     * @param control the listed panel's identifier
+     * @param control the listed panel's ID
      */
     void holdPanel(int control) {
         Panel panel = this.findPanel(control);
@@ -363,7 +365,7 @@ final class GlueSwish {
     /**
      * Starts sliding one listed panel in from where it is. A panel in place that is not leaving stays as it is.
      *
-     * @param control the listed panel's identifier
+     * @param control the listed panel's ID
      */
     void startPanelEntering(int control) {
         Panel panel = this.findPanel(control);
@@ -382,7 +384,7 @@ final class GlueSwish {
     /**
      * Starts sliding one listed panel out from where it is.
      *
-     * @param control the listed panel's identifier
+     * @param control the listed panel's ID
      * @param sounds  plays a glue sound
      * @return {@code true} if the panel slides out, {@code false} if it is not listed or the screen leaves
      */

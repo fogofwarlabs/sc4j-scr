@@ -2,8 +2,9 @@ package org.fogofwarlabs.sc4j.scr.data.format.replay;
 
 import org.fogofwarlabs.sc4j.base.binary.LittleEndianUtils;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.base.text.TerminatedStringUtils;
+import org.fogofwarlabs.sc4j.scr.core.TerminatedStringUtils;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
@@ -38,6 +39,10 @@ public final class ReplayWriter {
      * The size of the {@code CCLR} extension payload.
      */
     public static final int CUSTOM_COLORS_SIZE = 0xC0;
+    /**
+     * The size of the {@code XTSR} extension payload: one race byte per lobby slot.
+     */
+    public static final int TEAM_SLOT_RACES_SIZE = 8;
     /**
      * The recording limits written to {@code LMTS}, in resource field order.
      */
@@ -122,17 +127,17 @@ public final class ReplayWriter {
      * <p>
      * Ten command types are excluded; commands of {@code 256} bytes or more are not recorded.
      *
-     * @param typeIdentifier the command type byte
-     * @param payloadLength  the payload length after the type byte
+     * @param typeId        the command type byte
+     * @param payloadLength the payload length after the type byte
      * @return {@code true} if the command is recorded, {@code false} otherwise
      */
-    public static boolean isRecorded(int typeIdentifier, int payloadLength) {
+    public static boolean isRecorded(int typeId, int payloadLength) {
         if (ReplayFile.COMMAND_TYPE_SIZE + payloadLength >= MAXIMUM_RECORDED_COMMAND_SIZE) {
             return false;
         }
 
         for (byte excluded : UNRECORDED_TYPES) {
-            if ((excluded & BYTE_MASK) == (typeIdentifier & BYTE_MASK)) {
+            if ((excluded & BYTE_MASK) == (typeId & BYTE_MASK)) {
                 return false;
             }
         }
@@ -262,6 +267,33 @@ public final class ReplayWriter {
     }
 
     /**
+     * Encodes the lobby slot races of a team game as the {@code XTSR} payload.
+     *
+     * @param teamSlotRaces the {@link #TEAM_SLOT_RACES_SIZE} races in lobby slot order
+     * @return the race bytes
+     * @throws IllegalArgumentException if there is another number of races or a race is outside {@code 0..255}
+     */
+    static byte @NotNull [] encodeTeamSlotRaces(int @NotNull [] teamSlotRaces) {
+        if (teamSlotRaces.length != TEAM_SLOT_RACES_SIZE) {
+            throw Exceptions.newIllegalArgumentException("A team game has {0} slot races, not {1}.", TEAM_SLOT_RACES_SIZE, teamSlotRaces.length);
+        }
+
+        byte[] races = new byte[TEAM_SLOT_RACES_SIZE];
+
+        for (int slot = 0; slot < TEAM_SLOT_RACES_SIZE; slot++) {
+            int race = teamSlotRaces[slot];
+
+            if (race < 0 || race > BYTE_MASK) {
+                throw Exceptions.newIllegalArgumentException("The race {0} of slot {1} is not a byte.", race, slot);
+            }
+
+            races[slot] = (byte) race;
+        }
+
+        return races;
+    }
+
+    /**
      * Writes one checksummed section as compressed or raw chunks.
      *
      * @param output  the destination
@@ -363,6 +395,10 @@ public final class ReplayWriter {
     private final byte @NotNull [] customColors;
     private final byte @NotNull [] versionBlock;
     private final int speedOverrideIndex;
+    /**
+     * A team game's lobby slot races ({@link #setTeamSlotRaces}), or {@code null} for none.
+     */
+    private byte @Nullable [] teamSlotRaces;
 
     /**
      * The data of each mod section by its tag DWORD, in the order they were added.
@@ -441,8 +477,20 @@ public final class ReplayWriter {
         this.customColors       = customColors.clone();
         this.versionBlock       = versionBlock.clone();
         this.speedOverrideIndex = speedOverrideIndex;
+        this.teamSlotRaces      = null;
 
         this.modSections = new LinkedHashMap<>();
+    }
+
+    /**
+     * Sets the lobby slot races of a team game, written as the {@code XTSR} section; a game start that plays the replay back takes the
+     * team bases' worker races from them.
+     *
+     * @param teamSlotRaces the {@link #TEAM_SLOT_RACES_SIZE} races in lobby slot order
+     * @throws IllegalArgumentException if there is another number of races or a race is outside {@code 0..255}
+     */
+    public void setTeamSlotRaces(int @NotNull [] teamSlotRaces) {
+        this.teamSlotRaces = encodeTeamSlotRaces(teamSlotRaces);
     }
 
     /**
@@ -483,7 +531,7 @@ public final class ReplayWriter {
 
         ReplayOutput output = new ReplayOutput((int) capacity);
 
-        writeSection(output, ReplayFile.EXTENDED_REPLAY_IDENTIFIER.getBytes(StandardCharsets.US_ASCII));
+        writeSection(output, ReplayFile.EXTENDED_REPLAY_ID.getBytes(StandardCharsets.US_ASCII));
 
         int extensionOffsetPosition = output.size();
 
@@ -529,6 +577,10 @@ public final class ReplayWriter {
 
             LittleEndianUtils.writeInt32(speedOverrideBytes, 0, this.speedOverrideIndex);
             writeExtension(output, ReplayFile.SPEED_OVERRIDE_TAG, speedOverrideBytes);
+        }
+
+        if (this.teamSlotRaces != null) {
+            writeExtension(output, ReplayFile.TEAM_SLOT_RACES_TAG, this.teamSlotRaces);
         }
 
         for (Map.Entry<Integer, byte[]> section : this.modSections.entrySet()) {

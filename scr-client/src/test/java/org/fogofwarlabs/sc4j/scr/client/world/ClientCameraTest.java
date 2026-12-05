@@ -2,11 +2,13 @@ package org.fogofwarlabs.sc4j.scr.client.world;
 
 import org.fogofwarlabs.sc4j.engine.client.display.DisplayScale;
 import org.fogofwarlabs.sc4j.engine.client.display.UiSurface;
+import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 /**
- * Tests viewport transformations and boundary handling for the inspection camera.
+ * Tests viewport transformations and boundary handling for the inspection camera, and the engine camera that holds its position once the window has
+ * a size.
  */
 final class ClientCameraTest {
     private static final int MAP_SIZE = 4096;
@@ -18,6 +20,27 @@ final class ClientCameraTest {
     private static final int VIEWPORT_CENTER_Y = 300;
     private static final int POINTER_X = 235;
     private static final int POINTER_Y = 417;
+
+    /**
+     * A position inside the map that the engine camera moves to.
+     */
+    private static final int ENGINE_MOVE_X = 1000;
+    private static final int ENGINE_MOVE_Y = 700;
+
+    private static final int TALL_WINDOW_WIDTH = 960;
+    private static final int TALL_WINDOW_HEIGHT = 1000;
+    private static final int WIDE_WINDOW_WIDTH = 1920;
+    private static final int WIDE_WINDOW_HEIGHT = 1080;
+    /**
+     * The game screen columns of the wide window in standard definition.
+     */
+    private static final int STANDARD_DEFINITION_GAME_LEFT = 240;
+    private static final int STANDARD_DEFINITION_GAME_RIGHT = 1680;
+
+    /**
+     * A pan in screen pixels far past every map edge.
+     */
+    private static final float PAN_DISTANCE = 1_000_000;
 
     private static final float ZOOM_IN_FACTOR = 2.0f;
     private static final float ZOOM_OUT_FACTOR = 0.0001f;
@@ -46,10 +69,46 @@ final class ClientCameraTest {
     private static final float NEXT_PIXEL_POINTER = 6.0f;
     private static final int POINTER_PIXEL = 2;
 
+    private static final float FINE_TOLERANCE = 0.0001f;
     private static final float POSITION_TOLERANCE = 0.001f;
+    private static final float MAP_EDGE_TOLERANCE = 0.01f;
     private static final float ANCHOR_TOLERANCE = 0.01f;
     private static final float TARGET_ZOOM_TOLERANCE = 0.0001f;
     private static final double ZOOM_TOLERANCE = 0.0005;
+
+    /**
+     * Creates the client's screen geometry of a window with the console shown.
+     *
+     * @param width          the window width
+     * @param height         the window height
+     * @param highDefinition whether the interface may be wider than {@code 640}
+     * @return the screen geometry
+     */
+    private static @NotNull GameViewport createViewport(int width, int height, boolean highDefinition) {
+        GameViewport viewport = new GameViewport();
+
+        viewport.setSurface(UiSurface.of(width, height, DisplayScale.ONE));
+        viewport.setInterface(highDefinition, true, false);
+
+        return viewport;
+    }
+
+    /**
+     * Creates a camera over a map of {@link #MAP_SIZE} on a viewport at a zoom, panned to the map's top-left corner.
+     *
+     * @param viewport the screen geometry of the camera
+     * @param zoom     the zoom of the camera
+     * @return the camera
+     */
+    private static @NotNull ClientCamera createZoomedCamera(@NotNull GameViewport viewport, float zoom) {
+        ClientCamera camera = new ClientCamera(MAP_SIZE, MAP_SIZE);
+
+        camera.setViewport(viewport);
+        camera.zoomAt(zoom / camera.getZoom(), 0, 0);
+        camera.pan(-PAN_DISTANCE, -PAN_DISTANCE);
+
+        return camera;
+    }
 
     @Test
     void zoom_at_should_keep_world_position_under_pointer() {
@@ -315,5 +374,69 @@ final class ClientCameraTest {
         Assertions.assertEquals(POINTER_PIXEL + 1, camera.getMapPixelX(NEXT_PIXEL_POINTER));
         Assertions.assertEquals(POINTER_PIXEL, camera.getMapPixelY(PIXEL_INSIDE_POINTER));
         Assertions.assertEquals(0, camera.getMapPixelX(-PIXEL_INSIDE_POINTER), "a point left of the map gives the first column");
+    }
+
+    @Test
+    void camera_limits_follow_game_view_at_any_zoom() {
+        for (float zoom : new float[]{0.5f, 1.5f, 2.25f}) {
+            GameViewport tall = createViewport(TALL_WINDOW_WIDTH, TALL_WINDOW_HEIGHT, true);
+            ClientCamera tallCamera = createZoomedCamera(tall, zoom);
+
+            Assertions.assertEquals(0, tallCamera.getX(), FINE_TOLERANCE);
+            Assertions.assertEquals(0, tallCamera.getY(), FINE_TOLERANCE);
+
+            tallCamera.pan(PAN_DISTANCE, PAN_DISTANCE);
+
+            Assertions.assertEquals(MAP_SIZE - TALL_WINDOW_WIDTH / zoom, tallCamera.getX(), POSITION_TOLERANCE);
+            Assertions.assertEquals(MAP_SIZE - tall.getPlayRows() / zoom, tallCamera.getY(), POSITION_TOLERANCE);
+            Assertions.assertEquals(MAP_SIZE - TALL_WINDOW_WIDTH / zoom, tallCamera.getMaximumScreenX(), POSITION_TOLERANCE);
+            Assertions.assertEquals(MAP_SIZE - tall.getPlayRows() / zoom, tallCamera.getMaximumScreenY(), POSITION_TOLERANCE);
+
+            GameViewport standardDefinitionViewport = createViewport(WIDE_WINDOW_WIDTH, WIDE_WINDOW_HEIGHT, false);
+            ClientCamera standardDefinitionCamera = createZoomedCamera(standardDefinitionViewport, zoom);
+
+            Assertions.assertEquals(-STANDARD_DEFINITION_GAME_LEFT / zoom, standardDefinitionCamera.getX(), POSITION_TOLERANCE);
+
+            standardDefinitionCamera.pan(PAN_DISTANCE, 0);
+
+            Assertions.assertEquals(MAP_SIZE - STANDARD_DEFINITION_GAME_RIGHT / zoom, standardDefinitionCamera.getX(), POSITION_TOLERANCE);
+            Assertions.assertEquals(MAP_SIZE - (STANDARD_DEFINITION_GAME_RIGHT - STANDARD_DEFINITION_GAME_LEFT) / zoom,
+                                    standardDefinitionCamera.getMaximumScreenX(), POSITION_TOLERANCE);
+        }
+
+        // A camera on the tall viewport reaches the map's top and stops at its bottom above the console.
+        GameViewport viewport = createViewport(TALL_WINDOW_WIDTH, TALL_WINDOW_HEIGHT, true);
+        ClientCamera camera = new ClientCamera(MAP_SIZE, MAP_SIZE);
+
+        camera.setViewport(viewport);
+        camera.setNativeZoom();
+        camera.pan(0, -PAN_DISTANCE);
+
+        Assertions.assertEquals(0, camera.getY(), FINE_TOLERANCE);
+
+        camera.pan(0, PAN_DISTANCE);
+
+        Assertions.assertEquals(MAP_SIZE, camera.screenToWorldY(viewport.getPlayRows()), MAP_EDGE_TOLERANCE);
+    }
+
+    @Test
+    void engine_camera_holds_the_position_and_zoom_once_the_window_has_a_size() {
+        ClientCamera camera = new ClientCamera(MAP_SIZE, MAP_SIZE);
+
+        camera.centerOn(MAP_CENTER, MAP_CENTER);
+        camera.getCamera().moveTo(ENGINE_MOVE_X, ENGINE_MOVE_Y);
+
+        Assertions.assertEquals(MAP_CENTER, camera.getX(), "without a window size the camera ignores the engine camera");
+
+        camera.setViewportSize(VIEWPORT_WIDTH, VIEWPORT_HEIGHT);
+
+        Assertions.assertEquals(MAP_CENTER, camera.getCamera().getX());
+        Assertions.assertEquals(MAP_CENTER, camera.getCamera().getY());
+        Assertions.assertEquals(camera.getZoom(), camera.getCamera().getZoom());
+
+        camera.getCamera().moveTo(ENGINE_MOVE_X, ENGINE_MOVE_Y);
+
+        Assertions.assertEquals(ENGINE_MOVE_X, camera.getX(), "a move of the engine camera moves the camera");
+        Assertions.assertEquals(ENGINE_MOVE_Y, camera.getY());
     }
 }

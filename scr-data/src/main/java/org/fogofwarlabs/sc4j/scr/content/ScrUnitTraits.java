@@ -1,8 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.content;
 
-import org.fogofwarlabs.sc4j.engine.entity.column.ColumnKey;
-import org.fogofwarlabs.sc4j.engine.entity.column.ColumnReset;
-import org.fogofwarlabs.sc4j.engine.entity.column.IntColumn;
+import org.fogofwarlabs.sc4j.engine.content.property.IntProperty;
 import org.fogofwarlabs.sc4j.scr.data.type.ArrayDatColumn;
 import org.fogofwarlabs.sc4j.scr.data.type.DatColumn;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
@@ -13,7 +11,7 @@ import java.util.function.Function;
 
 /**
  * Derives the unit trait columns of the SC:R content ({@link ScrUnitTypeView.TraitColumn}): the per-type values of the SC:R rules that no
- * {@code units.dat} field holds. The content importer registers them as extension columns of the unit type table, so every game reads its own
+ * {@code units.dat} field holds. The content importer registers them as SC:R properties of the unit types, so every game reads its own
  * columns through its {@link ScrUnitTypeView}; a unit type table parsed outside a game reads the same values from {@link #createColumns()}.
  * The simulation reads the traits only through a type view.
  */
@@ -74,47 +72,44 @@ public final class ScrUnitTraits {
     private static final int LARVA_AND_EGG_LAST_OFFSET = 0x3E;
 
     /**
-     * The extension column key of {@link ScrUnitTypeView.TraitColumn#TRAITS}.
+     * The property of {@link ScrUnitTypeView.TraitColumn#TRAITS}.
      */
-    private static final @NotNull ColumnKey<IntColumn> TRAITS_KEY = ColumnKey.ofInt("scr.units.traits", 0, ColumnReset.KEEP);
+    private static final @NotNull IntProperty TRAITS_PROPERTY = new IntProperty("scr.traits", 0);
     /**
-     * The extension column key of {@link ScrUnitTypeView.TraitColumn#UPGRADED_TOP_SPEED}.
+     * The property of {@link ScrUnitTypeView.TraitColumn#UPGRADED_TOP_SPEED}.
      */
-    private static final @NotNull ColumnKey<IntColumn> UPGRADED_TOP_SPEED_KEY = ColumnKey.ofInt("scr.units.upgradedTopSpeed", 0, ColumnReset.KEEP);
+    private static final @NotNull IntProperty UPGRADED_TOP_SPEED_PROPERTY = new IntProperty("scr.upgradedTopSpeed", 0);
     /**
-     * The extension column key of {@link ScrUnitTypeView.TraitColumn#HANGAR_CAPACITY}.
+     * The property of {@link ScrUnitTypeView.TraitColumn#HANGAR_CAPACITY}.
      */
-    private static final @NotNull ColumnKey<IntColumn> HANGAR_CAPACITY_KEY = ColumnKey.ofInt("scr.units.hangarCapacity", 0, ColumnReset.KEEP);
+    private static final @NotNull IntProperty HANGAR_CAPACITY_PROPERTY = new IntProperty("scr.hangarCapacity", 0);
     /**
-     * The extension column key of {@link ScrUnitTypeView.TraitColumn#TRANSPORT_UPGRADE}.
+     * The property of {@link ScrUnitTypeView.TraitColumn#TRANSPORT_UPGRADE}.
      */
-    private static final @NotNull ColumnKey<IntColumn> TRANSPORT_UPGRADE_KEY = ColumnKey.ofInt("scr.units.transportUpgrade", ScrUpgradeIds.NONE,
-                                                                                               ColumnReset.KEEP);
+    private static final @NotNull IntProperty TRANSPORT_UPGRADE_PROPERTY = new IntProperty("scr.transportUpgrade", ScrUpgradeIds.NONE);
     /**
-     * The extension column key of {@link ScrUnitTypeView.TraitColumn#INITIAL_ENERGY}.
+     * The property of {@link ScrUnitTypeView.TraitColumn#INITIAL_ENERGY}.
      */
-    private static final @NotNull ColumnKey<IntColumn> INITIAL_ENERGY_KEY = ColumnKey.ofInt("scr.units.initialEnergy",
-                                                                                            ScrUnitTypeView.DEFAULT_INITIAL_ENERGY,
-                                                                                            ColumnReset.KEEP);
+    private static final @NotNull IntProperty INITIAL_ENERGY_PROPERTY = new IntProperty("scr.initialEnergy", ScrUnitTypeView.DEFAULT_INITIAL_ENERGY);
     /**
-     * The extension column key of {@link ScrUnitTypeView.TraitColumn#INITIAL_AMMUNITION}.
+     * The property of {@link ScrUnitTypeView.TraitColumn#INITIAL_AMMUNITION}.
      */
-    private static final @NotNull ColumnKey<IntColumn> INITIAL_AMMUNITION_KEY = ColumnKey.ofInt("scr.units.initialAmmunition", 0, ColumnReset.KEEP);
+    private static final @NotNull IntProperty INITIAL_AMMUNITION_PROPERTY = new IntProperty("scr.initialAmmunition", 0);
 
     /**
-     * Returns the extension column key of a trait column.
+     * Returns the property of a trait column.
      *
      * @param column the trait column
-     * @return the key the content importer registers the column under
+     * @return the property the content importer registers for the unit types
      */
-    public static @NotNull ColumnKey<IntColumn> getKey(ScrUnitTypeView.@NotNull TraitColumn column) {
+    public static @NotNull IntProperty getProperty(ScrUnitTypeView.@NotNull TraitColumn column) {
         return switch (column) {
-            case TRAITS -> TRAITS_KEY;
-            case UPGRADED_TOP_SPEED -> UPGRADED_TOP_SPEED_KEY;
-            case HANGAR_CAPACITY -> HANGAR_CAPACITY_KEY;
-            case TRANSPORT_UPGRADE -> TRANSPORT_UPGRADE_KEY;
-            case INITIAL_ENERGY -> INITIAL_ENERGY_KEY;
-            case INITIAL_AMMUNITION -> INITIAL_AMMUNITION_KEY;
+            case TRAITS -> TRAITS_PROPERTY;
+            case UPGRADED_TOP_SPEED -> UPGRADED_TOP_SPEED_PROPERTY;
+            case HANGAR_CAPACITY -> HANGAR_CAPACITY_PROPERTY;
+            case TRANSPORT_UPGRADE -> TRANSPORT_UPGRADE_PROPERTY;
+            case INITIAL_ENERGY -> INITIAL_ENERGY_PROPERTY;
+            case INITIAL_AMMUNITION -> INITIAL_AMMUNITION_PROPERTY;
         };
     }
 

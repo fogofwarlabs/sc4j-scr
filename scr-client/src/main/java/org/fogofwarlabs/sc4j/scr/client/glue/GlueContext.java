@@ -1,26 +1,26 @@
 package org.fogofwarlabs.sc4j.scr.client.glue;
 
-import org.fogofwarlabs.sc4j.engine.client.dialog.DialogStack;
-import org.fogofwarlabs.sc4j.engine.client.dialog.TextClipboard;
+import org.fogofwarlabs.sc4j.beaconlink.chat.ChannelChat;
+import org.fogofwarlabs.sc4j.catalog.ReleaseStatus;
 import org.fogofwarlabs.sc4j.engine.client.host.HostWindow;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.community.chat.ChannelChat;
-import org.fogofwarlabs.sc4j.engine.resource.dialog.DialogControl;
+import org.fogofwarlabs.sc4j.engine.client.ui.ScaledUiSpace;
+import org.fogofwarlabs.sc4j.engine.client.ui.model.TextClipboard;
 import org.fogofwarlabs.sc4j.scr.client.BeaconLinkAccess;
 import org.fogofwarlabs.sc4j.scr.client.ClientContext;
 import org.fogofwarlabs.sc4j.scr.client.ClientPlayer;
-import org.fogofwarlabs.sc4j.scr.client.ReleaseStatus;
 import org.fogofwarlabs.sc4j.scr.client.configuration.InstallLayout;
 import org.fogofwarlabs.sc4j.scr.client.extension.ScrTextPresenter;
 import org.fogofwarlabs.sc4j.scr.client.glue.campaign.CampaignMissionNames;
 import org.fogofwarlabs.sc4j.scr.client.glue.lobby.ChannelChatTexts;
 import org.fogofwarlabs.sc4j.scr.client.glue.lobby.RoomFilter;
-import org.fogofwarlabs.sc4j.scr.client.ui.dialog.ScrDialogLayer;
+import org.fogofwarlabs.sc4j.scr.client.ui.dialog.ScrDialog;
 import org.fogofwarlabs.sc4j.scr.client.ui.portrait.PortraitTables;
 import org.fogofwarlabs.sc4j.scr.client.ui.text.GluText;
 import org.fogofwarlabs.sc4j.scr.client.ui.text.ShownTextUtils;
 import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.GameLocaleUtils;
 import org.fogofwarlabs.sc4j.scr.game.presentation.InterfaceTimers;
+import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.fogofwarlabs.sc4j.scr.net.lan.LanClient;
 import org.fogofwarlabs.sc4j.scr.render.ui.InterfaceAssets;
 import org.jetbrains.annotations.NotNull;
@@ -39,13 +39,17 @@ public final class GlueContext {
 
     private final @NotNull GlueCanvas canvas;
     private final @NotNull GlueAudio audio;
+
     private final @NotNull String locale;
     private final @NotNull GluText controlText;
     private final @NotNull GluText gluText;
     private final @NotNull GluText networkText;
     private final @NotNull CampaignMissionNames missionNames;
+
     private final @NotNull GlueNavigator navigator;
+
     private final @NotNull GlueFlicLayout flicLayout;
+
     private final @NotNull GlueFolders folders;
     private final @NotNull GlueSettings settings;
 
@@ -54,6 +58,7 @@ public final class GlueContext {
     private boolean expansion;
     private @Nullable Path lastMap;
     private boolean mapCompatibility;
+
     private @Nullable CharacterFile character;
 
     private boolean multiplayer;
@@ -91,24 +96,29 @@ public final class GlueContext {
                        @NotNull GlueSettings settings) {
         this.client = client;
 
-        this.canvas       = canvas;
-        this.audio        = audio;
+        this.canvas = canvas;
+        this.audio  = audio;
+
         this.locale       = locale;
         this.controlText  = controlText;
         this.gluText      = gluText;
         this.networkText  = networkText;
         this.missionNames = missionNames;
-        this.navigator    = navigator;
-        this.flicLayout   = flicLayout;
-        this.folders      = folders;
-        this.settings     = settings;
+
+        this.navigator = navigator;
+
+        this.flicLayout = flicLayout;
+
+        this.folders  = folders;
+        this.settings = settings;
 
         this.pointerInside = true;
 
         this.expansion        = false;
         this.lastMap          = null;
         this.mapCompatibility = false;
-        this.character        = null;
+
+        this.character = null;
 
         this.multiplayer        = false;
         this.beaconLinkSelected = false;
@@ -140,10 +150,40 @@ public final class GlueContext {
     }
 
     /**
-     * @return the client's one list of open dialogs: the glue screen and its popups, and over a game the console dialogs
+     * Returns the space of the glue's dialogs on the client's layer stack, in the glue's interface pixels where its canvas shows them
+     * ({@link ClientContext#getGlueSpace}).
+     *
+     * @return the space of the glue's dialogs
      */
-    public @NotNull DialogStack<DialogControl, ScrDialogLayer> getDialogStack() {
-        return this.client.getDialogStack();
+    public @NotNull ScaledUiSpace getDialogSpace() {
+        return this.client.getGlueSpace();
+    }
+
+    /**
+     * Places the space of the glue's dialogs where the glue's canvas shows its interface pixels ({@link ClientContext#placeGlueDialogs}).
+     */
+    public void placeDialogs() {
+        this.client.placeGlueDialogs(this.canvas);
+    }
+
+    /**
+     * Opens a dialog over the others on the client's layer stack in the glue's dialog space ({@link #getDialogSpace}): the glue screen and its
+     * popups, which over a game lie over the console dialogs ({@link ClientContext#openDialog}).
+     *
+     * @param dialog the dialog
+     */
+    public void openDialog(@NotNull ScrDialog dialog) {
+        dialog.setSpace(this.getDialogSpace());
+        this.client.openDialog(dialog);
+    }
+
+    /**
+     * Closes a dialog of the client's dialog stack ({@link ClientContext#closeDialog}).
+     *
+     * @param dialog the dialog
+     */
+    public void closeDialog(@NotNull ScrDialog dialog) {
+        this.client.closeDialog(dialog);
     }
 
     /**
@@ -168,6 +208,20 @@ public final class GlueContext {
      */
     public @NotNull PortraitTables getPortraitTables() throws IOException {
         return this.client.getPortraitTables();
+    }
+
+    /**
+     * @return the client's installed game data, whose unit types the briefing and the map previews read
+     */
+    public @NotNull GameData getGameData() {
+        return this.client.getGameData();
+    }
+
+    /**
+     * @return the build version of the installation, for example {@code "1.23.10.13515"}
+     */
+    public @NotNull String getBuildVersion() {
+        return this.client.getInstallation().getBuildVersion();
     }
 
     /**

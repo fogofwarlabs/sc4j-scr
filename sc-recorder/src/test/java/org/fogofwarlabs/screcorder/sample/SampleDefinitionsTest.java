@@ -84,6 +84,7 @@ final class SampleDefinitionsTest {
         private final byte @NotNull [] pool;
         private final byte @NotNull [] metadata;
         private final byte @NotNull [] random;
+
         private final @NotNull List<Long> requests;
 
         private PoolMemoryScenario() {
@@ -91,6 +92,7 @@ final class SampleDefinitionsTest {
             this.pool     = new byte[UNIT_POOL_SLOT_COUNT * StarCraftLayout.UNIT_STRIDE];
             this.metadata = new byte[2 * Long.BYTES];
             this.random   = new byte[RANDOM_BLOCK_BYTES];
+
             this.requests = new ArrayList<>();
 
             ByteBuffer.wrap(this.metadata).order(ByteOrder.LITTLE_ENDIAN).putLong(POOL_ADDRESS).putLong(UNIT_POOL_SLOT_COUNT);
@@ -189,12 +191,12 @@ final class SampleDefinitionsTest {
 
         UnitState unit = units.getUnits().getFirst();
 
-        Assertions.assertEquals(1, unit.getIdentifier());
+        Assertions.assertEquals(1, unit.getId());
         Assertions.assertEquals(7, unit.getGeneration());
         Assertions.assertEquals(2, unit.getOwner());
         Assertions.assertEquals(5120, unit.getHitPoints());
         Assertions.assertEquals(768, unit.getEnergy());
-        Assertions.assertEquals(2, unit.getOrderTargetIdentifier());
+        Assertions.assertEquals(2, unit.getOrderTargetId());
         Assertions.assertEquals(-4, unit.getOrderTargetX());
         Assertions.assertEquals(0xFFFFFFFFL, unit.getStatus());
         Assertions.assertEquals(0xFFFFFFFFL, random.getState());
@@ -214,18 +216,18 @@ final class SampleDefinitionsTest {
 
         UnitState decoded = SampleDefinitions.UNITS.getReader().read(encodedUnit).getUnits().getFirst();
 
-        Assertions.assertEquals(2, decoded.getOrderTargetIdentifier());
+        Assertions.assertEquals(2, decoded.getOrderTargetId());
         Assertions.assertEquals(-4, decoded.getOrderTargetX());
         Assertions.assertEquals(0xFFFFFFFFL, decoded.getStatus());
 
-        ByteBuffer invalidUnitIdentifier = ByteBuffer.wrap(encodedUnit.array().clone()).order(ByteOrder.LITTLE_ENDIAN);
+        ByteBuffer invalidUnitId = ByteBuffer.wrap(encodedUnit.array().clone()).order(ByteOrder.LITTLE_ENDIAN);
 
-        invalidUnitIdentifier.putShort(Integer.BYTES, (short) 0);
-        Assertions.assertThrows(IOException.class, () -> SampleDefinitions.UNITS.getReader().read(invalidUnitIdentifier));
+        invalidUnitId.putShort(Integer.BYTES, (short) 0);
+        Assertions.assertThrows(IOException.class, () -> SampleDefinitions.UNITS.getReader().read(invalidUnitId));
 
-        invalidUnitIdentifier.putShort(Integer.BYTES, (short) (StarCraftLayout.MAXIMUM_UNITS + 1));
-        invalidUnitIdentifier.rewind();
-        Assertions.assertThrows(IOException.class, () -> SampleDefinitions.UNITS.getReader().read(invalidUnitIdentifier));
+        invalidUnitId.putShort(Integer.BYTES, (short) (StarCraftLayout.MAXIMUM_UNITS + 1));
+        invalidUnitId.rewind();
+        Assertions.assertThrows(IOException.class, () -> SampleDefinitions.UNITS.getReader().read(invalidUnitId));
     }
 
     @Test
@@ -262,7 +264,7 @@ final class SampleDefinitionsTest {
 
         PlayersSample decoded = definition.getReader().read(output);
 
-        Assertions.assertEquals(0, decoded.getPlayers().getFirst().getIdentifier());
+        Assertions.assertEquals(0, decoded.getPlayers().getFirst().getId());
         Assertions.assertEquals(10, decoded.getPlayers().getFirst().getMinerals());
 
         ByteBuffer duplicate = ByteBuffer.wrap(canonical.clone());
@@ -270,10 +272,10 @@ final class SampleDefinitionsTest {
         duplicate.put(Integer.BYTES + PLAYER_ROW_BYTES, (byte) 0);
         Assertions.assertThrows(IOException.class, () -> definition.getReader().read(duplicate));
 
-        ByteBuffer invalidIdentifier = ByteBuffer.wrap(canonical.clone());
+        ByteBuffer invalidId = ByteBuffer.wrap(canonical.clone());
 
-        invalidIdentifier.put(Integer.BYTES, (byte) 8);
-        Assertions.assertThrows(IOException.class, () -> definition.getReader().read(invalidIdentifier));
+        invalidId.put(Integer.BYTES, (byte) 8);
+        Assertions.assertThrows(IOException.class, () -> definition.getReader().read(invalidId));
 
         ByteBuffer enormousCount = ByteBuffer.wrap(canonical.clone()).order(ByteOrder.LITTLE_ENDIAN);
 
@@ -299,7 +301,7 @@ final class SampleDefinitionsTest {
         UnitsSample decoded = definition.getReader().read(ByteBuffer.wrap(expected));
         UnitState unit = decoded.getUnits().getFirst();
 
-        Assertions.assertEquals(3400, unit.getIdentifier());
+        Assertions.assertEquals(3400, unit.getId());
         Assertions.assertEquals(255, unit.getGeneration());
         Assertions.assertEquals(65535, unit.getType());
         Assertions.assertEquals(65535, unit.getPositionX());
@@ -308,7 +310,7 @@ final class SampleDefinitionsTest {
         Assertions.assertEquals(Integer.MAX_VALUE, unit.getExactPositionY());
         Assertions.assertEquals(-1, unit.getHitPoints());
         Assertions.assertEquals(65535, unit.getEnergy());
-        Assertions.assertEquals(3400, unit.getOrderTargetIdentifier());
+        Assertions.assertEquals(3400, unit.getOrderTargetId());
         Assertions.assertEquals(-32768, unit.getOrderTargetX());
         Assertions.assertEquals(32767, unit.getOrderTargetY());
         Assertions.assertEquals(-123456789, unit.getCurrentSpeed());
@@ -326,7 +328,7 @@ final class SampleDefinitionsTest {
     }
 
     @Test
-    void random_sample_keeps_unsigned_values_and_definitions_resolve_by_identifier_and_name() throws IOException {
+    void random_sample_keeps_unsigned_values_and_definitions_resolve_by_id_and_name() throws IOException {
         SampleDefinition<RandomSample> definition = SampleDefinitions.RANDOM;
         RandomSample sample = new RandomSample(0xFFFFFFFFL, 0x80000000L, 1);
         ByteBuffer output = ByteBuffer.allocate(definition.getEncodedSize(sample));
@@ -338,7 +340,7 @@ final class SampleDefinitionsTest {
         Assertions.assertThrows(IOException.class, () -> definition.getEncodedSize(new RandomSample(0x100000000L, 0, 0)));
 
         for (SampleDefinition<?> supportedDefinition : SampleDefinitions.getAll()) {
-            Assertions.assertSame(supportedDefinition, SampleDefinitions.findByIdentifier(supportedDefinition.getIdentifier()));
+            Assertions.assertSame(supportedDefinition, SampleDefinitions.findById(supportedDefinition.getId()));
             Assertions.assertSame(supportedDefinition, SampleDefinitions.findByName(supportedDefinition.getName()));
         }
     }
@@ -406,8 +408,8 @@ final class SampleDefinitionsTest {
         FrameStateSample frameState = new FrameStateSample(1, 2, 3, 4, 5, 6, 7);
         List<TriggerWaitState> waits = new ArrayList<>();
 
-        for (int playerIdentifier = PLAYER_COUNT - 1; playerIdentifier >= 0; playerIdentifier--) {
-            waits.add(new TriggerWaitState(playerIdentifier, playerIdentifier, 0xFFFFFFFFL - playerIdentifier));
+        for (int playerId = PLAYER_COUNT - 1; playerId >= 0; playerId--) {
+            waits.add(new TriggerWaitState(playerId, playerId, 0xFFFFFFFFL - playerId));
         }
 
         TriggersSample triggerState = new TriggersSample(30, waits, -1, 2, 1, 0);
@@ -430,9 +432,9 @@ final class SampleDefinitionsTest {
 
             TriggersSample decoded = frame.getSample(TriggersSample.class);
 
-            for (int playerIdentifier = 0; playerIdentifier < PLAYER_COUNT; playerIdentifier++) {
-                Assertions.assertEquals(playerIdentifier, decoded.getWaits().get(playerIdentifier).getPlayerIdentifier());
-                Assertions.assertEquals(0xFFFFFFFFL - playerIdentifier, decoded.getWaits().get(playerIdentifier).getTimer());
+            for (int playerId = 0; playerId < PLAYER_COUNT; playerId++) {
+                Assertions.assertEquals(playerId, decoded.getWaits().get(playerId).getPlayerId());
+                Assertions.assertEquals(0xFFFFFFFFL - playerId, decoded.getWaits().get(playerId).getTimer());
             }
 
             Assertions.assertNull(reader.readNextFrame());
@@ -450,7 +452,7 @@ final class SampleDefinitionsTest {
 
         List<TriggerWaitState> duplicateWaits = new ArrayList<>();
 
-        for (int playerIdentifier = 0; playerIdentifier < PLAYER_COUNT; playerIdentifier++) {
+        for (int playerId = 0; playerId < PLAYER_COUNT; playerId++) {
             duplicateWaits.add(new TriggerWaitState(0, 0, 0));
         }
 

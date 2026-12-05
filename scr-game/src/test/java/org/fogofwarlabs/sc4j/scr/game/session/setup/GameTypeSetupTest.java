@@ -18,7 +18,7 @@ import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.fogofwarlabs.sc4j.scr.game.state.VictoryCondition;
 import org.fogofwarlabs.sc4j.scr.game.test.RunningGameScenario;
-import org.fogofwarlabs.sc4j.scr.game.trigger.TriggerContext;
+import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerContext;
 import org.fogofwarlabs.sc4j.scr.game.trigger.TriggerRecordCodec;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitPool;
@@ -105,12 +105,9 @@ final class GameTypeSetupTest {
     private static void runConfiguredFrames(@NotNull ReplayRuntime runtime) {
         Game state = runtime.getGame();
         int until = state.getCurrentFrame() + FRAMES;
-        int hostTicks = 0;
 
         while (state.getCurrentFrame() < until) {
-            hostTicks += GameSpeed.FASTEST_DURATION;
-
-            Assertions.assertTrue(runtime.step(GameSpeed.FASTEST_DURATION, hostTicks));
+            Assertions.assertTrue(runtime.step(GameSpeed.FASTEST_DURATION));
             Assertions.assertNull(runtime.getFailure());
         }
     }
@@ -179,7 +176,7 @@ final class GameTypeSetupTest {
                                                                   RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT,
                                                                   RunningGameScenario.INSTRUCTION_LIMIT);
 
-                live.start(0, 0);
+                live.start(0);
 
                 Assertions.assertNull(live.getFailure(), name);
 
@@ -191,7 +188,7 @@ final class GameTypeSetupTest {
 
                 int records = gameData.readInstalledFile(triggers).length / TriggerRecordCodec.RECORD_SIZE;
 
-                TriggerContext liveTriggers = state.getTriggerContext();
+                ScrTriggerContext liveTriggers = state.getTriggerContext();
 
                 Assertions.assertNotNull(liveTriggers);
 
@@ -204,11 +201,11 @@ final class GameTypeSetupTest {
                                                          RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT,
                                                          RunningGameScenario.INSTRUCTION_LIMIT);
 
-                replay.start(0, 0);
+                replay.start(0);
 
                 Assertions.assertNull(replay.getFailure(), name + " replay");
 
-                TriggerContext replayTriggers = replay.getGame().getTriggerContext();
+                ScrTriggerContext replayTriggers = replay.getGame().getTriggerContext();
 
                 Assertions.assertNotNull(replayTriggers);
 
@@ -235,7 +232,8 @@ final class GameTypeSetupTest {
                                                                   RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT,
                                                                   RunningGameScenario.INSTRUCTION_LIMIT);
 
-                live.start(0, 0);
+                live.start(0);
+
                 runConfiguredFrames(live);
 
                 Game state = live.getGame();

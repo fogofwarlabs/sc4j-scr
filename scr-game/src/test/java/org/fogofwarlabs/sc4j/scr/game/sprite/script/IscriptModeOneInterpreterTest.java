@@ -86,7 +86,7 @@ final class IscriptModeOneInterpreterTest {
      * @return the resulting script state, speed and random state, or the simple name of the exception the step throws
      */
     private static @NotNull String runModeOneStep(int programCounter, int seed, int draws) {
-        Game game = Game.create(gameData, new GameMap(1, 1, 0, new int[1]), new LcgRandom(seed));
+        Game game = Game.create(gameData, new GameMap(1, 1, 0, new int[1]), seed);
 
         for (int draw = 0; draw < draws; draw++) {
             game.getRandom().next(CONDITION_JUMP_RANDOM_SOURCE);

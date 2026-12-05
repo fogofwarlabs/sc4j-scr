@@ -4,8 +4,10 @@ import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrWeaponIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
+import org.fogofwarlabs.sc4j.scr.game.ai.ComputerPlayerPhase;
 import org.fogofwarlabs.sc4j.scr.game.ai.ComputerRegionScenario;
 import org.fogofwarlabs.sc4j.scr.game.ai.ComputerUnitRecord;
+import org.fogofwarlabs.sc4j.scr.game.ai.ComputerUnitRecordScenario;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameFrame;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.sprite.Sprite;
@@ -452,8 +454,9 @@ final class UnitDamageTest {
         Assertions.assertNotNull(pool);
 
         Unit unit = pool.getUnit(CombatGameScenario.SECOND_UNIT_INDEX);
-        ComputerUnitRecord guard = new ComputerUnitRecord(ComputerUnitRecord.KIND_GUARD, 0);
-        ComputerUnitRecord military = new ComputerUnitRecord(ComputerUnitRecord.KIND_MILITARY, 0);
+        ComputerPlayerPhase phase = game.requireComputerPlayerPhase();
+        ComputerUnitRecord guard = ComputerUnitRecordScenario.takeFreeRecord(phase, ComputerUnitRecord.KIND_GUARD);
+        ComputerUnitRecord military = ComputerUnitRecordScenario.takeFreeRecord(phase, ComputerUnitRecord.KIND_MILITARY);
 
         unit.setComputerRecord(guard);
         game.getUnitDamage().computeFleePosition(unit, pool.getUnit(CombatGameScenario.FIRST_UNIT_INDEX));

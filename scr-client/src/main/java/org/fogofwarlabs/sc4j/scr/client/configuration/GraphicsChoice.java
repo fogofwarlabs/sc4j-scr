@@ -8,8 +8,8 @@ import org.jetbrains.annotations.Nullable;
 import java.util.Locale;
 
 /**
- * The graphics choices of {@code /graphics} and the settings file's {@code graphics.renderer}, the set F5 cycles in this order: classic, HD2
- * and HD. HD is the default.
+ * The graphics choices of {@code /graphics} and the option {@code graphics.renderer}, the set F5 cycles in this order: classic, HD2 and HD.
+ * HD is the default.
  */
 public enum GraphicsChoice {
     /**

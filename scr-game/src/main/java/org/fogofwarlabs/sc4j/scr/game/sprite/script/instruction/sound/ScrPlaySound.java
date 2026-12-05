@@ -38,7 +38,7 @@ public final class ScrPlaySound extends ScrInstruction {
 
         Sprite sprite = target.getSprite();
 
-        target.getExecutor().playSound(this.sound, sprite.getX(), sprite.getY());
+        target.getExecutor().playSound(this.sound, sprite);
 
         return AnimationStep.CONTINUE;
     }

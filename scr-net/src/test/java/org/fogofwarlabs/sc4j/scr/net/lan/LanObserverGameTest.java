@@ -20,7 +20,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 /**
- * Verifies that an observer of an in-memory LAN game joins with its identifier, runs the game in step with the host as the
+ * Verifies that an observer of an in-memory LAN game joins with its ID, runs the game in step with the host as the
  * first observer slot and leaves while the host's game goes on.
  */
 @RequiresInstallation
@@ -55,7 +55,7 @@ final class LanObserverGameTest {
     private static final int FRAMES = 400;
     private static final int OBSERVER_LEAVE_FRAME = 200;
 
-    private static final int FIRST_OBSERVER_IDENTIFIER = 0x80;
+    private static final int FIRST_OBSERVER_ID = 0x80;
     private static final int EITHER_PREFER_COMPUTER_TYPE = 5;
     private static final int OBSERVER_TYPE = 9;
     private static final int STATE_GAME = 9;
@@ -74,15 +74,13 @@ final class LanObserverGameTest {
 
         /**
          * Exchanges the turn of the current frame and runs the frame when every player's turn arrived.
-         *
-         * @param now the network clock
          */
-        private void step(int now) {
+        private void step() {
             if (!this.live.exchangeTurn(this.game.getCurrentFrame())) {
                 return;
             }
 
-            this.runtime.step(FRAME_MILLISECONDS, now);
+            this.runtime.step(FRAME_MILLISECONDS);
 
             Assertions.assertNull(this.runtime.getFailure(), () -> "frame " + this.game.getCurrentFrame() + ": " + this.runtime.getFailure());
         }
@@ -107,7 +105,7 @@ final class LanObserverGameTest {
         Assertions.assertNotNull(lobby);
 
         LiveGame live = new LiveGame(lobby.createGameSetup(mapData, GameSpeed.FASTEST, true), lobby.getSeed(),
-                                     network.sessions[client].getLocalIdentifier());
+                                     network.sessions[client].getLocalId());
 
         live.attachNetwork(new LanTurnTransport(network.sessions[client], network::deliver), TURNS_IN_TRANSIT, false);
 
@@ -120,7 +118,7 @@ final class LanObserverGameTest {
 
         live.startSession(runtime.getGame(), runtime.getFrameTiming());
         live.setSyncSource(runtime.getGame(), () -> 0);
-        runtime.start(0, network.now);
+        runtime.start(0);
 
         Assertions.assertNull(runtime.getFailure());
 
@@ -165,10 +163,10 @@ final class LanObserverGameTest {
                 }
 
                 if (!observerLeft) {
-                    observer.step(network.now);
+                    observer.step();
                 }
 
-                host.step(network.now);
+                host.step();
 
                 if (!observerLeft && observer.game.getCurrentFrame() == game.getCurrentFrame()) {
                     Assertions.assertEquals(SyncChecksumUtils.calculateUnitHash(game), SyncChecksumUtils.calculateUnitHash(observer.game),
@@ -186,7 +184,7 @@ final class LanObserverGameTest {
 
 
     @Test
-    void observer_joins_with_an_observer_identifier_watches_and_leaves() throws Exception {
+    void observer_joins_with_an_observer_id_watches_and_leaves() throws Exception {
         Path mapPath = ExternalInput.INSTALLATION.resolveFile(ExternalInput.MAPS_FOLDER, MAP_NAME);
 
         byte[] mapFile = Files.readAllBytes(mapPath);
@@ -217,9 +215,9 @@ final class LanObserverGameTest {
 
         network.join(OBSERVER_CLIENT, mapPath.getParent(), null);
 
-        Assertions.assertEquals(FIRST_OBSERVER_IDENTIFIER, network.sessions[OBSERVER_CLIENT].getLocalIdentifier(),
+        Assertions.assertEquals(FIRST_OBSERVER_ID, network.sessions[OBSERVER_CLIENT].getLocalId(),
                                 "Storm gives the joiner the first observer identifier");
-        Assertions.assertEquals(FIRST_OBSERVER_IDENTIFIER, host.getRecord(FIRST_OBSERVER_RECORD).getPlayerId());
+        Assertions.assertEquals(FIRST_OBSERVER_ID, host.getRecord(FIRST_OBSERVER_RECORD).getPlayerId());
         Assertions.assertEquals(OBSERVER_TYPE, host.getRecord(FIRST_OBSERVER_RECORD).getType());
 
         network.runUntil(MAP_TRANSFER_LIMIT_MILLISECONDS, lan -> {
@@ -258,7 +256,7 @@ final class LanObserverGameTest {
     }
 
     /**
-     * Checks that a player who moved from its slot to the observers keeps its player identifier ({@code 1}): its departure is recorded as its Leave
+     * Checks that a player who moved from its slot to the observers keeps its player ID ({@code 1}): its departure is recorded as its Leave
      * Game command, whose issuer matches no player record, so the command is not dispatched and the game goes on.
      */
     @Test
@@ -287,7 +285,7 @@ final class LanObserverGameTest {
         network.run(SETTLE_MILLISECONDS);
         network.join(OBSERVER_CLIENT, mapPath.getParent(), null);
 
-        Assertions.assertEquals(joinerPlayer, network.sessions[OBSERVER_CLIENT].getLocalIdentifier());
+        Assertions.assertEquals(joinerPlayer, network.sessions[OBSERVER_CLIENT].getLocalId());
 
         LanLobby observerLobby = network.lobbies[OBSERVER_CLIENT];
 

@@ -2,15 +2,10 @@ package org.fogofwarlabs.sc4j.scr.game.ai;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.game.system.GameSystem;
-import org.fogofwarlabs.sc4j.engine.lifecycle.BuildingDestroyedHook;
-import org.fogofwarlabs.sc4j.engine.lifecycle.UnitAdoptedHook;
-import org.fogofwarlabs.sc4j.engine.lifecycle.UnitRemovedHook;
-import org.fogofwarlabs.sc4j.engine.movement.TransportPickupHook;
-import org.fogofwarlabs.sc4j.engine.order.DisabledOrderHook;
-import org.fogofwarlabs.sc4j.engine.order.OrderTimerHook;
 import org.fogofwarlabs.sc4j.engine.production.QueueSlotClearedHook;
 import org.fogofwarlabs.sc4j.engine.production.QueueSlotMovedHook;
 import org.fogofwarlabs.sc4j.scr.game.ability.TransportLoadedHook;
+import org.fogofwarlabs.sc4j.scr.game.hook.*;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.ScrHooks;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
@@ -46,7 +41,7 @@ public final class ComputerHooks implements UnitRemovedHook, UnitAdoptedHook, Bu
      */
     @Override
     public void attach(org.fogofwarlabs.sc4j.engine.game.@NotNull Game game) {
-        this.game = game.getModSystem(Game.SYSTEM_KEY);
+        this.game = game.getSystem(Game.SYSTEM_KEY);
     }
 
     /**
@@ -56,12 +51,11 @@ public final class ComputerHooks implements UnitRemovedHook, UnitAdoptedHook, Bu
      *
      * @param unit  the unit
      * @param death {@code true} if the unit dies, {@code false} if it changes owner
-     * @throws IllegalArgumentException if the unit is not an SC:R unit
-     * @throws IllegalStateException    if the hook is not attached
+     * @throws IllegalStateException if the hook is not attached
      */
     @Override
-    public void onUnitRemoved(org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit unit, boolean death) {
-        this.requireGame().getComputerUnits().notifyRemoved(Unit.of(unit), death);
+    public void onUnitRemoved(@NotNull Unit unit, boolean death) {
+        this.requireGame().getComputerUnits().notifyRemoved(unit, death);
     }
 
     /**
@@ -71,12 +65,11 @@ public final class ComputerHooks implements UnitRemovedHook, UnitAdoptedHook, Bu
      *
      * @param unit             the unit with its new owner
      * @param instructionLimit the instruction limit of each animation program run the hook starts
-     * @throws IllegalArgumentException if the unit is not an SC:R unit
-     * @throws IllegalStateException    if the hook is not attached
+     * @throws IllegalStateException if the hook is not attached
      */
     @Override
-    public void onUnitAdopted(org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit unit, int instructionLimit) {
-        this.requireGame().getComputerUnits().notifyAdopted(Unit.of(unit), instructionLimit);
+    public void onUnitAdopted(@NotNull Unit unit, int instructionLimit) {
+        this.requireGame().getComputerUnits().notifyAdopted(unit, instructionLimit);
     }
 
     /**
@@ -88,7 +81,7 @@ public final class ComputerHooks implements UnitRemovedHook, UnitAdoptedHook, Bu
      * @throws IllegalStateException if the hook is not attached
      */
     @Override
-    public void onBuildingDestroyed(org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit unit) {
+    public void onBuildingDestroyed(@NotNull Unit unit) {
         ComputerPlayerPhase computer = this.requireGame().getComputerPlayerPhase();
 
         if (computer != null) {
@@ -137,12 +130,11 @@ public final class ComputerHooks implements UnitRemovedHook, UnitAdoptedHook, Bu
      * Computer units react to the exposed unit ({@link ComputerDefense#alertDisabled}).
      *
      * @param unit the unit
-     * @throws IllegalArgumentException if the unit is not an SC:R unit
-     * @throws IllegalStateException    if the hook is not attached
+     * @throws IllegalStateException if the hook is not attached
      */
     @Override
-    public void onDisabledOrder(org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit unit) {
-        this.requireGame().getComputerDefense().alertDisabled(Unit.of(unit));
+    public void onDisabledOrder(@NotNull Unit unit) {
+        this.requireGame().getComputerDefense().alertDisabled(unit);
     }
 
     /**
@@ -152,12 +144,11 @@ public final class ComputerHooks implements UnitRemovedHook, UnitAdoptedHook, Bu
      * ({@link ComputerDefense#alertOnOrderTimer}).
      *
      * @param unit the unit
-     * @throws IllegalArgumentException if the unit is not an SC:R unit
-     * @throws IllegalStateException    if the hook is not attached
+     * @throws IllegalStateException if the hook is not attached
      */
     @Override
-    public void onOrderTimer(org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit unit) {
-        this.requireGame().getComputerDefense().alertOnOrderTimer(Unit.of(unit));
+    public void onOrderTimer(@NotNull Unit unit) {
+        this.requireGame().getComputerDefense().alertOnOrderTimer(unit);
     }
 
     /**
@@ -169,12 +160,11 @@ public final class ComputerHooks implements UnitRemovedHook, UnitAdoptedHook, Bu
      * @param x    the x coordinate of the destination
      * @param y    the y coordinate of the destination
      * @return {@code true} if a transport picks the unit up and the unit does not move by itself, {@code false} if this hook gives no answer
-     * @throws IllegalArgumentException if the unit is not an SC:R unit
-     * @throws IllegalStateException    if the hook is not attached
+     * @throws IllegalStateException if the hook is not attached
      */
     @Override
-    public boolean requiresPickup(org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit unit, int x, int y) {
-        return this.requireGame().getComputerCombat().requiresPickup(Unit.of(unit), x, y);
+    public boolean requiresPickup(@NotNull Unit unit, int x, int y) {
+        return this.requireGame().getComputerCombat().requiresPickup(unit, x, y);
     }
 
     /**
@@ -183,6 +173,8 @@ public final class ComputerHooks implements UnitRemovedHook, UnitAdoptedHook, Bu
      * A loaded SCV stops being the reserved worker of its computer town ({@link ComputerPlayerPhase#notifyLoaded}).
      *
      * @param unit the loaded unit
+     * @throws IllegalStateException if the hook is not attached
+     * @throws NullPointerException  if the world was built without game data
      */
     @Override
     public void onTransportLoaded(@NotNull Unit unit) {

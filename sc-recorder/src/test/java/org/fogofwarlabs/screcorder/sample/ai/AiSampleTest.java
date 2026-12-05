@@ -127,9 +127,9 @@ final class AiSampleTest {
 
         AiUnitState unit = decoded.getUnits().getFirst();
 
-        Assertions.assertEquals(1, unit.getIdentifier());
-        Assertions.assertEquals(2, unit.getAutoTargetIdentifier());
-        Assertions.assertEquals(2, unit.getOrderTargetIdentifier());
+        Assertions.assertEquals(1, unit.getId());
+        Assertions.assertEquals(2, unit.getAutoTargetId());
+        Assertions.assertEquals(2, unit.getOrderTargetId());
         Assertions.assertEquals(recordAddress - MODULE_BASE, unit.getRecordAddress());
         Assertions.assertEquals(AI_RECORD_KIND, unit.getKind());
         Assertions.assertEquals(65535, unit.getKindWord());

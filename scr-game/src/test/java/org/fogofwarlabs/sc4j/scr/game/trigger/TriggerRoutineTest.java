@@ -84,8 +84,8 @@ final class TriggerRoutineTest {
     private static final int SHARED_VISION_SCRIPT = 0x3069562B;
     private static final int RESCUE_SCRIPT = 0x75637352;
 
-    private static @NotNull TriggerContext requireContext(@NotNull Game game) {
-        TriggerContext context = game.getTriggerContext();
+    private static @NotNull ScrTriggerContext requireContext(@NotNull Game game) {
+        ScrTriggerContext context = game.getTriggerContext();
 
         Assertions.assertNotNull(context);
 
@@ -108,7 +108,7 @@ final class TriggerRoutineTest {
      */
     private static void runPass(@NotNull ReplayRuntime runtime, byte @NotNull [] records) {
         Game game = runtime.getGame();
-        TriggerContext context = requireContext(game);
+        ScrTriggerContext context = requireContext(game);
 
         for (int player = 0; player < PlayerTable.PLAYABLE_PLAYER_SLOTS; player++) {
             context.clearPlayerRecords(player);
@@ -156,7 +156,7 @@ final class TriggerRoutineTest {
         record.put(TriggerRecordCodec.CONDITION_RESOURCE_FIELD, (byte) resourceType);
         writeAction(record, TriggerActionIds.SET_SWITCH, 0, 0, 0, 0, 0, RESULT_SWITCH, 0, TriggerModifiers.SET, 0);
 
-        TriggerContext context = requireContext(runtime.getGame());
+        ScrTriggerContext context = requireContext(runtime.getGame());
 
         context.setSwitch(RESULT_SWITCH, false);
         runPass(runtime, records);
@@ -219,10 +219,10 @@ final class TriggerRoutineTest {
         buffer.putInt(Integer.BYTES, 0);
         buffer.putInt(2 * Integer.BYTES, game.getMap().getWidth() * TerrainTileset.TILE_SIZE);
         buffer.putInt(3 * Integer.BYTES, game.getMap().getHeight() * TerrainTileset.TILE_SIZE);
-        buffer.putInt(TriggerContext.LOCATION_RECORD_SIZE, spotX - SPOT_HALF_EXTENT);
-        buffer.putInt(TriggerContext.LOCATION_RECORD_SIZE + Integer.BYTES, spotY - SPOT_HALF_EXTENT);
-        buffer.putInt(TriggerContext.LOCATION_RECORD_SIZE + 2 * Integer.BYTES, spotX + SPOT_HALF_EXTENT);
-        buffer.putInt(TriggerContext.LOCATION_RECORD_SIZE + 3 * Integer.BYTES, spotY + SPOT_HALF_EXTENT);
+        buffer.putInt(ScrTriggerContext.LOCATION_RECORD_SIZE, spotX - SPOT_HALF_EXTENT);
+        buffer.putInt(ScrTriggerContext.LOCATION_RECORD_SIZE + Integer.BYTES, spotY - SPOT_HALF_EXTENT);
+        buffer.putInt(ScrTriggerContext.LOCATION_RECORD_SIZE + 2 * Integer.BYTES, spotX + SPOT_HALF_EXTENT);
+        buffer.putInt(ScrTriggerContext.LOCATION_RECORD_SIZE + 3 * Integer.BYTES, spotY + SPOT_HALF_EXTENT);
         requireContext(game).loadLocations(buffer.array());
     }
 
@@ -283,7 +283,7 @@ final class TriggerRoutineTest {
         try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
             ReplayRuntime runtime = RunningGameScenario.startLiveGame(gameData);
             Game game = runtime.getGame();
-            TriggerContext context = requireContext(game);
+            ScrTriggerContext context = requireContext(game);
 
             loadLocations(game, PING_X, PING_Y);
 
@@ -376,7 +376,7 @@ final class TriggerRoutineTest {
         try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
             ReplayRuntime runtime = RunningGameScenario.startLiveGame(gameData);
             Game game = runtime.getGame();
-            TriggerContext context = requireContext(game);
+            ScrTriggerContext context = requireContext(game);
             int deaths = context.getDeaths(PLAYER, ScrUnitIds.TERRAN_MARINE);
 
             context.setDeaths(PLAYER, ScrUnitIds.TERRAN_MARINE, TriggerModifiers.ADD, DEATHS_AMOUNT);
@@ -481,7 +481,7 @@ final class TriggerRoutineTest {
         try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
             ReplayRuntime runtime = RunningGameScenario.startLiveGame(gameData);
             Game game = runtime.getGame();
-            TriggerContext context = requireContext(game);
+            ScrTriggerContext context = requireContext(game);
             MessageLines lines = game.getInterfaceLink().getMessageLines();
             MapStringSection strings = requireStrings(game);
 
@@ -571,7 +571,7 @@ final class TriggerRoutineTest {
         try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
             ReplayRuntime runtime = RunningGameScenario.startLiveGame(gameData);
             Game game = runtime.getGame();
-            TriggerContext context = requireContext(game);
+            ScrTriggerContext context = requireContext(game);
             PlayerRelations relations = game.getPlayerTable().requirePlayerRelations();
             int computer = RunningGameScenario.COMPUTER;
 
@@ -604,7 +604,7 @@ final class TriggerRoutineTest {
         try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
             ReplayRuntime runtime = RunningGameScenario.startLiveGame(gameData);
             Game game = runtime.getGame();
-            TriggerContext context = requireContext(game);
+            ScrTriggerContext context = requireContext(game);
             int spotX = game.getMap().getWidth() * TerrainTileset.TILE_SIZE / 2;
             int spotY = game.getMap().getHeight() * TerrainTileset.TILE_SIZE / 2;
 

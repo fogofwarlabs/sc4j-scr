@@ -60,6 +60,18 @@ final class SpriteImagePoolTest {
      * The image type of a foreign fixture image, which the ownership check does not depend on.
      */
     private static final int IMAGE_TYPE = 0;
+    /**
+     * The capacity of a classic image table.
+     */
+    private static final int CLASSIC_IMAGE_CAPACITY = 5000;
+    /**
+     * The number of images that a classic chain of the whole word range adds to the classic image table, which grows the pool past it.
+     */
+    private static final int WORD_RANGE_EXPANSION_COUNT = 65536;
+    /**
+     * The largest index of the word range.
+     */
+    private static final int WORD_RANGE_MAXIMUM = 65535;
 
     @Test
     void allocate_should_follow_initial_free_order_and_return_null_after_exhaustion() {
@@ -119,18 +131,15 @@ final class SpriteImagePoolTest {
     }
 
     @Test
-    void allocate_should_stamp_each_allocation_with_the_next_generation() {
+    void allocate_should_advance_the_generation_of_the_allocated_slot() {
         SpriteImagePool pool = new SpriteImagePool(POOL_CAPACITY);
-
-        Assertions.assertEquals(0, pool.getGeneration());
-
         SpriteImage first = pool.allocate();
         SpriteImage second = pool.allocate();
 
         Assertions.assertNotNull(first);
         Assertions.assertNotNull(second);
         Assertions.assertEquals(1, pool.getGeneration(first.getIndex()));
-        Assertions.assertEquals(2, pool.getGeneration(second.getIndex()));
+        Assertions.assertEquals(1, pool.getGeneration(second.getIndex()));
 
         pool.clear();
 
@@ -146,7 +155,6 @@ final class SpriteImagePoolTest {
         Assertions.assertEquals(1, single.getGeneration(image.getIndex()));
         Assertions.assertSame(image, single.allocate());
         Assertions.assertEquals(2, single.getGeneration(image.getIndex()));
-        Assertions.assertEquals(2, single.getGeneration());
     }
 
     @Test
@@ -170,5 +178,33 @@ final class SpriteImagePoolTest {
         Assertions.assertEquals(0, pool.getAllocatedCount());
 
         Assertions.assertThrows(IllegalStateException.class, () -> pool.recycle(image));
+    }
+
+    @Test
+    void expand_free_list_should_grow_the_pool_and_its_script_columns_past_the_word_range() {
+        SpriteImagePool pool = new SpriteImagePool(CLASSIC_IMAGE_CAPACITY);
+        int first = pool.expandFreeList(WORD_RANGE_EXPANSION_COUNT);
+        int last = first + WORD_RANGE_EXPANSION_COUNT;
+
+        Assertions.assertEquals(CLASSIC_IMAGE_CAPACITY, first);
+        Assertions.assertEquals(last + 1, pool.getCapacity());
+        Assertions.assertEquals(last + 1, pool.getVisualState().getPool().getCapacity());
+        Assertions.assertEquals(first, pool.getFirstFreeIndex());
+        Assertions.assertEquals(last, pool.getNextFreeIndex(first), "The last insertion follows the head.");
+
+        SpriteImage head = pool.allocate();
+        SpriteImage highest = pool.allocate();
+
+        Assertions.assertNotNull(head);
+        Assertions.assertNotNull(highest);
+        Assertions.assertEquals(first, head.getIndex());
+        Assertions.assertEquals(last, highest.getIndex());
+        Assertions.assertTrue(WORD_RANGE_MAXIMUM < highest.getIndex());
+
+        highest.setProgramCounter(STORED_PROGRAM_COUNTER);
+        pool.recycle(highest);
+
+        Assertions.assertEquals(STORED_PROGRAM_COUNTER, highest.getProgramCounter());
+        Assertions.assertEquals(last, pool.getNextFreeIndex(pool.getFirstFreeIndex()), "A recycled image follows the free head.");
     }
 }

@@ -8,6 +8,7 @@ package org.fogofwarlabs.sc4j.scr.game.extension.simulation;
 public final class SpriteCreatedEvent extends SimulationEvent {
     private final int sprite;
     private final int spriteType;
+
     private final int sourceSprite;
     private final int sourceImageType;
 
@@ -20,8 +21,9 @@ public final class SpriteCreatedEvent extends SimulationEvent {
      * @param sourceImageType the {@code images.dat} entry of the image that ran the instruction
      */
     public SpriteCreatedEvent(int sprite, int spriteType, int sourceSprite, int sourceImageType) {
-        this.sprite          = sprite;
-        this.spriteType      = spriteType;
+        this.sprite     = sprite;
+        this.spriteType = spriteType;
+
         this.sourceSprite    = sourceSprite;
         this.sourceImageType = sourceImageType;
     }

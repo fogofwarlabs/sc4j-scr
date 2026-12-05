@@ -1,7 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.sprite.script;
 
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
-import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.data.format.text.TblFile;
@@ -176,9 +175,7 @@ final class IscriptGasOverlayTest {
 
         for (int resources : new int[]{DEPLETED_RESOURCES, REMAINING_RESOURCES}) {
             for (boolean flipped : new boolean[]{false, true}) {
-                Game game = Game.create(gameData,
-                                        new GameMap(MAP_DIMENSION, MAP_DIMENSION, TILESET, new int[MAP_TILE_COUNT]),
-                                        new LcgRandom(RANDOM_SEED));
+                Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, TILESET, new int[MAP_TILE_COUNT]), RANDOM_SEED);
 
                 game.getSpriteSystem().initializeImagePool(IMAGE_POOL_CAPACITY);
 
@@ -233,7 +230,7 @@ final class IscriptGasOverlayTest {
     @Test
     void execute_sprite_should_not_allocate_smoke_for_non_resource_unit_or_exhausted_pool() {
         for (int unitType : new int[]{ScrUnitIds.TERRAN_MARINE, ScrUnitIds.RESOURCE_VESPENE_GEYSER}) {
-            Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, TILESET, new int[MAP_TILE_COUNT]), new LcgRandom(RANDOM_SEED));
+            Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, TILESET, new int[MAP_TILE_COUNT]), RANDOM_SEED);
 
             game.getSpriteSystem().initializeImagePool(unitType == ScrUnitIds.RESOURCE_VESPENE_GEYSER ? EXHAUSTED_IMAGE_POOL_CAPACITY
                                                                                                       : IMAGE_POOL_CAPACITY);

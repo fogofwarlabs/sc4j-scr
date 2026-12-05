@@ -1,16 +1,17 @@
 package org.fogofwarlabs.sc4j.scr.client.glue.menu;
 
-import org.fogofwarlabs.sc4j.catalog.ReleaseVersion;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.BeaconLinkSession;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.LinkNode;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.LinkNodeState;
-import org.fogofwarlabs.sc4j.engine.resource.dialog.DialogControl;
-import org.fogofwarlabs.sc4j.engine.resource.dialog.DialogDefinition;
-import org.fogofwarlabs.sc4j.scr.client.ReleaseState;
-import org.fogofwarlabs.sc4j.scr.client.ReleaseStatus;
+import org.fogofwarlabs.sc4j.base.version.SemanticVersion;
+import org.fogofwarlabs.sc4j.beaconlink.api.BeaconLinkSession;
+import org.fogofwarlabs.sc4j.beaconlink.api.LinkNode;
+import org.fogofwarlabs.sc4j.beaconlink.api.LinkNodeState;
+import org.fogofwarlabs.sc4j.catalog.ReleaseState;
+import org.fogofwarlabs.sc4j.catalog.ReleaseStatus;
+import org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition;
+import org.fogofwarlabs.sc4j.engine.client.ui.definition.DialogDefinition;
 import org.fogofwarlabs.sc4j.scr.client.glue.*;
 import org.fogofwarlabs.sc4j.scr.client.glue.popup.OptionsPopup;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.ScrControl;
+import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrControlKinds;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrControlType;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrDialogControlUtils;
 import org.fogofwarlabs.sc4j.scr.net.lan.LanClient;
@@ -164,24 +165,26 @@ public final class MainMenuScreen extends GlueScreen {
      * @param slot the control whose rectangle the panel takes
      * @return the controls in drawing order
      */
-    private static @NotNull List<DialogControl> createStatusControls(@NotNull DialogControl slot) {
-        List<DialogControl> controls = new ArrayList<>();
+    private static @NotNull List<ControlDefinition> createStatusControls(@NotNull ControlDefinition slot) {
+        List<ControlDefinition> controls = new ArrayList<>();
         int left = slot.getX() + STATUS_MARGIN;
         int width = slot.getWidth() - STATUS_SIDES * STATUS_MARGIN;
 
-        controls.add(ScrDialogControlUtils.createControl(ScrControlType.CTEXT, STATUS_TITLE,
+        controls.add(ScrDialogControlUtils.createControl(ScrControlKinds.of(ScrControlType.CTEXT), STATUS_TITLE,
                                                          left, slot.getY() + STATUS_TITLE_TOP, width, STATUS_TITLE_HEIGHT,
                                                          Set.of(VISIBLE_FLAG, BIG_TEXT_FLAG), NO_CONTENT, List.of()));
-        controls.add(ScrDialogControlUtils.createControl(ScrControlType.RECT, STATUS_RULE,
+        controls.add(ScrDialogControlUtils.createControl(ScrControlKinds.of(ScrControlType.RECT), STATUS_RULE,
                                                          left, slot.getY() + STATUS_RULE_TOP, width, STATUS_RULE_THICKNESS,
                                                          Set.of(VISIBLE_FLAG), NO_CONTENT, List.of()));
 
         for (int row = 0; row < STATUS_ROWS.size(); row++) {
             int top = slot.getY() + STATUS_BODY_TOP + row * (STATUS_ROW_HEIGHT + STATUS_ROW_GAP);
 
-            controls.add(ScrDialogControlUtils.createControl(ScrControlType.LTEXT, FIRST_STATUS_LABEL + row, left, top, width, STATUS_ROW_HEIGHT,
+            controls.add(ScrDialogControlUtils.createControl(ScrControlKinds.of(ScrControlType.LTEXT), FIRST_STATUS_LABEL + row,
+                                                             left, top, width, STATUS_ROW_HEIGHT,
                                                              Set.of(VISIBLE_FLAG), NO_CONTENT, List.of()));
-            controls.add(ScrDialogControlUtils.createControl(ScrControlType.RTEXT, FIRST_STATUS_VALUE + row, left, top, width, STATUS_ROW_HEIGHT,
+            controls.add(ScrDialogControlUtils.createControl(ScrControlKinds.of(ScrControlType.RTEXT), FIRST_STATUS_VALUE + row,
+                                                             left, top, width, STATUS_ROW_HEIGHT,
                                                              Set.of(VISIBLE_FLAG), NO_CONTENT, List.of()));
         }
 
@@ -253,9 +256,9 @@ public final class MainMenuScreen extends GlueScreen {
     @Override
     protected @NotNull DialogDefinition loadDialog(@NotNull GlueContext glueContext) throws IOException {
         DialogDefinition loaded = super.loadDialog(glueContext);
-        List<DialogControl> controls = new ArrayList<>();
+        List<ControlDefinition> controls = new ArrayList<>();
 
-        for (DialogControl control : loaded.getControls()) {
+        for (ControlDefinition control : loaded.getControls()) {
             controls.add(control);
 
             if (control.getId() == STATUS_SLOT) {
@@ -288,8 +291,7 @@ public final class MainMenuScreen extends GlueScreen {
         }
 
         GlueCanvas canvas = glueContext.getCanvas();
-
-        String buildLine = canvas.getStorage().getBuildVersion() + BUILD_LINE_SEPARATOR + canvas.getLocale() + BUILD_LINE_SEPARATOR + PLATFORM;
+        String buildLine = glueContext.getBuildVersion() + BUILD_LINE_SEPARATOR + canvas.getLocale() + BUILD_LINE_SEPARATOR + PLATFORM;
 
         this.bindControl(BUILD_LINE).setReplacedText(buildLine);
 
@@ -338,7 +340,7 @@ public final class MainMenuScreen extends GlueScreen {
         String locale = glueContext.getLocale();
         ReleaseStatus release = glueContext.getReleaseStatus();
         ReleaseState state = release.getState();
-        ReleaseVersion latest = release.getLatestVersion();
+        SemanticVersion latest = release.getLatestVersion();
         OwnText update = getUpdateText(state);
 
         values[VERSION_ROW].setReplacedText(release.getRunningVersion().toString());
@@ -361,7 +363,7 @@ public final class MainMenuScreen extends GlueScreen {
      * @throws IllegalStateException if the screen is not open
      */
     @Override
-    protected void drawControl(@NotNull GlueCanvas canvas, @NotNull DialogControl control, float left, float top) throws IOException {
+    protected void drawControl(@NotNull GlueCanvas canvas, @NotNull ControlDefinition control, float left, float top) throws IOException {
         if (control.getId() == STATUS_RULE) {
             canvas.fillRectangle(left, top, control.getWidth(), control.getHeight(), PANEL_RULE_COLOR);
 

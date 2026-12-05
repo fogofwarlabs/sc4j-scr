@@ -50,7 +50,7 @@ final class UnitPlacementTest {
      */
     private static final int PLAYER = 0;
     /**
-     * The player identifier of the test player.
+     * The player ID of the test player.
      */
     private static final int PLAYER_ID = 0;
     /**
@@ -184,7 +184,7 @@ final class UnitPlacementTest {
     }
 
     private static @NotNull Game createState(int @NotNull [] tileFlags) {
-        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, TILESET, new int[MAP_TILE_COUNT], tileFlags), new LcgRandom(0));
+        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, TILESET, new int[MAP_TILE_COUNT], tileFlags), 0);
 
         game.getUnitSystem().initializeUnitPool(UNIT_CAPACITY);
         game.initializeUnitSpatialIndex();
@@ -422,7 +422,7 @@ final class UnitPlacementTest {
 
         blocker.setUnitId(ScrUnitIds.PROTOSS_DARK_TEMPLAR);
         blocker.setStatus(UnitStatusFlags.COMPLETED | UnitStatusFlags.REQUIRES_DETECTOR);
-        blocker.setSprite(SpriteScenario.createSprite(0, BLOCKER_POSITION, BLOCKER_POSITION, 0));
+        blocker.setSprite(SpriteScenario.createUnitSprite(game, 0, BLOCKER_POSITION, BLOCKER_POSITION, 0));
 
         UnitSpatialIndex insertionIndex = game.getUnitSystem().getUnitSpatialIndex();
 
@@ -470,7 +470,7 @@ final class UnitPlacementTest {
         center.setUnitId(ScrUnitIds.TERRAN_COMMAND_CENTER);
         center.setOwnerIndex(PLAYER);
         center.setStatus(UnitStatusFlags.COMPLETED | UnitStatusFlags.GROUNDED_BUILDING);
-        center.setSprite(SpriteScenario.createSprite(0, COMMAND_CENTER_POSITION, COMMAND_CENTER_POSITION, 0));
+        center.setSprite(SpriteScenario.createUnitSprite(game, 0, COMMAND_CENTER_POSITION, COMMAND_CENTER_POSITION, 0));
 
         int comsat = ScrUnitIds.TERRAN_COMSAT_STATION;
         PlacementResult valid = game.getUnitPlacement().evaluateAddon(center, PLAYER, comsat, ADDON_TILE_X, ADDON_TILE_Y, false, false, false, null);
@@ -603,7 +603,7 @@ final class UnitPlacementTest {
 
         Arrays.fill(flags, MapTileFlags.WALKABLE);
 
-        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, TILESET, new int[MAP_TILE_COUNT], flags), new LcgRandom(0));
+        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, TILESET, new int[MAP_TILE_COUNT], flags), 0);
 
         game.getUnitSystem().initializeUnitPool(BUILDER_AND_BLOCKER_CAPACITY);
         game.initializeUnitSpatialIndex();
@@ -621,7 +621,7 @@ final class UnitPlacementTest {
 
         blocker.setUnitId(ScrUnitIds.ZERG_DRONE);
         blocker.setStatus(UnitStatusFlags.COMPLETED | UnitStatusFlags.REQUIRES_DETECTOR);
-        blocker.setSprite(SpriteScenario.createSprite(0, PYLON_POSITION, PYLON_POSITION, 0));
+        blocker.setSprite(SpriteScenario.createUnitSprite(game, 0, PYLON_POSITION, PYLON_POSITION, 0));
 
         UnitSpatialIndex insertionIndex = game.getUnitSystem().getUnitSpatialIndex();
 

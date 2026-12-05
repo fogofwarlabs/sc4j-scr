@@ -44,19 +44,26 @@ public final class RecordingSimulationPluginSource implements ScrSimulationExten
         private final @NotNull List<@Nullable ChkFile> scenarios;
         private final @NotNull List<@Nullable MpqArchive> mapArchives;
         private final @NotNull List<byte @Nullable []> replaySections;
+
         private final @NotNull List<SimulationEvent> events;
+
         private final @NotNull List<Player> modCommandPlayers;
         private final @NotNull List<byte[]> modCommandData;
+
         private final @NotNull List<Integer> frameValues;
 
         private @Nullable ToIntFunction<Game> frameProbe;
         private @Nullable Consumer<SimulationDecision> decider;
         private @Nullable ScrSimulationPlugin adjuster;
+
         private @Nullable String replaySectionTag;
         private byte @Nullable [] writtenReplaySection;
+
         private boolean saveAllowed;
+
         private @Nullable Supplier<@NotNull PauseRule> pauseRules;
         private @Nullable Supplier<@NotNull PauseRule> createdPauseRules;
+
         private boolean pluginCreated;
 
         /**
@@ -64,23 +71,30 @@ public final class RecordingSimulationPluginSource implements ScrSimulationExten
          * plugins that allow a save.
          */
         public Recording() {
-            this.scenarios         = new ArrayList<>();
-            this.mapArchives       = new ArrayList<>();
-            this.replaySections    = new ArrayList<>();
-            this.events            = new ArrayList<>();
+            this.scenarios      = new ArrayList<>();
+            this.mapArchives    = new ArrayList<>();
+            this.replaySections = new ArrayList<>();
+
+            this.events = new ArrayList<>();
+
             this.modCommandPlayers = new ArrayList<>();
             this.modCommandData    = new ArrayList<>();
-            this.frameValues       = new ArrayList<>();
 
-            this.frameProbe           = null;
-            this.decider              = null;
-            this.adjuster             = null;
+            this.frameValues = new ArrayList<>();
+
+            this.frameProbe = null;
+            this.decider    = null;
+            this.adjuster   = null;
+
             this.replaySectionTag     = null;
             this.writtenReplaySection = null;
-            this.saveAllowed          = true;
-            this.pauseRules           = null;
-            this.createdPauseRules    = null;
-            this.pluginCreated        = true;
+
+            this.saveAllowed = true;
+
+            this.pauseRules        = null;
+            this.createdPauseRules = null;
+
+            this.pluginCreated = true;
         }
 
         /**

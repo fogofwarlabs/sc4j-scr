@@ -2,7 +2,7 @@ package org.fogofwarlabs.sc4j.scr.game.ability;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.game.system.GameSystem;
-import org.fogofwarlabs.sc4j.engine.lifecycle.UnitOwnerChangedHook;
+import org.fogofwarlabs.sc4j.scr.game.hook.UnitOwnerChangedHook;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
@@ -33,7 +33,7 @@ public final class FlagDropHook implements UnitOwnerChangedHook, GameSystem {
      */
     @Override
     public void attach(org.fogofwarlabs.sc4j.engine.game.@NotNull Game game) {
-        this.game = game.getModSystem(Game.SYSTEM_KEY);
+        this.game = game.getSystem(Game.SYSTEM_KEY);
     }
 
     /**
@@ -41,20 +41,17 @@ public final class FlagDropHook implements UnitOwnerChangedHook, GameSystem {
      * <p>
      * A worker carrying a Flag puts it down when its new owner owns the Flag or is a player from {@code 8}.
      *
-     * @param unit             the unit with its new owner
+     * @param worker           the unit with its new owner
      * @param instructionLimit the instruction limit of each animation program run the hook starts
-     * @throws IllegalArgumentException if the unit is not an SC:R unit
-     * @throws IllegalStateException    if the hook is not attached
+     * @throws IllegalStateException if the hook is not attached
      */
     @Override
-    public void onUnitOwnerChanged(org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit unit, int instructionLimit) {
+    public void onUnitOwnerChanged(@NotNull Unit worker, int instructionLimit) {
         Game attached = this.game;
 
         if (attached == null) {
             throw Exceptions.newIllegalStateException("The SC:R flag drop hook is not attached.");
         }
-
-        Unit worker = Unit.of(unit);
 
         if (attached.getUnitQueries().isCarryingFlag(worker)) {
             Unit flag = worker.getCarriedPowerup();

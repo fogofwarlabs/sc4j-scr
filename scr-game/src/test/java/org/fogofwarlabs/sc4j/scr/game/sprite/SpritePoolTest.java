@@ -219,6 +219,10 @@ final class SpritePoolTest {
      */
     private static final int EXPANSION_COUNT = 3;
     /**
+     * The number of sprites that a classic chain of the whole word range adds to the classic sprite table, which grows the pool past it.
+     */
+    private static final int WORD_RANGE_EXPANSION_COUNT = 65536;
+    /**
      * The classic address of the sprite table and the size of one sprite entry.
      */
     private static final int SPRITE_TABLE = 0x629D98;
@@ -269,11 +273,8 @@ final class SpritePoolTest {
     }
 
     @Test
-    void allocate_should_stamp_each_allocation_with_the_next_generation() {
+    void allocate_should_advance_the_generation_of_the_allocated_slot() {
         SpritePool pool = new SpritePool(SINGLE_SLOT_CAPACITY);
-
-        Assertions.assertEquals(0, pool.getGeneration());
-
         Sprite sprite = pool.allocate();
 
         Assertions.assertNotNull(sprite);
@@ -284,11 +285,32 @@ final class SpritePoolTest {
         Assertions.assertEquals(1, pool.getGeneration(sprite.getPoolIndex()), "a freed slot keeps its generation");
         Assertions.assertSame(sprite, pool.allocate());
         Assertions.assertEquals(2, pool.getGeneration(sprite.getPoolIndex()));
-        Assertions.assertEquals(2, pool.getGeneration());
 
         pool.clear();
 
         Assertions.assertEquals(0, pool.getGeneration(sprite.getPoolIndex()));
+    }
+
+    @Test
+    void allocate_should_hand_out_again_an_allocated_sprite_that_a_link_write_made_the_free_head() {
+        SpritePool pool = new SpritePool(POOL_CAPACITY);
+        Sprite first = pool.allocate();
+
+        Assertions.assertNotNull(first);
+
+        pool.setLink(SECOND_POOL_INDEX, true, first.getPoolIndex());
+
+        Sprite second = pool.allocate();
+
+        Assertions.assertNotNull(second);
+        Assertions.assertEquals(SECOND_POOL_INDEX, second.getPoolIndex());
+        Assertions.assertEquals(first.getPoolIndex(), pool.getFirstFreeIndex());
+
+        Assertions.assertSame(first, pool.allocate());
+        Assertions.assertTrue(pool.isAllocated(first.getPoolIndex()));
+        Assertions.assertEquals(2, pool.getGeneration(first.getPoolIndex()));
+        Assertions.assertEquals(2, pool.getAllocatedCount());
+        Assertions.assertEquals(NO_SPRITE_INDEX, pool.getFirstFreeIndex());
     }
 
     @Test
@@ -479,5 +501,35 @@ final class SpritePoolTest {
         Assertions.assertEquals(first, pool.getLink(first + EXPANSION_COUNT, false), "The last insertion follows the head.");
         Assertions.assertEquals(first + EXPANSION_COUNT, pool.getLink(first + EXPANSION_COUNT - 1, false));
         Assertions.assertEquals(first + 1, pool.getLastFreeIndex(), "The first insertion after the head is the tail.");
+    }
+
+    @Test
+    void expand_free_list_should_grow_the_pool_past_the_word_range() {
+        SpritePool pool = new SpritePool(ClassicSpriteTableRegion.ENTRY_COUNT);
+        int first = pool.expandFreeList(WORD_RANGE_EXPANSION_COUNT);
+        int last = first + WORD_RANGE_EXPANSION_COUNT;
+
+        Assertions.assertEquals(ClassicSpriteTableRegion.ENTRY_COUNT, first);
+        Assertions.assertEquals(last + 1, pool.getCapacity());
+        Assertions.assertEquals(ClassicSpriteTableRegion.ENTRY_COUNT, pool.getNativeCapacity());
+        Assertions.assertEquals(first, pool.getFirstFreeIndex());
+        Assertions.assertEquals(first + 1, pool.getLastFreeIndex());
+
+        Sprite head = pool.allocate();
+        Sprite highest = pool.allocate();
+
+        Assertions.assertNotNull(head);
+        Assertions.assertNotNull(highest);
+        Assertions.assertEquals(first, head.getPoolIndex());
+        Assertions.assertEquals(last, highest.getPoolIndex(), "The last insertion follows the head.");
+        Assertions.assertTrue(UNSIGNED_WORD_MAXIMUM < highest.getPoolIndex());
+
+        pool.register(highest, REGISTRATION_VALUE);
+        pool.attachToRow(highest, ATTACHMENT_ROW);
+
+        Assertions.assertEquals(highest.getPoolIndex(), pool.getFirstRowIndex(ATTACHMENT_ROW));
+        Assertions.assertEquals(ATTACHMENT_ROW, pool.getRowIndex(highest.getPoolIndex()));
+        Assertions.assertEquals(REGISTRATION_VALUE, pool.getRegistrationValue(highest.getPoolIndex()));
+        Assertions.assertEquals(NO_SPRITE_INDEX, pool.getRowIndex(last - 1), "An added sprite belongs to no row.");
     }
 }

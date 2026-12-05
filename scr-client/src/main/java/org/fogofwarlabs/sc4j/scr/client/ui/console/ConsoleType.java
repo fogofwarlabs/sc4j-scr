@@ -50,14 +50,16 @@ public enum ConsoleType {
 
         private final int horizontalShift;
         private final int verticalShift;
+
         private final int pen;
         private final int pressedPen;
 
         private MenuTextShift(int horizontalShift, int verticalShift, int pen, int pressedPen) {
             this.horizontalShift = horizontalShift;
             this.verticalShift   = verticalShift;
-            this.pen             = pen;
-            this.pressedPen      = pressedPen;
+
+            this.pen        = pen;
+            this.pressedPen = pressedPen;
         }
 
         /**

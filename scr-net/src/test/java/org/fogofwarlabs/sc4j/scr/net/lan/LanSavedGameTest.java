@@ -1,7 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.net.lan;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.net.lobby.MapFolders;
+import org.fogofwarlabs.sc4j.engine.map.storage.MapFolders;
 import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
@@ -72,7 +72,7 @@ final class LanSavedGameTest {
     /**
      * The save id of the in-memory fixture's saved game.
      */
-    private static final int FIXTURE_SAVE_GAME_IDENTIFIER = 1;
+    private static final int FIXTURE_SAVE_GAME_ID = 1;
     private static final long DWORD_MASK = 0xFFFFFFFFL;
 
     private static final int FIRST_COMPUTER_SLOT = 2;
@@ -148,7 +148,7 @@ final class LanSavedGameTest {
                 return;
             }
 
-            this.runtime.step(FRAME_MILLISECONDS, frame * FRAME_MILLISECONDS);
+            this.runtime.step(FRAME_MILLISECONDS);
 
             Assertions.assertNull(this.runtime.getFailure(), () -> "frame " + this.getFrame() + ": " + this.runtime.getFailure());
         }
@@ -211,12 +211,13 @@ final class LanSavedGameTest {
                                                                  VIEWPORT_WIDTH, VIEWPORT_HEIGHT,
                                                                  INSTRUCTION_LIMIT);
 
-            runtime.start(0, network.now);
+            runtime.start(0);
+
             Files.createDirectories(folder);
             Files.write(file,
                         SaveGameUtils.write(new SaveGameContext(runtime, live),
                                             createSavedGameDescription(),
-                                            FIXTURE_SAVE_GAME_IDENTIFIER).toByteArray());
+                                            FIXTURE_SAVE_GAME_ID).toByteArray());
         }
 
         return file;
@@ -320,7 +321,7 @@ final class LanSavedGameTest {
 
         Assertions.assertNotNull(session);
 
-        LiveGame live = new LiveGame(lobby.createGameSetup(mapData, GameSpeed.FASTEST, true), lobby.getSeed(), session.getLocalIdentifier());
+        LiveGame live = new LiveGame(lobby.createGameSetup(mapData, GameSpeed.FASTEST, true), lobby.getSeed(), session.getLocalId());
         Player player = startGame(data, client, live, scenario, mapPath, mapFile);
 
         live.setSavedGameHandler(new LiveGame.SavedGameHandler() {
@@ -380,7 +381,7 @@ final class LanSavedGameTest {
         Assertions.assertNotNull(session);
 
         SaveGameFile file = SaveGameFile.parse(Files.readAllBytes(saved.getFile()));
-        LiveGame live = SaveGameSession.read(file).createLiveGame(lobby.createSavedGamePlayers(), session.getLocalIdentifier());
+        LiveGame live = SaveGameSession.read(file).createLiveGame(lobby.createSavedGamePlayers(), session.getLocalId());
         Player player = startGame(data, client, live, ChkFile.parseTolerant(live.getSetup().getMapData()), mapPath, mapFile);
 
         SaveGameUtils.read(file, new SaveGameContext(player.runtime, live));
@@ -406,7 +407,7 @@ final class LanSavedGameTest {
         runtime.setSourceFile(GameSourceFile.create(mapPath, mapFile));
         live.startSession(game, runtime.getFrameTiming());
         live.setSyncSource(game, () -> 0);
-        runtime.start(0, 0);
+        runtime.start(0);
 
         Assertions.assertNull(runtime.getFailure());
 

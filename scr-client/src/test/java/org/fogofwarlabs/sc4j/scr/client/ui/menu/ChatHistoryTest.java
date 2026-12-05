@@ -1,12 +1,13 @@
 package org.fogofwarlabs.sc4j.scr.client.ui.menu;
 
-import org.fogofwarlabs.sc4j.engine.resource.dialog.DialogControl;
+import org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition;
 import org.fogofwarlabs.sc4j.scr.client.extension.RecordingTextPresenter;
 import org.fogofwarlabs.sc4j.scr.client.extension.ScrChatKind;
 import org.fogofwarlabs.sc4j.scr.client.extension.ScrChatSurface;
 import org.fogofwarlabs.sc4j.scr.client.extension.ScrChatText;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.ListBox;
 import org.fogofwarlabs.sc4j.scr.client.ui.text.ShownChatText;
+import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrControlKinds;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrControlType;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrDialogControlUtils;
 import org.jetbrains.annotations.NotNull;
@@ -85,14 +86,10 @@ final class ChatHistoryTest {
         return ShownChatText.present(presenter, new ScrChatText(text, 0, ScrChatKind.SAY, ScrChatSurface.GAME, Locale.ENGLISH));
     }
 
-    private static @NotNull DialogControl createListControl() {
-        return ScrDialogControlUtils.createControl(ScrControlType.LISTBOX,
-                                                   LIST_CONTROL,
-                                                   LIST_LEFT, LIST_TOP,
-                                                   LIST_WIDTH, LIST_HEIGHT,
-                                                   Set.of("WS_VISIBLE"),
-                                                   "",
-                                                   List.of());
+    private static @NotNull ControlDefinition createListControl() {
+        return ScrDialogControlUtils.createControl(ScrControlKinds.of(ScrControlType.LISTBOX), LIST_CONTROL,
+                                                   LIST_LEFT, LIST_TOP, LIST_WIDTH, LIST_HEIGHT,
+                                                   Set.of("WS_VISIBLE"), "", List.of());
     }
 
     @Test

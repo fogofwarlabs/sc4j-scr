@@ -4,6 +4,7 @@ import org.fogofwarlabs.sc4j.scr.client.glue.CharacterFile;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.CascStorage;
+import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceProvider;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.CampaignMissions;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -71,7 +72,8 @@ final class CampaignEpisodesTest {
     @Test
     void find_scenario_should_find_named_mission_case_insensitively() throws IOException {
         try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath())) {
-            CampaignMissions missions = CampaignMissions.load(storage);
+            ScrResourceProvider resources = ScrResourceProvider.borrow(storage);
+            CampaignMissions missions = CampaignMissions.load(resources);
             CampaignEpisodes.Entry branch = CampaignEpisodes.findScenario("zerg04b.scx", missions);
 
             Assertions.assertNotNull(branch);

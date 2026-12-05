@@ -1,7 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.map;
 
 import org.fogofwarlabs.sc4j.scr.core.GameSettings;
-import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
@@ -120,7 +119,7 @@ final class MapSpriteEffectLoaderTest {
      */
     private static final int SPRITE_EFFECT_UPDATE_COUNT = 7;
     /**
-     * The highest sprite type identifier whose map sprites in the replay map carry two images.
+     * The highest sprite type ID whose map sprites in the replay map carry two images.
      */
     private static final int LAST_TWO_IMAGE_SPRITE_TYPE = 30;
     /**
@@ -173,7 +172,7 @@ final class MapSpriteEffectLoaderTest {
                                             mapFile.getTileset(),
                                             new int[mapFile.getWidth() * mapFile.getHeight()],
                                             new int[mapFile.getWidth() * mapFile.getHeight()]),
-                                new LcgRandom(RANDOM_SEED));
+                                RANDOM_SEED);
 
         game.getSpriteSystem().initializeSpriteEffectPool(replay.getLimits().getThingyCapacity());
         game.getSpriteSystem().initializeSpritePool(capacities[SPRITE_LIMIT_INDEX]);
@@ -229,12 +228,12 @@ final class MapSpriteEffectLoaderTest {
             Sprite sprite = spriteEffects.getSpriteEffect(event.getThingyPoolIndex()).getSprite();
 
             Assertions.assertEquals(capacities[SPRITE_LIMIT_INDEX] - 1 - eventIndex, sprite.getPoolIndex());
-            Assertions.assertEquals(record.getTypeIdentifier(), sprite.getSpriteTypeId());
+            Assertions.assertEquals(record.getTypeId(), sprite.getSpriteTypeId());
             Assertions.assertEquals(record.getHorizontal(), sprite.getX());
             Assertions.assertEquals(record.getVertical(), sprite.getY());
             Assertions.assertEquals(record.getOwner(), sprite.getOwner());
 
-            int expectedImages = record.getTypeIdentifier() <= LAST_TWO_IMAGE_SPRITE_TYPE ? 2 : 1;
+            int expectedImages = record.getTypeId() <= LAST_TWO_IMAGE_SPRITE_TYPE ? 2 : 1;
 
             Assertions.assertEquals(expectedImages, sprite.getImages().size());
 
@@ -323,7 +322,7 @@ final class MapSpriteEffectLoaderTest {
 
         ChkFile mapFile = ChkFile.parseTolerant(source.array());
         GameSettings settings = new GameSettings(NON_MAP_SETTINGS_VICTORY, 0, 0, 0, new boolean[PlayerTable.PLAYABLE_PLAYER_SLOTS], 0);
-        Game game = Game.create(gameData, new GameMap(1, 1, 0, new int[1]), new LcgRandom(0));
+        Game game = Game.create(gameData, new GameMap(1, 1, 0, new int[1]), 0);
 
         game.getSpriteSystem().initializeSpriteEffectPool(SYNTHETIC_THINGY_CAPACITY);
         game.getSpriteSystem().initializeSpritePool(SYNTHETIC_SPRITE_CAPACITY);
@@ -389,7 +388,7 @@ final class MapSpriteEffectLoaderTest {
             }
 
             Assertions.assertDoesNotThrow(() -> {
-                Game game = Game.create(null, new GameMap(1, 1, 0, new int[1]), new LcgRandom(0));
+                Game game = Game.create(null, new GameMap(1, 1, 0, new int[1]), 0);
 
                 MapSpriteEffectLoader.applyPostCreationEffect(game, unit, SYNTHETIC_INSTRUCTION_LIMIT);
             });

@@ -1,7 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.visibility;
 
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
-import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
@@ -9,15 +8,14 @@ import org.fogofwarlabs.sc4j.scr.game.presentation.LocalSelection;
 import org.fogofwarlabs.sc4j.scr.game.replay.ReplayRuntime;
 import org.fogofwarlabs.sc4j.scr.game.sprite.Sprite;
 import org.fogofwarlabs.sc4j.scr.game.sprite.SpriteImage;
-import org.fogofwarlabs.sc4j.scr.game.sprite.SpritePool;
 import org.fogofwarlabs.sc4j.scr.game.sprite.SpriteScenario;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.fogofwarlabs.sc4j.scr.game.terrain.GameMap;
 import org.fogofwarlabs.sc4j.scr.game.terrain.MapTileFlags;
 import org.fogofwarlabs.sc4j.scr.game.test.RunningGameScenario;
-import org.fogofwarlabs.sc4j.scr.game.test.UnitTestUtils;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
+import org.fogofwarlabs.sc4j.scr.game.unit.UnitPool;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
@@ -394,7 +392,7 @@ final class SpriteVisibilityTest {
     void matches_native_fog_rectangle_query_cases() throws NoSuchAlgorithmException {
         MessageDigest digest = MessageDigest.getInstance(DIGEST_ALGORITHM);
         ByteBuffer output = ByteBuffer.allocate(Integer.BYTES).order(ByteOrder.LITTLE_ENDIAN);
-        Game game = Game.create(null, new GameMap(1, 1, 0, new int[1]), new LcgRandom(0));
+        Game game = Game.create(null, new GameMap(1, 1, 0, new int[1]), 0);
         LocalVision vision = game.getLocalVision();
 
         for (int caseIndex = 0; caseIndex < RECTANGLE_CASE_COUNT; caseIndex++) {
@@ -489,8 +487,9 @@ final class SpriteVisibilityTest {
 
     @Test
     void matches_native_update_placement_box_cases() throws NoSuchAlgorithmException {
-        Unit unit = UnitTestUtils.createUnit(UNIT_POOL_INDEX);
-        Sprite sprite = new SpritePool(SPRITE_POOL_CAPACITY).allocate();
+        UnitPool units = new UnitPool(UNIT_POOL_INDEX);
+        Unit unit = units.getUnit(UNIT_POOL_INDEX);
+        Sprite sprite = SpriteScenario.createBoundPool(units, SPRITE_POOL_CAPACITY).allocate();
 
         Assertions.assertNotNull(sprite);
 
@@ -553,12 +552,13 @@ final class SpriteVisibilityTest {
 
     @Test
     void update_placement_box_should_return_early_without_a_sprite_when_hidden_or_off_map() {
-        Unit unit = UnitTestUtils.createUnit(UNIT_POOL_INDEX);
+        UnitPool units = new UnitPool(UNIT_POOL_INDEX);
+        Unit unit = units.getUnit(UNIT_POOL_INDEX);
         GameMap map = new GameMap(SINGLE_TILE_MAP_SIZE, SINGLE_TILE_MAP_SIZE, TILESET_INDEX, new int[SINGLE_TILE_COUNT], new int[SINGLE_TILE_COUNT]);
 
         Assertions.assertFalse(SpriteVisibility.updatePlacementBox(unit, EARLY_BOX_SIZE, EARLY_BOX_SIZE, map, FIRST_PLAYER_MASK));
 
-        Sprite sprite = new SpritePool(SPRITE_POOL_CAPACITY).allocate();
+        Sprite sprite = SpriteScenario.createBoundPool(units, SPRITE_POOL_CAPACITY).allocate();
 
         Assertions.assertNotNull(sprite);
 

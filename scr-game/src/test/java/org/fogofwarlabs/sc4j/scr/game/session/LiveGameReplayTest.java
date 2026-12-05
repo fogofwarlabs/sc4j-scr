@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.session;
 
+import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
@@ -22,7 +23,7 @@ import org.fogofwarlabs.sc4j.scr.game.state.GameRulesVersion;
 import org.fogofwarlabs.sc4j.scr.game.terrain.MapTileFlags;
 import org.fogofwarlabs.sc4j.scr.game.test.GameTestResources;
 import org.fogofwarlabs.sc4j.scr.game.test.RunningGameScenario;
-import org.fogofwarlabs.sc4j.scr.game.trigger.TriggerContext;
+import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerContext;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitPool;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitRegistry;
@@ -193,7 +194,7 @@ final class LiveGameReplayTest {
             hash = hash * SIMULATION_HASH_MULTIPLIER + slotPlayer.getVictoryState();
         }
 
-        TriggerContext triggers = state.getTriggerContext();
+        ScrTriggerContext triggers = state.getTriggerContext();
 
         Assertions.assertNotNull(triggers);
 
@@ -203,7 +204,11 @@ final class LiveGameReplayTest {
 
         Assertions.assertNotNull(accounting);
 
-        hash = accounting.computeStateHash(hash);
+        StateHash accountingHash = new StateHash();
+
+        accounting.contributeStateHash(accountingHash);
+
+        hash = hash * SIMULATION_HASH_MULTIPLIER + accountingHash.getValue();
 
         ProductionStatistics statistics = state.getPlayerTable().getProductionStatistics();
 
@@ -264,7 +269,7 @@ final class LiveGameReplayTest {
         text.append(" players=").append(players);
         text.append(" trig=");
 
-        TriggerContext triggers = state.getTriggerContext();
+        ScrTriggerContext triggers = state.getTriggerContext();
 
         Assertions.assertNotNull(triggers);
 
@@ -275,10 +280,14 @@ final class LiveGameReplayTest {
 
         Assertions.assertNotNull(accounting);
 
-        text.append(accounting.computeStateHash(0));
+        StateHash accountingHash = new StateHash();
+
+        accounting.contributeStateHash(accountingHash);
+
+        text.append(accountingHash.getValue());
         text.append(" reg=");
 
-        UnitRegistry registry = state.getUnitSystem().getUnitRegistry();
+        UnitRegistry registry = state.getUnitRegistrySystem().getRegistry();
 
         Assertions.assertNotNull(registry);
 
@@ -419,7 +428,7 @@ final class LiveGameReplayTest {
 
             Assertions.assertTrue(live.getGame().getRulesVersion() == GameRulesVersion.newGame());
 
-            live.start(0, 0);
+            live.start(0);
 
             Assertions.assertNull(live.getFailure());
 
@@ -433,7 +442,7 @@ final class LiveGameReplayTest {
                 issueScriptedCommands(game, state, player, frame);
                 game.exchangeTurn(state.getCurrentFrame());
 
-                Assertions.assertTrue(live.step(GameSpeed.FASTEST_DURATION, frame * GameSpeed.FASTEST_DURATION));
+                Assertions.assertTrue(live.step(GameSpeed.FASTEST_DURATION));
 
                 liveHashes.add(computeSimulationHash(state));
 
@@ -469,12 +478,12 @@ final class LiveGameReplayTest {
                                                        RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT,
                                                        RunningGameScenario.INSTRUCTION_LIMIT);
 
-            playback.start(0, 0);
+            playback.start(0);
 
             Assertions.assertNull(playback.getFailure());
 
             for (int frame = 0; frame < FRAMES; frame++) {
-                Assertions.assertTrue(playback.step(GameSpeed.FASTEST_DURATION, frame * GameSpeed.FASTEST_DURATION));
+                Assertions.assertTrue(playback.step(GameSpeed.FASTEST_DURATION));
 
                 long expected = liveHashes.get(frame);
                 long actual = computeSimulationHash(playback.getGame());
@@ -487,7 +496,7 @@ final class LiveGameReplayTest {
                 Assertions.assertEquals(expected, actual, "simulation hash after frame " + (frame + 1));
             }
 
-            Assertions.assertFalse(playback.step(GameSpeed.FASTEST_DURATION, 0), "The replay ends at its recorded frame count.");
+            Assertions.assertFalse(playback.step(GameSpeed.FASTEST_DURATION), "The replay ends at its recorded frame count.");
             Assertions.assertEquals(state.getRandom().getState(), playback.getGame().getRandom().getState());
             Assertions.assertEquals(state.getRandom().getTotalRandomCounts(), playback.getGame().getRandom().getTotalRandomCounts());
         }
@@ -514,7 +523,7 @@ final class LiveGameReplayTest {
                                                               RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT,
                                                               RunningGameScenario.INSTRUCTION_LIMIT);
 
-            live.start(0, 0);
+            live.start(0);
 
             Assertions.assertNull(live.getFailure());
 
@@ -523,7 +532,7 @@ final class LiveGameReplayTest {
             for (int frame = 0; frame < MAP_SETTINGS_FRAME_COUNT; frame++) {
                 game.exchangeTurn(live.getGame().getCurrentFrame());
 
-                Assertions.assertTrue(live.step(GameSpeed.FASTEST_DURATION, frame * GameSpeed.FASTEST_DURATION));
+                Assertions.assertTrue(live.step(GameSpeed.FASTEST_DURATION));
 
                 hashes.add(computeSimulationHash(live.getGame()));
             }
@@ -537,12 +546,12 @@ final class LiveGameReplayTest {
                                                        RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT,
                                                        RunningGameScenario.INSTRUCTION_LIMIT);
 
-            playback.start(0, 0);
+            playback.start(0);
 
             Assertions.assertNull(playback.getFailure());
 
             for (int frame = 0; frame < MAP_SETTINGS_FRAME_COUNT; frame++) {
-                Assertions.assertTrue(playback.step(GameSpeed.FASTEST_DURATION, frame * GameSpeed.FASTEST_DURATION));
+                Assertions.assertTrue(playback.step(GameSpeed.FASTEST_DURATION));
                 Assertions.assertEquals(hashes.get(frame), computeSimulationHash(playback.getGame()), "simulation hash after frame " + (frame + 1));
             }
         }

@@ -1,8 +1,9 @@
 package org.fogofwarlabs.sc4j.scr.client.ui.command;
 
+import org.fogofwarlabs.sc4j.engine.client.command.CommandIssuer;
 import org.fogofwarlabs.sc4j.engine.client.command.CommandTarget;
-import org.fogofwarlabs.sc4j.engine.client.command.CommandTranslator;
 import org.fogofwarlabs.sc4j.engine.client.command.OrderedSelection;
+import org.fogofwarlabs.sc4j.engine.client.command.StandardCommandIssuer;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.input.KeyBindingTable;
 import org.fogofwarlabs.sc4j.engine.client.input.PointerButton;
@@ -10,6 +11,7 @@ import org.fogofwarlabs.sc4j.engine.command.CommandSink;
 import org.fogofwarlabs.sc4j.engine.command.CommandType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.player.Player;
+import org.fogofwarlabs.sc4j.scr.data.type.button.ButtonAction;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -53,8 +55,18 @@ final class InterfaceModeTest {
             this.clicks = new ArrayList<>();
         }
 
+        /**
+         * Issues the targeting mode's order at a pressed point.
+         * <p>
+         * Records the click, refuses the first one and ends the mode at a later one.
+         *
+         * @param issuer the map input's issuer, which submits the order
+         * @param target the pressed map point and the unit picked there
+         * @param queued whether Shift is held
+         * @return {@code true} if the order was sent and the mode ended, {@code false} if the mode stays (for example a refused target)
+         */
         @Override
-        public boolean clickTarget(@NotNull CommandTarget target, boolean queued) {
+        public boolean clickTarget(@NotNull CommandIssuer issuer, @NotNull CommandTarget target, boolean queued) {
             this.clicks.add("target " + this.mode.getUnitTargetOrder() + " at " + target.getX() + "," + target.getY());
 
             if (this.clicks.size() == 1) {
@@ -66,8 +78,17 @@ final class InterfaceModeTest {
             return true;
         }
 
+        /**
+         * Places the building of the placement mode at a pressed point.
+         * <p>
+         * Records the click.
+         *
+         * @param issuer the map input's issuer, which submits the placement
+         * @param target the pressed map point
+         * @return {@code true} if the placement was sent and the mode ended, {@code false} if the mode stays (for example an invalid spot)
+         */
         @Override
-        public boolean clickPlacement(@NotNull CommandTarget target) {
+        public boolean clickPlacement(@NotNull CommandIssuer issuer, @NotNull CommandTarget target) {
             this.clicks.add("place " + this.mode.getPlacementType());
 
             return true;
@@ -93,7 +114,7 @@ final class InterfaceModeTest {
         InterfaceMode mode = new InterfaceMode();
         RecordingHandler handler = new RecordingHandler(mode);
         OrderedSelection selection = new OrderedSelection(InterfaceSelection.CAPACITY);
-        CommandTranslator translator = new CommandTranslator(new Player(0), new FailingSink(), selection, new KeyBindingTable<>(),
+        CommandIssuer translator = new StandardCommandIssuer(new Player(0), new FailingSink(), selection, new KeyBindingTable<>(),
                                                              (x, y) -> CommandTarget.at((int) x, (int) y, null), mode.getTargeting());
 
         mode.setTargetHandler(handler);

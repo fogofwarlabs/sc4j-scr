@@ -4,7 +4,8 @@ import org.fogofwarlabs.sc4j.engine.client.host.HostTickClock;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Reads both host clocks from one {@link HostTickClock}: the elapsed tick difference is the difference of two consecutive readings.
+ * Reads the host clock of a game's frames from one {@link HostTickClock}: the elapsed tick difference is the difference of two consecutive
+ * readings of the host uptime clock.
  */
 public final class PortableHostTiming implements HostTiming {
     private final @NotNull HostTickClock clock;
@@ -29,17 +30,6 @@ public final class PortableHostTiming implements HostTiming {
     public int readElapsedTicks() {
         int previousTicks = this.clock.readTicks();
 
-        return this.readHostTicks() - previousTicks;
-    }
-
-    /**
-     * Reads the host uptime clock used by host display scheduling.
-     *
-     * @return the milliseconds counter, wrapping at {@code 2^32}
-     * @throws IllegalStateException if the platform call fails
-     */
-    @Override
-    public int readHostTicks() {
-        return this.clock.readTicks();
+        return this.clock.readTicks() - previousTicks;
     }
 }

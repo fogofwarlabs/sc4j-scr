@@ -91,7 +91,7 @@ final class FreeForAllSetupTest {
                                                                   RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT,
                                                                   RunningGameScenario.INSTRUCTION_LIMIT);
 
-                live.start(0, 0);
+                live.start(0);
 
                 Assertions.assertNull(live.getFailure());
 

@@ -75,7 +75,7 @@ final class TriggerRecordCodecTest {
         }
 
         TriggerDefinition definition = TriggerRecordCodec.decodeDefinition(source, 0);
-        RunningTrigger trigger = TriggerRecordCodec.createExecution(definition, source, 0);
+        ScrRunningTrigger trigger = TriggerRecordCodec.createExecution(definition, source, 0);
         byte[] exported = TriggerRecordCodec.exportRecord(trigger);
 
         for (int offset = 0; offset < source.length; offset++) {
@@ -93,7 +93,7 @@ final class TriggerRecordCodecTest {
 
         source[TriggerRecordCodec.ACTIONS_OFFSET + ACTION_PADDING_FIELD] ^= 127;
 
-        RunningTrigger paddingChanged = TriggerRecordCodec.createExecution(TriggerRecordCodec.decodeDefinition(source, 0), source, 0);
+        ScrRunningTrigger paddingChanged = TriggerRecordCodec.createExecution(TriggerRecordCodec.decodeDefinition(source, 0), source, 0);
 
         Assertions.assertArrayEquals(exported, TriggerRecordCodec.exportRecord(paddingChanged));
 
@@ -101,14 +101,14 @@ final class TriggerRecordCodecTest {
 
         Assertions.assertNotEquals(source[0], TriggerRecordCodec.exportRecord(trigger)[0]);
 
-        RunningTrigger operandChanged = TriggerRecordCodec.createExecution(TriggerRecordCodec.decodeDefinition(source, 0), source, 0);
+        ScrRunningTrigger operandChanged = TriggerRecordCodec.createExecution(TriggerRecordCodec.decodeDefinition(source, 0), source, 0);
 
         Assertions.assertEquals(source[0], TriggerRecordCodec.exportRecord(operandChanged)[0]);
     }
 
     @Test
     void load_all_players_resource_should_keep_registrations_before_unsupported_selector() {
-        TriggerContext context = new TriggerContext();
+        ScrTriggerContext context = new ScrTriggerContext();
 
         context.initializeClassicPlayerRecords(TriggerPlayerScenario.createPlayers(new int[]{PlayerTypes.HUMAN, PlayerTypes.HUMAN,
                                                                                              PlayerTypes.NONE, PlayerTypes.NONE, PlayerTypes.NONE,
@@ -142,7 +142,7 @@ final class TriggerRecordCodecTest {
     void player_record_copies_keep_matched_action_failure_and_independent_state() {
         int[] playerTypes = {PlayerTypes.HUMAN, PlayerTypes.HUMAN, PlayerTypes.NONE, PlayerTypes.NONE, PlayerTypes.NONE, PlayerTypes.NONE,
                              PlayerTypes.NONE, PlayerTypes.NONE, PlayerTypes.NONE, PlayerTypes.NONE, PlayerTypes.NONE, PlayerTypes.NONE};
-        TriggerContext context = new TriggerContext();
+        ScrTriggerContext context = new ScrTriggerContext();
 
         context.initializeClassicPlayerRecords(TriggerPlayerScenario.createPlayers(playerTypes, new byte[PlayerTable.PLAYABLE_PLAYER_SLOTS]));
 
@@ -159,7 +159,7 @@ final class TriggerRecordCodecTest {
 
         context.loadAllPlayersResource(source);
         context.initializeEvaluation(PlayerProgressTestUtils.createUnitAccounting(), new PlayerRelations(playerTypes, false, false, false),
-                                     new int[TriggerContext.CONTROL_COUNT]);
+                                     new int[ScrTriggerContext.CONTROL_COUNT]);
         ScrTriggerSystem.update(context, FRAME_DURATION, REPLAY_GAME, 0, 0);
         ScrTriggerSystem.update(context, FRAME_DURATION, REPLAY_GAME, 0, 0);
 

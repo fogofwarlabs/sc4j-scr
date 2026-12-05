@@ -6,8 +6,8 @@ import org.jetbrains.annotations.NotNull;
 
 /**
  * The waiting side of a network game's turn stream beyond the engine's waiting state ({@link LockstepTransport#getWaitingPeers()}): the state
- * of the connection to each awaited participant and the rule of the waiting dialog's countdown. A live game reads it from its transport when the
- * transport offers it ({@link LiveGame#attachNetwork}).
+ * of the connection to each awaited participant, the rule of the waiting dialog's countdown and its count. A live game reads it from its
+ * transport when the transport offers it ({@link LiveGame#attachNetwork}).
  */
 public interface WaitingTransport {
     /**
@@ -22,4 +22,9 @@ public interface WaitingTransport {
      * @param rule the rule
      */
     void setWaitRule(@NotNull WaitRule rule);
+
+    /**
+     * @return the seconds the waiting dialog shows by the transport's countdown rule, {@code 0} once the overdue participants may be dropped, {@link WaitCountdown#CLOSED} while no dialog shows
+     */
+    int getWaitCountdown();
 }

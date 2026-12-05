@@ -214,6 +214,7 @@ public final class ScrDrawList {
      */
     private static final class Commands {
         private int count;
+
         private int @NotNull [] kinds;
         private float @NotNull [] values;
         private int @NotNull [] colors;
@@ -224,7 +225,8 @@ public final class ScrDrawList {
          * Creates a {@link Commands} instance without commands.
          */
         private Commands() {
-            this.count   = 0;
+            this.count = 0;
+
             this.kinds   = new int[INITIAL_CAPACITY];
             this.values  = new float[INITIAL_CAPACITY * VALUE_STRIDE];
             this.colors  = new int[INITIAL_CAPACITY];

@@ -1,6 +1,5 @@
 package org.fogofwarlabs.sc4j.scr.game.sprite.script;
 
-import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.game.movement.MovementCheck;
@@ -11,10 +10,10 @@ import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.fogofwarlabs.sc4j.scr.game.terrain.GameMap;
 import org.fogofwarlabs.sc4j.scr.game.test.GameTestResources;
-import org.fogofwarlabs.sc4j.scr.game.test.UnitTestUtils;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitDiagnosticAssert;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitMemoryScenario;
+import org.fogofwarlabs.sc4j.scr.game.unit.UnitPool;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.AfterAll;
@@ -72,15 +71,16 @@ final class IscriptMotionPredictionTest {
         Assertions.assertEquals(PREDICTION_CAPTURE_HASH, MovementCheck.formatDigest(capture));
 
         ByteBuffer records = ByteBuffer.wrap(capture).order(ByteOrder.LITTLE_ENDIAN);
-        Game game = Game.create(gameData, new GameMap(LARGE_MAP_DIMENSION, LARGE_MAP_DIMENSION, 0, new int[LARGE_MAP_TILE_COUNT]), new LcgRandom(0));
+        Game game = Game.create(gameData, new GameMap(LARGE_MAP_DIMENSION, LARGE_MAP_DIMENSION, 0, new int[LARGE_MAP_TILE_COUNT]), 0);
         IscriptMotionPrediction prediction = new IscriptMotionPrediction();
 
         for (int caseIndex = 0; caseIndex < PREDICTION_CASE_COUNT; caseIndex++) {
             int imageType = records.getInt();
-            int scriptIdentifier = records.getInt();
+            int scriptId = records.getInt();
             int walking = records.getInt();
             int frameCount = records.getInt();
-            Unit unit = UnitTestUtils.createUnit(UNIT_POOL_INDEX);
+            UnitPool unitPool = new UnitPool(UNIT_POOL_INDEX);
+            Unit unit = unitPool.getUnit(UNIT_POOL_INDEX);
             byte[] contents = new byte[MovementCheck.UNIT_CAPTURE_SIZE];
 
             records.get(contents);
@@ -89,7 +89,8 @@ final class IscriptMotionPredictionTest {
                 UnitMemoryScenario.of(unit).writeMemoryByte(offset, contents[offset]);
             }
 
-            Sprite sprite = SpriteScenario.createSprite(0,
+            Sprite sprite = SpriteScenario.createSprite(SpriteScenario.createBoundPool(unitPool, 1),
+                                                        0,
                                                         UnitMemoryScenario.of(unit).readMemoryUnsignedWord(MovementCheck.UNIT_POSITION_X_OFFSET),
                                                         UnitMemoryScenario.of(unit).readMemoryUnsignedWord(MovementCheck.UNIT_POSITION_Y_OFFSET),
                                                         0);
@@ -98,7 +99,7 @@ final class IscriptMotionPredictionTest {
 
             SpriteImage image = SpriteScenario.createImage(imageType, 0, 0);
 
-            image.setScriptIdentifier(scriptIdentifier);
+            image.setScriptId(scriptId);
             image.setProgramCounter(records.getInt());
             image.setReturnAddress(records.getInt());
             image.setAnimationType(records.getInt());

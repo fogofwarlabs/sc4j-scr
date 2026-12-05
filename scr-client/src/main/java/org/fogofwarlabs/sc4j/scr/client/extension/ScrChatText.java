@@ -13,6 +13,7 @@ public final class ScrChatText {
     private final @NotNull String text;
     private final int protectedLength;
     private final @NotNull ScrChatKind kind;
+
     private final @NotNull ScrChatSurface surface;
     private final @NotNull Locale target;
 
@@ -30,8 +31,9 @@ public final class ScrChatText {
         this.text            = text;
         this.protectedLength = protectedLength;
         this.kind            = kind;
-        this.surface         = surface;
-        this.target          = target;
+
+        this.surface = surface;
+        this.target  = target;
     }
 
     /**

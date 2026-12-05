@@ -44,7 +44,7 @@ final class ExtendedDeathsUtils {
      * @param selector an operand that is not a player group
      * @return the player index it names: the current player for {@code 13}, else the operand itself
      */
-    static int getPlayerIndex(@NotNull TriggerContext context, int selector) {
+    static int getPlayerIndex(@NotNull ScrTriggerContext context, int selector) {
         return selector == TriggerPlayerSelectors.CURRENT_PLAYER ? context.currentPlayer : selector;
     }
 
@@ -91,14 +91,15 @@ final class ExtendedDeathsUtils {
      * @param mask     the location DWORD of a masked condition, else {@code -1}
      * @return the counted deaths
      */
-    static int countDeaths(@NotNull TriggerContext context, int selector, int unitType, int mask) {
+    static int countDeaths(@NotNull ScrTriggerContext context, int selector, int unitType, int mask) {
         if (context.extendedDeathsMode != 0 && !isPlayerGroup(selector)) {
             return readPlayerDeaths(context, getPlayerIndex(context, selector), unitType, mask);
         }
 
         int total = 0;
 
-        for (int player = TriggerPlayersUtils.getNextSelectedPlayer(context, selector, TriggerContext.WALK_START); player < PlayerTable.PLAYER_SLOTS;
+        for (int player = TriggerPlayersUtils.getNextSelectedPlayer(context, selector, ScrTriggerContext.WALK_START);
+             player < PlayerTable.PLAYER_SLOTS;
              player = TriggerPlayersUtils.getNextSelectedPlayer(context, selector, player)) {
             total += readPlayerDeaths(context, player, unitType, mask);
         }
@@ -117,7 +118,7 @@ final class ExtendedDeathsUtils {
      * @param mask     the location DWORD of a masked condition, else {@code -1}
      * @return the deaths
      */
-    static int readPlayerDeaths(@NotNull TriggerContext context, int player, int unitType, int mask) {
+    static int readPlayerDeaths(@NotNull ScrTriggerContext context, int player, int unitType, int mask) {
         if (context.extendedDeathsMode == 0) {
             return TriggerConditions.readPlayerCounter(context, player, unitType, TriggerConditions.COUNTER_DEATHS);
         }
@@ -143,7 +144,7 @@ final class ExtendedDeathsUtils {
      * @param mask     the location DWORD of a masked action, else {@code -1}
      * @param masked   whether the action carries the {@code 'S','C'} marker
      */
-    static void setDeaths(@NotNull TriggerContext context, int selector, int unitType, int modifier, int amount, int mask, boolean masked) {
+    static void setDeaths(@NotNull ScrTriggerContext context, int selector, int unitType, int modifier, int amount, int mask, boolean masked) {
         if (!TriggerModifiers.isNumericModifier(modifier)) {
             return;
         }
@@ -154,7 +155,7 @@ final class ExtendedDeathsUtils {
             return;
         }
 
-        for (int selected = TriggerPlayersUtils.getNextSelectedPlayer(context, selector, TriggerContext.WALK_START);
+        for (int selected = TriggerPlayersUtils.getNextSelectedPlayer(context, selector, ScrTriggerContext.WALK_START);
              selected < PlayerTable.PLAYER_SLOTS;
              selected = TriggerPlayersUtils.getNextSelectedPlayer(context, selector, selected)) {
             writePlayerDeaths(context, selected, unitType, modifier, amount, mask, masked);
@@ -175,11 +176,7 @@ final class ExtendedDeathsUtils {
      * @param mask     the location DWORD of a masked action, else {@code -1}
      * @param masked   whether the action carries the {@code 'S','C'} marker
      */
-    static void writePlayerDeaths(@NotNull TriggerContext context,
-                                  int player,
-                                  int unitType,
-                                  int modifier, int amount,
-                                  int mask, boolean masked) {
+    static void writePlayerDeaths(@NotNull ScrTriggerContext context, int player, int unitType, int modifier, int amount, int mask, boolean masked) {
         if (context.extendedDeathsMode == 0 || isCounterWrite(unitType)) {
             if (Integer.compareUnsigned(player, PlayerTable.PLAYABLE_PLAYER_SLOTS) < 0) {
                 context.requireAccounting().getScores().modifyDeaths(player, unitType, modifier, amount);
@@ -210,7 +207,7 @@ final class ExtendedDeathsUtils {
      * @return the unsigned byte, {@code 0} after an access failure
      * @throws UnsupportedOperationException if the address space does not represent the byte's DWORD
      */
-    static int readGameDataByte(@NotNull TriggerContext context, int contextOffset) {
+    static int readGameDataByte(@NotNull ScrTriggerContext context, int contextOffset) {
         int address = ClassicAddressSpace.GAME_DATA_ADDRESS + contextOffset;
         int dword = getExtendedDeathsOperations(context).readExtendedDeaths(getDwordOperand(address), 0);
 
@@ -226,7 +223,7 @@ final class ExtendedDeathsUtils {
      * @param value         the byte value in the low eight bits
      * @throws UnsupportedOperationException if the address space does not represent the byte's DWORD
      */
-    static void writeGameDataByte(@NotNull TriggerContext context, int contextOffset, int value) {
+    static void writeGameDataByte(@NotNull ScrTriggerContext context, int contextOffset, int value) {
         int address = ClassicAddressSpace.GAME_DATA_ADDRESS + contextOffset;
         ScrTriggerSystem.ExtendedDeathsOperations memory = getExtendedDeathsOperations(context);
         int operand = getDwordOperand(address);
@@ -244,7 +241,7 @@ final class ExtendedDeathsUtils {
      * @param value         the DWORD
      * @throws UnsupportedOperationException if the address space does not represent the DWORD
      */
-    static void writeGameDataDword(@NotNull TriggerContext context, int contextOffset, int value) {
+    static void writeGameDataDword(@NotNull ScrTriggerContext context, int contextOffset, int value) {
         getExtendedDeathsOperations(context).setExtendedDeaths(getDwordOperand(ClassicAddressSpace.GAME_DATA_ADDRESS + contextOffset), 0,
                                                                TriggerModifiers.SET_TO, value);
     }
@@ -263,15 +260,14 @@ final class ExtendedDeathsUtils {
     /**
      * Returns the extended deaths operations of the context, creating the EUD address space on first use.
      * <p>
-     * An access the address space cannot serve, while evaluation is not stopped, sets the evaluation stop byte, so the
-     * record and action loops stop and no trigger runs again; the failure notice follows with the complemented address,
-     * and the game ends after the frame ({@link TriggerContext#hasEudFailure()}). A failure while evaluation is stopped
-     * changes nothing.
+     * An access the address space cannot serve, while evaluation is not stopped, sets the evaluation stop byte, so the record and action loops stop
+     * and no trigger runs again; the failure notice follows with the complemented address, and the game ends after the frame
+     * ({@link ScrTriggerContext#hasEudFailure()}). A failure while evaluation is stopped changes nothing.
      *
      * @param context the trigger context
      * @return the extended deaths operations
      */
-    static @NotNull ScrTriggerSystem.ExtendedDeathsOperations getExtendedDeathsOperations(@NotNull TriggerContext context) {
+    static @NotNull ScrTriggerSystem.ExtendedDeathsOperations getExtendedDeathsOperations(@NotNull ScrTriggerContext context) {
         if (context.extendedDeathsOperations == null) {
             ClassicAddressSpace space = context.world != null
                                         ? ClassicAddressSpace.create(context, context.world)

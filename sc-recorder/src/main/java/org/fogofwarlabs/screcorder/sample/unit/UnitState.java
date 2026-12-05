@@ -29,7 +29,7 @@ public final class UnitState {
      */
     public static final long UNRESOLVED_UNIT = -1;
 
-    private final int identifier;
+    private final int id;
     private final int generation;
     private final int type;
     private final int owner;
@@ -47,7 +47,7 @@ public final class UnitState {
     private final int orderState;
     private final int orderTimer;
 
-    private final int orderTargetIdentifier;
+    private final int orderTargetId;
     private final int orderTargetX;
     private final int orderTargetY;
 
@@ -56,8 +56,8 @@ public final class UnitState {
     private final int movementState;
     private final int movementFlags;
     private final int heading;
-
     private final int currentSpeed;
+
     private final long status;
 
     private final int unionKind;
@@ -68,44 +68,44 @@ public final class UnitState {
     /**
      * Creates a {@link UnitState} instance.
      *
-     * @param identifier            the identifier value
-     * @param generation            the generation value
-     * @param type                  the type value
-     * @param owner                 the owner value
-     * @param positionX             the position x value
-     * @param positionY             the position y value
-     * @param exactPositionX        the exact position x value
-     * @param exactPositionY        the exact position y value
-     * @param hitPoints             the hit points value
-     * @param shields               the shields value
-     * @param energy                the energy value
-     * @param order                 the order value
-     * @param orderState            the order state value
-     * @param orderTimer            the order timer value
-     * @param orderTargetIdentifier the order target identifier value
-     * @param orderTargetX          the order target x value
-     * @param orderTargetY          the order target y value
-     * @param secondaryOrder        the secondary order value
-     * @param movementState         the movement state value
-     * @param movementFlags         the movement flags value
-     * @param heading               the heading value
-     * @param currentSpeed          the current speed value
-     * @param status                the status value
-     * @param unionKind             the union decoding: {@link #UNION_WORDS}, {@link #UNION_UNIT} or {@link #UNION_SPRITE}
-     * @param unionValue            the decoded union value
-     * @param carryingFlags         the carrying flags value
-     * @param remainingBuildTime    the remaining build time value
+     * @param id                 the ID value
+     * @param generation         the generation value
+     * @param type               the type value
+     * @param owner              the owner value
+     * @param positionX          the position x value
+     * @param positionY          the position y value
+     * @param exactPositionX     the exact position x value
+     * @param exactPositionY     the exact position y value
+     * @param hitPoints          the hit points value
+     * @param shields            the shields value
+     * @param energy             the energy value
+     * @param order              the order value
+     * @param orderState         the order state value
+     * @param orderTimer         the order timer value
+     * @param orderTargetId      the order target ID value
+     * @param orderTargetX       the order target x value
+     * @param orderTargetY       the order target y value
+     * @param secondaryOrder     the secondary order value
+     * @param movementState      the movement state value
+     * @param movementFlags      the movement flags value
+     * @param heading            the heading value
+     * @param currentSpeed       the current speed value
+     * @param status             the status value
+     * @param unionKind          the union decoding: {@link #UNION_WORDS}, {@link #UNION_UNIT} or {@link #UNION_SPRITE}
+     * @param unionValue         the decoded union value
+     * @param carryingFlags      the carrying flags value
+     * @param remainingBuildTime the remaining build time value
      */
-    public UnitState(int identifier, int generation, int type, int owner,
+    public UnitState(int id, int generation, int type, int owner,
                      int positionX, int positionY, int exactPositionX, int exactPositionY,
                      int hitPoints, int shields, int energy,
                      int order, int orderState, int orderTimer,
-                     int orderTargetIdentifier, int orderTargetX, int orderTargetY,
+                     int orderTargetId, int orderTargetX, int orderTargetY,
                      int secondaryOrder,
-                     int movementState, int movementFlags, int heading,
-                     int currentSpeed, long status,
+                     int movementState, int movementFlags, int heading, int currentSpeed,
+                     long status,
                      int unionKind, long unionValue, int carryingFlags, int remainingBuildTime) {
-        this.identifier = identifier;
+        this.id         = id;
         this.generation = generation;
         this.type       = type;
         this.owner      = owner;
@@ -123,18 +123,18 @@ public final class UnitState {
         this.orderState = orderState;
         this.orderTimer = orderTimer;
 
-        this.orderTargetIdentifier = orderTargetIdentifier;
-        this.orderTargetX          = orderTargetX;
-        this.orderTargetY          = orderTargetY;
+        this.orderTargetId = orderTargetId;
+        this.orderTargetX  = orderTargetX;
+        this.orderTargetY  = orderTargetY;
 
         this.secondaryOrder = secondaryOrder;
 
         this.movementState = movementState;
         this.movementFlags = movementFlags;
         this.heading       = heading;
+        this.currentSpeed  = currentSpeed;
 
-        this.currentSpeed = currentSpeed;
-        this.status       = status;
+        this.status = status;
 
         this.unionKind          = unionKind;
         this.unionValue         = unionValue;
@@ -144,10 +144,10 @@ public final class UnitState {
 
 
     /**
-     * @return the identifier value
+     * @return the ID value
      */
-    public int getIdentifier() {
-        return this.identifier;
+    public int getId() {
+        return this.id;
     }
 
     /**
@@ -242,10 +242,10 @@ public final class UnitState {
     }
 
     /**
-     * @return the order target identifier value
+     * @return the order target ID value
      */
-    public int getOrderTargetIdentifier() {
-        return this.orderTargetIdentifier;
+    public int getOrderTargetId() {
+        return this.orderTargetId;
     }
 
     /**

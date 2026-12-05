@@ -53,7 +53,7 @@ public final class ClassicHostTableRegion implements ClassicRegion {
      * @return the created {@link ClassicHostTableRegion} instance
      */
     public static @NotNull ClassicHostTableRegion createWriteIgnoredRegion(int base, int @NotNull [] table) {
-        return new ClassicHostTableRegion(base, table, Integer.BYTES, table.length * Integer.BYTES, true);
+        return new ClassicHostTableRegion(base, table.length * Integer.BYTES, table, Integer.BYTES, true);
     }
 
     /**
@@ -67,7 +67,7 @@ public final class ClassicHostTableRegion implements ClassicRegion {
 
         Arrays.fill(timeouts, SINGLE_PLAYER_TIMEOUT);
 
-        return new ClassicHostTableRegion(SPEED_TIMEOUTS, timeouts, Integer.BYTES, GameSpeed.SPEED_COUNT * Integer.BYTES, true);
+        return new ClassicHostTableRegion(SPEED_TIMEOUTS, GameSpeed.SPEED_COUNT * Integer.BYTES, timeouts, Integer.BYTES, true);
     }
 
     /**
@@ -88,11 +88,8 @@ public final class ClassicHostTableRegion implements ClassicRegion {
                                                           String.format("0x%X", REQUIREMENT_SCRIPT_SIZES[index]));
             }
 
-            regions[index] = new ClassicHostTableRegion(REQUIREMENT_SCRIPTS[index],
-                                                        scripts[index],
-                                                        Short.BYTES,
-                                                        REQUIREMENT_SCRIPT_SIZES[index],
-                                                        false);
+            regions[index] = new ClassicHostTableRegion(REQUIREMENT_SCRIPTS[index], REQUIREMENT_SCRIPT_SIZES[index],
+                                                        scripts[index], Short.BYTES, false);
         }
 
         return regions;
@@ -100,9 +97,10 @@ public final class ClassicHostTableRegion implements ClassicRegion {
 
 
     private final int base;
+    private final int size;
+
     private final int @NotNull [] table;
     private final int elementSize;
-    private final int size;
     private final boolean writeIgnored;
 
 
@@ -113,14 +111,15 @@ public final class ClassicHostTableRegion implements ClassicRegion {
      * @param table the live host table, one DWORD per element
      */
     public ClassicHostTableRegion(int base, int @NotNull [] table) {
-        this(base, table, Integer.BYTES, table.length * Integer.BYTES, false);
+        this(base, table.length * Integer.BYTES, table, Integer.BYTES, false);
     }
 
-    private ClassicHostTableRegion(int base, int @NotNull [] table, int elementSize, int size, boolean writeIgnored) {
-        this.base         = base;
+    private ClassicHostTableRegion(int base, int size, int @NotNull [] table, int elementSize, boolean writeIgnored) {
+        this.base = base;
+        this.size = size;
+
         this.table        = table;
         this.elementSize  = elementSize;
-        this.size         = size;
         this.writeIgnored = writeIgnored;
     }
 

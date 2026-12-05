@@ -129,7 +129,7 @@ public final class ProviderChannel {
      *
      * @param receivingChannel        the resolved participant whose new turn triggered the calculation
      * @param previousAcknowledgement its established unsigned 16-bit acknowledgement before this calculation
-     * @param participantChannels     all resolved participant channels, with established identifier exclusions set to {@code null}
+     * @param participantChannels     all resolved participant channels, with established ID exclusions set to {@code null}
      * @param participantFlags        the participant state flags corresponding to each slot
      * @return the calculated unsigned 16-bit shared acknowledgement
      * @throws IllegalArgumentException if the previous acknowledgement is out of range or the arrays differ in size
@@ -336,15 +336,15 @@ public final class ProviderChannel {
      * An empty command buffer becomes opcode {@code 05}, before packet encoding. No issuer byte is prepended. The caller remains responsible
      * for provider submission and local turn insertion.
      *
-     * @param acknowledgement  the already-established shared unsigned 16-bit acknowledgement
-     * @param senderIdentifier the local unsigned 8-bit provider sender identifier
-     * @param commands         the complete command buffer without a replay issuer prefix
+     * @param acknowledgement the already-established shared unsigned 16-bit acknowledgement
+     * @param senderId        the local unsigned 8-bit provider sender ID
+     * @param commands        the complete command buffer without a replay issuer prefix
      * @return the created {@link ProviderPacket} instance
      * @throws IllegalArgumentException if the fields or command length exceed the codec's bounds
      */
-    public @NotNull ProviderPacket createOutgoingTurn(int acknowledgement, int senderIdentifier, byte @NotNull [] commands) {
+    public @NotNull ProviderPacket createOutgoingTurn(int acknowledgement, int senderId, byte @NotNull [] commands) {
         ProviderPacket packet = ProviderPacket.createTurn(this.nextOutgoingSequence, acknowledgement,
-                                                          senderIdentifier,
+                                                          senderId,
                                                           commands.length == 0 ? EMPTY_COMMAND : commands);
 
         this.outgoingPackets.addLast(new Outgoing(packet, 0));

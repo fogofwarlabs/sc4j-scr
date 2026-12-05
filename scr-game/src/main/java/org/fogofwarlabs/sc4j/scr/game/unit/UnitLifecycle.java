@@ -208,7 +208,7 @@ public final class UnitLifecycle {
                                     null, unit.getOrderTargetX(), unit.getOrderTargetY(), ScrUnitIds.NONE,
                                     false,
                                     instructionLimit);
-        this.game.getEngineGame().getUnitLifecycle().notifyRemoved(unit, true);
+        this.game.getHooks().notifyRemoved(unit, true);
     }
 
     /**
@@ -275,7 +275,7 @@ public final class UnitLifecycle {
 
         // The destruction of a building requests the computer unit-status refresh that clears every claimed-target mark.
         if ((abilities & UnitTypeFlags.BUILDING) != 0) {
-            this.game.getEngineGame().getUnitLifecycle().notifyBuildingDestroyed(unit);
+            this.game.getHooks().notifyBuildingDestroyed(unit);
         }
 
         this.game.getUnitHangar().destroy(unit, instructionLimit);
@@ -285,7 +285,7 @@ public final class UnitLifecycle {
         this.game.getUnitNydus().destroy(unit, instructionLimit);
 
         // The unit leaves the systems it provides for (a Pylon its psi field).
-        this.game.getEngineGame().getUnitLifecycle().notifyDying(unit);
+        this.game.getHooks().notifyDying(unit);
 
         if ((abilities & UnitTypeFlags.RESOURCE_CONTAINER) != 0) {
             unit.setResourceBeingGathered(false);
@@ -310,11 +310,11 @@ public final class UnitLifecycle {
             }
         }
 
-        this.game.getEngineGame().getUnitLifecycle().notifyRemoved(unit, true);
+        this.game.getHooks().notifyRemoved(unit, true);
 
         // A unit that is not hidden may remain as something else, which ends its death (a refinery turns back into its geyser, after an
         // Extractor released its creep); a removed one (hidden first by Remove Unit) dies like any other unit and leaves the hidden list.
-        if (!hidden && this.game.getEngineGame().getUnitLifecycle().notifyRemains(unit, instructionLimit)) {
+        if (!hidden && this.game.getHooks().notifyRemains(unit, instructionLimit)) {
             return;
         }
 
@@ -355,7 +355,7 @@ public final class UnitLifecycle {
 
         // The unit stops changing the terrain after leaving the finder (a grounded Zerg building its creep). When a release must be retried (the
         // creep recession records ran out), status FLAG_4000 makes the dead-list update retry the removal before the unit is released.
-        if (!this.game.getEngineGame().getUnitLifecycle().notifyTerrainRelease(unit)) {
+        if (!this.game.getHooks().notifyTerrainRelease(unit)) {
             unit.setStatus(unit.getStatus() | UnitStatusFlags.FLAG_4000);
         }
 

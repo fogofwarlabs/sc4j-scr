@@ -4,16 +4,19 @@ import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayCommand;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayCommandIds;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayFile;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayWriter;
+import org.fogofwarlabs.sc4j.scr.game.test.SystemSnapshotScenario;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
 /**
- * Tests which commands the replay command buffer runs for frames that fit it, overflow it, and run in or after their loading call.
+ * Tests which commands the replay command buffer runs for frames that fit it, overflow it, and run in or after their loading call, and the
+ * snapshot of the buffer.
  */
 final class ReplayCommandBufferTest {
     private static final int EARLIER_FRAME = 1;
@@ -202,5 +205,27 @@ final class ReplayCommandBufferTest {
         Assertions.assertEquals(OVERFLOW_ISSUER, alliance.getPlayerId());
         Assertions.assertEquals(ALLIANCE_COMMAND, alliance.getTypeId());
         Assertions.assertArrayEquals(Arrays.copyOfRange(stale, 1, 1 + ALLIANCE_PAYLOAD), alliance.getPayload());
+    }
+
+    @Test
+    void read_snapshot_should_restore_the_image_whose_stale_entries_a_deferred_frame_runs() throws IOException {
+        List<ReplayCommand> commands = new ArrayList<>();
+
+        addChats(commands, EARLIER_FRAME, RECORDED_ISSUER, CHATS_BEFORE_GROWTH);
+        commands.add(new ReplayCommand(EARLIER_FRAME, RECORDED_ISSUER, ReplayCommandIds.ALLIANCE, new byte[]{1, 2, 3, 4}));
+        addOverflowFrame(commands);
+
+        ReplayCommandBuffer source = createBuffer(commands);
+        ReplayCommandBuffer target = createBuffer(commands);
+
+        loadAndRun(source, false);
+
+        SystemSnapshotScenario.copySnapshot(source, target);
+
+        List<ReplayCommand> sourceRun = loadAndRun(source, true);
+        List<ReplayCommand> targetRun = loadAndRun(target, true);
+
+        Assertions.assertEquals(CHATS_BEFORE_GROWTH + 1, targetRun.size(), "The deferred frame runs the stale Alliance of the earlier frame.");
+        assertRecorded(sourceRun, targetRun);
     }
 }

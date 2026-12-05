@@ -2,10 +2,13 @@ package org.fogofwarlabs.sc4j.scr.game.trigger.eud;
 
 import org.fogofwarlabs.sc4j.base.binary.LittleEndianUtils;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.ClassicStorageRegion;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.util.ArrayList;
@@ -176,6 +179,29 @@ public final class ClassicStormArchives {
 
             head[offset / Integer.BYTES] = LittleEndianUtils.replaceByte(head[offset / Integer.BYTES], shift, value);
         }
+
+        /**
+         * Writes this part of the simulation state.
+         * <p>
+         * Writes the three DWORDs of the head.
+         *
+         * @param writer the writer of the snapshot
+         */
+        @Override
+        public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
+            writer.writeInts(ClassicStormArchives.this.head);
+        }
+
+        /**
+         * Reads this part of the simulation state back, replacing the current values.
+         *
+         * @param reader the reader of the snapshot
+         * @throws IOException if the snapshot ends early or holds a head of another size
+         */
+        @Override
+        public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+            reader.readInts(ClassicStormArchives.this.head);
+        }
     }
 
     /**
@@ -250,10 +276,37 @@ public final class ClassicStormArchives {
 
             this.object[offset - LINKS_SIZE] = (byte) value;
         }
+
+        /**
+         * Writes this part of the simulation state.
+         * <p>
+         * Writes the links and the object bytes, which the header slice of the archive ({@link Slice}) also serves.
+         *
+         * @param writer the writer of the snapshot
+         */
+        @Override
+        public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
+            writer.writeInt(this.previous);
+            writer.writeInt(this.next);
+            writer.writeBytes(this.object);
+        }
+
+        /**
+         * Reads this part of the simulation state back, replacing the current values.
+         *
+         * @param reader the reader of the snapshot
+         * @throws IOException if the snapshot ends early or holds an object of another size
+         */
+        @Override
+        public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+            this.previous = reader.readInt();
+            this.next     = reader.readInt();
+            reader.readBytes(this.object);
+        }
     }
 
     /**
-     * A region over part of another buffer.
+     * A region over part of another buffer; the region that owns the buffer writes it to state snapshots.
      */
     private static final class Slice implements ClassicRegion {
         private final int base;

@@ -38,13 +38,15 @@ final class GameChatTextsTest {
         private final @NotNull MessageLines lines;
         private final @NotNull RecordingTextPresenter presenter;
         private final @NotNull ChatHistory history;
+
         private final @NotNull List<@Nullable ShownChatText> taken;
 
         private Game(@NotNull ScrChatSurface surface) {
             this.lines     = new MessageLines();
             this.presenter = new RecordingTextPresenter();
             this.history   = new ChatHistory();
-            this.taken     = new ArrayList<>();
+
+            this.taken = new ArrayList<>();
 
             GameChatTexts texts = new GameChatTexts(this.presenter, TARGET, surface, HUMAN_SENDERS, this.history);
 

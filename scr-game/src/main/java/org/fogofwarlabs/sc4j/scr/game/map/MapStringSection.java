@@ -2,10 +2,13 @@ package org.fogofwarlabs.sc4j.scr.game.map;
 
 import org.fogofwarlabs.sc4j.base.binary.LittleEndianUtils;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.data.format.text.LegacyTextUtils;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.io.IOException;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.VarHandle;
 import java.nio.ByteOrder;
@@ -39,6 +42,10 @@ public final class MapStringSection {
      * The last string index a registered string can take, the largest WORD, which every trigger string field holds.
      */
     private static final int LAST_REGISTERED_INDEX = 0xFFFF;
+    /**
+     * The most bytes a registered string can hold, the largest WORD.
+     */
+    private static final int MAXIMUM_REGISTERED_LENGTH = 0xFFFF;
     /**
      * The multiplier that combines the registered strings in {@link #computeRegisteredStringHash(int)}.
      */
@@ -199,10 +206,14 @@ public final class MapStringSection {
      *
      * @param text the string bytes, without a NUL
      * @return the string index assigned to the string, at most {@code 65535}
-     * @throws IllegalArgumentException if the text holds a NUL
+     * @throws IllegalArgumentException if the text holds a NUL or more than {@code 65535} bytes
      * @throws IllegalStateException    if no string index up to {@code 65535} is left
      */
     public int registerString(byte @NotNull [] text) {
+        if (text.length > MAXIMUM_REGISTERED_LENGTH) {
+            throw Exceptions.newIllegalArgumentException("A registered string holds more than {0} bytes.", MAXIMUM_REGISTERED_LENGTH);
+        }
+
         for (byte value : text) {
             if (value == 0) {
                 throw Exceptions.newIllegalArgumentException("A registered string holds no NUL.");
@@ -244,6 +255,58 @@ public final class MapStringSection {
         }
 
         return hash;
+    }
+
+    /**
+     * Writes the section bytes, the string index of the first registered string and the registered strings.
+     *
+     * @param writer the writer of the snapshot
+     */
+    public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
+        writer.writeBytes(this.bytes);
+        writer.writeInt(this.firstRegisteredIndex);
+        writer.writeInt(this.registeredStrings.size());
+
+        for (byte[] text : this.registeredStrings) {
+            writer.writeBytes(text);
+        }
+    }
+
+    /**
+     * Reads the values written by {@link #writeSnapshot} back, replacing the current values. A restored byte that differs is written as a write
+     * does, so readers that keep what they derived from the bytes ({@link #findChangeSince}) see the change.
+     *
+     * @param reader the reader of the snapshot
+     * @throws IOException if the snapshot ends early, holds a section of another size, more strings than the string indices allow or a string longer than a registered string can be
+     */
+    public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+        byte[] restored = new byte[this.bytes.length];
+
+        reader.readBytes(restored);
+
+        for (int offset = 0; offset < restored.length; offset++) {
+            this.writeByte(offset, restored[offset]);
+        }
+
+        this.firstRegisteredIndex = reader.readInt();
+
+        int count = reader.readInt();
+
+        if (count < 0 || count > LAST_REGISTERED_INDEX) {
+            throw Exceptions.newIOException("Invalid registered string count {0} in the state snapshot.", count);
+        }
+
+        this.registeredStrings.clear();
+
+        for (int index = 0; index < count; index++) {
+            byte[] text = reader.readByteArray();
+
+            if (text.length > MAXIMUM_REGISTERED_LENGTH) {
+                throw Exceptions.newIOException("Invalid registered string length {0} in the state snapshot.", text.length);
+            }
+
+            this.registeredStrings.add(text);
+        }
     }
 
     /**

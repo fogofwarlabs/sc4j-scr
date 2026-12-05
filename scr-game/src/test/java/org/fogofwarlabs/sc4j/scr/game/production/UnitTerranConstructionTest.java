@@ -8,6 +8,7 @@ import org.fogofwarlabs.sc4j.scr.data.format.dat.DatTable;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
 import org.fogofwarlabs.sc4j.scr.game.NetworkReplayScenario;
+import org.fogofwarlabs.sc4j.scr.game.ai.ComputerPickupScenario;
 import org.fogofwarlabs.sc4j.scr.game.movement.UnitTargetMovement;
 import org.fogofwarlabs.sc4j.scr.game.order.OrderPool;
 import org.fogofwarlabs.sc4j.scr.game.player.Player;
@@ -79,6 +80,7 @@ final class UnitTerranConstructionTest {
      */
     private static final int ENERGY_QUEUE_INDEX = 5;
 
+    private static final int PLACE_STATE_START = 0;
     private static final int PLACE_STATE_MOVING = 1;
     private static final int CONSTRUCT_STATE_ENTERING = 3;
     private static final int CONSTRUCT_STATE_PICKING = 4;
@@ -261,6 +263,39 @@ final class UnitTerranConstructionTest {
 
         // The type count row 228 is the completed count row 0.
         Assertions.assertEquals(1, accounting.getCompletedTypeCount(ScrUnitIds.TERRAN_MARINE, PLAYER));
+    }
+
+    @Test
+    void place_building_should_keep_the_start_state_when_the_move_starts_a_computer_pickup() throws IOException {
+        Assertions.assertNotNull(gameData);
+
+        ReplayRuntime pickupRuntime = RunningGameScenario.start(gameData);
+
+        RunningGameScenario.runInCommandDispatch(pickupRuntime, () -> {
+            Game game = pickupRuntime.getGame();
+            Unit scv = RunningGameScenario.createUnit(game,
+                                                      ScrUnitIds.TERRAN_SCV,
+                                                      ComputerPickupScenario.UNIT_X, ComputerPickupScenario.UNIT_Y,
+                                                      RunningGameScenario.COMPUTER);
+
+            ComputerPickupScenario.prepareUnsafeRoute(game, scv, ScrUnitIds.TERRAN_DROPSHIP);
+            game.getOrders().issue(scv,
+                                   ScrOrderIds.PLACE_BUILDING,
+                                   null,
+                                   ComputerPickupScenario.DISTANT_X, ComputerPickupScenario.UNIT_Y,
+                                   ScrUnitIds.NONE,
+                                   false,
+                                   INSTRUCTION_LIMIT);
+
+            game.getUnitTerranConstruction().placeBuilding(scv, INSTRUCTION_LIMIT);
+
+            OrderPool.Order placement = scv.getFirstOrder();
+
+            Assertions.assertEquals(ScrOrderIds.PICKUP4, scv.getPrimaryOrder(), "The move to the site starts a pickup.");
+            Assertions.assertEquals(PLACE_STATE_START, scv.getPrimaryOrderState(), "The pickup wait keeps its start state.");
+            Assertions.assertNotNull(placement);
+            Assertions.assertEquals(ScrOrderIds.PLACE_BUILDING, placement.getOrderId());
+        });
     }
 
     @Test

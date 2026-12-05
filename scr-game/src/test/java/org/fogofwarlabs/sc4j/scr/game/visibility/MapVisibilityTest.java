@@ -1,6 +1,5 @@
 package org.fogofwarlabs.sc4j.scr.game.visibility;
 
-import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
@@ -71,7 +70,7 @@ final class MapVisibilityTest {
      */
     private static final int MEGATILE_HIGH_BIT = 32768;
     /**
-     * The period of the megatile references and tile identifiers whose high bit is set.
+     * The period of the megatile references and tile IDs whose high bit is set.
      */
     private static final int HIGH_BIT_PERIOD = 3;
     /**
@@ -103,11 +102,11 @@ final class MapVisibilityTest {
      */
     private static final int TILE_GROUP_TILE_STEP = 7;
     /**
-     * The variant bits of a tile identifier.
+     * The variant bits of a tile ID.
      */
     private static final int TILE_VARIANT_MASK = 15;
     /**
-     * The high bit of a tile identifier.
+     * The high bit of a tile ID.
      */
     private static final int TILE_HIGH_BIT = 32768;
     /**
@@ -164,11 +163,11 @@ final class MapVisibilityTest {
      */
     private static final int CACHE_CASE_SIZE = TILE_COUNT * (Short.BYTES + Byte.BYTES + Integer.BYTES) + TRAILING_VALUE_COUNT * Integer.BYTES;
     /**
-     * The step of an overlay tile identifier from one tile to the next.
+     * The step of an overlay tile ID from one tile to the next.
      */
     private static final int OVERLAY_TILE_STEP = 19;
     /**
-     * The mask of an overlay tile identifier WORD.
+     * The mask of an overlay tile ID WORD.
      */
     private static final int WORD_MASK = 65535;
     /**
@@ -270,21 +269,21 @@ final class MapVisibilityTest {
     }
 
     /**
-     * Calculates the synthetic tile identifier of a case tile: a generated group and variant, every third one with its high bit.
+     * Calculates the synthetic tile ID of a case tile: a generated group and variant, every third one with its high bit.
      *
      * @param caseIndex the case index
      * @param tileIndex the row-major tile index
-     * @return the tile identifier
+     * @return the tile ID
      */
-    private static int calculateTileIdentifier(int caseIndex, int tileIndex) {
-        int tileIdentifier = ((caseIndex * TILE_GROUP_CASE_STEP + tileIndex * TILE_GROUP_TILE_STEP) % GROUP_COUNT) * GROUP_TILE_COUNT +
-                             ((tileIndex + caseIndex) & TILE_VARIANT_MASK);
+    private static int calculateTileId(int caseIndex, int tileIndex) {
+        int tileId = ((caseIndex * TILE_GROUP_CASE_STEP + tileIndex * TILE_GROUP_TILE_STEP) % GROUP_COUNT) * GROUP_TILE_COUNT +
+                     ((tileIndex + caseIndex) & TILE_VARIANT_MASK);
 
         if ((caseIndex + tileIndex) % HIGH_BIT_PERIOD == 0) {
-            tileIdentifier |= TILE_HIGH_BIT;
+            tileId |= TILE_HIGH_BIT;
         }
 
-        return tileIdentifier;
+        return tileId;
     }
 
 
@@ -300,7 +299,7 @@ final class MapVisibilityTest {
             int[] tiles = new int[TILE_COUNT];
 
             for (int tileIndex = 0; tileIndex < tiles.length; tileIndex++) {
-                tiles[tileIndex] = calculateTileIdentifier(caseIndex, tileIndex);
+                tiles[tileIndex] = calculateTileId(caseIndex, tileIndex);
             }
 
             GameMap map = new GameMap(MAP_SIZE, MAP_SIZE, TILESET_INDEX, tiles, new int[TILE_COUNT]);
@@ -363,10 +362,10 @@ final class MapVisibilityTest {
                 int[] cache = new int[TILE_COUNT];
 
                 for (int tileIndex = 0; tileIndex < tiles.length; tileIndex++) {
-                    tiles[tileIndex]   = calculateTileIdentifier(caseIndex, tileIndex);
+                    tiles[tileIndex]   = calculateTileId(caseIndex, tileIndex);
                     overlay[tileIndex] = (tileIndex * OVERLAY_TILE_STEP + caseIndex) & WORD_MASK;
                     cache[tileIndex]   = tileIndex % CACHE_MATCH_PERIOD == 0
-                                         ? terrain.getMegatileIdentifier(tiles[tileIndex])
+                                         ? terrain.getMegatileId(tiles[tileIndex])
                                          : (tileIndex + caseIndex) & CACHE_MEGATILE_MASK;
 
                     if (tileIndex % CACHE_REFRESH_PERIOD == 0) {
@@ -387,7 +386,7 @@ final class MapVisibilityTest {
 
                 GameMapScenario.setOverlays(map, overlay);
 
-                Game game = Game.create(gameData, map, new LcgRandom(RANDOM_SEED));
+                Game game = Game.create(gameData, map, RANDOM_SEED);
                 CreepField creep = new CreepField(map, terrain, cache);
 
                 game.getRuntimeRandom().seed(RUNTIME_RANDOM_STATE);
@@ -401,8 +400,8 @@ final class MapVisibilityTest {
                 visibility.updateGraphicsCache(game, horizontal, vertical, width, height);
 
                 for (int tileIndex = 0; tileIndex < map.getTileCount(); tileIndex++) {
-                    Assertions.assertEquals(tiles[tileIndex], map.getTileIdentifier(tileIndex));
-                    Assertions.assertEquals(overlay[tileIndex], map.getOverlayTileIdentifier(tileIndex));
+                    Assertions.assertEquals(tiles[tileIndex], map.getTileId(tileIndex));
+                    Assertions.assertEquals(overlay[tileIndex], map.getOverlayTileId(tileIndex));
                 }
 
                 output.clear();
@@ -412,7 +411,7 @@ final class MapVisibilityTest {
                 }
 
                 for (int tileIndex = 0; tileIndex < tiles.length; tileIndex++) {
-                    output.put((byte) creep.getEdgeIdentifier(tileIndex));
+                    output.put((byte) creep.getEdgeId(tileIndex));
                 }
 
                 for (int tileIndex = 0; tileIndex < map.getTileFlagCount(); tileIndex++) {
@@ -433,5 +432,17 @@ final class MapVisibilityTest {
         }
 
         Assertions.assertEquals(CACHE_UPDATE_HASH, HexFormat.of().formatHex(digest.digest()));
+    }
+
+    @Test
+    void compute_state_hash_should_leave_out_the_graphics_and_display_refresh_flags() throws IOException {
+        TerrainTileset terrain = createTerrain(GROUP_FLAGS_STEP);
+        int[] refreshControls = new int[CONTROL_COUNT];
+
+        refreshControls[GRAPHICS_DIRTY_INDEX] = GRAPHICS_DIRTY_CONTROL;
+        refreshControls[DISPLAY_DIRTY_INDEX]  = DISPLAY_DIRTY_CONTROL;
+
+        Assertions.assertEquals(new MapVisibility(terrain, new int[CONTROL_COUNT]).computeStateHash(0),
+                                new MapVisibility(terrain, refreshControls).computeStateHash(0));
     }
 }

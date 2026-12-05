@@ -156,11 +156,13 @@ public final class TargetValidation {
     public static final class Outcome {
         private final int error;
         private final int race;
+
         private final boolean accepted;
 
         Outcome(int error, int race, boolean accepted) {
-            this.error    = error;
-            this.race     = race;
+            this.error = error;
+            this.race  = race;
+
             this.accepted = accepted;
         }
 
@@ -193,13 +195,15 @@ public final class TargetValidation {
         private final int error;
         private final @NotNull String sound;
         private final int race;
+
         private final boolean sent;
 
         Click(int error, @NotNull String sound, int race, boolean sent) {
             this.error = error;
             this.sound = sound;
             this.race  = race;
-            this.sent  = sent;
+
+            this.sent = sent;
         }
 
         /**
@@ -552,16 +556,16 @@ public final class TargetValidation {
     /**
      * Records the text of a rejecting test in the error slot; an accepting test leaves the slot unchanged.
      *
-     * @param error      the error slot
-     * @param identifier the text of the test, or {@link CommandErrorEvents#NO_ERROR_TEXT} when it accepts
+     * @param error the error slot
+     * @param id    the text of the test, or {@link CommandErrorEvents#NO_ERROR_TEXT} when it accepts
      * @return {@code true} if the test accepts, {@code false} otherwise
      */
-    private static boolean recordError(int @NotNull [] error, int identifier) {
-        if (identifier == CommandErrorEvents.NO_ERROR_TEXT) {
+    private static boolean recordError(int @NotNull [] error, int id) {
+        if (id == CommandErrorEvents.NO_ERROR_TEXT) {
             return true;
         }
 
-        error[ERROR_RESULT_INDEX] = identifier;
+        error[ERROR_RESULT_INDEX] = id;
 
         return false;
     }

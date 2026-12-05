@@ -79,7 +79,7 @@ public final class LiveMapGameScenario {
 
         runtime.setSourceFile(GameSourceFile.read(mapPath));
         live.startSession(runtime.getGame(), runtime.getFrameTiming());
-        runtime.start(0, 0);
+        runtime.start(0);
 
         Assertions.assertNull(runtime.getFailure());
 
@@ -93,12 +93,12 @@ public final class LiveMapGameScenario {
     }
 
     /**
-     * Supplies the input, view and message state before session startup.
+     * Supplies the input, view and message state a client supplies before session startup.
      *
      * @param game the game
      * @throws IOException if the installed text files cannot be read
      */
-    private static void prepareInterface(@NotNull Game game) throws IOException {
+    static void prepareInterface(@NotNull Game game) throws IOException {
         game.getInterfaceLink().getLocalKeyStates().setAllReleased();
         game.getInterfaceLink().getLocalView().setView(0, 0, RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT);
 
@@ -159,12 +159,12 @@ public final class LiveMapGameScenario {
             /**
              * Resolves a localized numbered text.
              *
-             * @param textIdentifier the 1-based {@code stat_txt} id
+             * @param textId the 1-based {@code stat_txt} id
              * @return the localized text bytes, or {@code null} when the id is unknown
              */
             @Override
-            public byte @Nullable [] resolveNumberedText(int textIdentifier) {
-                return textIdentifier >= 1 && textIdentifier <= numbered.size() ? numbered.get(textIdentifier - 1) : null;
+            public byte @Nullable [] resolveNumberedText(int textId) {
+                return textId >= 1 && textId <= numbered.size() ? numbered.get(textId - 1) : null;
             }
         });
     }
@@ -183,7 +183,7 @@ public final class LiveMapGameScenario {
         }
 
         runtime.getGame().getInterfaceLink().getMessageLines().expire(frame * GameSpeed.FASTEST_DURATION);
-        runtime.step(GameSpeed.FASTEST_DURATION, frame * GameSpeed.FASTEST_DURATION);
+        runtime.step(GameSpeed.FASTEST_DURATION);
 
         if (live != null) {
             live.updateOutcome(runtime.getGame());

@@ -44,7 +44,8 @@ final class LiveGameNetworkTurnRateTest {
         while (!condition.getAsBoolean()) {
             Assertions.assertTrue(iteration < first + MAXIMUM_WAIT_ITERATIONS, "the command arrives with its turn");
 
-            LiveSessionScenario.exchangeTurnAndStep(game, live, iteration++);
+            LiveSessionScenario.exchangeTurnAndStep(game, live);
+            iteration++;
         }
 
         return iteration;
@@ -66,7 +67,7 @@ final class LiveGameNetworkTurnRateTest {
                                                               RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT,
                                                               RunningGameScenario.INSTRUCTION_LIMIT);
 
-            live.start(0, 0);
+            live.start(0);
             game.startSession(live.getGame(), live.getFrameTiming());
 
             GameSpeed timing = live.getFrameTiming();

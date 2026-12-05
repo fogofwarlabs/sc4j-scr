@@ -15,7 +15,7 @@ import org.jetbrains.annotations.NotNull;
  */
 public final class ScrReturn extends ScrInstruction implements ScrModeOneStep {
     /**
-     * The call stack entry that holds the one return address of an image.
+     * The call stack level that holds the one return address of an image.
      */
     private static final int RETURN_ENTRY = 0;
 
@@ -32,14 +32,14 @@ public final class ScrReturn extends ScrInstruction implements ScrModeOneStep {
     /**
      * Runs this instruction for the animated object of the context.
      * <p>
-     * Jumps to call stack entry {@code 0} without popping it.
+     * Jumps to the return position of the image, level {@code 0} of its call stack, without popping it.
      *
      * @param context the running animation of one object
      * @return how the program continues
      */
     @Override
     public @NotNull AnimationStep execute(@NotNull AnimationContext context) {
-        context.jump(context.getCallEntry(RETURN_ENTRY));
+        context.jump(context.getCallStack().get(RETURN_ENTRY));
 
         return AnimationStep.CONTINUE;
     }

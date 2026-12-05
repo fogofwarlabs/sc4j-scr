@@ -31,7 +31,7 @@ final class ConsoleDialogPainter implements Canvas, DialogPainter {
      * A frame of a console sheet: its texture, its size in interface pixels and its classic record.
      */
     static final class Frame implements DialogPainter.Frame {
-        private final int texture;
+        private final @NotNull Texture texture;
 
         private final float width;
         private final float height;
@@ -42,7 +42,7 @@ final class ConsoleDialogPainter implements Canvas, DialogPainter {
         private final float classicWidth;
         private final float classicHeight;
 
-        private Frame(int texture, float width, float height, int @Nullable [] record) {
+        private Frame(@NotNull Texture texture, float width, float height, int @Nullable [] record) {
             this.texture = texture;
 
             this.width  = width;
@@ -88,9 +88,9 @@ final class ConsoleDialogPainter implements Canvas, DialogPainter {
         }
 
         /**
-         * @return the texture name
+         * @return the texture
          */
-        int getTexture() {
+        @NotNull Texture getTexture() {
             return this.texture;
         }
     }
@@ -164,7 +164,7 @@ final class ConsoleDialogPainter implements Canvas, DialogPainter {
         }
 
         InterfaceAssets.ScaledImage image = this.getScaledImage(sheet, frame);
-        int texture = this.images.getFrame(current, sheet, frame, tint, image).getTexture();
+        Texture texture = this.images.getFrame(current, sheet, frame, tint, image).getTexture();
         Frame created = new Frame(texture,
                                   image.getImage().getWidth() / (float) image.getScale(),
                                   image.getImage().getHeight() / (float) image.getScale(),

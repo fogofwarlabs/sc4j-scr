@@ -47,7 +47,7 @@ final class DecodedRecordCache {
         private boolean pendingOwners;
 
         /**
-         * The started bits of the record's actions ({@link RunningTrigger#collectStartedActions}).
+         * The started bits of the record's actions ({@link ScrRunningTrigger#collectStartedActions}).
          */
         long startedActions;
         /**
@@ -76,7 +76,7 @@ final class DecodedRecordCache {
             this.pendingActions    = 0;
             this.pendingOwners     = false;
 
-            this.startedActions = RunningTrigger.collectStartedActions(definition);
+            this.startedActions = ScrRunningTrigger.collectStartedActions(definition);
             this.readExecutionState();
 
             this.checkedChangeCount = -1;
@@ -142,7 +142,7 @@ final class DecodedRecordCache {
                 int flags = this.bytes[TriggerRecordCodec.ACTIONS_OFFSET + index * TriggerRecordCodec.ACTION_SIZE +
                                        TriggerRecordCodec.ACTION_FLAGS_FIELD];
 
-                this.startedActions = RunningTrigger.updateStartedAction(this.startedActions, index, flags);
+                this.startedActions = ScrRunningTrigger.updateStartedAction(this.startedActions, index, flags);
             }
 
             this.pendingConditions |= changedConditions;
@@ -167,7 +167,7 @@ final class DecodedRecordCache {
                 for (long changed = changedActions; changed != 0; changed &= changed - 1) {
                     int index = Long.numberOfTrailingZeros(changed);
 
-                    startedActions = RunningTrigger.updateStartedAction(startedActions, index, definition.getAction(index).getFlags());
+                    startedActions = ScrRunningTrigger.updateStartedAction(startedActions, index, definition.getAction(index).getFlags());
                 }
 
                 this.definition     = definition;
@@ -273,6 +273,7 @@ final class DecodedRecordCache {
 
     private final @NotNull Map<ClassicRegion, OffsetTable> byRegion;
     private int size;
+
     /**
      * The region of the last lookup and its table, tried before {@link #byRegion}.
      */
@@ -283,6 +284,7 @@ final class DecodedRecordCache {
      * The bytes read from a region for a check against the last decode.
      */
     private final byte @NotNull [] readBytes;
+
     /**
      * The conditions, actions and owner selectors that {@link #markChanges} found changed.
      */
@@ -295,12 +297,14 @@ final class DecodedRecordCache {
      */
     DecodedRecordCache() {
         // Regions compare by identity; the insertion order keeps a saved game's order of the tables.
-        this.byRegion    = new LinkedHashMap<>();
-        this.size        = 0;
+        this.byRegion = new LinkedHashMap<>();
+        this.size     = 0;
+
         this.lastRegion  = null;
         this.lastRecords = null;
 
-        this.readBytes         = new byte[TriggerRecordCodec.RECORD_SIZE];
+        this.readBytes = new byte[TriggerRecordCodec.RECORD_SIZE];
+
         this.changedConditions = 0;
         this.changedActions    = 0;
         this.changedOwners     = false;

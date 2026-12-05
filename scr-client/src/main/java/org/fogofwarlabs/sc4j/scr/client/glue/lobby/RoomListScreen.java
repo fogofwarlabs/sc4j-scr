@@ -1,22 +1,27 @@
 package org.fogofwarlabs.sc4j.scr.client.glue.lobby;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.identity.SessionIdentity;
 import org.fogofwarlabs.sc4j.base.log.Logger;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.BeaconLinkSession;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.FoundRoom;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.LatencyClass;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.RoomSettings;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.community.ChatChannel;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.community.PlayerPresence;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.community.chat.ChannelChat;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.community.chat.CommunityText;
-import org.fogofwarlabs.sc4j.engine.net.lobby.JoinRefusal;
-import org.fogofwarlabs.sc4j.engine.resource.dialog.DialogControl;
-import org.fogofwarlabs.sc4j.engine.resource.dialog.DialogDefinition;
+import org.fogofwarlabs.sc4j.beaconlink.api.BeaconLinkSession;
+import org.fogofwarlabs.sc4j.beaconlink.api.HostedRoom;
+import org.fogofwarlabs.sc4j.beaconlink.api.LinkFailure;
+import org.fogofwarlabs.sc4j.beaconlink.api.LinkParticipant;
+import org.fogofwarlabs.sc4j.beaconlink.api.community.ChatChannel;
+import org.fogofwarlabs.sc4j.beaconlink.api.community.PlayerPresence;
+import org.fogofwarlabs.sc4j.beaconlink.chat.ChannelChat;
+import org.fogofwarlabs.sc4j.beaconlink.chat.CommunityText;
+import org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition;
+import org.fogofwarlabs.sc4j.engine.client.ui.definition.DialogDefinition;
+import org.fogofwarlabs.sc4j.net.LatencyClass;
+import org.fogofwarlabs.sc4j.net.discovery.FoundRoom;
+import org.fogofwarlabs.sc4j.net.discovery.JoinRefusal;
+import org.fogofwarlabs.sc4j.net.discovery.RoomDescription;
 import org.fogofwarlabs.sc4j.scr.client.glue.*;
 import org.fogofwarlabs.sc4j.scr.client.glue.popup.GlueEditPopup;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.*;
 import org.fogofwarlabs.sc4j.scr.client.ui.text.GluText;
+import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrControlKinds;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrControlType;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrDialogControlUtils;
 import org.fogofwarlabs.sc4j.scr.net.beaconlink.BeaconLinkProvider;
@@ -209,8 +214,8 @@ public final class RoomListScreen extends GlueScreen {
     private static final float LOCK_GAP = 2;
     private static final int NAME_COLUMN = 1;
 
-    private static @NotNull DialogControl createPageButton(int id, float left, float top, float width) {
-        return ScrDialogControlUtils.createControl(ScrControlType.FLCBTN,
+    private static @NotNull ControlDefinition createPageButton(int id, float left, float top, float width) {
+        return ScrDialogControlUtils.createControl(ScrControlKinds.of(ScrControlType.FLCBTN),
                                                    id,
                                                    Math.round(left), Math.round(top),
                                                    Math.round(width), SEARCH_ROW_HEIGHT,
@@ -220,19 +225,21 @@ public final class RoomListScreen extends GlueScreen {
                                                    List.of());
     }
 
-    private static @NotNull DialogControl createText(@NotNull ScrControlType type, int id, int left, int top, int width) {
-        return ScrDialogControlUtils.createControl(type, id, left, top, width, CHOICE_LABEL_HEIGHT, Set.of(VISIBLE_FLAG, SMALL_TEXT_FLAG), "",
-                                                   List.of());
+    private static @NotNull ControlDefinition createText(@NotNull ScrControlType type, int id, int left, int top, int width) {
+        return ScrDialogControlUtils.createControl(ScrControlKinds.of(type), id,
+                                                   left, top, width, CHOICE_LABEL_HEIGHT,
+                                                   Set.of(VISIBLE_FLAG, SMALL_TEXT_FLAG), "", List.of());
     }
 
-    private static @NotNull DialogControl createFilterControl(@NotNull ScrControlType type, int id, int left, int top, int width, int height,
-                                                              @NotNull String @NotNull ... flags) {
+    private static @NotNull ControlDefinition createFilterControl(@NotNull ScrControlType type, int id,
+                                                                  int left, int top, int width, int height,
+                                                                  @NotNull String @NotNull ... flags) {
         Set<String> names = new HashSet<>(Set.of(flags));
 
         names.add(VISIBLE_FLAG);
         names.add(TAB_STOP_FLAG);
 
-        return ScrDialogControlUtils.createControl(type, id, left, top, width, height, names, "", List.of());
+        return ScrDialogControlUtils.createControl(ScrControlKinds.of(type), id, left, top, width, height, names, "", List.of());
     }
 
     /**
@@ -244,13 +251,14 @@ public final class RoomListScreen extends GlueScreen {
         return Math.max(rowWidth * NAV_BUTTON_SHARE, canvas.measure(GlueCanvas.NORMAL_FONT, label.substring(1)) + SIDE_COUNT * NAV_BUTTON_PADDING);
     }
 
-    private static boolean isSameRoom(@NotNull FoundRoom first, @NotNull FoundRoom second) {
+    private static boolean isSameRoom(@NotNull FoundRoom<LinkParticipant> first, @NotNull FoundRoom<LinkParticipant> second) {
         return first.getHost().equals(second.getHost()) && first.getNumber() == second.getNumber();
     }
 
     private final @NotNull LobbyChatLog chatLog;
     private final @NotNull WebRowList rows;
     private final @NotNull RoomFilter filter;
+
     private @NotNull List<GameTemplates.Template> templates;
 
     /**
@@ -262,6 +270,7 @@ public final class RoomListScreen extends GlueScreen {
     private long lastRefresh;
 
     private @Nullable ChannelChat chat;
+
     private @Nullable EditControl search;
     private @Nullable EditControl chatInput;
 
@@ -271,9 +280,10 @@ public final class RoomListScreen extends GlueScreen {
     public RoomListScreen() {
         super(DIALOG, SHARED_PALETTE_FOLDER, ChannelChatScreen.BACKGROUND);
 
-        this.chatLog   = LobbyChatLog.createChatPageLog(LobbyChatLog.Page.GLOBAL);
-        this.rows      = new WebRowList(ROW_HEIGHT);
-        this.filter    = new RoomFilter();
+        this.chatLog = LobbyChatLog.createChatPageLog(LobbyChatLog.Page.GLOBAL);
+        this.rows    = new WebRowList(ROW_HEIGHT);
+        this.filter  = new RoomFilter();
+
         this.templates = List.of();
 
         this.listed      = List.of();
@@ -281,7 +291,8 @@ public final class RoomListScreen extends GlueScreen {
         this.joining     = false;
         this.lastRefresh = INITIAL_REFRESH_TIME;
 
-        this.chat      = null;
+        this.chat = null;
+
         this.search    = null;
         this.chatInput = null;
     }
@@ -307,8 +318,8 @@ public final class RoomListScreen extends GlueScreen {
     @Override
     protected @NotNull DialogDefinition loadDialog(@NotNull GlueContext glueContext) throws IOException {
         DialogDefinition file = super.loadDialog(glueContext);
-        DialogControl listPage = ScrDialogControlUtils.findControl(file, LIST_PAGE);
-        DialogControl chatPage = ScrDialogControlUtils.findControl(file, CHAT_PAGE);
+        ControlDefinition listPage = ScrDialogControlUtils.findControl(file, LIST_PAGE);
+        ControlDefinition chatPage = ScrDialogControlUtils.findControl(file, CHAT_PAGE);
 
         if (listPage == null || chatPage == null) {
             throw Exceptions.newIOException("{0} has no list or chat page.", DIALOG);
@@ -333,10 +344,10 @@ public final class RoomListScreen extends GlueScreen {
         int columnTop = rowTop + FILTER_PANEL_INSET + FILTER_COLUMN_PADDING;
         int sliderOffset = CHOICE_LABEL_HEIGHT + CHOICE_LABEL_GAP;
         int valueOffset = sliderOffset + SLIDER_HEIGHT + SLIDER_VALUE_GAP;
-        List<DialogControl> controls = new ArrayList<>(file.getControls());
+        List<ControlDefinition> controls = new ArrayList<>(file.getControls());
 
         controls.add(createPageTitle(TITLE, listPage));
-        controls.add(ScrDialogControlUtils.createControl(ScrControlType.EDITTEXT,
+        controls.add(ScrDialogControlUtils.createControl(ScrControlKinds.of(ScrControlType.EDITTEXT),
                                                          SEARCH,
                                                          Math.round(rowLeft), rowTop,
                                                          Math.round(filterLeft - INSET - rowLeft), SEARCH_ROW_HEIGHT,
@@ -345,7 +356,7 @@ public final class RoomListScreen extends GlueScreen {
                                                          List.of()));
         controls.add(createPageButton(FILTER, filterLeft, rowTop, filterWidth));
         controls.add(createPageButton(CREATE, createLeft, rowTop, createWidth));
-        controls.add(ScrDialogControlUtils.createControl(ScrControlType.FLCBTN,
+        controls.add(ScrDialogControlUtils.createControl(ScrControlKinds.of(ScrControlType.FLCBTN),
                                                          REFRESH,
                                                          Math.round(refreshLeft), rowTop,
                                                          SEARCH_ROW_HEIGHT, SEARCH_ROW_HEIGHT,
@@ -397,7 +408,7 @@ public final class RoomListScreen extends GlueScreen {
         this.bindControl(PLAYERS_LABEL).setReplacedText(text.get("searchGameScreen_maxPlayerCount"));
         this.setSwish(SWISH, SWISH_DELAY_MILLISECONDS);
 
-        this.templates = GameTemplates.loadOrCreateDefaults(glueContext.getCanvas().getStorage(), LOGGER);
+        this.templates = GameTemplates.loadOrCreateDefaults(glueContext.getCanvas().getResources(), LOGGER);
         this.filter.copy(glueContext.getRoomFilter());
 
         ComboBox types = this.addComboBox(TYPE_CHOICE);
@@ -413,7 +424,7 @@ public final class RoomListScreen extends GlueScreen {
         this.bindControl(VERSIONS_CHECK).setReplacedText(OwnText.SHOW_CLOSED_GAMES.get(locale));
 
         this.chatInput = this.setEditText(CHAT_INPUT, "", ChatChannel.MAXIMUM_TEXT_LENGTH, "");
-        this.search    = this.setEditText(SEARCH, this.filter.getQuery(), RoomSettings.MAXIMUM_NAME_LENGTH, "");
+        this.search    = this.setEditText(SEARCH, this.filter.getQuery(), HostedRoom.MAXIMUM_NAME_LENGTH, "");
         this.rows.setScrollBar(this.requireDialogState().attach(new WebScrollBar(this.bindControl(LIST_SCROLL).getDefinition())));
         this.chatLog.setScrollBar(this.requireDialogState().attach(new WebScrollBar(this.bindControl(CHAT_SCROLL).getDefinition())));
         this.showFilter(false);
@@ -484,7 +495,7 @@ public final class RoomListScreen extends GlueScreen {
         }
 
         RoomFilter.Entry selected = this.getSelectedEntry();
-        List<FoundRoom> rooms = client.getNetwork().getRooms();
+        List<FoundRoom<LinkParticipant>> rooms = client.getNetwork().getRooms();
         List<RoomFilter.Entry> selection = this.filter.select(current == null ? rooms : current.listUnblockedRooms(rooms), this.createNames());
         List<RoomFilter.Entry> listed = new ArrayList<>(selection.size() + 1);
         int selectedRow = WebRowList.NO_SELECTION;
@@ -517,7 +528,7 @@ public final class RoomListScreen extends GlueScreen {
 
         return new RoomFilter.Names() {
             /**
-             * @param gameType the game type identifier
+             * @param gameType the game type ID
              * @return the game type's shown name
              */
             @Override
@@ -530,7 +541,7 @@ public final class RoomListScreen extends GlueScreen {
              * @return the shown name of the room's host, or an empty string if it is not known
              */
             @Override
-            public @NotNull String getHostName(@NotNull FoundRoom room) {
+            public @NotNull String getHostName(@NotNull FoundRoom<?> room) {
                 return RoomListScreen.this.findHostName(room);
             }
         };
@@ -545,20 +556,26 @@ public final class RoomListScreen extends GlueScreen {
     /**
      * @return the tagged name of a room's host, or an empty string if the network has no presence of it
      */
-    private @NotNull String findHostName(@NotNull FoundRoom room) {
+    private @NotNull String findHostName(@NotNull FoundRoom<?> room) {
         BeaconLinkSession session = this.getSession();
-        PlayerPresence host = session == null ? null : session.getCommunity().getPresence(room.getHost().getPlayer());
+
+        if (session == null || !(room.getHost() instanceof LinkParticipant participant)) {
+            return "";
+        }
+
+        PlayerPresence host = session.getCommunity().getPresence(participant.getPlayer());
 
         return host == null ? "" : host.getTaggedName();
     }
 
     /**
-     * @return the mod of a room: the host's mod identifier and version, which the room's advertisement carries, with a note for a room of another version
+     * @return the mod of a room: the host's mod ID and version, which the room's advertisement carries, with a note for a room of another version
      */
     private @NotNull String describeMod(RoomFilter.@NotNull Entry entry) {
         Locale locale = this.getContext().getTextLocale();
-        FoundRoom room = entry.getRoom();
-        String mod = room.getModId().isEmpty() ? CommunityText.UNKNOWN.get(locale) : room.getModId() + MOD_SEPARATOR + room.getModVersion();
+        FoundRoom<LinkParticipant> room = entry.getRoom();
+        SessionIdentity identity = room.getIdentity();
+        String mod = identity == null ? CommunityText.UNKNOWN.get(locale) : identity.getModId() + MOD_SEPARATOR + identity.getModVersion();
 
         return room.getJoinRefusal() == null ? mod : mod + ROOM_NOTE_SEPARATOR + CommunityText.OTHER_VERSION.get(locale);
     }
@@ -819,11 +836,12 @@ public final class RoomListScreen extends GlueScreen {
      */
     @Override
     protected boolean onPointerPressed(float x, float y) {
-        if (this.chatLog.press(this.getContext().getCanvas(), x, y, this.isExtendingPress(), this.isDoublePress()) || (!this.filterShown && this.rows.press(x, y))) {
+        if (this.chatLog.press(this.getContext().getCanvas(), x, y, this.isExtendingPress(), this.isDoublePress()) ||
+            (!this.filterShown && this.rows.press(x, y))) {
             return true;
         }
 
-        DialogControl page = ScrDialogControlUtils.findControl(this.getDialog(), LIST_PAGE);
+        ControlDefinition page = ScrDialogControlUtils.findControl(this.getDialog(), LIST_PAGE);
 
         if (page == null || this.filterShown) {
             return false;
@@ -904,8 +922,8 @@ public final class RoomListScreen extends GlueScreen {
     protected boolean onWheel(float x, float y, boolean down) {
         float dialogX = x - this.getDialogLeft();
         float dialogY = y - this.getDialogTop();
-        DialogControl chatPage = ScrDialogControlUtils.findControl(this.getDialog(), CHAT_PAGE);
-        DialogControl listPage = ScrDialogControlUtils.findControl(this.getDialog(), LIST_PAGE);
+        ControlDefinition chatPage = ScrDialogControlUtils.findControl(this.getDialog(), CHAT_PAGE);
+        ControlDefinition listPage = ScrDialogControlUtils.findControl(this.getDialog(), LIST_PAGE);
 
         if (chatPage != null && GlueCanvas.contains(dialogX, dialogY, chatPage.getX(), chatPage.getY(), chatPage.getWidth(), chatPage.getHeight())) {
             this.chatLog.scrollByWheel(down);
@@ -933,10 +951,11 @@ public final class RoomListScreen extends GlueScreen {
      * @param control the control
      * @param left    its left edge in interface pixels
      * @param top     its top edge in interface pixels
-     * @throws IOException if an image cannot be read
+     * @throws IOException           if an image cannot be read
+     * @throws IllegalStateException if the screen is not open
      */
     @Override
-    protected void drawControl(@NotNull GlueCanvas canvas, @NotNull DialogControl control, float left, float top) throws IOException {
+    protected void drawControl(@NotNull GlueCanvas canvas, @NotNull ControlDefinition control, float left, float top) throws IOException {
         switch (control.getId()) {
             case LIST_PAGE -> {
                 if (this.filterShown) {
@@ -967,7 +986,7 @@ public final class RoomListScreen extends GlueScreen {
      *
      * @throws IOException if an image cannot be read
      */
-    private void drawListPage(@NotNull GlueCanvas canvas, @NotNull DialogControl page, float left, float top) throws IOException {
+    private void drawListPage(@NotNull GlueCanvas canvas, @NotNull ControlDefinition page, float left, float top) throws IOException {
         GlueContext glueContext = this.getContext();
         GluText text = glueContext.getGluText();
         float width = page.getWidth();
@@ -982,11 +1001,12 @@ public final class RoomListScreen extends GlueScreen {
 
         if (this.listed.isEmpty()) {
             LanClient client = glueContext.getLanClient();
-            String failure = client == null ? null : client.getNetwork().getFailureText();
+            LinkFailure failure = client == null ? null : client.getNetwork().getFailure();
 
             WebPanelStyleUtils.drawCenteredLine(canvas,
                                                 PAGE_TEXT,
-                                                failure == null ? CommunityText.NO_GAMES.get(glueContext.getTextLocale()) : failure,
+                                                failure == null ? CommunityText.NO_GAMES.get(glueContext.getTextLocale())
+                                                                : failure.get(glueContext.getTextLocale()),
                                                 listLeft, rowsTop,
                                                 listWidth, ROWS_HEIGHT,
                                                 GlueCanvas.FORMAT_CENTER,
@@ -1062,14 +1082,14 @@ public final class RoomListScreen extends GlueScreen {
             return;
         }
 
-        RoomSettings settings = entry.getRoom().getSettings();
+        RoomDescription description = entry.getRoom().getDescription();
         ScrRoomData data = entry.getData();
         int color = !entry.isJoinable() ? WebPanelStyleUtils.DISABLED_TEXT : selected ? WebPanelStyleUtils.HIGHLIGHT_TEXT : ROW_TEXT_COLOR;
-        String[] cells = {String.format(Locale.ROOT, PLAYERS_FORMAT, settings.getPlayers(), settings.getCapacity()),
-                          settings.getRoomName(),
+        String[] cells = {String.format(Locale.ROOT, PLAYERS_FORMAT, description.getMemberCount(), description.getCapacity()),
+                          description.getRoomName(),
                           data == null ? CommunityText.UNKNOWN.get(glueContext.getTextLocale())
                                        : GameTemplates.getTypeName(glueContext.getGluText(), data.getGameType()),
-                          settings.getMapName(),
+                          description.getMapName(),
                           ""};
 
         canvas.fillRectangle(left, top, width, 1, WebPanelStyleUtils.DISABLED_BORDER);
@@ -1097,7 +1117,7 @@ public final class RoomListScreen extends GlueScreen {
      *
      * @throws IOException if a bar image cannot be read
      */
-    private void drawFilterPage(@NotNull GlueCanvas canvas, @NotNull DialogControl page, float left, float top) throws IOException {
+    private void drawFilterPage(@NotNull GlueCanvas canvas, @NotNull ControlDefinition page, float left, float top) throws IOException {
         float panelLeft = left + INSET;
         float panelTop = top + SEARCH_ROW_TOP;
         float panelWidth = page.getWidth() - SIDE_COUNT * INSET;
@@ -1129,7 +1149,7 @@ public final class RoomListScreen extends GlueScreen {
      *
      * @throws IOException if the preview image cannot be read
      */
-    private void drawInfoPage(@NotNull GlueCanvas canvas, @NotNull DialogControl page, float left, float top) throws IOException {
+    private void drawInfoPage(@NotNull GlueCanvas canvas, @NotNull ControlDefinition page, float left, float top) throws IOException {
         RoomFilter.Entry entry = this.getSelectedEntry();
 
         if (entry == null) {
@@ -1140,7 +1160,7 @@ public final class RoomListScreen extends GlueScreen {
         GluText text = glueContext.getGluText();
         String locale = glueContext.getLocale();
         String unknown = CommunityText.UNKNOWN.get(glueContext.getTextLocale());
-        RoomSettings settings = entry.getRoom().getSettings();
+        RoomDescription description = entry.getRoom().getDescription();
         ScrRoomData data = entry.getData();
         float innerLeft = left + INSET;
         float innerWidth = page.getWidth() - SIDE_COUNT * INSET;
@@ -1157,8 +1177,8 @@ public final class RoomListScreen extends GlueScreen {
                                     VALUE_COLOR);
 
         float rowTop = top + INSET + PREVIEW_SIZE + CENTER_GAP;
-        String[][] centered = {{text.get("infoPane_gameName"), settings.getRoomName()},
-                               {text.get("infoPane_mapName"), settings.getMapName()},
+        String[][] centered = {{text.get("infoPane_gameName"), description.getRoomName()},
+                               {text.get("infoPane_mapName"), description.getMapName()},
                                {text.get("infoPane_gameType"), data == null ? unknown : GameTemplates.getTypeName(text, data.getGameType())}};
 
         for (String[] item : centered) {
@@ -1177,7 +1197,8 @@ public final class RoomListScreen extends GlueScreen {
 
         String hostName = this.findHostName(entry.getRoom());
         String mod = this.describeMod(entry);
-        String[][] summary = {{text.get("infoPane_players"), String.format(Locale.ROOT, PLAYERS_FORMAT, settings.getPlayers(), settings.getCapacity())},
+        String[][] summary = {{text.get("infoPane_players"),
+                               String.format(Locale.ROOT, PLAYERS_FORMAT, description.getMemberCount(), description.getCapacity())},
                               {text.get("infoPane_gameCreator"), hostName.isEmpty() ? unknown : hostName},
                               {text.get("infoPane_size"),
                                data == null ? unknown : String.format(Locale.ROOT, SIZE_FORMAT, data.getMapWidth(), data.getMapHeight())},
@@ -1210,7 +1231,7 @@ public final class RoomListScreen extends GlueScreen {
      * @return the control's selected font slot
      */
     @Override
-    protected int getEditFontSlot(@NotNull GlueCanvas canvas, @NotNull DialogControl control) {
+    protected int getEditFontSlot(@NotNull GlueCanvas canvas, @NotNull ControlDefinition control) {
         return control.getId() == CHAT_INPUT ? LobbyChatLog.TEXT : super.getEditFontSlot(canvas, control);
     }
 
@@ -1221,7 +1242,7 @@ public final class RoomListScreen extends GlueScreen {
      * @return the hint the text field shows in gray while it is empty, or an empty string for none
      */
     @Override
-    protected @NotNull String getEditHint(@NotNull DialogControl control) {
+    protected @NotNull String getEditHint(@NotNull ControlDefinition control) {
         return control.getId() == SEARCH ? this.getContext().getGluText().get("searchGameScreen_searchCustomGames") : super.getEditHint(control);
     }
 
@@ -1232,7 +1253,7 @@ public final class RoomListScreen extends GlueScreen {
      * @return the image the text field shows left of its text, or an empty string for none
      */
     @Override
-    protected @NotNull String getEditIcon(@NotNull DialogControl control) {
+    protected @NotNull String getEditIcon(@NotNull ControlDefinition control) {
         return control.getId() == SEARCH ? SEARCH_ICON : super.getEditIcon(control);
     }
 
@@ -1243,7 +1264,7 @@ public final class RoomListScreen extends GlueScreen {
      * @return the text the field shows before its text, or an empty string for none
      */
     @Override
-    protected @NotNull String getEditPrefix(@NotNull DialogControl control) {
+    protected @NotNull String getEditPrefix(@NotNull ControlDefinition control) {
         return control.getId() == CHAT_INPUT ? LobbyChatLog.getInputPrefix(this.chat) : super.getEditPrefix(control);
     }
 
@@ -1254,7 +1275,7 @@ public final class RoomListScreen extends GlueScreen {
      * @return the packed color of the field's prefix
      */
     @Override
-    protected int getEditPrefixColor(@NotNull DialogControl control) {
+    protected int getEditPrefixColor(@NotNull ControlDefinition control) {
         return control.getId() == CHAT_INPUT ? LobbyChatLog.getInputPrefixColor(this.chat) : super.getEditPrefixColor(control);
     }
 
@@ -1265,7 +1286,7 @@ public final class RoomListScreen extends GlueScreen {
      * @return the packed color of its text, or {@code 0} for the dialog's color code {@code 2}
      */
     @Override
-    protected int getEditColor(@NotNull DialogControl control) {
+    protected int getEditColor(@NotNull ControlDefinition control) {
         return control.getId() == CHAT_INPUT ? LobbyChatLog.MESSAGE_COLOR : super.getEditColor(control);
     }
 

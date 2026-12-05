@@ -67,7 +67,7 @@ public final class UnitCompletion {
      */
     public void initializeBeforePlacement(@NotNull UnitCreationContext creation, @NotNull Unit unit, int instructionLimit) {
         if (creation.isRegistryPresent()) {
-            UnitRegistry registry = this.game.getUnitSystem().getUnitRegistry();
+            UnitRegistry registry = this.game.getUnitRegistrySystem().getRegistry();
 
             if (registry == null) {
                 throw Exceptions.newIllegalStateException("The unit registry is created with the game, before any unit.");
@@ -176,7 +176,7 @@ public final class UnitCompletion {
             this.game.getUnitVisibility().show(unit, creation.isFoliageEnabled());
         }
 
-        this.game.getEngineGame().getUnitLifecycle().notifyCompleted(unit);
+        this.game.getHooks().notifyCompleted(unit);
 
         ScrSimulationPlugins simulation = this.game.getSimulationPlugins();
 

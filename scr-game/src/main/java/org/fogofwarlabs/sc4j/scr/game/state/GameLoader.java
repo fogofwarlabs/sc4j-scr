@@ -65,10 +65,11 @@ public final class GameLoader {
      */
     public static final class InitializationRequest {
         private final @NotNull InitializationRoute route;
+
         private final int sectionHeaderOffset;
         private final int recordOffset;
 
-        private final int typeIdentifier;
+        private final int typeId;
         private final int owner;
         private final int horizontal;
         private final int vertical;
@@ -76,18 +77,19 @@ public final class GameLoader {
 
         private InitializationRequest(@NotNull InitializationRoute route,
                                       int sectionHeaderOffset, int recordOffset,
-                                      int typeIdentifier, int owner,
+                                      int typeId, int owner,
                                       int horizontal, int vertical,
                                       int flags) {
-            this.route               = route;
+            this.route = route;
+
             this.sectionHeaderOffset = sectionHeaderOffset;
             this.recordOffset        = recordOffset;
 
-            this.typeIdentifier = typeIdentifier;
-            this.owner          = owner;
-            this.horizontal     = horizontal;
-            this.vertical       = vertical;
-            this.flags          = flags;
+            this.typeId     = typeId;
+            this.owner      = owner;
+            this.horizontal = horizontal;
+            this.vertical   = vertical;
+            this.flags      = flags;
         }
 
         /**
@@ -114,8 +116,8 @@ public final class GameLoader {
         /**
          * @return the original source type WORD
          */
-        public int getTypeIdentifier() {
-            return this.typeIdentifier;
+        public int getTypeId() {
+            return this.typeId;
         }
 
         /**
@@ -175,7 +177,7 @@ public final class GameLoader {
 
                 requests.add(new InitializationRequest(route,
                                                        section.getHeaderOffset(), thingy.getSourceOffset(),
-                                                       thingy.getTypeIdentifier(), thingy.getCreationOwner(),
+                                                       thingy.getTypeId(), thingy.getCreationOwner(),
                                                        thingy.getHorizontal(), thingy.getVertical(),
                                                        thingy.getFlags()));
             }

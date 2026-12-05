@@ -289,13 +289,13 @@ public final class GameCheats {
                     continue;
                 }
 
-                for (int upgradeIdentifier = 0; upgradeIdentifier < ScrUpgradeIds.NONE; upgradeIdentifier++) {
-                    if (upgradeIdentifier == ScrUpgradeIds.UNUSED_60 ||
-                        upgrades.getLevel(playerIndex, upgradeIdentifier) >= upgradeTypes.getMaximumLevel(upgradeIdentifier)) {
+                for (int upgradeId = 0; upgradeId < ScrUpgradeIds.NONE; upgradeId++) {
+                    if (upgradeId == ScrUpgradeIds.UNUSED_60 ||
+                        upgrades.getLevel(playerIndex, upgradeId) >= upgradeTypes.getMaximumLevel(upgradeId)) {
                         continue;
                     }
 
-                    upgrades.setLevel(playerIndex, upgradeIdentifier, upgrades.getLevel(playerIndex, upgradeIdentifier) + 1);
+                    upgrades.setLevel(playerIndex, upgradeId, upgrades.getLevel(playerIndex, upgradeId) + 1);
                     this.game.getUnitResearch().applyToPlayerUnits(playerIndex, instructionLimit);
                 }
             }

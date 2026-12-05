@@ -43,7 +43,7 @@ final class StatusOverlayTest {
      */
     private static final int MANY_PRESENTS = 1000;
     /**
-     * The accelerators that turn the frame rate and the turn rate over, and the identifier of no accelerator.
+     * The accelerators that turn the frame rate and the turn rate over, and the ID of no accelerator.
      */
     private static final int SHOW_FPS = 0x42e;
     private static final int SHOW_TURN_RATE = 0x42d;

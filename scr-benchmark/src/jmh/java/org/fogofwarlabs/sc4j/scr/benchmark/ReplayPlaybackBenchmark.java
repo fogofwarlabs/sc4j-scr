@@ -126,7 +126,7 @@ public class ReplayPlaybackBenchmark {
                                                   VIEWPORT_WIDTH, VIEWPORT_HEIGHT,
                                                   INSTRUCTION_LIMIT);
 
-        started.start(0, 0);
+        started.start(0);
 
         this.runtime = started;
         this.game    = started.getGame();
@@ -189,7 +189,7 @@ public class ReplayPlaybackBenchmark {
         while (currentGame.getCurrentFrame() < lastFrame && stalledSteps <= MAXIMUM_STALLED_STEPS) {
             int frame = currentGame.getCurrentFrame();
 
-            currentRuntime.step(0, frame * currentRuntime.getFrameDuration());
+            currentRuntime.step(0);
             stalledSteps = currentGame.getCurrentFrame() == frame ? stalledSteps + 1 : 0;
         }
 

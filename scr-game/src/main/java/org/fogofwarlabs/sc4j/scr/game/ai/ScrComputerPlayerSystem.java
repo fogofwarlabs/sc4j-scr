@@ -3,15 +3,23 @@ package org.fogofwarlabs.sc4j.scr.game.ai;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.computer.ComputerController;
 import org.fogofwarlabs.sc4j.engine.computer.ComputerPlayerSystem;
+import org.fogofwarlabs.sc4j.engine.state.StateHash;
+import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameFrame;
 import org.fogofwarlabs.sc4j.scr.game.frame.ScrFramePhase;
 import org.fogofwarlabs.sc4j.scr.game.player.Player;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTypes;
+import org.fogofwarlabs.sc4j.scr.game.save.SaveReferences;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
-import org.fogofwarlabs.sc4j.scr.game.trigger.TriggerContext;
+import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerContext;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+
+import java.io.IOException;
 
 /**
  * Runs the SC:R computer players: the native computer step of the frame, the scheduler of the game's {@link ComputerPlayerPhase} with the
@@ -22,8 +30,11 @@ import org.jetbrains.annotations.Nullable;
  * in the frame. The controllers are the {@link ScrComputerController}s of the computer-player phase, one per playable slot; the scheduler
  * runs the per-player update of a slot through its controller. The computer players hear the generic places of the simulation through
  * their hooks ({@link ComputerHooks}), which do not run this step.
+ * <p>
+ * The engine state hash mixes the state of the computer-player phase through this system ({@link #contributeStateHash}), and the state snapshot
+ * holds it through this system ({@link #writeSnapshot}).
  */
-public final class ScrComputerPlayerSystem implements ComputerPlayerSystem {
+public final class ScrComputerPlayerSystem implements ComputerPlayerSystem, StateHashContributor, SnapshotContributor {
     /**
      * Returns the SC:R computer player system of a game.
      *
@@ -32,7 +43,7 @@ public final class ScrComputerPlayerSystem implements ComputerPlayerSystem {
      * @throws IllegalStateException if the game's computer player system is not the SC:R one
      */
     public static @NotNull ScrComputerPlayerSystem of(org.fogofwarlabs.sc4j.engine.game.@NotNull Game game) {
-        if (!(game.getComputerPlayers() instanceof ScrComputerPlayerSystem computerPlayers)) {
+        if (!(game.getSystem(ComputerPlayerSystem.KEY) instanceof ScrComputerPlayerSystem computerPlayers)) {
             throw Exceptions.newIllegalStateException("The game has no SC:R computer player system.");
         }
 
@@ -82,7 +93,7 @@ public final class ScrComputerPlayerSystem implements ComputerPlayerSystem {
      */
     @Override
     public void attach(org.fogofwarlabs.sc4j.engine.game.@NotNull Game game) {
-        this.game = game.getModSystem(Game.SYSTEM_KEY);
+        this.game = game.getSystem(Game.SYSTEM_KEY);
     }
 
     /**
@@ -97,29 +108,17 @@ public final class ScrComputerPlayerSystem implements ComputerPlayerSystem {
     }
 
     /**
-     * Runs the computer players of the current frame.
-     * <p>
-     * Runs the computer step ({@link #update}) with the game's current frame.
-     *
-     * @param game the game
-     * @throws UnsupportedOperationException if the world is initialized without a trigger context or the computer-player phase is not initialized
-     */
-    @Override
-    public void run(org.fogofwarlabs.sc4j.engine.game.@NotNull Game game) {
-        this.update(this.requireGame().requireFrame());
-    }
-
-    /**
      * Runs the computer step of a frame: the scheduler of the computer-player phase with the frame's player types, the elapsed trigger clock
      * and the frame's instruction limit. A game with an initialized world must have its trigger clock; before that, the elapsed clock is
      * zero.
      *
      * @param frame the frame, with this frame's inputs
+     * @throws IllegalStateException         if the system is not attached
      * @throws UnsupportedOperationException if the world is initialized without a trigger context or the computer-player phase is not initialized
      */
     public void update(@NotNull GameFrame frame) {
         Game attached = this.requireGame();
-        TriggerContext triggers = attached.getTriggerContext();
+        ScrTriggerContext triggers = attached.getTriggerContext();
 
         if (triggers == null && attached.hasInitializedWorldState()) {
             throw Exceptions.newUnsupportedOperationException("Regular game phases require the established trigger clock.");
@@ -128,6 +127,60 @@ public final class ScrComputerPlayerSystem implements ComputerPlayerSystem {
         ComputerPlayerPhase computerPhase = attached.requireComputerPlayerPhase();
 
         computerPhase.update(frame.getPlayerTypes(), triggers == null ? 0 : triggers.getElapsedClockTicks(), frame.getInstructionLimit());
+    }
+
+    /**
+     * Writes this part of the simulation state.
+     * <p>
+     * Writes whether the computer-player phase exists, then its state ({@link ComputerPlayerPhase#writeSnapshot}).
+     *
+     * @param writer the writer of the snapshot
+     * @throws IllegalStateException if the system is not attached
+     */
+    @Override
+    public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
+        Game attached = this.requireGame();
+        ComputerPlayerPhase computerPhase = attached.getComputerPlayerPhase();
+
+        if (writer.writePresence(computerPhase)) {
+            computerPhase.writeSnapshot(writer, new SaveReferences(attached));
+        }
+    }
+
+    /**
+     * Reads this part of the simulation state back, replacing the current values.
+     *
+     * @param reader the reader of the snapshot
+     * @throws IOException           if the snapshot ends early, the game and the snapshot differ in whether the computer-player phase exists, or the values do not fit the phase
+     * @throws IllegalStateException if the system is not attached
+     */
+    @Override
+    public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+        Game attached = this.requireGame();
+        ComputerPlayerPhase computerPhase = attached.getComputerPlayerPhase();
+
+        if (reader.readPresence(computerPhase, "computer-player phase")) {
+            computerPhase.readSnapshot(reader, new SaveReferences(attached));
+        }
+    }
+
+    /**
+     * Mixes this part of the simulation state into the hash.
+     * <p>
+     * Mixes whether the computer-player phase is installed and its state ({@link ComputerPlayerPhase#computeStateHash}).
+     *
+     * @param hash the hash being computed
+     * @throws IllegalStateException if the system is not attached
+     */
+    @Override
+    public void contributeStateHash(@NotNull StateHash hash) {
+        ComputerPlayerPhase computerPhase = this.requireGame().getComputerPlayerPhase();
+
+        hash.mixBoolean(computerPhase != null);
+
+        if (computerPhase != null) {
+            hash.mix(computerPhase.computeStateHash(0));
+        }
     }
 
     private @NotNull Game requireGame() {

@@ -2,7 +2,7 @@ package org.fogofwarlabs.sc4j.scr.data.format.replay;
 
 import org.fogofwarlabs.sc4j.base.binary.LittleEndianUtils;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.base.text.TerminatedStringUtils;
+import org.fogofwarlabs.sc4j.scr.core.TerminatedStringUtils;
 import org.fogofwarlabs.sc4j.scr.data.format.mpq.MpqArchive;
 import org.fogofwarlabs.sc4j.scr.data.format.mpq.MpqExploderUtils;
 import org.fogofwarlabs.sc4j.scr.data.format.text.LegacyTextUtils;
@@ -45,9 +45,9 @@ public final class ReplayFile {
     public static final int SAVED_GAME_NAME_SIZE = 0x1C;
 
     /**
-     * The replay identifier of a file whose identifier is followed by the extension offset DWORD.
+     * The replay ID of a file whose ID is followed by the extension offset DWORD.
      */
-    static final @NotNull String EXTENDED_REPLAY_IDENTIFIER = "seRS";
+    static final @NotNull String EXTENDED_REPLAY_ID = "seRS";
     /**
      * The size of a section chunk before compression.
      */
@@ -90,9 +90,14 @@ public final class ReplayFile {
      */
     static final int SPEED_OVERRIDE_TAG = 0x44505358;
     /**
+     * The {@code XTSR} tag of the team slot race extension section, which this client writes for a team game.
+     */
+    static final int TEAM_SLOT_RACES_TAG = 0x52535458;
+    /**
      * The tags of SC:R's own tagged sections, which no mod section takes.
      */
-    private static final int @NotNull [] NATIVE_TAGS = {SKIN_TAG, LIMITS_TAG, FIX_FLAGS_TAG, CUSTOM_COLORS_TAG, VERSION_BLOCK_TAG, SPEED_OVERRIDE_TAG};
+    private static final int @NotNull [] NATIVE_TAGS = {SKIN_TAG, LIMITS_TAG, FIX_FLAGS_TAG, CUSTOM_COLORS_TAG, VERSION_BLOCK_TAG, SPEED_OVERRIDE_TAG,
+                                                        TEAM_SLOT_RACES_TAG};
     /**
      * The number of characters of a section tag.
      */
@@ -107,11 +112,11 @@ public final class ReplayFile {
     private static final long DWORD_MASK = 0xFFFFFFFFL;
     private static final int RESERVED_HEADER_BYTE_SIZE = Byte.BYTES;
 
-    private static final int REPLAY_IDENTIFIER_SIZE = 4;
+    private static final int REPLAY_ID_SIZE = 4;
     /**
-     * The replay identifier of a file without extension sections.
+     * The replay ID of a file without extension sections.
      */
-    private static final @NotNull String REPLAY_IDENTIFIER = "reRS";
+    private static final @NotNull String REPLAY_ID = "reRS";
 
     private static final int INFLATE_BUFFER_SIZE = 8192;
 
@@ -251,8 +256,8 @@ public final class ReplayFile {
 
     /**
      * Checks whether a text is a mod section tag: four printable ASCII characters (code points {@code 0x20} through {@code 0x7E}) other than the
-     * tags of SC:R's own tagged sections ({@code SKIN}, {@code LMTS}, {@code BFIX}, {@code CCLR}, {@code GCFG}, {@code XSPD}). Mods choose
-     * their own tags; the file stores a tag's characters in order.
+     * tags of SC:R's own tagged sections ({@code SKIN}, {@code LMTS}, {@code BFIX}, {@code CCLR}, {@code GCFG}, {@code XSPD}, {@code XTSR}).
+     * Mods choose their own tags; the file stores a tag's characters in order.
      *
      * @param tag the text
      * @return {@code true} if the text is a mod section tag, {@code false} otherwise
@@ -354,18 +359,18 @@ public final class ReplayFile {
      * @return {@code true} if the content starts with a replay ID section, {@code false} otherwise
      */
     public static boolean isReplay(byte @NotNull [] data) {
-        String replayIdentifier;
+        String replayId;
 
         try {
-            byte[] section = readSection(new Reader(data), ReplayContainerFormat.detect(data), REPLAY_IDENTIFIER_SIZE);
+            byte[] section = readSection(new Reader(data), ReplayContainerFormat.detect(data), REPLAY_ID_SIZE);
 
-            replayIdentifier = new String(section, StandardCharsets.US_ASCII);
+            replayId = new String(section, StandardCharsets.US_ASCII);
         } catch (IOException | RuntimeException exception) {
             // Content of any other kind fails the section codec somewhere: it is no replay.
             return false;
         }
 
-        return replayIdentifier.equals(REPLAY_IDENTIFIER) || replayIdentifier.equals(EXTENDED_REPLAY_IDENTIFIER);
+        return replayId.equals(REPLAY_ID) || replayId.equals(EXTENDED_REPLAY_ID);
     }
 
     /**
@@ -378,9 +383,9 @@ public final class ReplayFile {
     public static byte @NotNull [] readHeaderSection(byte @NotNull [] data) throws IOException {
         ReplayContainerFormat format = ReplayContainerFormat.detect(data);
         Reader reader = new Reader(data);
-        byte[] replayIdentifier = readSection(reader, format, REPLAY_IDENTIFIER_SIZE);
+        byte[] replayId = readSection(reader, format, REPLAY_ID_SIZE);
 
-        if (new String(replayIdentifier, StandardCharsets.US_ASCII).equals(EXTENDED_REPLAY_IDENTIFIER)) {
+        if (new String(replayId, StandardCharsets.US_ASCII).equals(EXTENDED_REPLAY_ID)) {
             reader.readUnsigned32();
         }
 
@@ -420,21 +425,22 @@ public final class ReplayFile {
         Reader reader = new Reader(data);
 
         // Section 0: replay ID.
-        byte[] replayIdentifier = readSection(reader, format, REPLAY_IDENTIFIER_SIZE);
-        String replayIdentifierText = new String(replayIdentifier, StandardCharsets.US_ASCII);
+        byte[] replayId = readSection(reader, format, REPLAY_ID_SIZE);
+        String replayIdText = new String(replayId, StandardCharsets.US_ASCII);
 
-        if (!replayIdentifierText.equals(REPLAY_IDENTIFIER) && !replayIdentifierText.equals(EXTENDED_REPLAY_IDENTIFIER)) {
-            throw Exceptions.newIOException("The file is not a replay file: invalid replay ID {0}", replayIdentifierText);
+        if (!replayIdText.equals(REPLAY_ID) && !replayIdText.equals(EXTENDED_REPLAY_ID)) {
+            throw Exceptions.newIOException("The file is not a replay file: invalid replay ID {0}", replayIdText);
         }
 
         ReplayLimits limits = new ReplayLimits();
         ReplayGameVersion gameVersion = ReplayGameVersion.absent();
         int speedOverrideIndex = 0;
         byte[] customColors = null;
+        byte[] teamSlotRaces = null;
         Map<Integer, ModSectionRange> modSections = Map.of();
 
         // The seRS DWORD is an absolute extension offset, outside the encoded sections.
-        if (replayIdentifierText.equals(EXTENDED_REPLAY_IDENTIFIER)) {
+        if (replayIdText.equals(EXTENDED_REPLAY_ID)) {
             long extensionOffset = reader.readUnsigned32();
 
             if (extensionOffset != 0) {
@@ -446,6 +452,7 @@ public final class ReplayFile {
                 gameVersion        = readGameVersion(new Reader(data, (int) extensionOffset, data.length));
                 speedOverrideIndex = readSpeedOverrideIndex(new Reader(data, (int) extensionOffset, data.length));
                 customColors       = readCustomColors(new Reader(data, (int) extensionOffset, data.length));
+                teamSlotRaces      = readTeamSlotRaces(new Reader(data, (int) extensionOffset, data.length));
                 modSections        = findModSections(new Reader(data, (int) extensionOffset, data.length));
                 reader             = new Reader(data, reader.getPosition(), (int) extensionOffset);
             }
@@ -483,6 +490,7 @@ public final class ReplayFile {
 
         file.speedOverrideIndex = speedOverrideIndex;
         file.customColors       = customColors;
+        file.teamSlotRaces      = teamSlotRaces;
 
         if (!modSections.isEmpty()) {
             file.modSections    = modSections;
@@ -627,14 +635,14 @@ public final class ReplayFile {
         ReplayLimits limits = new ReplayLimits();
 
         while (reader.getRemaining() >= EXTENSION_HEADER_SIZE) {
-            int sectionIdentifier = reader.readInt32();
+            int sectionId = reader.readInt32();
             int sectionSize = reader.readInt32();
 
             if (sectionSize < 0) {
                 throw Exceptions.newIOException("Negative replay extension lengths are not supported.");
             }
 
-            if (sectionIdentifier == LIMITS_TAG) {
+            if (sectionId == LIMITS_TAG) {
                 if (sectionSize > reader.getRemaining()) {
                     throw Exceptions.newIOException("The replay limit section is truncated.");
                 }
@@ -672,19 +680,19 @@ public final class ReplayFile {
         byte[] flags = null;
 
         while (reader.getRemaining() >= EXTENSION_HEADER_SIZE) {
-            int sectionIdentifier = reader.readInt32();
+            int sectionId = reader.readInt32();
             int sectionSize = reader.readInt32();
 
             if (sectionSize < 0 || sectionSize > reader.getRemaining()) {
                 break;
             }
 
-            if (sectionIdentifier == VERSION_BLOCK_TAG || sectionIdentifier == FIX_FLAGS_TAG) {
+            if (sectionId == VERSION_BLOCK_TAG || sectionId == FIX_FLAGS_TAG) {
                 Reader sectionReader = new Reader(reader.data, reader.getPosition(), reader.getPosition() + sectionSize);
-                byte[] payload = readFixedSection(sectionReader, sectionIdentifier == VERSION_BLOCK_TAG ? ReplayGameVersion.VERSION_BLOCK_SIZE
-                                                                                                        : ReplayGameVersion.FLAGS_SIZE);
+                byte[] payload = readFixedSection(sectionReader, sectionId == VERSION_BLOCK_TAG ? ReplayGameVersion.VERSION_BLOCK_SIZE
+                                                                                                : ReplayGameVersion.FLAGS_SIZE);
 
-                if (sectionIdentifier == VERSION_BLOCK_TAG) {
+                if (sectionId == VERSION_BLOCK_TAG) {
                     block = payload;
                 } else {
                     flags = payload;
@@ -708,14 +716,14 @@ public final class ReplayFile {
         int speedOverrideIndex = 0;
 
         while (reader.getRemaining() >= EXTENSION_HEADER_SIZE) {
-            int sectionIdentifier = reader.readInt32();
+            int sectionId = reader.readInt32();
             int sectionSize = reader.readInt32();
 
             if (sectionSize < 0 || sectionSize > reader.getRemaining()) {
                 break;
             }
 
-            if (sectionIdentifier == SPEED_OVERRIDE_TAG) {
+            if (sectionId == SPEED_OVERRIDE_TAG) {
                 Reader sectionReader = new Reader(reader.data, reader.getPosition(), reader.getPosition() + sectionSize);
 
                 speedOverrideIndex = LittleEndianUtils.readInt32(readFixedSection(sectionReader, SPEED_OVERRIDE_SECTION_SIZE), 0);
@@ -742,14 +750,14 @@ public final class ReplayFile {
         byte[] customColors = null;
 
         while (reader.getRemaining() >= EXTENSION_HEADER_SIZE) {
-            int sectionIdentifier = reader.readInt32();
+            int sectionId = reader.readInt32();
             int sectionSize = reader.readInt32();
 
             if (sectionSize < 0 || sectionSize > reader.getRemaining()) {
                 break;
             }
 
-            if (sectionIdentifier == CUSTOM_COLORS_TAG) {
+            if (sectionId == CUSTOM_COLORS_TAG) {
                 customColors = readFixedSection(new Reader(reader.data, reader.getPosition(), reader.getPosition() + sectionSize),
                                                 ReplayWriter.CUSTOM_COLORS_SIZE);
             }
@@ -758,6 +766,35 @@ public final class ReplayFile {
         }
 
         return customColors;
+    }
+
+    /**
+     * Reads the team slot races of the tagged {@code XTSR} extension section.
+     *
+     * @param reader the reader at the extension sections
+     * @return the {@link ReplayWriter#TEAM_SLOT_RACES_SIZE} race bytes, or {@code null} when the section is absent
+     * @throws IOException if the section is malformed
+     */
+    private static byte @Nullable [] readTeamSlotRaces(@NotNull Reader reader) throws IOException {
+        byte[] teamSlotRaces = null;
+
+        while (reader.getRemaining() >= EXTENSION_HEADER_SIZE) {
+            int sectionId = reader.readInt32();
+            int sectionSize = reader.readInt32();
+
+            if (sectionSize < 0 || sectionSize > reader.getRemaining()) {
+                break;
+            }
+
+            if (sectionId == TEAM_SLOT_RACES_TAG) {
+                teamSlotRaces = readFixedSection(new Reader(reader.data, reader.getPosition(), reader.getPosition() + sectionSize),
+                                                 ReplayWriter.TEAM_SLOT_RACES_SIZE);
+            }
+
+            reader.skip(sectionSize);
+        }
+
+        return teamSlotRaces;
     }
 
     /**
@@ -772,15 +809,15 @@ public final class ReplayFile {
         Map<Integer, ModSectionRange> sections = new HashMap<>();
 
         while (reader.getRemaining() >= EXTENSION_HEADER_SIZE) {
-            int sectionIdentifier = reader.readInt32();
+            int sectionId = reader.readInt32();
             int sectionSize = reader.readInt32();
 
             if (sectionSize < 0 || sectionSize > reader.getRemaining()) {
                 break;
             }
 
-            if (!isNativeTag(sectionIdentifier)) {
-                sections.put(sectionIdentifier, new ModSectionRange(reader.getPosition(), reader.getPosition() + sectionSize));
+            if (!isNativeTag(sectionId)) {
+                sections.put(sectionId, new ModSectionRange(reader.getPosition(), reader.getPosition() + sectionSize));
             }
 
             reader.skip(sectionSize);
@@ -962,13 +999,13 @@ public final class ReplayFile {
 
         for (int playerIndex = 0; playerIndex < ReplayHeaderBuilder.PLAYER_COUNT; playerIndex++) {
             int commandPlayerIndex = reader.readInt32();
-            int recordedIdentifier = reader.readInt32();
+            int recordedId = reader.readInt32();
             int playerType = reader.readUnsigned8();
             int race = reader.readUnsigned8();
             int team = reader.readUnsigned8();
             String name = readText(reader, ReplayHeaderBuilder.PLAYER_NAME_SIZE);
 
-            players.add(new ReplayHeader.ReplayPlayer(commandPlayerIndex, recordedIdentifier, playerType, race, team, name));
+            players.add(new ReplayHeader.ReplayPlayer(commandPlayerIndex, recordedId, playerType, race, team, name));
         }
 
         int[] colors = new int[ReplayHeaderBuilder.COLOR_COUNT];
@@ -1045,9 +1082,9 @@ public final class ReplayFile {
             int consumedSize = 0;
 
             while (consumedSize < blockSize) {
-                int playerIdentifier = reader.readUnsigned8();
+                int playerId = reader.readUnsigned8();
                 int typeOffset = reader.getPosition();
-                int typeIdentifier = reader.readUnsigned8();
+                int typeId = reader.readUnsigned8();
                 int length = ReplayCommandUtils.getStoredLength(data, typeOffset);
 
                 if (length < 0) {
@@ -1060,7 +1097,7 @@ public final class ReplayFile {
 
                 byte[] payload = reader.readBytes(length - COMMAND_TYPE_SIZE);
 
-                commands.add(new ReplayCommand(frame, playerIdentifier, typeIdentifier, payload));
+                commands.add(new ReplayCommand(frame, playerId, typeId, payload));
                 consumedSize = (consumedSize + length + COMMAND_PLAYER_SIZE) & BYTE_MASK;
             }
 
@@ -1075,19 +1112,23 @@ public final class ReplayFile {
     private final @NotNull ReplayHeader header;
     private final @NotNull ReplayLimits limits;
     private final @NotNull ReplayGameVersion gameVersion;
+
     private final @NotNull List<ReplayCommand> commands;
     /**
      * The command blocks of the parsed command section, or {@code null} for a recording created in memory, whose blocks
      * follow its growing command list ({@link ReplayWriter#splitBlocks}).
      */
     private final @Nullable List<ReplayCommandBlock> commandBlocks;
+
     private final byte @Nullable [] mapData;
+
     private final int unknownTypeCount;
 
     /**
      * The raw {@code 0x279}-byte header section, or {@code null} for a legacy file whose section has another size.
      */
     private byte @Nullable [] headerSection;
+
     /**
      * The game's name table: the name bytes of the replay's name section or of a live game, each without terminator, or
      * {@code null} when only the header records' names are known.
@@ -1105,6 +1146,11 @@ public final class ReplayFile {
      * The game's custom color table: the {@code CCLR} section's or a live game's, {@code null} for none.
      */
     private byte @Nullable [] customColors;
+    /**
+     * A team game's lobby slot races: the {@code XTSR} section's or a live game's, {@code null} for none.
+     */
+    private byte @Nullable [] teamSlotRaces;
+
     /**
      * The archive of the map file a live game starts from, or {@code null} for a parsed file or a game started otherwise.
      */
@@ -1138,21 +1184,27 @@ public final class ReplayFile {
                        @NotNull List<ReplayCommand> commands, @Nullable List<ReplayCommandBlock> commandBlocks,
                        byte @Nullable [] mapData,
                        int unknownTypeCount) {
-        this.format           = format;
-        this.header           = header;
-        this.limits           = limits;
-        this.gameVersion      = gameVersion;
-        this.commands         = commands;
-        this.commandBlocks    = commandBlocks;
-        this.mapData          = mapData;
+        this.format      = format;
+        this.header      = header;
+        this.limits      = limits;
+        this.gameVersion = gameVersion;
+
+        this.commands      = commands;
+        this.commandBlocks = commandBlocks;
+
+        this.mapData = mapData;
+
         this.unknownTypeCount = unknownTypeCount;
 
-        this.headerSection      = null;
+        this.headerSection = null;
+
         this.playerNames        = null;
         this.savedGameStart     = false;
         this.speedOverrideIndex = 0;
         this.customColors       = null;
-        this.mapArchive         = null;
+        this.teamSlotRaces      = null;
+
+        this.mapArchive = null;
 
         this.modSections    = Map.of();
         this.modSectionData = null;
@@ -1332,6 +1384,35 @@ public final class ReplayFile {
         }
 
         this.customColors = customColors.clone();
+    }
+
+    /**
+     * @return a team game's lobby slot races, unsigned: the {@code XTSR} section's, or the ones a live game set ({@link #setTeamSlotRaces}), {@code null} for none
+     */
+    public int @Nullable [] getTeamSlotRaces() {
+        byte[] races = this.teamSlotRaces;
+
+        if (races == null) {
+            return null;
+        }
+
+        int[] values = new int[races.length];
+
+        for (int slot = 0; slot < races.length; slot++) {
+            values[slot] = races[slot] & BYTE_MASK;
+        }
+
+        return values;
+    }
+
+    /**
+     * Sets the lobby slot races of a live team game, which its written replay keeps ({@link ReplayWriter#setTeamSlotRaces}).
+     *
+     * @param teamSlotRaces the {@link ReplayWriter#TEAM_SLOT_RACES_SIZE} race bytes in lobby slot order
+     * @throws IllegalArgumentException if there is another number of races or a race is outside {@code 0..255}
+     */
+    public void setTeamSlotRaces(int @NotNull [] teamSlotRaces) {
+        this.teamSlotRaces = ReplayWriter.encodeTeamSlotRaces(teamSlotRaces);
     }
 
     /**

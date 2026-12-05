@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.ability;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.movement.MovementSystem;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrTechIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
@@ -274,7 +275,7 @@ public final class ArchonOrders {
             this.game.getUnitMorphing().morph(unit, dark ? ScrUnitIds.PROTOSS_DARK_ARCHON : ScrUnitIds.PROTOSS_ARCHON, instructionLimit);
 
             if (dark) {
-                this.game.getEngineGame().getVisibility().setCloaked(unit, false);
+                this.game.getUnitCloaking().decloakUnit(unit);
             }
 
             sprite = unit.requireSprite();
@@ -312,11 +313,13 @@ public final class ArchonOrders {
         }
 
         if (distance <= (dark ? DARK_MIDPOINT_DISTANCE : MIDPOINT_DISTANCE)) {
-            this.game.getEngineGame().getMovement().setDestination(unit,
-                                                                   ((short) sprite.getX() + (short) targetSprite.getX()) / MIDPOINT_DIVISOR,
-                                                                   ((short) sprite.getY() + (short) targetSprite.getY()) / MIDPOINT_DIVISOR);
+            this.game.getEngineGame().getSystem(MovementSystem.KEY).setDestination(
+                    unit,
+                    ((short) sprite.getX() + (short) targetSprite.getX()) / MIDPOINT_DIVISOR,
+                    ((short) sprite.getY() + (short) targetSprite.getY()) / MIDPOINT_DIVISOR
+            );
         } else {
-            this.game.getEngineGame().getMovement().setDestination(unit, (short) targetSprite.getX(), (short) targetSprite.getY());
+            this.game.getEngineGame().getSystem(MovementSystem.KEY).setDestination(unit, (short) targetSprite.getX(), (short) targetSprite.getY());
         }
     }
 

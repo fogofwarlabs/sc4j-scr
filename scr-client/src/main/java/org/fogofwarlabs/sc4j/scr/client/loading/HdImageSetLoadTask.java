@@ -7,8 +7,8 @@ import org.jetbrains.annotations.NotNull;
 
 /**
  * Loads all images of a graphics quality before game start or after a quality change: the installed images and the images the mods add. The load
- * starts with the task's first step, after the tasks queued before it (the client data, whose game data registers the added images). Cancellation
- * empties the set.
+ * starts with the task's first step, after the tasks queued before it (the client data); the added images are registered when the installation
+ * is opened. Cancellation empties the set.
  */
 public final class HdImageSetLoadTask implements LoadingTask {
     private static final int NANOSECONDS_PER_MILLISECOND = 1_000_000;

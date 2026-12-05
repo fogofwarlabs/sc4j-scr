@@ -13,7 +13,8 @@ import org.jetbrains.annotations.Nullable;
  * Places the local screen of the game start ({@link LocalView#placeStartScreen}).
  * <p>
  * The screen starts on a start location centered in the screen width and the play view above the console
- * ({@link LocalView#calculateCenteredScreenX}, {@link LocalView#calculateCenteredScreenY}). A replay or observer view
+ * ({@link LocalView#calculateCenteredScreenX}, {@link LocalView#calculateCenteredScreenY}), whose rows are those of the
+ * screen height ({@link LocalView#calculatePlayViewRows}). A replay or observer view
  * ({@link LocalVision#isReplayOrObserver}) centers it on the start location of the first human. A live player's view
  * centers it on the local player's start location with its top-left rounded down to a multiple of 8 and then to whole
  * tiles. Each axis is clamped to the map less the screen width or height.
@@ -56,7 +57,7 @@ public final class StartScreenUtils {
         int maximumScreenX = Math.max(0, game.getMap().getWidth() * TerrainTileset.TILE_SIZE - screenWidth);
         int maximumScreenY = Math.max(0, game.getMap().getHeight() * TerrainTileset.TILE_SIZE - screenHeight);
 
-        view.setScreenGeometry(screenWidth, screenHeight, maximumScreenX, maximumScreenY);
+        view.setScreenGeometry(screenWidth, screenHeight, LocalView.calculatePlayViewRows(screenHeight), maximumScreenX, maximumScreenY);
 
         int screenX = view.calculateCenteredScreenX(start == null ? 0 : start.getX());
         int screenY = view.calculateCenteredScreenY(start == null ? 0 : start.getY());

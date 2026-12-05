@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.scr.client.glue;
 
 import org.fogofwarlabs.sc4j.scr.client.GameCommunityChat;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.GameTemplate;
+import org.fogofwarlabs.sc4j.scr.game.session.setup.MeleeGameSetup;
 import org.fogofwarlabs.sc4j.scr.net.lan.LanClient;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -94,7 +95,7 @@ public final class GlueGameRequest {
      * @param expansion     whether Brood War was chosen
      * @param template      the game type template of the create screen
      * @param race          the player's race byte
-     * @param computerRaces the computer race bytes in slot order (melee)
+     * @param computerRaces the computer race bytes: melee in slot order, Use Map Settings by the map's human slots ({@link MeleeGameSetup#setHumanSlotComputers})
      * @return the created {@link GlueGameRequest} instance
      */
     public static @NotNull GlueGameRequest createCustom(@NotNull Path map,
@@ -134,9 +135,10 @@ public final class GlueGameRequest {
                                                          GlueNavigator.@NotNull Destination returnDestination) {
         GlueGameRequest request = new GlueGameRequest(Kind.NETWORK, map, playerName, expansion, 0, null, 0, new int[0]);
 
-        request.lanClient         = lanClient;
-        request.communityChat     = communityChat;
-        request.speed             = speed;
+        request.lanClient     = lanClient;
+        request.communityChat = communityChat;
+        request.speed         = speed;
+
         request.returnDestination = returnDestination;
 
         return request;
@@ -174,6 +176,7 @@ public final class GlueGameRequest {
     private @Nullable LanClient lanClient;
     private @Nullable GameCommunityChat communityChat;
     private int speed;
+
     private GlueNavigator.@Nullable Destination returnDestination;
 
     private GlueGameRequest(@NotNull Kind kind,
@@ -196,9 +199,10 @@ public final class GlueGameRequest {
         this.race          = race;
         this.computerRaces = computerRaces.clone();
 
-        this.lanClient         = null;
-        this.communityChat     = null;
-        this.speed             = 0;
+        this.lanClient     = null;
+        this.communityChat = null;
+        this.speed         = 0;
+
         this.returnDestination = null;
     }
 
@@ -252,7 +256,7 @@ public final class GlueGameRequest {
     }
 
     /**
-     * @return the computer race bytes in slot order ({@link Kind#MELEE})
+     * @return the computer race bytes: in slot order ({@link Kind#MELEE}), or by the map's human slots ({@link Kind#USE_MAP_SETTINGS})
      */
     public int @NotNull [] getComputerRaces() {
         return this.computerRaces.clone();

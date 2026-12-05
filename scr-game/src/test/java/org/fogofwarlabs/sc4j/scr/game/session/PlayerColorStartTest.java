@@ -81,7 +81,7 @@ final class PlayerColorStartTest {
     }
 
     private static @NotNull Game start(@NotNull ReplayRuntime runtime) {
-        runtime.start(0, 0);
+        runtime.start(0);
 
         Assertions.assertNull(runtime.getFailure());
 

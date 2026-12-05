@@ -96,7 +96,7 @@ final class MapDetectionCheck {
             runtime.setSourceFile(GameSourceFile.read(map));
         }
 
-        runtime.start(0, 0);
+        runtime.start(0);
 
         ReplayRunScenario run = new ReplayRunScenario(runtime, GameSpeed.FASTEST_DURATION, frame -> game.exchangeTurn(state.getCurrentFrame()));
 
@@ -108,6 +108,7 @@ final class MapDetectionCheck {
 
 
     private final boolean useMapSettings;
+
     private final @NotNull GoldenValues endValues;
 
     private final int completedFrames;
@@ -117,7 +118,8 @@ final class MapDetectionCheck {
 
     private MapDetectionCheck(boolean useMapSettings, @NotNull GoldenValues endValues) {
         this.useMapSettings = useMapSettings;
-        this.endValues      = endValues;
+
+        this.endValues = endValues;
 
         this.completedFrames = Integer.parseInt(endValues.get(ReplayRunScenario.COMPLETED_FRAMES_KEY, Integer.toString(NO_FRAME)));
         this.failure         = endValues.get(ReplayRunScenario.FAILURE_KEY, NONE);

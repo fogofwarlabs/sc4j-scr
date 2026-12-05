@@ -61,10 +61,6 @@ final class PlayerColorRowsTest {
      */
     private static final int START_ELAPSED_HOST_TICKS = 0;
     /**
-     * The host tick of the replay runtime start.
-     */
-    private static final int START_HOST_TICK = 0;
-    /**
      * The number of remapped unit colors in a player color table, before its minimap color.
      */
     private static final int UNIT_COLOR_COUNT = 8;
@@ -96,7 +92,7 @@ final class PlayerColorRowsTest {
                                                       RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT,
                                                       RunningGameScenario.INSTRUCTION_LIMIT);
 
-            runtime.start(START_ELAPSED_HOST_TICKS, START_HOST_TICK);
+            runtime.start(START_ELAPSED_HOST_TICKS);
 
             Assertions.assertNull(runtime.getFailure());
 

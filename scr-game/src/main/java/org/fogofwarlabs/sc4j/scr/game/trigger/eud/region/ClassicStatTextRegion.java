@@ -1,13 +1,17 @@
 package org.fogofwarlabs.sc4j.scr.game.trigger.eud.region;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicRegion;
+import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicStorageChanges;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.util.Arrays;
 
 /**
  * The emulation's copy of the {@code stat_txt} string table, which the emulation builds when it starts: it loads
@@ -48,6 +52,7 @@ public final class ClassicStatTextRegion implements ClassicRegion {
 
 
     private final byte @NotNull [] bytes;
+    private final @NotNull ClassicStorageChanges changes;
 
     private boolean modified;
 
@@ -58,9 +63,8 @@ public final class ClassicStatTextRegion implements ClassicRegion {
      * @param file the installed table bytes
      */
     public ClassicStatTextRegion(byte @NotNull [] file) {
-        this.bytes = new byte[file.length + SPARE & -Integer.BYTES];
-
-        System.arraycopy(file, 0, this.bytes, 0, Math.min(file.length, this.bytes.length));
+        this.bytes   = Arrays.copyOf(file, file.length + SPARE & -Integer.BYTES);
+        this.changes = new ClassicStorageChanges(this.bytes);
 
         this.modified = false;
     }
@@ -109,6 +113,8 @@ public final class ClassicStatTextRegion implements ClassicRegion {
      */
     @Override
     public void writeByte(int offset, int value) {
+        this.changes.prepareWrite();
+
         this.bytes[offset] = (byte) value;
         this.modified      = true;
     }
@@ -126,5 +132,30 @@ public final class ClassicStatTextRegion implements ClassicRegion {
         this.modified = false;
 
         world.getGameContext().setStatTextTable(this.bytes);
+    }
+
+    /**
+     * Writes this part of the simulation state.
+     * <p>
+     * Writes the buffer ({@link ClassicStorageChanges#writeSnapshot}) and whether a write is not yet committed.
+     *
+     * @param writer the writer of the snapshot
+     */
+    @Override
+    public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
+        this.changes.writeSnapshot(writer);
+        writer.writeBoolean(this.modified);
+    }
+
+    /**
+     * Reads this part of the simulation state back, replacing the current values.
+     *
+     * @param reader the reader of the snapshot
+     * @throws IOException if the snapshot ends early or holds a buffer that does not fit this region
+     */
+    @Override
+    public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+        this.changes.readSnapshot(reader);
+        this.modified = reader.readBoolean();
     }
 }

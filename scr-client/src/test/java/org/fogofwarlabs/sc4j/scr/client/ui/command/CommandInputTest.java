@@ -1,5 +1,8 @@
 package org.fogofwarlabs.sc4j.scr.client.ui.command;
 
+import org.fogofwarlabs.sc4j.engine.client.input.Hotkey;
+import org.fogofwarlabs.sc4j.engine.client.input.Key;
+import org.fogofwarlabs.sc4j.engine.command.CommandSink;
 import org.fogofwarlabs.sc4j.scr.client.ClientReplayScenario;
 import org.fogofwarlabs.sc4j.scr.client.ClientSession;
 import org.fogofwarlabs.sc4j.scr.client.ClientSessionScenario;
@@ -14,10 +17,15 @@ import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
+import org.fogofwarlabs.sc4j.scr.data.type.button.ButtonAction;
+import org.fogofwarlabs.sc4j.scr.data.type.button.ButtonCondition;
+import org.fogofwarlabs.sc4j.scr.data.type.button.ButtonDefinition;
+import org.fogofwarlabs.sc4j.scr.data.type.button.ButtonSetTable;
 import org.fogofwarlabs.sc4j.scr.game.extension.ScrButtonInput;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
 import org.fogofwarlabs.sc4j.scr.game.presentation.HostButtonSets;
 import org.fogofwarlabs.sc4j.scr.game.presentation.ScrButtonStates;
+import org.fogofwarlabs.sc4j.scr.game.replay.ReplayCommandExecutor;
 import org.fogofwarlabs.sc4j.scr.game.replay.ReplayRuntime;
 import org.fogofwarlabs.sc4j.scr.game.session.LiveGame;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
@@ -225,10 +233,12 @@ final class CommandInputTest {
             Unit transport = createLoadedTransport(game, transportType, getPassengerType(transportType));
             Unit target = RunningGameScenario.createUnit(game, ScrUnitIds.TERRAN_SCV, TARGET_X, TARGET_Y, HUMAN);
             ConsoleModel console = createConsole(game, transport);
-            CommandInput input = new CommandInput(console, sink);
+            ScrCommandIssuer issuer = sink.createIssuer(console);
+            CommandInput input = new CommandInput(console, issuer);
 
             Assertions.assertNotNull(pool);
-            Assertions.assertEquals(CommandInput.Result.INTERFACE, input.pressSlot(findSlot(console.getCommandCard(), ButtonAction.UNLOAD_ALL), false));
+            Assertions.assertEquals(CommandInput.Result.INTERFACE,
+                                    input.pressSlot(findSlot(console.getCommandCard(), ButtonAction.UNLOAD_ALL), false));
             Assertions.assertTrue(submitted.isEmpty(), "the press sends no command");
 
             InterfaceMode mode = console.getMode();
@@ -242,7 +252,7 @@ final class CommandInputTest {
             }
 
             Assertions.assertEquals(CommandInput.Result.COMMAND,
-                                    input.clickTarget(TARGET_X, TARGET_Y, clickUnit ? target : null, CommandInput.NO_UNIT_TYPE, false));
+                                    input.clickTarget(issuer, TARGET_X, TARGET_Y, clickUnit ? target : null, CommandInput.NO_UNIT_TYPE, false));
         });
 
         Assertions.assertEquals(1, submitted.size());
@@ -359,7 +369,7 @@ final class CommandInputTest {
             Game game = runtime.getGame();
             Unit bunker = createLoadedTransport(game, ScrUnitIds.TERRAN_BUNKER, ScrUnitIds.TERRAN_MARINE);
             ConsoleModel console = createConsole(game, bunker);
-            CommandInput input = new CommandInput(console, sink);
+            CommandInput input = new CommandInput(console, sink.createIssuer(console));
 
             Assertions.assertEquals(CommandInput.Result.COMMAND, input.pressSlot(findSlot(console.getCommandCard(), ButtonAction.UNLOAD_ALL), true));
             Assertions.assertTrue(console.getMode().getUnitTargetOrder() < 0, "a Bunker does not enter targeting");
@@ -403,22 +413,24 @@ final class CommandInputTest {
             Game game = runtime.getGame();
             Unit nydus = RunningGameScenario.createUnit(game, ScrUnitIds.ZERG_NYDUS_CANAL, TRANSPORT_X, TRANSPORT_Y, HUMAN);
             ConsoleModel console = createConsole(game, nydus);
-            CommandInput input = new CommandInput(console, sink);
+            ScrCommandIssuer issuer = sink.createIssuer(console);
+            CommandInput input = new CommandInput(console, issuer);
 
             console.getMode().startPlacement(ButtonAction.PLACE_NYDUS_EXIT, ScrUnitIds.ZERG_NYDUS_CANAL, nydus);
 
-            Assertions.assertEquals(CommandInput.Result.COMMAND, input.clickPlacement(PLACEMENT_TILE_X, PLACEMENT_TILE_Y));
+            Assertions.assertEquals(CommandInput.Result.COMMAND, input.clickPlacement(issuer, PLACEMENT_TILE_X, PLACEMENT_TILE_Y));
             Assertions.assertEquals(-1, console.getMode().getPlacementType(), "a sent placement ends the mode");
 
             Unit beacon = RunningGameScenario.createUnit(game, ScrUnitIds.SPECIAL_TERRAN_FLAG_BEACON, TARGET_X, TARGET_Y, HUMAN);
             ConsoleModel beaconConsole = createConsole(game, beacon);
-            CommandInput beaconInput = new CommandInput(beaconConsole, sink);
+            ScrCommandIssuer beaconIssuer = sink.createIssuer(beaconConsole);
+            CommandInput beaconInput = new CommandInput(beaconConsole, beaconIssuer);
 
             Assertions.assertEquals(CommandInput.Result.INTERFACE,
                                     beaconInput.pressSlot(findSlot(beaconConsole.getCommandCard(), ButtonAction.PLACE_BEACON), false));
             Assertions.assertEquals(ScrUnitIds.SPECIAL_TERRAN_FLAG_BEACON, beaconConsole.getMode().getPlacementType(),
                                     "a flag beacon places its own type");
-            Assertions.assertEquals(CommandInput.Result.COMMAND, beaconInput.clickPlacement(PLACEMENT_TILE_X, PLACEMENT_TILE_Y));
+            Assertions.assertEquals(CommandInput.Result.COMMAND, beaconInput.clickPlacement(beaconIssuer, PLACEMENT_TILE_X, PLACEMENT_TILE_Y));
         });
 
         Assertions.assertEquals(2, submitted.size());
@@ -466,10 +478,11 @@ final class CommandInputTest {
             console.update(transport.getOwnerIndex(), CommandCard.Perspective.PLAYER, true, GAME_SPEED_SETTING, REPLAY_SPEED);
 
             RecordingCommandSink sink = new RecordingCommandSink();
-            WorldInterface world = new WorldInterface(console, sink, true);
+            WorldInterface world = new WorldInterface(console, sink, sink.getCommandTypes(), true, () -> 0L);
 
             world.selectFromPanel(transport, List.of(transport), false, false, false);
             console.getSelection().set(transport.getOwnerIndex(), transport);
+
             Assertions.assertEquals(CommandInput.Result.COMMAND, world.getCommandInput().unload(loaded));
 
             RecordingCommandSink.Command unload = sink.getCommands().getLast();
@@ -488,7 +501,8 @@ final class CommandInputTest {
             ConsoleModel model = new ConsoleModel(new ScrGameView(session.getGame()), new ScrPresentation(session.getGame()));
             RecordingCommandSink sink = new RecordingCommandSink();
             List<RecordingCommandSink.Command> submitted = sink.getCommands();
-            CommandInput input = new CommandInput(model, sink);
+            ScrCommandIssuer issuer = sink.createIssuer(model);
+            CommandInput input = new CommandInput(model, issuer);
 
             model.update(FIRST_PLAYER, CommandCard.Perspective.PLAYER, REPLAY_PAUSED, GAME_SPEED_SETTING, REPLAY_SPEED);
 
@@ -513,7 +527,7 @@ final class CommandInputTest {
 
             Assertions.assertEquals(CANCEL_TARGETING_SET, model.getCommandCard().getDisplayedSet(), "targeting shows the cancel set");
             Assertions.assertEquals(CommandInput.Result.COMMAND,
-                                    input.clickTarget(GROUND_TARGET_X, GROUND_TARGET_Y, null, CommandInput.NO_UNIT_TYPE, false));
+                                    input.clickTarget(issuer, GROUND_TARGET_X, GROUND_TARGET_Y, null, CommandInput.NO_UNIT_TYPE, false));
 
             RecordingCommandSink.Command target = submitted.get(3);
 
@@ -554,10 +568,11 @@ final class CommandInputTest {
             Game game = session.getGame();
             ConsoleModel model = new ConsoleModel(new ScrGameView(game), new ScrPresentation(game));
             RecordingCommandSink sink = new RecordingCommandSink();
-            CommandInput input = new CommandInput(model, sink);
+            ScrCommandIssuer issuer = sink.createIssuer(model);
+            CommandInput input = new CommandInput(model, issuer);
             HostButtonSets host = game.getGameContext().getHostButtonSets();
             ScrButtonStates states = game.getInterfaceLink().getButtonStates();
-            StatText text = StatText.load(session.getStorage(), GAME_LOCALE);
+            StatText text = StatText.load(session.getResources(), GAME_LOCALE);
             HotkeyProfile profile = new HotkeyProfile(text, HotkeyProfile.DEVICE, Map.of());
 
             model.update(FIRST_PLAYER, CommandCard.Perspective.PLAYER, REPLAY_PAUSED, GAME_SPEED_SETTING, REPLAY_SPEED);
@@ -596,10 +611,15 @@ final class CommandInputTest {
 
             Assertions.assertEquals(CommandCard.ENABLED, card.getState(PLUGIN_SLOT));
             Assertions.assertEquals(0, card.findTableIndex(set, card.getButton(PLUGIN_SLOT)));
-            Assertions.assertEquals(PLUGIN_SLOT, input.findHotkeySlot(profile, PLUGIN_HOTKEY));
-            Assertions.assertEquals(PLUGIN_TEXT, ButtonTooltip.build(new ScrGameView(game), text, profile, card.getButton(PLUGIN_SLOT), false, 0,
-                                                                     model.getSelection().getActiveUnit(), FIRST_PLAYER,
-                                                                     ScrRaceIds.TERRAN).getText());
+
+            CommandCardButtons buttons = new CommandCardButtons(model, issuer, input);
+
+            buttons.update(profile, null);
+
+            Assertions.assertEquals(PLUGIN_SLOT, buttons.findSlot(Hotkey.of(Key.ofLetter(PLUGIN_HOTKEY))));
+            Assertions.assertEquals(PLUGIN_TEXT,
+                                    ButtonTooltip.build(new ScrGameView(game), text, profile, card.getButton(PLUGIN_SLOT), false, 0,
+                                                        model.getSelection().getActiveUnit(), FIRST_PLAYER, ScrRaceIds.TERRAN).getText());
             Assertions.assertEquals(CommandInput.Result.INTERFACE, input.pressSlot(PLUGIN_SLOT, false, true));
             Assertions.assertEquals(List.of(), sink.getCommands(), "a plugin button sends no command");
             Assertions.assertFalse(model.getMode().isTargeting());
@@ -623,7 +643,7 @@ final class CommandInputTest {
 
             Assertions.assertEquals(CANCEL_TARGETING_SET, card.getDisplayedSet(), "plugin targeting shows the cancel set");
             Assertions.assertEquals(CommandInput.Result.COMMAND,
-                                    input.clickTarget(GROUND_TARGET_X, GROUND_TARGET_Y, null, CommandInput.NO_UNIT_TYPE, false));
+                                    input.clickTarget(issuer, GROUND_TARGET_X, GROUND_TARGET_Y, null, CommandInput.NO_UNIT_TYPE, false));
             Assertions.assertEquals(List.of(), sink.getCommands(), "a plugin target sends no command");
             Assertions.assertFalse(model.getMode().isTargeting());
             Assertions.assertNull(model.getMode().getPluginButton());
@@ -640,7 +660,7 @@ final class CommandInputTest {
      */
     private static void installPluginButton(@NotNull HostButtonSets host, int set, @NotNull ButtonAction action) {
         if (!host.isReplaced()) {
-            HostButtonSets.Button[][] installed = ButtonSetTable.createHostButtons();
+            HostButtonSets.Button[][] installed = HostButtonSets.createDefaultButtons();
 
             for (int index = 0; index < HostButtonSets.SET_COUNT; index++) {
                 host.replace(index, installed[index].length, installed[index], ButtonSetTable.getConnectedSet(index));
@@ -691,7 +711,8 @@ final class CommandInputTest {
             int expected = Math.min(countLarvae(game, hatchery), SELECTION_CAPACITY);
 
             ConsoleModel console = new ConsoleModel(new ScrGameView(game), new ScrPresentation(game));
-            WorldInterface world = new WorldInterface(console, (owner, opcode, payload) -> session.submitLocalCommand(owner, opcode, payload), true);
+            CommandSink sink = new EncodedCommandSink(session::submitLocalCommand);
+            WorldInterface world = new WorldInterface(console, sink, new ReplayCommandExecutor().getCommandTypes(), true, () -> 0L);
 
             console.update(player, CommandCard.Perspective.PLAYER, true, GAME_SPEED_SETTING, REPLAY_SPEED);
             world.getCommandInput().select(hatchery);

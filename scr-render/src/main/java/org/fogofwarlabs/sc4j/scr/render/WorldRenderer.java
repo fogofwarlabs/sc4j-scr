@@ -2,8 +2,8 @@ package org.fogofwarlabs.sc4j.scr.render;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
-import org.fogofwarlabs.sc4j.engine.client.render.GraphicsDevice;
-import org.fogofwarlabs.sc4j.engine.client.render.ShaderProgram;
+import org.fogofwarlabs.sc4j.engine.client.render.*;
+import org.fogofwarlabs.sc4j.engine.content.registry.ContentDefinition;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet;
 import org.fogofwarlabs.sc4j.scr.content.ScrAddedGraphics;
 import org.fogofwarlabs.sc4j.scr.data.format.image.AnimFile;
@@ -11,22 +11,21 @@ import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
 import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceProvider;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import org.lwjgl.system.MemoryUtil;
 
 import java.io.Closeable;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
 import java.nio.FloatBuffer;
 import java.util.*;
 import java.util.function.IntFunction;
 import java.util.function.IntUnaryOperator;
 
-import static org.lwjgl.opengl.GL33C.*;
-
 /**
- * Draws classic terrain, explicit image frames, image effects and overlays with an OpenGL 3.3 context. The caller owns the context and borrowed
- * storage and uses this renderer on the context thread.
+ * Draws classic terrain, explicit image frames, image effects and overlays through the render passes of a graphics device. The caller owns
+ * the device and borrowed storage and uses this renderer on the device's thread. Each flush draws in a pass of its own, so the device is free
+ * for other passes and canvases between this renderer's calls.
  */
 public final class WorldRenderer implements AutoCloseable {
     /**
@@ -58,23 +57,14 @@ public final class WorldRenderer implements AutoCloseable {
      * The world target's destination palette index draw buffer.
      */
     public static final int INDEX_TARGET = 2;
-    /**
-     * The draw buffers of the world target (color, effect and index) and of the single-target SD framebuffers.
-     */
-    private static final int WORLD_TARGET_COUNT = INDEX_TARGET + 1;
-    private static final int SD_TARGET_COUNT = 1;
 
     /**
      * The renderer name of the shader failure messages.
      */
     private static final @NotNull String SHADER_PROGRAM_NAME = "Renderer";
     /**
-     * The vertex layout of the classic world programs: position, texture coordinates, color and palette row.
+     * The components of the vertex attributes of the classic world programs: position, texture coordinates, color and palette row.
      */
-    private static final int POSITION_ATTRIBUTE = 0;
-    private static final int COORDINATES_ATTRIBUTE = 1;
-    private static final int COLOR_ATTRIBUTE = 2;
-    private static final int PALETTE_ROW_ATTRIBUTE = 3;
     private static final int POSITION_COMPONENTS = 2;
     private static final int COORDINATES_COMPONENTS = 2;
     private static final int COLOR_COMPONENTS = 4;
@@ -90,6 +80,11 @@ public final class WorldRenderer implements AutoCloseable {
      * The floats of one quad.
      */
     static final int QUAD_FLOATS = GraphicsDevice.QUAD_VERTICES * VERTEX_FLOATS;
+    /**
+     * The vertex layout of the classic world programs: position, texture coordinates, color and palette row.
+     */
+    static final @NotNull VertexLayout VERTEX_LAYOUT = VertexLayout.of(POSITION_COMPONENTS, COORDINATES_COMPONENTS, COLOR_COMPONENTS,
+                                                                       PALETTE_ROW_COMPONENTS);
 
     /**
      * The texture units of the program's samplers: image, palette, destination index copy and lighting tables.
@@ -217,9 +212,9 @@ public final class WorldRenderer implements AutoCloseable {
      */
     private static final int SHADOW_LIGHTING_ROW = 18;
     /**
-     * The number of terrain tile identifiers, the unsigned WORD range.
+     * The number of terrain tile IDs, the unsigned WORD range.
      */
-    private static final int TILE_IDENTIFIER_COUNT = 0x10000;
+    private static final int TILE_ID_COUNT = 0x10000;
     /**
      * The largest GRP frame index, an unsigned WORD.
      */
@@ -261,10 +256,6 @@ public final class WorldRenderer implements AutoCloseable {
      */
     private static final int MINIMUM_RENDER_SCALE = 2;
     private static final int MAXIMUM_RENDER_SCALE = 4;
-    /**
-     * The values of {@code GL_MAX_VIEWPORT_DIMS}: width and height.
-     */
-    private static final int VIEWPORT_DIMENSIONS = 2;
     /**
      * The first SD filter mode whose first step (the world into the compose target) samples linearly.
      */
@@ -321,9 +312,17 @@ public final class WorldRenderer implements AutoCloseable {
     private static final int READ_FIRST_ROW = 6;
     private static final int READ_LAST_ROW = 7;
     /**
-     * The all-zero clear value of the effect and index draw buffers.
+     * The texture slot of no texture ({@link #textureSlots}).
      */
-    private static final float @NotNull [] ZERO_CLEAR_VALUE = {0, 0, 0, 0};
+    private static final int NO_TEXTURE = 0;
+    /**
+     * The RGBA bytes of the opaque white texture.
+     */
+    private static final byte @NotNull [] OPAQUE_WHITE_TEXEL = {(byte) MAXIMUM_ALPHA, (byte) MAXIMUM_ALPHA, (byte) MAXIMUM_ALPHA, (byte) MAXIMUM_ALPHA};
+    /**
+     * The sampling of the warp textures.
+     */
+    private static final @NotNull TextureSampling WARP_SAMPLING = TextureSampling.of(TextureFilter.NEAREST, TextureFilter.NEAREST, TextureWrap.REPEAT);
     private static final @NotNull String VERTEX_SHADER = """
                                                          #version 330 core
                                                          layout(location = 0) in vec2 position;
@@ -505,6 +504,7 @@ public final class WorldRenderer implements AutoCloseable {
                                                                resultEffect = vec4(0.0, 0.0, 0.0, resultColor.a);
                                                            }
                                                            """;
+    private static final @NotNull ShaderSource SHADER_SOURCE = new ShaderSource(ShaderLanguage.GLSL_330, VERTEX_SHADER, FRAGMENT_SHADER);
 
     private static final class AtlasEntry {
         private final int texture;
@@ -672,27 +672,43 @@ public final class WorldRenderer implements AutoCloseable {
     }
 
     /**
-     * Sets the vertex layout of the classic world programs on the bound vertex array and array buffer.
+     * Creates a vertex buffer of the classic world programs' layout ({@link #VERTEX_LAYOUT}) with room for some vertices.
+     *
+     * @param device   the graphics device
+     * @param vertices the vertex count
+     * @return the created {@link VertexBuffer} instance, closed by the caller
      */
-    static void setVertexLayout() {
-        glEnableVertexAttribArray(POSITION_ATTRIBUTE);
-        glEnableVertexAttribArray(COORDINATES_ATTRIBUTE);
-        glEnableVertexAttribArray(COLOR_ATTRIBUTE);
-        glEnableVertexAttribArray(PALETTE_ROW_ATTRIBUTE);
-        glVertexAttribPointer(POSITION_ATTRIBUTE, POSITION_COMPONENTS, GL_FLOAT, false, VERTEX_FLOATS * Float.BYTES, 0L);
-        glVertexAttribPointer(COORDINATES_ATTRIBUTE,
-                              COORDINATES_COMPONENTS,
-                              GL_FLOAT,
-                              false,
-                              VERTEX_FLOATS * Float.BYTES,
-                              (long) COORDINATES_OFFSET * Float.BYTES);
-        glVertexAttribPointer(COLOR_ATTRIBUTE, COLOR_COMPONENTS, GL_FLOAT, false, VERTEX_FLOATS * Float.BYTES, (long) COLOR_OFFSET * Float.BYTES);
-        glVertexAttribPointer(PALETTE_ROW_ATTRIBUTE,
-                              PALETTE_ROW_COMPONENTS,
-                              GL_FLOAT,
-                              false,
-                              VERTEX_FLOATS * Float.BYTES,
-                              (long) PALETTE_ROW_OFFSET * Float.BYTES);
+    static @NotNull VertexBuffer createVertexBuffer(@NotNull GraphicsDevice device, int vertices) {
+        VertexBuffer buffer = device.createVertexBuffer(VERTEX_LAYOUT, VertexBufferUsage.STREAM);
+
+        buffer.allocate(vertices);
+
+        return buffer;
+    }
+
+    /**
+     * Allocates native memory for some vertices of the classic world programs' layout.
+     *
+     * @param vertices the vertex count
+     * @return the empty buffer
+     */
+    static @NotNull FloatBuffer allocateVertices(int vertices) {
+        return ByteBuffer.allocateDirect(vertices * VERTEX_FLOATS * Float.BYTES).order(ByteOrder.nativeOrder()).asFloatBuffer();
+    }
+
+    /**
+     * Returns a texture that a draw requires.
+     *
+     * @param texture the texture, or {@code null} before the frame created it
+     * @return the texture
+     * @throws IllegalStateException if the texture does not exist yet
+     */
+    private static @NotNull Texture requireTexture(@Nullable Texture texture) {
+        if (texture == null) {
+            throw Exceptions.newIllegalStateException("The world frame has no target yet.");
+        }
+
+        return texture;
     }
 
     private static int putVertex(float horizontal, float vertical,
@@ -716,22 +732,31 @@ public final class WorldRenderer implements AutoCloseable {
     }
 
 
+    private final @NotNull GraphicsDevice device;
+
     private final @NotNull ShaderProgram program;
-    private final int vertexArray;
-    private final int vertexBuffer;
+    private final @NotNull VertexBuffer vertexBuffer;
     private final @NotNull FloatBuffer vertices;
 
-    private final int framebufferUniform;
-    private final int indexedUniform;
-    private final int lightingRowUniform;
-    private final int lightingRowsUniform;
-    private final int shadowRowUniform;
-    private final int shadowStackingUniform;
-    private final int cloakValueUniform;
-    private final int distortionScaleUniform;
+    private final @NotNull Vector2Uniform framebufferUniform;
+    private final @NotNull IntUniform indexedUniform;
+    private final @NotNull IntUniform lightingRowUniform;
+    private final @NotNull IntUniform lightingRowsUniform;
+    private final @NotNull IntUniform shadowRowUniform;
+    private final @NotNull IntUniform shadowStackingUniform;
+    private final @NotNull IntUniform cloakValueUniform;
+    private final @NotNull FloatUniform distortionScaleUniform;
+
+    /**
+     * The textures the program samples on its image unit, by slot ({@link #NO_TEXTURE} names none): atlas entries, batches and held quads name
+     * their texture by its slot, so that quads batch and sort by an int. A closed texture frees its slot.
+     */
+    private final @NotNull List<@Nullable Texture> textureSlots;
+    private final @NotNull Deque<Integer> freeTextureSlots;
 
     private final int whiteTexture;
-    private int paletteTexture;
+
+    private @Nullable Texture paletteTexture;
     /**
      * Palette row {@code 0} (RGB, palette index in alpha), the base of the live player rows.
      */
@@ -744,7 +769,8 @@ public final class WorldRenderer implements AutoCloseable {
      * Whether the paused game's gray palette ({@link PaletteGrayscaleUtils}) replaces palette row {@code 0} and the player rows.
      */
     private boolean paletteGrayscale;
-    private int lightingTexture;
+
+    private @Nullable Texture lightingTexture;
     private final int @NotNull [] lightingRowOffsets;
     private final int @NotNull [] lightingRowCounts;
 
@@ -752,16 +778,19 @@ public final class WorldRenderer implements AutoCloseable {
     private int atlasHorizontal;
     private int atlasVertical;
     private int atlasRowHeight;
+
     private final @Nullable AtlasEntry @NotNull [] terrainEntries;
     /**
      * The atlas entries of replaced megatile pictures by megatile index, and the picture each one holds.
      */
     private final @NotNull Map<Integer, AtlasEntry> megatileEntries;
     private final @NotNull Map<Integer, byte[]> megatilePictures;
+
     private final @Nullable AtlasEntry @NotNull [] @Nullable [] spriteEntries;
     private @NotNull AtlasEntry @Nullable [] creepEdgeEntries;
     private final @NotNull SequencedMap<Long, AtlasEntry> warpFrames;
     private final @NotNull Map<Long, AtlasEntry> coverageMasks;
+
     /**
      * The atlas entries of the frames and of the coverage frames of the override sheets ({@link #setImageSheet}), the one drawn least recently
      * first, and the atlas places released by them, by size ({@link #getPlaceKey}).
@@ -775,7 +804,7 @@ public final class WorldRenderer implements AutoCloseable {
     private @Nullable SpriteSheet imageSheet;
 
     private @Nullable RenderAssets assets;
-    private final @NotNull IntUnaryOperator loadedTileIdentifiers;
+    private final @NotNull IntUnaryOperator loadedTileIds;
     private int @Nullable [] mapTiles;
     private int mapWidth;
     private int mapHeight;
@@ -802,10 +831,12 @@ public final class WorldRenderer implements AutoCloseable {
      * Per view tile, the stamp of the last destination index copy that covered it.
      */
     private int @NotNull [] copiedIndexTiles;
+
     private int indexTileColumns;
     private int indexTileRows;
     private int indexCellColumns;
     private int indexCellRows;
+
     /**
      * The counter of change and copy stamps.
      */
@@ -834,6 +865,7 @@ public final class WorldRenderer implements AutoCloseable {
      * The draw order of the held quads ({@link #drawHeldImages}).
      */
     private final @NotNull HeldImageOrder heldOrder;
+
     /**
      * Per view cell: {@code epoch << 16 | level} of the last held quad that wrote it, and the highest level that read it.
      */
@@ -843,12 +875,23 @@ public final class WorldRenderer implements AutoCloseable {
      * The epoch of the current held quads, so that the level arrays need no clearing.
      */
     private int levelEpoch;
+
     /**
      * Whether {@link #drawImage} draws with the hallucination tint ({@link #drawHallucinatedImage}).
      */
     private boolean hallucinating;
 
-    private int worldFramebuffer;
+    /**
+     * The world target ({@link #COLOR_TARGET}, {@link #EFFECT_TARGET}, {@link #INDEX_TARGET}), or {@code null} before the first frame.
+     */
+    private @Nullable RenderTarget worldTarget;
+    private @Nullable Texture worldColorTexture;
+    private int worldColorSlot;
+    private @Nullable Texture worldEffectTexture;
+    private @Nullable Texture worldIndexTexture;
+    private @Nullable Texture destinationIndexTexture;
+    private int worldTargetWidth;
+    private int worldTargetHeight;
 
     /**
      * The largest world render scale: {@code 1} for classic graphics, {@code 2} for HD2 and {@code 4} for HD.
@@ -858,13 +901,12 @@ public final class WorldRenderer implements AutoCloseable {
      * The largest world target side the context allows (texture size and viewport), read on the first frame.
      */
     private int maximumTargetSize;
+
     private int windowFramebufferWidth;
     private int windowFramebufferHeight;
     private int windowViewWidth;
     private int windowViewHeight;
     private float windowScale;
-    private int worldTargetWidth;
-    private int worldTargetHeight;
 
     /**
      * Whether the SD present to the window waits for the interface ({@link #beginSdInterface}, {@link #presentSd}).
@@ -874,26 +916,29 @@ public final class WorldRenderer implements AutoCloseable {
      * Whether {@link #finishWorld} leaves an SD frame's present for the caller's interface ({@link #setSdInterfaceDeferred}).
      */
     private boolean sdInterfaceDeferred;
+
     /**
      * The SD target at one pixel per game pixel, holding the world and the interface.
      */
-    private int sdSourceFramebuffer;
-    private int sdSourceTexture;
+    private @Nullable RenderTarget sdSourceTarget;
+    private @Nullable Texture sdSourceTexture;
+    private int sdSourceSlot;
     private int sdSourceWidth;
     private int sdSourceHeight;
+
     private int sdFilterMode;
-    private int sdFramebuffer;
-    private int sdTexture;
+
+    private @Nullable RenderTarget sdTarget;
+    private @Nullable Texture sdTexture;
+    private int sdSlot;
     private int sdTargetWidth;
     private int sdTargetHeight;
 
-    private int worldIndexTexture;
-    private int destinationIndexTexture;
-    private int worldColorTexture;
-    private int worldEffectTexture;
     private boolean worldFinished;
     private boolean worldClipped;
+
     private boolean shadowStacking;
+
     /**
      * The vertex color of classic frame quads: opaque white, or a translucency for the placement ghost.
      */
@@ -911,42 +956,75 @@ public final class WorldRenderer implements AutoCloseable {
     private float cameraY;
     private float scale;
 
+    /**
+     * The target the next pass draws into: the world target during the world, then the window or an SD target.
+     */
+    private @Nullable RenderTarget drawTarget;
+    /**
+     * The open pass of a flush, or {@code null}: a flush ends its pass, so the device is free between the renderer's calls.
+     */
+    private @Nullable RenderPass pass;
+    /**
+     * Whether the draws blend by their alpha ({@link BlendMode#ALPHA}) rather than replace ({@link BlendMode#REPLACE}).
+     */
+    private boolean blending;
+    /**
+     * The texture on the palette unit: the palette, or the world's effect target while the world frame is composed.
+     */
+    private @Nullable Texture paletteUnitTexture;
+
     private boolean closed;
 
     /**
-     * Creates a {@link WorldRenderer} instance on the current OpenGL 3.3 context.
+     * Creates a {@link WorldRenderer} instance on a graphics device.
+     *
+     * @param device the graphics device of the window
      */
-    public WorldRenderer() {
-        this.program      = GraphicsDevice.getCurrent().createShaderProgram(SHADER_PROGRAM_NAME, VERTEX_SHADER, FRAGMENT_SHADER);
-        this.vertexArray  = glGenVertexArrays();
-        this.vertexBuffer = glGenBuffers();
-        this.vertices     = MemoryUtil.memAllocFloat(MAXIMUM_VERTICES * VERTEX_FLOATS);
+    public WorldRenderer(@NotNull GraphicsDevice device) {
+        this.device = device;
 
-        this.framebufferUniform     = this.program.getUniformLocation("framebufferSize");
-        this.indexedUniform         = this.program.getUniformLocation("indexed");
-        this.lightingRowUniform     = this.program.getUniformLocation("lightingRow");
-        this.lightingRowsUniform    = this.program.getUniformLocation("lightingRows");
-        this.shadowRowUniform       = this.program.getUniformLocation("shadowRow");
-        this.shadowStackingUniform  = this.program.getUniformLocation("shadowStacking");
-        this.cloakValueUniform      = this.program.getUniformLocation("cloakValue");
-        this.distortionScaleUniform = this.program.getUniformLocation("distortionScale");
+        this.program      = device.createShaderProgram(SHADER_PROGRAM_NAME, SHADER_SOURCE);
+        this.vertexBuffer = createVertexBuffer(device, MAXIMUM_VERTICES);
+        this.vertices     = allocateVertices(MAXIMUM_VERTICES);
 
-        this.whiteTexture       = glGenTextures();
-        this.paletteTexture     = 0;
-        this.basePaletteRow     = null;
-        this.playerColorRows    = new byte[SceneRenderer.PLAYER_COLOR_ROWS * RenderAssets.REMAP_INDEX_COUNT];
-        this.paletteGrayscale   = false;
-        this.lightingTexture    = 0;
+        this.framebufferUniform     = this.program.getVector2Uniform("framebufferSize");
+        this.indexedUniform         = this.program.getIntUniform("indexed");
+        this.lightingRowUniform     = this.program.getIntUniform("lightingRow");
+        this.lightingRowsUniform    = this.program.getIntUniform("lightingRows");
+        this.shadowRowUniform       = this.program.getIntUniform("shadowRow");
+        this.shadowStackingUniform  = this.program.getIntUniform("shadowStacking");
+        this.cloakValueUniform      = this.program.getIntUniform("cloakValue");
+        this.distortionScaleUniform = this.program.getFloatUniform("distortionScale");
+
+        this.textureSlots     = new ArrayList<>();
+        this.freeTextureSlots = new ArrayDeque<>();
+
+        this.textureSlots.add(null);
+
+        Texture white = device.createTexture(1, 1, TextureFormat.RGBA8, TextureSampling.NEAREST);
+
+        white.write(0, 0, 1, 1, ByteBuffer.wrap(OPAQUE_WHITE_TEXEL));
+
+        this.whiteTexture = this.addTextureSlot(white);
+
+        this.paletteTexture   = null;
+        this.basePaletteRow   = null;
+        this.playerColorRows  = new byte[SceneRenderer.PLAYER_COLOR_ROWS * RenderAssets.REMAP_INDEX_COUNT];
+        this.paletteGrayscale = false;
+
+        this.lightingTexture    = null;
         this.lightingRowOffsets = new int[RenderAssets.LIGHTING_TABLE_NAMES.length];
         this.lightingRowCounts  = new int[RenderAssets.LIGHTING_TABLE_NAMES.length];
 
-        this.atlasTextures    = new ArrayList<>();
-        this.atlasHorizontal  = 0;
-        this.atlasVertical    = 0;
-        this.atlasRowHeight   = 0;
-        this.terrainEntries   = new AtlasEntry[TILE_IDENTIFIER_COUNT];
+        this.atlasTextures   = new ArrayList<>();
+        this.atlasHorizontal = 0;
+        this.atlasVertical   = 0;
+        this.atlasRowHeight  = 0;
+
+        this.terrainEntries   = new AtlasEntry[TILE_ID_COUNT];
         this.megatileEntries  = new HashMap<>();
         this.megatilePictures = new HashMap<>();
+
         this.spriteEntries    = new AtlasEntry[ScrAddedGraphics.LAST_ID + 1][];
         this.creepEdgeEntries = null;
         this.warpFrames       = new LinkedHashMap<>();
@@ -957,11 +1035,11 @@ public final class WorldRenderer implements AutoCloseable {
         this.releasedSheetPlaces = new HashMap<>();
         this.imageSheet          = null;
 
-        this.assets                = null;
-        this.loadedTileIdentifiers = tileIndex -> this.mapTiles[tileIndex];
-        this.mapTiles              = null;
-        this.mapWidth              = 0;
-        this.mapHeight             = 0;
+        this.assets        = null;
+        this.loadedTileIds = tileIndex -> this.mapTiles[tileIndex];
+        this.mapTiles      = null;
+        this.mapWidth      = 0;
+        this.mapHeight     = 0;
 
         this.batchTexture = 0;
         this.batchIndexed = 0;
@@ -971,61 +1049,74 @@ public final class WorldRenderer implements AutoCloseable {
         this.cloakValueValue      = -1;
         this.distortionScaleValue = -1;
 
-        this.changedIndexTiles      = new int[0];
-        this.copiedIndexTiles       = new int[0];
-        this.indexTileColumns       = 0;
-        this.indexTileRows          = 0;
-        this.indexCellColumns       = 0;
-        this.indexCellRows          = 0;
+        this.changedIndexTiles = new int[0];
+        this.copiedIndexTiles  = new int[0];
+
+        this.indexTileColumns = 0;
+        this.indexTileRows    = 0;
+        this.indexCellColumns = 0;
+        this.indexCellRows    = 0;
+
         this.indexStamp             = 0;
         this.allIndicesChangedStamp = 0;
 
-        this.heldCount     = 0;
-        this.heldTextures  = new int[INITIAL_HELD_CAPACITY];
-        this.heldModes     = new int[INITIAL_HELD_CAPACITY];
-        this.heldUniforms  = new int[INITIAL_HELD_CAPACITY];
-        this.heldLevels    = new int[INITIAL_HELD_CAPACITY];
-        this.heldCells     = new int[INITIAL_HELD_CAPACITY * HELD_CELL_VALUES];
-        this.heldVertices  = new float[INITIAL_HELD_CAPACITY * QUAD_FLOATS];
-        this.heldOrder     = new HeldImageOrder(INITIAL_HELD_CAPACITY);
+        this.heldCount    = 0;
+        this.heldTextures = new int[INITIAL_HELD_CAPACITY];
+        this.heldModes    = new int[INITIAL_HELD_CAPACITY];
+        this.heldUniforms = new int[INITIAL_HELD_CAPACITY];
+        this.heldLevels   = new int[INITIAL_HELD_CAPACITY];
+        this.heldCells    = new int[INITIAL_HELD_CAPACITY * HELD_CELL_VALUES];
+        this.heldVertices = new float[INITIAL_HELD_CAPACITY * QUAD_FLOATS];
+        this.heldOrder    = new HeldImageOrder(INITIAL_HELD_CAPACITY);
+
         this.writtenLevels = new int[0];
         this.readLevels    = new int[0];
         this.levelEpoch    = 1;
+
         this.hallucinating = false;
 
-        this.worldFramebuffer = 0;
+        this.worldTarget             = null;
+        this.worldColorTexture       = null;
+        this.worldColorSlot          = NO_TEXTURE;
+        this.worldEffectTexture      = null;
+        this.worldIndexTexture       = null;
+        this.destinationIndexTexture = null;
+        this.worldTargetWidth        = 0;
+        this.worldTargetHeight       = 0;
 
-        this.renderScaleLimit        = CLASSIC_SCALE_LIMIT;
-        this.maximumTargetSize       = 0;
+        this.renderScaleLimit  = CLASSIC_SCALE_LIMIT;
+        this.maximumTargetSize = 0;
+
         this.windowFramebufferWidth  = 0;
         this.windowFramebufferHeight = 0;
         this.windowViewWidth         = 0;
         this.windowViewHeight        = 0;
         this.windowScale             = 0;
-        this.worldTargetWidth        = 0;
-        this.worldTargetHeight       = 0;
 
         this.sdPresentPending    = false;
         this.sdInterfaceDeferred = false;
-        this.sdSourceFramebuffer = 0;
-        this.sdSourceTexture     = 0;
-        this.sdSourceWidth       = 0;
-        this.sdSourceHeight      = 0;
-        this.sdFilterMode        = DEFAULT_SD_FILTER_MODE;
-        this.sdFramebuffer       = 0;
-        this.sdTexture           = 0;
-        this.sdTargetWidth       = 0;
-        this.sdTargetHeight      = 0;
 
-        this.worldIndexTexture       = 0;
-        this.destinationIndexTexture = 0;
-        this.worldColorTexture       = 0;
-        this.worldEffectTexture      = 0;
-        this.worldFinished           = false;
-        this.worldClipped            = false;
-        this.shadowStacking          = false;
-        this.entryColor              = OPAQUE_WHITE;
-        this.entryOpacity            = 1;
+        this.sdSourceTarget  = null;
+        this.sdSourceTexture = null;
+        this.sdSourceSlot    = NO_TEXTURE;
+        this.sdSourceWidth   = 0;
+        this.sdSourceHeight  = 0;
+
+        this.sdFilterMode = DEFAULT_SD_FILTER_MODE;
+
+        this.sdTarget       = null;
+        this.sdTexture      = null;
+        this.sdSlot         = NO_TEXTURE;
+        this.sdTargetWidth  = 0;
+        this.sdTargetHeight = 0;
+
+        this.worldFinished = false;
+        this.worldClipped  = false;
+
+        this.shadowStacking = false;
+
+        this.entryColor   = OPAQUE_WHITE;
+        this.entryOpacity = 1;
 
         this.framebufferWidth  = 0;
         this.framebufferHeight = 0;
@@ -1035,22 +1126,24 @@ public final class WorldRenderer implements AutoCloseable {
         this.cameraY           = 0;
         this.scale             = 1;
 
+        this.drawTarget         = null;
+        this.pass               = null;
+        this.blending           = true;
+        this.paletteUnitTexture = null;
+
         this.closed = false;
 
-        glBindVertexArray(this.vertexArray);
-        glBindBuffer(GL_ARRAY_BUFFER, this.vertexBuffer);
-        glBufferData(GL_ARRAY_BUFFER, (long) this.vertices.capacity() * Float.BYTES, GL_STREAM_DRAW);
-        setVertexLayout();
-        glActiveTexture(GL_TEXTURE0);
-        glBindTexture(GL_TEXTURE_2D, this.whiteTexture);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, 1, 1, 0, GL_RGBA, GL_UNSIGNED_BYTE, new int[]{OPAQUE_WHITE});
-        this.program.use();
-        glUniform1i(this.program.getUniformLocation("imageTexture"), IMAGE_UNIT);
-        glUniform1i(this.program.getUniformLocation("paletteTexture"), PALETTE_UNIT);
-        glUniform1i(this.program.getUniformLocation("destinationIndices"), DESTINATION_UNIT);
-        glUniform1i(this.program.getUniformLocation("lightingTexture"), LIGHTING_UNIT);
+        this.program.getIntUniform("imageTexture").set(IMAGE_UNIT);
+        this.program.getIntUniform("paletteTexture").set(PALETTE_UNIT);
+        this.program.getIntUniform("destinationIndices").set(DESTINATION_UNIT);
+        this.program.getIntUniform("lightingTexture").set(LIGHTING_UNIT);
+    }
+
+    /**
+     * @return the graphics device the renderer draws on
+     */
+    public @NotNull GraphicsDevice getDevice() {
+        return this.device;
     }
 
     /**
@@ -1093,7 +1186,7 @@ public final class WorldRenderer implements AutoCloseable {
     /**
      * Returns the canvas-center world coordinate that places a frame rectangle at its frozen top coordinate.
      *
-     * @param imageIndex the image identifier
+     * @param imageIndex the image ID
      * @param frameIndex the current frame
      * @param frozenMapY the frozen top map coordinate of the frame rectangle
      * @return the canvas-center world coordinate
@@ -1107,7 +1200,7 @@ public final class WorldRenderer implements AutoCloseable {
     /**
      * Returns the packed offset from the image canvas center to its classic frame rectangle's top-left corner.
      *
-     * @param imageIndex the image identifier
+     * @param imageIndex the image ID
      * @param frameIndex the current frame
      * @param flipped    whether the image is horizontally flipped
      * @return the packed offset (horizontal in the low {@code 16} bits, vertical in the high {@code 16} bits)
@@ -1119,7 +1212,7 @@ public final class WorldRenderer implements AutoCloseable {
     }
 
     /**
-     * @param imageIndex the image identifier
+     * @param imageIndex the image ID
      * @return the image's {@code images.rel} relation type ({@link RenderAssets#getImageRelationType})
      * @throws IOException           if {@code images.rel} is missing or malformed
      * @throws IllegalStateException if no map is loaded
@@ -1129,7 +1222,7 @@ public final class WorldRenderer implements AutoCloseable {
     }
 
     /**
-     * @param imageIndex the image identifier
+     * @param imageIndex the image ID
      * @return the image's {@code SD/mainSD.anim} entry ({@link RenderAssets#getSdEntry})
      * @throws IOException           if the anim is missing or malformed
      * @throws IllegalStateException if no map is loaded
@@ -1169,10 +1262,17 @@ public final class WorldRenderer implements AutoCloseable {
     }
 
     /**
-     * @return the world framebuffer object that {@link #finishWorld()} resolves
+     * @return the world target that {@link #finishWorld()} resolves
+     * @throws IllegalStateException if no frame began yet
      */
-    public int getWorldFramebuffer() {
-        return this.worldFramebuffer;
+    public @NotNull RenderTarget getWorldTarget() {
+        RenderTarget target = this.worldTarget;
+
+        if (target == null) {
+            throw Exceptions.newIllegalStateException("The world target exists from the first frame on.");
+        }
+
+        return target;
     }
 
     /**
@@ -1299,7 +1399,7 @@ public final class WorldRenderer implements AutoCloseable {
     /**
      * Returns whether an image's classic GRP frame repeats the frame before it (same line data).
      *
-     * @param imageIndex the image identifier
+     * @param imageIndex the image ID
      * @param frameIndex the current frame
      * @return {@code true} if the frame is not the first and shares the previous frame's data, {@code false} otherwise
      * @throws IOException           if the image or frame is unavailable
@@ -1312,7 +1412,7 @@ public final class WorldRenderer implements AutoCloseable {
     /**
      * Decodes a classic image frame on its full canvas.
      *
-     * @param imageIndex the image identifier
+     * @param imageIndex the image ID
      * @param frameIndex the GRP frame
      * @return the decoded classic frame (full canvas), or {@code null} before the map's assets are loaded
      * @throws IOException if the image or frame is unavailable
@@ -1339,7 +1439,7 @@ public final class WorldRenderer implements AutoCloseable {
     /**
      * Tests whether the loaded image's SD texture carries a baked remap.
      *
-     * @param imageIndex the image identifier
+     * @param imageIndex the image ID
      * @return {@code true} if the image has a baked remap, {@code false} otherwise or before the map's assets are loaded
      */
     boolean hasBakedRemap(int imageIndex) {
@@ -1349,7 +1449,7 @@ public final class WorldRenderer implements AutoCloseable {
     /**
      * Decodes the RGBA diffuse atlas of the image's {@code SD/mainSD.anim} entry ({@link RenderAssets#decodeSdDiffuse}).
      *
-     * @param imageIndex the image identifier
+     * @param imageIndex the image ID
      * @return the decoded RGBA diffuse atlas
      * @throws IOException           if the anim or its texture is missing or malformed
      * @throws IllegalStateException if no map is loaded
@@ -1374,19 +1474,21 @@ public final class WorldRenderer implements AutoCloseable {
      * <p>
      * A failed asset decode leaves no partially rendered map. The caller retains ownership of the provider.
      *
-     * @param resources       the resource provider of the installation, kept open while this map is displayed
-     * @param tileset         the tileset index
-     * @param width           the map width in terrain tiles
-     * @param height          the map height in terrain tiles
-     * @param tileIdentifiers the row-major {@code MTXM} values
+     * @param resources the resource provider of the installation, kept open while this map is displayed
+     * @param content   the content definition of the map's game, whose image and unit types the renderer draws
+     * @param tileset   the tileset index
+     * @param width     the map width in terrain tiles
+     * @param height    the map height in terrain tiles
+     * @param tileIds   the row-major {@code MTXM} values
      * @throws IOException if a required asset or tile reference is invalid
      */
-    public void loadMap(@NotNull ScrResourceProvider resources, int tileset, int width, int height, int @NotNull [] tileIdentifiers) throws IOException {
-        if (width <= 0 || height <= 0 || (long) width * height > tileIdentifiers.length) {
+    public void loadMap(@NotNull ScrResourceProvider resources, @NotNull ContentDefinition content,
+                        int tileset, int width, int height, int @NotNull [] tileIds) throws IOException {
+        if (width <= 0 || height <= 0 || (long) width * height > tileIds.length) {
             throw Exceptions.newIOException("Terrain dimensions exceed the supplied map tiles.");
         }
 
-        RenderAssets loadedAssets = RenderAssets.load(resources, tileset);
+        RenderAssets loadedAssets = RenderAssets.load(resources, content, tileset);
 
         this.flush();
         this.clearMap();
@@ -1396,16 +1498,16 @@ public final class WorldRenderer implements AutoCloseable {
             this.uploadLightingTables(loadedAssets);
 
             for (int tileIndex = 0; tileIndex < width * height; tileIndex++) {
-                int tileIdentifier = tileIdentifiers[tileIndex];
+                int tileId = tileIds[tileIndex];
 
-                if (tileIdentifier < 0 || tileIdentifier >= this.terrainEntries.length) {
-                    throw Exceptions.newIOException("Terrain tile value is outside the unsigned word range: {0}", tileIdentifier);
+                if (tileId < 0 || tileId >= this.terrainEntries.length) {
+                    throw Exceptions.newIOException("Terrain tile value is outside the unsigned word range: {0}", tileId);
                 }
 
-                if (this.terrainEntries[tileIdentifier] == null) {
-                    this.terrainEntries[tileIdentifier] = this.uploadFrame(loadedAssets.decodeTile(tileIdentifier),
-                                                                           TerrainTileset.TILE_SIZE,
-                                                                           TerrainTileset.TILE_SIZE);
+                if (this.terrainEntries[tileId] == null) {
+                    this.terrainEntries[tileId] = this.uploadFrame(loadedAssets.decodeTile(tileId),
+                                                                   TerrainTileset.TILE_SIZE,
+                                                                   TerrainTileset.TILE_SIZE);
                 }
             }
 
@@ -1419,7 +1521,7 @@ public final class WorldRenderer implements AutoCloseable {
 
             this.creepEdgeEntries = loadedCreepEdges;
             this.assets           = loadedAssets;
-            this.mapTiles         = Arrays.copyOf(tileIdentifiers, width * height);
+            this.mapTiles         = Arrays.copyOf(tileIds, width * height);
             this.mapWidth         = width;
             this.mapHeight        = height;
         } catch (IOException | RuntimeException exception) {
@@ -1436,12 +1538,6 @@ public final class WorldRenderer implements AutoCloseable {
      * @param loadedAssets the assets of the new map
      */
     private void uploadPalette(@NotNull RenderAssets loadedAssets) {
-        this.paletteTexture = glGenTextures();
-        glActiveTexture(GL_TEXTURE1);
-        glBindTexture(GL_TEXTURE_2D, this.paletteTexture);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-
         byte[] colorRows = loadedAssets.copyIndexedPalette();
         byte[] paletteColors = Arrays.copyOf(colorRows, colorRows.length + SceneRenderer.PLAYER_COLOR_ROWS * RenderAssets.PALETTE_BYTES);
 
@@ -1463,23 +1559,12 @@ public final class WorldRenderer implements AutoCloseable {
             }
         }
 
-        ByteBuffer palette = MemoryUtil.memAlloc(paletteColors.length);
+        int paletteRows = PLAYER_PALETTE_ROW + SceneRenderer.PLAYER_COLOR_ROWS;
+        Texture palette = this.device.createTexture(RenderAssets.PALETTE_ENTRIES, paletteRows, TextureFormat.RGBA8, TextureSampling.NEAREST);
 
-        try {
-            palette.put(paletteColors).flip();
-            glTexImage2D(GL_TEXTURE_2D,
-                         0,
-                         GL_RGBA8,
-                         RenderAssets.PALETTE_ENTRIES,
-                         PLAYER_PALETTE_ROW + SceneRenderer.PLAYER_COLOR_ROWS,
-                         0,
-                         GL_RGBA,
-                         GL_UNSIGNED_BYTE,
-                         palette);
-        } finally {
-            MemoryUtil.memFree(palette);
-            glActiveTexture(GL_TEXTURE0);
-        }
+        this.paletteTexture     = palette;
+        this.paletteUnitTexture = palette;
+        palette.write(0, 0, RenderAssets.PALETTE_ENTRIES, paletteRows, ByteBuffer.wrap(paletteColors));
     }
 
     /**
@@ -1489,12 +1574,6 @@ public final class WorldRenderer implements AutoCloseable {
      * @throws IOException if a lighting table is missing, malformed or not {@code 256} columns wide
      */
     private void uploadLightingTables(@NotNull RenderAssets loadedAssets) throws IOException {
-        this.lightingTexture = glGenTextures();
-        glActiveTexture(GL_TEXTURE3);
-        glBindTexture(GL_TEXTURE_2D, this.lightingTexture);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-
         byte[][] lightingTables = new byte[RenderAssets.LIGHTING_TABLE_NAMES.length][];
         int lightingRows = 0;
 
@@ -1506,19 +1585,18 @@ public final class WorldRenderer implements AutoCloseable {
             lightingRows += this.lightingRowCounts[tableIndex];
         }
 
-        ByteBuffer lighting = MemoryUtil.memAlloc(RenderAssets.PALETTE_ENTRIES * lightingRows);
+        byte[] lighting = new byte[RenderAssets.PALETTE_ENTRIES * lightingRows];
+        int lightingOffset = 0;
 
-        try {
-            for (byte[] lightingTable : lightingTables) {
-                lighting.put(lightingTable);
-            }
-
-            lighting.flip();
-            glTexImage2D(GL_TEXTURE_2D, 0, GL_R8, RenderAssets.PALETTE_ENTRIES, lightingRows, 0, GL_RED, GL_UNSIGNED_BYTE, lighting);
-        } finally {
-            MemoryUtil.memFree(lighting);
-            glActiveTexture(GL_TEXTURE0);
+        for (byte[] lightingTable : lightingTables) {
+            System.arraycopy(lightingTable, 0, lighting, lightingOffset, lightingTable.length);
+            lightingOffset += lightingTable.length;
         }
+
+        Texture texture = this.device.createTexture(RenderAssets.PALETTE_ENTRIES, lightingRows, TextureFormat.R8, TextureSampling.NEAREST);
+
+        this.lightingTexture = texture;
+        texture.write(0, 0, RenderAssets.PALETTE_ENTRIES, lightingRows, ByteBuffer.wrap(lighting));
     }
 
     /**
@@ -1551,18 +1629,16 @@ public final class WorldRenderer implements AutoCloseable {
 
         int gameWidth = Math.max(1, (int) Math.ceil(Math.max(1, this.windowViewWidth) / scale));
         int gameHeight = Math.max(1, (int) Math.ceil(Math.max(1, this.windowViewHeight) / scale));
-        float renderScale = getRenderScale(Math.max(1, this.windowViewWidth),
-                                           Math.max(1, this.windowViewHeight),
-                                           gameWidth,
-                                           gameHeight,
+        float renderScale = getRenderScale(Math.max(1, this.windowViewWidth), Math.max(1, this.windowViewHeight),
+                                           gameWidth, gameHeight,
                                            this.renderScaleLimit);
 
-        // Limits target dimensions when a zoomed-out view exceeds the OpenGL context limits.
+        // Limits target dimensions when a zoomed-out view exceeds the device limits.
         if (this.maximumTargetSize == 0) {
-            int[] viewport = new int[VIEWPORT_DIMENSIONS];
+            GraphicsCapabilities capabilities = this.device.getCapabilities();
+            int viewportLimit = Math.min(capabilities.getMaximumViewportWidth(), capabilities.getMaximumViewportHeight());
 
-            glGetIntegerv(GL_MAX_VIEWPORT_DIMS, viewport);
-            this.maximumTargetSize = Math.max(1, Math.min(glGetInteger(GL_MAX_TEXTURE_SIZE), Math.min(viewport[0], viewport[1])));
+            this.maximumTargetSize = Math.max(1, Math.min(capabilities.getMaximumTextureSize(), viewportLimit));
         }
 
         // Classic graphics present through a target of twice the world target's size (presentSd).
@@ -1579,19 +1655,17 @@ public final class WorldRenderer implements AutoCloseable {
         this.bindWorldTarget(targetWidth, targetHeight);
 
         // Uses linear window filtering for a scaled HD target; classic graphics use the selected SD filter mode.
-        int filter = this.renderScaleLimit > CLASSIC_SCALE_LIMIT && targetWidth != framebufferWidth ? GL_LINEAR : GL_NEAREST;
+        TextureSampling filter = this.renderScaleLimit > CLASSIC_SCALE_LIMIT && targetWidth != framebufferWidth
+                                 ? TextureSampling.LINEAR
+                                 : TextureSampling.NEAREST;
 
         // Classic graphics sample the world into the 2x target with the SD filter table's first byte.
         if (this.renderScaleLimit == CLASSIC_SCALE_LIMIT) {
-            filter = this.sdFilterMode >= SD_FILTER_LINEAR_COMPOSE ? GL_LINEAR : GL_NEAREST;
+            filter = this.sdFilterMode >= SD_FILTER_LINEAR_COMPOSE ? TextureSampling.LINEAR : TextureSampling.NEAREST;
         }
 
-        glBindTexture(GL_TEXTURE_2D, this.worldColorTexture);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, filter);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, filter);
-        glBindTexture(GL_TEXTURE_2D, this.worldEffectTexture);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, filter);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, filter);
+        requireTexture(this.worldColorTexture).setSampling(filter);
+        requireTexture(this.worldEffectTexture).setSampling(filter);
 
         this.framebufferWidth  = targetWidth;
         this.framebufferHeight = targetHeight;
@@ -1606,28 +1680,23 @@ public final class WorldRenderer implements AutoCloseable {
         this.cameraY = Math.round(cameraY * renderScale) / renderScale;
         this.scale   = renderScale;
 
-        glViewport(0, 0, targetWidth, targetHeight);
-        glDisable(GL_DEPTH_TEST);
-        glDisable(GL_CULL_FACE);
-        glDisable(GL_SCISSOR_TEST);
-        glEnable(GL_BLEND);
-        glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+        RenderTarget target = this.getWorldTarget();
+
+        this.drawTarget         = target;
+        this.blending           = true;
+        this.paletteUnitTexture = this.paletteTexture;
+
         // Clears the world target to black before drawing terrain.
-        glClearColor(0, 0, 0, 1);
-        glClear(GL_COLOR_BUFFER_BIT);
-        glClearBufferfv(GL_COLOR, EFFECT_TARGET, ZERO_CLEAR_VALUE);
-        glClearBufferfv(GL_COLOR, INDEX_TARGET, ZERO_CLEAR_VALUE);
-        this.program.use();
-        glUniform2f(this.framebufferUniform, targetWidth, targetHeight);
-        glUniform1i(this.shadowRowUniform, this.lightingRowOffsets[RenderAssets.LIGHTING_TABLE_NAMES.length - 1] + SHADOW_LIGHTING_ROW);
-        glUniform1i(this.shadowStackingUniform, this.shadowStacking ? 1 : 0);
-        glBindVertexArray(this.vertexArray);
-        glActiveTexture(GL_TEXTURE1);
-        glBindTexture(GL_TEXTURE_2D, this.paletteTexture);
-        // Other renderers sharing the context (the HD scene, interface drawing) may leave their textures on unit 3.
-        glActiveTexture(GL_TEXTURE3);
-        glBindTexture(GL_TEXTURE_2D, this.lightingTexture);
-        glActiveTexture(GL_TEXTURE0);
+        RenderPass clearPass = this.device.beginPass(target);
+
+        clearPass.clear(COLOR_TARGET, 0, 0, 0, 1);
+        clearPass.clear(EFFECT_TARGET, 0, 0, 0, 0);
+        clearPass.clear(INDEX_TARGET, 0, 0, 0, 0);
+        clearPass.end();
+
+        this.framebufferUniform.set(targetWidth, targetHeight);
+        this.shadowRowUniform.set(this.lightingRowOffsets[RenderAssets.LIGHTING_TABLE_NAMES.length - 1] + SHADOW_LIGHTING_ROW);
+        this.shadowStackingUniform.set(this.shadowStacking ? 1 : 0);
     }
 
     /**
@@ -1638,56 +1707,75 @@ public final class WorldRenderer implements AutoCloseable {
      * @throws IllegalStateException if the resized framebuffer is incomplete
      */
     private void bindWorldTarget(int targetWidth, int targetHeight) {
-        if (this.worldFramebuffer == 0) {
-            this.worldFramebuffer        = glGenFramebuffers();
-            this.worldColorTexture       = glGenTextures();
-            this.worldEffectTexture      = glGenTextures();
-            this.worldIndexTexture       = glGenTextures();
-            this.destinationIndexTexture = glGenTextures();
-        }
+        RenderTarget target = this.worldTarget;
 
-        glBindFramebuffer(GL_FRAMEBUFFER, this.worldFramebuffer);
+        if (target == null) {
+            target           = this.device.createRenderTarget();
+            this.worldTarget = target;
+        }
 
         if (this.worldTargetWidth == targetWidth && this.worldTargetHeight == targetHeight) {
             return;
         }
 
-        for (int texture : new int[]{this.worldColorTexture, this.worldEffectTexture, this.worldIndexTexture, this.destinationIndexTexture}) {
-            glBindTexture(GL_TEXTURE_2D, texture);
-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-            glTexImage2D(GL_TEXTURE_2D,
-                         0,
-                         texture == this.worldColorTexture || texture == this.worldIndexTexture ? GL_RGBA8 : GL_R8,
-                         targetWidth,
-                         targetHeight,
-                         0,
-                         GL_RGBA,
-                         GL_UNSIGNED_BYTE,
-                         (ByteBuffer) null);
-        }
+        this.closeWorldTextures();
 
-        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, this.worldColorTexture, 0);
-        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT1, GL_TEXTURE_2D, this.worldEffectTexture, 0);
-        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT2, GL_TEXTURE_2D, this.worldIndexTexture, 0);
-        GraphicsDevice.getCurrent().selectColorTargets(WORLD_TARGET_COUNT);
+        Texture color = this.device.createTexture(targetWidth, targetHeight, TextureFormat.RGBA8, TextureSampling.NEAREST);
+        Texture effect = this.device.createTexture(targetWidth, targetHeight, TextureFormat.R8, TextureSampling.NEAREST);
+        Texture index = this.device.createTexture(targetWidth, targetHeight, TextureFormat.RGBA8, TextureSampling.NEAREST);
 
-        if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
-            throw Exceptions.newIllegalStateException("The world color/effect framebuffer is incomplete.");
-        }
+        this.worldColorTexture       = color;
+        this.worldColorSlot          = this.addTextureSlot(color);
+        this.worldEffectTexture      = effect;
+        this.worldIndexTexture       = index;
+        this.destinationIndexTexture = this.device.createTexture(targetWidth, targetHeight, TextureFormat.R8, TextureSampling.NEAREST);
+
+        // The color targets of one target share one size: the old ones go before the resized ones are attached.
+        target.setColorTarget(INDEX_TARGET, null);
+        target.setColorTarget(EFFECT_TARGET, null);
+        target.setColorTarget(COLOR_TARGET, color);
+        target.setColorTarget(EFFECT_TARGET, effect);
+        target.setColorTarget(INDEX_TARGET, index);
 
         this.worldTargetWidth  = targetWidth;
         this.worldTargetHeight = targetHeight;
     }
 
     /**
-     * Sizes the index tracking of a new frame's view and marks every cell as changed.
-     *
-     * @param targetViewWidth  the world viewport width in target pixels
-     * @param targetViewHeight the world viewport height in target pixels
+     * Closes the textures of the world target, in the reverse order of their creation.
      */
+    private void closeWorldTextures() {
+        Texture destination = this.destinationIndexTexture;
+        Texture index = this.worldIndexTexture;
+        Texture effect = this.worldEffectTexture;
+        int colorSlot = this.worldColorSlot;
+
+        this.destinationIndexTexture = null;
+        this.worldIndexTexture       = null;
+        this.worldEffectTexture      = null;
+        this.worldColorTexture       = null;
+        this.worldColorSlot          = NO_TEXTURE;
+
+        IgnoreException.execute(
+                () -> {
+                    if (destination != null) {
+                        destination.close();
+                    }
+                },
+                () -> {
+                    if (index != null) {
+                        index.close();
+                    }
+                },
+                () -> {
+                    if (effect != null) {
+                        effect.close();
+                    }
+                },
+                () -> this.closeTextureSlot(colorSlot)
+        );
+    }
+
     private void beginIndexTracking(int targetViewWidth, int targetViewHeight) {
         this.indexCellColumns = (targetViewWidth + (1 << INDEX_CELL_SHIFT) - 1) >> INDEX_CELL_SHIFT;
         this.indexCellRows    = (targetViewHeight + (1 << INDEX_CELL_SHIFT) - 1) >> INDEX_CELL_SHIFT;
@@ -1727,33 +1815,33 @@ public final class WorldRenderer implements AutoCloseable {
         }
 
         try {
-            this.drawTerrain(this.loadedTileIdentifiers);
+            this.drawTerrain(this.loadedTileIds);
         } catch (IOException exception) {
             throw Exceptions.newUncheckedIOException(exception, "A loaded terrain tile could not be drawn.");
         }
     }
 
     /**
-     * Draws visible terrain with creep edges selected from current neighboring tile identifiers. Newly encountered tile identifiers are decoded on
+     * Draws visible terrain with creep edges selected from current neighboring tile IDs. Newly encountered tile IDs are decoded on
      * demand.
      *
-     * @param tileIdentifiers the current row-major tile identifier for each tile index of the loaded map extent
-     * @throws IOException if a newly encountered tile identifier is outside the installed assets
+     * @param tileIds the current row-major tile ID for each tile index of the loaded map extent
+     * @throws IOException if a newly encountered tile ID is outside the installed assets
      */
-    public void drawTerrain(@NotNull IntUnaryOperator tileIdentifiers) throws IOException {
-        this.drawTerrain(tileIdentifiers, null);
+    public void drawTerrain(@NotNull IntUnaryOperator tileIds) throws IOException {
+        this.drawTerrain(tileIds, null);
     }
 
     /**
-     * Draws visible terrain with creep edges selected from current neighboring tile identifiers, with megatile pictures that replace installed
-     * ones. A replaced megatile keeps one atlas entry, whose texels are replaced when the picture array changes. Newly encountered tile identifiers
+     * Draws visible terrain with creep edges selected from current neighboring tile IDs, with megatile pictures that replace installed
+     * ones. A replaced megatile keeps one atlas entry, whose texels are replaced when the picture array changes. Newly encountered tile IDs
      * are decoded on demand.
      *
-     * @param tileIdentifiers the current row-major tile identifier for each tile index of the loaded map extent
-     * @param megatiles       the picture of a megatile index ({@code 32x32} palette indices, the same array while it is unchanged), or {@code null} for the installed picture; {@code null} for no replacements
-     * @throws IOException if a newly encountered tile identifier is outside the installed assets
+     * @param tileIds   the current row-major tile ID for each tile index of the loaded map extent
+     * @param megatiles the picture of a megatile index ({@code 32x32} palette indices, the same array while it is unchanged), or {@code null} for the installed picture; {@code null} for no replacements
+     * @throws IOException if a newly encountered tile ID is outside the installed assets
      */
-    public void drawTerrain(@NotNull IntUnaryOperator tileIdentifiers, @Nullable IntFunction<byte @Nullable []> megatiles) throws IOException {
+    public void drawTerrain(@NotNull IntUnaryOperator tileIds, @Nullable IntFunction<byte @Nullable []> megatiles) throws IOException {
         if (this.mapTiles == null || this.assets == null || this.creepEdgeEntries == null) {
             return;
         }
@@ -1767,22 +1855,22 @@ public final class WorldRenderer implements AutoCloseable {
 
         for (int row = firstRow; row < lastRow; row++) {
             for (int column = firstColumn; column < lastColumn; column++) {
-                int tileIdentifier = tileIdentifiers.applyAsInt(row * this.mapWidth + column);
+                int tileId = tileIds.applyAsInt(row * this.mapWidth + column);
 
-                if (tileIdentifier < 0 || tileIdentifier >= this.terrainEntries.length) {
-                    throw Exceptions.newIOException("Terrain tile value is outside the unsigned word range: {0}", tileIdentifier);
+                if (tileId < 0 || tileId >= this.terrainEntries.length) {
+                    throw Exceptions.newIOException("Terrain tile value is outside the unsigned word range: {0}", tileId);
                 }
 
-                AtlasEntry entry = this.terrainEntries[tileIdentifier];
+                AtlasEntry entry = this.terrainEntries[tileId];
 
                 if (entry == null) {
                     this.flush();
-                    entry                               = this.uploadFrame(this.assets.decodeTile(tileIdentifier), TerrainTileset.TILE_SIZE, TerrainTileset.TILE_SIZE);
-                    this.terrainEntries[tileIdentifier] = entry;
+                    entry                       = this.uploadFrame(this.assets.decodeTile(tileId), TerrainTileset.TILE_SIZE, TerrainTileset.TILE_SIZE);
+                    this.terrainEntries[tileId] = entry;
                 }
 
                 if (megatiles != null) {
-                    entry = this.findMegatileEntry(megatiles, this.assets.getMegatileIndex(tileIdentifier), entry);
+                    entry = this.findMegatileEntry(megatiles, this.assets.getMegatileIndex(tileId), entry);
                 }
 
                 float horizontal = (column * TerrainTileset.TILE_SIZE - this.cameraX) * this.scale;
@@ -1801,7 +1889,7 @@ public final class WorldRenderer implements AutoCloseable {
                                 terrainTextureRight, (float) (entry.vertical + entry.height) / ATLAS_SIZE,
                                 this.entryColor, PALETTE_ROW_OPAQUE);
 
-                if (TerrainTileset.isCreepTile(tileIdentifier)) {
+                if (TerrainTileset.isCreepTile(tileId)) {
                     continue;
                 }
 
@@ -1815,7 +1903,7 @@ public final class WorldRenderer implements AutoCloseable {
                         continue;
                     }
 
-                    if (TerrainTileset.isCreepTile(tileIdentifiers.applyAsInt(neighborRow * this.mapWidth + neighborColumn))) {
+                    if (TerrainTileset.isCreepTile(tileIds.applyAsInt(neighborRow * this.mapWidth + neighborColumn))) {
                         neighborMask |= 1 << direction;
                     }
                 }
@@ -2168,54 +2256,37 @@ public final class WorldRenderer implements AutoCloseable {
     }
 
     private void uploadScreenPaletteRow(byte @NotNull [] base) {
-        ByteBuffer upload = MemoryUtil.memAlloc(base.length);
+        Texture palette = this.paletteTexture;
 
-        try {
-            upload.put(this.paletteGrayscale ? PaletteGrayscaleUtils.apply(base) : base).flip();
-            glActiveTexture(GL_TEXTURE1);
-            glBindTexture(GL_TEXTURE_2D, this.paletteTexture);
-            glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, RenderAssets.PALETTE_ENTRIES, 1, GL_RGBA, GL_UNSIGNED_BYTE, upload);
-        } finally {
-            MemoryUtil.memFree(upload);
-            glActiveTexture(GL_TEXTURE0);
+        if (palette != null) {
+            byte[] row = this.paletteGrayscale ? PaletteGrayscaleUtils.apply(base) : base;
+
+            palette.write(0, 0, RenderAssets.PALETTE_ENTRIES, 1, ByteBuffer.wrap(row));
         }
     }
 
     private void uploadPlayerColorRows(byte @NotNull [] loadedBase) {
         byte[] base = this.paletteGrayscale ? PaletteGrayscaleUtils.apply(loadedBase) : loadedBase;
         byte[] rows = this.playerColorRows;
-        ByteBuffer upload = MemoryUtil.memAlloc(SceneRenderer.PLAYER_COLOR_ROWS * RenderAssets.PALETTE_BYTES);
+        byte[] upload = new byte[SceneRenderer.PLAYER_COLOR_ROWS * RenderAssets.PALETTE_BYTES];
+        Texture palette = this.paletteTexture;
 
-        try {
-            for (int player = 0; player < SceneRenderer.PLAYER_COLOR_ROWS; player++) {
-                byte[] row = base.clone();
+        for (int player = 0; player < SceneRenderer.PLAYER_COLOR_ROWS; player++) {
+            byte[] row = base.clone();
 
-                for (int index = 0; index < RenderAssets.REMAP_INDEX_COUNT; index++) {
-                    int remapped = rows[player * RenderAssets.REMAP_INDEX_COUNT + index] & BYTE_MASK;
-                    int target = (RenderAssets.REMAP_FIRST_INDEX + index) * RenderAssets.PALETTE_ENTRY_SIZE;
+            for (int index = 0; index < RenderAssets.REMAP_INDEX_COUNT; index++) {
+                int remapped = rows[player * RenderAssets.REMAP_INDEX_COUNT + index] & BYTE_MASK;
+                int target = (RenderAssets.REMAP_FIRST_INDEX + index) * RenderAssets.PALETTE_ENTRY_SIZE;
 
-                    System.arraycopy(base, remapped * RenderAssets.PALETTE_ENTRY_SIZE, row, target, RenderAssets.PALETTE_FOURTH);
-                    row[target + RenderAssets.PALETTE_FOURTH] = (byte) remapped;
-                }
-
-                upload.put(row);
+                System.arraycopy(base, remapped * RenderAssets.PALETTE_ENTRY_SIZE, row, target, RenderAssets.PALETTE_FOURTH);
+                row[target + RenderAssets.PALETTE_FOURTH] = (byte) remapped;
             }
 
-            upload.flip();
-            glActiveTexture(GL_TEXTURE1);
-            glBindTexture(GL_TEXTURE_2D, this.paletteTexture);
-            glTexSubImage2D(GL_TEXTURE_2D,
-                            0,
-                            0,
-                            PLAYER_PALETTE_ROW,
-                            RenderAssets.PALETTE_ENTRIES,
-                            SceneRenderer.PLAYER_COLOR_ROWS,
-                            GL_RGBA,
-                            GL_UNSIGNED_BYTE,
-                            upload);
-        } finally {
-            MemoryUtil.memFree(upload);
-            glActiveTexture(GL_TEXTURE0);
+            System.arraycopy(row, 0, upload, player * RenderAssets.PALETTE_BYTES, RenderAssets.PALETTE_BYTES);
+        }
+
+        if (palette != null) {
+            palette.write(0, PLAYER_PALETTE_ROW, RenderAssets.PALETTE_ENTRIES, SceneRenderer.PLAYER_COLOR_ROWS, ByteBuffer.wrap(upload));
         }
     }
 
@@ -2264,7 +2335,7 @@ public final class WorldRenderer implements AutoCloseable {
     /**
      * Draws an image mask filled with the actual warp texture frame.
      *
-     * @param imageIndex   the image identifier
+     * @param imageIndex   the image ID
      * @param frameIndex   the image frame
      * @param textureFrame the warp texture frame
      * @param worldX       the horizontal world coordinate
@@ -2299,21 +2370,11 @@ public final class WorldRenderer implements AutoCloseable {
 
             ClassicFrame frame = this.assets.decodeImage(imageIndex, frameIndex);
             byte[] pixels = this.assets.createWarpPixels(imageIndex, frameIndex, textureFrame, flipped);
-            int texture = glGenTextures();
+            Texture warp = this.device.createTexture(frame.getWidth(), frame.getHeight(), TextureFormat.RG8, WARP_SAMPLING);
 
-            glBindTexture(GL_TEXTURE_2D, texture);
-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+            warp.write(0, 0, frame.getWidth(), frame.getHeight(), ByteBuffer.wrap(pixels));
 
-            ByteBuffer upload = MemoryUtil.memAlloc(pixels.length);
-
-            try {
-                upload.put(pixels).flip();
-                glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
-                glTexImage2D(GL_TEXTURE_2D, 0, GL_RG8, frame.getWidth(), frame.getHeight(), 0, GL_RG, GL_UNSIGNED_BYTE, upload);
-            } finally {
-                MemoryUtil.memFree(upload);
-            }
+            int texture = this.addTextureSlot(warp);
 
             entry = new AtlasEntry(texture, 0, 0, frame.getWidth(), frame.getHeight(), 0, 0, frame.getWidth(), frame.getHeight());
             this.warpFrames.put(key, entry);
@@ -2337,7 +2398,7 @@ public final class WorldRenderer implements AutoCloseable {
     /**
      * Draws a white coverage-scaled warp flash using the modifier's brighten alpha.
      *
-     * @param imageIndex   the image identifier
+     * @param imageIndex   the image ID
      * @param frameIndex   the image frame
      * @param modifierData the image modifier data byte
      * @param worldX       the horizontal world coordinate
@@ -2369,7 +2430,7 @@ public final class WorldRenderer implements AutoCloseable {
     /**
      * Draws an image whose opaque palette indices select lighting-table rows that remap the destination index.
      *
-     * @param imageIndex the image identifier
+     * @param imageIndex the image ID
      * @param frameIndex the image frame
      * @param worldX     the horizontal world coordinate of the image center
      * @param worldY     the vertical world coordinate of the image center
@@ -2393,7 +2454,7 @@ public final class WorldRenderer implements AutoCloseable {
      * Draws a draw function {@code 9} image with a given color remapping: the image's own value, copied from the live {@code images.dat} when the
      * game created the image, rather than the installed table ({@link #drawGlowImage(int, int, float, float, boolean)}).
      *
-     * @param imageIndex the image identifier
+     * @param imageIndex the image ID
      * @param frameIndex the image frame
      * @param colorShift the color remapping, {@code 1} {@code ofire} through {@code 7} {@code green}
      * @param worldX     the horizontal world coordinate of the image center
@@ -2421,7 +2482,7 @@ public final class WorldRenderer implements AutoCloseable {
     /**
      * Draws a cloaked image with the player-colored frame index selecting a destination lighting remap.
      *
-     * @param imageIndex  the image identifier
+     * @param imageIndex  the image ID
      * @param frameIndex  the image frame
      * @param playerColor the owner color slot
      * @param worldX      the horizontal world coordinate of the image center
@@ -2441,7 +2502,7 @@ public final class WorldRenderer implements AutoCloseable {
     /**
      * Draws a player-colored image at the requested fixed opacity and restores the default vertex color.
      *
-     * @param imageIndex  the image identifier
+     * @param imageIndex  the image ID
      * @param frameIndex  the image frame
      * @param playerColor the owner color slot
      * @param worldX      the horizontal world coordinate of the image center
@@ -2463,7 +2524,7 @@ public final class WorldRenderer implements AutoCloseable {
     /**
      * Draws the cloaked pass followed by player-colored pixels whose brightness exceeds the fade value.
      *
-     * @param imageIndex  the image identifier
+     * @param imageIndex  the image ID
      * @param frameIndex  the image frame
      * @param playerColor the owner color slot
      * @param fadeValue   the image modifier data
@@ -2480,7 +2541,7 @@ public final class WorldRenderer implements AutoCloseable {
     /**
      * Draws cloak refraction by sampling destination palette indices to the right of opaque frame pixels.
      *
-     * @param imageIndex the image identifier
+     * @param imageIndex the image ID
      * @param frameIndex the image frame
      * @param worldX     the horizontal world coordinate of the image center
      * @param worldY     the vertical world coordinate of the image center
@@ -2499,7 +2560,7 @@ public final class WorldRenderer implements AutoCloseable {
     /**
      * Draws cloak refraction followed by player-colored pixels brighter than the fade value.
      *
-     * @param imageIndex  the image identifier
+     * @param imageIndex  the image ID
      * @param frameIndex  the image frame
      * @param playerColor the owner color slot
      * @param fadeValue   the image modifier data
@@ -2516,7 +2577,7 @@ public final class WorldRenderer implements AutoCloseable {
     /**
      * Draws opaque frame pixels by sampling the destination to their right by the unscaled palette-index distance.
      *
-     * @param imageIndex the image identifier
+     * @param imageIndex the image ID
      * @param frameIndex the image frame
      * @param worldX     the horizontal world coordinate of the image center
      * @param worldY     the vertical world coordinate of the image center
@@ -2535,7 +2596,7 @@ public final class WorldRenderer implements AutoCloseable {
     /**
      * Draws a player-colored image with the hallucination tint and clears the tint mode afterward.
      *
-     * @param imageIndex  the image identifier
+     * @param imageIndex  the image ID
      * @param frameIndex  the image frame
      * @param playerColor the owner color slot
      * @param worldX      the horizontal world coordinate of the image center
@@ -2570,13 +2631,13 @@ public final class WorldRenderer implements AutoCloseable {
     }
 
     /**
-     * Submits pending world quads before another renderer in this package draws into the world frame with its own OpenGL state.
+     * Submits pending world quads before another renderer in this package draws into the world frame with its own passes.
      * {@link #endExternalWorldPass()} restores this renderer's state.
      *
      * @throws IllegalStateException if no world frame is active
      */
     public void beginExternalWorldPass() {
-        if (this.worldFinished || this.worldFramebuffer == 0) {
+        if (this.worldFinished || this.worldTarget == null) {
             throw Exceptions.newIllegalStateException("External world drawing requires an active world frame.");
         }
 
@@ -2585,50 +2646,32 @@ public final class WorldRenderer implements AutoCloseable {
     }
 
     /**
-     * Restores the world framebuffer, program, vertex array, blending and textures after an external world pass.
+     * Restores the world target, blending, clip and textures of this renderer's next pass after an external world pass.
      */
     public void endExternalWorldPass() {
-        glBindFramebuffer(GL_FRAMEBUFFER, this.worldFramebuffer);
-        glViewport(0, 0, this.framebufferWidth, this.framebufferHeight);
-        glDisable(GL_SCISSOR_TEST);
-        glEnable(GL_BLEND);
-        glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-        glColorMask(true, true, true, true);
-        this.program.use();
-        glBindVertexArray(this.vertexArray);
-        glActiveTexture(GL_TEXTURE1);
-        glBindTexture(GL_TEXTURE_2D, this.paletteTexture);
-        // External passes use texture units 2 and 3 for their own targets; the classic effects expect the destination index copy on unit 2 and the
-        // lighting tables on unit 3.
-        glActiveTexture(GL_TEXTURE2);
-        glBindTexture(GL_TEXTURE_2D, this.destinationIndexTexture);
-        glActiveTexture(GL_TEXTURE3);
-        glBindTexture(GL_TEXTURE_2D, this.lightingTexture);
-        glActiveTexture(GL_TEXTURE0);
+        this.drawTarget         = this.worldTarget;
+        this.blending           = true;
+        this.paletteUnitTexture = this.paletteTexture;
+        this.worldClipped       = false;
+        this.batchTexture       = NO_TEXTURE;
 
-        this.worldClipped = false;
-        this.batchTexture = 0;
         // The external pass may have written any index.
         this.allIndicesChangedStamp = ++this.indexStamp;
     }
 
     /**
      * Lets another renderer draw into the world frame ({@link SceneRenderer#drawExternal}): submits the pending world quads, runs the drawing with
-     * the world framebuffer, whose color target alone takes the drawing, then restores this renderer's state ({@link #endExternalWorldPass()}).
+     * the world target, whose color target alone takes the drawing, then restores this renderer's state ({@link #endExternalWorldPass()}).
      *
      * @param drawing the drawing
      * @throws IllegalStateException if no world frame is active
      */
     public void drawExternal(SceneRenderer.@NotNull ExternalDrawing drawing) {
         this.beginExternalWorldPass();
-        glColorMaski(EFFECT_TARGET, false, false, false, false);
-        glColorMaski(INDEX_TARGET, false, false, false, false);
 
         try {
-            drawing.draw(this.worldFramebuffer, this.framebufferWidth, this.framebufferHeight);
+            drawing.draw(this.getWorldTarget(), this.framebufferWidth, this.framebufferHeight);
         } finally {
-            glColorMaski(EFFECT_TARGET, true, true, true, true);
-            glColorMaski(INDEX_TARGET, true, true, true, true);
             this.endExternalWorldPass();
         }
     }
@@ -2644,9 +2687,8 @@ public final class WorldRenderer implements AutoCloseable {
         }
 
         this.flush();
-        glBindFramebuffer(GL_FRAMEBUFFER, 0);
-        glDisable(GL_SCISSOR_TEST);
-        glDisable(GL_BLEND);
+        this.drawTarget   = this.device.getWindowTarget();
+        this.blending     = false;
         this.worldClipped = false;
 
         // Restores the window viewport for screen-space overlays and interface drawing.
@@ -2655,12 +2697,9 @@ public final class WorldRenderer implements AutoCloseable {
         this.viewWidth         = this.windowViewWidth;
         this.viewHeight        = this.windowViewHeight;
         this.scale             = this.windowScale;
-        glViewport(0, 0, this.framebufferWidth, this.framebufferHeight);
-        glUniform2f(this.framebufferUniform, this.framebufferWidth, this.framebufferHeight);
+        this.framebufferUniform.set(this.framebufferWidth, this.framebufferHeight);
 
-        glActiveTexture(GL_TEXTURE1);
-        glBindTexture(GL_TEXTURE_2D, this.worldEffectTexture);
-        glActiveTexture(GL_TEXTURE0);
+        this.paletteUnitTexture = this.worldEffectTexture;
 
         if (this.renderScaleLimit == CLASSIC_SCALE_LIMIT) {
             // SD graphics draw the interface into the 640x480 target too; the 2x compose and the present to the window follow it (presentSd).
@@ -2673,48 +2712,44 @@ public final class WorldRenderer implements AutoCloseable {
             }
         } else {
             // The HD world is drawn in direct colors: the paused game's gray applies to the whole world frame here.
-            this.selectTexture(this.worldColorTexture, this.paletteGrayscale ? MODE_GRAY_COMPOSITE : MODE_COMPOSITE);
+            this.selectTexture(this.worldColorSlot, this.paletteGrayscale ? MODE_GRAY_COMPOSITE : MODE_COMPOSITE);
             this.appendQuad(0, 0, this.framebufferWidth, this.framebufferHeight, 0, 1, 1, 0, OPAQUE_WHITE, 0);
             this.flush();
         }
 
-        glEnable(GL_BLEND);
-        glActiveTexture(GL_TEXTURE1);
-        glBindTexture(GL_TEXTURE_2D, this.paletteTexture);
-        glActiveTexture(GL_TEXTURE0);
+        this.blending           = true;
+        this.paletteUnitTexture = this.paletteTexture;
 
         this.batchTexture  = 0;
         this.worldFinished = true;
     }
 
     /**
-     * Binds the SD compose target for the caller's interface program before presentation.
+     * Returns the SD compose target for the caller's interface drawing before presentation.
      *
-     * @return the target's framebuffer, bound with a viewport of {@link #getSdInterfaceWidth} by {@link #getSdInterfaceHeight}
+     * @return the target, {@link #getSdInterfaceWidth} by {@link #getSdInterfaceHeight} pixels
      * @throws IllegalStateException if no SD present is pending
      */
-    public int beginSdInterface() {
+    public @NotNull RenderTarget beginSdInterface() {
         if (!this.sdPresentPending) {
             throw Exceptions.newIllegalStateException("No SD frame waits for its interface.");
         }
 
         this.flush();
-        glBindFramebuffer(GL_FRAMEBUFFER, this.sdFramebuffer);
-        glViewport(0, 0, this.sdTargetWidth, this.sdTargetHeight);
 
-        return this.sdFramebuffer;
+        return this.requireSdTarget();
     }
 
     /**
      * Begins an SD frame without a world (the menus with SD graphics): the SD compose target of the window's {@code 480}-line game size times
-     * {@link #SD_COMPOSE_SCALE}, cleared to black, bound for the caller's drawing, and presented by {@link #presentSd} as a game frame is.
+     * {@link #SD_COMPOSE_SCALE}, cleared to black, for the caller's drawing, and presented by {@link #presentSd} as a game frame is.
      *
      * @param windowWidth  the window framebuffer width
      * @param windowHeight the window framebuffer height
-     * @return the target's framebuffer, bound with a viewport of {@link #getSdInterfaceWidth} by {@link #getSdInterfaceHeight}
+     * @return the target, {@link #getSdInterfaceWidth} by {@link #getSdInterfaceHeight} pixels
      * @throws IllegalStateException if the renderer is closed or the window dimensions are invalid
      */
-    public int beginSdFrame(int windowWidth, int windowHeight) {
+    public @NotNull RenderTarget beginSdFrame(int windowWidth, int windowHeight) {
         if (this.closed || windowWidth <= 0 || windowHeight <= 0) {
             throw Exceptions.newIllegalStateException("The renderer or frame dimensions are invalid.");
         }
@@ -2727,13 +2762,30 @@ public final class WorldRenderer implements AutoCloseable {
         int width = Math.max(1, Math.round(windowWidth * SD_TARGET_HEIGHT / (float) windowHeight));
 
         this.bindSdCompose(width * SD_COMPOSE_SCALE, SD_TARGET_HEIGHT * SD_COMPOSE_SCALE);
-        glDisable(GL_SCISSOR_TEST);
-        glClearColor(0, 0, 0, 1);
-        glClear(GL_COLOR_BUFFER_BIT);
+
+        RenderTarget target = this.requireSdTarget();
+        RenderPass clearPass = this.device.beginPass(target);
+
+        clearPass.clear(COLOR_TARGET, 0, 0, 0, 1);
+        clearPass.end();
 
         this.sdPresentPending = true;
 
-        return this.sdFramebuffer;
+        return target;
+    }
+
+    /**
+     * @return the SD compose target
+     * @throws IllegalStateException if no SD frame created it yet
+     */
+    private @NotNull RenderTarget requireSdTarget() {
+        RenderTarget target = this.sdTarget;
+
+        if (target == null) {
+            throw Exceptions.newIllegalStateException("No SD frame created the SD compose target.");
+        }
+
+        return target;
     }
 
     /**
@@ -2745,20 +2797,15 @@ public final class WorldRenderer implements AutoCloseable {
         }
 
         this.flush();
-        this.program.use();
-        glBindVertexArray(this.vertexArray);
-        glDisable(GL_SCISSOR_TEST);
-        glDisable(GL_BLEND);
-        glActiveTexture(GL_TEXTURE0);
-        glBindFramebuffer(GL_FRAMEBUFFER, 0);
-        glViewport(0, 0, this.framebufferWidth, this.framebufferHeight);
-        glUniform2f(this.framebufferUniform, this.framebufferWidth, this.framebufferHeight);
+        this.drawTarget   = this.device.getWindowTarget();
+        this.blending     = false;
+        this.worldClipped = false;
+        this.framebufferUniform.set(this.framebufferWidth, this.framebufferHeight);
+
         this.presentComposedClassicWorld();
-        glEnable(GL_BLEND);
-        glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-        glActiveTexture(GL_TEXTURE1);
-        glBindTexture(GL_TEXTURE_2D, this.paletteTexture);
-        glActiveTexture(GL_TEXTURE0);
+
+        this.blending           = true;
+        this.paletteUnitTexture = this.paletteTexture;
 
         this.batchTexture     = 0;
         this.sdPresentPending = false;
@@ -2771,9 +2818,6 @@ public final class WorldRenderer implements AutoCloseable {
         this.finishWorld();
         this.presentSd();
         this.flush();
-        glDisable(GL_SCISSOR_TEST);
-        glBindVertexArray(0);
-        glUseProgram(0);
     }
 
     /**
@@ -2822,18 +2866,9 @@ public final class WorldRenderer implements AutoCloseable {
         int copyTop = firstTileRow << INDEX_TILE_SHIFT;
         int copyBottom = Math.min(this.viewHeight, lastTileRow + 1 << INDEX_TILE_SHIFT);
 
-        glActiveTexture(GL_TEXTURE2);
-        glBindTexture(GL_TEXTURE_2D, this.destinationIndexTexture);
-        glReadBuffer(GL_COLOR_ATTACHMENT2);
-        glCopyTexSubImage2D(GL_TEXTURE_2D,
-                            0,
-                            copyLeft,
-                            this.framebufferHeight - copyBottom,
-                            copyLeft,
-                            this.framebufferHeight - copyBottom,
-                            copyRight - copyLeft,
-                            copyBottom - copyTop);
-        glActiveTexture(GL_TEXTURE0);
+        this.requirePass().copyToTexture(INDEX_TARGET, copyLeft, copyTop,
+                                         requireTexture(this.destinationIndexTexture), copyLeft, copyTop,
+                                         copyRight - copyLeft, copyBottom - copyTop);
 
         int stamp = ++this.indexStamp;
 
@@ -3081,6 +3116,7 @@ public final class WorldRenderer implements AutoCloseable {
         }
 
         this.advanceLevelEpoch();
+        this.endPass();
     }
 
     /**
@@ -3096,18 +3132,18 @@ public final class WorldRenderer implements AutoCloseable {
 
             if (lightingRow != this.lightingRowValue || lightingRows != this.lightingRowsValue) {
                 this.submitVertices();
-                glUniform1i(this.lightingRowUniform, lightingRow);
-                glUniform1i(this.lightingRowsUniform, lightingRows);
+                this.lightingRowUniform.set(lightingRow);
+                this.lightingRowsUniform.set(lightingRows);
                 this.lightingRowValue  = lightingRow;
                 this.lightingRowsValue = lightingRows;
             }
         } else if (indexed == MODE_FADE && uniform != this.cloakValueValue) {
             this.submitVertices();
-            glUniform1i(this.cloakValueUniform, uniform);
+            this.cloakValueUniform.set(uniform);
             this.cloakValueValue = uniform;
         } else if (indexed == MODE_DISTORTION && this.scale != this.distortionScaleValue) {
             this.submitVertices();
-            glUniform1f(this.distortionScaleUniform, this.scale);
+            this.distortionScaleUniform.set(this.scale);
             this.distortionScaleValue = this.scale;
         }
     }
@@ -3127,49 +3163,43 @@ public final class WorldRenderer implements AutoCloseable {
      */
     private void composeSd() {
         this.bindSdCompose(this.sdSourceWidth * SD_COMPOSE_SCALE, this.sdSourceHeight * SD_COMPOSE_SCALE);
-        glDisable(GL_BLEND);
-        glUniform2f(this.framebufferUniform, this.sdTargetWidth, this.sdTargetHeight);
+        this.blending = false;
+        this.framebufferUniform.set(this.sdTargetWidth, this.sdTargetHeight);
 
-        int filter = this.sdFilterMode >= SD_FILTER_LINEAR_COMPOSE ? GL_LINEAR : GL_NEAREST;
+        TextureSampling filter = this.sdFilterMode >= SD_FILTER_LINEAR_COMPOSE ? TextureSampling.LINEAR : TextureSampling.NEAREST;
 
-        glActiveTexture(GL_TEXTURE0);
-        glBindTexture(GL_TEXTURE_2D, this.sdSourceTexture);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, filter);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, filter);
-        this.batchTexture = 0;
-        this.selectTexture(this.sdSourceTexture, MODE_COPY);
+        requireTexture(this.sdSourceTexture).setSampling(filter);
+        this.batchTexture = NO_TEXTURE;
+        this.selectTexture(this.sdSourceSlot, MODE_COPY);
         this.appendQuad(0, 0, this.sdTargetWidth, this.sdTargetHeight, 0, 1, 1, 0, OPAQUE_WHITE, 0);
         this.flush();
-        glBindFramebuffer(GL_FRAMEBUFFER, 0);
-        glViewport(0, 0, this.framebufferWidth, this.framebufferHeight);
-        glUniform2f(this.framebufferUniform, this.framebufferWidth, this.framebufferHeight);
+
+        this.drawTarget = this.device.getWindowTarget();
+        this.framebufferUniform.set(this.framebufferWidth, this.framebufferHeight);
     }
 
     private void bindSdCompose(int width, int height) {
-        if (this.sdFramebuffer == 0) {
-            this.sdFramebuffer = glGenFramebuffers();
-            this.sdTexture     = glGenTextures();
+        RenderTarget target = this.sdTarget;
+
+        if (target == null) {
+            target        = this.device.createRenderTarget();
+            this.sdTarget = target;
         }
 
-        glBindFramebuffer(GL_FRAMEBUFFER, this.sdFramebuffer);
-
         if (this.sdTargetWidth != width || this.sdTargetHeight != height) {
-            glBindTexture(GL_TEXTURE_2D, this.sdTexture);
-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-            glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, (ByteBuffer) null);
-            glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, this.sdTexture, 0);
-            GraphicsDevice.getCurrent().selectColorTargets(SD_TARGET_COUNT);
+            int previousSlot = this.sdSlot;
+            Texture texture = this.device.createTexture(width, height, TextureFormat.RGBA8, TextureSampling.NEAREST);
 
-            if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
-                throw Exceptions.newIllegalStateException("The SD present framebuffer is incomplete.");
-            }
+            target.setColorTarget(COLOR_TARGET, texture);
+            this.closeTextureSlot(previousSlot);
 
+            this.sdTexture      = texture;
+            this.sdSlot         = this.addTextureSlot(texture);
             this.sdTargetWidth  = width;
             this.sdTargetHeight = height;
         }
 
-        glViewport(0, 0, width, height);
+        this.drawTarget = target;
     }
 
     /**
@@ -3178,53 +3208,49 @@ public final class WorldRenderer implements AutoCloseable {
      */
     private void resolveClassicWorld() {
         this.bindSdSource(this.worldTargetWidth, this.worldTargetHeight);
-        glUniform2f(this.framebufferUniform, this.sdSourceWidth, this.sdSourceHeight);
-        this.selectTexture(this.worldColorTexture, MODE_COMPOSITE);
+        this.framebufferUniform.set(this.sdSourceWidth, this.sdSourceHeight);
+
+        this.selectTexture(this.worldColorSlot, MODE_COMPOSITE);
         this.appendQuad(0, 0, this.sdSourceWidth, this.sdSourceHeight, 0, 1, 1, 0, OPAQUE_WHITE, 0);
         this.flush();
-        glBindFramebuffer(GL_FRAMEBUFFER, 0);
-        glViewport(0, 0, this.framebufferWidth, this.framebufferHeight);
-        glUniform2f(this.framebufferUniform, this.framebufferWidth, this.framebufferHeight);
+
+        this.drawTarget = this.device.getWindowTarget();
+        this.framebufferUniform.set(this.framebufferWidth, this.framebufferHeight);
     }
 
     private void bindSdSource(int width, int height) {
-        if (this.sdSourceFramebuffer == 0) {
-            this.sdSourceFramebuffer = glGenFramebuffers();
-            this.sdSourceTexture     = glGenTextures();
-        }
+        RenderTarget target = this.sdSourceTarget;
 
-        glBindFramebuffer(GL_FRAMEBUFFER, this.sdSourceFramebuffer);
+        if (target == null) {
+            target              = this.device.createRenderTarget();
+            this.sdSourceTarget = target;
+        }
 
         if (this.sdSourceWidth != width || this.sdSourceHeight != height) {
-            glBindTexture(GL_TEXTURE_2D, this.sdSourceTexture);
-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-            glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, (ByteBuffer) null);
-            glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, this.sdSourceTexture, 0);
-            GraphicsDevice.getCurrent().selectColorTargets(SD_TARGET_COUNT);
+            int previousSlot = this.sdSourceSlot;
+            Texture texture = this.device.createTexture(width, height, TextureFormat.RGBA8, TextureSampling.NEAREST);
 
-            if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
-                throw Exceptions.newIllegalStateException("The SD target framebuffer is incomplete.");
-            }
+            target.setColorTarget(COLOR_TARGET, texture);
+            this.closeTextureSlot(previousSlot);
 
-            this.sdSourceWidth  = width;
-            this.sdSourceHeight = height;
+            this.sdSourceTexture = texture;
+            this.sdSourceSlot    = this.addTextureSlot(texture);
+            this.sdSourceWidth   = width;
+            this.sdSourceHeight  = height;
         }
 
-        glViewport(0, 0, width, height);
+        this.drawTarget = target;
     }
 
     /**
      * Runs the second step of the SD present: draws the {@code 2x} target into the window with the second filter, or bicubically in mode {@code 3}.
      */
     private void presentComposedClassicWorld() {
-        int filter = this.sdFilterMode >= SD_FILTER_LINEAR_PRESENT ? GL_LINEAR : GL_NEAREST;
+        TextureSampling filter = this.sdFilterMode >= SD_FILTER_LINEAR_PRESENT ? TextureSampling.LINEAR : TextureSampling.NEAREST;
 
-        glBindTexture(GL_TEXTURE_2D, this.sdTexture);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, filter);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, filter);
-        this.batchTexture = 0;
-        this.selectTexture(this.sdTexture, this.sdFilterMode == SD_FILTER_BICUBIC ? MODE_BICUBIC : MODE_COPY);
+        requireTexture(this.sdTexture).setSampling(filter);
+        this.batchTexture = NO_TEXTURE;
+        this.selectTexture(this.sdSlot, this.sdFilterMode == SD_FILTER_BICUBIC ? MODE_BICUBIC : MODE_COPY);
         this.appendQuad(0, 0, this.framebufferWidth, this.framebufferHeight, 0, 1, 1, 0, OPAQUE_WHITE, 0);
         this.flush();
     }
@@ -3273,17 +3299,7 @@ public final class WorldRenderer implements AutoCloseable {
      * @param pixels the row-major palette indices
      */
     private void replaceFrame(@NotNull AtlasEntry entry, byte @NotNull [] pixels) {
-        ByteBuffer upload = MemoryUtil.memAlloc(pixels.length);
-
-        try {
-            upload.put(pixels).flip();
-            glBindTexture(GL_TEXTURE_2D, entry.texture);
-            glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
-            glTexSubImage2D(GL_TEXTURE_2D, 0, entry.horizontal, entry.vertical, entry.width, entry.height, GL_RED, GL_UNSIGNED_BYTE, upload);
-        } finally {
-            MemoryUtil.memFree(upload);
-        }
-
+        this.getSlotTexture(entry.texture).write(entry.horizontal, entry.vertical, entry.width, entry.height, ByteBuffer.wrap(pixels));
         this.batchTexture = 0;
     }
 
@@ -3299,15 +3315,9 @@ public final class WorldRenderer implements AutoCloseable {
         }
 
         if (this.atlasTextures.isEmpty() || this.atlasVertical + height > ATLAS_SIZE) {
-            int texture = glGenTextures();
+            Texture page = this.device.createTexture(ATLAS_SIZE, ATLAS_SIZE, TextureFormat.R8, TextureSampling.NEAREST);
 
-            this.atlasTextures.add(texture);
-            glBindTexture(GL_TEXTURE_2D, texture);
-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-            glTexImage2D(GL_TEXTURE_2D, 0, GL_R8, ATLAS_SIZE, ATLAS_SIZE, 0, GL_RED, GL_UNSIGNED_BYTE, (ByteBuffer) null);
+            this.atlasTextures.add(this.addTextureSlot(page));
             this.atlasHorizontal = 0;
             this.atlasVertical   = 0;
             this.atlasRowHeight  = 0;
@@ -3315,16 +3325,8 @@ public final class WorldRenderer implements AutoCloseable {
 
         int texture = this.atlasTextures.getLast();
         AtlasEntry entry = createEntry(texture, this.atlasHorizontal, this.atlasVertical, pixels, width, height);
-        ByteBuffer upload = MemoryUtil.memAlloc(pixels.length);
 
-        try {
-            upload.put(pixels).flip();
-            glBindTexture(GL_TEXTURE_2D, texture);
-            glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
-            glTexSubImage2D(GL_TEXTURE_2D, 0, entry.horizontal, entry.vertical, width, height, GL_RED, GL_UNSIGNED_BYTE, upload);
-        } finally {
-            MemoryUtil.memFree(upload);
-        }
+        this.getSlotTexture(texture).write(entry.horizontal, entry.vertical, width, height, ByteBuffer.wrap(pixels));
 
         this.atlasHorizontal += width;
         this.atlasRowHeight = Math.max(this.atlasRowHeight, height);
@@ -3339,13 +3341,6 @@ public final class WorldRenderer implements AutoCloseable {
 
         this.flush();
         this.worldClipped = clipped;
-
-        if (clipped) {
-            glEnable(GL_SCISSOR_TEST);
-            glScissor(0, this.framebufferHeight - this.viewHeight, this.viewWidth, this.viewHeight);
-        } else {
-            glDisable(GL_SCISSOR_TEST);
-        }
     }
 
     private void selectTexture(int texture, int indexed) {
@@ -3401,6 +3396,7 @@ public final class WorldRenderer implements AutoCloseable {
         }
 
         this.submitVertices();
+        this.endPass();
     }
 
     private void submitVertices() {
@@ -3409,18 +3405,126 @@ public final class WorldRenderer implements AutoCloseable {
         }
 
         this.vertices.flip();
-        glBindTexture(GL_TEXTURE_2D, this.batchTexture);
-        glUniform1i(this.indexedUniform, this.batchIndexed);
-        glBindBuffer(GL_ARRAY_BUFFER, this.vertexBuffer);
-        glBufferSubData(GL_ARRAY_BUFFER, 0, this.vertices);
-        glDrawArrays(GL_TRIANGLES, 0, this.vertices.remaining() / VERTEX_FLOATS);
+
+        int vertexCount = this.vertices.remaining() / VERTEX_FLOATS;
+        RenderPass current = this.requirePass();
+
+        current.setTexture(IMAGE_UNIT, this.textureSlots.get(this.batchTexture));
+        this.indexedUniform.set(this.batchIndexed);
+        this.vertexBuffer.write(0, this.vertices);
+        current.draw(this.vertexBuffer, 0, vertexCount);
         this.vertices.clear();
+    }
+
+    /**
+     * Returns the pass of the current flush, beginning it on the draw target with this renderer's state: the blending, the world clip, the
+     * program and the palette, destination index and lighting textures.
+     *
+     * @return the pass
+     * @throws IllegalStateException if no frame chose a draw target
+     */
+    private @NotNull RenderPass requirePass() {
+        RenderPass current = this.pass;
+
+        if (current != null) {
+            return current;
+        }
+
+        RenderTarget target = this.drawTarget;
+
+        if (target == null) {
+            throw Exceptions.newIllegalStateException("The renderer draws within a frame.");
+        }
+
+        current = this.device.beginPass(target);
+        current.setBlendMode(this.blending ? BlendMode.ALPHA : BlendMode.REPLACE);
+
+        if (this.worldClipped) {
+            current.setScissor(0, 0, this.viewWidth, this.viewHeight);
+        }
+
+        current.setProgram(this.program);
+        current.setTexture(PALETTE_UNIT, this.paletteUnitTexture);
+        current.setTexture(DESTINATION_UNIT, this.destinationIndexTexture);
+        current.setTexture(LIGHTING_UNIT, this.lightingTexture);
+        this.pass = current;
+
+        return current;
+    }
+
+    /**
+     * Ends the pass of the current flush, if one is open.
+     */
+    private void endPass() {
+        RenderPass current = this.pass;
+
+        if (current != null) {
+            this.pass = null;
+            current.end();
+        }
+    }
+
+    /**
+     * Gives a texture a slot ({@link #textureSlots}).
+     *
+     * @param texture the texture, closed with its slot
+     * @return the slot
+     */
+    private int addTextureSlot(@NotNull Texture texture) {
+        Integer free = this.freeTextureSlots.pollLast();
+
+        if (free == null) {
+            this.textureSlots.add(texture);
+
+            return this.textureSlots.size() - 1;
+        }
+
+        this.textureSlots.set(free, texture);
+
+        return free;
+    }
+
+    /**
+     * @param slot the slot of a texture
+     * @return the texture of the slot
+     * @throws IllegalStateException if the slot holds no texture
+     */
+    private @NotNull Texture getSlotTexture(int slot) {
+        Texture texture = this.textureSlots.get(slot);
+
+        if (texture == null) {
+            throw Exceptions.newIllegalStateException("Texture slot {0} holds no texture.", slot);
+        }
+
+        return texture;
+    }
+
+    /**
+     * Closes the texture of a slot and frees the slot; {@link #NO_TEXTURE} closes nothing.
+     *
+     * @param slot the slot
+     */
+    private void closeTextureSlot(int slot) {
+        Texture texture = this.textureSlots.get(slot);
+
+        if (texture == null) {
+            return;
+        }
+
+        this.textureSlots.set(slot, null);
+        this.freeTextureSlots.addLast(slot);
+
+        if (this.batchTexture == slot) {
+            this.batchTexture = NO_TEXTURE;
+        }
+
+        texture.close();
     }
 
     private void clearMap() {
         for (AtlasEntry entry : this.warpFrames.reversed().values()) {
             IgnoreException.execute(
-                    () -> glDeleteTextures(entry.texture)
+                    () -> this.closeTextureSlot(entry.texture)
             );
         }
 
@@ -3434,18 +3538,31 @@ public final class WorldRenderer implements AutoCloseable {
             int texture = this.atlasTextures.get(index);
 
             IgnoreException.execute(
-                    () -> glDeleteTextures(texture)
+                    () -> this.closeTextureSlot(texture)
             );
         }
 
         this.atlasTextures.clear();
 
+        Texture lighting = this.lightingTexture;
+        Texture palette = this.paletteTexture;
+
+        this.lightingTexture    = null;
+        this.paletteTexture     = null;
+        this.paletteUnitTexture = null;
+
         IgnoreException.execute(
-                () -> glDeleteTextures(this.lightingTexture),
-                () -> glDeleteTextures(this.paletteTexture)
+                () -> {
+                    if (lighting != null) {
+                        lighting.close();
+                    }
+                },
+                () -> {
+                    if (palette != null) {
+                        palette.close();
+                    }
+                }
         );
-        this.lightingTexture = 0;
-        this.paletteTexture  = 0;
 
         Arrays.fill(this.spriteEntries, null);
         this.mapTiles         = null;
@@ -3520,21 +3637,29 @@ public final class WorldRenderer implements AutoCloseable {
         this.closed = true;
 
         IgnoreException.execute(
-                () -> glDeleteTextures(this.sdTexture),
-                () -> glDeleteFramebuffers(this.sdFramebuffer),
-                () -> glDeleteTextures(this.sdSourceTexture),
-                () -> glDeleteFramebuffers(this.sdSourceFramebuffer),
-                () -> glDeleteTextures(this.destinationIndexTexture),
-                () -> glDeleteTextures(this.worldIndexTexture),
-                () -> glDeleteTextures(this.worldEffectTexture),
-                () -> glDeleteTextures(this.worldColorTexture),
-                () -> glDeleteFramebuffers(this.worldFramebuffer),
+                this::endPass,
+                () -> this.closeTextureSlot(this.sdSlot),
+                () -> {
+                    if (this.sdTarget != null) {
+                        this.sdTarget.close();
+                    }
+                },
+                () -> this.closeTextureSlot(this.sdSourceSlot),
+                () -> {
+                    if (this.sdSourceTarget != null) {
+                        this.sdSourceTarget.close();
+                    }
+                },
+                this::closeWorldTextures,
+                () -> {
+                    if (this.worldTarget != null) {
+                        this.worldTarget.close();
+                    }
+                },
                 this::clearMap,
-                () -> glDeleteTextures(this.whiteTexture),
-                () -> MemoryUtil.memFree(this.vertices),
-                () -> glDeleteBuffers(this.vertexBuffer),
-                () -> glDeleteVertexArrays(this.vertexArray),
-                () -> this.program.close()
+                () -> this.closeTextureSlot(this.whiteTexture),
+                this.vertexBuffer::close,
+                this.program::close
         );
     }
 }

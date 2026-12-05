@@ -65,22 +65,22 @@ public final class LanGameOptions {
         }
 
         ByteBuffer buffer = ByteBuffer.wrap(data).order(ByteOrder.LITTLE_ENDIAN);
-        int typeIdentifier = buffer.get() & BYTE_MASK;
-        int leagueIdentifier = buffer.get() & BYTE_MASK;
-        int subtypeIdentifier = buffer.getShort() & WORD_MASK;
+        int typeId = buffer.get() & BYTE_MASK;
+        int leagueId = buffer.get() & BYTE_MASK;
+        int subtypeId = buffer.getShort() & WORD_MASK;
         int subtypeValue = buffer.getInt();
         byte[] options = new byte[GameTemplate.OPTION_COUNT];
 
         buffer.get(options);
 
-        return new LanGameOptions(typeIdentifier, leagueIdentifier, subtypeIdentifier, subtypeValue, options, buffer.getInt(), buffer.getInt());
+        return new LanGameOptions(typeId, leagueId, subtypeId, subtypeValue, options, buffer.getInt(), buffer.getInt());
     }
 
 
-    private final int typeIdentifier;
-    private final int leagueIdentifier;
+    private final int typeId;
+    private final int leagueId;
 
-    private final int subtypeIdentifier;
+    private final int subtypeId;
     private final int subtypeValue;
 
     private final byte @NotNull [] options;
@@ -92,17 +92,17 @@ public final class LanGameOptions {
     /**
      * Creates a {@link LanGameOptions} instance.
      *
-     * @param typeIdentifier    the type id
-     * @param leagueIdentifier  the league id
-     * @param subtypeIdentifier the sub type id (Top vs Bottom: the number of top slots)
-     * @param subtypeValue      the sub type value
-     * @param options           the eleven option bytes
-     * @param victoryValue      the victory value
-     * @param resourcesValue    the resources value
+     * @param typeId         the type id
+     * @param leagueId       the league id
+     * @param subtypeId      the sub type id (Top vs Bottom: the number of top slots)
+     * @param subtypeValue   the sub type value
+     * @param options        the eleven option bytes
+     * @param victoryValue   the victory value
+     * @param resourcesValue the resources value
      * @throws IllegalArgumentException if there are not eleven option bytes
      */
-    public LanGameOptions(int typeIdentifier, int leagueIdentifier,
-                          int subtypeIdentifier, int subtypeValue,
+    public LanGameOptions(int typeId, int leagueId,
+                          int subtypeId, int subtypeValue,
                           byte @NotNull [] options,
                           int victoryValue,
                           int resourcesValue) {
@@ -110,11 +110,11 @@ public final class LanGameOptions {
             throw Exceptions.newIllegalArgumentException("A game type has eleven option bytes.");
         }
 
-        this.typeIdentifier   = typeIdentifier;
-        this.leagueIdentifier = leagueIdentifier;
+        this.typeId   = typeId;
+        this.leagueId = leagueId;
 
-        this.subtypeIdentifier = subtypeIdentifier;
-        this.subtypeValue      = subtypeValue;
+        this.subtypeId    = subtypeId;
+        this.subtypeValue = subtypeValue;
 
         this.options = options.clone();
 
@@ -127,14 +127,14 @@ public final class LanGameOptions {
      * @return the type id
      */
     public int getTypeId() {
-        return this.typeIdentifier;
+        return this.typeId;
     }
 
     /**
      * @return the sub type id; Top vs Bottom's number of top slots
      */
     public int getSubTypeId() {
-        return this.subtypeIdentifier;
+        return this.subtypeId;
     }
 
     /**
@@ -163,7 +163,7 @@ public final class LanGameOptions {
      * @return {@code true} if the game type is Top vs Bottom, {@code false} otherwise
      */
     public boolean isTopVsBottom() {
-        return this.typeIdentifier == GameTemplate.TYPE_TOP_VS_BOTTOM;
+        return this.typeId == GameTemplate.TYPE_TOP_VS_BOTTOM;
     }
 
     /**
@@ -198,8 +198,8 @@ public final class LanGameOptions {
     public byte @NotNull [] encode() {
         ByteBuffer buffer = ByteBuffer.allocate(SIZE).order(ByteOrder.LITTLE_ENDIAN);
 
-        buffer.put((byte) this.typeIdentifier).put((byte) this.leagueIdentifier)
-              .putShort((short) this.subtypeIdentifier).putInt(this.subtypeValue).put(this.options)
+        buffer.put((byte) this.typeId).put((byte) this.leagueId)
+              .putShort((short) this.subtypeId).putInt(this.subtypeValue).put(this.options)
               .putInt(this.victoryValue).putInt(this.resourcesValue);
 
         return buffer.array();

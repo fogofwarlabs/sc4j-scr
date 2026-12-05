@@ -20,7 +20,7 @@ import java.util.List;
  * Defines the emulator descriptor tree and native object payload.
  */
 public final class EudSampleDefinition extends SampleDefinition<EudSample> {
-    private static final int SAMPLE_IDENTIFIER = 10;
+    private static final int SAMPLE_ID = 10;
 
     private static final int REGION_PAYLOAD_BYTES = 36;
     private static final int PREFIX_BYTES = 19;
@@ -164,7 +164,7 @@ public final class EudSampleDefinition extends SampleDefinition<EudSample> {
      * Creates a {@link EudSampleDefinition} instance.
      */
     public EudSampleDefinition() {
-        super(SAMPLE_IDENTIFIER, "eud", EudSample.class, MAXIMUM_PAYLOAD_BYTES);
+        super(SAMPLE_ID, "eud", EudSample.class, MAXIMUM_PAYLOAD_BYTES);
     }
 
 

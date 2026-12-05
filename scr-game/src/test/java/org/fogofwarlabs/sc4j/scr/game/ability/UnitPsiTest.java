@@ -3,19 +3,21 @@ package org.fogofwarlabs.sc4j.scr.game.ability;
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
-import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
-import org.fogofwarlabs.sc4j.scr.game.frame.UnitPhase;
 import org.fogofwarlabs.sc4j.scr.game.order.OrderPool;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTypes;
+import org.fogofwarlabs.sc4j.scr.game.replay.ReplayRuntime;
 import org.fogofwarlabs.sc4j.scr.game.sprite.Sprite;
 import org.fogofwarlabs.sc4j.scr.game.sprite.SpriteImage;
 import org.fogofwarlabs.sc4j.scr.game.sprite.SpriteImagePool;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.fogofwarlabs.sc4j.scr.game.terrain.GameMap;
+import org.fogofwarlabs.sc4j.scr.game.test.RunningGameScenario;
+import org.fogofwarlabs.sc4j.scr.game.test.SnapshotRoundTripScenario;
+import org.fogofwarlabs.sc4j.scr.game.test.SystemSnapshotScenario;
 import org.fogofwarlabs.sc4j.scr.game.unit.*;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -27,7 +29,7 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 
 /**
- * Verifies psi provider fields, their power bounds and the power state of buildings inside them.
+ * Verifies psi provider fields, their power bounds, the power state of buildings inside them and the state snapshot of the providers.
  */
 @RequiresInstallation
 final class UnitPsiTest {
@@ -51,7 +53,6 @@ final class UnitPsiTest {
     private static final int SPRITE_CAPACITY = 8;
     private static final int IMAGE_CAPACITY = 64;
     private static final int ORDER_CAPACITY = 8;
-    private static final int DISPLAY_REFRESH_LENGTH = 6;
 
     private static final int PYLON_X = 512;
     private static final int SECOND_PYLON_X = 1536;
@@ -85,7 +86,7 @@ final class UnitPsiTest {
     }
 
     private static @NotNull Game createState() {
-        Game game = Game.create(gameData, new GameMap(MAP_SIZE, MAP_SIZE, TILESET, new int[TILE_COUNT]), new LcgRandom(0));
+        Game game = Game.create(gameData, new GameMap(MAP_SIZE, MAP_SIZE, TILESET, new int[TILE_COUNT]), 0);
 
         game.getUnitSystem().initializeUnitPool(UNIT_CAPACITY);
         game.getSpriteSystem().initializeSpritePool(SPRITE_CAPACITY);
@@ -111,6 +112,22 @@ final class UnitPsiTest {
         unit.setPrimaryOrder(ScrOrderIds.NOTHING);
 
         return unit;
+    }
+
+    /**
+     * Starts the running game of {@link RunningGameScenario} and gives both of its players a psi provider.
+     *
+     * @return the started runtime
+     * @throws IOException if the replay cannot be read
+     */
+    private static @NotNull ReplayRuntime startWithPsiProviders() throws IOException {
+        Assertions.assertNotNull(gameData);
+
+        ReplayRuntime runtime = RunningGameScenario.start(gameData);
+
+        RunningGameScenario.createPsiProviders(runtime);
+
+        return runtime;
     }
 
 
@@ -206,17 +223,12 @@ final class UnitPsiTest {
         unitPool.insertCreatedUnit(gateway);
         gateway.setStatus(gateway.getStatus() | UnitStatusFlags.COMPLETED | UnitStatusFlags.DISABLED);
 
-        UnitPhase.Context context = new UnitPhase.Context(UnitPhase.INITIAL_PRIMARY_REDISTRIBUTION_TIMER,
-                                                          UnitPhase.INITIAL_SECONDARY_REDISTRIBUTION_TIMER);
-
-        context.getDisplayState().initializeDisplayRefresh(new long[DISPLAY_REFRESH_LENGTH]);
-
         int[] playerTypes = new int[PlayerTable.PLAYER_SLOTS];
 
         playerTypes[PLAYER] = PlayerTypes.HUMAN;
 
         game.getPsi().initializeProvider(pylon, INSTRUCTION_LIMIT);
-        game.getUnitPhase().refreshBuildingPower(context, playerTypes, INSTRUCTION_LIMIT);
+        game.getUnitPhase().refreshBuildingPower(playerTypes, INSTRUCTION_LIMIT);
 
         Assertions.assertEquals(0, gateway.getStatus() & UnitStatusFlags.DISABLED);
 
@@ -231,7 +243,7 @@ final class UnitPsiTest {
         Assertions.assertEquals(ENABLE_ANIMATION, poweredGatewayImage.getAnimationType());
 
         game.getPsi().removeProvider(pylon);
-        game.getUnitPhase().refreshBuildingPower(context, playerTypes, INSTRUCTION_LIMIT);
+        game.getUnitPhase().refreshBuildingPower(playerTypes, INSTRUCTION_LIMIT);
 
         Assertions.assertEquals(DISABLED_STATUS, gateway.getStatus() & UnitStatusFlags.DISABLED);
 
@@ -241,5 +253,52 @@ final class UnitPsiTest {
 
         Assertions.assertEquals(DISABLE_ANIMATION, unpoweredGatewayImage.getAnimationType());
         Assertions.assertEquals(0, game.getBuildingPowerRefresh());
+    }
+
+    @Test
+    void read_snapshot_should_link_the_first_provider_and_sample_the_coverage_mask() throws IOException {
+        Game source = createState();
+        Game target = createState();
+        Unit pylon = createUnit(source, ScrUnitIds.PROTOSS_PYLON, PYLON_X, PLAYER);
+
+        createUnit(target, ScrUnitIds.PROTOSS_PYLON, PYLON_X, PLAYER);
+        source.getPsi().initializeProvider(pylon, INSTRUCTION_LIMIT);
+
+        SystemSnapshotScenario.copySnapshot(source.getPsi(), target.getPsi());
+
+        Assertions.assertEquals(pylon.getIndex(), target.getPsi().getFirstProviderIndex());
+        Assertions.assertTrue(target.getPsi().isPowered(PLAYER, PYLON_X, UNIT_Y), "the read provider powers its field");
+    }
+
+    @Test
+    void read_snapshot_should_clear_the_first_provider_of_a_snapshot_without_one() throws IOException {
+        Game game = createState();
+        Unit pylon = createUnit(game, ScrUnitIds.PROTOSS_PYLON, PYLON_X, PLAYER);
+
+        game.getPsi().initializeProvider(pylon, INSTRUCTION_LIMIT);
+
+        SystemSnapshotScenario.copySnapshot(createState().getPsi(), game.getPsi());
+
+        Assertions.assertEquals(0, game.getPsi().getFirstProviderIndex());
+        Assertions.assertFalse(game.getPsi().isPowered(PLAYER, PYLON_X, UNIT_Y));
+    }
+
+    @Test
+    void read_snapshot_should_reject_a_provider_of_a_game_without_unit_pool() {
+        Game source = createState();
+        Unit pylon = createUnit(source, ScrUnitIds.PROTOSS_PYLON, PYLON_X, PLAYER);
+        Game target = Game.create(gameData, new GameMap(MAP_SIZE, MAP_SIZE, TILESET, new int[TILE_COUNT]), 0);
+
+        source.getPsi().initializeProvider(pylon, INSTRUCTION_LIMIT);
+
+        Assertions.assertThrows(IOException.class, () -> SystemSnapshotScenario.copySnapshot(source.getPsi(), target.getPsi()));
+    }
+
+    @Test
+    void read_snapshot_should_restore_equal_state_and_ticks() throws IOException {
+        Assertions.assertNotNull(gameData);
+
+        SnapshotRoundTripScenario.checkRoundTrip(UnitPsiTest::startWithPsiProviders,
+                                                 Game::getPsi, SnapshotRoundTripScenario.copyFromLaterGame(gameData, Game::getPsi));
     }
 }

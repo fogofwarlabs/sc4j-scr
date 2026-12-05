@@ -80,8 +80,6 @@ final class AddedImageTest {
      */
     private static void collectFrames(@NotNull ReplayRuntime runtime, @NotNull Sprite sprite, int frames, @NotNull Set<Integer> sets,
                                       @NotNull Set<Boolean> mirrored) {
-        Game game = runtime.getGame();
-
         for (int frame = 0; frame < frames && sprite.getMainImage() != null; frame++) {
             SpriteImage image = sprite.getMainImage();
 
@@ -93,7 +91,7 @@ final class AddedImageTest {
                 Assertions.assertTrue(image.getDrawnFrameIndex() < AddedGraphicsScenario.FRAME_COUNT);
             }
 
-            Assertions.assertTrue(runtime.step(0, game.getCurrentFrame() * runtime.getFrameDuration()));
+            Assertions.assertTrue(runtime.step(0));
         }
     }
 

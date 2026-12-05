@@ -14,10 +14,12 @@ public final class RecordingTextPresenter implements ScrTextPresenter {
      */
     public static final class Chat implements ScrShownText {
         private final @NotNull ScrChatText chat;
+
         private @Nullable String shownText;
 
         private Chat(@NotNull ScrChatText chat) {
-            this.chat      = chat;
+            this.chat = chat;
+
             this.shownText = null;
         }
 
@@ -78,11 +80,13 @@ public final class RecordingTextPresenter implements ScrTextPresenter {
     public static final class LineMapText implements ScrShownText {
         private final @NotNull String text;
         private final @NotNull Locale target;
+
         private @Nullable String shownText;
 
         private LineMapText(@NotNull String text, @NotNull Locale target) {
-            this.text      = text;
-            this.target    = target;
+            this.text   = text;
+            this.target = target;
+
             this.shownText = null;
         }
 
@@ -117,20 +121,21 @@ public final class RecordingTextPresenter implements ScrTextPresenter {
     }
 
     private final @NotNull List<@NotNull String> mapTexts;
-    private final @NotNull Map<@NotNull String, @NotNull String> shownMapTexts;
     private final @NotNull List<@NotNull Chat> chats;
     private final @NotNull List<@NotNull LineMapText> lineMapTexts;
+
+    private final @NotNull Map<@NotNull String, @NotNull String> shownMapTexts;
     private boolean originalTextsShown;
 
     /**
      * Creates a {@link RecordingTextPresenter} instance that has recorded nothing.
      */
     public RecordingTextPresenter() {
-        this.mapTexts      = new ArrayList<>();
-        this.shownMapTexts = new HashMap<>();
-        this.chats         = new ArrayList<>();
-        this.lineMapTexts  = new ArrayList<>();
+        this.mapTexts     = new ArrayList<>();
+        this.chats        = new ArrayList<>();
+        this.lineMapTexts = new ArrayList<>();
 
+        this.shownMapTexts      = new HashMap<>();
         this.originalTextsShown = false;
     }
 

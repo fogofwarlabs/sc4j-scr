@@ -1,7 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.content;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.content.type.ImageType;
+import org.fogofwarlabs.sc4j.engine.content.type.VisualType;
 import org.fogofwarlabs.sc4j.scr.content.table.ScrDatKind;
 import org.fogofwarlabs.sc4j.scr.data.format.dat.DatTable;
 import org.fogofwarlabs.sc4j.scr.data.format.dat.ImagesDat;
@@ -33,10 +33,20 @@ public final class ScrAddedImage {
                                                                       ImagesDat.LIFTOFF_DUST_OVERLAY);
 
     /**
+     * The number of overlay tables, attack through shield.
+     */
+    private static final int OVERLAY_TABLE_COUNT = ScrImageTypeView.OVERLAY_SHIELD + 1;
+    /**
+     * The values of one overlay position: x and y.
+     */
+    private static final int POSITION_VALUES = 2;
+    private static final int WORD_MASK = 0xFFFF;
+
+    /**
      * Builds {@link ScrAddedImage} instances.
      */
     public static final class Builder {
-        private final @NotNull ImageType type;
+        private final @NotNull VisualType type;
         private final int baseImage;
 
         private final @NotNull ScrAddedDatValues values;
@@ -52,7 +62,7 @@ public final class ScrAddedImage {
          * @param images    the installed {@code images.dat} table the values are read from
          * @throws IllegalArgumentException if the base image is not a native entry
          */
-        public Builder(@NotNull ImageType type, int baseImage, @NotNull DatTable images) {
+        public Builder(@NotNull VisualType type, int baseImage, @NotNull DatTable images) {
             this.type      = type;
             this.baseImage = baseImage;
 
@@ -144,17 +154,7 @@ public final class ScrAddedImage {
         }
     }
 
-    /**
-     * The number of overlay tables, attack through shield.
-     */
-    private static final int OVERLAY_TABLE_COUNT = ScrImageTypeView.OVERLAY_SHIELD + 1;
-    /**
-     * The values of one overlay position: x and y.
-     */
-    private static final int POSITION_VALUES = 2;
-    private static final int WORD_MASK = 0xFFFF;
-
-    private final @NotNull ImageType type;
+    private final @NotNull VisualType type;
     private final int baseImage;
 
     private final @NotNull ScrAddedDatValues values;
@@ -175,7 +175,7 @@ public final class ScrAddedImage {
     /**
      * @return the engine identity of the image
      */
-    public @NotNull ImageType getType() {
+    public @NotNull VisualType getType() {
         return this.type;
     }
 

@@ -1,7 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.unit;
 
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
-import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.data.format.dat.UnitsDat;
@@ -55,6 +54,10 @@ final class UnitInitializerTest {
     private static final int MAP_DIMENSION = 64;
     private static final int MAP_TILE_COUNT = MAP_DIMENSION * MAP_DIMENSION;
     private static final int IMAGE_CAPACITY = 2;
+    /**
+     * The pool index of the unit a scenario links to the unit at pool index {@code 1}.
+     */
+    private static final int LINKED_POOL_INDEX = 2;
     /**
      * The image capacity of the worker initialization test.
      */
@@ -137,7 +140,7 @@ final class UnitInitializerTest {
 
     @Test
     void initialize_should_set_up_a_marine_without_committing_its_pool_slot() {
-        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, 0, new int[MAP_TILE_COUNT]), new LcgRandom(0));
+        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, 0, new int[MAP_TILE_COUNT]), 0);
 
         game.getUnitSystem().initializeUnitPool(1);
         game.getSpriteSystem().initializeSpritePool(1);
@@ -184,9 +187,9 @@ final class UnitInitializerTest {
 
     @Test
     void initialize_should_reset_the_role_state_and_keep_the_resource_and_link_state() {
-        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, 0, new int[MAP_TILE_COUNT]), new LcgRandom(0));
+        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, 0, new int[MAP_TILE_COUNT]), 0);
 
-        game.getUnitSystem().initializeUnitPool(1);
+        game.getUnitSystem().initializeUnitPool(LINKED_POOL_INDEX);
         game.getSpriteSystem().initializeSpritePool(1);
         game.getSpriteSystem().initializeImagePool(IMAGE_CAPACITY);
 
@@ -195,7 +198,7 @@ final class UnitInitializerTest {
         Assertions.assertNotNull(unitPool);
 
         Unit unit = unitPool.getUnit(1);
-        Unit linked = UnitTestUtils.createUnit(2);
+        Unit linked = unitPool.getUnit(LINKED_POOL_INDEX);
         int marineType = ScrUnitIds.TERRAN_MARINE;
 
         UnitStorageConstructor.clearBeforeInnerInitialization(unit);
@@ -239,12 +242,12 @@ final class UnitInitializerTest {
                 ScrUnitIds.HERO_ARTANIS
         }) {
             for (int modifierIndex = 0; modifierIndex < SPEED_MODIFIERS.length; modifierIndex++) {
-                Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, 0, new int[MAP_TILE_COUNT]), new LcgRandom(0));
+                Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, 0, new int[MAP_TILE_COUNT]), 0);
 
                 game.getSpriteSystem().initializeSpritePool(1);
                 game.getSpriteSystem().initializeImagePool(IMAGE_CAPACITY);
 
-                Unit unit = UnitTestUtils.createUnit(1);
+                Unit unit = UnitPoolScenario.createUnit(game, 1);
 
                 Assertions.assertNotNull(gameData);
 
@@ -287,12 +290,13 @@ final class UnitInitializerTest {
 
     @Test
     void initialize_motion_fields_should_keep_the_fields_it_does_not_overwrite() {
-        Unit unit = UnitTestUtils.createUnit(1);
+        UnitPool units = new UnitPool(LINKED_POOL_INDEX);
+        Unit unit = units.getUnit(1);
 
         UnitMemoryScenario.of(unit).writeMemoryWord(MOVEMENT_DESTINATION_X_OFFSET, LAST_WORD);
         UnitMemoryScenario.of(unit).writeMemoryWord(MOVEMENT_DESTINATION_Y_OFFSET, SIGN_WORD);
 
-        Unit target = UnitTestUtils.createUnit(2);
+        Unit target = units.getUnit(LINKED_POOL_INDEX);
 
         unit.setMovementTargetUnit(target);
         UnitMemoryScenario.of(unit).writeMemoryInteger(MOVEMENT_WAYPOINT_OFFSET, WAYPOINT_SAMPLE);
@@ -336,7 +340,7 @@ final class UnitInitializerTest {
         ByteBuffer value = ByteBuffer.allocate(Integer.BYTES).order(ByteOrder.LITTLE_ENDIAN);
 
         for (int level : UPGRADE_LEVELS) {
-            Game game = Game.create(gameData, new GameMap(1, 1, 0, new int[1]), new LcgRandom(0));
+            Game game = Game.create(gameData, new GameMap(1, 1, 0, new int[1]), 0);
             PlayerUpgrades upgrades = PlayerProgressTestUtils.createPlayerUpgrades(true);
 
             game.getPlayerTable().setPlayerUpgrades(upgrades);
@@ -385,7 +389,7 @@ final class UnitInitializerTest {
     @Test
     void initialize_should_create_worker_sprite_at_requested_position_and_owner() {
         for (int unitType : new int[]{ScrUnitIds.TERRAN_SCV, ScrUnitIds.ZERG_DRONE, ScrUnitIds.PROTOSS_PROBE}) {
-            Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, 0, new int[MAP_TILE_COUNT]), new LcgRandom(0));
+            Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, 0, new int[MAP_TILE_COUNT]), 0);
 
             game.getUnitSystem().initializeUnitPool(1);
             game.getSpriteSystem().initializeSpritePool(1);

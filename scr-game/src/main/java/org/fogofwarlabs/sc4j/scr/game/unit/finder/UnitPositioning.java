@@ -1,12 +1,12 @@
 package org.fogofwarlabs.sc4j.scr.game.unit.finder;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.movement.MovementFlags;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
 import org.fogofwarlabs.sc4j.scr.data.type.constant.UnitTypeFlags;
 import org.fogofwarlabs.sc4j.scr.game.map.ScrTerrainGrid;
+import org.fogofwarlabs.sc4j.scr.game.movement.FlingyMovementFlags;
 import org.fogofwarlabs.sc4j.scr.game.order.OrderPool;
 import org.fogofwarlabs.sc4j.scr.game.path.PathPool;
 import org.fogofwarlabs.sc4j.scr.game.sprite.Sprite;
@@ -14,6 +14,7 @@ import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.terrain.*;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitInitializer;
+import org.fogofwarlabs.sc4j.scr.game.unit.UnitPool;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitStatusFlags;
 import org.jetbrains.annotations.NotNull;
 
@@ -371,7 +372,7 @@ public final class UnitPositioning {
         if ((short) unit.getMovementDestinationX() != (short) horizontal || (short) unit.getMovementDestinationY() != (short) vertical) {
             unit.setMovementDestinationX(horizontal);
             unit.setMovementDestinationY(vertical);
-            unit.setMovementFlags(unit.getMovementFlags() & ~MovementFlags.BRAKING | MovementFlags.ORDERED);
+            unit.setMovementFlags(unit.getMovementFlags() & ~FlingyMovementFlags.BRAKING | FlingyMovementFlags.ORDERED);
             unit.setMovementWaypointX(unit.getMovementDestinationX());
             unit.setMovementWaypointY(unit.getMovementDestinationY());
             unit.setMovementTargetUnit(null);
@@ -383,9 +384,9 @@ public final class UnitPositioning {
         OrderPool.Order order = unit.getFirstOrder();
 
         if (order != null && this.game.requireGameData().getOrderTypes().getCanBeLifted(order.getOrderId()) == 0) {
-            unit.setMovementFlags(unit.getMovementFlags() | MovementFlags.PASSING_THROUGH);
+            unit.setMovementFlags(unit.getMovementFlags() | FlingyMovementFlags.PASSING_THROUGH);
         } else {
-            unit.setMovementFlags(unit.getMovementFlags() & ~MovementFlags.PASSING_THROUGH);
+            unit.setMovementFlags(unit.getMovementFlags() & ~FlingyMovementFlags.PASSING_THROUGH);
         }
 
         return true;
@@ -544,8 +545,9 @@ public final class UnitPositioning {
     /**
      * Finds the position the free-position search gives a new unit of a type placed at a point: the search of
      * {@link #find(Unit, int, int, int[])} for a unit of the type with the state its initialization gives it
-     * ({@link UnitInitializer#prepareStandIn}), whose position has to share the terrain component of the point. The search leaves no command
-     * error.
+     * ({@link UnitInitializer#prepareStandIn}), whose position has to share the terrain component of the point. That unit is the stand-in unit of
+     * the unit pool ({@link UnitPool#acquireScratch()}), released when the search ends ({@link UnitPool#releaseScratch}); the search leaves no
+     * command error.
      *
      * @param unitType  the unit type
      * @param positionX the requested horizontal WORD coordinate
@@ -553,22 +555,28 @@ public final class UnitPositioning {
      * @param result    the two WORD output coordinates, written only on success
      * @return {@code true} if a free position was found, {@code false} otherwise
      * @throws IllegalArgumentException      if the result has fewer than two coordinates
+     * @throws IllegalStateException         if the stand-in unit is held
      * @throws NullPointerException          if the world was built without game data
      * @throws UnsupportedOperationException if required placement storage is unavailable or the search repeats its steps
      */
     public boolean findPlacement(int unitType, int positionX, int positionY, int @NotNull [] result) {
-        Unit standIn = this.game.getUnitSystem().requireUnitPool().getStandInUnit();
+        UnitPool pool = this.game.getUnitSystem().requireUnitPool();
+        Unit standIn = pool.acquireScratch();
 
-        UnitInitializer.prepareStandIn(this.game.requireGameData().getUnitTypes(), standIn, unitType);
+        try {
+            UnitInitializer.prepareStandIn(this.game.requireGameData().getUnitTypes(), standIn, unitType);
 
-        return this.search(standIn,
-                           positionX, positionY,
-                           (short) (positionX - DEFAULT_SEARCH_HALF_SIZE), (short) (positionY - DEFAULT_SEARCH_HALF_SIZE),
-                           (short) (positionX + (DEFAULT_SEARCH_HALF_SIZE - 1)), (short) (positionY + (DEFAULT_SEARCH_HALF_SIZE - 1)),
-                           false,
-                           true, positionX, positionY,
-                           false,
-                           result);
+            return this.search(standIn,
+                               positionX, positionY,
+                               (short) (positionX - DEFAULT_SEARCH_HALF_SIZE), (short) (positionY - DEFAULT_SEARCH_HALF_SIZE),
+                               (short) (positionX + (DEFAULT_SEARCH_HALF_SIZE - 1)), (short) (positionY + (DEFAULT_SEARCH_HALF_SIZE - 1)),
+                               false,
+                               true, positionX, positionY,
+                               false,
+                               result);
+        } finally {
+            pool.releaseScratch(standIn);
+        }
     }
 
     /**

@@ -1,9 +1,9 @@
 package org.fogofwarlabs.sc4j.scr.game.combat;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.content.combat.DamageHit;
-import org.fogofwarlabs.sc4j.engine.content.modifier.Stat;
-import org.fogofwarlabs.sc4j.engine.content.type.ContentType;
+import org.fogofwarlabs.sc4j.engine.content.type.Stat;
+import org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry;
+import org.fogofwarlabs.sc4j.engine.rules.combat.DamageHit;
 import org.fogofwarlabs.sc4j.scr.content.ScrDamageKinds;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
@@ -39,7 +39,7 @@ import org.jetbrains.annotations.Nullable;
 import java.io.IOException;
 
 /**
- * Applies weapon damage, shields (the game's {@link ScrShieldLayer}), armor, target retaliation and death requests.
+ * Applies weapon damage, shields ({@link ScrShieldLayer}), armor, target retaliation and death requests.
  * <p>
  * Damage values carry eight fractional bits.
  */
@@ -181,7 +181,6 @@ public final class UnitDamage {
 
 
     private final @NotNull Game game;
-    private final @NotNull ScrShieldLayer shieldLayer;
     private final @NotNull DamageHit hit;
 
     /**
@@ -200,9 +199,8 @@ public final class UnitDamage {
      * @param game the game this system belongs to
      */
     public UnitDamage(@NotNull Game game) {
-        this.game        = game;
-        this.shieldLayer = new ScrShieldLayer(game);
-        this.hit         = new DamageHit();
+        this.game = game;
+        this.hit  = new DamageHit();
 
         this.fleeDistances     = new int[]{192, 128, 64, 32, 16};
         this.damageMultipliers = new int[]{
@@ -213,13 +211,6 @@ public final class UnitDamage {
                 3, 0, 256, 256, 256,
                 4, 0, 256, 256, 256
         };
-    }
-
-    /**
-     * @return the shield damage layer of this game, which the game registers on every unit type
-     */
-    public @NotNull ScrShieldLayer getShieldLayer() {
-        return this.shieldLayer;
     }
 
     /**
@@ -247,7 +238,7 @@ public final class UnitDamage {
      */
     public int getWeaponDamage(int weapon, int owner) {
         ScrWeaponTypeView weapons = this.game.requireGameData().getWeaponTypes();
-        int damage = this.game.applyModifiers(Stat.WEAPON_DAMAGE, owner, ContentType.NO_INDEX, weapon, weapons.getDamageAmount(weapon));
+        int damage = this.game.applyModifiers(Stat.WEAPON_DAMAGE, owner, TypeRegistry.NO_INDEX, weapon, weapons.getDamageAmount(weapon));
 
         return damage << FIXED_POINT_FRACTION_BITS;
     }
@@ -264,7 +255,7 @@ public final class UnitDamage {
         ScrUnitTypeView unitTypes = this.game.requireGameData().getUnitTypes();
         int unitType = unit.getUnitId();
 
-        return this.game.applyModifiers(Stat.ARMOR, unit.getOwnerIndex(), unitType, ContentType.NO_INDEX,
+        return this.game.applyModifiers(Stat.ARMOR, unit.getOwnerIndex(), unitType, TypeRegistry.NO_INDEX,
                                         unitTypes.getArmor(unitType) << FIXED_POINT_FRACTION_BITS);
     }
 
@@ -407,7 +398,7 @@ public final class UnitDamage {
 
         this.hit.set(target, source, ScrDamageKinds.find(damageType), damage);
 
-        int shieldDamage = this.shieldLayer.absorbDamage(this.hit);
+        int shieldDamage = ScrShieldLayer.INSTANCE.absorbDamage(this.game, this.hit);
 
         damage = this.hit.getDamage();
 
@@ -439,7 +430,7 @@ public final class UnitDamage {
         this.dealUnitDamage(target, damage, source, sourceOwner, weapon, weapon != ScrWeaponIds.IRRADIATE, instructionLimit);
 
         if (shieldDamage != 0) {
-            this.shieldLayer.setPoints(target, target.getShieldPoints() - shieldDamage);
+            target.setShieldPoints(target.getShieldPoints() - shieldDamage);
 
             if (damageType != DAMAGE_TYPE_NONE && target.getShieldPoints() != 0) {
                 this.createShieldHitOverlay(target, heading, instructionLimit);
@@ -574,7 +565,7 @@ public final class UnitDamage {
             this.game.getUnitLifecycle().recordDeath(target, sourceOwner);
 
             // An attacking unit whose owner is not allied with the killed unit's owner gains the kill.
-            if (source != null && this.game.getEngineGame().getCombat().isEnemy(source, target)) {
+            if (source != null && this.game.getUnitTargeting().isEnemy(source, target)) {
                 creditKill(this.game, source);
             }
         }
@@ -986,7 +977,7 @@ public final class UnitDamage {
             return false;
         }
 
-        if (!this.game.getEngineGame().getCombat().isEnemy(unit, candidate)) {
+        if (!this.game.getUnitTargeting().isEnemy(unit, candidate)) {
             return false;
         }
 
@@ -998,7 +989,7 @@ public final class UnitDamage {
             return true;
         }
 
-        if (!this.game.getEngineGame().getCombat().isEnemy(unit, previous)) {
+        if (!this.game.getUnitTargeting().isEnemy(unit, previous)) {
             return true;
         }
 

@@ -41,8 +41,8 @@ final class HotkeyEditorTest {
     private static @NotNull Map<Integer, Integer> createDistinctBindings() {
         Map<Integer, Integer> keys = new HashMap<>();
 
-        for (int identifier : HotkeyPanelModel.getActions().keySet()) {
-            keys.put(identifier, DISTINCT_KEY_BASE + identifier);
+        for (int id : HotkeyPanelModel.getActions().keySet()) {
+            keys.put(id, DISTINCT_KEY_BASE + id);
         }
 
         return keys;

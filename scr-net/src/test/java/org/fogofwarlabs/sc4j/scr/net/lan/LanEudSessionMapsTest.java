@@ -19,7 +19,7 @@ import org.fogofwarlabs.sc4j.scr.game.session.LiveGame;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.MeleeGameSetup;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
-import org.fogofwarlabs.sc4j.scr.game.trigger.TriggerContext;
+import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerContext;
 import org.fogofwarlabs.sc4j.scr.game.trigger.TriggerEvents;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicAddressSpace;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.*;
@@ -160,7 +160,7 @@ final class LanEudSessionMapsTest {
     }
 
     private static void collectNotices(@NotNull Game game, @NotNull List<String> notices) {
-        TriggerContext context = game.getTriggerContext();
+        ScrTriggerContext context = game.getTriggerContext();
 
         if (context == null) {
             return;
@@ -188,7 +188,7 @@ final class LanEudSessionMapsTest {
     }
 
     private static @NotNull ClassicAddressSpace createAddressSpace(@NotNull Game game) {
-        TriggerContext context = game.getTriggerContext();
+        ScrTriggerContext context = game.getTriggerContext();
 
         Assertions.assertNotNull(context);
 
@@ -238,7 +238,7 @@ final class LanEudSessionMapsTest {
 
                 this.clock = (int) frame * FRAME_MILLISECONDS;
                 game.getInterfaceLink().getMessageLines().expire(this.clock);
-                runtime.step(FRAME_MILLISECONDS, this.now);
+                runtime.step(FRAME_MILLISECONDS);
 
                 Assertions.assertNull(runtime.getFailure(), () -> "frame " + game.getCurrentFrame() + ": " + runtime.getFailure());
 
@@ -286,7 +286,7 @@ final class LanEudSessionMapsTest {
             int choices = 0;
             int squaresSince = -1;
 
-            view.setScreenGeometry(width, height,
+            view.setScreenGeometry(width, height, LocalView.calculatePlayViewRows(height),
                                    game.getMap().getWidth() * TerrainTileset.TILE_SIZE - width,
                                    game.getMap().getHeight() * TerrainTileset.TILE_SIZE - height);
 
@@ -315,7 +315,7 @@ final class LanEudSessionMapsTest {
                 // The client's camera follows the moved local view (Main.applyLocalViewWrite) and supplies it again.
                 view.takeWritten();
                 view.setView(view.getScreenX(), view.getScreenY(), width / HALF_DIVISOR, height / HALF_DIVISOR);
-                lanGame.runtime.step(FRAME_MILLISECONDS, this.now);
+                lanGame.runtime.step(FRAME_MILLISECONDS);
 
                 Assertions.assertNull(lanGame.runtime.getFailure(), () -> "frame " + game.getCurrentFrame() + ": " + lanGame.runtime.getFailure());
 
@@ -388,7 +388,7 @@ final class LanEudSessionMapsTest {
             int titleY = -1;
             List<String> notices = new ArrayList<>();
 
-            view.setScreenGeometry(width, height,
+            view.setScreenGeometry(width, height, LocalView.calculatePlayViewRows(height),
                                    game.getMap().getWidth() * TerrainTileset.TILE_SIZE - width,
                                    game.getMap().getHeight() * TerrainTileset.TILE_SIZE - height);
 
@@ -406,7 +406,7 @@ final class LanEudSessionMapsTest {
                 game.getInterfaceLink().getLocalKeyStates().setState('K', isHeld(frame, SNOW_KEY_FRAME, SNOW_KEY_END) ? KEY_DOWN : KEY_UP);
                 view.takeWritten();
                 view.setView(view.getScreenX(), view.getScreenY(), width / HALF_DIVISOR, height / HALF_DIVISOR);
-                lanGame.runtime.step(FRAME_MILLISECONDS, this.now);
+                lanGame.runtime.step(FRAME_MILLISECONDS);
 
                 Assertions.assertNull(lanGame.runtime.getFailure(), () -> "frame " + game.getCurrentFrame() + ": " + lanGame.runtime.getFailure());
 
@@ -456,13 +456,12 @@ final class LanEudSessionMapsTest {
             this.prepareLocalInterface(game);
             runtime.setSourceFile(GameSourceFile.create(mapPath, mapFile));
             live.startSession(game, runtime.getFrameTiming());
-            runtime.start(0, 0);
+            runtime.start(0);
 
             Assertions.assertNull(runtime.getFailure(), () -> "startup: " + runtime.getFailure());
 
             ReplaySession session = runtime.getSession();
             List<String> notices = new ArrayList<>();
-            int tick = 0;
 
             Assertions.assertNotNull(session);
 
@@ -472,7 +471,7 @@ final class LanEudSessionMapsTest {
                 this.clock = (int) frame * FRAME_MILLISECONDS;
                 game.getInterfaceLink().getMessageLines().expire(this.clock);
                 live.exchangeTurn(frame);
-                runtime.step(FRAME_MILLISECONDS, tick += FRAME_MILLISECONDS);
+                runtime.step(FRAME_MILLISECONDS);
 
                 Assertions.assertNull(runtime.getFailure(), () -> "frame " + game.getCurrentFrame() + ": " + runtime.getFailure());
 
@@ -562,7 +561,7 @@ final class LanEudSessionMapsTest {
 
         Assertions.assertTrue(ready, "the ready room ended");
 
-        LiveGame live = new LiveGame(lobby.createGameSetup(mapData, GameSpeed.FASTEST, true), lobby.getSeed(), session.getLocalIdentifier());
+        LiveGame live = new LiveGame(lobby.createGameSetup(mapData, GameSpeed.FASTEST, true), lobby.getSeed(), session.getLocalId());
 
         live.attachNetwork(new LanTurnTransport(session, deliver), TURNS_IN_TRANSIT, false);
 
@@ -577,7 +576,7 @@ final class LanEudSessionMapsTest {
         runtime.setSourceFile(GameSourceFile.create(mapPath, mapFile));
         live.startSession(game, runtime.getFrameTiming());
         live.setSyncSource(game, () -> 0);
-        runtime.start(0, this.now);
+        runtime.start(0);
 
         Assertions.assertNull(runtime.getFailure(), () -> "startup: " + runtime.getFailure());
 
@@ -663,12 +662,12 @@ final class LanEudSessionMapsTest {
             /**
              * Resolves a localized numbered text.
              *
-             * @param textIdentifier the 1-based {@code stat_txt} id
+             * @param textId the 1-based {@code stat_txt} id
              * @return the localized text bytes, or {@code null} when the id is unknown
              */
             @Override
-            public byte @Nullable [] resolveNumberedText(int textIdentifier) {
-                return textIdentifier >= 1 && textIdentifier <= numbered.size() ? numbered.get(textIdentifier - 1) : null;
+            public byte @Nullable [] resolveNumberedText(int textId) {
+                return textId >= 1 && textId <= numbered.size() ? numbered.get(textId - 1) : null;
             }
         });
     }

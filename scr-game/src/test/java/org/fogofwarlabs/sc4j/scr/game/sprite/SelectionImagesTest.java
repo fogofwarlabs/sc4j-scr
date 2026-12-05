@@ -31,8 +31,9 @@ import java.util.List;
 
 /**
  * Checks that the selection circles and health bars are image nodes of the sprites' own image lists, linked and unlinked at the selection, flash,
- * team mark, sprite type, image replacement, alliance and save events, and that they stay local state, which the internal
- * {@link Game#computeStateHash} shows because it is the one value that covers the whole represented simulation state.
+ * team mark, sprite type, image replacement, alliance and save events, and that they stay local state, which the engine state hash
+ * ({@link org.fogofwarlabs.sc4j.engine.game.Game#computeStateHash}) shows because it is the one value that covers the whole represented
+ * simulation state.
  */
 @RequiresInstallation
 final class SelectionImagesTest {
@@ -409,7 +410,7 @@ final class SelectionImagesTest {
         ReplayFile replay = ReplayFile.parse(GameTestResources.readAllBytes(GameTestResources.REPLAY_UMS_TEAM_FIGHTING_SPIRIT));
         ReplayRuntime runtime = RunningGameScenario.createRuntime(replay, requireGameData());
 
-        runtime.start(0, 0);
+        runtime.start(0);
 
         Game game = runtime.getGame();
         FollowingLocalSelection selection = new FollowingLocalSelection(game);
@@ -424,7 +425,7 @@ final class SelectionImagesTest {
                 selection.follow(followedPlayer);
             }
 
-            hashes.add(game.computeStateHash());
+            hashes.add(game.getEngineGame().computeStateHash());
         });
 
         run.runTo(Integer.MAX_VALUE);
@@ -760,14 +761,31 @@ final class SelectionImagesTest {
     }
 
     /**
-     * Compares the internal {@link Game#computeStateHash} before every frame with and without a local selection; it is the one value that covers the
-     * whole represented simulation state, so equal hashes show that the selection images, their sprite flags and the flash timer stay out of the
-     * simulation.
+     * Compares the engine state hash ({@link org.fogofwarlabs.sc4j.engine.game.Game#computeStateHash}) before every frame with and without a local
+     * selection; it is the one value that covers the whole represented simulation state, so equal hashes show that the selection images, their
+     * sprite flags and the flash timer stay out of the simulation.
      */
     @Test
     void local_selections_leave_the_state_hash_unchanged() throws IOException {
         Assertions.assertEquals(computeStateHashes(NO_PLAYER), computeStateHashes(FOLLOWED_PLAYER),
                                 "The state hash of every frame is the same whatever the local selection.");
+    }
+
+    @Test
+    void selection_flags_flash_timer_and_team_marks_leave_the_engine_state_hash_unchanged() {
+        RunningGameScenario.runInCommandDispatch(this.runtime, () -> {
+            Game game = this.requireGame();
+            Unit marine = this.createUnit(ScrUnitIds.TERRAN_MARINE, FIRST_PLACE);
+            Sprite sprite = requireSprite(marine);
+            long hash = game.getEngineGame().computeStateHash();
+
+            game.getSelectionImages().selectUnit(marine, FIRST_SLOT);
+            game.getSelectionImages().addTeamMark(sprite, SelectionImages.COLOR_ALLIED, TEAM_SIZE);
+            sprite.setFlashTimer(FLASH_TIMER);
+
+            Assertions.assertEquals(SELECTION_FLAGS, sprite.getFlags() & SELECTION_FLAGS);
+            Assertions.assertEquals(hash, game.getEngineGame().computeStateHash(), "The local sprite state stays out of the engine state hash.");
+        });
     }
 
     private @NotNull Game requireGame() {

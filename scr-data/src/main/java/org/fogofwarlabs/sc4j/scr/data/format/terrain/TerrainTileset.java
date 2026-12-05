@@ -68,6 +68,10 @@ public final class TerrainTileset {
      * The first tile WORD of the creep CV5 group: group {@code 1}, tile {@code 0}.
      */
     public static final int CREEP_TILE = 0x10;
+    /**
+     * The number of tilesets: the tileset indices run from {@code 0} through {@code 7}.
+     */
+    public static final int TILESET_COUNT = 8;
 
     /**
      * The number of tiles (megatile WORDs) of one CV5 record.
@@ -91,7 +95,7 @@ public final class TerrainTileset {
     private static final int VF4_RECORD_SIZE = MINI_TILES_PER_TILE * Short.BYTES;
     private static final int MAXIMUM_MEGATILE_COUNT = 0xFFFF;
 
-    private static final int MAXIMUM_TILE_IDENTIFIER = 0xFFFF;
+    private static final int MAXIMUM_TILE_ID = 0xFFFF;
     private static final int TILE_GROUP_SHIFT = 4;
     private static final int TILE_GROUP_MASK = 0x7FF;
     /**
@@ -129,7 +133,7 @@ public final class TerrainTileset {
      * @throws IllegalArgumentException if the tileset index is unsupported
      */
     public static @NotNull String getTilesetName(int tileset) {
-        if (tileset < 0 || tileset >= TILESET_NAMES.length) {
+        if (tileset < 0 || tileset >= TILESET_COUNT) {
             throw Exceptions.newIllegalArgumentException("Unsupported terrain tileset index: {0}", tileset);
         }
 
@@ -145,7 +149,7 @@ public final class TerrainTileset {
      * @throws IOException if the tileset is unsupported or its data cannot be read
      */
     public static @NotNull TerrainTileset load(@NotNull CascStorage storage, int tileset) throws IOException {
-        if (tileset < 0 || tileset >= TILESET_NAMES.length) {
+        if (tileset < 0 || tileset >= TILESET_COUNT) {
             throw Exceptions.newIOException("Unsupported terrain tileset index: {0}", tileset);
         }
 
@@ -213,7 +217,7 @@ public final class TerrainTileset {
      * @param groups the CV5 records
      * @return the raw megatile WORDs, {@code 16} per record
      */
-    public static short @NotNull [] readMegatileIdentifiers(byte @NotNull [] groups) {
+    public static short @NotNull [] readMegatileIds(byte @NotNull [] groups) {
         short[] megatiles = new short[groups.length / CV5_RECORD_SIZE * GROUP_TILES];
 
         for (int group = 0; group < groups.length / CV5_RECORD_SIZE; group++) {
@@ -230,11 +234,11 @@ public final class TerrainTileset {
     /**
      * Reads the CV5 group index of a tile WORD.
      *
-     * @param tileIdentifier the tile WORD
+     * @param tileId the tile WORD
      * @return the group index in bits {@code 4..14} of the tile WORD
      */
-    public static int getGroupIndex(int tileIdentifier) {
-        return (tileIdentifier >>> TILE_GROUP_SHIFT) & TILE_GROUP_MASK;
+    public static int getGroupIndex(int tileId) {
+        return (tileId >>> TILE_GROUP_SHIFT) & TILE_GROUP_MASK;
     }
 
     /**
@@ -242,19 +246,29 @@ public final class TerrainTileset {
      * <p>
      * The group index is not checked against the records.
      *
-     * @param tileIdentifier the tile WORD
+     * @param tileId the tile WORD
      * @return the offset of the megatile WORD of the tile WORD's group and tile
      */
-    public static int getMegatileOffset(int tileIdentifier) {
-        return getGroupIndex(tileIdentifier) * CV5_RECORD_SIZE + CV5_MEGATILES_OFFSET + (tileIdentifier & TILE_VARIANT_MASK) * Short.BYTES;
+    public static int getMegatileOffset(int tileId) {
+        return getGroupIndex(tileId) * CV5_RECORD_SIZE + CV5_MEGATILES_OFFSET + (tileId & TILE_VARIANT_MASK) * Short.BYTES;
     }
 
     /**
-     * @param tileIdentifier the tile WORD
+     * @param tileId the tile WORD
      * @return {@code true} if the tile WORD is in the creep CV5 group, {@code false} otherwise
      */
-    public static boolean isCreepTile(int tileIdentifier) {
-        return (tileIdentifier & TILE_GROUP_BITS) == CREEP_TILE;
+    public static boolean isCreepTile(int tileId) {
+        return (tileId & TILE_GROUP_BITS) == CREEP_TILE;
+    }
+
+    /**
+     * Clears the variant of a creep tile WORD: its tile bits in the creep CV5 group. The group and the creep bit stay.
+     *
+     * @param tileId the tile WORD
+     * @return the tile WORD with its tile bits cleared if it is in the creep CV5 group, the tile WORD otherwise
+     */
+    public static int clearCreepVariant(int tileId) {
+        return isCreepTile(tileId) ? tileId & ~TILE_VARIANT_MASK : tileId;
     }
 
 
@@ -279,48 +293,48 @@ public final class TerrainTileset {
      * Checks whether a tile WORD names a tile of this tileset: its CV5 group is one of the records and its megatile one of the VF4 records, the
      * tiles a map's terrain expands ({@link #expandTileFlags}) without failing.
      *
-     * @param tileIdentifier the tile WORD
+     * @param tileId the tile WORD
      * @return {@code true} if the tile WORD is from {@code 0} through {@code 0xFFFF} with an installed group and megatile, {@code false} otherwise
      */
-    public boolean hasTile(int tileIdentifier) {
-        return tileIdentifier >= 0 && tileIdentifier <= MAXIMUM_TILE_IDENTIFIER && getGroupIndex(tileIdentifier) < this.getGroupCount() &&
-               (this.readMegatileWord(tileIdentifier) & MEGATILE_INDEX_MASK) < this.megatileFlags.length;
+    public boolean hasTile(int tileId) {
+        return tileId >= 0 && tileId <= MAXIMUM_TILE_ID && getGroupIndex(tileId) < this.getGroupCount() &&
+               (this.readMegatileWord(tileId) & MEGATILE_INDEX_MASK) < this.megatileFlags.length;
     }
 
     /**
      * Reads the CV5 megatile WORD of a tile.
      *
-     * @param tileIdentifier the tile WORD
+     * @param tileId the tile WORD
      * @return the raw CV5 megatile WORD, including its stored high bit
      * @throws IllegalArgumentException if the lookup references unrepresented terrain memory
      */
-    public int getMegatileIdentifier(int tileIdentifier) {
-        int groupIndex = getGroupIndex(tileIdentifier);
+    public int getMegatileId(int tileId) {
+        int groupIndex = getGroupIndex(tileId);
 
-        if (tileIdentifier < 0 || tileIdentifier > MAXIMUM_TILE_IDENTIFIER || groupIndex >= this.getGroupCount()) {
+        if (tileId < 0 || tileId > MAXIMUM_TILE_ID || groupIndex >= this.getGroupCount()) {
             throw Exceptions.newIllegalArgumentException("Unrepresented terrain megatile lookup.");
         }
 
-        return this.readMegatileWord(tileIdentifier);
+        return this.readMegatileWord(tileId);
     }
 
     /**
      * Reads a VF4 WORD after the CV5 megatile lookup.
      *
-     * @param tileIdentifier the normalized map tile WORD
+     * @param tileId         the normalized map tile WORD
      * @param miniatureIndex the miniature index in row-major order from {@code 0..15}
      * @return the unsigned VF4 flag WORD
      * @throws IllegalArgumentException if the lookup references unrepresented terrain memory
      */
-    public int getMiniatureFlags(int tileIdentifier, int miniatureIndex) {
-        int groupIndex = getGroupIndex(tileIdentifier);
+    public int getMiniatureFlags(int tileId, int miniatureIndex) {
+        int groupIndex = getGroupIndex(tileId);
 
-        if (tileIdentifier < 0 || tileIdentifier > MAXIMUM_TILE_IDENTIFIER || groupIndex >= this.getGroupCount() || miniatureIndex < 0 ||
+        if (tileId < 0 || tileId > MAXIMUM_TILE_ID || groupIndex >= this.getGroupCount() || miniatureIndex < 0 ||
             miniatureIndex >= MINI_TILES_PER_TILE) {
             throw Exceptions.newIllegalArgumentException("Unrepresented terrain miniature lookup.");
         }
 
-        int megatileIndex = this.readMegatileWord(tileIdentifier) & MEGATILE_INDEX_MASK;
+        int megatileIndex = this.readMegatileWord(tileId) & MEGATILE_INDEX_MASK;
 
         if (megatileIndex >= this.megatileFlags.length) {
             throw Exceptions.newIllegalArgumentException("Terrain megatile is outside VF4: {0}", megatileIndex);
@@ -334,20 +348,20 @@ public final class TerrainTileset {
      * <p>
      * The raw megatile WORD is used without masking its high bit.
      *
-     * @param tileIdentifier the selected tile WORD
-     * @param positionX      the horizontal pixel DWORD
-     * @param positionY      the vertical pixel DWORD
+     * @param tileId    the selected tile WORD
+     * @param positionX the horizontal pixel DWORD
+     * @param positionY the vertical pixel DWORD
      * @return the VF4 height from {@code 0} through {@code 2}
      * @throws IllegalArgumentException if the lookup references unrepresented terrain memory
      */
-    public int getTerrainHeight(int tileIdentifier, int positionX, int positionY) {
-        int groupIndex = getGroupIndex(tileIdentifier);
+    public int getTerrainHeight(int tileId, int positionX, int positionY) {
+        int groupIndex = getGroupIndex(tileId);
 
-        if (tileIdentifier < 0 || tileIdentifier > MAXIMUM_TILE_IDENTIFIER || groupIndex >= this.getGroupCount()) {
+        if (tileId < 0 || tileId > MAXIMUM_TILE_ID || groupIndex >= this.getGroupCount()) {
             throw Exceptions.newIllegalArgumentException("Unrepresented terrain height lookup.");
         }
 
-        int megatileIndex = this.readMegatileWord(tileIdentifier);
+        int megatileIndex = this.readMegatileWord(tileId);
 
         if (megatileIndex >= this.megatileFlags.length) {
             throw Exceptions.newIllegalArgumentException("Terrain height megatile is outside VF4: {0}", megatileIndex);
@@ -382,22 +396,22 @@ public final class TerrainTileset {
      * Call the tileset-aware CHK accessor first to preserve normalization between repeated payloads. Only initial terrain flags
      * are produced; dynamic low-word state must not be regenerated through this method.
      *
-     * @param tileIdentifiers the normalized map tile words in row-major order
+     * @param tileIds the normalized map tile words in row-major order
      * @return the expanded flags with initial low words equal to {@code 0}
      * @throws IllegalArgumentException if an input group or megatile is outside the loaded records
      */
-    public int @NotNull [] expandTileFlags(int @NotNull [] tileIdentifiers) {
-        int[] tileFlags = new int[tileIdentifiers.length];
+    public int @NotNull [] expandTileFlags(int @NotNull [] tileIds) {
+        int[] tileFlags = new int[tileIds.length];
 
-        for (int tileIndex = 0; tileIndex < tileIdentifiers.length; tileIndex++) {
-            int tileIdentifier = tileIdentifiers[tileIndex];
-            int groupIndex = getGroupIndex(tileIdentifier);
+        for (int tileIndex = 0; tileIndex < tileIds.length; tileIndex++) {
+            int tileId = tileIds[tileIndex];
+            int groupIndex = getGroupIndex(tileId);
 
-            if (tileIdentifier < 0 || tileIdentifier > MAXIMUM_TILE_IDENTIFIER || groupIndex >= this.getGroupCount()) {
+            if (tileId < 0 || tileId > MAXIMUM_TILE_ID || groupIndex >= this.getGroupCount()) {
                 throw Exceptions.newIllegalArgumentException("Unnormalized terrain group at tile {0}", tileIndex);
             }
 
-            int megatileIndex = this.readMegatileWord(tileIdentifier) & MEGATILE_INDEX_MASK;
+            int megatileIndex = this.readMegatileWord(tileId) & MEGATILE_INDEX_MASK;
 
             if (megatileIndex >= this.megatileFlags.length) {
                 throw Exceptions.newIllegalArgumentException("Terrain megatile is outside VF4: {0}", megatileIndex);
@@ -406,7 +420,7 @@ public final class TerrainTileset {
             int groupFlags = LittleEndianUtils.readUnsigned16(this.groups, groupIndex * CV5_RECORD_SIZE + CV5_FLAGS_OFFSET) & CV5_RETAINED_FLAGS;
             int flags = (groupFlags << Short.SIZE) | this.megatileFlags[megatileIndex];
 
-            if ((tileIdentifier & TILE_CREEP_BIT) != 0) {
+            if ((tileId & TILE_CREEP_BIT) != 0) {
                 flags |= TILE_CREEP;
             }
 
@@ -416,7 +430,7 @@ public final class TerrainTileset {
         return tileFlags;
     }
 
-    private int readMegatileWord(int tileIdentifier) {
-        return LittleEndianUtils.readUnsigned16(this.groups, getMegatileOffset(tileIdentifier));
+    private int readMegatileWord(int tileId) {
+        return LittleEndianUtils.readUnsigned16(this.groups, getMegatileOffset(tileId));
     }
 }

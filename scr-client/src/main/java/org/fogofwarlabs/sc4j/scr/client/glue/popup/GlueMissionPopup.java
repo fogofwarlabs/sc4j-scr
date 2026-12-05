@@ -59,7 +59,7 @@ public final class GlueMissionPopup extends GluePopup {
         missions.setTransparent(true);
 
         for (CampaignEpisodes.Entry entry : this.entries) {
-            missions.addItem(glueContext.getMissionNames().getMissionName(entry.getIdentifier()), DialogPainter.CODE_BUTTON);
+            missions.addItem(glueContext.getMissionNames().getMissionName(entry.getId()), DialogPainter.CODE_BUTTON);
         }
 
         missions.select(this.entries.isEmpty() ? ListBox.NO_SELECTION : FIRST_ROW, missions.getVisibleRows(glueContext.getCanvas()));

@@ -1,9 +1,10 @@
 package org.fogofwarlabs.sc4j.scr.game.production;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.entity.column.ColumnKey;
-import org.fogofwarlabs.sc4j.engine.entity.column.ColumnReset;
-import org.fogofwarlabs.sc4j.engine.entity.column.IntColumn;
+import org.fogofwarlabs.sc4j.engine.column.ColumnKey;
+import org.fogofwarlabs.sc4j.engine.column.ColumnReset;
+import org.fogofwarlabs.sc4j.engine.column.IntColumn;
+import org.fogofwarlabs.sc4j.engine.movement.MovementSystem;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
@@ -259,15 +260,15 @@ public final class UnitTerranConstruction {
             int positionX = (short) builder.getOrderTargetX();
             int positionY = (short) builder.getOrderTargetY();
 
-            this.game.getEngineGame().getMovement().setDestination(builder, positionX, positionY);
-            builder.setDirectionTargetX(positionX);
-            builder.setDirectionTargetY(positionY);
-            builder.setPrimaryOrderState(PLACE_STATE_MOVING);
+            // A move that starts a computer transport pickup keeps the start state.
+            if (this.game.getUnitPointMovement().moveToPoint(builder, positionX, positionY)) {
+                builder.setPrimaryOrderState(PLACE_STATE_MOVING);
+            }
 
             return;
         }
 
-        if (phase != PLACE_STATE_MOVING || !this.game.getEngineGame().getMovement().isAtDestination(builder)) {
+        if (phase != PLACE_STATE_MOVING || !this.game.getEngineGame().getSystem(MovementSystem.KEY).isAtDestination(builder)) {
             return;
         }
 
@@ -395,7 +396,7 @@ public final class UnitTerranConstruction {
                 builder.setPrimaryOrderState(CONSTRUCT_STATE_APPROACHING);
             }
 
-            if (this.game.getEngineGame().getMovement().isAtDestination(builder)) {
+            if (this.game.getEngineGame().getSystem(MovementSystem.KEY).isAtDestination(builder)) {
                 Unit connected = target.getParentUnit();
 
                 if ((builder.getStatus() & UnitStatusFlags.IMMOVABLE) != 0 ||
@@ -406,15 +407,19 @@ public final class UnitTerranConstruction {
                     builder.setStatus(builder.getStatus() & ~UnitStatusFlags.GROUND_UNIT);
                     builder.requireSprite().setElevationLevel(units.getElevationLevel(builder.getUnitId()) + 1);
                     this.game.getOrders().queueReplacingSameOrders(builder, ScrOrderIds.RESET_COLLISION, null, 0, 0, ScrUnitIds.NONE);
-                    this.game.getOrders().queueReplacingSameOrders(builder, units.getReturnToIdleOrder(builder.getUnitId()), null, 0, 0, ScrUnitIds.NONE);
-                    this.game.getEngineGame().getMovement().setDestination(builder, targetSprite.getX(), targetSprite.getY());
+                    this.game.getOrders().queueReplacingSameOrders(builder,
+                                                                   units.getReturnToIdleOrder(builder.getUnitId()),
+                                                                   null,
+                                                                   0, 0,
+                                                                   ScrUnitIds.NONE);
+                    this.game.getEngineGame().getSystem(MovementSystem.KEY).setDestination(builder, targetSprite.getX(), targetSprite.getY());
                     builder.setDirectionTargetX(targetSprite.getX());
                     builder.setDirectionTargetY(targetSprite.getY());
                     builder.setPrimaryOrderState(CONSTRUCT_STATE_ENTERING);
                 }
             }
         } else if (phase == CONSTRUCT_STATE_ENTERING) {
-            if (this.game.getEngineGame().getMovement().isAtDestination(builder)) {
+            if (this.game.getEngineGame().getSystem(MovementSystem.KEY).isAtDestination(builder)) {
                 builder.setPrimaryOrderState(CONSTRUCT_STATE_PICKING);
             }
         } else if (phase == CONSTRUCT_STATE_PICKING) {
@@ -449,7 +454,7 @@ public final class UnitTerranConstruction {
                 positionY = position >> SECOND_WORD_SHIFT;
             }
 
-            this.game.getEngineGame().getMovement().setDestination(builder, positionX, positionY);
+            this.game.getEngineGame().getSystem(MovementSystem.KEY).setDestination(builder, positionX, positionY);
             builder.setDirectionTargetX(positionX);
             builder.setDirectionTargetY(positionY);
             builder.setOrderTargetX(positionX);
@@ -464,7 +469,7 @@ public final class UnitTerranConstruction {
                                                               0, (targetY << FIXED_POINT_SHIFT) - builder.getFixedPositionY()) >> FIXED_POINT_SHIFT;
 
             if (distance <= CONSTRUCTION_POINT_REACH) {
-                this.game.getEngineGame().getMovement().stop(builder);
+                this.game.getEngineGame().getSystem(MovementSystem.KEY).stop(builder);
                 builder.setDirectionTargetX(targetSprite.getX());
                 builder.setDirectionTargetY(targetSprite.getY());
 
@@ -723,8 +728,8 @@ public final class UnitTerranConstruction {
                 this.game.getInterfaceLink().getLocalInterfaceMode().recheckPlacement();
             }
         } else if (phase == REPAIR_STATE_FOLLOWING) {
-            if (!this.game.getEngineGame().getMovement().isAtDestination(worker)) {
-                this.game.getEngineGame().getCombat().pursueTarget(worker, target, instructionLimit);
+            if (!this.game.getEngineGame().getSystem(MovementSystem.KEY).isAtDestination(worker)) {
+                this.game.getUnitAttack().tryFollowTarget(worker, target, instructionLimit);
             } else if (this.game.getUnitTargetMovement().isTargetInRange(worker, target, REPAIR_RANGE)) {
                 worker.setDirectionTargetX(targetSprite.getX());
                 worker.setDirectionTargetY(targetSprite.getY());

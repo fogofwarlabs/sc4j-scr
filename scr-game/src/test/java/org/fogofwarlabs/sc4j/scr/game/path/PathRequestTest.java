@@ -1,6 +1,5 @@
 package org.fogofwarlabs.sc4j.scr.game.path;
 
-import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.terrain.GameMap;
@@ -52,7 +51,7 @@ final class PathRequestTest {
         TerrainTileset tileset = TerrainTileset.parse(new byte[TILE_GROUP_COUNT * TerrainTileset.CV5_RECORD_SIZE], new byte[MINIATURE_FLAG_BYTES]);
         TerrainContours contours = TerrainContours.createWithoutBoundaries(map, tileset);
         int region = TerrainRegionLookupUtils.lookup(contours.getRegions(), 0, 0);
-        Game game = Game.create(null, map, new LcgRandom(0));
+        Game game = Game.create(null, map, 0);
 
         game.getPathSystem().setTerrainContours(contours);
 
@@ -72,7 +71,7 @@ final class PathRequestTest {
         Assertions.assertEquals(DESTINATION_POSITION, request.adjustedDestination);
         Assertions.assertEquals(0, request.destinationAdjusted);
 
-        Game absentTerrain = Game.create(null, new GameMap(1, 1, 0, new int[1]), new LcgRandom(0));
+        Game absentTerrain = Game.create(null, new GameMap(1, 1, 0, new int[1]), 0);
 
         Assertions.assertThrows(UnsupportedOperationException.class,
                                 () -> new LocalPathSearch().search(absentTerrain, UnitTestUtils.createUnit(1), (PathRequest) null, false));

@@ -2,12 +2,21 @@ package org.fogofwarlabs.sc4j.scr.client.world;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.log.Logger;
+import org.fogofwarlabs.sc4j.engine.client.camera.Camera;
+import org.fogofwarlabs.sc4j.engine.client.camera.MapAlignment;
 import org.fogofwarlabs.sc4j.engine.client.display.DisplayScale;
 import org.fogofwarlabs.sc4j.engine.client.display.UiSurface;
+import org.fogofwarlabs.sc4j.engine.client.projection.SquareProjection;
 import org.jetbrains.annotations.NotNull;
 
 /**
  * Maps the inspection viewport to map pixels without modifying simulation state.
+ * <p>
+ * The position is the map position at the window's top-left corner. While the window has a size, the engine {@link Camera} ({@link #getCamera})
+ * holds the position and zoom and keeps the position inside the map: its screen area is the window and its view insets are the edges the console
+ * covers, so the free part is the game screen's columns and the play view's rows ({@link GameViewport}), aligned to the map's left and top edges on
+ * an axis on which the map is shorter ({@link MapAlignment#START}); a move of the engine camera moves this camera. Before the window has a size
+ * this camera holds the position and zoom itself, shows nothing and keeps the position inside the map.
  * <p>
  * Camera movement and zoom affect only client inspection.
  */
@@ -76,6 +85,12 @@ public final class ClientCamera {
     private final int mapWidth;
     private final int mapHeight;
 
+    private final @NotNull Camera camera;
+
+    /**
+     * Whether the engine camera holds the position and zoom: the window had a size at the last move. Otherwise the fields below hold them.
+     */
+    private boolean placed;
     private float horizontalPosition;
     private float verticalPosition;
     private float zoom;
@@ -113,6 +128,10 @@ public final class ClientCamera {
         this.mapWidth  = mapWidth;
         this.mapHeight = mapHeight;
 
+        // The engine camera needs a map of at least one pixel.
+        this.camera = new Camera(new SquareProjection(), Math.max(1, mapWidth), Math.max(1, mapHeight));
+
+        this.placed             = false;
         this.horizontalPosition = 0;
         this.verticalPosition   = 0;
         this.zoom               = 1.0f;
@@ -123,34 +142,58 @@ public final class ClientCamera {
         this.anchorScreenY = 0;
         this.anchorWorldX  = 0;
         this.anchorWorldY  = 0;
+
+        this.camera.setMapAlignment(MapAlignment.START);
+        this.camera.setZoomLimits(GameViewport.MINIMUM_ZOOM, GameViewport.MAXIMUM_ZOOM);
+    }
+
+    /**
+     * @return the engine camera that holds this camera's position and zoom while the window has a size, with the window as its screen area and the console's edges as its view insets; before the window has a size it is not placed and this camera ignores its moves
+     */
+    public @NotNull Camera getCamera() {
+        return this.camera;
+    }
+
+    /**
+     * @return the map width in pixels
+     */
+    public int getMapWidth() {
+        return this.mapWidth;
+    }
+
+    /**
+     * @return the map height in pixels
+     */
+    public int getMapHeight() {
+        return this.mapHeight;
     }
 
     /**
      * @return the world coordinate at the left viewport edge
      */
     public float getX() {
-        return this.horizontalPosition;
+        return this.placed ? this.camera.getX() : this.horizontalPosition;
     }
 
     /**
      * @return the world coordinate at the top viewport edge
      */
     public float getY() {
-        return this.verticalPosition;
+        return this.placed ? this.camera.getY() : this.verticalPosition;
     }
 
     /**
      * @return the number of screen pixels per world pixel
      */
     public float getZoom() {
-        return this.zoom;
+        return this.placed ? this.camera.getZoom() : this.zoom;
     }
 
     /**
      * @return the zoom a running animated zoom approaches, or the current zoom when none runs
      */
     public float getTargetZoom() {
-        return this.zoomAnimating ? this.targetZoom : this.zoom;
+        return this.zoomAnimating ? this.targetZoom : this.getZoom();
     }
 
     /**
@@ -189,17 +232,17 @@ public final class ClientCamera {
     }
 
     /**
-     * @return the largest map x of the game screen's left edge
+     * @return the largest map x of the game screen's left edge: the map's right edge at the game screen's right edge, or the map width while the window has no size
      */
     public float getMaximumScreenX() {
-        return this.viewport.getMaximumScreenX(this.zoom, this.mapWidth);
+        return this.placed ? this.camera.getMaximumX() + this.camera.getViewInsetLeft() / this.camera.getZoom() : this.mapWidth;
     }
 
     /**
-     * @return the largest camera y allowed by the play view
+     * @return the largest map y of the game screen's top edge: the map's bottom edge at the play view's bottom, or the map height while the window has no size
      */
     public float getMaximumScreenY() {
-        return this.viewport.getMaximumCameraY(this.zoom, this.mapHeight);
+        return this.placed ? this.camera.getMaximumY() + this.camera.getViewInsetTop() / this.camera.getZoom() : this.mapHeight;
     }
 
     /**
@@ -211,7 +254,7 @@ public final class ClientCamera {
      */
     public void setViewportSize(int width, int height) {
         this.viewport.setSurface(UiSurface.of(width, height, DisplayScale.ONE));
-        this.clampPosition();
+        this.place(this.getX(), this.getY(), this.getZoom());
     }
 
     /**
@@ -219,7 +262,7 @@ public final class ClientCamera {
      */
     public void setNativeZoom() {
         if (this.viewport.getWindowHeight() > 0) {
-            this.zoomAt(this.getNativeZoom() / this.zoom,
+            this.zoomAt(this.getNativeZoom() / this.getZoom(),
                         this.viewport.getWindowWidth() / CENTER_DIVISOR,
                         this.viewport.getWindowHeight() / CENTER_DIVISOR);
         }
@@ -233,7 +276,7 @@ public final class ClientCamera {
      */
     public void setViewport(@NotNull GameViewport viewport) {
         this.viewport = viewport;
-        this.clampPosition();
+        this.place(this.getX(), this.getY(), this.getZoom());
     }
 
 
@@ -249,19 +292,17 @@ public final class ClientCamera {
             throw Exceptions.newIllegalArgumentException("Camera distances must be finite.");
         }
 
-        float fromX = this.horizontalPosition;
-        float fromY = this.verticalPosition;
+        float fromX = this.getX();
+        float fromY = this.getY();
+        float zoom = this.getZoom();
 
-        this.horizontalPosition += horizontal / this.zoom;
-        this.verticalPosition += vertical / this.zoom;
-        this.clampPosition();
+        this.place(fromX + horizontal / zoom, fromY + vertical / zoom, zoom);
 
         // A pan during an animated zoom moves its anchor along, so the rest of the zoom does not undo it.
-        this.anchorWorldX += this.horizontalPosition - fromX;
-        this.anchorWorldY += this.verticalPosition - fromY;
+        this.anchorWorldX += this.getX() - fromX;
+        this.anchorWorldY += this.getY() - fromY;
 
-        LOGGER.debug(() -> "CAMERA PAN: " + fromX + "," + fromY + " -> " + this.horizontalPosition + "," + this.verticalPosition + " from " +
-                           formatCallerFrames());
+        LOGGER.debug(() -> "CAMERA PAN: " + fromX + "," + fromY + " -> " + this.getX() + "," + this.getY() + " from " + formatCallerFrames());
     }
 
     /**
@@ -276,9 +317,11 @@ public final class ClientCamera {
             throw Exceptions.newIllegalArgumentException("Camera coordinates must be finite.");
         }
 
-        this.horizontalPosition = horizontal - this.viewport.getWindowWidth() / (CENTER_DIVISOR * this.zoom);
-        this.verticalPosition   = vertical - this.viewport.getWindowHeight() / (CENTER_DIVISOR * this.zoom);
-        this.clampPosition();
+        float zoom = this.getZoom();
+
+        this.place(horizontal - this.viewport.getWindowWidth() / (CENTER_DIVISOR * zoom),
+                   vertical - this.viewport.getWindowHeight() / (CENTER_DIVISOR * zoom),
+                   zoom);
 
         // The rest of an animated zoom keeps the new center in the middle of the viewport.
         this.anchorScreenX = this.viewport.getWindowWidth() / CENTER_DIVISOR;
@@ -286,8 +329,8 @@ public final class ClientCamera {
         this.anchorWorldX  = horizontal;
         this.anchorWorldY  = vertical;
 
-        LOGGER.debug(() -> "CAMERA CENTER: " + horizontal + "," + vertical + " -> " + this.horizontalPosition + "," + this.verticalPosition +
-                           " from " + formatCallerFrames());
+        LOGGER.debug(() -> "CAMERA CENTER: " + horizontal + "," + vertical + " -> " + this.getX() + "," + this.getY() + " from " +
+                           formatCallerFrames());
     }
 
     /**
@@ -304,14 +347,10 @@ public final class ClientCamera {
 
         float worldHorizontal = this.screenToWorldX(horizontal);
         float worldVertical = this.screenToWorldY(vertical);
+        float zoom = Math.clamp(this.getZoom() * factor, this.viewport.getMinimumZoom(this.mapWidth, this.mapHeight), GameViewport.MAXIMUM_ZOOM);
 
-        this.zoomAnimating      = false;
-        this.zoom               = Math.clamp(this.zoom * factor,
-                                             this.viewport.getMinimumZoom(this.mapWidth, this.mapHeight),
-                                             GameViewport.MAXIMUM_ZOOM);
-        this.horizontalPosition = worldHorizontal - horizontal / this.zoom;
-        this.verticalPosition   = worldVertical - vertical / this.zoom;
-        this.clampPosition();
+        this.zoomAnimating = false;
+        this.place(worldHorizontal - horizontal / zoom, worldVertical - vertical / zoom, zoom);
     }
 
     /**
@@ -334,7 +373,7 @@ public final class ClientCamera {
         this.targetZoom    = Math.clamp(this.getTargetZoom() * factor,
                                         this.viewport.getMinimumZoom(this.mapWidth, this.mapHeight),
                                         GameViewport.MAXIMUM_ZOOM);
-        this.zoomAnimating = this.targetZoom != this.zoom;
+        this.zoomAnimating = this.targetZoom != this.getZoom();
     }
 
     /**
@@ -351,19 +390,19 @@ public final class ClientCamera {
 
         // The limits can change with the viewport while the animation runs.
         float target = Math.clamp(this.targetZoom, this.viewport.getMinimumZoom(this.mapWidth, this.mapHeight), GameViewport.MAXIMUM_ZOOM);
+        float current = this.getZoom();
         double progress = 1 - Math.exp(-elapsedSeconds / ZOOM_TIME_CONSTANT_SECONDS);
-        double next = this.zoom * Math.pow(target / (double) this.zoom, progress);
+        double next = current * Math.pow(target / (double) current, progress);
 
         if (Math.abs(next / target - 1) < ZOOM_SETTLE_RATIO) {
             next               = target;
             this.zoomAnimating = false;
         }
 
-        this.targetZoom         = target;
-        this.zoom               = (float) next;
-        this.horizontalPosition = this.anchorWorldX - this.anchorScreenX / this.zoom;
-        this.verticalPosition   = this.anchorWorldY - this.anchorScreenY / this.zoom;
-        this.clampPosition();
+        float zoom = (float) next;
+
+        this.targetZoom = target;
+        this.place(this.anchorWorldX - this.anchorScreenX / zoom, this.anchorWorldY - this.anchorScreenY / zoom, zoom);
     }
 
     /**
@@ -373,7 +412,7 @@ public final class ClientCamera {
      * @return the map coordinate in pixels
      */
     public float screenToWorldX(float horizontal) {
-        return this.horizontalPosition + horizontal / this.zoom;
+        return this.getX() + horizontal / this.getZoom();
     }
 
     /**
@@ -383,7 +422,7 @@ public final class ClientCamera {
      * @return the map coordinate in pixels
      */
     public float screenToWorldY(float vertical) {
-        return this.verticalPosition + vertical / this.zoom;
+        return this.getY() + vertical / this.getZoom();
     }
 
     /**
@@ -417,7 +456,7 @@ public final class ClientCamera {
      * @return the viewport coordinate in screen pixels
      */
     public float worldToScreenX(float horizontal) {
-        return (horizontal - this.horizontalPosition) * this.zoom;
+        return (horizontal - this.getX()) * this.getZoom();
     }
 
     /**
@@ -427,23 +466,42 @@ public final class ClientCamera {
      * @return the viewport coordinate in screen pixels
      */
     public float worldToScreenY(float vertical) {
-        return (vertical - this.verticalPosition) * this.zoom;
+        return (vertical - this.getY()) * this.getZoom();
     }
 
     /**
      * Applies the limits of a changed viewport ({@link GameViewport#setSurface}, {@link GameViewport#setInterface}).
      */
     public void applyViewport() {
-        this.clampPosition();
+        this.place(this.getX(), this.getY(), this.getZoom());
     }
 
     /**
-     * Clamps the camera origin to the current game columns and play rows.
+     * Moves the camera to a position at a zoom and keeps it inside the map. While the window has a size, the engine camera takes the window as its
+     * screen area, the edges the console covers (left of and right of the game screen's columns, below the play view's rows) as its view insets,
+     * the zoom and the position, and clamps the position; without a window size this camera keeps the zoom and the position inside the map.
+     *
+     * @param x    the map x at the window's left edge
+     * @param y    the map y at the window's top edge
+     * @param zoom the number of screen pixels per world pixel
      */
-    private void clampPosition() {
-        float minimum = this.viewport.getMinimumCameraX(this.zoom);
+    private void place(float x, float y, float zoom) {
+        int width = this.viewport.getWindowWidth();
+        int height = this.viewport.getWindowHeight();
 
-        this.horizontalPosition = Math.clamp(this.horizontalPosition, minimum, this.viewport.getMaximumCameraX(this.zoom, this.mapWidth));
-        this.verticalPosition   = Math.clamp(this.verticalPosition, 0, this.viewport.getMaximumCameraY(this.zoom, this.mapHeight));
+        this.placed = width > 0 && height > 0;
+
+        if (!this.placed) {
+            this.horizontalPosition = Math.clamp(x, 0, this.mapWidth);
+            this.verticalPosition   = Math.clamp(y, 0, this.mapHeight);
+            this.zoom               = zoom;
+
+            return;
+        }
+
+        this.camera.setScreenSize(width, height);
+        this.camera.setViewInsets(this.viewport.getGameLeft(), 0, this.viewport.getViewInsetRight(width), this.viewport.getViewInsetBottom(height));
+        this.camera.setZoom(zoom);
+        this.camera.moveTo(x, y);
     }
 }

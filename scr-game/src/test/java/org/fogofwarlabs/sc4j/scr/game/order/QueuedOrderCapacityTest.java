@@ -2,7 +2,6 @@ package org.fogofwarlabs.sc4j.scr.game.order;
 
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
-import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayGameVersion;
@@ -11,8 +10,8 @@ import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.fogofwarlabs.sc4j.scr.game.state.GameRulesVersion;
 import org.fogofwarlabs.sc4j.scr.game.terrain.GameMap;
-import org.fogofwarlabs.sc4j.scr.game.test.UnitTestUtils;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
+import org.fogofwarlabs.sc4j.scr.game.unit.UnitPoolScenario;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.AfterAll;
@@ -57,7 +56,7 @@ final class QueuedOrderCapacityTest {
     }
 
     private static @NotNull Game createGame(@NotNull GameRulesVersion rules) {
-        Game game = Game.create(gameData, new GameMap(1, 1, 0, new int[1]), new LcgRandom(0));
+        Game game = Game.create(gameData, new GameMap(1, 1, 0, new int[1]), 0);
 
         game.initializeOrderPool(ORDER_CAPACITY);
         game.setRulesVersion(rules);
@@ -73,7 +72,7 @@ final class QueuedOrderCapacityTest {
      * @return the created {@link Unit} instance
      */
     private static @NotNull Unit createUnit(@NotNull Game game, int currentOrder) {
-        Unit unit = UnitTestUtils.createUnit(1);
+        Unit unit = UnitPoolScenario.createUnit(game, 1);
 
         unit.setPrimaryOrder(currentOrder);
 

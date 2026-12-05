@@ -6,6 +6,10 @@ import org.fogofwarlabs.sc4j.scr.content.ScrAddedUnitTypes;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnits;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrOrderTypeView;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
+import org.fogofwarlabs.sc4j.scr.data.type.button.ButtonAction;
+import org.fogofwarlabs.sc4j.scr.data.type.button.ButtonCondition;
+import org.fogofwarlabs.sc4j.scr.data.type.button.ButtonDefinition;
+import org.fogofwarlabs.sc4j.scr.data.type.button.ButtonSetTable;
 import org.fogofwarlabs.sc4j.scr.data.type.constant.ButtonSetIds;
 import org.fogofwarlabs.sc4j.scr.data.type.constant.UnitGroupFlags;
 import org.fogofwarlabs.sc4j.scr.data.type.constant.UnitTypeFlags;
@@ -28,6 +32,14 @@ public final class CommandCard {
      * The number of command card slots.
      */
     public static final int SLOT_COUNT = 9;
+    /**
+     * The number of slot columns: the slots fill the card row by row from the top left, three to a row.
+     */
+    public static final int COLUMNS = 3;
+    /**
+     * The number of slot rows.
+     */
+    public static final int ROWS = SLOT_COUNT / COLUMNS;
 
     /**
      * The slot state of an empty slot.
@@ -115,6 +127,7 @@ public final class CommandCard {
 
     private final @NotNull ScrGameView view;
     private final @NotNull ButtonConditionEvaluator conditions;
+
     /**
      * Converted host button arrays cached by source array identity, for the host table's revision {@link #hostRevision}.
      */
@@ -128,6 +141,7 @@ public final class CommandCard {
     private final @Nullable ButtonDefinition @NotNull [] slotButtons;
     private final int @NotNull [] slotStates;
     private final int @NotNull [] slotDisabledStrings;
+
     /**
      * The icon each slot showed after the last refresh, {@code -1} for a hidden slot.
      */
@@ -154,17 +168,17 @@ public final class CommandCard {
     public CommandCard(@NotNull ScrGameView view) {
         this.view       = view;
         this.conditions = new ButtonConditionEvaluator(view);
-        this.hostSets   = new IdentityHashMap<>();
 
-        this.hostRevision = 0;
-
+        this.hostSets        = new IdentityHashMap<>();
+        this.hostRevision    = 0;
         this.trainButtonSets = new HashMap<>();
 
         this.slotButtons         = new ButtonDefinition[SLOT_COUNT];
         this.slotStates          = new int[SLOT_COUNT];
         this.slotDisabledStrings = new int[SLOT_COUNT];
-        this.shownIcons          = new int[SLOT_COUNT];
-        this.pressCancellations  = new int[SLOT_COUNT];
+
+        this.shownIcons         = new int[SLOT_COUNT];
+        this.pressCancellations = new int[SLOT_COUNT];
 
         this.interfaceSet      = ButtonSetTable.NO_SET;
         this.mixedSelectionSet = ButtonSetTable.NO_SET;

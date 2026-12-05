@@ -173,7 +173,9 @@ public final class LocalInterfaceState {
     private int portraitRefresh;
 
     private byte @Nullable [] chatLabel;
+
     private int @Nullable [] statusPanelCache;
+
     /**
      * The live scroll steps: an EUD write changes the local scroll speed.
      */
@@ -217,9 +219,11 @@ public final class LocalInterfaceState {
         this.portraitRefreshKnown = false;
         this.portraitRefresh      = 0;
 
-        this.chatLabel        = null;
+        this.chatLabel = null;
+
         this.statusPanelCache = null;
-        this.scrollSteps      = INITIAL_SCROLL_STEPS.clone();
+
+        this.scrollSteps = INITIAL_SCROLL_STEPS.clone();
 
         this.written = false;
     }

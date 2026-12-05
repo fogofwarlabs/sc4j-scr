@@ -235,6 +235,7 @@ final class DynamicTurnRate {
 
     private final @NotNull Session session;
     private final @NotNull LongSupplier clock;
+
     private final boolean enabled;
     private final int providerTurnsInTransit;
     private final @NotNull List<ScanEntry> scanTable;
@@ -270,8 +271,9 @@ final class DynamicTurnRate {
      * @param providerTurnsInTransit the network's turns in transit the latency adds to
      */
     DynamicTurnRate(@NotNull Session session, @NotNull LongSupplier clock, boolean enabled, int providerTurnsInTransit) {
-        this.session                = session;
-        this.clock                  = clock;
+        this.session = session;
+        this.clock   = clock;
+
         this.enabled                = enabled;
         this.providerTurnsInTransit = providerTurnsInTransit;
         this.scanTable              = createScanTable(providerTurnsInTransit);

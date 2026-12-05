@@ -2,7 +2,7 @@ package org.fogofwarlabs.sc4j.scr.client.glue;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.json.JsonReader;
-import org.fogofwarlabs.sc4j.scr.data.format.casc.CascStorage;
+import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceProvider;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -84,12 +84,12 @@ public final class GlueFlicLayout {
     /**
      * Creates a {@link GlueFlicLayout} instance from {@code rez/flc.json}.
      *
-     * @param storage the installed game storage
+     * @param resources the resource provider of the installation
      * @return the created {@link GlueFlicLayout} instance
      * @throws IOException if the file is missing or malformed
      */
-    public static @NotNull GlueFlicLayout load(@NotNull CascStorage storage) throws IOException {
-        if (!(JsonReader.parse(storage.readFile(LAYOUT_FILE)) instanceof Map<?, ?> root) || !(root.get(LAYOUT_KEY) instanceof Map<?, ?> entries)) {
+    public static @NotNull GlueFlicLayout load(@NotNull ScrResourceProvider resources) throws IOException {
+        if (!(JsonReader.parse(resources.readFile(LAYOUT_FILE)) instanceof Map<?, ?> root) || !(root.get(LAYOUT_KEY) instanceof Map<?, ?> entries)) {
             throw Exceptions.newIOException("{0}: no \"{1}\" object.", LAYOUT_FILE, LAYOUT_KEY);
         }
 

@@ -1,6 +1,8 @@
 package org.fogofwarlabs.sc4j.scr.game.terrain;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.FoliageAnimation;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.FoliageDefinition;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.FoliageDistribution;
@@ -8,11 +10,12 @@ import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.util.Arrays;
 
 /**
- * Stores the foliage identifiers, anchors and flags used during unit creation.
+ * Stores the foliage IDs, anchors and flags used during unit creation.
  * <p>
  * The grid remains cleared through map object creation and is populated before starting units. Population uses a local random generator. Rendering
  * floats and image state are unavailable; loaded render bytes are retained for saving.
@@ -86,7 +89,7 @@ public final class Foliage {
      */
     private static final int MAXIMUM_ITERATED_EXTENT = 65536;
     /**
-     * The tile variant field of a tile identifier and the tiles of a CV5 group.
+     * The tile variant field of a tile ID and the tiles of a CV5 group.
      */
     private static final int TILE_VARIANT_MASK = 0xF;
     private static final int GROUP_TILES = 16;
@@ -116,9 +119,9 @@ public final class Foliage {
     private static final float INT_RANGE_LIMIT = 0x1.0p31F;
 
     /**
-     * The offset of the identifier WORD of a cell in its saved record.
+     * The offset of the ID WORD of a cell in its saved record.
      */
-    private static final int SAVED_IDENTIFIER = 0x00;
+    private static final int SAVED_ID = 0x00;
     /**
      * The offset of the anchor WORD of a cell in its saved record.
      */
@@ -157,11 +160,12 @@ public final class Foliage {
     private int @Nullable [] frameWidths;
     private int @Nullable [] frameHeights;
 
-    private final short @NotNull [] identifiers;
+    private final short @NotNull [] ids;
     private final short @NotNull [] anchors;
     private final short @NotNull [] flags;
     private int gridWidth;
     private int gridHeight;
+
     /**
      * The renderer's part of each saved cell (animation frame WORDs, scaled float timers and a DWORD), which the simulation does not keep: kept from
      * a loaded saved game so that saving it again writes the same bytes, {@code null} before.
@@ -169,6 +173,7 @@ public final class Foliage {
     private byte @Nullable [] savedRenderState;
 
     private int randomState;
+
     private boolean gridPopulated;
     private boolean initializationActive;
 
@@ -192,20 +197,22 @@ public final class Foliage {
         this.frameWidths      = null;
         this.frameHeights     = null;
 
-        this.identifiers      = new short[CELL_COUNT];
-        this.anchors          = new short[CELL_COUNT];
-        this.flags            = new short[CELL_COUNT];
-        this.gridWidth        = 0;
-        this.gridHeight       = 0;
+        this.ids        = new short[CELL_COUNT];
+        this.anchors    = new short[CELL_COUNT];
+        this.flags      = new short[CELL_COUNT];
+        this.gridWidth  = 0;
+        this.gridHeight = 0;
+
         this.savedRenderState = null;
 
-        this.randomState          = 0;
+        this.randomState = 0;
+
         this.gridPopulated        = false;
         this.initializationActive = true;
     }
 
     /**
-     * @return {@code true} if procedural identifiers, anchors and flags have been populated, {@code false} otherwise
+     * @return {@code true} if procedural IDs, anchors and flags have been populated, {@code false} otherwise
      */
     public boolean isGridPopulated() {
         return this.gridPopulated;
@@ -241,10 +248,10 @@ public final class Foliage {
 
     /**
      * @param tileIndex the cell index
-     * @return the stored unsigned definition identifier
+     * @return the stored unsigned definition ID
      */
-    public int getIdentifier(int tileIndex) {
-        return Short.toUnsignedInt(this.identifiers[tileIndex]);
+    public int getId(int tileIndex) {
+        return Short.toUnsignedInt(this.ids[tileIndex]);
     }
 
     /**
@@ -313,7 +320,7 @@ public final class Foliage {
         this.frameWidths      = frameWidths;
         this.frameHeights     = frameHeights;
         this.distribution     = parsedDistribution;
-        this.terrainMegatiles = TerrainTileset.readMegatileIdentifiers(terrainGroups);
+        this.terrainMegatiles = TerrainTileset.readMegatileIds(terrainGroups);
     }
 
     /**
@@ -344,10 +351,10 @@ public final class Foliage {
         int[] megatiles = new int[map.getTileCount()];
 
         for (int tileIndex = 0; tileIndex < map.getTileCount(); tileIndex++) {
-            int tileIdentifier = map.getTileIdentifier(tileIndex);
-            int terrainIndex = TerrainTileset.getGroupIndex(tileIdentifier) * GROUP_TILES + (tileIdentifier & TILE_VARIANT_MASK);
+            int tileId = map.getTileId(tileIndex);
+            int terrainIndex = TerrainTileset.getGroupIndex(tileId) * GROUP_TILES + (tileId & TILE_VARIANT_MASK);
 
-            if (tileIdentifier < 0 || tileIdentifier > WORD_MAXIMUM || terrainIndex >= this.terrainMegatiles.length) {
+            if (tileId < 0 || tileId > WORD_MAXIMUM || terrainIndex >= this.terrainMegatiles.length) {
                 throw Exceptions.newIllegalArgumentException("The foliage tile references absent CV5 memory.");
             }
 
@@ -414,7 +421,7 @@ public final class Foliage {
                         int affectedIndex = row * this.gridWidth + column;
 
                         if ((this.flags[affectedIndex] & FLAG_ANCHOR) != 0 &&
-                            Short.toUnsignedInt(this.identifiers[affectedIndex]) == definitionIndex) {
+                            Short.toUnsignedInt(this.ids[affectedIndex]) == definitionIndex) {
                             continue candidateSelection;
                         }
                     }
@@ -430,8 +437,8 @@ public final class Foliage {
             int definitionIndex = candidates[this.nextBounded(candidateCount)];
             FoliageDefinition definition = this.definitions[definitionIndex];
 
-            this.identifiers[tileIndex] = (short) definitionIndex;
-            this.anchors[tileIndex]     = (short) tileIndex;
+            this.ids[tileIndex]     = (short) definitionIndex;
+            this.anchors[tileIndex] = (short) tileIndex;
 
             float scale = (definition.getMaximumScale() - definition.getMinimumScale()) * this.nextUniform() + definition.getMinimumScale();
 
@@ -535,7 +542,7 @@ public final class Foliage {
     /**
      * Marks a resource's tile footprint blocked and not animated.
      * <p>
-     * Before population, identifiers of {@code 0} select definition {@code 0} and a grid width of {@code 0} repeats identical rows. After population,
+     * Before population, IDs of {@code 0} select definition {@code 0} and a grid width of {@code 0} repeats identical rows. After population,
      * alias cells resolve their anchor. Floating comparisons skip zero, negative and NaN definition extents. Registration remains available after
      * initialization, including for a geyser restored from a destroyed refinery.
      *
@@ -566,7 +573,7 @@ public final class Foliage {
                     tileIndex = Short.toUnsignedInt(this.anchors[tileIndex]);
                 }
 
-                int definitionIndex = Short.toUnsignedInt(this.identifiers[tileIndex]);
+                int definitionIndex = Short.toUnsignedInt(this.ids[tileIndex]);
                 float definitionWidth = this.definitions[definitionIndex].getFootprintWidth();
                 float definitionHeight = this.definitions[definitionIndex].getFootprintHeight();
 
@@ -598,14 +605,14 @@ public final class Foliage {
 
 
     /**
-     * Writes one cell into its saved {@code 24}-byte record of the foliage part: the identifier, anchor and flag WORDs, then the renderer's state
+     * Writes one cell into its saved {@code 24}-byte record of the foliage part: the ID, anchor and flag WORDs, then the renderer's state
      * read from a saved game (zero for a game that was never loaded).
      *
      * @param cell   the cell index
      * @param record the record, little-endian, at offset {@code 0}
      */
     public void writeSaveCell(int cell, @NotNull ByteBuffer record) {
-        record.putShort(SAVED_IDENTIFIER, this.identifiers[cell]);
+        record.putShort(SAVED_ID, this.ids[cell]);
         record.putShort(SAVED_ANCHOR, this.anchors[cell]);
         record.putShort(SAVED_FLAGS, this.flags[cell]);
 
@@ -625,9 +632,9 @@ public final class Foliage {
             this.savedRenderState = new byte[CELL_COUNT * SAVED_RENDER_STATE_SIZE];
         }
 
-        this.identifiers[cell] = record.getShort(SAVED_IDENTIFIER);
-        this.anchors[cell]     = record.getShort(SAVED_ANCHOR);
-        this.flags[cell]       = record.getShort(SAVED_FLAGS);
+        this.ids[cell]     = record.getShort(SAVED_ID);
+        this.anchors[cell] = record.getShort(SAVED_ANCHOR);
+        this.flags[cell]   = record.getShort(SAVED_FLAGS);
 
         record.get(SAVED_RENDER_STATE, this.savedRenderState, cell * SAVED_RENDER_STATE_SIZE, SAVED_RENDER_STATE_SIZE);
     }
@@ -660,6 +667,43 @@ public final class Foliage {
         }
     }
 
+
+    /**
+     * Writes the stored cells, the grid size, the random state, whether the grid is populated and the phase. The definitions and the population
+     * inputs are the map's.
+     *
+     * @param writer the writer of the snapshot
+     */
+    public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
+        writer.writeShorts(this.ids);
+        writer.writeShorts(this.anchors);
+        writer.writeShorts(this.flags);
+        writer.writeInt(this.gridWidth);
+        writer.writeInt(this.gridHeight);
+
+        writer.writeInt(this.randomState);
+        writer.writeBoolean(this.gridPopulated);
+        writer.writeBoolean(this.initializationActive);
+    }
+
+    /**
+     * Reads the values written by {@link #writeSnapshot} back, replacing the current values.
+     *
+     * @param reader the reader of the snapshot
+     * @throws IOException if the snapshot ends early or holds a grid of another size
+     */
+    public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+        reader.readShorts(this.ids);
+        reader.readShorts(this.anchors);
+        reader.readShorts(this.flags);
+        this.gridWidth  = reader.readInt();
+        this.gridHeight = reader.readInt();
+
+        this.randomState = reader.readInt();
+
+        this.gridPopulated        = reader.readBoolean();
+        this.initializationActive = reader.readBoolean();
+    }
 
     /**
      * Mixes the definitions, the population inputs, the stored cells and the phase into a simulation hash.
@@ -766,8 +810,8 @@ public final class Foliage {
             }
         }
 
-        for (short identifier : this.identifiers) {
-            hash = HASH_MULTIPLIER * hash + Short.toUnsignedInt(identifier);
+        for (short id : this.ids) {
+            hash = HASH_MULTIPLIER * hash + Short.toUnsignedInt(id);
         }
 
         for (short anchorIndex : this.anchors) {

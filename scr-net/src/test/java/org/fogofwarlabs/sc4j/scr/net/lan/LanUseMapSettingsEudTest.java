@@ -199,11 +199,9 @@ final class LanUseMapSettingsEudTest {
             local.setDisplayedButtonSet(ButtonSetIds.EMPTY);
             game.getInterfaceLink().setOutgoingTurn(live.getOutgoingTurn());
             game.getInterfaceLink().setSessionTurnLimits(LiveGame.LATENCY_TURNS, LiveGame.MAXIMUM_TURN_BYTES);
-            runtime.start(0, 0);
+            runtime.start(0);
 
             Assertions.assertNull(runtime.getFailure(), () -> "startup: " + runtime.getFailure());
-
-            int tick = 0;
 
             while (game.getCurrentFrame() < FRAMES) {
                 long frame = game.getCurrentFrame();
@@ -226,7 +224,7 @@ final class LanUseMapSettingsEudTest {
 
                 game.getInterfaceLink().getMessageLines().expire(this.clock);
                 live.exchangeTurn(frame);
-                runtime.step(FRAME_MILLISECONDS, tick += FRAME_MILLISECONDS);
+                runtime.step(FRAME_MILLISECONDS);
 
                 Throwable failure = runtime.getFailure();
 
@@ -296,12 +294,12 @@ final class LanUseMapSettingsEudTest {
             /**
              * Resolves a localized numbered text.
              *
-             * @param textIdentifier the 1-based {@code stat_txt} id
+             * @param textId the 1-based {@code stat_txt} id
              * @return the localized text bytes, or {@code null} when the id is unknown
              */
             @Override
-            public byte @Nullable [] resolveNumberedText(int textIdentifier) {
-                return textIdentifier >= 1 && textIdentifier <= numbered.size() ? numbered.get(textIdentifier - 1) : null;
+            public byte @Nullable [] resolveNumberedText(int textId) {
+                return textId >= 1 && textId <= numbered.size() ? numbered.get(textId - 1) : null;
             }
         });
     }

@@ -89,6 +89,7 @@ final class UnitStorageTest {
     private static final int TARGET_POOL_INDEX = 2;
     private static final int SNAPSHOT_POOL_INDEX = 7;
     private static final int POOL_CAPACITY = 1;
+    private static final int LINKED_POOL_CAPACITY = TARGET_POOL_INDEX;
     private static final int BYTE_MASK = 0xFF;
     private static final int WORD_MASK = 0xFFFF;
     private static final int HIGH_BYTE_SHIFT = Integer.SIZE - Byte.SIZE;
@@ -287,8 +288,9 @@ final class UnitStorageTest {
 
     @Test
     void partial_clears_keep_other_bytes_and_drop_cleared_references() {
-        Unit unit = UnitTestUtils.createUnit(UNIT_POOL_INDEX);
-        Unit target = UnitTestUtils.createUnit(TARGET_POOL_INDEX);
+        UnitPool pool = new UnitPool(LINKED_POOL_CAPACITY);
+        Unit unit = pool.getUnit(UNIT_POOL_INDEX);
+        Unit target = pool.getUnit(TARGET_POOL_INDEX);
 
         unit.setParentUnit(target);
         unit.setMovementTargetUnit(target);
@@ -326,8 +328,9 @@ final class UnitStorageTest {
 
     @Test
     void unresolved_capture_addresses_do_not_create_domain_relationships() {
-        Unit unit = UnitTestUtils.createUnit(UNIT_POOL_INDEX);
-        Unit target = UnitTestUtils.createUnit(TARGET_POOL_INDEX);
+        UnitPool pool = new UnitPool(LINKED_POOL_CAPACITY);
+        Unit unit = pool.getUnit(UNIT_POOL_INDEX);
+        Unit target = pool.getUnit(TARGET_POOL_INDEX);
         UnitMemoryScenario capture = UnitMemoryScenario.of(unit);
 
         for (int offset : REFERENCE_OFFSETS) {
@@ -366,7 +369,8 @@ final class UnitStorageTest {
 
     @Test
     void spider_mine_count_is_separate_from_unresolved_worker_capture_pointers() {
-        Unit unit = UnitTestUtils.createUnit(UNIT_POOL_INDEX);
+        UnitPool pool = new UnitPool(LINKED_POOL_CAPACITY);
+        Unit unit = pool.getUnit(UNIT_POOL_INDEX);
         UnitMemoryScenario capture = UnitMemoryScenario.of(unit);
 
         capture.writeMemoryInteger(CARRIED_POWERUP_REFERENCE_OFFSET, DWORD_PATTERN);
@@ -385,7 +389,7 @@ final class UnitStorageTest {
         Assertions.assertEquals(SECOND_DWORD_PATTERN, capture.readMemoryInteger(CARRIED_POWERUP_SECOND_DWORD_OFFSET));
         Assertions.assertFalse(unit.hasCarriedPowerup());
 
-        unit.setCarriedPowerup(UnitTestUtils.createUnit(TARGET_POOL_INDEX));
+        unit.setCarriedPowerup(pool.getUnit(TARGET_POOL_INDEX));
 
         Assertions.assertTrue(unit.hasCarriedPowerup());
 

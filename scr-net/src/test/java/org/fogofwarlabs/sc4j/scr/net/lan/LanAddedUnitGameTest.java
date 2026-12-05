@@ -221,7 +221,7 @@ final class LanAddedUnitGameTest {
 
         try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
             int titanId = data.getAddedUnitTypes().add(
-                    new ScrAddedUnitType.Builder(new UnitType(TITAN_NAME), TITAN_NAME, ScrUnits.ZERG_ULTRALISK, data.getUnits())
+                    new ScrAddedUnitType.Builder(new UnitType(ScrContentIds.of(TITAN_NAME)), TITAN_NAME, ScrUnits.ZERG_ULTRALISK, data.getUnits())
                             .setValue(UnitsDat.MINERAL_COST, TITAN_MINERAL_COST)
                             .setValue(UnitsDat.GAS_COST, TITAN_GAS_COST)
                             .setValue(UnitsDat.BUILD_TIME, TITAN_BUILD_TIME)
@@ -229,6 +229,7 @@ final class LanAddedUnitGameTest {
                             .setRequirementScript(new ScrRequirementScript.Builder().requireProducer(ScrUnits.ZERG_HATCHERY).requireNotBusy().build())
                             .build()
             );
+
             Client[] clients = new Client[PLAYERS];
 
             for (int index = 0; index < PLAYERS; index++) {
@@ -237,7 +238,7 @@ final class LanAddedUnitGameTest {
                 Assertions.assertNotNull(lobby);
 
                 MeleeGameSetup gameSetup = lobby.createGameSetup(mapData, GameSpeed.FASTEST, true);
-                LiveGame live = new LiveGame(gameSetup, lobby.getSeed(), network.sessions[index].getLocalIdentifier());
+                LiveGame live = new LiveGame(gameSetup, lobby.getSeed(), network.sessions[index].getLocalId());
 
                 live.attachNetwork(new LanTurnTransport(network.sessions[index], network::deliver), TURNS_IN_TRANSIT, false);
 
@@ -249,7 +250,7 @@ final class LanAddedUnitGameTest {
 
                 runtime.setSourceFile(GameSourceFile.create(mapPath, mapFile));
                 live.setSyncSource(runtime.getGame(), () -> 0);
-                runtime.start(0, network.now);
+                runtime.start(0);
 
                 Assertions.assertNull(runtime.getFailure());
 
@@ -287,7 +288,7 @@ final class LanAddedUnitGameTest {
                         continue;
                     }
 
-                    client.runtime.step(FRAME_MILLISECONDS, network.now);
+                    client.runtime.step(FRAME_MILLISECONDS);
 
                     Assertions.assertNull(client.runtime.getFailure(),
                                           () -> "frame " + client.game.getCurrentFrame() + ": " + client.runtime.getFailure());

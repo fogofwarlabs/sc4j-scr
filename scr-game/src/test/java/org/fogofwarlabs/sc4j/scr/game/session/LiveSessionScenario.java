@@ -105,22 +105,21 @@ final class LiveSessionScenario {
      */
     static int runIterations(@NotNull LiveGame game, @NotNull ReplayRuntime live, int first, int iterations) {
         for (int iteration = first; iteration < first + iterations; iteration++) {
-            exchangeTurnAndStep(game, live, iteration);
+            exchangeTurnAndStep(game, live);
         }
 
         return first + iterations;
     }
 
     /**
-     * Exchanges a turn before stepping the runtime at the fixture host clock.
+     * Exchanges a turn before stepping the runtime.
      *
-     * @param game      the live command-stream session
-     * @param live      the shared game runtime
-     * @param iteration the host iteration
+     * @param game the live command-stream session
+     * @param live the shared game runtime
      */
-    static void exchangeTurnAndStep(@NotNull LiveGame game, @NotNull ReplayRuntime live, int iteration) {
+    static void exchangeTurnAndStep(@NotNull LiveGame game, @NotNull ReplayRuntime live) {
         Assertions.assertTrue(game.exchangeTurn(live.getGame().getCurrentFrame()));
-        Assertions.assertTrue(live.step(GameSpeed.FASTEST_DURATION, iteration * GameSpeed.FASTEST_DURATION));
+        Assertions.assertTrue(live.step(GameSpeed.FASTEST_DURATION));
     }
 
 

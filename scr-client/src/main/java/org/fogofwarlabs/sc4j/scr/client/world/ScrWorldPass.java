@@ -1,11 +1,11 @@
 package org.fogofwarlabs.sc4j.scr.client.world;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.client.camera.ViewTransform;
 import org.fogofwarlabs.sc4j.engine.client.host.FrameTiming;
-import org.fogofwarlabs.sc4j.engine.client.projection.SquareProjection;
-import org.fogofwarlabs.sc4j.engine.client.render.WorldLayer;
-import org.fogofwarlabs.sc4j.engine.client.render.WorldView;
-import org.fogofwarlabs.sc4j.engine.client.render.WorldViewport;
+import org.fogofwarlabs.sc4j.engine.client.render.RenderTarget;
+import org.fogofwarlabs.sc4j.engine.client.world.layer.WorldLayer;
+import org.fogofwarlabs.sc4j.engine.client.world.layer.WorldView;
 import org.fogofwarlabs.sc4j.scr.client.debug.FramePhaseUtils;
 import org.fogofwarlabs.sc4j.scr.game.extension.ScrDrawList;
 import org.fogofwarlabs.sc4j.scr.render.SceneRenderer;
@@ -71,16 +71,17 @@ public final class ScrWorldPass {
          * Draws the commands of the plugins' draw lists in {@link ScrDrawList.Space#GROUND} into the world view's target
          * ({@link SceneRenderer#drawExternal}).
          *
-         * @param framebuffer the framebuffer of the target
-         * @param width       the target width in pixels
-         * @param height      the target height in pixels
-         * @param renderer    the world renderer of the pass, whose camera, scale and view place the map in the target
+         * @param target   the target
+         * @param width    the target width in pixels
+         * @param height   the target height in pixels
+         * @param renderer the world renderer of the pass, whose camera, scale and view place the map in the target
          */
-        void paintGround(int framebuffer, int width, int height, @NotNull WorldRenderer renderer);
+        void paintGround(@NotNull RenderTarget target, int width, int height, @NotNull WorldRenderer renderer);
     }
 
     /**
-     * Draws the terrain of the world pass and marks its timing; terrain that cannot be read leaves an asset warning.
+     * Draws the terrain of the world pass from the tile IDs of the game's terrain ({@link ScrGameView#createTileReader}) and marks its
+     * timing; terrain that cannot be read leaves an asset warning.
      */
     private final class TerrainLayer implements WorldLayer {
         /**
@@ -89,15 +90,15 @@ public final class ScrWorldPass {
          * @param viewport the frame's viewport
          */
         @Override
-        public void draw(@NotNull WorldViewport viewport) {
+        public void draw(@NotNull ViewTransform viewport) {
             try {
                 ScrGameView view = ScrWorldPass.this.context.getView();
+                IntUnaryOperator tileIds = view.createTileReader();
 
                 if (view.hasPlugins()) {
-                    ScrWorldPass.this.requireScene().drawTerrain(view.getMap()::getTileIdentifier,
-                                                                 view::findTerrainTile, view::findTerrainTilePicture);
+                    ScrWorldPass.this.requireScene().drawTerrain(tileIds, view::findTerrainTile, view::findTerrainTilePicture);
                 } else {
-                    ScrWorldPass.this.requireScene().drawTerrain(view.getMap()::getTileIdentifier);
+                    ScrWorldPass.this.requireScene().drawTerrain(tileIds);
                 }
             } catch (IOException exception) {
                 ScrWorldPass.this.context.setAssetWarning("Terrain: " + exception.getMessage());
@@ -118,7 +119,7 @@ public final class ScrWorldPass {
          * @param viewport the frame's viewport
          */
         @Override
-        public void draw(@NotNull WorldViewport viewport) {
+        public void draw(@NotNull ViewTransform viewport) {
             Context client = ScrWorldPass.this.context;
             ScrGameView view = client.getView();
 
@@ -128,7 +129,7 @@ public final class ScrWorldPass {
 
             WorldRenderer renderer = ScrWorldPass.this.requireRenderer();
 
-            ScrWorldPass.this.requireScene().drawExternal((framebuffer, width, height) -> client.paintGround(framebuffer, width, height, renderer));
+            ScrWorldPass.this.requireScene().drawExternal((target, width, height) -> client.paintGround(target, width, height, renderer));
         }
     }
 
@@ -142,7 +143,7 @@ public final class ScrWorldPass {
          * @param viewport the frame's viewport
          */
         @Override
-        public void draw(@NotNull WorldViewport viewport) {
+        public void draw(@NotNull ViewTransform viewport) {
             Context client = ScrWorldPass.this.context;
 
             if (client.isPlaybackRequested()) {
@@ -171,19 +172,19 @@ public final class ScrWorldPass {
          * @param viewport the frame's viewport
          */
         @Override
-        public void draw(@NotNull WorldViewport viewport) {
+        public void draw(@NotNull ViewTransform viewport) {
             ScrWorldPass.this.requireScene().finishScene();
             ScrWorldPass.this.markTiming(FramePhaseUtils.SCENE_FINISH);
         }
     }
 
     private final @NotNull Context context;
+
     private final @NotNull WorldSceneExtraction sceneExtraction;
     private final @NotNull IntUnaryOperator playerColors;
     private final @NotNull Consumer<String> warnings;
 
     private final @NotNull WorldView worldView;
-    private final @NotNull WorldViewport worldViewport;
 
     private @Nullable SceneRenderer scene;
     private @Nullable WorldRenderer renderer;
@@ -199,13 +200,13 @@ public final class ScrWorldPass {
 
         layers.addAll(clientLayers);
 
-        this.context         = context;
+        this.context = context;
+
         this.sceneExtraction = new WorldSceneExtraction();
         this.playerColors    = context::getPlayerColor;
         this.warnings        = context::setAssetWarning;
 
-        this.worldView     = new WorldView(layers);
-        this.worldViewport = new WorldViewport(new SquareProjection());
+        this.worldView = new WorldView(layers);
 
         this.scene    = null;
         this.renderer = null;
@@ -229,25 +230,19 @@ public final class ScrWorldPass {
 
 
     /**
-     * Draws the world layers of a frame through the scene backend of the frame's skin.
+     * Draws the world layers of a frame through the scene backend of the frame's skin, on the view transform of the client camera.
      *
      * @param scene    the frame's scene backend
      * @param renderer the world renderer the backend draws with
-     * @param width    the viewport width in pixels
-     * @param height   the viewport height in pixels
-     * @param cameraX  the camera's left world position
-     * @param cameraY  the camera's top world position
-     * @param zoom     the camera zoom
+     * @param viewport the view transform of the client camera ({@link ClientCamera#getCamera}): its screen area, position and zoom
      * @throws IOException if a layer cannot read a resource it draws
      */
-    public void draw(@NotNull SceneRenderer scene, @NotNull WorldRenderer renderer, int width, int height, float cameraX, float cameraY,
-                     float zoom) throws IOException {
+    public void draw(@NotNull SceneRenderer scene, @NotNull WorldRenderer renderer, @NotNull ViewTransform viewport) throws IOException {
         this.scene    = scene;
         this.renderer = renderer;
-        this.worldViewport.set(width, height, cameraX, cameraY, zoom);
 
         try {
-            this.worldView.draw(this.worldViewport);
+            this.worldView.draw(viewport);
         } finally {
             this.scene    = null;
             this.renderer = null;

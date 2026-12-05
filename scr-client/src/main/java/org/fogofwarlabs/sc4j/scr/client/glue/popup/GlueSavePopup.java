@@ -1,15 +1,15 @@
 package org.fogofwarlabs.sc4j.scr.client.glue.popup;
 
 import org.fogofwarlabs.sc4j.base.log.Logger;
-import org.fogofwarlabs.sc4j.base.text.AsciiCaseUtils;
-import org.fogofwarlabs.sc4j.base.text.TerminatedStringUtils;
 import org.fogofwarlabs.sc4j.scr.client.glue.GlueContext;
 import org.fogofwarlabs.sc4j.scr.client.glue.GlueMessagePopup;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.EditControl;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.InputMethod;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.ListBox;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.ScrControl;
+import org.fogofwarlabs.sc4j.scr.core.AsciiCaseUtils;
 import org.fogofwarlabs.sc4j.scr.core.FileNameUtils;
+import org.fogofwarlabs.sc4j.scr.core.TerminatedStringUtils;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayFile;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -193,6 +193,7 @@ public final class GlueSavePopup extends GlueFramedPopup {
 
     private @Nullable ListBox list;
     private @NotNull List<String> names;
+
     /**
      * The characters the name box refuses: the localized {@link FileNameUtils#BAD_CHARACTERS_KEY} text.
      */
@@ -216,8 +217,9 @@ public final class GlueSavePopup extends GlueFramedPopup {
         this.target = target;
         this.result = result;
 
-        this.list     = null;
-        this.names    = List.of();
+        this.list  = null;
+        this.names = List.of();
+
         this.rejected = NO_REJECTED_CHARACTERS;
 
         this.saveButton   = null;

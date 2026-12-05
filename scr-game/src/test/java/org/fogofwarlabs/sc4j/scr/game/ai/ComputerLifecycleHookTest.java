@@ -14,6 +14,7 @@ import org.fogofwarlabs.sc4j.scr.game.test.RunningGameScenario;
 import org.fogofwarlabs.sc4j.scr.game.test.UnitTestUtils;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitPool;
+import org.fogofwarlabs.sc4j.scr.game.unit.UnitPoolScenario;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -80,7 +81,11 @@ final class ComputerLifecycleHookTest {
         record.queueKinds[OBSERVER_SLOT]   = ComputerPlayer.REQUEST_KIND_OBSERVER;
         record.queueTargets[OBSERVER_SLOT] = town;
 
-        Unit producer = UnitTestUtils.createUnit(1);
+        UnitPool units = new UnitPool(1);
+
+        UnitPoolScenario.bindComputerRecords(units, ComputerUnitRecordScenario.createRecordPools(record));
+
+        Unit producer = units.getUnit(1);
 
         producer.setComputerRecord(record);
 
@@ -102,7 +107,11 @@ final class ComputerLifecycleHookTest {
 
         record.town = town;
 
-        Unit drone = UnitTestUtils.createUnit(1);
+        UnitPool units = new UnitPool(WORKER_SLOT);
+
+        UnitPoolScenario.bindComputerRecords(units, ComputerUnitRecordScenario.createRecordPools(record));
+
+        Unit drone = units.getUnit(1);
 
         drone.setUnitId(ScrUnitIds.ZERG_DRONE);
         drone.setComputerRecord(record);
@@ -112,7 +121,7 @@ final class ComputerLifecycleHookTest {
 
         Assertions.assertSame(drone, town.reservedWorker);
 
-        Unit worker = UnitTestUtils.createUnit(WORKER_SLOT);
+        Unit worker = units.getUnit(WORKER_SLOT);
 
         worker.setUnitId(ScrUnitIds.TERRAN_SCV);
         worker.setComputerRecord(record);

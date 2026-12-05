@@ -1,7 +1,10 @@
 package org.fogofwarlabs.sc4j.scr.game.presentation;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.base.text.TerminatedStringUtils;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
+import org.fogofwarlabs.sc4j.scr.core.TerminatedStringUtils;
 import org.fogofwarlabs.sc4j.scr.game.map.MapStringSection;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTypes;
@@ -10,6 +13,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.List;
@@ -19,8 +23,11 @@ import java.util.function.IntUnaryOperator;
 
 /**
  * Holds the displayed message lines, their expiry ticks, styles and local text inputs.
+ * <p>
+ * The lines, which map memory reads see, are part of the game's state snapshot ({@link #writeSnapshot}): a restored game shows and reads the
+ * lines the captured game had.
  */
-public final class MessageLines {
+public final class MessageLines implements SnapshotContributor {
     /**
      * The number of lines, including the two lines outside the rotation.
      */
@@ -293,10 +300,10 @@ public final class MessageLines {
         /**
          * Resolves a localized numbered text.
          *
-         * @param textIdentifier the 1-based {@code stat_txt} id
+         * @param textId the 1-based {@code stat_txt} id
          * @return the localized text bytes, or {@code null} when the id is unknown
          */
-        byte @Nullable [] resolveNumberedText(int textIdentifier);
+        byte @Nullable [] resolveNumberedText(int textId);
     }
 
     /**
@@ -354,23 +361,26 @@ public final class MessageLines {
     private final int @NotNull [] styles;
     private final int @NotNull [] colors;
     private final byte @NotNull [] triggerFlags;
+
     private final byte @NotNull [] @NotNull [] playerNames;
     private byte @Nullable [] @NotNull [] mapStrings;
 
     private int nextLine;
 
-    private @Nullable StatusTexts statusTexts;
     private int localPlayer;
     private boolean multiplayerSession;
+    private boolean replayPlayback;
     private @Nullable IntUnaryOperator nameColors;
+    private @Nullable IntFunction<@Nullable String> teamForceNames;
+
     private @Nullable ChatListener chatListener;
     private @Nullable TextListener textListener;
-    private @Nullable IntFunction<@Nullable String> teamForceNames;
-    private boolean replayPlayback;
 
+    private @Nullable StatusTexts statusTexts;
     private @Nullable TextLayout layout;
     private @Nullable IntSupplier hostClock;
     private @Nullable Boolean subtitles;
+
     private int transmissionSounds;
 
     private @Nullable MapStringSection mapStringSection;
@@ -391,23 +401,26 @@ public final class MessageLines {
         this.styles       = new int[LINE_COUNT];
         this.colors       = new int[LINE_COUNT];
         this.triggerFlags = new byte[LINE_COUNT];
-        this.playerNames  = new byte[PlayerTable.PLAYER_SLOTS][0];
-        this.mapStrings   = new byte[0][];
+
+        this.playerNames = new byte[PlayerTable.PLAYER_SLOTS][0];
+        this.mapStrings  = new byte[0][];
 
         this.nextLine = INITIAL_NEXT_LINE;
 
-        this.statusTexts        = null;
         this.localPlayer        = -1;
         this.multiplayerSession = false;
-        this.nameColors         = null;
-        this.chatListener       = null;
-        this.textListener       = null;
-        this.teamForceNames     = null;
         this.replayPlayback     = false;
+        this.nameColors         = null;
+        this.teamForceNames     = null;
 
-        this.layout             = null;
-        this.hostClock          = null;
-        this.subtitles          = null;
+        this.chatListener = null;
+        this.textListener = null;
+
+        this.statusTexts = null;
+        this.layout      = null;
+        this.hostClock   = null;
+        this.subtitles   = null;
+
         this.transmissionSounds = 0;
 
         this.mapStringSection       = null;
@@ -1158,12 +1171,12 @@ public final class MessageLines {
     /**
      * Writes a localized status text to the system line, marking missing local inputs unknown.
      *
-     * @param key            the string key, or {@code null} for a numbered text
-     * @param textIdentifier the 1-based {@code stat_txt} id when {@code key} is {@code null}
+     * @param key    the string key, or {@code null} for a numbered text
+     * @param textId the 1-based {@code stat_txt} id when {@code key} is {@code null}
      */
-    public void writeStatus(@Nullable String key, int textIdentifier) {
+    public void writeStatus(@Nullable String key, int textId) {
         StatusTexts texts = this.statusTexts;
-        byte[] text = texts == null ? null : key != null ? texts.resolveKeyedText(key) : texts.resolveNumberedText(textIdentifier);
+        byte[] text = texts == null ? null : key != null ? texts.resolveKeyedText(key) : texts.resolveNumberedText(textId);
 
         if (text == null || this.hostClock == null) {
             this.markUnknown("the status line without the local display's localized texts");
@@ -1219,6 +1232,18 @@ public final class MessageLines {
     }
 
     /**
+     * Expires nonempty lines whose deadlines the host clock ({@link #setHostClock}) has passed ({@link #expire}); without a host clock nothing
+     * expires.
+     */
+    public void expireByHostClock() {
+        IntSupplier clock = this.hostClock;
+
+        if (clock != null) {
+            this.expire(clock.getAsInt());
+        }
+    }
+
+    /**
      * Reads an unsigned message byte.
      *
      * @param offset the byte offset from the first line, below {@link #LINE_COUNT} times {@link #LINE_SIZE}
@@ -1247,6 +1272,51 @@ public final class MessageLines {
         if (listener != null && previous != (byte) value && (line < ROTATING_LINES || line == SYSTEM_LINE)) {
             listener.onLineMemoryWritten(line);
         }
+    }
+
+    /**
+     * Writes this part of the simulation state: the bytes, deadlines, styles, colors and trigger flags of every line and the next rotating line.
+     *
+     * @param writer the writer of the snapshot
+     */
+    @Override
+    public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
+        writer.writeBytes(this.lines);
+        writer.writeInts(this.deadlines);
+        writer.writeInts(this.styles);
+        writer.writeInts(this.colors);
+        writer.writeBytes(this.triggerFlags);
+        writer.writeInt(this.nextLine);
+    }
+
+    /**
+     * Reads this part of the simulation state back, replacing the current values, and tells the text listener that every rotating line and the
+     * system line were written ({@link TextListener#onLineWritten}).
+     *
+     * @param reader the reader of the snapshot
+     * @throws IOException if the snapshot ends early or one of its arrays has another length
+     */
+    @Override
+    public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+        reader.readBytes(this.lines);
+        reader.readInts(this.deadlines);
+        reader.readInts(this.styles);
+        reader.readInts(this.colors);
+        reader.readBytes(this.triggerFlags);
+
+        this.nextLine = reader.readInt();
+
+        TextListener listener = this.textListener;
+
+        if (listener == null) {
+            return;
+        }
+
+        for (int line = 0; line < ROTATING_LINES; line++) {
+            listener.onLineWritten(line);
+        }
+
+        listener.onLineWritten(SYSTEM_LINE);
     }
 
     private void markUnknown(@NotNull String reason) {

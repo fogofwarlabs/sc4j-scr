@@ -20,7 +20,7 @@ final class HotkeyProfileTest {
     private static final @NotNull String NO_HOTKEYS_PROFILE = "$NoHotkeys";
 
     private static @NotNull StatText createStrings() throws IOException {
-        return StatTextScenario.createStatText(MOVE, identifier -> switch (identifier) {
+        return StatTextScenario.createStatText(MOVE, id -> switch (id) {
             case DRAGOON -> "d\\u0001드라군 소환";
             case MOVE -> "m\\u0007\\u0003M\\u0001ove";
             case OUTSIDE_TABLE -> "x\\u0007Plain";
@@ -35,7 +35,7 @@ final class HotkeyProfileTest {
         Assertions.assertEquals("d\u0001드라군 소환 [\u0003D\u0001]", profile.getString(DRAGOON));
         Assertions.assertEquals("m\u0007Move [\u0003M\u0001]", profile.getString(MOVE));
         Assertions.assertEquals("x\u0007Plain", profile.getString(OUTSIDE_TABLE));
-        Assertions.assertEquals('m', profile.getHotkey(MOVE));
+        Assertions.assertEquals('m', profile.getString(MOVE).charAt(0));
     }
 
     @Test
@@ -50,7 +50,7 @@ final class HotkeyProfileTest {
         HotkeyProfile profile = new HotkeyProfile(createStrings(), HotkeyProfile.DEVICE, Map.of(MOVE, (int) 'q'));
 
         Assertions.assertEquals("q\u0007Move [\u0003Q\u0001]", profile.getString(MOVE));
-        Assertions.assertEquals('q', profile.getHotkey(MOVE));
+        Assertions.assertEquals('q', profile.getString(MOVE).charAt(0));
     }
 
     @Test
@@ -62,7 +62,7 @@ final class HotkeyProfileTest {
 
         HotkeyProfile profile = new HotkeyProfile(createStrings(), name, Map.of(MOVE, (int) 'q'));
 
-        Assertions.assertEquals('m', profile.getHotkey(MOVE));
+        Assertions.assertEquals('m', profile.getString(MOVE).charAt(0));
         Assertions.assertEquals(NO_HOTKEYS_PROFILE, HotkeyProfile.selectForGame(HotkeyProfile.NO_HOTKEYS, 0));
     }
 }

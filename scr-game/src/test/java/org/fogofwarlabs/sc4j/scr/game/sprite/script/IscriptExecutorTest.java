@@ -1,7 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.sprite.script;
 
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
-import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.data.format.dat.DatTable;
@@ -345,7 +344,7 @@ final class IscriptExecutorTest {
     @Test
     void explosion_init_animation_runs_its_frame_sequence_without_random() {
         GameMap map = new GameMap(MAP_DIMENSION, MAP_DIMENSION, TILESET, new int[MAP_TILE_COUNT]);
-        Game game = Game.create(gameData, map, new LcgRandom(RANDOM_SEED));
+        Game game = Game.create(gameData, map, RANDOM_SEED);
         Sprite sprite = SpriteScenario.createSprite(game, SPRITE_TYPE, 0, 0, 0);
         SpriteImage image = SpriteScenario.createImage(game, IMAGE_TYPE, 0, 0);
 
@@ -374,7 +373,7 @@ final class IscriptExecutorTest {
     @Test
     void run_animation_should_compute_waitrand_wait_deterministically() {
         GameMap map = new GameMap(MAP_DIMENSION, MAP_DIMENSION, TILESET, new int[MAP_TILE_COUNT]);
-        Game game = Game.create(gameData, map, new LcgRandom(RANDOM_SEED));
+        Game game = Game.create(gameData, map, RANDOM_SEED);
         Sprite sprite = SpriteScenario.createSprite(game, SPRITE_TYPE, 0, 0, 0);
         SpriteImage image = SpriteScenario.createImage(game, IMAGE_TYPE, 0, 0);
 
@@ -397,14 +396,14 @@ final class IscriptExecutorTest {
     void run_sprite_animation_should_walk_the_free_list_after_an_ended_image() {
         for (boolean freshEntry : new boolean[]{false, true}) {
             GameMap map = new GameMap(MAP_DIMENSION, MAP_DIMENSION, TILESET, new int[MAP_TILE_COUNT]);
-            Game game = Game.create(gameData, map, new LcgRandom(RANDOM_SEED));
+            Game game = Game.create(gameData, map, RANDOM_SEED);
 
             game.getSpriteSystem().initializeImagePool(FREE_LIST_POOL_SIZE);
 
             Sprite sprite = SpriteScenario.createSprite(game, SPRITE_TYPE, 0, 0, 0);
             SpriteImage image = SpriteScenario.createImage(game, FREE_LIST_IMAGE, 0, 0);
 
-            image.setScriptIdentifier(FREE_LIST_SCRIPT);
+            image.setScriptId(FREE_LIST_SCRIPT);
             sprite.insertHeadImage(image);
             sprite.setMainImage(image);
 

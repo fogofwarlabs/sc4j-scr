@@ -1,13 +1,10 @@
 package org.fogofwarlabs.sc4j.scr.game.unit;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.content.modifier.Stat;
-import org.fogofwarlabs.sc4j.engine.content.type.ContentType;
-import org.fogofwarlabs.sc4j.engine.movement.MovementFlags;
-import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
-import org.fogofwarlabs.sc4j.scr.content.ScrTechIds;
-import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
-import org.fogofwarlabs.sc4j.scr.content.ScrUpgradeIds;
+import org.fogofwarlabs.sc4j.engine.content.type.Stat;
+import org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry;
+import org.fogofwarlabs.sc4j.engine.entity.UnitLifecycleState;
+import org.fogofwarlabs.sc4j.scr.content.*;
 import org.fogofwarlabs.sc4j.scr.data.format.iscript.IscriptFile;
 import org.fogofwarlabs.sc4j.scr.data.format.iscript.IscriptHeader;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrFlingyTypeView;
@@ -15,6 +12,7 @@ import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
 import org.fogofwarlabs.sc4j.scr.data.type.constant.UnitTypeFlags;
 import org.fogofwarlabs.sc4j.scr.game.modifier.ScrMaximumEnergyModifier;
 import org.fogofwarlabs.sc4j.scr.game.modifier.ScrSpeedModifier;
+import org.fogofwarlabs.sc4j.scr.game.movement.FlingyMovementFlags;
 import org.fogofwarlabs.sc4j.scr.game.movement.MovementStates;
 import org.fogofwarlabs.sc4j.scr.game.movement.UnitSpeed;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
@@ -102,15 +100,19 @@ public final class UnitInitializer implements UnitEnergyLimits {
     }
 
     /**
-     * Gives a unit outside the pool slots ({@link UnitPool#getStandInUnit()}) the type and the state a new unit of the type has when it is placed,
-     * as far as the placement rules read it: the unit type, the status flags the initialization sets from the type ({@link #initialize}) and the
-     * ground elevation path flag of the type's elevation. The other fields keep their values.
+     * Gives the stand-in unit ({@link UnitPool#acquireScratch()}) the state a new unit of the type has when it is placed, as far as the placement
+     * rules read it: position {@code (0, 0)}, the native unit field outside the unit pool columns ({@link Unit#clearStorage()}), the unit type, the
+     * status flags the initialization sets from the type ({@link #initialize}) and the ground elevation path flag of the type's elevation. The other
+     * unit pool columns keep their defaults. The engine owner, type, type index, lifecycle state and release time keep the values of a new slot (no
+     * owner, no type, {@link UnitLifecycleState#REMOVED}): only the engine unit lifecycle writes them, and the stand-in unit never enters it.
      *
      * @param units    the unit type table
      * @param unit     the stand-in unit
      * @param unitType the unit type
      */
     public static void prepareStandIn(@NotNull ScrUnitTypeView units, @NotNull Unit unit, int unitType) {
+        unit.clearStorage();
+
         unit.setUnitId(unitType);
         unit.setStatus(applyTypeStatus(units, unitType, unitType, 0));
         unit.setPathCollisionFlags(0);
@@ -176,7 +178,7 @@ public final class UnitInitializer implements UnitEnergyLimits {
             unit.setMovementWaypointX(unit.getMovementDestinationX());
             unit.setMovementWaypointY(unit.getMovementDestinationY());
             unit.setMovementTargetUnit(null);
-            unit.setMovementFlags(MovementFlags.ORDERED);
+            unit.setMovementFlags(FlingyMovementFlags.ORDERED);
         }
 
         if (unit.getDirectionTargetX() != positionX || unit.getDirectionTargetY() != positionY) {
@@ -243,7 +245,7 @@ public final class UnitInitializer implements UnitEnergyLimits {
             return ScrMaximumEnergyModifier.UPGRADED_MAXIMUM_ENERGY;
         }
 
-        return this.game.applyModifiers(Stat.MAXIMUM_ENERGY, unit.getOwnerIndex(), unit.getUnitId(), ContentType.NO_INDEX, MAXIMUM_ENERGY);
+        return this.game.applyModifiers(ScrStats.MAXIMUM_ENERGY, unit.getOwnerIndex(), unit.getUnitId(), TypeRegistry.NO_INDEX, MAXIMUM_ENERGY);
     }
 
 
@@ -398,7 +400,7 @@ public final class UnitInitializer implements UnitEnergyLimits {
         }
 
         IscriptFile script = this.game.requireGameData().getIscript();
-        IscriptHeader header = script.findHeader(image.getScriptIdentifier());
+        IscriptHeader header = script.findHeader(image.getScriptId());
 
         if (header == null) {
             throw Exceptions.newIllegalStateException("The iscript header of the main image cannot be resolved.");
@@ -409,7 +411,7 @@ public final class UnitInitializer implements UnitEnergyLimits {
         }
 
         try {
-            int programCounter = script.getAnimationOffset(image.getScriptIdentifier(), IscriptExecutor.ANIMATION_WALKING);
+            int programCounter = script.getAnimationOffset(image.getScriptId(), IscriptExecutor.ANIMATION_WALKING);
 
             if (programCounter == 0) {
                 return;
@@ -465,17 +467,17 @@ public final class UnitInitializer implements UnitEnergyLimits {
         PlayerUpgrades upgrades = this.game.getPlayerTable().getPlayerUpgrades();
 
         if (!ScrSpeedModifier.isFixedSpeed(baseType) && upgrades == null) {
-            throw Exceptions.newIllegalStateException("The player upgrade tables are loaded before unit type {0} exists.", unitType);
+            throw Exceptions.newIllegalStateException("The player upgrade tables are not loaded for unit type {0}.", unitType);
         }
 
-        boolean increased = this.game.applyModifiers(Stat.TOP_SPEED, unit.getOwnerIndex(), unitType, ContentType.NO_INDEX, 0) > 0;
+        boolean increased = this.game.applyModifiers(Stat.TOP_SPEED, unit.getOwnerIndex(), unitType, TypeRegistry.NO_INDEX, 0) > 0;
 
         if (increased) {
             unit.setStatus(unit.getStatus() | UnitStatusFlags.SPEED_UPGRADE);
             this.game.getUnitSpeed().recalculate(unit, instructionLimit);
         }
 
-        if (this.game.applyModifiers(Stat.WEAPON_COOLDOWN, unit.getOwnerIndex(), unitType, ContentType.NO_INDEX, 0) > 0) {
+        if (this.game.applyModifiers(Stat.WEAPON_COOLDOWN, unit.getOwnerIndex(), unitType, TypeRegistry.NO_INDEX, 0) > 0) {
             unit.setStatus(unit.getStatus() | UnitStatusFlags.COOLDOWN_UPGRADE);
         }
 

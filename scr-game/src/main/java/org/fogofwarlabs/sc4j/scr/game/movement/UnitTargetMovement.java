@@ -1,7 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.movement;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.movement.MovementFlags;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
 import org.fogofwarlabs.sc4j.scr.game.order.OrderPool;
@@ -130,7 +129,7 @@ public final class UnitTargetMovement {
             unit.getMovementTargetUnit() != target) {
             unit.setMovementDestinationY(positionY);
 
-            int flags = unit.getMovementFlags() & ~MovementFlags.BRAKING | MovementFlags.ORDERED;
+            int flags = unit.getMovementFlags() & ~FlingyMovementFlags.BRAKING | FlingyMovementFlags.ORDERED;
 
             unit.setMovementDestinationX(positionX);
             unit.setMovementTargetUnit(target);
@@ -145,9 +144,9 @@ public final class UnitTargetMovement {
         OrderPool.Order nextOrder = unit.getFirstOrder();
 
         if (nextOrder != null && this.game.requireGameData().getOrderTypes().getCanBeLifted(nextOrder.getOrderId()) == 0) {
-            unit.setMovementFlags(unit.getMovementFlags() | MovementFlags.PASSING_THROUGH);
+            unit.setMovementFlags(unit.getMovementFlags() | FlingyMovementFlags.PASSING_THROUGH);
         } else {
-            unit.setMovementFlags(unit.getMovementFlags() & ~MovementFlags.PASSING_THROUGH);
+            unit.setMovementFlags(unit.getMovementFlags() & ~FlingyMovementFlags.PASSING_THROUGH);
         }
 
         return true;

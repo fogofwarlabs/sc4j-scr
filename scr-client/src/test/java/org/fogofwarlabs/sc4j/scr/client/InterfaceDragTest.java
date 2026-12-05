@@ -12,13 +12,47 @@ import java.util.List;
 
 /**
  * Checks the drags of the game interface in a pointer capture: which release ends the minimap drag, the selection box and the camera drag,
- * that the minimap and camera drags follow the pointer, and that a cancelled selection box selects nothing.
+ * that the minimap drag follows the pointer and the camera drag the client's pointer, and that a cancelled selection box selects nothing.
  */
 final class InterfaceDragTest {
     private static final float START_X = 100.0f;
     private static final float START_Y = 80.0f;
     private static final float MOVED_X = 130.0f;
     private static final float MOVED_Y = 60.0f;
+
+    /**
+     * A pointer position in the logical units of the layers' pointer capture, which the camera drag does not read.
+     */
+    private static final float LOGICAL_X = 7.0f;
+    private static final float LOGICAL_Y = 9.0f;
+
+    /**
+     * Holds the client's pointer the camera drag reads, in framebuffer pixels.
+     */
+    private static final class TestPointer implements CameraPanDrag.Pointer {
+        private float x;
+        private float y;
+
+        private TestPointer() {
+            this.x = 0.0f;
+            this.y = 0.0f;
+        }
+
+        @Override
+        public float getX() {
+            return this.x;
+        }
+
+        @Override
+        public float getY() {
+            return this.y;
+        }
+
+        private void moveTo(float x, float y) {
+            this.x = x;
+            this.y = y;
+        }
+    }
 
     /**
      * @param button the button
@@ -50,19 +84,23 @@ final class InterfaceDragTest {
     }
 
     @Test
-    void camera_drag_pans_against_the_pointer_and_ends_on_its_own_button() {
+    void camera_drag_pans_against_the_client_pointer_and_ends_on_its_own_button() {
         List<float[]> pans = new ArrayList<>();
-        CameraPanDrag drag = new CameraPanDrag((horizontal, vertical) -> pans.add(new float[]{horizontal, vertical}));
+        TestPointer pointer = new TestPointer();
+        CameraPanDrag drag = new CameraPanDrag((horizontal, vertical) -> pans.add(new float[]{horizontal, vertical}), pointer);
         PointerCapture capture = new PointerCapture();
 
-        drag.start(PointerButton.MIDDLE, START_X, START_Y);
+        pointer.moveTo(START_X, START_Y);
+        drag.start(PointerButton.MIDDLE);
         capture.begin(drag);
 
-        drag.move(START_X, START_Y);
+        Assertions.assertFalse(capture.handleInput(InputEvent.createPointerMoved(LOGICAL_X, LOGICAL_Y)), "a move is not taken");
         Assertions.assertTrue(pans.isEmpty(), "a pointer that did not move does not pan");
 
-        drag.move(MOVED_X, MOVED_Y);
-        Assertions.assertEquals(1, pans.size());
+        pointer.moveTo(MOVED_X, MOVED_Y);
+        capture.handleInput(InputEvent.createPointerMoved(LOGICAL_X, LOGICAL_Y));
+
+        Assertions.assertEquals(1, pans.size(), "the drag follows the client's pointer, not the units of the capture's moves");
         Assertions.assertEquals(START_X - MOVED_X, pans.getFirst()[0]);
         Assertions.assertEquals(START_Y - MOVED_Y, pans.getFirst()[1]);
 
@@ -72,11 +110,14 @@ final class InterfaceDragTest {
         Assertions.assertTrue(capture.handleInput(release(PointerButton.MIDDLE)));
         Assertions.assertFalse(capture.isCaptured(), "the release of the starting button ends the camera drag");
 
-        drag.start(PointerButton.RIGHT, START_X, START_Y);
+        drag.start(PointerButton.RIGHT);
         capture.begin(drag);
         capture.handleInput(release(PointerButton.MIDDLE));
+
         Assertions.assertSame(drag, capture.getDrag(), "a right-button camera drag goes on after a middle release");
+
         capture.handleInput(release(PointerButton.RIGHT));
+
         Assertions.assertFalse(capture.isCaptured());
     }
 

@@ -5,7 +5,7 @@ import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameFrame;
 import org.fogofwarlabs.sc4j.scr.game.recording.RecorderStateUtils;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
-import org.fogofwarlabs.sc4j.scr.game.trigger.TriggerContext;
+import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerContext;
 import org.fogofwarlabs.sc4j.scr.game.trigger.TriggerLocation;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitPool;
@@ -139,10 +139,10 @@ final class GameSampleCheck {
                                     Integer.toUnsignedLong(frame.getUnits().getSecondaryRedistributionTimer()), pool.getCapacity());
     }
 
-    private static @NotNull LocationsSample projectLocations(@NotNull TriggerContext triggers) {
-        List<LocationState> locations = new ArrayList<>(TriggerContext.LOCATION_COUNT);
+    private static @NotNull LocationsSample projectLocations(@NotNull ScrTriggerContext triggers) {
+        List<LocationState> locations = new ArrayList<>(ScrTriggerContext.LOCATION_COUNT);
 
-        for (int index = 0; index < TriggerContext.LOCATION_COUNT; index++) {
+        for (int index = 0; index < ScrTriggerContext.LOCATION_COUNT; index++) {
             TriggerLocation location = triggers.getLocation(index);
 
             locations.add(new LocationState(index + 1, Integer.toUnsignedLong(location.getLeft()), Integer.toUnsignedLong(location.getTop()),
@@ -157,8 +157,8 @@ final class GameSampleCheck {
         return values.stream().mapToInt(Integer::intValue).toArray();
     }
 
-    private static @NotNull TriggerContext requireTriggers(@NotNull Game game) {
-        TriggerContext triggers = game.getTriggerContext();
+    private static @NotNull ScrTriggerContext requireTriggers(@NotNull Game game) {
+        ScrTriggerContext triggers = game.getTriggerContext();
 
         if (triggers == null) {
             throw Exceptions.newIllegalStateException("The game has no trigger context.");
@@ -275,7 +275,7 @@ final class GameSampleCheck {
         return this.digester.digest(definition, definition.getSampleClass().cast(sample));
     }
 
-    private @NotNull TriggersSample projectTriggers(@NotNull TriggerContext triggers) {
+    private @NotNull TriggersSample projectTriggers(@NotNull ScrTriggerContext triggers) {
         List<TriggerWaitState> waits = new ArrayList<>(TRIGGER_WAIT_PLAYERS);
 
         for (int player = 0; player < TRIGGER_WAIT_PLAYERS; player++) {

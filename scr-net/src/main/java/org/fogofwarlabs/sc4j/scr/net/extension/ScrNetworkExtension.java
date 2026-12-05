@@ -10,7 +10,7 @@ import org.jetbrains.annotations.Nullable;
  * Extends the network play of the SC:R mod. A mod built from the SC:R mod's sources adds an implementation with a public no-argument
  * constructor and names it in the resource {@code META-INF/services/org.fogofwarlabs.sc4j.scr.net.extension.ScrNetworkExtension} of its jar;
  * {@link ScrNetworkExtensionUtils} calls the named implementations in the order of that file. The SC:R mod itself names none, so its lobbies
- * keep the native map transfer.
+ * keep the native map transfer and the native slot rules.
  */
 public interface ScrNetworkExtension {
     /**
@@ -24,5 +24,16 @@ public interface ScrNetworkExtension {
      */
     default @Nullable LanMapDownloader createMapDownloader(@NotNull LanClient client, @NotNull LanLobby lobby) {
         return null;
+    }
+
+    /**
+     * Tells whether the host of a Use Map Settings lobby may give a computer the player slots the map leaves to humans
+     * ({@link LanLobby#setComputersInHumanSlotsAllowed}). The extension answers the same for every lobby; when no extension allows them, those
+     * slots stay open or closed as in the SC:R lobby.
+     *
+     * @return {@code true} if the host may give computers those slots, {@code false} otherwise
+     */
+    default boolean allowsComputersInHumanSlots() {
+        return false;
     }
 }

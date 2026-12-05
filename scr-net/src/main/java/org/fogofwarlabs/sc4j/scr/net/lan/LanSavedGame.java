@@ -2,7 +2,7 @@ package org.fogofwarlabs.sc4j.scr.net.lan;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.log.Logger;
-import org.fogofwarlabs.sc4j.engine.save.SaveFormat;
+import org.fogofwarlabs.sc4j.engine.file.GameFileFormat;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.save.SaveGameFile;
 import org.fogofwarlabs.sc4j.scr.game.save.SaveGameInformation;
@@ -23,9 +23,9 @@ import java.util.Locale;
  * A multiplayer saved game that a LAN lobby loads: the file, its identity ({@link SaveGameInformation}) and the lobby the
  * saved game started from, resolved again with its seed.
  * <p>
- * The host creates the lobby from its file (the save identifier of the chosen file opens it, the game information, the
+ * The host creates the lobby from its file (the save ID of the chosen file opens it, the game information, the
  * records and the game structure are pre-loaded and turned into the lobby, {@link LanLobby.Setup#createSaved}); a joiner
- * finds its own file by the advertised save identifier ({@link #find}) and brings its identity to the joined-game command.
+ * finds its own file by the advertised save ID ({@link #find}) and brings its identity to the joined-game command.
  * Every machine then starts the game from its own file.
  */
 public final class LanSavedGame {
@@ -54,20 +54,20 @@ public final class LanSavedGame {
     }
 
     /**
-     * Finds the saved game of a save identifier among a folder's files of a save format (the files of its file name extension, each header
-     * read and its save identifier compared), in name order.
+     * Finds the saved game of a save ID among a folder's files of a save format (the files of its file name extension, each header
+     * read and its save ID compared), in name order.
      *
-     * @param directory          the saved game folder
-     * @param format             the multiplayer save format of the client's product ({@code mlx} or {@code mlt} files)
-     * @param saveGameIdentifier the save identifier
-     * @return the saved game, or {@code null} when no readable file has the save identifier
+     * @param directory  the saved game folder
+     * @param format     the multiplayer save format of the client's product ({@code mlx} or {@code mlt} files)
+     * @param saveGameId the save ID
+     * @return the saved game, or {@code null} when no readable file has the save ID
      */
-    public static @Nullable LanSavedGame find(@NotNull Path directory, @NotNull SaveFormat format, int saveGameIdentifier) {
+    public static @Nullable LanSavedGame find(@NotNull Path directory, @NotNull GameFileFormat<?> format, int saveGameId) {
         for (Path candidate : list(directory, format)) {
             try {
                 SaveGameInformation information = SaveGameInformation.read(Files.readAllBytes(candidate));
 
-                if (information.getSaveGameId() == saveGameIdentifier) {
+                if (information.getSaveGameId() == saveGameId) {
                     return read(candidate);
                 }
             } catch (IOException | RuntimeException exception) {
@@ -85,7 +85,7 @@ public final class LanSavedGame {
      * @param format    the save format
      * @return the files, empty when the folder does not exist
      */
-    public static @NotNull List<Path> list(@NotNull Path directory, @NotNull SaveFormat format) {
+    public static @NotNull List<Path> list(@NotNull Path directory, @NotNull GameFileFormat<?> format) {
         List<Path> files = new ArrayList<>();
 
         if (!Files.isDirectory(directory)) {

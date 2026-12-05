@@ -90,6 +90,7 @@ final class ConsoleArt {
 
     private final @NotNull InterfaceImage @NotNull [] images;
     private final @Nullable Picture @NotNull [] pictures;
+
     /**
      * The width and height of each piece in the art's own pixels: interface pixels for the SD art, HD2 pixels for the HD
      * pieces.
@@ -111,8 +112,9 @@ final class ConsoleArt {
                        int pixelScale,
                        boolean highDefinition,
                        float @NotNull [] positions) {
-        this.images         = images;
-        this.pictures       = new Picture[images.length];
+        this.images   = images;
+        this.pictures = new Picture[images.length];
+
         this.sizes          = sizes;
         this.pixelScale     = pixelScale;
         this.highDefinition = highDefinition;

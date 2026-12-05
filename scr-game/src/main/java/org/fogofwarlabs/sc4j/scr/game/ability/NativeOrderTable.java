@@ -1,6 +1,8 @@
 package org.fogofwarlabs.sc4j.scr.game.ability;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
+import org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry;
 import org.fogofwarlabs.sc4j.engine.order.OrderRegistry;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrders;
@@ -14,11 +16,11 @@ import org.fogofwarlabs.sc4j.scr.game.unit.UnitStatusFlags;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Creates the {@link ScrOrderBehavior} of every unit order id: an {@link Order} step per order identifier and {@link OrderStage}, the behaviors of
+ * Creates the {@link ScrOrderBehavior} of every unit order id: an {@link Order} step per order ID and {@link OrderStage}, the behaviors of
  * the order types registered in an engine {@link OrderRegistry}.
  * <p>
  * Every order calls the game's systems at the time it runs, so the owners that world initialization installs later are found. Orders that share a
- * handler share an instance; identifiers without a hidden handler of their own get the hidden order timer.
+ * handler share an instance; IDs without a hidden handler of their own get the hidden order timer.
  */
 public final class NativeOrderTable {
     /**
@@ -100,7 +102,15 @@ public final class NativeOrderTable {
                             trainFighter,
                             cloak);
 
-        OrderRegistry<ScrOrderBehavior> registry = new OrderRegistry<>(ScrOrders.getTypes());
+        TypeRegistry<OrderType> orderTypes = new TypeRegistry<>(OrderType.KIND.getName());
+
+        for (OrderType orderType : ScrOrders.getTypes()) {
+            orderTypes.register(orderType);
+        }
+
+        orderTypes.freeze();
+
+        OrderRegistry<ScrOrderBehavior> registry = new OrderRegistry<>(orderTypes);
 
         for (int orderId = 0; orderId < ScrOrders.COUNT; orderId++) {
             registry.register(ScrOrders.get(orderId), behaviors[orderId].build());

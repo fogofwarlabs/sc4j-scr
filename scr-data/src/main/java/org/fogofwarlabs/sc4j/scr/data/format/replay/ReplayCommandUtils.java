@@ -1,7 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.data.format.replay;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.base.text.TerminatedStringUtils;
+import org.fogofwarlabs.sc4j.scr.core.TerminatedStringUtils;
 import org.jetbrains.annotations.NotNull;
 
 /**
@@ -118,29 +118,29 @@ public final class ReplayCommandUtils {
     }
 
     static {
-        for (int typeIdentifier : DISPATCHED_TYPES) {
-            DISPATCHED[typeIdentifier] = true;
+        for (int typeId : DISPATCHED_TYPES) {
+            DISPATCHED[typeId] = true;
         }
 
-        for (int typeIdentifier : REPLAY_TURN_TYPES) {
-            REPLAY_TURN[typeIdentifier] = true;
+        for (int typeId : REPLAY_TURN_TYPES) {
+            REPLAY_TURN[typeId] = true;
         }
     }
 
     /**
-     * @param typeIdentifier the command type byte
+     * @param typeId the command type byte
      * @return {@code true} if the dispatcher has a case for the type, {@code false} otherwise
      */
-    public static boolean isDispatched(int typeIdentifier) {
-        return typeIdentifier >= 0 && typeIdentifier < DISPATCHED.length && DISPATCHED[typeIdentifier];
+    public static boolean isDispatched(int typeId) {
+        return typeId >= 0 && typeId < DISPATCHED.length && DISPATCHED[typeId];
     }
 
     /**
-     * @param typeIdentifier the command type byte
+     * @param typeId the command type byte
      * @return {@code true} if the dispatcher runs the type from a received turn during replay playback, {@code false} otherwise
      */
-    public static boolean isReplayTurnType(int typeIdentifier) {
-        return typeIdentifier >= 0 && typeIdentifier < REPLAY_TURN.length && REPLAY_TURN[typeIdentifier];
+    public static boolean isReplayTurnType(int typeId) {
+        return typeId >= 0 && typeId < REPLAY_TURN.length && REPLAY_TURN[typeId];
     }
 
     /**
@@ -153,9 +153,9 @@ public final class ReplayCommandUtils {
      * @return the length, type byte included, or {@code -1} for none
      */
     public static int getStoredLength(byte @NotNull [] data, int offset) {
-        int typeIdentifier = data[offset] & BYTE_MASK;
+        int typeId = data[offset] & BYTE_MASK;
 
-        if (typeIdentifier == ReplayCommandIds.MOD_COMMAND) {
+        if (typeId == ReplayCommandIds.MOD_COMMAND) {
             if (offset + 1 >= data.length) {
                 return NO_LENGTH;
             }
@@ -165,17 +165,17 @@ public final class ReplayCommandUtils {
             return dataLength > ReplayModCommand.MAXIMUM_DATA_LENGTH ? NO_LENGTH : ReplayModCommand.HEADER_SIZE + dataLength;
         }
 
-        if (ReplaySelectionCommand.supports(typeIdentifier)) {
+        if (ReplaySelectionCommand.supports(typeId)) {
             if (offset + 1 >= data.length) {
                 return NO_LENGTH;
             }
 
-            int handleWidth = typeIdentifier < ReplayCommandIds.SELECT_121 ? LEGACY_HANDLE_WIDTH : HANDLE_WIDTH_121;
+            int handleWidth = typeId < ReplayCommandIds.SELECT_121 ? LEGACY_HANDLE_WIDTH : HANDLE_WIDTH_121;
 
             return SELECTION_HEADER_SIZE + (data[offset + 1] & BYTE_MASK) * handleWidth;
         }
 
-        return typeIdentifier < STORED_LENGTHS.length ? STORED_LENGTHS[typeIdentifier] : NO_LENGTH;
+        return typeId < STORED_LENGTHS.length ? STORED_LENGTHS[typeId] : NO_LENGTH;
     }
 
     /**
@@ -189,16 +189,16 @@ public final class ReplayCommandUtils {
      * @return the length, or {@code -1} if the dispatcher would not run the command
      */
     public static int getCommandLength(byte @NotNull [] data, int offset, int remaining) {
-        int typeIdentifier = data[offset] & BYTE_MASK;
+        int typeId = data[offset] & BYTE_MASK;
         int length;
 
-        if (!isDispatched(typeIdentifier)) {
+        if (!isDispatched(typeId)) {
             return NO_LENGTH;
         }
 
-        if (typeIdentifier == ReplayCommandIds.SYNC) {
+        if (typeId == ReplayCommandIds.SYNC) {
             length = SYNC_COMMAND_LENGTH;
-        } else if (typeIdentifier == ReplayCommandIds.SAVE_GAME || typeIdentifier == ReplayCommandIds.LOAD_GAME) {
+        } else if (typeId == ReplayCommandIds.SAVE_GAME || typeId == ReplayCommandIds.LOAD_GAME) {
             length = getSavedGameLength(data, offset, remaining);
         } else {
             length = getStoredLength(data, offset);
@@ -210,16 +210,16 @@ public final class ReplayCommandUtils {
     /**
      * Returns the command length of a command type whose length does not depend on its bytes.
      *
-     * @param typeIdentifier the command type byte
+     * @param typeId the command type byte
      * @return the length, type byte included, or {@code -1} for an undispatched type, a selection, Save Game, Load Game and the mod command
      */
-    public static int getFixedLength(int typeIdentifier) {
-        if (!isDispatched(typeIdentifier) || typeIdentifier == ReplayCommandIds.SAVE_GAME || typeIdentifier == ReplayCommandIds.LOAD_GAME ||
-            typeIdentifier == ReplayCommandIds.MOD_COMMAND || ReplaySelectionCommand.supports(typeIdentifier)) {
+    public static int getFixedLength(int typeId) {
+        if (!isDispatched(typeId) || typeId == ReplayCommandIds.SAVE_GAME || typeId == ReplayCommandIds.LOAD_GAME ||
+            typeId == ReplayCommandIds.MOD_COMMAND || ReplaySelectionCommand.supports(typeId)) {
             return NO_LENGTH;
         }
 
-        return typeIdentifier == ReplayCommandIds.SYNC ? SYNC_COMMAND_LENGTH : STORED_LENGTHS[typeIdentifier];
+        return typeId == ReplayCommandIds.SYNC ? SYNC_COMMAND_LENGTH : STORED_LENGTHS[typeId];
     }
 
     /**

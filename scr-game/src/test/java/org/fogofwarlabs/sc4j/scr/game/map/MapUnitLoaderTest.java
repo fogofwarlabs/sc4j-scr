@@ -1,8 +1,8 @@
 package org.fogofwarlabs.sc4j.scr.game.map;
 
+import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.core.GameSettings;
-import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
@@ -34,7 +34,6 @@ import org.fogofwarlabs.sc4j.scr.game.sprite.SpriteEffectPool;
 import org.fogofwarlabs.sc4j.scr.game.sprite.SpriteImage;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
-import org.fogofwarlabs.sc4j.scr.game.state.GameSetup;
 import org.fogofwarlabs.sc4j.scr.game.state.RuntimeRandom;
 import org.fogofwarlabs.sc4j.scr.game.terrain.GameMap;
 import org.fogofwarlabs.sc4j.scr.game.terrain.TerrainContours;
@@ -248,9 +247,8 @@ final class MapUnitLoaderTest {
     private static final int PRIMARY_REDISTRIBUTION_TIMER = 10;
     private static final int SECONDARY_REDISTRIBUTION_TIMER = 150;
     /**
-     * The number of display refresh values and of map visibility controls.
+     * The number of map visibility controls.
      */
-    private static final int DISPLAY_REFRESH_VALUE_COUNT = 6;
     private static final int VISIBILITY_CONTROL_COUNT = 5;
     /**
      * The simulation frame duration the replay owners are populated with.
@@ -339,7 +337,7 @@ final class MapUnitLoaderTest {
                                     new GameMap(UNIT_SECTION_MAP_SIZE, UNIT_SECTION_MAP_SIZE, 0,
                                                 new int[UNIT_SECTION_MAP_SIZE * UNIT_SECTION_MAP_SIZE],
                                                 new int[UNIT_SECTION_MAP_SIZE * UNIT_SECTION_MAP_SIZE]),
-                                    new LcgRandom(0));
+                                    0);
 
             for (int playerIndex = 0; playerIndex < PlayerTable.PLAYER_SLOTS; playerIndex++) {
                 game.getPlayerTable().setPlayer(playerIndex, new Player(playerIndex, playerIndex, playerType, 0, 0));
@@ -418,13 +416,12 @@ final class MapUnitLoaderTest {
         }
 
         GameData resources = gameData;
-        LcgRandom random = new LcgRandom(0);
         UnitCreationContext creationContext = new UnitCreationContext(false, true, true, true, 0);
 
         Game game = ReplayLoaderUtils.createInitializedReplayWorld(creationContext,
                                                                    replay, mapFile,
                                                                    resources,
-                                                                   random,
+                                                                   0,
                                                                    new RuntimeRandom(RUNTIME_RANDOM_SEED),
                                                                    sharing,
                                                                    LOCAL_PLAYER_MASK,
@@ -559,11 +556,11 @@ final class MapUnitLoaderTest {
         }
 
         for (int tileIndex = 0; tileIndex < map.getTileCount(); tileIndex++) {
-            areaInput.putShort((short) map.getTileIdentifier(tileIndex));
+            areaInput.putShort((short) map.getTileId(tileIndex));
         }
 
         for (int tileIndex = 0; tileIndex < map.getTileCount(); tileIndex++) {
-            areaInput.putShort((short) map.getOverlayTileIdentifier(tileIndex));
+            areaInput.putShort((short) map.getOverlayTileId(tileIndex));
         }
 
         Files.write(snapshotPath.resolveSibling("native-resource-area-input.bin"), areaInput.array());
@@ -615,9 +612,8 @@ final class MapUnitLoaderTest {
         UnitPhase.Context phaseContext = new UnitPhase.Context(PRIMARY_REDISTRIBUTION_TIMER, SECONDARY_REDISTRIBUTION_TIMER);
 
         phaseContext.initializeLurkerHitHistory();
-        phaseContext.getDisplayState().initializeDisplayRefresh(new long[DISPLAY_REFRESH_VALUE_COUNT]);
 
-        UnitRegistry replayRegistry = game.getUnitSystem().getUnitRegistry();
+        UnitRegistry replayRegistry = game.getUnitRegistrySystem().getRegistry();
 
         Assertions.assertNotNull(replayRegistry);
 
@@ -633,8 +629,6 @@ final class MapUnitLoaderTest {
 
         projectileContext.initializeEmptyLists();
 
-        int secondarySpriteEffectLimit = replay.getLimits().getEffectiveValues()[GameSetup.SECONDARY_SPRITE_EFFECT_LIMIT];
-        SpriteEffectPool secondarySpriteEffects = new SpriteEffectPool(secondarySpriteEffectLimit);
         GameExecutionScope executionScope = game.getExecutionScope();
 
         Assertions.assertNotNull(executionScope);
@@ -647,10 +641,12 @@ final class MapUnitLoaderTest {
 
         movementSearch.initializeMovementContext(false, 0);
 
-        GameFrame frame = new GameFrame(phaseContext, new UnitMovement.Context(0, 0), projectileContext, secondarySpriteEffects, visibility);
+        GameFrame frame = new GameFrame(phaseContext, new UnitMovement.Context(0, 0), projectileContext, game.getSpriteSystem(), visibility);
+        Simulation simulation = new Simulation(game.getEngineGame());
 
         game.setFrame(frame);
-        frame.update(game, 0, new int[]{0, 0, RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT}, INSTRUCTION_LIMIT);
+        frame.prepare(0, new int[]{0, 0, RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT}, INSTRUCTION_LIMIT);
+        simulation.setupTick();
 
         Assertions.assertEquals(1, frame.getPhaseIndex());
         ResourceAreaAssert.assertKnownFields(Arrays.copyOfRange(expectedAreas, RESOURCE_AREA_TABLE_SIZE + CREATED_UNIT_COUNT, expectedAreas.length),
@@ -723,7 +719,7 @@ final class MapUnitLoaderTest {
 
         Assertions.assertFalse(expectedCollision.hasRemaining());
 
-        frame.update(game, 0, new int[]{0, 0, RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT}, INSTRUCTION_LIMIT);
+        simulation.setupTick();
 
         byte[] expectedLocalCollision = GameTestResources.readNativeCapture(GameTestResources.CAPTURE_LOCAL_COLLISION_COLLECTED);
 
@@ -821,7 +817,7 @@ final class MapUnitLoaderTest {
 
         Files.writeString(movingOutput, movingVertical + movingSprite.getFlags() + "}\n");
 
-        frame.update(game, 0, new int[]{0, 0, RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT}, INSTRUCTION_LIMIT);
+        simulation.setupTick();
 
         Unit adjustedUnit = units.getUnit(ADJUSTED_UNIT_POOL_INDEX);
 
@@ -839,7 +835,7 @@ final class MapUnitLoaderTest {
 
         for (int phaseIndex = LOOP_START_PHASE_INDEX; phaseIndex < FINAL_PHASE_INDEX; phaseIndex++) {
             try {
-                frame.update(game, 0, new int[]{0, 0, RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT}, INSTRUCTION_LIMIT);
+                simulation.setupTick();
             } catch (UnsupportedOperationException exception) {
                 Files.write(snapshotPath.resolveSibling("native-movement-failure-adjusted-unit.bin"),
                             UnitMemoryScenario.of(units.getUnit(ADJUSTED_UNIT_POOL_INDEX)).exportMemoryBytes());
@@ -970,7 +966,7 @@ final class MapUnitLoaderTest {
                                                       RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT,
                                                       RunningGameScenario.INSTRUCTION_LIMIT);
 
-            runtime.start(0, 0);
+            runtime.start(0);
 
             Assertions.assertNull(runtime.getFailure());
 

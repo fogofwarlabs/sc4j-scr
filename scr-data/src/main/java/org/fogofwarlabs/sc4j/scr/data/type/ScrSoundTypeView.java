@@ -77,62 +77,62 @@ public final class ScrSoundTypeView {
     }
 
     /**
-     * @param soundIdentifier the sfxdata.dat entry
+     * @param soundId the sfxdata.dat entry
      * @return the sfxdata.tbl string of the sound file
      */
-    public int getFile(int soundIdentifier) {
+    public int getFile(int soundId) {
         DatColumn values = this.file;
 
-        return soundIdentifier >= 0 && soundIdentifier < values.getLength()
-               ? values.get(soundIdentifier)
-               : this.overrunReader.read(Column.FILE, soundIdentifier);
+        return soundId >= 0 && soundId < values.getLength()
+               ? values.get(soundId)
+               : this.overrunReader.read(Column.FILE, soundId);
     }
 
     /**
-     * @param soundIdentifier the sfxdata.dat entry
+     * @param soundId the sfxdata.dat entry
      * @return the playback priority
      */
-    public int getPriority(int soundIdentifier) {
+    public int getPriority(int soundId) {
         DatColumn values = this.priority;
 
-        return soundIdentifier >= 0 && soundIdentifier < values.getLength()
-               ? values.get(soundIdentifier)
-               : this.overrunReader.read(Column.PRIORITY, soundIdentifier);
+        return soundId >= 0 && soundId < values.getLength()
+               ? values.get(soundId)
+               : this.overrunReader.read(Column.PRIORITY, soundId);
     }
 
     /**
-     * @param soundIdentifier the sfxdata.dat entry
+     * @param soundId the sfxdata.dat entry
      * @return the playback flags
      */
-    public int getFlags(int soundIdentifier) {
+    public int getFlags(int soundId) {
         DatColumn values = this.flags;
 
-        return soundIdentifier >= 0 && soundIdentifier < values.getLength()
-               ? values.get(soundIdentifier)
-               : this.overrunReader.read(Column.FLAGS, soundIdentifier);
+        return soundId >= 0 && soundId < values.getLength()
+               ? values.get(soundId)
+               : this.overrunReader.read(Column.FLAGS, soundId);
     }
 
     /**
-     * @param soundIdentifier the sfxdata.dat entry
+     * @param soundId the sfxdata.dat entry
      * @return the signed portrait talking duration
      */
-    public int getPortraitDuration(int soundIdentifier) {
+    public int getPortraitDuration(int soundId) {
         DatColumn values = this.portraitDuration;
 
-        return soundIdentifier >= 0 && soundIdentifier < values.getLength()
-               ? values.get(soundIdentifier)
-               : this.overrunReader.read(Column.PORTRAIT_DURATION, soundIdentifier);
+        return soundId >= 0 && soundId < values.getLength()
+               ? values.get(soundId)
+               : this.overrunReader.read(Column.PORTRAIT_DURATION, soundId);
     }
 
     /**
-     * @param soundIdentifier the sfxdata.dat entry
+     * @param soundId the sfxdata.dat entry
      * @return the signed minimum volume
      */
-    public int getVolume(int soundIdentifier) {
+    public int getVolume(int soundId) {
         DatColumn values = this.volume;
 
-        return soundIdentifier >= 0 && soundIdentifier < values.getLength()
-               ? values.get(soundIdentifier)
-               : this.overrunReader.read(Column.VOLUME, soundIdentifier);
+        return soundId >= 0 && soundId < values.getLength()
+               ? values.get(soundId)
+               : this.overrunReader.read(Column.VOLUME, soundId);
     }
 }

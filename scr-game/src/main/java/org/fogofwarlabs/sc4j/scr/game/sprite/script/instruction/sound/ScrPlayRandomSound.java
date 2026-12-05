@@ -47,7 +47,7 @@ public final class ScrPlayRandomSound extends ScrInstruction {
         Sprite sprite = target.getSprite();
         int sound = sounds[target.getGame().getRandom().next(RANDOM_SOURCE) % sounds.length];
 
-        target.getExecutor().playSound(sound, sprite.getX(), sprite.getY());
+        target.getExecutor().playSound(sound, sprite);
     }
 
 

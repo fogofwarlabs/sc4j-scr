@@ -1,8 +1,9 @@
 package org.fogofwarlabs.sc4j.scr.client.ui.dialog;
 
-import org.fogofwarlabs.sc4j.engine.client.dialog.DialogKey;
-import org.fogofwarlabs.sc4j.engine.resource.dialog.DialogControl;
+import org.fogofwarlabs.sc4j.engine.client.ui.UiKey;
+import org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition;
 import org.fogofwarlabs.sc4j.scr.client.ui.menu.ChatHistory;
+import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrControlKinds;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrControlType;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrDialogControlUtils;
 import org.fogofwarlabs.sc4j.scr.game.presentation.MessageLines;
@@ -21,7 +22,7 @@ import java.util.Set;
  * navigation rules are the engine list model's.
  */
 final class ListBoxTest {
-    private static final int LIST_IDENTIFIER = 1;
+    private static final int LIST_ID = 1;
     private static final int LIST_WIDTH = 200;
     /**
      * Three rows of {@code 16} pixels.
@@ -63,13 +64,9 @@ final class ListBoxTest {
      * @return the list
      */
     private static @NotNull ListBox createEmptyList() {
-        DialogControl control = ScrDialogControlUtils.createControl(ScrControlType.LISTBOX,
-                                                                    LIST_IDENTIFIER,
-                                                                    0, 0,
-                                                                    LIST_WIDTH, LIST_HEIGHT,
-                                                                    Set.of("WS_VISIBLE"),
-                                                                    "",
-                                                                    List.of());
+        ControlDefinition control = ScrDialogControlUtils.createControl(ScrControlKinds.of(ScrControlType.LISTBOX), LIST_ID,
+                                                                        0, 0, LIST_WIDTH, LIST_HEIGHT,
+                                                                        Set.of("WS_VISIBLE"), "", List.of());
 
         return new ListBox(control, "sheet");
     }
@@ -80,13 +77,9 @@ final class ListBoxTest {
      * @return the list
      */
     private static @NotNull ListBox createHistoryList() {
-        DialogControl control = ScrDialogControlUtils.createControl(ScrControlType.LISTBOX,
-                                                                    LIST_IDENTIFIER,
-                                                                    HISTORY_LIST_LEFT, HISTORY_LIST_TOP,
-                                                                    HISTORY_LIST_WIDTH, HISTORY_LIST_HEIGHT,
-                                                                    Set.of("WS_VISIBLE", "WS_BORDER"),
-                                                                    "",
-                                                                    List.of());
+        ControlDefinition control = ScrDialogControlUtils.createControl(ScrControlKinds.of(ScrControlType.LISTBOX), LIST_ID,
+                                                                        HISTORY_LIST_LEFT, HISTORY_LIST_TOP, HISTORY_LIST_WIDTH, HISTORY_LIST_HEIGHT,
+                                                                        Set.of("WS_VISIBLE", "WS_BORDER"), "", List.of());
 
         return new ListBox(control, "dlg");
     }
@@ -113,9 +106,9 @@ final class ListBoxTest {
 
         Assertions.assertEquals(VISIBLE_ROWS, list.getVisibleRows(painter));
 
-        list.pressKey(painter, DialogKey.HOME);
-        list.pressKey(painter, DialogKey.PAGE_DOWN);
-        list.pressKey(painter, DialogKey.PAGE_DOWN);
+        list.pressKey(painter, UiKey.HOME);
+        list.pressKey(painter, UiKey.PAGE_DOWN);
+        list.pressKey(painter, UiKey.PAGE_DOWN);
 
         Assertions.assertEquals(4, list.getSelection(), "two pages of the three rows less one");
         Assertions.assertEquals(2, list.getTopRow(), "the selection stays in view");

@@ -28,6 +28,7 @@ public final class ScrMouseInput {
     private final @NotNull Button button;
     private final boolean pressed;
     private final int modifiers;
+
     private final int mapX;
     private final int mapY;
 
@@ -44,8 +45,9 @@ public final class ScrMouseInput {
         this.button    = button;
         this.pressed   = pressed;
         this.modifiers = modifiers;
-        this.mapX      = mapX;
-        this.mapY      = mapY;
+
+        this.mapX = mapX;
+        this.mapY = mapY;
     }
 
     /**

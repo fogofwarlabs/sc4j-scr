@@ -3,7 +3,6 @@ package org.fogofwarlabs.sc4j.scr.game.production;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
-import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.data.format.dat.DatTable;
@@ -11,7 +10,9 @@ import org.fogofwarlabs.sc4j.scr.data.format.dat.UnitsDat;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
 import org.fogofwarlabs.sc4j.scr.data.type.constant.ButtonSetIds;
 import org.fogofwarlabs.sc4j.scr.data.type.constant.UnitTypeFlags;
+import org.fogofwarlabs.sc4j.scr.game.ai.ComputerPlayerPhase;
 import org.fogofwarlabs.sc4j.scr.game.ai.ComputerUnitRecord;
+import org.fogofwarlabs.sc4j.scr.game.ai.ComputerUnitRecordScenario;
 import org.fogofwarlabs.sc4j.scr.game.ai.UnitStrengthTable;
 import org.fogofwarlabs.sc4j.scr.game.order.OrderPool;
 import org.fogofwarlabs.sc4j.scr.game.path.PathPool;
@@ -53,16 +54,17 @@ final class UnitMorphingTest {
     private static final int MAP_TILE_COUNT = MAP_DIMENSION * MAP_DIMENSION;
     private static final int ORDER_POOL_CAPACITY = 16;
     private static final int IMAGE_POOL_CAPACITY = 16;
-    private static final int REFUND_UNIT_CAPACITY = 1;
+    private static final int REFUND_UNIT_CAPACITY = 2;
     private static final int REFUND_SPRITE_CAPACITY = 2;
     private static final int MORPH_UNIT_CAPACITY = 2;
+    private static final int LARVA_MORPH_UNIT_CAPACITY = 4;
     private static final int RESOURCE_MORPH_UNIT_CAPACITY = 3;
     private static final int MORPH_SPRITE_CAPACITY = 3;
     private static final int INSTRUCTION_LIMIT = 10000;
 
     private static final int PLAYER = 0;
     /**
-     * The player identifier and the team of the test player.
+     * The player ID and the team of the test player.
      */
     private static final int PLAYER_ID = 0;
     private static final int TEAM = 0;
@@ -104,18 +106,25 @@ final class UnitMorphingTest {
     private static final int THIRD_REQUEST_KIND = 33;
     private static final int FIFTH_REQUEST_KIND = 55;
     /**
+     * The regions and the scheduler counters of the computer-player phase of the refund test, whose record pools hold the record of the morphing
+     * unit.
+     */
+    private static final int COMPUTER_REGION_COUNT = 1;
+    private static final int COMPUTER_COUNTER_COUNT = 8;
+    /**
      * The pool index of the active child of the refund test; the morphing unit has pool index {@code 1}.
      */
     private static final int CHILD_POOL_INDEX = 2;
     /**
-     * The pool indices of the Overlord and the parent of the Larva morph test; the Larva has pool index {@code 1}.
+     * The pool indices of the parent and the Overlord of the Larva morph test, free slots after the Larva at pool index {@code 1} that the hatch
+     * of a paired egg does not take.
      */
-    private static final int OVERLORD_POOL_INDEX = 2;
-    private static final int PARENT_POOL_INDEX = 3;
+    private static final int PARENT_POOL_INDEX = 2;
+    private static final int OVERLORD_POOL_INDEX = 3;
     /**
-     * The pool index of the second unit of a paired egg.
+     * The pool index of the second unit of a paired egg: the free head after the Larva, the last slot of the pool.
      */
-    private static final int SECOND_OFFSPRING_POOL_INDEX = 2;
+    private static final int SECOND_OFFSPRING_POOL_INDEX = LARVA_MORPH_UNIT_CAPACITY;
     /**
      * The divisor of the Larva hit points that the Larva morph test stores as the hit points before the morph.
      */
@@ -219,7 +228,7 @@ final class UnitMorphingTest {
 
     private static @NotNull Game createMorphGame(int unitCapacity) {
         GameMap map = new GameMap(MAP_DIMENSION, MAP_DIMENSION, 0, new int[MAP_TILE_COUNT], new int[MAP_TILE_COUNT]);
-        Game game = Game.create(gameData, map, new LcgRandom(0));
+        Game game = Game.create(gameData, map, 0);
 
         game.getMap().initializeOverlayTiles();
 
@@ -267,8 +276,8 @@ final class UnitMorphingTest {
 
     @Test
     void update_primary_should_not_dispatch_building_morph_as_larva_morph() {
-        Game game = Game.create(gameData, new GameMap(SMALL_MAP_DIMENSION, SMALL_MAP_DIMENSION, 0, new int[SMALL_MAP_TILE_COUNT]), new LcgRandom(0));
-        Unit building = UnitTestUtils.createUnit(1);
+        Game game = Game.create(gameData, new GameMap(SMALL_MAP_DIMENSION, SMALL_MAP_DIMENSION, 0, new int[SMALL_MAP_TILE_COUNT]), 0);
+        Unit building = UnitPoolScenario.createUnit(game, 1);
 
         game.initializeOrderPool(ORDER_POOL_CAPACITY);
         game.getPlayerTable().setPlayer(PLAYER, new Player(PLAYER, PLAYER_ID, PlayerTypes.HUMAN, ScrRaceIds.ZERG, TEAM));
@@ -295,7 +304,7 @@ final class UnitMorphingTest {
     @ParameterizedTest
     @ValueSource(booleans = {false, true})
     void update_should_refund_wrapped_queue_and_keep_larva_when_supply_is_lost(boolean activeChild) {
-        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, 0, new int[MAP_TILE_COUNT]), new LcgRandom(0));
+        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, 0, new int[MAP_TILE_COUNT]), 0);
 
         game.getUnitSystem().initializeUnitPool(REFUND_UNIT_CAPACITY);
         game.getSpriteSystem().initializeSpritePool(REFUND_SPRITE_CAPACITY);
@@ -339,7 +348,12 @@ final class UnitMorphingTest {
         unit.setThirdBuildQueueType(ScrUnitIds.NONE);
         unit.setFourthBuildQueueType(ScrUnitIds.ZERG_DRONE);
 
-        ComputerUnitRecord record = new ComputerUnitRecord(ComputerUnitRecord.KIND_BUILDING, 0);
+        ComputerPlayerPhase phase = new ComputerPlayerPhase(game, COMPUTER_REGION_COUNT, new int[COMPUTER_COUNTER_COUNT],
+                                                            new int[COMPUTER_REGION_COUNT * PlayerTable.PLAYABLE_PLAYER_SLOTS]);
+
+        game.setComputerPlayerPhase(phase);
+
+        ComputerUnitRecord record = ComputerUnitRecordScenario.takeFreeRecord(phase, ComputerUnitRecord.KIND_BUILDING);
         Object firstRequest = new Object();
         Object thirdRequest = new Object();
 
@@ -351,7 +365,7 @@ final class UnitMorphingTest {
         record.queueTargets[Unit.THIRD_QUEUE_SLOT] = thirdRequest;
         unit.setComputerRecord(record);
 
-        Unit child = UnitTestUtils.createUnit(CHILD_POOL_INDEX);
+        Unit child = unitPool.getUnit(CHILD_POOL_INDEX);
 
         child.setPrimaryOrder(ScrOrderIds.DIE);
 
@@ -392,7 +406,7 @@ final class UnitMorphingTest {
     @ParameterizedTest
     @MethodSource("getLarvaMorphTypes")
     void larva_morph_replaces_graphics_and_path_with_incomplete_egg_then_hatches(int requestedType) {
-        Game game = createMorphGame(MORPH_UNIT_CAPACITY);
+        Game game = createMorphGame(LARVA_MORPH_UNIT_CAPACITY);
         UnitSpatialIndex spatialIndex = game.getUnitSystem().getUnitSpatialIndex();
         UnitAccounting accounting = game.getPlayerTable().getUnitAccounting();
         UnitPool unitPool = game.getUnitSystem().getUnitPool();
@@ -442,14 +456,14 @@ final class UnitMorphingTest {
         accounting.update(unit, gameData.getUnitTypes(), 1, false);
         accounting.updateCompleted(unit, gameData.getUnitTypes(), 1, false, null);
 
-        Unit overlord = UnitTestUtils.createUnit(OVERLORD_POOL_INDEX);
+        Unit overlord = unitPool.getUnit(OVERLORD_POOL_INDEX);
 
         overlord.setUnitId(ScrUnitIds.ZERG_OVERLORD);
         overlord.setOwnerIndex(PLAYER);
         overlord.setStatus(UnitStatusFlags.COMPLETED);
         accounting.updateCompleted(overlord, gameData.getUnitTypes(), 1, false, null);
 
-        Unit parent = UnitTestUtils.createUnit(PARENT_POOL_INDEX);
+        Unit parent = unitPool.getUnit(PARENT_POOL_INDEX);
         boolean constructionImage = gameData.getUnitTypes().getConstructionImage(requestedType) != 0;
 
         parent.setUnitId(ScrUnitIds.ZERG_HATCHERY);
@@ -742,7 +756,7 @@ final class UnitMorphingTest {
 
     @Test
     void update_should_advance_countdown_before_reading_queue_or_checking_unit_type() {
-        Game game = Game.create(gameData, new GameMap(SMALL_MAP_DIMENSION, SMALL_MAP_DIMENSION, 0, new int[SMALL_MAP_TILE_COUNT]), new LcgRandom(0));
+        Game game = Game.create(gameData, new GameMap(SMALL_MAP_DIMENSION, SMALL_MAP_DIMENSION, 0, new int[SMALL_MAP_TILE_COUNT]), 0);
         Unit unit = UnitTestUtils.createUnit(1);
 
         unit.setUnitId(ScrUnitIds.HERO_DEVOURING_ONE);
@@ -760,7 +774,7 @@ final class UnitMorphingTest {
     @ParameterizedTest
     @ValueSource(ints = {START_STATE, HATCHING_STATE, UNKNOWN_STATE, MAXIMUM_BYTE})
     void update_should_ignore_unsupported_source_in_unstarted_unsignaled_and_other_phases(int phase) {
-        Game game = Game.create(gameData, new GameMap(SMALL_MAP_DIMENSION, SMALL_MAP_DIMENSION, 0, new int[SMALL_MAP_TILE_COUNT]), new LcgRandom(0));
+        Game game = Game.create(gameData, new GameMap(SMALL_MAP_DIMENSION, SMALL_MAP_DIMENSION, 0, new int[SMALL_MAP_TILE_COUNT]), 0);
         Unit unit = UnitTestUtils.createUnit(1);
 
         unit.setUnitId(ScrUnitIds.HERO_DEVOURING_ONE);
@@ -776,7 +790,7 @@ final class UnitMorphingTest {
 
     @Test
     void update_should_ignore_unknown_source_type_before_reading_queue() {
-        Game game = Game.create(gameData, new GameMap(SMALL_MAP_DIMENSION, SMALL_MAP_DIMENSION, 0, new int[SMALL_MAP_TILE_COUNT]), new LcgRandom(0));
+        Game game = Game.create(gameData, new GameMap(SMALL_MAP_DIMENSION, SMALL_MAP_DIMENSION, 0, new int[SMALL_MAP_TILE_COUNT]), 0);
         Unit unit = UnitTestUtils.createUnit(1);
 
         unit.setUnitId(UNKNOWN_UNIT_TYPE);
@@ -793,7 +807,8 @@ final class UnitMorphingTest {
         try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
             DatTable units = data.getUnits();
             ScrUnitTypeView types = UnitsDat.createTypeTable(units);
-            Unit marine = UnitTestUtils.createUnit(MARINE_POOL_INDEX);
+            UnitPool unitPool = new UnitPool(HATCHERY_POOL_INDEX);
+            Unit marine = unitPool.getUnit(MARINE_POOL_INDEX);
 
             marine.setUnitId(ScrUnitIds.TERRAN_MARINE);
 
@@ -802,6 +817,7 @@ final class UnitMorphingTest {
             Assertions.assertEquals(EGG_BUTTON_SET, marine.getCurrentButtonSet());
 
             marine.setStatus(marine.getStatus() | UnitStatusFlags.DISABLED);
+
             UnitMorphing.writeButtonSet(types, marine, LARVA_BUTTON_SET);
 
             Assertions.assertEquals(EGG_BUTTON_SET, marine.getCurrentButtonSet(), "A disabled unit keeps its set.");
@@ -810,7 +826,7 @@ final class UnitMorphingTest {
 
             Assertions.assertEquals(EMPTY_BUTTON_SET, marine.getCurrentButtonSet(), "The empty set is always written.");
 
-            Unit hatchery = UnitTestUtils.createUnit(HATCHERY_POOL_INDEX);
+            Unit hatchery = unitPool.getUnit(HATCHERY_POOL_INDEX);
 
             hatchery.setUnitId(ScrUnitIds.ZERG_HATCHERY);
             hatchery.setStatus(UnitStatusFlags.DISABLED);

@@ -62,6 +62,7 @@ final class MessageAreaTexts implements MessageLines.TextListener {
     private static final class Unit {
         private final @NotNull String prefix;
         private final @NotNull ScrShownText shown;
+
         private final int style;
         private final int color;
 
@@ -70,8 +71,9 @@ final class MessageAreaTexts implements MessageLines.TextListener {
         private Unit(@NotNull String prefix, @NotNull ScrShownText shown, int style, int color) {
             this.prefix = prefix;
             this.shown  = shown;
-            this.style  = style;
-            this.color  = color;
+
+            this.style = style;
+            this.color = color;
 
             this.pieces = null;
         }
@@ -130,12 +132,14 @@ final class MessageAreaTexts implements MessageLines.TextListener {
     private static final class Line {
         private final @NotNull Unit unit;
         private final int piece;
+
         private final byte @NotNull [] bytes;
         private final int deadline;
 
         private Line(@NotNull Unit unit, int piece, byte @NotNull [] bytes, int deadline) {
-            this.unit     = unit;
-            this.piece    = piece;
+            this.unit  = unit;
+            this.piece = piece;
+
             this.bytes    = bytes;
             this.deadline = deadline;
         }
@@ -148,12 +152,14 @@ final class MessageAreaTexts implements MessageLines.TextListener {
     private static final class MemoryLine {
         private byte @Nullable [] bytes;
         private int changeTime;
+
         private @Nullable ScrShownText shown;
         private @Nullable MessageSubstitute substitute;
 
         private MemoryLine() {
             this.bytes      = null;
             this.changeTime = 0;
+
             this.shown      = null;
             this.substitute = null;
         }

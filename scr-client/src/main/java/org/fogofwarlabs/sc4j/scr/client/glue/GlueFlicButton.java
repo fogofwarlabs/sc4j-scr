@@ -1,6 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.client.glue;
 
-import org.fogofwarlabs.sc4j.engine.resource.dialog.DialogControl;
+import org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.ScrControl;
 import org.jetbrains.annotations.NotNull;
 
@@ -23,7 +23,7 @@ final class GlueFlicButton extends ScrControl {
      * @param definition the {@code FLCBTN} definition
      * @param videos     the videos of its {@code FLC} children with content, in child order
      */
-    GlueFlicButton(@NotNull DialogControl definition, @NotNull List<GlueVideo> videos) {
+    GlueFlicButton(@NotNull ControlDefinition definition, @NotNull List<GlueVideo> videos) {
         super(definition);
 
         this.videos = videos;

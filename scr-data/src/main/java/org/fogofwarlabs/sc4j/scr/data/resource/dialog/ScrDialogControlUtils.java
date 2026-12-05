@@ -1,51 +1,30 @@
 package org.fogofwarlabs.sc4j.scr.data.resource.dialog;
 
-import org.fogofwarlabs.sc4j.engine.resource.dialog.ControlKind;
-import org.fogofwarlabs.sc4j.engine.resource.dialog.DialogControl;
-import org.fogofwarlabs.sc4j.engine.resource.dialog.DialogDefinition;
-import org.fogofwarlabs.sc4j.engine.resource.dialog.TextAlignment;
+import org.fogofwarlabs.sc4j.engine.client.ui.TextAlignment;
+import org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition;
+import org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlKind;
+import org.fogofwarlabs.sc4j.engine.client.ui.definition.DialogDefinition;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.*;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 /**
- * Creates and reads the engine {@link DialogControl} of an SC:R interface control. The native parts of a control are its
- * attributes:
+ * Creates and reads the {@link ControlDefinition} of an SC:R interface control. Its kind is the SC:R kind of its native type
+ * ({@link ScrControlKinds}); the native parts of a control are the SC:R control properties:
  * <ul>
- *     <li>{@value #TYPE_ATTRIBUTE}: the native type ({@link ScrControlType} name);</li>
- *     <li>{@value #FLAG_ATTRIBUTE_PREFIX}{@code <name>}: one attribute per flag name, such as {@code flag.WS_VISIBLE};</li>
- *     <li>{@value #FLAG_BITS_ATTRIBUTE}: the decimal OR of the flag bits of {@link #toBits}.</li>
+ *     <li>{@link ScrControlProperties#FLAGS}: the flag names, such as {@code WS_VISIBLE};</li>
+ *     <li>{@link ScrControlProperties#FLAG_BITS}: the OR of the flag bits of {@link #toBits}.</li>
  * </ul>
- * A control a mod adds to a dialog may also have the attribute {@value #MOD_TEXT_ATTRIBUTE}: the key of a text the mod gives in every
+ * A control a mod adds to a dialog may also have the property {@link ScrControlProperties#MOD_TEXT}: the key of a text the mod gives in every
  * language, which the control shows in place of its content ({@link #getModTextKey}).
  * <p>
- * The native content (a string key, an image or video path) is the control's text. The engine kind and text alignment
- * follow from the native type ({@link #getKind}).
+ * The native content (a string key, an image or video path) is the control's text. The text alignment follows from the native type and the
+ * flags.
  */
 public final class ScrDialogControlUtils {
-    /**
-     * The attribute holding the native type name.
-     */
-    public static final @NotNull String TYPE_ATTRIBUTE = "type";
-    /**
-     * The prefix of the attribute of each flag name.
-     */
-    public static final @NotNull String FLAG_ATTRIBUTE_PREFIX = "flag.";
-    /**
-     * The attribute holding the decimal flag bits.
-     */
-    public static final @NotNull String FLAG_BITS_ATTRIBUTE = "flagBits";
-    /**
-     * The attribute holding the key of the mod text a control shows.
-     */
-    public static final @NotNull String MOD_TEXT_ATTRIBUTE = "modText";
-
-    /**
-     * The value of a flag attribute.
-     */
-    private static final @NotNull String FLAG_VALUE = "true";
-
     /**
      * Maps control flag names to their bit values.
      */
@@ -95,31 +74,9 @@ public final class ScrDialogControlUtils {
     }
 
     /**
-     * Returns the engine kind of a native control type.
+     * Creates the definition of an SC:R interface control.
      *
-     * @param type the native type
-     * @return the kind: rectangles and dialog roots are panels, button text, hit-test, web page and unknown elements are custom controls
-     */
-    public static @NotNull ControlKind getKind(@NotNull ScrControlType type) {
-        return switch (type) {
-            case DIALOG, RECT -> ControlKind.PANEL;
-            case LTEXT, CTEXT, RTEXT -> ControlKind.LABEL;
-            case FLCBTN, PUSHBUTTON, DEFPUSHBUTTON -> ControlKind.BUTTON;
-            case RADIOBUTTON -> ControlKind.OPTION_BUTTON;
-            case CHECKBOX -> ControlKind.CHECK_BOX;
-            case LISTBOX -> ControlKind.LIST_BOX;
-            case COMBOBOX -> ControlKind.COMBO_BOX;
-            case EDITTEXT -> ControlKind.TEXT_INPUT;
-            case SCROLLBAR -> ControlKind.SCROLL_BAR;
-            case FLC -> ControlKind.ANIMATION;
-            case TEXTBOX, HOTBOX, WEBBROWSER, OTHER -> ControlKind.CUSTOM;
-        };
-    }
-
-    /**
-     * Creates the engine control of an SC:R interface control.
-     *
-     * @param type     the native type
+     * @param kind     the SC:R kind of the control's native type ({@link ScrControlKinds#of})
      * @param id       the control id
      * @param x        the left edge
      * @param y        the top edge
@@ -128,20 +85,20 @@ public final class ScrDialogControlUtils {
      * @param flags    the flag names
      * @param content  the content: a string key, an image or video path, or an empty string
      * @param children the child elements in drawing order
-     * @return the control
-     * @throws IllegalArgumentException if a size is negative
+     * @return the control definition
+     * @throws IllegalArgumentException if a size is negative or the kind does not declare the SC:R control properties
      */
-    public static @NotNull DialogControl createControl(@NotNull ScrControlType type, int id,
-                                                       int x, int y, int width, int height,
-                                                       @NotNull Set<@NotNull String> flags, @NotNull String content,
-                                                       @NotNull List<@NotNull DialogControl> children) {
-        return createControl(type, id, x, y, width, height, flags, content, null, children);
+    public static @NotNull ControlDefinition createControl(@NotNull ControlKind kind, int id,
+                                                           int x, int y, int width, int height,
+                                                           @NotNull Set<@NotNull String> flags, @NotNull String content,
+                                                           @NotNull List<@NotNull ControlDefinition> children) {
+        return createControl(kind, id, x, y, width, height, flags, content, null, children);
     }
 
     /**
-     * Creates the engine control of an SC:R interface control that may show a mod text.
+     * Creates the definition of an SC:R interface control that may show a mod text.
      *
-     * @param type       the native type
+     * @param kind       the SC:R kind of the control's native type ({@link ScrControlKinds#of})
      * @param id         the control id
      * @param x          the left edge
      * @param y          the top edge
@@ -151,47 +108,44 @@ public final class ScrDialogControlUtils {
      * @param content    the content: a string key, an image or video path, or an empty string
      * @param modTextKey the key of the mod text the control shows in place of its content, or {@code null} for none
      * @param children   the child elements in drawing order
-     * @return the control
-     * @throws IllegalArgumentException if a size is negative
+     * @return the control definition
+     * @throws IllegalArgumentException if a size is negative or the kind does not declare the SC:R control properties
      */
-    public static @NotNull DialogControl createControl(@NotNull ScrControlType type, int id,
-                                                       int x, int y, int width, int height,
-                                                       @NotNull Set<@NotNull String> flags, @NotNull String content, @Nullable String modTextKey,
-                                                       @NotNull List<@NotNull DialogControl> children) {
-        Map<String, String> attributes = new LinkedHashMap<>();
-        TextAlignment alignment = switch (type) {
+    public static @NotNull ControlDefinition createControl(@NotNull ControlKind kind, int id,
+                                                           int x, int y, int width, int height,
+                                                           @NotNull Set<@NotNull String> flags, @NotNull String content, @Nullable String modTextKey,
+                                                           @NotNull List<@NotNull ControlDefinition> children) {
+        TextAlignment alignment = switch (ScrControlKinds.getType(kind)) {
             case CTEXT -> TextAlignment.CENTER;
             case RTEXT -> TextAlignment.RIGHT;
             case LTEXT -> TextAlignment.LEFT;
             default -> flags.contains(CENTER_TEXT_FLAG) ? TextAlignment.CENTER
                                                         : flags.contains(RIGHT_TEXT_FLAG) ? TextAlignment.RIGHT : TextAlignment.LEFT;
         };
-
-        attributes.put(TYPE_ATTRIBUTE, type.name());
-
-        for (String flag : flags) {
-            attributes.put(FLAG_ATTRIBUTE_PREFIX + flag, FLAG_VALUE);
-        }
-
-        attributes.put(FLAG_BITS_ATTRIBUTE, Integer.toString(toBits(flags)));
+        ControlDefinition.Builder control = ControlDefinition.builder(kind).setId(id).setBounds(x, y, width, height)
+                                                             .setText(content.isEmpty() ? null : content).setTextAlignment(alignment)
+                                                             .set(ScrControlProperties.FLAGS, ScrControlFlags.of(flags))
+                                                             .set(ScrControlProperties.FLAG_BITS, toBits(flags));
 
         if (modTextKey != null) {
-            attributes.put(MOD_TEXT_ATTRIBUTE, modTextKey);
+            control.set(ScrControlProperties.MOD_TEXT, modTextKey);
         }
 
-        return new DialogControl(id, getKind(type), x, y, width, height, content.isEmpty() ? null : content, alignment, null, attributes, children);
+        for (ControlDefinition child : children) {
+            control.addChild(child);
+        }
+
+        return control.build();
     }
 
     /**
      * Returns the native type of a control.
      *
      * @param control the control
-     * @return the native type, {@link ScrControlType#OTHER} for a control without a known type
+     * @return the native type of its kind, {@link ScrControlType#OTHER} for a control of another kind
      */
-    public static @NotNull ScrControlType getType(@NotNull DialogControl control) {
-        String name = control.getAttributes().get(TYPE_ATTRIBUTE);
-
-        return name == null ? ScrControlType.OTHER : ScrControlType.of(name);
+    public static @NotNull ScrControlType getType(@NotNull ControlDefinition control) {
+        return ScrControlKinds.getType(control.getKind());
     }
 
     /**
@@ -201,8 +155,8 @@ public final class ScrDialogControlUtils {
      * @param flag    a flag name, for example {@code WS_VISIBLE}
      * @return {@code true} if the control has the flag, {@code false} otherwise
      */
-    public static boolean hasFlag(@NotNull DialogControl control, @NotNull String flag) {
-        return control.getAttributes().containsKey(FLAG_ATTRIBUTE_PREFIX + flag);
+    public static boolean hasFlag(@NotNull ControlDefinition control, @NotNull String flag) {
+        return control.get(ScrControlProperties.FLAGS, ScrControlFlags.NONE).contains(flag);
     }
 
     /**
@@ -211,16 +165,8 @@ public final class ScrDialogControlUtils {
      * @param control the control
      * @return the flag names in the order of the file, unmodifiable
      */
-    public static @NotNull Set<@NotNull String> getFlags(@NotNull DialogControl control) {
-        Set<String> flags = new LinkedHashSet<>();
-
-        for (String attribute : control.getAttributes().keySet()) {
-            if (attribute.startsWith(FLAG_ATTRIBUTE_PREFIX)) {
-                flags.add(attribute.substring(FLAG_ATTRIBUTE_PREFIX.length()));
-            }
-        }
-
-        return Collections.unmodifiableSet(flags);
+    public static @NotNull Set<@NotNull String> getFlags(@NotNull ControlDefinition control) {
+        return control.get(ScrControlProperties.FLAGS, ScrControlFlags.NONE).getNames();
     }
 
     /**
@@ -229,10 +175,8 @@ public final class ScrDialogControlUtils {
      * @param control the control
      * @return the flag bits of the name map (the control word), {@code 0} for a control without flags
      */
-    public static int getFlagBits(@NotNull DialogControl control) {
-        String bits = control.getAttributes().get(FLAG_BITS_ATTRIBUTE);
-
-        return bits == null ? 0 : Integer.parseInt(bits);
+    public static int getFlagBits(@NotNull ControlDefinition control) {
+        return control.get(ScrControlProperties.FLAG_BITS, 0);
     }
 
     /**
@@ -241,7 +185,7 @@ public final class ScrDialogControlUtils {
      * @param control the control
      * @return the content: a string key, an image or video path, or an empty string
      */
-    public static @NotNull String getContent(@NotNull DialogControl control) {
+    public static @NotNull String getContent(@NotNull ControlDefinition control) {
         String text = control.getText();
 
         return text == null ? "" : text;
@@ -253,8 +197,8 @@ public final class ScrDialogControlUtils {
      * @param control the control
      * @return the key, or {@code null} for a control that shows its content
      */
-    public static @Nullable String getModTextKey(@NotNull DialogControl control) {
-        return control.getAttributes().get(MOD_TEXT_ATTRIBUTE);
+    public static @Nullable String getModTextKey(@NotNull ControlDefinition control) {
+        return control.find(ScrControlProperties.MOD_TEXT);
     }
 
     /**
@@ -264,8 +208,8 @@ public final class ScrDialogControlUtils {
      * @param type    the child type
      * @return the first child of that type, or {@code null}
      */
-    public static @Nullable DialogControl findChild(@NotNull DialogControl control, @NotNull ScrControlType type) {
-        for (DialogControl child : control.getChildren()) {
+    public static @Nullable ControlDefinition findChild(@NotNull ControlDefinition control, @NotNull ScrControlType type) {
+        for (ControlDefinition child : control.getChildren()) {
             if (getType(child) == type) {
                 return child;
             }
@@ -281,8 +225,8 @@ public final class ScrDialogControlUtils {
      * @param id         the control id
      * @return the first top-level control with that id, or {@code null}
      */
-    public static @Nullable DialogControl findControl(@NotNull DialogDefinition definition, int id) {
-        for (DialogControl control : definition.getControls()) {
+    public static @Nullable ControlDefinition findControl(@NotNull DialogDefinition definition, int id) {
+        for (ControlDefinition control : definition.getControls()) {
             if (control.getId() == id) {
                 return control;
             }

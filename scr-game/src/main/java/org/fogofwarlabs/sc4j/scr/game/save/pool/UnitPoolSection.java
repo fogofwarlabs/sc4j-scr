@@ -215,5 +215,6 @@ public final class UnitPoolSection implements SaveSection {
         }
 
         UnitSaveRecordUtils.restoreImplicitLinks(game, firstCloakedUnit);
+        pool.announceLoadedUnits();
     }
 }

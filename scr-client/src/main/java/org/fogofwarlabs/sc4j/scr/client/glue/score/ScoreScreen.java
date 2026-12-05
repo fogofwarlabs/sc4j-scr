@@ -168,6 +168,7 @@ public final class ScoreScreen {
         private final int race;
         private final int color;
         private final boolean computer;
+
         /**
          * Whether the player is shown in {@link #customColor}: the game keeps its custom colors.
          */
@@ -211,7 +212,7 @@ public final class ScoreScreen {
                    int color,
                    boolean computer,
                    long @NotNull [] @NotNull [] values) {
-            this(player, name, forceName, race, color, false, 0, computer, values);
+            this(player, name, forceName, race, color, computer, false, 0, values);
         }
 
         /**
@@ -222,9 +223,9 @@ public final class ScoreScreen {
          * @param forceName        the force name shown under the player name, or an empty string
          * @param race             {@code 0} Zerg, {@code 1} Terran, {@code 2} Protoss
          * @param color            the player color index
+         * @param computer         whether the player is a computer (no team bonus in the sort)
          * @param customColorShown whether the player is shown in its custom color
          * @param customColor      the packed {@code 0xRRGGBBAA} custom color
-         * @param computer         whether the player is a computer (no team bonus in the sort)
          * @param values           per tab: the three column values and the row score
          */
         public Row(int player,
@@ -232,17 +233,18 @@ public final class ScoreScreen {
                    @NotNull String forceName,
                    int race,
                    int color,
-                   boolean customColorShown, int customColor,
                    boolean computer,
+                   boolean customColorShown, int customColor,
                    long @NotNull [] @NotNull [] values) {
-            this.player           = player;
-            this.name             = name;
-            this.forceName        = forceName;
-            this.race             = race;
-            this.color            = color;
+            this.player    = player;
+            this.name      = name;
+            this.forceName = forceName;
+            this.race      = race;
+            this.color     = color;
+            this.computer  = computer;
+
             this.customColorShown = customColorShown;
             this.customColor      = customColor;
-            this.computer         = computer;
 
             this.values = values;
         }
@@ -283,6 +285,13 @@ public final class ScoreScreen {
         }
 
         /**
+         * @return {@code true} if the player is a computer, {@code false} otherwise
+         */
+        public boolean isComputer() {
+            return this.computer;
+        }
+
+        /**
          * @return {@code true} if the player is shown in {@link #getCustomColor}, {@code false} if in its color index
          */
         public boolean isCustomColorShown() {
@@ -294,13 +303,6 @@ public final class ScoreScreen {
          */
         public int getCustomColor() {
             return this.customColor;
-        }
-
-        /**
-         * @return {@code true} if the player is a computer, {@code false} otherwise
-         */
-        public boolean isComputer() {
-            return this.computer;
         }
 
         /**
@@ -491,7 +493,7 @@ public final class ScoreScreen {
 
             boolean custom = colors != null && colors.hasCustomColor(player);
 
-            collected.add(new Row(player, name, forceName, record.getRace(), color, custom, custom ? colors.getCustomColor(player) : 0, computer,
+            collected.add(new Row(player, name, forceName, record.getRace(), color, computer, custom, custom ? colors.getCustomColor(player) : 0,
                                   values));
         }
 
@@ -503,14 +505,17 @@ public final class ScoreScreen {
     private final boolean victory;
     private final int race;
     private final long elapsedSeconds;
+
     private final int @NotNull [] actionsPerMinute;
     private @NotNull Set<@NotNull String> mapForceNames;
 
     private @Nullable FillListener fillListener;
+
     private @Nullable Tab tab;
     private final @NotNull List<Row> order;
     private @NotNull Counter @NotNull [] @NotNull [] counters;
     private final long @NotNull [] columnMaxima;
+
     private boolean filling;
     private long fillStart;
     private @Nullable InterfaceTimers timers;
@@ -554,22 +559,25 @@ public final class ScoreScreen {
      * @param elapsedSeconds the game time
      */
     public ScoreScreen(@NotNull List<Row> rows, int localPlayer, boolean victory, int race, long elapsedSeconds) {
-        this.rows             = List.copyOf(rows.subList(0, Math.min(rows.size(), MAXIMUM_ROWS)));
-        this.localPlayer      = localPlayer;
-        this.victory          = victory;
-        this.race             = Math.clamp(race, 0, MAXIMUM_RACE);
-        this.elapsedSeconds   = elapsedSeconds;
+        this.rows           = List.copyOf(rows.subList(0, Math.min(rows.size(), MAXIMUM_ROWS)));
+        this.localPlayer    = localPlayer;
+        this.victory        = victory;
+        this.race           = Math.clamp(race, 0, MAXIMUM_RACE);
+        this.elapsedSeconds = elapsedSeconds;
+
         this.actionsPerMinute = new int[MAXIMUM_ROWS];
         this.mapForceNames    = Set.of();
 
         this.fillListener = null;
+
         this.tab          = null;
         this.order        = new ArrayList<>();
         this.counters     = new Counter[0][];
         this.columnMaxima = new long[COLUMNS];
-        this.filling      = false;
-        this.fillStart    = 0;
-        this.timers       = null;
+
+        this.filling   = false;
+        this.fillStart = 0;
+        this.timers    = null;
 
         this.replaySaved         = false;
         this.replaySavingAllowed = true;

@@ -252,7 +252,7 @@ final class LanTeamMeleeGameTest {
                 Assertions.assertNotNull(lobby);
 
                 MeleeGameSetup gameSetup = lobby.createGameSetup(mapData, GameSpeed.FASTEST, true);
-                LiveGame live = new LiveGame(gameSetup, lobby.getSeed(), network.sessions[index].getLocalIdentifier());
+                LiveGame live = new LiveGame(gameSetup, lobby.getSeed(), network.sessions[index].getLocalId());
 
                 live.attachNetwork(new LanTurnTransport(network.sessions[index], network::deliver), TURNS_IN_TRANSIT, false);
 
@@ -265,7 +265,7 @@ final class LanTeamMeleeGameTest {
 
                 runtime.setSourceFile(GameSourceFile.create(mapPath, mapFile));
                 live.setSyncSource(runtime.getGame(), () -> 0);
-                runtime.start(0, network.now);
+                runtime.start(0);
 
                 Assertions.assertNull(runtime.getFailure());
 
@@ -369,7 +369,7 @@ final class LanTeamMeleeGameTest {
 
                     ReplayRuntime runtime = runtimes.get(index);
 
-                    runtime.step(FRAME_MILLISECONDS, network.now);
+                    runtime.step(FRAME_MILLISECONDS);
 
                     Assertions.assertNull(runtime.getFailure(), () -> "frame " + game.getCurrentFrame() + ": " + runtime.getFailure());
                 }
@@ -464,13 +464,12 @@ final class LanTeamMeleeGameTest {
                                                        VIEWPORT_WIDTH, VIEWPORT_HEIGHT,
                                                        INSTRUCTION_LIMIT);
 
-            playback.start(0, 0);
+            playback.start(0);
 
             Assertions.assertNull(playback.getFailure());
 
             for (int frame = 0; frame < FRAMES; frame++) {
-                Assertions.assertTrue(playback.step(FRAME_MILLISECONDS, frame * FRAME_MILLISECONDS),
-                                      () -> "replay frame failed: " + playback.getFailure());
+                Assertions.assertTrue(playback.step(FRAME_MILLISECONDS), () -> "replay frame failed: " + playback.getFailure());
             }
 
             // Replay and live team-base worker races are excluded from this comparison.

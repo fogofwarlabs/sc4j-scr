@@ -1,7 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.movement;
 
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
-import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
 import org.fogofwarlabs.sc4j.scr.game.path.PathPool;
 import org.fogofwarlabs.sc4j.scr.game.path.UnitPath;
@@ -99,7 +98,7 @@ public final class WalkableTerrainScenario {
      */
     public static @NotNull Game createStackedUnitGame(@NotNull GameData gameData) throws IOException {
         GameMap map = createWalkableMap(STACK_MAP_DIMENSION);
-        Game game = Game.create(gameData, map, new LcgRandom(0));
+        Game game = Game.create(gameData, map, 0);
 
         game.getUnitSystem().initializeUnitPool(STACK_UNIT_COUNT);
         game.initializeUnitSpatialIndex();
@@ -123,7 +122,7 @@ public final class WalkableTerrainScenario {
             unit.setPositionY(STACK_POSITION);
             unit.setMovementDestinationX(STACK_POSITION);
             unit.setMovementDestinationY(STACK_POSITION);
-            unit.setSprite(SpriteScenario.createSprite(0, STACK_POSITION, STACK_POSITION, 0));
+            unit.setSprite(SpriteScenario.createUnitSprite(game, 0, STACK_POSITION, STACK_POSITION, 0));
             unit.setPathIndex(-1);
             spatialIndex.insert(unit, gameData.getUnitTypes());
         }

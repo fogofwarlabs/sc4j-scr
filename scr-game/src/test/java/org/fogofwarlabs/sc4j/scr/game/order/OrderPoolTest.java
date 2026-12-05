@@ -9,6 +9,7 @@ import org.fogofwarlabs.sc4j.scr.game.order.OrderPool.Order;
 import org.fogofwarlabs.sc4j.scr.game.test.UnitTestUtils;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitMemoryScenario;
+import org.fogofwarlabs.sc4j.scr.game.unit.UnitPool;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -75,7 +76,7 @@ final class OrderPoolTest {
     /**
      * An order id past the BYTE range, which the pool stores as {@code 2}.
      */
-    private static final int RAW_ORDER_IDENTIFIER = 258;
+    private static final int RAW_ORDER_ID = 258;
     /**
      * A target type past the WORD range, which the pool stores as {@code 1}.
      */
@@ -118,10 +119,10 @@ final class OrderPoolTest {
      */
     private static final @NotNull String HIGHLIGHT_COLUMN = "Highlight";
     /**
-     * The order id, target type and target position that the pool stores for {@link #RAW_ORDER_IDENTIFIER}, {@link #RAW_TARGET_TYPE},
+     * The order id, target type and target position that the pool stores for {@link #RAW_ORDER_ID}, {@link #RAW_TARGET_TYPE},
      * {@link #RAW_TARGET_POSITION_X} and {@link #RAW_TARGET_POSITION_Y}.
      */
-    private static final int STORED_ORDER_IDENTIFIER = 2;
+    private static final int STORED_ORDER_ID = 2;
     private static final int STORED_TARGET_TYPE = 1;
     private static final int STORED_TARGET_POSITION_X = 65535;
     private static final int STORED_TARGET_POSITION_Y = 2;
@@ -148,15 +149,16 @@ final class OrderPoolTest {
 
     @Test
     void pooled_orders_retain_exact_target_fields_and_recycle_after_free_head() throws IOException {
-        OrderPool pool = new OrderPool(TARGET_FIELD_CAPACITY);
-        Unit unit = UnitTestUtils.createUnit(UNIT_POOL_INDEX);
-        Unit target = UnitTestUtils.createUnit(TARGET_POOL_INDEX);
+        UnitPool units = new UnitPool(TARGET_POOL_INDEX);
+        OrderPool pool = OrderPoolScenario.createBoundPool(units, TARGET_FIELD_CAPACITY);
+        Unit unit = units.getUnit(UNIT_POOL_INDEX);
+        Unit target = units.getUnit(TARGET_POOL_INDEX);
         DatTable orders = new DatSchema().fieldU16(HIGHLIGHT_COLUMN, HIGHLIGHT_ORDER_COUNT).parse(new byte[HIGHLIGHT_ORDER_COUNT * Short.BYTES]);
-        Order first = pool.allocate(RAW_ORDER_IDENTIFIER, RAW_TARGET_TYPE, RAW_TARGET_POSITION_X, RAW_TARGET_POSITION_Y, target);
+        Order first = pool.allocate(RAW_ORDER_ID, RAW_TARGET_TYPE, RAW_TARGET_POSITION_X, RAW_TARGET_POSITION_Y, target);
 
         Assertions.assertNotNull(first);
         Assertions.assertEquals(0, first.getPoolIndex());
-        Assertions.assertEquals(STORED_ORDER_IDENTIFIER, first.getOrderId());
+        Assertions.assertEquals(STORED_ORDER_ID, first.getOrderId());
         Assertions.assertEquals(STORED_TARGET_TYPE, first.getUnitType());
         Assertions.assertEquals(STORED_TARGET_POSITION_X, first.getTargetX());
         Assertions.assertEquals(STORED_TARGET_POSITION_Y, first.getTargetY());
@@ -205,8 +207,9 @@ final class OrderPoolTest {
 
     @Test
     void highlighted_order_count_wraps_as_byte_and_clamps_underflow_unconditionally() throws IOException {
-        OrderPool pool = new OrderPool(WRAP_CAPACITY);
-        Unit unit = UnitTestUtils.createUnit(UNIT_POOL_INDEX);
+        UnitPool units = new UnitPool(UNIT_POOL_INDEX);
+        Unit unit = units.getUnit(UNIT_POOL_INDEX);
+        OrderPool pool = OrderPoolScenario.createBoundPool(units, WRAP_CAPACITY);
         DatTable orders = new DatSchema().fieldU16(HIGHLIGHT_COLUMN, HIGHLIGHT_CASE_ORDER_COUNT).parse(HIGHLIGHT_CASE_COLUMN.clone());
         Order order = pool.allocate(HIGHLIGHTED_CASE_ORDER, ScrUnitIds.NONE, 0, 0, null);
 
@@ -241,8 +244,9 @@ final class OrderPoolTest {
 
     @Test
     void enqueue_front_should_prepend_orders_and_preserve_both_queue_endpoints() throws IOException {
-        OrderPool pool = new OrderPool(FRONT_ENQUEUE_CAPACITY);
-        Unit unit = UnitTestUtils.createUnit(UNIT_POOL_INDEX);
+        UnitPool units = new UnitPool(UNIT_POOL_INDEX);
+        Unit unit = units.getUnit(UNIT_POOL_INDEX);
+        OrderPool pool = OrderPoolScenario.createBoundPool(units, FRONT_ENQUEUE_CAPACITY);
         DatTable orders = new DatSchema().fieldU16(HIGHLIGHT_COLUMN, HIGHLIGHT_CASE_ORDER_COUNT).parse(HIGHLIGHT_CASE_COLUMN.clone());
         Order tail = pool.allocate(HIGHLIGHTED_CASE_ORDER, ScrUnitIds.NONE, 0, 0, null);
         Order head = pool.allocate(UNHIGHLIGHTED_CASE_ORDER, ScrUnitIds.NONE, 0, 0, null);

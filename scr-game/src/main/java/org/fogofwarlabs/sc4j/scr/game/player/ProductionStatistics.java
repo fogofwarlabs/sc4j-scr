@@ -1,9 +1,12 @@
 package org.fogofwarlabs.sc4j.scr.game.player;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
 import org.jetbrains.annotations.NotNull;
 
+import java.io.IOException;
 import java.util.Arrays;
 import java.util.Objects;
 
@@ -326,6 +329,72 @@ public final class ProductionStatistics {
         if (category == SUMMED_CATEGORY) {
             this.accumulatedValues[owner * CATEGORY_COUNT + TOTAL_CATEGORY] += increment;
         }
+    }
+
+    /**
+     * Writes whether a sample is present, the sample values, the accumulated values and the retained samples from the oldest on.
+     *
+     * @param writer the writer of the snapshot
+     */
+    public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
+        writer.writeBoolean(this.samplePresent);
+        writer.writeInts(this.sampleValues);
+
+        for (float value : this.accumulatedValues) {
+            writer.writeInt(Float.floatToRawIntBits(value));
+        }
+
+        writer.writeInt(this.sampleCount);
+
+        for (int sampleIndex = 0; sampleIndex < this.sampleCount; sampleIndex++) {
+            Sample sample = this.samples[(this.firstSample + sampleIndex) % this.samples.length];
+
+            writer.writeInt(sample.frame);
+            writer.writeInt(sample.elapsed);
+            writer.writeInts(sample.values);
+        }
+    }
+
+    /**
+     * Reads the values written by {@link #writeSnapshot} back, replacing the current values; the retained samples start at the first record.
+     *
+     * @param reader the reader of the snapshot
+     * @throws IOException if the snapshot ends early, holds tables of another size or a sample count the window cannot hold
+     */
+    public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+        this.samplePresent = reader.readBoolean();
+        reader.readInts(this.sampleValues);
+
+        for (int valueIndex = 0; valueIndex < VALUE_COUNT; valueIndex++) {
+            this.accumulatedValues[valueIndex] = Float.intBitsToFloat(reader.readInt());
+        }
+
+        int count = reader.readInt();
+
+        if (count < 0 || count > SAMPLE_WINDOW + 1) {
+            throw Exceptions.newIOException("Invalid sample count {0} in the state snapshot.", count);
+        }
+
+        int capacity = this.samples.length;
+
+        while (capacity <= count) {
+            capacity *= SAMPLE_CAPACITY_GROWTH;
+        }
+
+        if (capacity != this.samples.length) {
+            this.samples = createSamples(capacity);
+        }
+
+        for (int sampleIndex = 0; sampleIndex < count; sampleIndex++) {
+            Sample sample = this.samples[sampleIndex];
+
+            sample.frame   = reader.readInt();
+            sample.elapsed = reader.readInt();
+            reader.readInts(sample.values);
+        }
+
+        this.firstSample = 0;
+        this.sampleCount = count;
     }
 
     /**

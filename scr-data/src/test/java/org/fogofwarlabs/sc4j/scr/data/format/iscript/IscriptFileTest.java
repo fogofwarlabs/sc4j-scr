@@ -21,12 +21,12 @@ final class IscriptFileTest {
     private static final int PLAYFRAM = 0x00;
     private static final int END = 0x16;
     /**
-     * The identifier table offset of the synthetic decoding script, whose DWORD starts the file with the bytes {@code E6 97 00 00} as in the
+     * The ID table offset of the synthetic decoding script, whose DWORD starts the file with the bytes {@code E6 97 00 00} as in the
      * installed file.
      */
     private static final int DECODING_TABLE_OFFSET = 0x97E6;
     /**
-     * The size of an identifier table entry: the script identifier WORD and the header offset WORD.
+     * The size of an ID table entry: the script ID WORD and the header offset WORD.
      */
     private static final int TABLE_ENTRY_SIZE = 4;
     private static final int TABLE_ENTRY_HEADER_OFFSET = 2;
@@ -124,15 +124,15 @@ final class IscriptFileTest {
         int checkedHeaders = 0;
 
         for (int entryOffset = tableOffset; entryOffset <= data.capacity() - TABLE_ENTRY_SIZE; entryOffset += TABLE_ENTRY_SIZE) {
-            int identifier = Short.toUnsignedInt(data.getShort(entryOffset));
+            int id = Short.toUnsignedInt(data.getShort(entryOffset));
 
-            if (identifier == TABLE_TERMINATOR_ID) {
+            if (id == TABLE_TERMINATOR_ID) {
                 break;
             }
 
             int headerOffset = Short.toUnsignedInt(data.getShort(entryOffset + TABLE_ENTRY_HEADER_OFFSET));
             int declaredType = Short.toUnsignedInt(data.getShort(headerOffset + HEADER_TYPE_OFFSET));
-            IscriptHeader header = activeIscriptFile.findHeader(identifier);
+            IscriptHeader header = activeIscriptFile.findHeader(id);
 
             Assertions.assertNotNull(header);
             Assertions.assertEquals(declaredType, header.getType());
@@ -141,8 +141,8 @@ final class IscriptFileTest {
                 int expected = Short.toUnsignedInt(data.getShort(headerOffset + HEADER_ANIMATIONS_OFFSET + animationIndex * Short.BYTES));
 
                 Assertions.assertEquals(expected, header.getAnimationOffset(animationIndex),
-                                        "Script " + identifier + ", animation " + animationIndex);
-                Assertions.assertEquals(expected, activeIscriptFile.getAnimationOffset(identifier, animationIndex));
+                                        "Script " + id + ", animation " + animationIndex);
+                Assertions.assertEquals(expected, activeIscriptFile.getAnimationOffset(id, animationIndex));
             }
 
             checkedHeaders++;

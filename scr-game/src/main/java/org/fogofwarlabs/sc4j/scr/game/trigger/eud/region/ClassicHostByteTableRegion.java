@@ -68,6 +68,7 @@ public final class ClassicHostByteTableRegion implements ClassicRegion {
 
     private final int base;
     private final int size;
+
     private final @NotNull IntUnaryOperator reader;
     private final @NotNull ByteWriter writer;
     private final boolean writeIgnored;
@@ -82,16 +83,18 @@ public final class ClassicHostByteTableRegion implements ClassicRegion {
      * @param writer stores the byte at an index
      */
     public ClassicHostByteTableRegion(int base, int size, @NotNull IntUnaryOperator reader, @NotNull ByteWriter writer) {
-        this.base         = base;
-        this.size         = size;
+        this.base = base;
+        this.size = size;
+
         this.reader       = reader;
         this.writer       = writer;
         this.writeIgnored = false;
     }
 
     private ClassicHostByteTableRegion(int base, int size, @NotNull IntUnaryOperator reader) {
-        this.base         = base;
-        this.size         = size;
+        this.base = base;
+        this.size = size;
+
         this.reader       = reader;
         this.writer       = (index, value) -> {
             throw Exceptions.newIllegalStateException("A write-ignored region is never written.");

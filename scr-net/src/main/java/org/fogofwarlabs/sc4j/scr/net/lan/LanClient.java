@@ -2,7 +2,7 @@ package org.fogofwarlabs.sc4j.scr.net.lan;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.log.Logger;
-import org.fogofwarlabs.sc4j.engine.net.lobby.MapFolders;
+import org.fogofwarlabs.sc4j.engine.map.storage.MapFolders;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkSection;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
@@ -176,9 +176,11 @@ public final class LanClient implements AutoCloseable {
 
         private final @NotNull Path path;
         private final @NotNull ChkFile scenario;
+
         private final long fileSize;
         private final long crc;
         private final @NotNull String md5;
+
         private final @NotNull String name;
 
         /**
@@ -194,10 +196,12 @@ public final class LanClient implements AutoCloseable {
         public HostedMap(@NotNull Path path, @NotNull ChkFile scenario, long fileSize, long crc, @NotNull String md5, @NotNull String name) {
             this.path     = path;
             this.scenario = scenario;
+
             this.fileSize = fileSize;
             this.crc      = crc;
             this.md5      = md5;
-            this.name     = name;
+
+            this.name = name;
         }
 
         /**
@@ -284,7 +288,7 @@ public final class LanClient implements AutoCloseable {
      * @return the number of bars, {@code 0}..{@link #MAXIMUM_LATENCY_BARS}
      */
     public static int getLatencyBars(@Nullable ProviderSession session, int player, int turnRate) {
-        if (session == null || player < 0 || player == session.getLocalIdentifier()) {
+        if (session == null || player < 0 || player == session.getLocalId()) {
             return 0;
         }
 
@@ -371,10 +375,13 @@ public final class LanClient implements AutoCloseable {
     private @Nullable ProviderSession session;
     private @Nullable LanLobby lobby;
     private @Nullable LanGameAdvertisement advertisement;
+
     private LanDiscovery.@Nullable Game joinedGame;
     private boolean joinStarted;
+
     private @NotNull State state;
     private ProviderSession.@Nullable JoinState joinFailure;
+
     /**
      * The game flags a hosted game is created with ({@link #setGameFlags}).
      */
@@ -386,6 +393,7 @@ public final class LanClient implements AutoCloseable {
 
     private @Nullable Path mapPath;
     private final @NotNull MapFolders mapFolders;
+
     /**
      * The saved game the hosted or joined lobby loads, or {@code null} for a new game.
      */
@@ -406,6 +414,7 @@ public final class LanClient implements AutoCloseable {
     private @Nullable Thread networkThread;
     private volatile @Nullable LanTurnTransport transport;
     private volatile boolean networkRunning;
+
     private int packetsIn;
     private int packetsOut;
 
@@ -420,15 +429,19 @@ public final class LanClient implements AutoCloseable {
         this.session       = null;
         this.lobby         = null;
         this.advertisement = null;
-        this.joinedGame    = null;
-        this.joinStarted   = false;
-        this.state         = State.BROWSING;
-        this.joinFailure   = null;
-        this.gameFlags     = 0;
-        this.turnRate      = DEFAULT_TURN_RATE;
 
-        this.mapPath          = null;
-        this.mapFolders       = mapFolders;
+        this.joinedGame  = null;
+        this.joinStarted = false;
+
+        this.state       = State.BROWSING;
+        this.joinFailure = null;
+
+        this.gameFlags = 0;
+        this.turnRate  = DEFAULT_TURN_RATE;
+
+        this.mapPath    = null;
+        this.mapFolders = mapFolders;
+
         this.savedGame        = null;
         this.saveDirectory    = null;
         this.saveFormat       = new ScrSaveFormat(SaveGameKind.MULTIPLAYER);
@@ -437,8 +450,9 @@ public final class LanClient implements AutoCloseable {
         this.networkThread  = null;
         this.transport      = null;
         this.networkRunning = false;
-        this.packetsIn      = 0;
-        this.packetsOut     = 0;
+
+        this.packetsIn  = 0;
+        this.packetsOut = 0;
     }
 
     /**
@@ -750,6 +764,7 @@ public final class LanClient implements AutoCloseable {
         this.lobby = new LanLobby(created, LanClient::getCurrentTick, setup, this.playerName, new byte[LanLobby.PLAYER_BLOCK_SIZE]);
         this.lobby.setMapFolders(this.mapFolders);
         this.lobby.setMapDownloader(ScrNetworkExtensionUtils.createMapDownloader(this, this.lobby));
+        this.lobby.setComputersInHumanSlotsAllowed(ScrNetworkExtensionUtils.allowsComputersInHumanSlots());
         this.lobby.setTurnRate(this.getHostedTurnRate());
         this.lobby.shareMap(map.getPath());
         this.advertise();
@@ -777,7 +792,7 @@ public final class LanClient implements AutoCloseable {
         long mapFileSize = map == null ? 0 : map.getFileSize();
         long mapCrc = map == null ? 0 : map.getCrc();
         String mapMd5 = map == null ? "" : map.getMd5();
-        int saveGameIdentifier = saved.getInformation().getSaveGameId();
+        int saveGameId = saved.getInformation().getSaveGameId();
         LanLobby.Setup lobbySetup = saved.createLobbySetup(this.playerName, mapFileName, (int) mapFileSize, (int) mapCrc);
         GameProxySocket opened = this.network.openGameSocket(port);
         ProviderSession created = this.createSession(opened);
@@ -794,7 +809,7 @@ public final class LanClient implements AutoCloseable {
         }
 
         ChkFile scenario = setup.getMap();
-        LanGameStatistics statistics = new LanGameStatistics(saveGameIdentifier,
+        LanGameStatistics statistics = new LanGameStatistics(saveGameId,
                                                              scenario.getWidth(), scenario.getHeight(),
                                                              1, slots,
                                                              setup.getSpeed(), LanGameStatistics.HOST_MAP_STATUS,
@@ -812,7 +827,7 @@ public final class LanClient implements AutoCloseable {
         this.savedGame     = saved;
         this.advertisement = new LanGameAdvertisement(mapFileName, mapFileSize, mapCrc, mapMd5, flags);
 
-        LOGGER.info("LAN HOST SAVED GAME: " + saved.getFile().getFileName() + ", save id 0x" + Integer.toHexString(saveGameIdentifier) +
+        LOGGER.info("LAN HOST SAVED GAME: " + saved.getFile().getFileName() + ", save id 0x" + Integer.toHexString(saveGameId) +
                     ", options " + HexFormat.of().formatHex(options.encode()));
         this.advertise();
         this.network.setPresence(LanPresenceInformation.create(this.playerName, gameName, this.guid).toRecord(PRESENCE_REVISION_HOSTING));
@@ -821,6 +836,7 @@ public final class LanClient implements AutoCloseable {
         this.lobby = new LanLobby(created, LanClient::getCurrentTick, lobbySetup, this.playerName, new byte[LanLobby.PLAYER_BLOCK_SIZE]);
         this.lobby.setMapFolders(this.mapFolders);
         this.lobby.setMapDownloader(ScrNetworkExtensionUtils.createMapDownloader(this, this.lobby));
+        this.lobby.setComputersInHumanSlotsAllowed(ScrNetworkExtensionUtils.allowsComputersInHumanSlots());
         this.lobby.setTurnRate(this.getHostedTurnRate());
         this.advertise();
 
@@ -934,6 +950,7 @@ public final class LanClient implements AutoCloseable {
 
                 this.lobby.setMapFolders(this.mapFolders);
                 this.lobby.setMapDownloader(ScrNetworkExtensionUtils.createMapDownloader(this, this.lobby));
+                this.lobby.setComputersInHumanSlotsAllowed(ScrNetworkExtensionUtils.allowsComputersInHumanSlots());
 
                 LanGameInformation joined = this.getGameInformation();
 
@@ -1157,7 +1174,7 @@ public final class LanClient implements AutoCloseable {
 
         ProviderSession current = this.session;
 
-        if (current != null && current.getLocalIdentifier() != ProviderPeer.UNKNOWN_IDENTIFIER) {
+        if (current != null && current.getLocalId() != ProviderPeer.UNKNOWN_ID) {
             current.leave(LEAVE_REASON);
         }
 
@@ -1204,10 +1221,10 @@ public final class LanClient implements AutoCloseable {
         }
 
         for (ProviderPeer peer : current.getPeers()) {
-            if (address.equals(peer.getAddress()) && peer.getIdentifier() != ProviderPeer.UNKNOWN_IDENTIFIER &&
+            if (address.equals(peer.getAddress()) && peer.getId() != ProviderPeer.UNKNOWN_ID &&
                 (peer.getFlags() & ProviderPeer.FLAG_DEPARTED) == 0) {
-                LOGGER.info("LAN LOBBY DROP: player " + peer.getIdentifier() + " at " + address + " lost its connection");
-                current.dropPlayer(peer.getIdentifier(), LanLobby.DROP_REASON);
+                LOGGER.info("LAN LOBBY DROP: player " + peer.getId() + " at " + address + " lost its connection");
+                current.dropPlayer(peer.getId(), LanLobby.DROP_REASON);
 
                 return;
             }

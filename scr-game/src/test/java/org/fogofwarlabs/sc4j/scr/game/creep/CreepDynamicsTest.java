@@ -20,35 +20,45 @@ import java.io.IOException;
 import java.util.Arrays;
 
 /**
- * Verifies creep growth, recession, exhausted-record retries and overlapping providers.
+ * Verifies creep growth, recession, exhausted-record retries and overlapping providers, and that the creep variants each client draws stay out of
+ * the engine state hash.
  */
 @RequiresInstallation
 final class CreepDynamicsTest {
     private static final int MAP_DIMENSION = 64;
     private static final int TILE_COUNT = MAP_DIMENSION * MAP_DIMENSION;
     private static final int PLAIN_TILE = 128;
+
     private static final int RANDOM_SEED = 0x13572468;
     private static final int CREEP_SEED = 0x2468ACE;
+    /**
+     * The runtime random state of another client, which draws other creep variants.
+     */
+    private static final int OTHER_CREEP_SEED = 0x1357BDF;
+
     private static final int UNIT_CAPACITY = 8;
     private static final int CENTER = 1024;
     /**
      * The tile in the creep area that a unit occupies before the creep spreads.
      */
     private static final int BLOCKED_TILE = 32 * MAP_DIMENSION + 37;
+
     private static final int SPREAD_RANDOM_SOURCE = 26;
     private static final int RECESSION_RANDOM_SOURCE = 27;
     /**
      * The runtime random draws of a spread that adds one tile.
      */
     private static final int ADDED_TILE_RUNTIME_DRAWS = 2;
+
     private static final int MINIMUM_CREEP_TILES = 20;
     private static final int FRAME_LIMIT = 20000;
+
     /**
-     * The tile group of a creep tile identifier.
+     * The tile group of a creep tile ID.
      */
     private static final int CREEP_TILE_GROUP = 0x10;
     /**
-     * The tile group bits of a tile identifier.
+     * The tile group bits of a tile ID.
      */
     private static final int TILE_GROUP_MASK = 0x7FF0;
 
@@ -96,7 +106,7 @@ final class CreepDynamicsTest {
 
         GameMapScenario.setOverlays(map, new int[TILE_COUNT]);
 
-        Game game = Game.create(data, map, new LcgRandom(RANDOM_SEED));
+        Game game = Game.create(data, map, RANDOM_SEED);
 
         game.getLocalVision().setComparisonMask(1);
         game.getRuntimeRandom().seed(CREEP_SEED);
@@ -110,7 +120,7 @@ final class CreepDynamicsTest {
     }
 
     private static boolean hasCreep(@NotNull GameMap map, int tileIndex) {
-        return (map.getTileIdentifier(tileIndex) & TILE_GROUP_MASK) == CREEP_TILE_GROUP;
+        return (map.getTileId(tileIndex) & TILE_GROUP_MASK) == CREEP_TILE_GROUP;
     }
 
     private static int countCreep(@NotNull GameMap map) {
@@ -208,11 +218,42 @@ final class CreepDynamicsTest {
             Assertions.assertEquals(SPREAD_ADDED, creep.spread(game, ScrUnitIds.ZERG_CREEP_COLONY, CENTER, CENTER),
                                     "Dynamic growth adds the freed tile.");
             Assertions.assertTrue(hasCreep(map, BLOCKED_TILE));
-            Assertions.assertEquals(PLAIN_TILE, map.getOverlayTileIdentifier(BLOCKED_TILE));
+            Assertions.assertEquals(PLAIN_TILE, map.getOverlayTileId(BLOCKED_TILE));
             Assertions.assertEquals(creepTiles + 1, countCreep(map));
             Assertions.assertEquals(randomCalls + 1, game.getRandom().getCallCount(SPREAD_RANDOM_SOURCE));
             Assertions.assertEquals(runtimeCalls + ADDED_TILE_RUNTIME_DRAWS, game.getRuntimeRandom().getDrawCount());
             Assertions.assertEquals(SPREAD_NONE, creep.spread(game, ScrUnitIds.ZERG_CREEP_COLONY, CENTER, CENTER));
+        }
+    }
+
+    @Test
+    void creep_of_other_runtime_random_draws_leaves_the_engine_state_hash_equal() throws Exception {
+        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
+            Game game = createGame(data, CreepRecession.RECORD_COUNT);
+            Game otherGame = createGame(data, CreepRecession.RECORD_COUNT);
+
+            otherGame.getRuntimeRandom().seed(OTHER_CREEP_SEED);
+
+            for (Game filled : new Game[]{game, otherGame}) {
+                CreepField creep = filled.getCreepField();
+
+                Assertions.assertNotNull(creep);
+
+                creep.fill(filled, ScrUnitIds.ZERG_CREEP_COLONY, CENTER, CENTER);
+                creep.finishInitialization();
+            }
+
+            int[] tiles = new int[TILE_COUNT];
+            int[] otherTiles = new int[TILE_COUNT];
+
+            for (int tileIndex = 0; tileIndex < TILE_COUNT; tileIndex++) {
+                tiles[tileIndex]      = game.getMap().getTileId(tileIndex);
+                otherTiles[tileIndex] = otherGame.getMap().getTileId(tileIndex);
+            }
+
+            Assertions.assertTrue(countCreep(game.getMap()) > MINIMUM_CREEP_TILES);
+            Assertions.assertFalse(Arrays.equals(tiles, otherTiles), "The clients draw other creep variants.");
+            Assertions.assertEquals(game.getEngineGame().computeStateHash(), otherGame.getEngineGame().computeStateHash());
         }
     }
 
@@ -285,8 +326,8 @@ final class CreepDynamicsTest {
                 Assertions.assertEquals(PERIODS[free >>> PERIOD_SHIFT], recession.getCountdown());
                 Assertions.assertEquals(free + 1, recession.getFreeCount());
                 Assertions.assertFalse(hasCreep(map, expectedTile), "The randomly selected receding tile loses its creep.");
-                Assertions.assertEquals(PLAIN_TILE, map.getTileIdentifier(expectedTile));
-                Assertions.assertEquals(0, map.getOverlayTileIdentifier(expectedTile));
+                Assertions.assertEquals(PLAIN_TILE, map.getTileId(expectedTile));
+                Assertions.assertEquals(0, map.getOverlayTileId(expectedTile));
                 Assertions.assertEquals(0, map.getTileFlags(expectedTile) & (MapTileFlags.CREEP_RECEDING | MapTileFlags.HAS_CREEP));
                 assertListsMatchNeighbors(game);
 
@@ -369,7 +410,7 @@ final class CreepDynamicsTest {
 
             sustaining.setUnitId(ScrUnitIds.ZERG_CREEP_COLONY);
             sustaining.setStatus(UnitStatusFlags.COMPLETED | UnitStatusFlags.GROUNDED_BUILDING);
-            sustaining.setSprite(SpriteScenario.createSprite(0, CENTER + SUSTAINING_OFFSET, CENTER, 0));
+            sustaining.setSprite(SpriteScenario.createUnitSprite(game, 0, CENTER + SUSTAINING_OFFSET, CENTER, 0));
 
             game.getUnitSystem().requireUnitSpatialIndex().insert(sustaining, data.getUnitTypes());
 

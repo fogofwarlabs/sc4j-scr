@@ -25,6 +25,7 @@ public final class LanGameAdvertisement {
     private final long mapFileSize;
     private final long mapCrc;
     private final @NotNull String mapMd5;
+
     private final int flags;
 
     private @Nullable LanGameInformation gameInformation;
@@ -49,7 +50,8 @@ public final class LanGameAdvertisement {
         this.mapFileSize = mapFileSize;
         this.mapCrc      = mapCrc;
         this.mapMd5      = mapMd5;
-        this.flags       = flags;
+
+        this.flags = flags;
 
         this.gameInformation = null;
         this.revision        = 0;

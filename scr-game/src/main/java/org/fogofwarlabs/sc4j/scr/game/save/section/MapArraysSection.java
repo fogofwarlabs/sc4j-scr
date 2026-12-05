@@ -77,11 +77,11 @@ public final class MapArraysSection implements SaveSection {
 
         for (int tileIndex = 0; tileIndex < TILE_CAPACITY; tileIndex++) {
             if (tileIndex < tileCount) {
-                int tile = map.getTileIdentifier(tileIndex);
+                int tile = map.getTileId(tileIndex);
 
                 tiles.putShort(tileIndex * Short.BYTES, (short) tile);
 
-                int megatile = creep == null ? tileset.getMegatileIdentifier(tile) : creep.getGraphicsCache(tileIndex);
+                int megatile = creep == null ? tileset.getMegatileId(tile) : creep.getGraphicsCache(tileIndex);
 
                 megatiles.putShort(tileIndex * Short.BYTES, (short) megatile);
             }
@@ -115,7 +115,7 @@ public final class MapArraysSection implements SaveSection {
         map.retainSavedArrays(tileArray, megatileArray, flagArray);
 
         for (int tileIndex = 0; tileIndex < tileCount; tileIndex++) {
-            map.restoreTileIdentifier(tileIndex, tiles.getShort(tileIndex * Short.BYTES));
+            map.restoreTileId(tileIndex, tiles.getShort(tileIndex * Short.BYTES));
 
             if (creep != null) {
                 creep.restoreGraphicsCache(tileIndex, megatiles.getShort(tileIndex * Short.BYTES));

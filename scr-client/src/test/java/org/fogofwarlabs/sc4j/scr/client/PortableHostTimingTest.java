@@ -7,7 +7,7 @@ import java.util.Iterator;
 import java.util.List;
 
 /**
- * Checks that the portable host timing reads both host clocks from one tick clock.
+ * Checks that the portable host timing reads the elapsed tick difference from two readings of one tick clock.
  */
 final class PortableHostTimingTest {
     /**
@@ -24,12 +24,5 @@ final class PortableHostTimingTest {
 
         Assertions.assertEquals(WRAPPED_DIFFERENCE, timing.readElapsedTicks());
         Assertions.assertFalse(readings.hasNext());
-    }
-
-    @Test
-    void read_host_ticks_should_return_the_clock_reading() {
-        PortableHostTiming timing = new PortableHostTiming(() -> FIRST_READING);
-
-        Assertions.assertEquals(FIRST_READING, timing.readHostTicks());
     }
 }

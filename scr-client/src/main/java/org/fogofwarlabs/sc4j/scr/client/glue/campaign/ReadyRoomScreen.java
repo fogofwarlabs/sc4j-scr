@@ -2,18 +2,18 @@ package org.fogofwarlabs.sc4j.scr.client.glue.campaign;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.log.Logger;
+import org.fogofwarlabs.sc4j.engine.client.render.Texture;
+import org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition;
 import org.fogofwarlabs.sc4j.engine.client.video.VideoClipDecoder;
-import org.fogofwarlabs.sc4j.engine.resource.dialog.DialogControl;
 import org.fogofwarlabs.sc4j.scr.client.glue.*;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.DialogPainter;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.ScrControl;
 import org.fogofwarlabs.sc4j.scr.client.ui.portrait.PortraitPlayer;
-import org.fogofwarlabs.sc4j.scr.data.format.casc.CascStorage;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.SoundPathResolver;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
 import org.fogofwarlabs.sc4j.scr.data.format.dat.PortdataDat;
-import org.fogofwarlabs.sc4j.scr.data.format.dat.UnitsDat;
 import org.fogofwarlabs.sc4j.scr.data.format.mpq.MpqArchive;
+import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceProvider;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrDialogControlUtils;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
 import org.fogofwarlabs.sc4j.scr.game.player.Player;
@@ -62,7 +62,7 @@ public final class ReadyRoomScreen extends GlueScreen {
      */
     private static final int WAITING = -12;
     /**
-     * The opening panel identifiers paired with their slide directions.
+     * The opening panel IDs paired with their slide directions.
      */
     private static final int @NotNull [] SWISH = {5, 3, 6, 0, 7, 3, 9, 0, 10, 0, 11, 2, 12, 2};
     private static final int SWISH_DELAY_MILLISECONDS = 80;
@@ -131,7 +131,6 @@ public final class ReadyRoomScreen extends GlueScreen {
     private static final int SELECTABLE_RACE = 5;
     private static final @NotNull String SCENARIO_EXTENSION = ".chk";
     private static final int PLAYER_SLOTS = PlayerTable.PLAYABLE_PLAYER_SLOTS;
-    private static final @NotNull String UNITS_FILE = "arr/units.dat";
     /**
      * A custom map briefs as campaign mission {@code 0}, whose sound paths are the map strings themselves.
      */
@@ -178,7 +177,7 @@ public final class ReadyRoomScreen extends GlueScreen {
 
         if (lobby != null && session != null) {
             // A network game: the local player's lobby record.
-            int localSlot = lobby.getPlayerSlot(session.getLocalIdentifier());
+            int localSlot = lobby.getPlayerSlot(session.getLocalId());
 
             if (localSlot >= 0 && localSlot < PLAYER_SLOTS) {
                 race = lobby.getRecord(localSlot).getRace();
@@ -241,7 +240,7 @@ public final class ReadyRoomScreen extends GlueScreen {
      * @param text    the text
      * @return the wrapped text height in pixels
      */
-    private static int measureWrappedHeight(@NotNull InterfaceFont font, @NotNull DialogControl control, @NotNull String text) {
+    private static int measureWrappedHeight(@NotNull InterfaceFont font, @NotNull ControlDefinition control, @NotNull String text) {
         List<String> lines = InterfaceText.wrap(font, text, control.getWidth());
 
         return (int) InterfaceText.getLayoutHeight(font, lines, InterfaceText.LEFT | InterfaceText.TOP);
@@ -272,7 +271,7 @@ public final class ReadyRoomScreen extends GlueScreen {
     private final @Nullable PortraitPlayer @NotNull [] portraits;
     private final boolean @NotNull [] speaking;
     private final PortraitPlayer.@Nullable Frame @NotNull [] portraitFrames;
-    private final int @NotNull [] portraitTextures;
+    private final @Nullable Texture @NotNull [] portraitTextures;
     private final @Nullable String @NotNull [] portraitTextureKeys;
 
     private @Nullable ScrControl skipTutorialButton;
@@ -327,7 +326,7 @@ public final class ReadyRoomScreen extends GlueScreen {
         this.portraits           = new PortraitPlayer[BriefingSession.SLOT_COUNT];
         this.speaking            = new boolean[BriefingSession.SLOT_COUNT];
         this.portraitFrames      = new PortraitPlayer.Frame[BriefingSession.SLOT_COUNT];
-        this.portraitTextures    = new int[BriefingSession.SLOT_COUNT];
+        this.portraitTextures    = new Texture[BriefingSession.SLOT_COUNT];
         this.portraitTextureKeys = new String[BriefingSession.SLOT_COUNT];
 
         this.skipTutorialButton = null;
@@ -414,17 +413,17 @@ public final class ReadyRoomScreen extends GlueScreen {
 
     private @NotNull BriefingSession createBriefing(@NotNull GlueContext glueContext, long time) throws IOException {
         GlueCanvas canvas = glueContext.getCanvas();
-        CascStorage storage = canvas.getStorage();
+        ScrResourceProvider resources = canvas.getResources();
         CampaignEpisodes.Entry mission = this.entry;
         ChkFile map;
         int missionIndex;
 
         if (mission != null) {
-            CampaignMissions missions = CampaignMissions.load(storage);
+            CampaignMissions missions = CampaignMissions.load(resources);
 
             missionIndex           = mission.getMission();
             this.campaignDirectory = missions.getDirectory(missionIndex);
-            map                    = ChkFile.parseTolerant(missions.readScenario(storage, missionIndex, canvas.getLocale()));
+            map                    = ChkFile.parseTolerant(missions.readScenario(resources, missionIndex, canvas.getLocale()));
         } else {
             missionIndex           = CUSTOM_MAP_MISSION;
             this.campaignDirectory = CUSTOM_MAP_DIRECTORY;
@@ -438,7 +437,7 @@ public final class ReadyRoomScreen extends GlueScreen {
             map = requiredMap;
         }
 
-        ScrUnitTypeView units = UnitsDat.createTypeTable(UnitsDat.createSchema().parse(storage.readFile(UNITS_FILE)));
+        ScrUnitTypeView units = glueContext.getGameData().getUnitTypes();
         Player[] players = new Player[PLAYER_SLOTS];
         int localPlayer = readPlayers(map, players);
         BriefingSession.TextLayout layout = this.createTextLayout(canvas);
@@ -459,7 +458,7 @@ public final class ReadyRoomScreen extends GlueScreen {
     }
 
     private BriefingSession.@Nullable TextLayout createTextLayout(@NotNull GlueCanvas canvas) {
-        DialogControl textControl = ScrDialogControlUtils.findControl(this.getDialog(), TRANSMISSION_TEXT);
+        ControlDefinition textControl = ScrDialogControlUtils.findControl(this.getDialog(), TRANSMISSION_TEXT);
 
         if (textControl == null) {
             return null;
@@ -581,7 +580,7 @@ public final class ReadyRoomScreen extends GlueScreen {
         SoundPathResolver.AudioSet set = canvas.isHighDefinition() ? SoundPathResolver.AudioSet.REMASTERED : SoundPathResolver.AudioSet.CLASSIC;
 
         try {
-            byte[] contents = new SoundPathResolver(canvas.getStorage(), canvas.getLocale(), set).readAsset(path, this.mapArchive);
+            byte[] contents = canvas.getResources().createSoundPaths(canvas.getLocale(), set).readAsset(path, this.mapArchive);
 
             if (contents == null) {
                 LOGGER.warning("BRIEFING SOUND UNAVAILABLE: " + shown);
@@ -633,7 +632,7 @@ public final class ReadyRoomScreen extends GlueScreen {
      * @throws IOException if an image cannot be read
      */
     @Override
-    protected void drawControl(@NotNull GlueCanvas canvas, @NotNull DialogControl control, float left, float top) throws IOException {
+    protected void drawControl(@NotNull GlueCanvas canvas, @NotNull ControlDefinition control, float left, float top) throws IOException {
         int slot = control.getId() - FIRST_PORTRAIT;
 
         if (slot >= 0 && slot < BriefingSession.SLOT_COUNT) {
@@ -679,7 +678,7 @@ public final class ReadyRoomScreen extends GlueScreen {
      * @param shown   the drawn text
      * @return the scroll offset in pixels
      */
-    private int findTransmissionScrollOffset(@NotNull BriefingSession session, @NotNull InterfaceFont font, @NotNull DialogControl control,
+    private int findTransmissionScrollOffset(@NotNull BriefingSession session, @NotNull InterfaceFont font, @NotNull ControlDefinition control,
                                              @NotNull String shown) {
         int offset = session.getTransmissionScrollOffset();
 
@@ -740,7 +739,7 @@ public final class ReadyRoomScreen extends GlueScreen {
         }
     }
 
-    private void drawPortrait(@NotNull GlueCanvas canvas, @NotNull DialogControl control, int slot, float left, float top) throws IOException {
+    private void drawPortrait(@NotNull GlueCanvas canvas, @NotNull ControlDefinition control, int slot, float left, float top) throws IOException {
         BriefingSession session = this.briefing;
 
         if (session == null) {
@@ -782,7 +781,11 @@ public final class ReadyRoomScreen extends GlueScreen {
             int insetX = (control.getWidth() - 1 - PORTRAIT_INSET_WIDTH) / CENTER_DIVISOR;
             int insetY = (control.getHeight() - 1 - PORTRAIT_INSET_HEIGHT) / CENTER_DIVISOR;
 
-            canvas.drawTexture(this.portraitTextures[slot], left + insetX + x, top + insetY + y, boxWidth, boxHeight, OPAQUE_WHITE);
+            Texture portrait = this.portraitTextures[slot];
+
+            if (portrait != null) {
+                canvas.drawTexture(portrait, left + insetX + x, top + insetY + y, boxWidth, boxHeight, OPAQUE_WHITE);
+            }
         }
 
         String framePrefix = selectByRace(this.race, ZERG_FRAME_PREFIX, TERRAN_FRAME_PREFIX, PROTOSS_FRAME_PREFIX);
@@ -796,9 +799,9 @@ public final class ReadyRoomScreen extends GlueScreen {
     private @Nullable PortraitPlayer getPortraitPlayer(int slot) {
         if (this.portraits[slot] == null) {
             try {
-                this.portraits[slot] = new PortraitPlayer(this.getContext().getCanvas().getStorage(),
+                this.portraits[slot] = new PortraitPlayer(this.getContext().getCanvas().getResources(),
                                                           this.getContext().getPortraitTables(),
-                                                          VideoClipDecoder.getDefault());
+                                                          VideoClipDecoder.of(this.getContext().getCanvas().getVideoDecoder()));
             } catch (IOException | RuntimeException | LinkageError exception) {
                 LOGGER.warning("BRIEFING PORTRAITS UNAVAILABLE: " + exception.getMessage());
 
@@ -933,11 +936,11 @@ public final class ReadyRoomScreen extends GlueScreen {
         }
 
         for (int slot = 0; slot < BriefingSession.SLOT_COUNT; slot++) {
-            if (this.portraitTextures[slot] != 0) {
+            if (this.portraitTextures[slot] != null) {
                 this.getContext().getCanvas().releaseTexture(this.getPortraitTextureKey(slot));
             }
 
-            this.portraitTextures[slot] = 0;
+            this.portraitTextures[slot] = null;
         }
 
         super.close();

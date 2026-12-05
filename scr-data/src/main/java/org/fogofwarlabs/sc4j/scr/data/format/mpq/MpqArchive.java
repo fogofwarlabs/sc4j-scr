@@ -51,7 +51,7 @@ public final class MpqArchive {
      */
     public static final int MPQ_FILE_EXISTS = 0x80000000;
     /**
-     * The English (United States) locale identifier, the fallback game-language locale.
+     * The English (United States) locale ID, the fallback game-language locale.
      */
     public static final int ENGLISH_LOCALE = 0x409;
     /**
@@ -136,7 +136,7 @@ public final class MpqArchive {
      */
     private static final int NEUTRAL_LOCALE = 0;
     /**
-     * The neutral platform identifier.
+     * The neutral platform ID.
      */
     private static final int NEUTRAL_PLATFORM = 0;
     private static final int LOCALE_MASK = 0xFFFF;
@@ -180,6 +180,7 @@ public final class MpqArchive {
      */
     public static final class MpqEntry {
         private final @Nullable String fileName;
+
         private final long filePosition;
         private final long compressedSize;
         private final long fileSize;
@@ -195,7 +196,8 @@ public final class MpqArchive {
          * @param flags          the file flags as the map reader keeps them
          */
         private MpqEntry(@Nullable String fileName, long filePosition, long compressedSize, long fileSize, int flags) {
-            this.fileName       = fileName;
+            this.fileName = fileName;
+
             this.filePosition   = filePosition;
             this.compressedSize = compressedSize;
             this.fileSize       = fileSize;
@@ -245,8 +247,10 @@ public final class MpqArchive {
         private final int fileSize;
         private final int flags;
         private final int fileKey;
+
         private final long filePosition;
         private final int sectorCount;
+
         private final @NotNull String fileName;
 
         private int @Nullable [] sectorOffsets;
@@ -260,13 +264,15 @@ public final class MpqArchive {
          * @param flags      the block flags as the map reader keeps them
          */
         private SectorReader(int blockIndex, byte @NotNull [] fileName, int fileSize, int flags) {
-            this.fileSize     = fileSize;
-            this.flags        = flags;
-            this.fileKey      = MpqArchive.this.computeFileKey(blockIndex, fileName, fileSize, flags);
+            this.fileSize = fileSize;
+            this.flags    = flags;
+            this.fileKey  = MpqArchive.this.computeFileKey(blockIndex, fileName, fileSize, flags);
+
             this.filePosition = MpqArchive.this.getFilePosition(blockIndex);
             // Unsigned 32-bit arithmetic, so an empty file has no sector.
             this.sectorCount = Integer.divideUnsigned(fileSize - 1 + MpqArchive.this.sectorSize, MpqArchive.this.sectorSize);
-            this.fileName    = new String(fileName, StandardCharsets.ISO_8859_1);
+
+            this.fileName = new String(fileName, StandardCharsets.ISO_8859_1);
 
             this.sectorOffsets = null;
         }
@@ -487,7 +493,7 @@ public final class MpqArchive {
      * Language codes are compared case-sensitively.
      *
      * @param gameLanguage the game language code, for example {@code koKR}
-     * @return the locale identifier
+     * @return the locale ID
      */
     public static int toStormLocale(@NotNull String gameLanguage) {
         if (gameLanguage.length() != GAME_LANGUAGE_LENGTH) {
@@ -516,7 +522,7 @@ public final class MpqArchive {
     /**
      * Sets the locale of every later lookup.
      *
-     * @param stormLocale the locale identifier, usually from {@link #toStormLocale}
+     * @param stormLocale the locale ID, usually from {@link #toStormLocale}
      */
     public static void setLocale(int stormLocale) {
         locale = stormLocale & LOCALE_MASK;

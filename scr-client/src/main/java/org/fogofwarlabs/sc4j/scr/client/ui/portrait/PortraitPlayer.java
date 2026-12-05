@@ -3,12 +3,12 @@ package org.fogofwarlabs.sc4j.scr.client.ui.portrait;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.client.video.VideoClip;
 import org.fogofwarlabs.sc4j.engine.client.video.VideoClipDecoder;
+import org.fogofwarlabs.sc4j.engine.resource.text.StringTable;
 import org.fogofwarlabs.sc4j.scr.content.ScrAddedGraphics;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.AssetResolver;
-import org.fogofwarlabs.sc4j.scr.data.format.casc.CascStorage;
 import org.fogofwarlabs.sc4j.scr.data.format.dat.PortdataDat;
-import org.fogofwarlabs.sc4j.scr.data.format.text.TblFile;
 import org.fogofwarlabs.sc4j.scr.data.resource.ScrModPortrait;
+import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceProvider;
 import org.fogofwarlabs.sc4j.scr.data.type.PortraitTypeTable;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -103,13 +103,14 @@ public final class PortraitPlayer {
         }
     }
 
-    private final @NotNull CascStorage storage;
+    private final @NotNull ScrResourceProvider resources;
     private final @NotNull PortraitTypeTable portraits;
-    private final @NotNull TblFile paths;
+    private final @NotNull StringTable paths;
     private final @NotNull VideoClipDecoder decoder;
 
     private final @NotNull Map<String, CompletableFuture<Loaded>> clips;
     private final @NotNull ExecutorService loader;
+
     private final @NotNull PortraitGenerator generator;
     private final @NotNull PortraitStatic noise;
 
@@ -120,11 +121,13 @@ public final class PortraitPlayer {
 
     private @Nullable Object shownUnit;
     private int shownPortrait;
+
     private int portrait;
     private @Nullable CompletableFuture<Loaded> pending;
     private @Nullable VideoClip clip;
     private @Nullable String clipPath;
     private long clipStart;
+
     private @Nullable VideoClip lastClip;
     private int lastIndex;
 
@@ -135,24 +138,25 @@ public final class PortraitPlayer {
     /**
      * Creates a {@link PortraitPlayer} instance.
      *
-     * @param storage the installed game storage, for the clips
-     * @param tables  the client's portrait tables
-     * @param decoder the clip decoder
+     * @param resources the resource provider of the installation, for the clips
+     * @param tables    the client's portrait tables
+     * @param decoder   the clip decoder
      */
-    public PortraitPlayer(@NotNull CascStorage storage, @NotNull PortraitTables tables, @NotNull VideoClipDecoder decoder) {
-        this.storage   = storage;
+    public PortraitPlayer(@NotNull ScrResourceProvider resources, @NotNull PortraitTables tables, @NotNull VideoClipDecoder decoder) {
+        this.resources = resources;
         this.portraits = tables.getPortraits();
         this.paths     = tables.getPaths();
         this.decoder   = decoder;
 
-        this.clips     = new HashMap<>();
-        this.loader    = Executors.newSingleThreadExecutor(task -> {
+        this.clips  = new HashMap<>();
+        this.loader = Executors.newSingleThreadExecutor(task -> {
             Thread thread = new Thread(task, LOADER_THREAD_NAME);
 
             thread.setDaemon(true);
 
             return thread;
         });
+
         this.generator = new PortraitGenerator();
         this.noise     = new PortraitStatic(this.generator);
 
@@ -163,13 +167,15 @@ public final class PortraitPlayer {
 
         this.shownUnit     = null;
         this.shownPortrait = -1;
-        this.portrait      = -1;
-        this.pending       = null;
-        this.clip          = null;
-        this.clipPath      = null;
-        this.clipStart     = 0;
-        this.lastClip      = null;
-        this.lastIndex     = -1;
+
+        this.portrait  = -1;
+        this.pending   = null;
+        this.clip      = null;
+        this.clipPath  = null;
+        this.clipStart = 0;
+
+        this.lastClip  = null;
+        this.lastIndex = -1;
 
         this.talking      = false;
         this.talkEnd      = 0;
@@ -465,7 +471,7 @@ public final class PortraitPlayer {
      * Returns the clip path prefix of an installed portrait directory in the current asset set.
      */
     private @NotNull String getClipPrefix(int directory) {
-        return this.prefix + (directory > 0 ? this.paths.getString(directory - 1).replace('\\', '/') : "");
+        return this.prefix + (directory > 0 ? this.paths.get(directory - 1).replace('\\', '/') : "");
     }
 
     /**
@@ -504,14 +510,14 @@ public final class PortraitPlayer {
                              ? null
                              : base.replaceFirst(PORTRAIT_FOLDER, this.skin + "/" + PORTRAIT_FOLDER) + number + CLIP_EXTENSION;
 
-            if (skinned != null && this.storage.hasFile(skinned)) {
+            if (skinned != null && this.resources.containsFile(skinned)) {
                 path = skinned;
             }
 
             byte[] webm;
 
             try {
-                webm = added != null ? added.readClip(path) : this.storage.readFile(path);
+                webm = added != null ? added.readClip(path) : this.resources.readFile(path);
             } catch (IOException exception) {
                 continue;
             }

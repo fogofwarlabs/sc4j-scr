@@ -18,7 +18,7 @@ import org.jetbrains.annotations.NotNull;
 /**
  * Decides technology use and applies the instant technology commands.
  * <p>
- * Technology identifiers are {@code techdata.dat} indices. Commands use the current selection and requirement scripts.
+ * Technology IDs are {@code techdata.dat} indices. Commands use the current selection and requirement scripts.
  */
 public final class UnitTechnology {
     /**
@@ -52,7 +52,7 @@ public final class UnitTechnology {
     /**
      * Applies the technology-use requirement script ({@link ScrRequirementSystem#checkTechnologyUse}) for the unit's owner.
      * <p>
-     * An out-of-range technology identifier returns {@code false} before any game-data read.
+     * An out-of-range technology ID returns {@code false} before any game-data read.
      *
      * @param unit       the unit
      * @param technology the {@code techdata.dat} index
@@ -94,51 +94,6 @@ public final class UnitTechnology {
 
             missile.setParentUnit(null);
             unit.setParentUnit(null);
-
-            accepted = true;
-        }
-
-        return accepted;
-    }
-
-    /**
-     * Issues {@link ScrOrderIds#SIEGING} or {@link ScrOrderIds#UNSIEGING} to each selected tank of the command player in the opposite mode that may
-     * use {@link ScrTechIds#TANK_SIEGE_MODE}.
-     *
-     * @param owner            the command player
-     * @param siege            {@code true} for Siege Mode, {@code false} for Tank Mode
-     * @param queue            whether to append the order
-     * @param instructionLimit the order budget
-     * @return {@code true} if any selected tank received the order, {@code false} otherwise
-     * @throws UnsupportedOperationException if selection storage is absent
-     */
-    public boolean siege(int owner, boolean siege, boolean queue, int instructionLimit) {
-        UnitSelection selection = this.game.requireSelection();
-        int order = siege ? ScrOrderIds.SIEGING : ScrOrderIds.UNSIEGING;
-        boolean accepted = false;
-
-        for (int position = 0; position < UnitSelection.MAXIMUM_SELECTED; position++) {
-            Unit unit = selection.getSelectedUnit(owner, position);
-
-            if (unit == null) {
-                break;
-            }
-
-            if (unit.isDestroyed()) {
-                continue;
-            }
-
-            int type = unit.getUnitId();
-            boolean eligibleType = siege
-                                   ? type == ScrUnitIds.TERRAN_SIEGE_TANK_TANK_MODE || type == ScrUnitIds.HERO_EDMUND_DUKE_TANK_MODE
-                                   : type == ScrUnitIds.TERRAN_SIEGE_TANK_SIEGE_MODE || type == ScrUnitIds.HERO_EDMUND_DUKE_SIEGE_MODE;
-
-            if (unit.getOwnerIndex() != owner || !eligibleType || unit.getPrimaryOrder() == order ||
-                !this.canUseTechnology(unit, ScrTechIds.TANK_SIEGE_MODE)) {
-                continue;
-            }
-
-            this.game.getOrders().issue(unit, order, null, 0, 0, ScrUnitIds.NONE, queue, instructionLimit);
 
             accepted = true;
         }
@@ -276,13 +231,14 @@ public final class UnitTechnology {
         }
 
         int sound = this.game.getRandom().next(STIM_PACK_SOUND_RANDOM_SOURCE, SoundIds.MARINE_STIM_PACK, SoundIds.MARINE_STIM_PACK + 1);
+
         this.game.getUnitSounds().play(sound, unit);
         this.reportSelfCast(unit, ScrTechIds.STIM_PACKS);
-        this.game.getEngineGame().getCombat().dealDamage(unit, STIM_PACK_DAMAGE << FIXED_POINT_SHIFT, null, instructionLimit);
+        this.game.getUnitDamage().dealUnitDamage(unit, STIM_PACK_DAMAGE << FIXED_POINT_SHIFT, null, true, instructionLimit);
 
         if (unit.getSpeedIncreaseByte() < STIM_PACK_TIMER) {
             unit.setSpeedIncreaseByte(STIM_PACK_TIMER);
-            this.game.getEngineGame().getMovement().recalculateSpeed(unit, instructionLimit);
+            this.game.getUnitSpeed().recalculate(unit, instructionLimit);
         }
 
         return true;

@@ -1,7 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.unit;
 
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
-import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.data.format.dat.UnitsDat;
@@ -104,7 +103,7 @@ final class UnitCompletionTest {
     private static final int SPRITE_HIDDEN_FLAG = 0x20;
     private static final int NEUTRAL_OWNER = 11;
     /**
-     * The button set of a unit without buttons, the type identifier {@code None}.
+     * The button set of a unit without buttons, the type ID {@code None}.
      */
     private static final int NO_BUTTON_SET = 228;
 
@@ -174,7 +173,7 @@ final class UnitCompletionTest {
 
     @Test
     void initialize_before_placement_should_write_the_empty_button_set_of_a_disabled_unit() {
-        Game game = Game.create(gameData, new GameMap(1, 1, 0, new int[1]), new LcgRandom(0));
+        Game game = Game.create(gameData, new GameMap(1, 1, 0, new int[1]), 0);
         Unit unit = UnitTestUtils.createUnit(1);
 
         unit.setUnitId(ScrUnitIds.NONE);
@@ -206,15 +205,15 @@ final class UnitCompletionTest {
 
             for (int status : FIRST_PHASE_STATUSES) {
                 for (int remainingTime : REMAINING_TIMES) {
-                    Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, 0, new int[MAP_TILE_COUNT]), new LcgRandom(RANDOM_SEED));
-                    Unit unit = UnitTestUtils.createUnit(1);
+                    Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, 0, new int[MAP_TILE_COUNT]), RANDOM_SEED);
+                    Unit unit = UnitPoolScenario.createUnit(game, 1);
 
                     for (int offset = 0; offset < UnitMemoryCheck.SIZE; offset += Integer.BYTES) {
                         UnitMemoryScenario.of(unit).writeMemoryInteger(offset, FILL_DWORD);
                     }
 
                     UnitMemoryScenario.of(unit).clearMemoryBytes(SPRITE_REFERENCE_OFFSET, REFERENCE_WIDTH);
-                    unit.setSprite(SpriteScenario.createSprite(0, CAPTURE_SPRITE_X, CREATION_Y, 0));
+                    unit.setSprite(SpriteScenario.createUnitSprite(game, 0, CAPTURE_SPRITE_X, CREATION_Y, 0));
                     UnitMemoryScenario.of(unit).writeMemoryInteger(CURRENT_SPEED_OFFSET, MAXIMUM_SPEED);
                     UnitMemoryScenario.of(unit).writeMemoryWord(UNIT_TYPE_OFFSET, unitType);
                     UnitMemoryScenario.of(unit).writeMemoryWord(REMAINING_BUILD_TIME_OFFSET, remainingTime);
@@ -247,7 +246,7 @@ final class UnitCompletionTest {
     @Test
     void initialize_before_placement_should_restore_worker_vitals_without_completing() {
         for (int unitType : new int[]{ScrUnitIds.TERRAN_SCV, ScrUnitIds.ZERG_DRONE, ScrUnitIds.PROTOSS_PROBE}) {
-            Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, 0, new int[MAP_TILE_COUNT]), new LcgRandom(0));
+            Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, 0, new int[MAP_TILE_COUNT]), 0);
 
             game.getUnitSystem().initializeUnitPool(1);
             game.getSpriteSystem().initializeSpritePool(1);
@@ -359,7 +358,7 @@ final class UnitCompletionTest {
             }) {
                 for (int playerType : PLAYER_TYPES) {
                     for (int status : FINAL_STATUSES) {
-                        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, 0, new int[MAP_TILE_COUNT]), new LcgRandom(0));
+                        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, 0, new int[MAP_TILE_COUNT]), 0);
 
                         game.initializeOrderPool(FINAL_ORDER_CAPACITY);
 
@@ -375,7 +374,7 @@ final class UnitCompletionTest {
 
                         game.setUnitStrengthTable(new UnitStrengthTable(gameData.getUnitTypes(), gameData.getWeaponTypes()));
 
-                        Unit unit = UnitTestUtils.createUnit(1);
+                        Unit unit = UnitPoolScenario.createUnit(game, 1);
 
                         for (int offset = 0; offset < UnitMemoryCheck.SIZE; offset += Integer.BYTES) {
                             UnitMemoryScenario.of(unit).writeMemoryInteger(offset, FILL_DWORD);
@@ -391,7 +390,7 @@ final class UnitCompletionTest {
                         UnitMemoryScenario.of(unit).writeMemoryByte(PRIMARY_ORDER_OFFSET, NOTHING_ORDER);
                         UnitMemoryScenario.of(unit).writeMemoryByte(HIGHLIGHTED_ORDER_COUNT_OFFSET, 0);
 
-                        Sprite sprite = SpriteScenario.createSprite(0, 0, 0, 0);
+                        Sprite sprite = SpriteScenario.createUnitSprite(game, 0, 0, 0, 0);
                         SpriteImage image = SpriteScenario.createImage(0, 0, 0);
 
                         image.setAnimationType(BUILT_ANIMATION);
@@ -438,8 +437,7 @@ final class UnitCompletionTest {
                 ScrUnitIds.RESOURCE_MINERAL_FIELD_TYPE_3,
                 ScrUnitIds.RESOURCE_VESPENE_GEYSER
         }) {
-            Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, 0, new int[MAP_TILE_COUNT], new int[MAP_TILE_COUNT]),
-                                    new LcgRandom(0));
+            Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, 0, new int[MAP_TILE_COUNT], new int[MAP_TILE_COUNT]), 0);
 
             game.getUnitSystem().initializeUnitPool(1);
             game.getSpriteSystem().initializeSpritePool(1);
@@ -452,7 +450,7 @@ final class UnitCompletionTest {
 
             Assertions.assertNotNull(registryPool);
 
-            game.getUnitSystem().setUnitRegistry(new UnitRegistry(registryPool));
+            game.getUnitRegistrySystem().setRegistry(new UnitRegistry(registryPool));
 
             Assertions.assertNotNull(gameData);
 
@@ -518,8 +516,7 @@ final class UnitCompletionTest {
                 ScrUnitIds.RESOURCE_MINERAL_FIELD_TYPE_2,
                 ScrUnitIds.RESOURCE_MINERAL_FIELD_TYPE_3
         }) {
-            Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, 0, new int[MAP_TILE_COUNT], new int[MAP_TILE_COUNT]),
-                                    new LcgRandom(0));
+            Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, 0, new int[MAP_TILE_COUNT], new int[MAP_TILE_COUNT]), 0);
 
             game.getUnitSystem().initializeUnitPool(1);
             game.getSpriteSystem().initializeSpritePool(1);
@@ -532,7 +529,7 @@ final class UnitCompletionTest {
 
             Assertions.assertNotNull(pool);
 
-            game.getUnitSystem().setUnitRegistry(new UnitRegistry(pool));
+            game.getUnitRegistrySystem().setRegistry(new UnitRegistry(pool));
 
             Assertions.assertNotNull(gameData);
 
@@ -575,15 +572,15 @@ final class UnitCompletionTest {
         TerrainTileset terrain = gameData.getTerrainTileset(0);
         int walkableTile = -1;
 
-        for (int tileIdentifier = 0; tileIdentifier < terrain.getGroupCount() * MINIATURE_TILES_PER_TILE; tileIdentifier++) {
+        for (int tileId = 0; tileId < terrain.getGroupCount() * MINIATURE_TILES_PER_TILE; tileId++) {
             boolean walkable = true;
 
             for (int miniatureIndex = 0; miniatureIndex < MINIATURE_TILES_PER_TILE; miniatureIndex++) {
-                walkable &= (terrain.getMiniatureFlags(tileIdentifier, miniatureIndex) & WALKABLE_MINIATURE_FLAG) != 0;
+                walkable &= (terrain.getMiniatureFlags(tileId, miniatureIndex) & WALKABLE_MINIATURE_FLAG) != 0;
             }
 
             if (walkable) {
-                walkableTile = tileIdentifier;
+                walkableTile = tileId;
 
                 break;
             }
@@ -592,21 +589,21 @@ final class UnitCompletionTest {
         Assertions.assertTrue(walkableTile >= 0);
 
         for (int unitType : new int[]{ScrUnitIds.TERRAN_SCV, ScrUnitIds.ZERG_DRONE, ScrUnitIds.PROTOSS_PROBE}) {
-            int[] tileIdentifiers = new int[MAP_TILE_COUNT];
+            int[] tileIds = new int[MAP_TILE_COUNT];
 
-            Arrays.fill(tileIdentifiers, walkableTile);
+            Arrays.fill(tileIds, walkableTile);
 
-            int[] flags = terrain.expandTileFlags(tileIdentifiers);
+            int[] flags = terrain.expandTileFlags(tileIds);
 
             for (int index = 0; index < flags.length; index++) {
                 flags[index] |= VISIBILITY_FLAGS;
             }
 
-            GameMap map = new GameMap(MAP_DIMENSION, MAP_DIMENSION, 0, tileIdentifiers, flags);
+            GameMap map = new GameMap(MAP_DIMENSION, MAP_DIMENSION, 0, tileIds, flags);
 
             GameMapScenario.setOverlays(map, new int[MAP_TILE_COUNT]);
 
-            Game game = Game.create(gameData, map, new LcgRandom(0));
+            Game game = Game.create(gameData, map, 0);
 
             game.getUnitSystem().initializeUnitPool(1);
             game.getSpriteSystem().initializeSpritePool(1);
@@ -619,7 +616,7 @@ final class UnitCompletionTest {
 
             Assertions.assertNotNull(pool);
 
-            game.getUnitSystem().setUnitRegistry(new UnitRegistry(pool));
+            game.getUnitRegistrySystem().setRegistry(new UnitRegistry(pool));
             game.setFoliage(gameData.createFoliage(MAP_DIMENSION, 0));
             game.getPathSystem().setTerrainContours(TerrainContours.create(map, terrain));
             game.setUnitStrengthTable(new UnitStrengthTable(gameData.getUnitTypes(), gameData.getWeaponTypes()));

@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.render.hd;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.client.render.TextureFormat;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.CompressedTexture;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.TextureSheet;
 import org.fogofwarlabs.sc4j.scr.data.format.image.DdsFile;
@@ -17,8 +18,6 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.concurrent.*;
 
-import static org.lwjgl.opengl.EXTTextureCompressionS3TC.*;
-import static org.lwjgl.opengl.GL33C.GL_RGBA8;
 
 /**
  * Reads and prepares HD image textures on background threads so that the render thread only uploads them.
@@ -96,8 +95,9 @@ final class HdImageLoader implements AutoCloseable {
      */
     static final class Prepared {
         private final @Nullable TextureSheet sheet;
+
         private final @Nullable ByteBuffer @NotNull [] data;
-        private final int @NotNull [] formats;
+        private final @Nullable TextureFormat @NotNull [] formats;
         private final int @NotNull [] widths;
         private final int @NotNull [] heights;
 
@@ -112,11 +112,13 @@ final class HdImageLoader implements AutoCloseable {
         private boolean sequenced;
 
         private Prepared(@Nullable TextureSheet sheet,
-                         @Nullable ByteBuffer @NotNull [] data, int @NotNull [] formats, int @NotNull [] widths, int @NotNull [] heights,
+                         @Nullable ByteBuffer @NotNull [] data, @Nullable TextureFormat @NotNull [] formats,
+                         int @NotNull [] widths, int @NotNull [] heights,
                          float textureWidth, float textureHeight,
                          long byteSize,
                          boolean bright) {
-            this.sheet   = sheet;
+            this.sheet = sheet;
+
             this.data    = data;
             this.formats = formats;
             this.widths  = widths;
@@ -161,9 +163,9 @@ final class HdImageLoader implements AutoCloseable {
 
         /**
          * @param layer the layer index
-         * @return the OpenGL internal format
+         * @return the texture format, or {@code null} when the layer is absent
          */
-        int getFormat(int layer) {
+        @Nullable TextureFormat getFormat(int layer) {
             return this.formats[layer];
         }
 
@@ -218,22 +220,42 @@ final class HdImageLoader implements AutoCloseable {
     }
 
     /**
-     * Returns the OpenGL internal format a texture is uploaded in.
+     * Returns the texture format a texture is uploaded in.
      *
      * @param texture            the texture
      * @param compressedTextures whether S3TC blocks can be uploaded compressed
-     * @return the compressed format of the texture's blocks, or {@code GL_RGBA8} for decoded pixels
+     * @return the compressed format of the texture's blocks, or {@link TextureFormat#RGBA8} for decoded pixels
      */
-    static int getInternalFormat(@NotNull DdsFile texture, boolean compressedTextures) {
+    static @NotNull TextureFormat getInternalFormat(@NotNull DdsFile texture, boolean compressedTextures) {
         if (!compressedTextures) {
-            return GL_RGBA8;
+            return TextureFormat.RGBA8;
         }
 
         return switch (texture.getFormat()) {
-            case DXT1 -> GL_COMPRESSED_RGBA_S3TC_DXT1_EXT;
-            case DXT3 -> GL_COMPRESSED_RGBA_S3TC_DXT3_EXT;
-            case DXT5 -> GL_COMPRESSED_RGBA_S3TC_DXT5_EXT;
-            default -> GL_RGBA8;
+            case DXT1 -> TextureFormat.BC1;
+            case DXT3 -> TextureFormat.BC2;
+            case DXT5 -> TextureFormat.BC3;
+            default -> TextureFormat.RGBA8;
+        };
+    }
+
+    /**
+     * Returns the texture format a texture sheet layer is uploaded in.
+     *
+     * @param texture            the layer
+     * @param compressedTextures whether S3TC blocks can be uploaded compressed
+     * @return the compressed format of the layer's blocks, or {@link TextureFormat#RGBA8} for decoded pixels
+     */
+    static @NotNull TextureFormat getInternalFormat(@NotNull CompressedTexture texture, boolean compressedTextures) {
+        if (!compressedTextures) {
+            return TextureFormat.RGBA8;
+        }
+
+        return switch (texture.getFormat()) {
+            case BC1 -> TextureFormat.BC1;
+            case BC2 -> TextureFormat.BC2;
+            case BC3 -> TextureFormat.BC3;
+            case BC7 -> TextureFormat.RGBA8;
         };
     }
 
@@ -260,26 +282,6 @@ final class HdImageLoader implements AutoCloseable {
 
     private static int getRequestKey(int image, boolean lighting) {
         return image << 1 | (lighting ? 1 : 0);
-    }
-
-    /**
-     * Returns the OpenGL internal format a texture sheet layer is uploaded in.
-     *
-     * @param texture            the layer
-     * @param compressedTextures whether S3TC blocks can be uploaded compressed
-     * @return the compressed format of the layer's blocks, or {@code GL_RGBA8} for decoded pixels
-     */
-    static int getInternalFormat(@NotNull CompressedTexture texture, boolean compressedTextures) {
-        if (!compressedTextures) {
-            return GL_RGBA8;
-        }
-
-        return switch (texture.getFormat()) {
-            case BC1 -> GL_COMPRESSED_RGBA_S3TC_DXT1_EXT;
-            case BC2 -> GL_COMPRESSED_RGBA_S3TC_DXT3_EXT;
-            case BC3 -> GL_COMPRESSED_RGBA_S3TC_DXT5_EXT;
-            case BC7 -> GL_RGBA8;
-        };
     }
 
     private static boolean hasUnlitFrame(@NotNull TextureSheet sheet) {
@@ -313,6 +315,7 @@ final class HdImageLoader implements AutoCloseable {
     private final boolean compressedTextures;
 
     private final @NotNull ExecutorService executor;
+
     private final @NotNull Map<Integer, Future<Prepared>> pending;
     private final @NotNull Map<Integer, HdFrameGeometry> geometries;
     /**
@@ -340,7 +343,7 @@ final class HdImageLoader implements AutoCloseable {
         this.animations         = animations;
         this.compressedTextures = compressedTextures;
 
-        this.executor      = Executors.newFixedThreadPool(WORKER_COUNT, runnable -> {
+        this.executor = Executors.newFixedThreadPool(WORKER_COUNT, runnable -> {
             Thread thread = new Thread(runnable, "HD image loader");
 
             thread.setDaemon(true);
@@ -348,6 +351,7 @@ final class HdImageLoader implements AutoCloseable {
 
             return thread;
         });
+
         this.pending       = new ConcurrentHashMap<>();
         this.geometries    = new ConcurrentHashMap<>();
         this.pendingSheets = new LinkedHashMap<>();
@@ -361,7 +365,7 @@ final class HdImageLoader implements AutoCloseable {
     }
 
     /**
-     * @param image the image identifier
+     * @param image the image ID
      * @return the frame placement of an image that has been read (prepared), or {@code null} before
      */
     @Nullable HdFrameGeometry getGeometry(int image) {
@@ -372,7 +376,7 @@ final class HdImageLoader implements AutoCloseable {
     /**
      * Queues an image for preparation unless it is already queued or prepared.
      *
-     * @param image    the image identifier
+     * @param image    the image ID
      * @param lighting whether the lighting layers are prepared
      */
     void request(int image, boolean lighting) {
@@ -466,7 +470,7 @@ final class HdImageLoader implements AutoCloseable {
     /**
      * Returns a prepared image if its preparation has finished, without waiting.
      *
-     * @param image    the image identifier
+     * @param image    the image ID
      * @param lighting whether the lighting layers are needed
      * @return the prepared image, or {@code null} while it is still being prepared (it is queued if it was not)
      * @throws IOException if the preparation failed
@@ -490,7 +494,7 @@ final class HdImageLoader implements AutoCloseable {
     /**
      * Returns a prepared image, waiting for its preparation.
      *
-     * @param image    the image identifier
+     * @param image    the image ID
      * @param lighting whether the lighting layers are needed
      * @return the prepared image
      * @throws IOException if the preparation failed
@@ -577,7 +581,7 @@ final class HdImageLoader implements AutoCloseable {
         TextureSheet sheet = this.animations.loadTextureSheet(image);
 
         if (sheet == null) {
-            return new Prepared(null, new ByteBuffer[0], new int[0], new int[0], new int[0], 0, 0, 0, false);
+            return new Prepared(null, new ByteBuffer[0], new TextureFormat[0], new int[0], new int[0], 0, 0, 0, false);
         }
 
         this.geometries.putIfAbsent(image, HdFrameGeometry.of(sheet));
@@ -625,7 +629,7 @@ final class HdImageLoader implements AutoCloseable {
         }
 
         ByteBuffer[] data = new ByteBuffer[layers.length];
-        int[] formats = new int[layers.length];
+        TextureFormat[] formats = new TextureFormat[layers.length];
         int[] widths = new int[layers.length];
         int[] heights = new int[layers.length];
         long byteSize = 0;
@@ -642,7 +646,7 @@ final class HdImageLoader implements AutoCloseable {
                 widths[layer]  = texture.getWidth();
                 heights[layer] = texture.getHeight();
 
-                if (formats[layer] != GL_RGBA8) {
+                if (formats[layer] != TextureFormat.RGBA8) {
                     data[layer] = MemoryUtil.memAlloc(texture.getLevelSize(0));
                     texture.copyLevel(0, data[layer]);
                 } else {

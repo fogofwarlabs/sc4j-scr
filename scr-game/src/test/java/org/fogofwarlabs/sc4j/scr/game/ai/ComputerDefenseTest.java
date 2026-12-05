@@ -92,7 +92,7 @@ final class ComputerDefenseTest {
 
             Unit marine = RunningGameScenario.createUnit(game, ScrUnitIds.TERRAN_MARINE, DEFENDER_POSITION_X, DEFENDER_POSITION_Y, COMPUTER);
 
-            ComputerUnitRecordScenario.ensureMilitaryRecord(marine);
+            ComputerUnitRecordScenario.ensureMilitaryRecord(game, marine);
 
             Unit attacker = RunningGameScenario.createUnit(game, ScrUnitIds.TERRAN_GHOST, ATTACKER_POSITION_X, DEFENDER_POSITION_Y, HUMAN);
 
@@ -134,7 +134,8 @@ final class ComputerDefenseTest {
 
             gateway.setStatus(gateway.getStatus() & ~UnitStatusFlags.COMPLETED);
 
-            ComputerUnitRecord record = new ComputerUnitRecord(ComputerUnitRecord.KIND_BUILDING, gateway.getIndex());
+            ComputerPlayerPhase phase = game.requireComputerPlayerPhase();
+            ComputerUnitRecord record = ComputerUnitRecordScenario.takeFreeRecord(phase, ComputerUnitRecord.KIND_BUILDING);
 
             record.town = town;
             gateway.setComputerRecord(record);

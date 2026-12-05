@@ -11,6 +11,7 @@ import org.fogofwarlabs.sc4j.scr.data.type.ScrImageTypeView;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrSpriteTypeView;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
 import org.fogofwarlabs.sc4j.scr.data.type.constant.ImageIds;
+import org.fogofwarlabs.sc4j.scr.data.type.constant.UnitTypeFlags;
 import org.fogofwarlabs.sc4j.scr.game.ability.UnitHallucination;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerColorRows;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
@@ -73,11 +74,48 @@ public final class WorldSceneExtraction {
     private static final byte CLOAK_VIEW_NONE = 0;
     private static final byte CLOAK_VIEW_VISIBLE = 1;
     private static final byte CLOAK_VIEW_HIDDEN = 2;
+    /**
+     * The status flags of a unit whose sprites take a cloak view: it requires a detector (cloaking or cloaked) or it is cloaked (decloaking).
+     */
+    private static final int CLOAK_VIEW_STATUS = UnitStatusFlags.REQUIRES_DETECTOR | UnitStatusFlags.CLOAKED;
 
     /**
      * The tile flags of a revealed map: every player sees and has explored every tile.
      */
     private static final @NotNull IntUnaryOperator REVEALED_TILE_FLAGS = tileIndex -> 0;
+
+    /**
+     * Returns the cloak view of a unit's sprite for this viewer: a turret takes the view of its base unit, every other unit the view of its own
+     * status and detection ({@link #getCloakView(int, int, int)}).
+     *
+     * @param units    the unit types
+     * @param unit     the unit whose sprite is drawn
+     * @param viewMask the players whose vision the view shows
+     * @return the cloak view of the unit's sprite
+     */
+    static byte getCloakView(@NotNull ScrUnitTypeView units, @NotNull Unit unit, int viewMask) {
+        Unit parent = unit.getSubunit();
+        Unit baseUnit = parent != null && (units.getFlags(unit.getUnitId()) & UnitTypeFlags.SUBUNIT) != 0 ? parent : unit;
+
+        return getCloakView(baseUnit.getStatus(), baseUnit.getDetectionFlags(), viewMask);
+    }
+
+    /**
+     * Returns the cloak view that a unit's status and detection give the sprites of the unit and its turret for this viewer. A unit that requires a
+     * detector or is cloaked, a decloaking unit included, is seen when a player of the view detects it and unseen otherwise.
+     *
+     * @param status         the unit status
+     * @param detectionFlags the players that detect the unit
+     * @param viewMask       the players whose vision the view shows
+     * @return {@link #CLOAK_VIEW_VISIBLE} or {@link #CLOAK_VIEW_HIDDEN} for a unit with a cloak status, {@link #CLOAK_VIEW_NONE} otherwise
+     */
+    static byte getCloakView(int status, int detectionFlags, int viewMask) {
+        if ((status & CLOAK_VIEW_STATUS) == 0) {
+            return CLOAK_VIEW_NONE;
+        }
+
+        return (detectionFlags & viewMask) != 0 ? CLOAK_VIEW_VISIBLE : CLOAK_VIEW_HIDDEN;
+    }
 
     /**
      * Maps shared cloak modifiers to their visible or hidden drawing variants for this viewer.
@@ -134,8 +172,8 @@ public final class WorldSceneExtraction {
      * Resolves a unit image through the current unit, flingy and sprite tables.
      *
      * @param gameView the game view
-     * @param unitType the unit type identifier
-     * @return the image identifier
+     * @param unitType the unit type ID
+     * @return the image ID
      * @throws NullPointerException if the world was built without game data
      */
     private static int getUnitImage(@NotNull ScrGameView gameView, int unitType) {
@@ -454,7 +492,7 @@ public final class WorldSceneExtraction {
         try {
             scene.drawFoliage(gameView.getMap(),
                               gameView.getGameContext().getGameSeed(), gameView.getCurrentFrame(),
-                              gameView.getMap()::getTileIdentifier,
+                              gameView.createTileReader(),
                               this.foliageResources, count);
         } catch (IOException exception) {
             warnings.accept("Foliage: " + exception.getMessage());
@@ -649,11 +687,13 @@ public final class WorldSceneExtraction {
     }
 
     /**
-     * Collects the detector visibility of the sprites for the viewing mask.
+     * Collects the detector visibility of the sprites for the viewing mask: the sprite of every unit takes the unit's cloak view
+     * ({@link #getCloakView(ScrUnitTypeView, Unit, int)}).
      *
      * @param gameView the game view
      * @param sprites  the sprite pool
      * @param viewMask the players whose vision the view shows
+     * @throws NullPointerException if the world was built without game data
      */
     private void collectCloakViews(@NotNull ScrGameView gameView, @NotNull SpritePool sprites, int viewMask) {
         if (this.cloakViews.length < sprites.getCapacity() + 1) {
@@ -668,32 +708,24 @@ public final class WorldSceneExtraction {
             return;
         }
 
+        ScrUnitTypeView units = gameView.requireGameData().getUnitTypes();
+
         for (int poolIndex = 1; poolIndex <= pool.getCapacity(); poolIndex++) {
             if (!pool.isAllocated(poolIndex)) {
                 continue;
             }
 
             Unit unit = pool.getUnit(poolIndex);
+            byte view = getCloakView(units, unit, viewMask);
 
-            if ((unit.getStatus() & UnitStatusFlags.REQUIRES_DETECTOR) == 0) {
+            if (view == CLOAK_VIEW_NONE) {
                 continue;
             }
 
-            byte view = (unit.getDetectionFlags() & viewMask) != 0 ? CLOAK_VIEW_VISIBLE : CLOAK_VIEW_HIDDEN;
             Sprite cloakedSprite = unit.getSpriteOrNull();
 
             if (cloakedSprite != null && cloakedSprite.getPoolIndex() >= 0 && cloakedSprite.getPoolIndex() < this.cloakViews.length) {
                 this.cloakViews[cloakedSprite.getPoolIndex()] = view;
-            }
-
-            Unit subunit = unit.getSubunit();
-
-            if (subunit != null) {
-                Sprite subunitSprite = subunit.getSpriteOrNull();
-
-                if (subunitSprite != null && subunitSprite.getPoolIndex() >= 0 && subunitSprite.getPoolIndex() < this.cloakViews.length) {
-                    this.cloakViews[subunitSprite.getPoolIndex()] = view;
-                }
             }
         }
     }

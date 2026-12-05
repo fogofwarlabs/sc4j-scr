@@ -36,7 +36,7 @@ public final class ScrUnhandledOpcode extends ScrInstruction {
     public @NotNull AnimationStep execute(@NotNull AnimationContext context) {
         ScrImageTarget target = getTarget(context);
 
-        this.checkPreviewSupport(context, target);
+        this.checkPreviewSupport(target);
 
         throw Exceptions.newIllegalStateException("Unhandled iscript opcode 0x{0} at offset {1}",
                                                   Integer.toHexString(this.getDecoded().getOpcode()),

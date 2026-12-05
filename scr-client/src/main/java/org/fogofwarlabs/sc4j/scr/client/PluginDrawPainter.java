@@ -120,7 +120,9 @@ final class PluginDrawPainter implements ScrDrawList.Painter, LocalDisplay.TextM
 
     private final @NotNull Canvas canvas;
     private final @Nullable InterfaceFonts fonts;
+
     private final @NotNull PictureTextureCache textures;
+
     private final @NotNull TextTransform textTransform;
     private final float @NotNull [] corners;
 
@@ -139,9 +141,11 @@ final class PluginDrawPainter implements ScrDrawList.Painter, LocalDisplay.TextM
      * @param fonts  the game's interface fonts, or {@code null} to draw no text
      */
     PluginDrawPainter(@NotNull Canvas canvas, @Nullable InterfaceFonts fonts) {
-        this.canvas        = canvas;
-        this.fonts         = fonts;
-        this.textures      = new PictureTextureCache();
+        this.canvas = canvas;
+        this.fonts  = fonts;
+
+        this.textures = new PictureTextureCache();
+
         this.textTransform = new TextTransform();
         this.corners       = new float[CORNER_COUNT];
 

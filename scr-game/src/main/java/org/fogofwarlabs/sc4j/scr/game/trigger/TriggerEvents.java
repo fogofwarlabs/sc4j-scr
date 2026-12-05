@@ -8,7 +8,7 @@ import org.jetbrains.annotations.Nullable;
  * Retains the presentation output of trigger actions for the local player until acknowledged by the client or reset by the producer.
  * <p>
  * Events describe drawing, audio and camera output for the local player. The Center View arrival callback is reported through
- * {@link TriggerContext#completeCenterView()}.
+ * {@link ScrTriggerContext#completeCenterView()}.
  * <p>
  * Trigger actions fill the queue; {@link ScrTriggerSystem#update} clears it when the next trigger update begins. The client
  * presents the queue with {@link #present}, which clears it after the complete presentation pass returns normally,
