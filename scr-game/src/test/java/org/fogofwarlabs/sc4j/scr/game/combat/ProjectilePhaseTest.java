@@ -12,11 +12,13 @@ import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrFlingyTypeView;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameFrame;
 import org.fogofwarlabs.sc4j.scr.game.sprite.Sprite;
+import org.fogofwarlabs.sc4j.scr.game.sprite.SpriteImage;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.fogofwarlabs.sc4j.scr.game.terrain.GameMap;
 import org.fogofwarlabs.sc4j.scr.game.terrain.GameMapScenario;
 import org.fogofwarlabs.sc4j.scr.game.terrain.MapTileFlags;
+import org.fogofwarlabs.sc4j.scr.game.test.SystemSnapshotScenario;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitPool;
 import org.jetbrains.annotations.NotNull;
@@ -28,8 +30,9 @@ import java.util.stream.IntStream;
 
 /**
  * Checks the projectile list updates, the Halo Rockets creation limit and the cover tile of the miss chance of {@link ProjectilePhase}, the
- * unsigned halt distance test of a fast bullet, the creation of a bullet with given target, flingy entry and heading, and its detonation, and
- * the bullets as the slots of an engine projectile pool in the native free-list order, with their flingy motion in the columns of the pool.
+ * unsigned halt distance test of a fast bullet, the creation of a bullet with given target, flingy entry and heading, and its detonation, the
+ * held bullets, and the bullets as the slots of an engine projectile pool in the native free-list order, with their flingy motion in the columns
+ * of the pool.
  */
 final class ProjectilePhaseTest {
     /**
@@ -128,8 +131,41 @@ final class ProjectilePhaseTest {
      */
     private static final int WRAPPED_HEADING = 0x1FF;
 
+    /**
+     * The frames a held bullet stays held, and the most frames the released bullet takes to hit its target next to the source.
+     */
+    private static final int HELD_FRAMES = 30;
+    private static final int RELEASED_FRAMES = 60;
+
+    /**
+     * The sprite effects the image scripts of the aimed bullets may create.
+     */
+    private static final int SPRITE_EFFECT_CAPACITY = 16;
+
     private static int @NotNull [] readFreeOrder(ProjectilePhase.@NotNull Context context) {
         return IntStream.iterate(context.getFirstFree(), index -> index >= 0, context::getNext).toArray();
+    }
+
+    /**
+     * Creates a Gemini Missiles bullet of the first unit of a duel game at the second unit.
+     *
+     * @param game the duel game ({@link CombatGameScenario#createDuelGame})
+     * @param pool the unit pool of the game
+     * @return the created bullet
+     */
+    private static ProjectilePhase.@NotNull Bullet createAimedBullet(@NotNull Game game, @NotNull UnitPool pool) {
+        Unit source = pool.getUnit(CombatGameScenario.FIRST_UNIT_INDEX);
+        Unit target = pool.getUnit(CombatGameScenario.SECOND_UNIT_INDEX);
+        boolean active = game.getRandom().setActive(true);
+        ProjectilePhase.Bullet bullet = game.getProjectilePhase().create(source, ScrWeaponIds.GEMINI_MISSILES, CombatGameScenario.FIRST_UNIT_X,
+                                                                         CombatGameScenario.FIRST_UNIT_Y, target, 0, 0, ProjectilePhase.WEAPON_FLINGY,
+                                                                         source.getHeading(), CombatGameScenario.INSTRUCTION_LIMIT);
+
+        game.getRandom().setActive(active);
+
+        Assertions.assertNotNull(bullet);
+
+        return bullet;
     }
 
 
@@ -390,6 +426,121 @@ final class ProjectilePhaseTest {
             game.getProjectilePhase().detonate(bullet, CombatGameScenario.INSTRUCTION_LIMIT);
 
             Assertions.assertEquals(damaged, target.getHitPoints(), "a dying bullet stays as it is");
+        }
+    }
+
+    @RequiresInstallation
+    @Test
+    void update_bullets_should_skip_the_image_script_and_the_order_of_a_held_bullet() throws IOException {
+        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
+            Game game = CombatGameScenario.createDuelGame(gameData, ScrUnitIds.TERRAN_WRAITH, ScrUnitIds.TERRAN_MARINE);
+            GameFrame frame = game.getFrame();
+            UnitPool pool = game.getUnitSystem().getUnitPool();
+
+            Assertions.assertNotNull(frame);
+            Assertions.assertNotNull(pool);
+
+            game.getSpriteSystem().initializeSpriteEffectPool(SPRITE_EFFECT_CAPACITY);
+
+            ProjectilePhase.Bullet bullet = createAimedBullet(game, pool);
+            Unit target = pool.getUnit(CombatGameScenario.SECOND_UNIT_INDEX);
+            Sprite sprite = bullet.getSprite();
+
+            Assertions.assertNotNull(sprite);
+
+            SpriteImage image = sprite.getMainImage();
+
+            Assertions.assertNotNull(image);
+            Assertions.assertFalse(bullet.isHeld(), "a created bullet starts released");
+
+            int hitPoints = target.getHitPoints();
+            int positionX = bullet.getPositionX();
+            int positionY = bullet.getPositionY();
+            int state = bullet.getState();
+            int remainingTime = bullet.getRemainingTime();
+            int programCounter = image.getProgramCounter();
+            int wait = image.getWait();
+
+            bullet.setHeld(true);
+
+            for (int index = 0; index < HELD_FRAMES; index++) {
+                game.getProjectilePhase().updateBullets(frame.getProjectiles(), CombatGameScenario.INSTRUCTION_LIMIT);
+            }
+
+            Assertions.assertTrue(bullet.isActive());
+            Assertions.assertSame(sprite, bullet.getSprite());
+            Assertions.assertEquals(positionX, bullet.getPositionX());
+            Assertions.assertEquals(positionY, bullet.getPositionY());
+            Assertions.assertEquals(state, bullet.getState());
+            Assertions.assertEquals(remainingTime, bullet.getRemainingTime());
+            Assertions.assertEquals(programCounter, image.getProgramCounter(), "the image script does not run");
+            Assertions.assertEquals(wait, image.getWait());
+            Assertions.assertEquals(hitPoints, target.getHitPoints(), "a held bullet does not hit");
+
+            bullet.setHeld(false);
+
+            for (int index = 0; index < RELEASED_FRAMES && target.getHitPoints() == hitPoints; index++) {
+                game.getProjectilePhase().updateBullets(frame.getProjectiles(), CombatGameScenario.INSTRUCTION_LIMIT);
+            }
+
+            Assertions.assertTrue(target.getHitPoints() < hitPoints, "the released bullet goes on to its hit");
+        }
+    }
+
+    @RequiresInstallation
+    @Test
+    void a_held_bullet_is_game_state_that_the_snapshot_keeps_and_a_new_bullet_of_its_entry_drops() throws IOException {
+        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
+            Game game = CombatGameScenario.createDuelGame(gameData, ScrUnitIds.TERRAN_WRAITH, ScrUnitIds.TERRAN_MARINE);
+            GameFrame frame = game.getFrame();
+            UnitPool pool = game.getUnitSystem().getUnitPool();
+
+            Assertions.assertNotNull(frame);
+            Assertions.assertNotNull(pool);
+
+            game.getSpriteSystem().initializeSpriteEffectPool(SPRITE_EFFECT_CAPACITY);
+
+            ProjectilePhase.Context context = frame.getProjectiles();
+            ProjectilePhase.Bullet held = createAimedBullet(game, pool);
+            ProjectilePhase.Bullet copy = createAimedBullet(game, pool);
+            long hash = game.getEngineGame().computeStateHash();
+
+            held.setHeld(true);
+
+            Assertions.assertNotEquals(hash, game.getEngineGame().computeStateHash(), "the flag is game state");
+
+            SystemSnapshotScenario.copySnapshot(held, copy);
+
+            Assertions.assertTrue(copy.isHeld(), "the snapshot keeps the flag");
+
+            copy.setHeld(false);
+            held.setHeld(false);
+
+            Assertions.assertEquals(hash, game.getEngineGame().computeStateHash(), "a game without held bullets keeps its hash");
+
+            held.setHeld(true);
+
+            // The dying bullet without a sprite is released at the next update, held or not.
+            held.orderState = DYING_STATE;
+            held.sprite     = null;
+
+            game.getProjectilePhase().updateBullets(context, CombatGameScenario.INSTRUCTION_LIMIT);
+
+            Assertions.assertFalse(held.isActive());
+
+            int entry = held.getPoolIndex();
+            ProjectilePhase.Bullet reused = null;
+
+            for (int index = 0; index < context.getCapacity() && reused == null; index++) {
+                ProjectilePhase.Bullet created = createAimedBullet(game, pool);
+
+                if (created.getPoolIndex() == entry) {
+                    reused = created;
+                }
+            }
+
+            Assertions.assertNotNull(reused);
+            Assertions.assertFalse(reused.isHeld(), "a new bullet of the entry starts released");
         }
     }
 

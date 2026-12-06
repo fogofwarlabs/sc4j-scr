@@ -12,6 +12,7 @@ import org.fogofwarlabs.sc4j.scr.client.configuration.InstallLayout;
 import org.fogofwarlabs.sc4j.scr.client.extension.ScrTextPresenter;
 import org.fogofwarlabs.sc4j.scr.client.glue.campaign.CampaignMissionNames;
 import org.fogofwarlabs.sc4j.scr.client.glue.lobby.ChannelChatTexts;
+import org.fogofwarlabs.sc4j.scr.client.glue.lobby.LanLaunch;
 import org.fogofwarlabs.sc4j.scr.client.glue.lobby.RoomFilter;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.ScrDialog;
 import org.fogofwarlabs.sc4j.scr.client.ui.portrait.PortraitTables;
@@ -20,6 +21,7 @@ import org.fogofwarlabs.sc4j.scr.client.ui.text.ShownTextUtils;
 import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.GameLocaleUtils;
 import org.fogofwarlabs.sc4j.scr.game.presentation.InterfaceTimers;
+import org.fogofwarlabs.sc4j.scr.game.state.GameCheats;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.fogofwarlabs.sc4j.scr.net.lan.LanClient;
 import org.fogofwarlabs.sc4j.scr.render.ui.InterfaceAssets;
@@ -64,6 +66,7 @@ public final class GlueContext {
     private boolean multiplayer;
     private boolean beaconLinkSelected;
     private @Nullable LanClient lanClient;
+    private @Nullable LanLaunch lanLaunch;
     private @Nullable ChannelChat channelChat;
     private @NotNull ChannelChatTexts channelChatTexts;
     private @NotNull RoomFilter roomFilter;
@@ -123,6 +126,7 @@ public final class GlueContext {
         this.multiplayer        = false;
         this.beaconLinkSelected = false;
         this.lanClient          = null;
+        this.lanLaunch          = null;
         this.channelChat        = null;
         this.channelChatTexts   = new ChannelChatTexts(this.getTextPresenter(), this.getTextLocale());
         this.roomFilter         = new RoomFilter();
@@ -425,6 +429,13 @@ public final class GlueContext {
     }
 
     /**
+     * @return {@code true} if the last game of the client process ended with {@link GameCheats#NOGLUES} set (no establishing shots, a chosen mission starts at once), {@code false} otherwise
+     */
+    public boolean isNoGlues() {
+        return (this.client.getCheatFlags() & GameCheats.NOGLUES) != 0;
+    }
+
+    /**
      * @return {@code true} if the glue runs the multiplayer flow, {@code false} otherwise
      */
     public boolean isMultiplayer() {
@@ -526,6 +537,23 @@ public final class GlueContext {
         }
 
         this.lanClient = lanClient;
+    }
+
+    /**
+     * @return the LAN game of the launch options that the lobby screen hosts and starts, or {@code null} for none
+     */
+    public @Nullable LanLaunch getLanLaunch() {
+        return this.lanLaunch;
+    }
+
+    /**
+     * Sets the LAN game of the launch options that the lobby screen hosts and starts ({@code --lan}); the lobby screen clears it when the game
+     * starts or the lobby fails.
+     *
+     * @param lanLaunch the launched game, or {@code null} for none
+     */
+    public void setLanLaunch(@Nullable LanLaunch lanLaunch) {
+        this.lanLaunch = lanLaunch;
     }
 
     /**

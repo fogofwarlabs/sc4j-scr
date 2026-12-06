@@ -28,7 +28,7 @@ import org.jetbrains.annotations.NotNull;
  * ({@link UnitEnergy}), {@link #MEDIEVAL_MAN} and {@link #MODIFY_THE_PHASE_VARIANCE} the requirements
  * ({@link ScrRequirementSystem}), and the result bits {@link #GAME_OVER_MAN}, {@link #THERE_IS_NO_COW_LEVEL} and
  * {@link #STAYING_ALIVE} the trigger results ({@link ScrTriggerSystem}). The bits {@link #OPHELIA}, {@link #UNIDENTIFIED_CHEAT}
- * and {@link #NOGLUES} are read only by interface, sound and game-start code.
+ * and {@link #NOGLUES} are read only by interface, sound and game-start code; a game starts with the {@link #KEPT_FLAGS} of the previous game.
  */
 public final class GameCheats {
     /**
@@ -64,7 +64,7 @@ public final class GameCheats {
      */
     public static final int STAYING_ALIVE = 0x100;
     /**
-     * The Ophelia bit of the cheat flags; the simulation does not read it.
+     * The Ophelia bit of the cheat flags: a single-player line that is no cheat may choose a campaign mission; the simulation does not read it.
      */
     public static final int OPHELIA = 0x200;
     /**
@@ -100,9 +100,14 @@ public final class GameCheats {
      */
     public static final int UNIDENTIFIED_CHEAT = 0x100000;
     /**
-     * The Noglues bit of the cheat flags; the simulation does not read it.
+     * The Noglues bit of the cheat flags: the menus skip the campaign establishing shots and start a chosen campaign mission at once; the
+     * simulation does not read it.
      */
     public static final int NOGLUES = 0x20000000;
+    /**
+     * The cheat flags a new game keeps from the previous game of the process: {@link #OPHELIA}, {@link #NOGLUES} and bit {@code 27}.
+     */
+    public static final int KEPT_FLAGS = 0x28000200;
 
     /**
      * The one-shot resource bits, consumed in this order.

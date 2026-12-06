@@ -152,6 +152,27 @@ final class ScrConsolePlacementTest {
     }
 
     @Test
+    void the_art_hides_and_restores_on_its_own_and_counts_its_changes() {
+        ScrConsolePlacement placement = new ScrConsolePlacement(WIDTH, HEIGHT);
+
+        Assertions.assertFalse(placement.isArtHidden());
+
+        placement.hideArt();
+        placement.hideArt();
+
+        Assertions.assertTrue(placement.isArtHidden());
+        Assertions.assertFalse(placement.isDialogHidden(ScrConsolePlacement.Dialog.MINIMAP), "the hidden art hides no dialog");
+        Assertions.assertFalse(placement.isReadoutHidden(ScrConsolePlacement.Readout.MESSAGES), "the hidden art hides no readout");
+        Assertions.assertEquals(1, placement.getChangeCount());
+
+        placement.restoreArt();
+        placement.restoreArt();
+
+        Assertions.assertFalse(placement.isArtHidden());
+        Assertions.assertEquals(2, placement.getChangeCount());
+    }
+
+    @Test
     void the_mask_shows_the_console_only_where_it_is_set() {
         ScrConsolePlacement placement = new ScrConsolePlacement(WIDTH, HEIGHT);
 

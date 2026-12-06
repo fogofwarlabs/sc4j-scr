@@ -707,13 +707,13 @@ public final class LanLobby {
             int firstRace = race[0];
 
             if (options.isTeamGame()) {
-                int slot = 0;
+                for (int slot = 0; slot < PlayerTable.PLAYABLE_PLAYER_SLOTS; slot++) {
+                    int teamForce = options.getTeamForce(slot);
 
-                for (int team = 0; team < options.getTeamCount(); team++) {
-                    for (int member = 0; member < options.getSlotsPerTeam() && slot < PlayerTable.PLAYABLE_PLAYER_SLOTS; member++, slot++) {
+                    if (teamForce != 0) {
                         type[slot]  = TYPE_OPEN;
                         race[slot]  = firstRace;
-                        force[slot] = team + 1;
+                        force[slot] = teamForce;
                     }
                 }
             } else if (options.isTopVsBottom()) {
@@ -794,17 +794,13 @@ public final class LanLobby {
                     }
                 }
 
-                if (options.isTeamGame()) {
-                    for (int team = 1; team <= options.getTeamCount(); team++) {
-                        for (int member = 0; member < options.getSlotsPerTeam(); member++) {
-                            int slot = (team - 1) * options.getSlotsPerTeam() + member;
+                for (int slot = 0; slot < PlayerTable.PLAYABLE_PLAYER_SLOTS; slot++) {
+                    int teamForce = options.getTeamForce(slot);
 
-                            if (slot < PlayerTable.PLAYABLE_PLAYER_SLOTS) {
-                                MeleeGameSetup.PlayerRecord record = records[slot];
+                    if (teamForce != 0) {
+                        MeleeGameSetup.PlayerRecord record = records[slot];
 
-                                records[slot] = new MeleeGameSetup.PlayerRecord(-1, record.getType(), record.getRace(), team, "");
-                            }
-                        }
+                        records[slot] = new MeleeGameSetup.PlayerRecord(-1, record.getType(), record.getRace(), teamForce, "");
                     }
                 }
             } else {
@@ -1655,6 +1651,10 @@ public final class LanLobby {
      */
     private int turnRate;
     /**
+     * The game information's present player count ({@code players_current}): {@code 1} for the host, the advertised count for a joiner.
+     */
+    private int playersCurrent;
+    /**
      * Whether the host may give a computer the player slots a Use Map Settings map leaves to humans.
      */
     private boolean computersInHumanSlots;
@@ -1785,6 +1785,7 @@ public final class LanLobby {
         this.hostLeft = false;
 
         this.turnRate              = 0;
+        this.playersCurrent        = 1;
         this.computersInHumanSlots = false;
 
         this.state   = setup != null ? STATE_LOBBY : STATE_JOINING;
@@ -1978,6 +1979,16 @@ public final class LanLobby {
      */
     public void setTurnRate(int turnRate) {
         this.turnRate = turnRate;
+    }
+
+    /**
+     * Sets the present player count of the game information a joiner joined ({@code players_current}), which the join path copies to
+     * the game; the host's game counts {@code 1}.
+     *
+     * @param playersCurrent the advertised present player count
+     */
+    public void setPlayersCurrent(int playersCurrent) {
+        this.playersCurrent = playersCurrent;
     }
 
     /**
@@ -2178,8 +2189,7 @@ public final class LanLobby {
      * Creates a {@link LobbyResolution.Table} instance of the lobby table the game start resolves ({@link LobbyResolution}),
      * from what every client holds alike: the live records, the game settings message {@code 0x4a} (template types and
      * races, saved types, the map forces and flags, the selectable-race bytes, the tileset) and the lobby data
-     * {@code 0x69} (colors, locks, kept bytes). The template forces a reset restores are the map forces of {@code 0x4a}
-     * (the host's own template may hold the game type's forces instead).
+     * {@code 0x69} (colors, locks, kept bytes), and the game options.
      *
      * @return the created {@link LobbyResolution.Table} instance
      * @throws IllegalStateException if the game settings are not known yet
@@ -2189,21 +2199,24 @@ public final class LanLobby {
             throw Exceptions.newIllegalStateException("The game settings (0x4a) are not known yet.");
         }
 
-        return createResolutionTable(this.gameSettings, this.records, this.lobbyData);
+        return createResolutionTable(this.getOptions(), this.gameSettings, this.records, this.lobbyData);
     }
 
     /**
      * Creates a {@link LobbyResolution.Table} instance of the lobby table the game start resolves from a game settings
      * message, the lobby records and the lobby data. Every record keeps its player id, an open record that names the player
      * who released it too, so the game's player records carry it. The observer records keep the ids and names of their
-     * observers. The table is a new game's: a saved game's start gives an id only to a human ({@link #createSavedGamePlayers}).
+     * observers. The template forces a reset restores are a team game's team forces ({@link LanGameOptions#getTeamForce}), else
+     * the map forces of {@code 0x4a}. The table is a new game's: a saved game's start gives an id only to a human
+     * ({@link #createSavedGamePlayers}).
      *
+     * @param options      the game options
      * @param gameSettings the game settings message {@code 0x4a}
      * @param records      the twelve lobby records
      * @param lobbyData    the lobby data of {@code 0x69} after its id
      * @return the created {@link LobbyResolution.Table} instance
      */
-    static LobbyResolution.@NotNull Table createResolutionTable(byte @NotNull [] gameSettings,
+    static LobbyResolution.@NotNull Table createResolutionTable(@NotNull LanGameOptions options, byte @NotNull [] gameSettings,
                                                                 MeleeGameSetup.@NotNull PlayerRecord @NotNull [] records,
                                                                 byte @NotNull [] lobbyData) {
         LobbyResolution.Table table = new LobbyResolution.Table();
@@ -2216,6 +2229,7 @@ public final class LanLobby {
             MeleeGameSetup.PlayerRecord record = index < PlayerTable.PLAYABLE_PLAYER_SLOTS
                                                  ? records[index]
                                                  : new MeleeGameSetup.PlayerRecord(-1, PlayerTypes.NONE, 0, 0, "");
+            int mapForce = index < PlayerTable.PLAYABLE_PLAYER_SLOTS ? gameSettings[SETTINGS_FORCES_OFFSET + index] & BYTE_MASK : 0;
 
             table.playerId[index]     = record.getPlayerId();
             table.type[index]         = record.getType();
@@ -2225,7 +2239,7 @@ public final class LanLobby {
             table.templateType[index] = gameSettings[SETTINGS_TEMPLATE_TYPES_OFFSET + index] & BYTE_MASK;
             table.templateRace[index] = gameSettings[SETTINGS_TEMPLATE_RACES_OFFSET + index] & BYTE_MASK;
             table.savedType[index]    = gameSettings[SETTINGS_SAVED_TYPES_OFFSET + index] & BYTE_MASK;
-            table.templateTeam[index] = index < PlayerTable.PLAYABLE_PLAYER_SLOTS ? gameSettings[SETTINGS_FORCES_OFFSET + index] & BYTE_MASK : 0;
+            table.templateTeam[index] = options.isTeamGame() ? options.getTeamForce(index) : mapForce;
         }
 
         for (int observer = 0; observer < PlayerTable.OBSERVER_SLOTS; observer++) {
@@ -2276,8 +2290,12 @@ public final class LanLobby {
                                                            this.getOptions().createTemplate(),
                                                            speed, expansion);
 
-        // The game information's name and turn rate head the game header.
+        // The game information's name, turn rate and, for a joiner, present player count head the game header.
         game.setNetworkGameInformation(this.session.getGameName(), this.turnRate);
+
+        if (!this.host) {
+            game.setJoinedGame(this.playersCurrent);
+        }
 
         return game;
     }

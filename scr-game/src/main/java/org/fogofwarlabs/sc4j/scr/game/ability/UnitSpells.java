@@ -946,7 +946,8 @@ public final class UnitSpells {
     /**
      * Moves a Vulture to place a Spider Mine; a computer-controlled Vulture stopped short of the site gives up.
      * <p>
-     * An unsuccessful creation returns without reducing the mine count; the count changes only after a mine has been created.
+     * An unsuccessful creation returns without reducing the mine count; the count changes only after a mine has been created. A start move that
+     * starts a computer transport pickup keeps the start state.
      *
      * @param unit             the Vulture
      * @param instructionLimit the creation, completion and order budget
@@ -967,13 +968,8 @@ public final class UnitSpells {
                 unit.setDirectionTargetY(targetSprite.getY());
                 unit.setOrderTargetX(targetSprite.getX());
                 unit.setOrderTargetY(targetSprite.getY());
-            } else {
-                this.game.getEngineGame().getSystem(MovementSystem.KEY).setDestination(
-                        unit,
-                        (short) unit.getOrderTargetX(), (short) unit.getOrderTargetY()
-                );
-                unit.setDirectionTargetX(unit.getOrderTargetX());
-                unit.setDirectionTargetY(unit.getOrderTargetY());
+            } else if (!this.game.getUnitPointMovement().moveToPoint(unit, (short) unit.getOrderTargetX(), (short) unit.getOrderTargetY())) {
+                return;
             }
 
             unit.setPrimaryOrderState(PLACE_MINE_STATE_MOVING);

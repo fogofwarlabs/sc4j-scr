@@ -65,6 +65,18 @@ final class GameAcceleratorHandler {
     }
 
     /**
+     * Tells whether popup mode holds only because the triggers pause the game: no game popup, no menus' popup over the game and no open chat box.
+     *
+     * @return {@code true} if the triggers pause the game and nothing else takes the keys, {@code false} otherwise
+     */
+    boolean isTriggerPauseOnly() {
+        ClientSession session = this.main.session;
+
+        return session != null && session.isTriggerPaused() && !this.main.isGamePopupOpen() && !this.main.isGluePopupOverGame() &&
+               !this.main.gameClientState.getChatPrompt().isOpen();
+    }
+
+    /**
      * Runs the accelerator of a key of a live game.
      *
      * @param key       the key

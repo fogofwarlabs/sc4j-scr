@@ -153,7 +153,11 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
 
     private static final int HEADER_ENGINE_STARCRAFT = 0;
     private static final int HEADER_ENGINE_BROOD_WAR = 1;
-    private static final int HEADER_GAME_STATE = 1;
+    /**
+     * The game information byte at header {@code 0x3b}: {@code 1} for a game created here, {@code 0} for a joined game.
+     */
+    private static final int HEADER_CREATED_GAME_STATE = 1;
+    private static final int HEADER_JOINED_GAME_STATE = 0;
     private static final int HEADER_SAVED_FLAG = 1;
     private static final int HEADER_COMPUTER_COUNT = 0;
 
@@ -2120,7 +2124,9 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
      * the game's player table, where a computer's record keeps its nation name's bytes
      * ({@link ReplayHeaderBuilder#setPlayerTableName}) and a human's record its UTF-8 network name cut on whole characters
      * ({@link ReplayHeaderBuilder#setPlayerTableNetworkName}). Every record names its own slot; the game start gives a team
-     * game's humans their force leader's slot.
+     * game's humans their force leader's slot. The counters hold the game information's present player count and created
+     * flag ({@link MeleeGameSetup#getPlayersCurrent}, {@link MeleeGameSetup#isJoinedGame}), and the melee unit flags those of
+     * the map in every game type ({@link MeleeGameSetup#getMeleeUnitPlayers}).
      *
      * @param frames      the frame count the header stores
      * @param playerTable whether the header holds the game's player table (the header of the game's start)
@@ -2138,20 +2144,7 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
             return savedHeader;
         }
 
-        int humans = 0;
-        boolean[] melee = this.setup.getUseMapSettingsMeleeUnitPlayers();
-
-        for (int slot = 0; slot < PlayerTable.PLAYABLE_PLAYER_SLOTS; slot++) {
-            int type = this.records[slot].getType();
-
-            if (!this.setup.isUseMapSettings()) {
-                melee[slot] = type == PlayerTypes.COMPUTER || type == PlayerTypes.HUMAN;
-            }
-
-            if (type == PlayerTypes.HUMAN) {
-                humans++;
-            }
-        }
+        int gameState = this.setup.isJoinedGame() ? HEADER_JOINED_GAME_STATE : HEADER_CREATED_GAME_STATE;
 
         // The host name field holds a network game's name or a single-player game's human, the game name field a network
         // game's human; each text field is written once.
@@ -2163,13 +2156,13 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
                 .setSeed(this.seed)
                 .setHostName(gameName != null ? gameName : this.setup.getHumanName())
                 .setMapSize(this.setup.getMap().getWidth(), this.setup.getMap().getHeight())
-                .setCounts(humans, this.setup.getStartSlots().size(), this.setup.getSpeed(), HEADER_GAME_STATE)
+                .setCounts(this.setup.getPlayersCurrent(), this.setup.getStartSlots().size(), this.setup.getSpeed(), gameState)
                 .setGameType(this.setup.getGameType(), this.setup.getSubType())
                 .setTileset(this.setup.getMap().getTileset(), HEADER_SAVED_FLAG, HEADER_COMPUTER_COUNT)
                 .setNames(gameName != null ? this.setup.getHumanName() : "", this.setup.getScenarioName())
                 .setGameOptions(this.setup.getTemplate().encode())
                 .setColors(this.colors)
-                .setMeleeUnitPlayers(melee);
+                .setMeleeUnitPlayers(this.setup.getMeleeUnitPlayers());
 
         if (gameName != null) {
             header.setTurnRate(this.setup.getNetworkTurnRate());

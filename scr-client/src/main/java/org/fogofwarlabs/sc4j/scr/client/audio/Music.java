@@ -29,6 +29,14 @@ public final class Music implements AutoCloseable {
      * No selected music track.
      */
     public static final int NONE = 0;
+    /**
+     * The first Zerg game track ({@code zerg1}).
+     */
+    public static final int FIRST_ZERG_TRACK = 1;
+    /**
+     * The Radio Free Zerg game track.
+     */
+    public static final int RADIO_FREE_ZERG_TRACK = 27;
 
     private static final @NotNull Logger LOGGER = Logger.of(Music.class);
 

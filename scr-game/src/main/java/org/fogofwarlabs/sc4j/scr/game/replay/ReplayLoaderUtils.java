@@ -693,7 +693,7 @@ public final class ReplayLoaderUtils {
     /**
      * Adds the header's players to the setup, with the fixed starting minerals and the recorded colors. Each player commands the slot of
      * {@link LobbyResolution#findCommandSlots}: in a team game a human its force leader's slot, shared control; every other player the
-     * slot its record names.
+     * slot its record names. Each player's record keeps the slot index its header record names ({@link Player#setSlotIndex}).
      */
     private static void addPlayers(GameSetup.@NotNull Builder setup, @NotNull ReplayHeader header, @NotNull GameSettings settings) {
         List<ReplayHeader.ReplayPlayer> replayPlayers = header.getPlayers();
@@ -727,6 +727,7 @@ public final class ReplayLoaderUtils {
                 player.setGatheredMinerals((int) settings.getStartingMinerals());
             }
 
+            player.setSlotIndex(ownSlot[playerSlot]);
             player.setColor(playerSlot < colors.length ? colors[playerSlot] : playerSlot);
             setup.setPlayer(playerSlot, player);
         }

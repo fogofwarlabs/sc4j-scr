@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.net.lan;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.GameTemplate;
 import org.jetbrains.annotations.NotNull;
 
@@ -187,6 +188,25 @@ public final class LanGameOptions {
         int teams = this.options[GameTemplate.TEAMS];
 
         return teams >= 0 && teams < SLOTS_PER_TEAM.length ? SLOTS_PER_TEAM[teams] : 0;
+    }
+
+    /**
+     * Finds the force a team game gives a player slot: the teams fill slots {@code 0..} team by team, {@link #getSlotsPerTeam()} slots
+     * each.
+     *
+     * @param slot the player slot
+     * @return the slot's team force from {@code 1}, or {@code 0} for a slot outside the teams or when the options are not a team game
+     */
+    public int getTeamForce(int slot) {
+        int slotsPerTeam = this.getSlotsPerTeam();
+
+        if (!this.isTeamGame() || slotsPerTeam == 0 || slot < 0 || slot >= PlayerTable.PLAYABLE_PLAYER_SLOTS) {
+            return 0;
+        }
+
+        int team = slot / slotsPerTeam;
+
+        return team < this.getTeamCount() ? team + 1 : 0;
     }
 
 

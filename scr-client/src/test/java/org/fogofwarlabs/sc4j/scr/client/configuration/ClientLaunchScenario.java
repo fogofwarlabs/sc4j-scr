@@ -15,11 +15,12 @@ import java.util.Map;
 
 /**
  * Creates the client's options from command line arguments as a client run does: the runtime's {@code --replay <file>} becomes the replay of
- * the launch request, the other arguments are read against the launch options schema and its aliases ({@link ScrLaunchOptions#SCHEMA},
+ * the launch request and its {@code --input-script <file>} the launch request's input script, the other arguments are read against the launch options schema and its aliases ({@link ScrLaunchOptions#SCHEMA},
  * {@link ScrLaunchOptions#ALIASES}). The run's options come from a store of saved option values.
  */
 public final class ClientLaunchScenario {
     private static final @NotNull String REPLAY_OPTION = "--replay";
+    private static final @NotNull String INPUT_SCRIPT_OPTION = "--input-script";
     private static final @NotNull String MOD_ID = "scr";
 
     /**
@@ -76,10 +77,17 @@ public final class ClientLaunchScenario {
             optionArguments.subList(replayIndex, replayIndex + 2).clear();
         }
 
+        int inputScriptIndex = optionArguments.indexOf(INPUT_SCRIPT_OPTION);
+        boolean inputScripted = inputScriptIndex >= 0;
+
+        if (inputScripted) {
+            optionArguments.subList(inputScriptIndex, inputScriptIndex + 2).clear();
+        }
+
         Map<String, Object> values = SettingArgumentsUtils.parse(ScrLaunchOptions.SCHEMA, ScrLaunchOptions.ALIASES, optionArguments);
         SettingValues launchOptions = SettingValues.resolve(ScrLaunchOptions.SCHEMA, values);
 
-        return ClientOptions.create(launchOptions, replay, layout, run);
+        return ClientOptions.create(launchOptions, replay, inputScripted, layout, run);
     }
 
     private ClientLaunchScenario() {

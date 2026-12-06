@@ -316,7 +316,8 @@ public final class ReplayStartup {
 
     /**
      * Creates a {@link GameFrame} instance with the phase contexts once their UI state has been established, and attaches it; the secondary sprite
-     * effects are the game's local pool, which the replay's limits established.
+     * effects are the game's local pool, which the replay's limits established. The game starts with the initialization's start cheat flags
+     * ({@link ReplayInitialization#getStartCheatFlags}).
      *
      * @param units the startup unit and panel context
      * @return the created {@link GameFrame} instance, which the game retains
@@ -326,6 +327,8 @@ public final class ReplayStartup {
         if (this.game.getFrame() != null) {
             throw Exceptions.newIllegalStateException("Native startup frame contexts are already attached.");
         }
+
+        this.visibility.setCheatFlags(this.initialization.getStartCheatFlags());
 
         GameFrame frame = new GameFrame(units,
                                         this.initialization.createMovementContext(),

@@ -127,7 +127,7 @@ final class LanTopVsBottomStartTest {
             lobbyData[LanLobby.LOBBY_DATA_COLORS + slot] = (byte) LobbyResolution.COLOR_NONE;
         }
 
-        LobbyResolution.Table table = LanLobby.createResolutionTable(LanLobby.createGameSettings(setup), lobby, lobbyData);
+        LobbyResolution.Table table = LanLobby.createResolutionTable(TOP_VS_BOTTOM_4, LanLobby.createGameSettings(setup), lobby, lobbyData);
         LobbyResolution.Options resolution = LanLobby.createResolutionOptions(TOP_VS_BOTTOM_4);
         LobbyResolution.Result result = LobbyResolution.resolve(table, resolution, seed);
 

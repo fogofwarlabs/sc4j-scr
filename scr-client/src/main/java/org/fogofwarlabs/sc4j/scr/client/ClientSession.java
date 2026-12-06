@@ -27,6 +27,8 @@ import org.fogofwarlabs.sc4j.scr.client.audio.ScrSoundPlayer;
 import org.fogofwarlabs.sc4j.scr.client.glue.lobby.FileBrowserScreen;
 import org.fogofwarlabs.sc4j.scr.client.glue.lobby.GameTemplates;
 import org.fogofwarlabs.sc4j.scr.client.glue.popup.GlueSavePopup;
+import org.fogofwarlabs.sc4j.scr.client.ui.PlayerColorMode;
+import org.fogofwarlabs.sc4j.scr.client.ui.PlayerColorUtils;
 import org.fogofwarlabs.sc4j.scr.client.ui.command.InterfaceSelection;
 import org.fogofwarlabs.sc4j.scr.client.ui.console.ScrDisplayPanels;
 import org.fogofwarlabs.sc4j.scr.client.ui.text.ForceNamesUtils;
@@ -63,15 +65,13 @@ import org.fogofwarlabs.sc4j.scr.game.session.setup.CampaignMissions;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.GameTemplate;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.MeleeGameSetup;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.SavedGamePlayers;
-import org.fogofwarlabs.sc4j.scr.game.state.Game;
-import org.fogofwarlabs.sc4j.scr.game.state.GameData;
-import org.fogofwarlabs.sc4j.scr.game.state.GameEnd;
-import org.fogofwarlabs.sc4j.scr.game.state.GameLoader;
+import org.fogofwarlabs.sc4j.scr.game.state.*;
 import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerContext;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.NativeCodeConstants;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.LocalInterfaceState;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.LocalView;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
+import org.fogofwarlabs.sc4j.scr.game.unit.UnitCreationContext;
 import org.fogofwarlabs.sc4j.scr.game.visibility.LocalVision;
 import org.fogofwarlabs.sc4j.scr.net.lan.LanClient;
 import org.fogofwarlabs.sc4j.scr.net.provider.ProviderPeer;
@@ -88,10 +88,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
-import java.util.function.BooleanSupplier;
-import java.util.function.Consumer;
-import java.util.function.LongConsumer;
-import java.util.function.LongSupplier;
+import java.util.function.*;
 
 /**
  * Owns replay assets, the common runtime, camera and separate map inspection selection. Map records never stand in for initialized game units.
@@ -911,22 +908,27 @@ public final class ClientSession implements AutoCloseable {
     }
 
     /**
-     * Returns the color a chat line names its sender in: the color the sender is shown in ({@link PlayerColorRows#getPlayerColor}).
+     * Returns the color a player is shown in under a player color mode ({@link PlayerColorUtils#getShownColor}): the color a chat line names its
+     * sender in and the HD team color of the player's units.
      *
-     * @param target  the game state
-     * @param palette the tileset's {@code .wpe} palette
-     * @param slot    the sender slot
+     * @param target    the game state
+     * @param palette   the packed {@code 0xRRGGBBAA} color of each palette index of the tileset
+     * @param colorMode the player color mode ({@link PlayerColorMode#getMode})
+     * @param slot      the player slot
      * @return the packed {@code 0xRRGGBBAA} color, or {@code 0} if unavailable
      */
-    private static int getChatNameColor(@NotNull Game target, @NotNull Palette palette, int slot) {
+    private static int getShownColor(@NotNull Game target, @NotNull IntUnaryOperator palette, int colorMode, int slot) {
         PlayerColorRows rows = slot >= 0 && slot < PlayerTable.PLAYER_SLOTS ? target.getPlayerTable().getPlayerColorRows() : null;
 
         if (rows == null) {
             return 0;
         }
 
-        // The palette's colors are 0xAARRGGBB; the chat takes them as 0xRRGGBBAA.
-        return rows.getPlayerColor(slot, index -> palette.getColor(index) << Byte.SIZE | Byte.toUnsignedInt(OverlayPass.OPAQUE_ALPHA));
+        UnitCreationContext creation = target.getUnitSystem().getUnitCreationContext();
+        int localPlayer = creation != null ? creation.getLocalPlayer() : -1;
+
+        return PlayerColorUtils.getShownColor(target.getPlayerTable(), rows, palette, colorMode, target.getLocalVision().isReplayOrObserver(),
+                                              localPlayer, slot);
     }
 
     private final @NotNull ScrInstallation installation;
@@ -991,6 +993,18 @@ public final class ClientSession implements AutoCloseable {
     private ReplayCommandExecutor.@Nullable PlaybackControl playbackControl;
 
     private @NotNull MusicRotation musicRotation;
+    /**
+     * The cheat flags of the previous game of the client process, of which each start of the session keeps {@link GameCheats#KEPT_FLAGS}.
+     */
+    private int previousCheatFlags;
+    /**
+     * The client's player color mode, which the chat names and the HD team colors follow.
+     */
+    private @NotNull PlayerColorMode playerColorMode;
+    /**
+     * The packed {@code 0xRRGGBBAA} color of each palette index of the map's tileset, or {@code null} before the first startup.
+     */
+    private @Nullable IntUnaryOperator tilesetColors;
 
     private int screenWidth;
     private int screenHeight;
@@ -1175,7 +1189,10 @@ public final class ClientSession implements AutoCloseable {
         this.replaySpeedSetting = GameSpeed.PRISTINE_SPEED;
         this.playbackControl    = null;
 
-        this.musicRotation = new MusicRotation();
+        this.musicRotation      = new MusicRotation();
+        this.previousCheatFlags = 0;
+        this.playerColorMode    = new PlayerColorMode();
+        this.tilesetColors      = null;
 
         this.screenWidth  = StartScreenUtils.DEFAULT_SCREEN_WIDTH;
         this.screenHeight = StartScreenUtils.DEFAULT_SCREEN_HEIGHT;
@@ -1805,6 +1822,27 @@ public final class ClientSession implements AutoCloseable {
     }
 
     /**
+     * Sets the cheat flags of the previous game of the client process, of which the game keeps {@link GameCheats#KEPT_FLAGS}
+     * ({@link ReplayInitialization#setPreviousCheatFlags}). A session that is not given them starts as the first game of a process; a restart
+     * of the session keeps them from the game it restarts.
+     *
+     * @param previousCheatFlags the cheat flags at the end of the previous game
+     */
+    public void setPreviousCheatFlags(int previousCheatFlags) {
+        this.previousCheatFlags = previousCheatFlags;
+    }
+
+    /**
+     * Sets the player color mode of the client process, which the chat names and the HD team colors follow. A session that is not given one keeps
+     * its own, starting with player colors.
+     *
+     * @param playerColorMode the client process's player color mode
+     */
+    public void setPlayerColorMode(@NotNull PlayerColorMode playerColorMode) {
+        this.playerColorMode = playerColorMode;
+    }
+
+    /**
      * @return the host uptime clock of the client platform ({@link #setHostTickClock})
      */
     public @NotNull HostTickClock getHostTickClock() {
@@ -2069,6 +2107,40 @@ public final class ClientSession implements AutoCloseable {
      */
     public int getTriggerLocalPlayer() {
         return this.state.getTriggerContext() == null ? -1 : this.state.getTriggerContext().getLocalPlayer();
+    }
+
+    /**
+     * Returns the color a player is shown in under the client's player color mode ({@link PlayerColorUtils#getShownColor}).
+     *
+     * @param player the player slot
+     * @return the packed {@code 0xRRGGBBAA} color, or {@code 0} before the first startup or without player color rows
+     */
+    public int getShownColor(int player) {
+        IntUnaryOperator colors = this.tilesetColors;
+
+        return colors == null ? 0 : getShownColor(this.state, colors, this.playerColorMode.getMode(), player);
+    }
+
+    /**
+     * Copies the unit color rows the player slots are shown with under the client's player color mode ({@link PlayerColorUtils#copyShownRows}).
+     *
+     * @param destination the array receiving the eight palette indices of every player slot, left unchanged without player color rows
+     * @throws IOException if the {@code tunit.pcx} rows cannot be read
+     */
+    public void copyShownRows(byte @NotNull [] destination) throws IOException {
+        PlayerTable players = this.state.getPlayerTable();
+        PlayerColorRows rows = players.getPlayerColorRows();
+
+        if (rows == null) {
+            return;
+        }
+
+        UnitCreationContext creation = this.state.getUnitSystem().getUnitCreationContext();
+        int localPlayer = creation != null ? creation.getLocalPlayer() : -1;
+
+        PlayerColorUtils.copyShownRows(players, rows, this.gameData.getPlayerColorTables(),
+                                       this.playerColorMode.getMode(), this.state.getLocalVision().isReplayOrObserver(), localPlayer,
+                                       destination);
     }
 
     /**
@@ -2581,6 +2653,7 @@ public final class ClientSession implements AutoCloseable {
 
         created.setScreenSize(this.screenWidth, this.screenHeight);
         created.setHostTickSource(timing);
+        created.getInitialization().setPreviousCheatFlags(this.previousCheatFlags);
 
         if (this.liveGame == null && this.interactiveReplay) {
             created.useNativeReplayLocalPlayer();
@@ -2607,9 +2680,13 @@ public final class ClientSession implements AutoCloseable {
             this.textTables.install(messageLines);
         }
 
-        Palette chatPalette = this.getResources().load(ResourceTypes.PALETTE, ScrResourceKeys.ofTilesetPalette(this.mapFile.getTileset()));
+        Palette palette = this.getResources().load(ResourceTypes.PALETTE, ScrResourceKeys.ofTilesetPalette(this.mapFile.getTileset()));
+        // The palette's colors are 0xAARRGGBB; the chat and the scene take them as 0xRRGGBBAA.
+        IntUnaryOperator tilesetColors = index -> palette.getColor(index) << Byte.SIZE | Byte.toUnsignedInt(OverlayPass.OPAQUE_ALPHA);
 
-        messageLines.setNameColors(slot -> getChatNameColor(game, chatPalette, slot));
+        this.tilesetColors = tilesetColors;
+
+        messageLines.setNameColors(slot -> getShownColor(game, tilesetColors, this.playerColorMode.getMode(), slot));
         messageLines.setTeamForceNames(slot -> this.isTeamGame()
                                                ? this.getForceDisplayName(game.getPlayerTable().requirePlayer(slot).getTeam())
                                                : null);
@@ -3446,6 +3523,9 @@ public final class ClientSession implements AutoCloseable {
         boolean restartPlayback = this.playbackRequested;
         LocalVision previousVision = this.state.getLocalVision();
         GameSpeed previousTiming = this.runtime == null ? null : this.runtime.getFrameTiming();
+
+        // The restarted game keeps cheat flags of the game it replaces.
+        this.previousCheatFlags = this.state.getCheatFlags();
 
         this.clearRestartState();
         this.useGame(initialState);

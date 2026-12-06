@@ -130,7 +130,7 @@ final class BuildingMoveTest {
                     int snappedX = UnitBuildingMove.snapToTileGrid(x, halfWidth, game.getMap().getWidth() * TerrainTileset.TILE_SIZE);
                     int snappedY = UnitBuildingMove.snapToTileGrid(y, halfHeight, game.getMap().getHeight() * TerrainTileset.TILE_SIZE);
 
-                    if (game.getUnitPlacement().evaluateTriggerMove(depot.getOwnerIndex(), type,
+                    if (game.getUnitPlacement().evaluateTriggerSite(depot.getOwnerIndex(), type,
                                                                     snappedX / TerrainTileset.TILE_SIZE - halfWidth / TerrainTileset.TILE_SIZE,
                                                                     snappedY / TerrainTileset.TILE_SIZE -
                                                                     halfHeight / TerrainTileset.TILE_SIZE) == PlacementResult.VALID) {
@@ -144,7 +144,7 @@ final class BuildingMoveTest {
 
             Assertions.assertTrue(targetX >= 0, "An open site exists near the depot.");
             Assertions.assertEquals(PLACEMENT_BLOCKED_CODE,
-                                    game.getUnitPlacement().evaluateTriggerMove(depot.getOwnerIndex(), type,
+                                    game.getUnitPlacement().evaluateTriggerSite(depot.getOwnerIndex(), type,
                                                                                 previousX / TerrainTileset.TILE_SIZE -
                                                                                 halfWidth / TerrainTileset.TILE_SIZE,
                                                                                 previousY / TerrainTileset.TILE_SIZE -
@@ -241,7 +241,7 @@ final class BuildingMoveTest {
                     int centerTile = (snappedY / TerrainTileset.TILE_SIZE) * mapWidth + snappedX / TerrainTileset.TILE_SIZE;
 
                     if (!TerrainTileset.isCreepTile(game.getMap().getTileId(centerTile)) &&
-                        game.getUnitPlacement().evaluateTriggerMove(spawningPool.getOwnerIndex(), type,
+                        game.getUnitPlacement().evaluateTriggerSite(spawningPool.getOwnerIndex(), type,
                                                                     snappedX / TerrainTileset.TILE_SIZE - halfWidth / TerrainTileset.TILE_SIZE,
                                                                     snappedY / TerrainTileset.TILE_SIZE -
                                                                     halfHeight / TerrainTileset.TILE_SIZE) == PlacementResult.VALID) {

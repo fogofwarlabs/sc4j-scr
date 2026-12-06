@@ -351,6 +351,20 @@ public final class GameViewport implements InterfaceTransform {
         return Math.round(this.playRows / zoom);
     }
 
+    /**
+     * Returns the rows a camera jump centers a point in, those of trigger Center View: the game view height at the zoom
+     * ({@link #getViewTileHeight}) while the play view is the whole height ({@link #isFullHeightView}), else {@link LocalView#calculatePlayViewRows}
+     * of it, also in a window narrower than {@code 4:3}.
+     *
+     * @param zoom the camera scale
+     * @return the rows in whole map pixels
+     */
+    public int getCenteringMapRows(float zoom) {
+        int rows = this.getViewTileHeight(zoom);
+
+        return this.isFullHeightView() ? rows : LocalView.calculatePlayViewRows(rows);
+    }
+
 
     /**
      * Sets the window: its interface surface, whose framebuffer pixels are the screen pixels.

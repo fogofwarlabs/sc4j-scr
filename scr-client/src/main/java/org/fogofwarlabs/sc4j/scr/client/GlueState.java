@@ -11,10 +11,12 @@ import org.fogofwarlabs.sc4j.manifest.settings.SettingKey;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues;
 import org.fogofwarlabs.sc4j.scr.client.configuration.*;
 import org.fogofwarlabs.sc4j.scr.client.glue.*;
+import org.fogofwarlabs.sc4j.scr.client.glue.lobby.LanLaunch;
 import org.fogofwarlabs.sc4j.scr.client.glue.popup.GlueLoadPopup;
 import org.fogofwarlabs.sc4j.scr.client.glue.popup.GlueSavePopup;
 import org.fogofwarlabs.sc4j.scr.client.glue.score.GlueResume;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.ScrDialog;
+import org.fogofwarlabs.sc4j.scr.game.session.setup.MeleeGameSetup;
 import org.fogofwarlabs.sc4j.scr.render.hd.HdRenderAssets;
 import org.fogofwarlabs.sc4j.scr.render.ui.InterfaceFonts;
 import org.jetbrains.annotations.NotNull;
@@ -32,15 +34,6 @@ import java.util.function.Predicate;
  */
 final class GlueState implements ClientState {
     private static final @NotNull Logger LOGGER = Logger.of(GlueState.class);
-
-    /**
-     * Developer path for text screenshots: {@code -Dsc4j.glueScreen=MAIN_MENU|CAMPAIGN|CUSTOM_GAME|REPLAY_LIST}.
-     */
-    private static final @NotNull String GLUE_SCREEN_PROPERTY = "sc4j.glueScreen";
-    /**
-     * Developer switch of {@link #GLUE_SCREEN_PROPERTY}: {@code -Dsc4j.glueExpansion=true} opens the screen as after choosing Brood War.
-     */
-    private static final @NotNull String GLUE_EXPANSION_PROPERTY = "sc4j.glueExpansion";
 
     /**
      * The network text key of the replay-load error.
@@ -72,6 +65,10 @@ final class GlueState implements ClientState {
 
     private @Nullable GlueInterface glue;
     private boolean unavailable;
+    /**
+     * Whether the menus opened the lobby of the launch options' LAN game ({@code --lan}), which they do once.
+     */
+    private boolean lanLaunched;
 
     private @Nullable String pendingError;
     private @Nullable GlueResume resume;
@@ -93,6 +90,7 @@ final class GlueState implements ClientState {
 
         this.glue        = null;
         this.unavailable = false;
+        this.lanLaunched = false;
 
         this.pendingError = null;
         this.resume       = null;
@@ -315,7 +313,7 @@ final class GlueState implements ClientState {
 
     /**
      * Opens the glue on the client's resources: at the resume screen when a game has ended, else at the title screen, or with its empty screen
-     * over a running game.
+     * over a running game. The first opening without a game shows the lobby of the launch options' LAN game ({@code --lan}).
      *
      * @param client       the client resources
      * @param locale       the text locale
@@ -360,14 +358,14 @@ final class GlueState implements ClientState {
             throw exception;
         }
 
-        String screen = System.getProperty(GLUE_SCREEN_PROPERTY);
+        ClientOptions.Melee melee = this.options.getMelee();
 
-        if (screen != null) {
-            if (Boolean.getBoolean(GLUE_EXPANSION_PROPERTY)) {
-                opened.setExpansion(true);
-            }
+        if (melee != null && melee.isLan() && !this.lanLaunched) {
+            this.lanLaunched = true;
 
-            opened.showScreen(GlueNavigator.Destination.valueOf(screen));
+            opened.startLanLaunch(new LanLaunch(melee.getMap(), melee.isUsingMapSettings(), MeleeGameSetup.parseRace(melee.getRace()),
+                                                melee.parseComputerRaces(),
+                                                melee.getSpeed()));
         }
     }
 

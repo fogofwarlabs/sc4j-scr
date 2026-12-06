@@ -59,6 +59,12 @@ public final class CreateGameScreen extends FileBrowserScreen {
      */
     static final @NotNull String BAD_GAME_TYPE_KEY = "gameBADGAMETYPE";
     /**
+     * The message keys for a network that cannot be opened, a game that cannot be created and a map that cannot be read or has no start slots.
+     */
+    static final @NotNull String NETWORK_ERROR_KEY = "gameNETWORKERROR";
+    static final @NotNull String CREATE_ERROR_KEY = "gameCREATEERROR";
+    static final @NotNull String INVALID_MAP_KEY = "gameINVALIDMAP";
+    /**
      * The height of a drop-down's control: the local network's create game drop-downs ({@code gluCreat} {@code 17}, {@code 18}: {@code 172}
      * x {@code 20}, small text), which the room filter's and the status drop-down take; the create page's drop-downs are as high as their bar.
      */
@@ -267,9 +273,6 @@ public final class CreateGameScreen extends FileBrowserScreen {
     private static final @NotNull String HORIZONTAL_SLIDER_FLAG = "SBS_HORZ";
 
     private static final @NotNull String PASSWORD_KEY = "bnet118_legacyFlow_password";
-    private static final @NotNull String NETWORK_ERROR_KEY = "gameNETWORKERROR";
-    private static final @NotNull String CREATE_ERROR_KEY = "gameCREATEERROR";
-    private static final @NotNull String INVALID_MAP_KEY = "gameINVALIDMAP";
 
     /**
      * Reads the game flags from the custom-hotkeys and extended-unit-limits settings, both enabled by default.

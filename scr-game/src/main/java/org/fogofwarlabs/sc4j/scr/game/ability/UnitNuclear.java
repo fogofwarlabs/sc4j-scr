@@ -376,9 +376,7 @@ public final class UnitNuclear {
 
                 int topY = units.getDimensionUp(type);
 
-                this.game.getEngineGame().getSystem(MovementSystem.KEY).setDestination(missile, sprite.getX(), topY);
-                missile.setDirectionTargetX(sprite.getX());
-                missile.setDirectionTargetY(topY);
+                this.game.getUnitPointMovement().moveToPoint(missile, sprite.getX(), topY);
                 missile.setOrderTimer(LAUNCH_RISE_TIMER);
                 missile.setPrimaryOrderState(LAUNCH_STATE_RISING);
             }
@@ -415,9 +413,7 @@ public final class UnitNuclear {
 
                     this.game.getUnitPositioning().move(missile, appearX, appearY);
                     missile.resetDirection(this.game, DESCENT_DIRECTION);
-                    this.game.getEngineGame().getSystem(MovementSystem.KEY).setDestination(missile, targetX, targetY);
-                    missile.setDirectionTargetX(targetX);
-                    missile.setDirectionTargetY(targetY);
+                    this.game.getUnitPointMovement().moveToPoint(missile, targetX, targetY);
                     this.game.getUnitVisibility().show(missile, this.game.getUnitSystem().requireUnitCreationContext().isFoliageEnabled());
                     missile.setPrimaryOrderState(LAUNCH_STATE_DESCENDING);
                 }

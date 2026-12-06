@@ -5,6 +5,7 @@ import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesException;
 import org.fogofwarlabs.sc4j.scr.client.audio.SoundSettings;
 import org.fogofwarlabs.sc4j.scr.client.ui.input.HotkeyBindingsUtils;
 import org.fogofwarlabs.sc4j.scr.client.ui.input.HotkeyProfile;
+import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.SoundPathResolver;
 import org.fogofwarlabs.sc4j.scr.render.hd.HdRenderAssets;
 import org.jetbrains.annotations.NotNull;
@@ -19,7 +20,7 @@ import java.util.Map;
 
 /**
  * Verifies the launch options schema and the rules between launch options, the replay camera, audio set, renderer and seek options, the
- * startup tips of hidden runs, and file paths under the mod's storage folder; and the run's options with synthetic saved values: the client
+ * startup tips and the end of hidden runs, the LAN start of a melee or Use Map Settings game, and file paths under the mod's storage folder; and the run's options with synthetic saved values: the client
  * starts with the values the options hold, applies the options changed later in the run, and launch options override the options for the run.
  */
 final class ClientOptionsTest {
@@ -86,6 +87,14 @@ final class ClientOptionsTest {
         Assertions.assertThrows(IllegalArgumentException.class, () -> ClientLaunchScenario.createOptions("--hidden"));
         Assertions.assertThrows(SettingValuesException.class, () -> ClientLaunchScenario.createOptions("--frames", "0"));
         Assertions.assertThrows(SettingValuesException.class, () -> ClientLaunchScenario.createOptions("--frames", "-1"));
+    }
+
+    @Test
+    void create_should_run_a_hidden_window_with_an_input_script_without_a_frame_limit() throws SettingValuesException {
+        ClientOptions options = ClientLaunchScenario.createOptions("--ums", "b.scx", "--hidden", "--input-script", "steps.txt");
+
+        Assertions.assertTrue(options.isHidden());
+        Assertions.assertEquals(0, options.getFrameLimit(), "the game's end and the score screen end the run, not a frame count");
     }
 
     @Test
@@ -214,6 +223,42 @@ final class ClientOptionsTest {
     }
 
     @Test
+    void create_should_host_a_melee_or_use_map_settings_game_as_a_lan_game_and_refuse_the_other_forms() throws SettingValuesException {
+        ClientOptions.Melee melee = ClientLaunchScenario.createOptions("--melee", "a.scm", "--race", "zerg", "--computer", "protoss,random", "--lan")
+                                                        .getMelee();
+        ClientOptions.Melee ums = ClientLaunchScenario.createOptions("--ums", "b.scx", "--lan").getMelee();
+        ClientOptions.Melee direct = ClientLaunchScenario.createOptions("--melee", "a.scm", "--computer", "zerg").getMelee();
+
+        Assertions.assertNotNull(melee);
+        Assertions.assertTrue(melee.isLan());
+        Assertions.assertArrayEquals(new int[]{ScrRaceIds.PROTOSS, ScrRaceIds.RANDOM}, melee.parseComputerRaces());
+        Assertions.assertNotNull(ums);
+        Assertions.assertTrue(ums.isLan());
+        Assertions.assertTrue(ums.isUsingMapSettings());
+        Assertions.assertEquals(0, ums.parseComputerRaces().length);
+        Assertions.assertNotNull(direct);
+        Assertions.assertFalse(direct.isLan());
+
+        Assertions.assertThrows(IllegalArgumentException.class, () -> ClientLaunchScenario.createOptions("--lan"));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> ClientLaunchScenario.createOptions("--campaign", "0", "--lan"));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> ClientLaunchScenario.createOptions("--ums", "b.scx", "--lan", "--slot", "1"));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> ClientLaunchScenario.createOptions("--melee", "a.scm", "--lan", "--name", "x"));
+        Assertions.assertThrows(IllegalArgumentException.class,
+                                () -> ClientLaunchScenario.createOptions("--melee", "a.scm", "--lan", "--computer", "elf"));
+    }
+
+    @Test
+    void create_should_refuse_a_direct_melee_game_without_a_computer() throws SettingValuesException {
+        IllegalArgumentException refusal = Assertions.assertThrows(IllegalArgumentException.class,
+                                                                   () -> ClientLaunchScenario.createOptions("--melee", "a.scm"));
+
+        Assertions.assertEquals("--melee without --lan requires --computer.", refusal.getMessage());
+        Assertions.assertThrows(IllegalArgumentException.class, () -> ClientLaunchScenario.createOptions("--melee", "a.scm", "--computer", " "));
+        Assertions.assertNotNull(ClientLaunchScenario.createOptions("--melee", "a.scm", "--lan").getMelee(), "a LAN lobby applies its own start checks");
+        Assertions.assertNotNull(ClientLaunchScenario.createOptions("--ums", "b.scx").getMelee());
+    }
+
+    @Test
     void create_should_resolve_relative_files_under_the_storage_folder_and_preserve_absolute_files() throws SettingValuesException {
         Path root = Path.of("chosen root").toAbsolutePath().normalize();
         Path absoluteReplay = Path.of("outside root", "game.rep").toAbsolutePath();
@@ -234,7 +279,8 @@ final class ClientOptionsTest {
     @Test
     void create_should_place_paths_under_a_given_root(@TempDir @NotNull Path root) throws SettingValuesException {
         InstallLayout layout = ClientLaunchScenario.createLayout(root.resolve("userdata").resolve("mods").resolve("scr"));
-        ClientOptions options = ClientLaunchScenario.createOptions(layout, null, "--data", "game data", "--melee", "maps/game.scm");
+        ClientOptions options = ClientLaunchScenario.createOptions(layout, null, "--data", "game data",
+                                                                   "--melee", "maps/game.scm", "--computer", "random");
         ClientOptions.Melee melee = options.getMelee();
 
         Assertions.assertSame(layout, options.getInstallLayout());

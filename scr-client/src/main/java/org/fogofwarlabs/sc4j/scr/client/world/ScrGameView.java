@@ -882,6 +882,23 @@ public final class ScrGameView implements GameView {
     }
 
     /**
+     * Tells whether the game's plugins hide a dialog of the console: a plugin hides the console ({@link #isConsoleHidden}), or the console
+     * placement hides the dialog ({@link ScrConsolePlacement#isDialogHidden}).
+     *
+     * @param dialog the dialog
+     * @return {@code true} if the dialog is hidden, {@code false} otherwise
+     */
+    public boolean isDialogHidden(ScrConsolePlacement.@NotNull Dialog dialog) {
+        if (this.isConsoleHidden()) {
+            return true;
+        }
+
+        ScrConsolePlacement placement = this.findConsolePlacement();
+
+        return placement != null && placement.isDialogHidden(dialog);
+    }
+
+    /**
      * @param input a kind of the local player's camera input
      * @return {@code true} if a plugin of the game blocks the input ({@link ScrGamePlugin#isCameraInputBlocked}), {@code false} otherwise
      */

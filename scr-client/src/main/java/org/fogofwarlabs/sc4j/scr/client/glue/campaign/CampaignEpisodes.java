@@ -9,7 +9,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Stores campaign episode entries and selects unlocked missions, cinematics and scenario continuations.
+ * Stores campaign episode entries and selects unlocked missions, cinematics, scenario continuations and typed mission choices.
  */
 public final class CampaignEpisodes {
     /**
@@ -23,6 +23,10 @@ public final class CampaignEpisodes {
      * The race bits of the race field; the bits above are entry flags.
      */
     private static final int RACE_MASK = 0xFF;
+    /**
+     * The entry flag bits of the race field, set for a variant entry: a branch or bonus mission after the entry it belongs to.
+     */
+    private static final int VARIANT_FLAG_MASK = 0xFF00;
 
     /**
      * The table end: the terminating entry {@code {0, 0, 0, race}}.
@@ -41,6 +45,23 @@ public final class CampaignEpisodes {
      */
     private static final @NotNull String ORIGINAL_SCENARIO_EXTENSION = ".SCM";
     private static final char EXTENSION_SEPARATOR = '.';
+
+    /**
+     * The mission a typed mission choice never selects: the secret mission.
+     */
+    private static final int SECRET_MISSION = 63;
+    /**
+     * The radix of the typed mission number.
+     */
+    private static final int MISSION_NUMBER_RADIX = 10;
+    /**
+     * The magnitude a typed mission number saturates at: one past the largest {@code int}, the smallest {@code int} when negated.
+     */
+    private static final long MISSION_NUMBER_LIMIT = 1L << (Integer.SIZE - 1);
+    /**
+     * The variant letter of the counted entry itself; each following letter selects the next variant entry.
+     */
+    private static final char FIRST_VARIANT_LETTER = 'a';
 
     /**
      * The original Zerg episode.
@@ -190,6 +211,38 @@ public final class CampaignEpisodes {
     }
 
     /**
+     * The episode prefixes of a typed mission choice, in the order a line is matched against them.
+     */
+    private enum MissionPrefix {
+        TERRAN("terran", CharacterFile.Race.TERRAN, 0, false),
+        ZERG("zerg", CharacterFile.Race.ZERG, 1, false),
+        PROTOSS("protoss", CharacterFile.Race.PROTOSS, 1, false),
+        EXPANSION_TERRAN("xterran", CharacterFile.Race.TERRAN, 1, true),
+        EXPANSION_ZERG("xzerg", CharacterFile.Race.ZERG, 1, true),
+        EXPANSION_PROTOSS("xprotoss", CharacterFile.Race.PROTOSS, 1, true);
+
+        private final @NotNull String text;
+        private final CharacterFile.@NotNull Race episode;
+        private final int firstNumber;
+        private final boolean expansion;
+
+        /**
+         * Creates a {@link MissionPrefix} instance.
+         *
+         * @param text        the prefix text in lower case
+         * @param episode     the episode it selects
+         * @param firstNumber the number of the episode's first mission
+         * @param expansion   whether it selects a Brood War episode
+         */
+        MissionPrefix(@NotNull String text, CharacterFile.@NotNull Race episode, int firstNumber, boolean expansion) {
+            this.text        = text;
+            this.episode     = episode;
+            this.firstNumber = firstNumber;
+            this.expansion   = expansion;
+        }
+    }
+
+    /**
      * Creates a {@link Entry} instance at the first position of the requested campaign episode.
      *
      * @param expansion {@code true} for Brood War
@@ -269,6 +322,130 @@ public final class CampaignEpisodes {
         }
 
         return null;
+    }
+
+    /**
+     * Finds the campaign mission a typed line chooses. The line starts with an episode prefix ({@code terran}, {@code zerg}, {@code protoss},
+     * and {@code xterran}, {@code xzerg}, {@code xprotoss} for Brood War; ASCII case ignored), and only the first matching prefix is tried. A
+     * decimal number follows, after optional white space and sign; without digits it counts as {@code 0}. The number less the episode's first
+     * number counts the episode's entries without cinematic that are no variant. A letter after the number picks the counted entry
+     * ({@code a}) or the variant entry that many places after it ({@code b} the first); any other character after the number is read as such a
+     * letter and fails. The secret mission is never chosen.
+     *
+     * @param line the typed line
+     * @return the chosen mission entry, or {@code null} if the line chooses none
+     */
+    public static @Nullable Entry findTypedMission(@NotNull String line) {
+        for (MissionPrefix prefix : MissionPrefix.values()) {
+            if (startsWithIgnoringAsciiCase(line, prefix.text)) {
+                Entry entry = findNumberedMission(line, prefix.text.length(), prefix);
+
+                return entry == null || entry.getMission() == SECRET_MISSION ? null : entry;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Finds the mission entry of the number and variant letter after a prefix of a typed mission choice.
+     *
+     * @param line   the typed line
+     * @param start  the index after the prefix
+     * @param prefix the matched prefix
+     * @return the entry, or {@code null} if the number or the letter names no entry
+     */
+    private static @Nullable Entry findNumberedMission(@NotNull String line, int start, @NotNull MissionPrefix prefix) {
+        int index = start;
+
+        while (index < line.length() && isSpace(line.charAt(index))) {
+            index++;
+        }
+
+        boolean negative = index < line.length() && line.charAt(index) == '-';
+
+        if (index < line.length() && (negative || line.charAt(index) == '+')) {
+            index++;
+        }
+
+        int digitsStart = index;
+        long magnitude = 0;
+
+        while (index < line.length() && line.charAt(index) >= '0' && line.charAt(index) <= '9') {
+            magnitude = Math.min(magnitude * MISSION_NUMBER_RADIX + (line.charAt(index) - '0'), MISSION_NUMBER_LIMIT);
+            index++;
+        }
+
+        // Without digits the number is 0 and the letter is read right after the prefix.
+        int numberEnd = index == digitsStart ? start : index;
+        int number = Math.clamp(negative ? -magnitude : magnitude, Integer.MIN_VALUE, Integer.MAX_VALUE);
+        int remaining = number - prefix.firstNumber;
+
+        if (remaining < 0) {
+            return null;
+        }
+
+        int[][] entries = getScenarioTable(prefix.expansion, prefix.episode);
+        int entry = 0;
+
+        while (entries[entry][MISSION_FIELD] != TERMINATOR) {
+            if (entries[entry][CINEMATIC_FIELD] == NO_CINEMATIC && !isVariant(entries[entry]) && remaining-- == 0) {
+                break;
+            }
+
+            entry++;
+        }
+
+        if (entries[entry][MISSION_FIELD] == TERMINATOR) {
+            return null;
+        }
+
+        if (numberEnd < line.length()) {
+            // Each step past the letter a moves to the next entry, which must be a variant.
+            int steps = toAsciiLowerCase(line.charAt(numberEnd)) - FIRST_VARIANT_LETTER;
+
+            while (steps != 0) {
+                steps--;
+
+                if (entries[entry][MISSION_FIELD] == TERMINATOR) {
+                    return null;
+                }
+
+                entry++;
+
+                if (!isVariant(entries[entry])) {
+                    return null;
+                }
+            }
+        }
+
+        return entries[entry][MISSION_FIELD] == TERMINATOR ? null : new Entry(prefix.expansion, prefix.episode, entry);
+    }
+
+    private static boolean isVariant(int @NotNull [] fields) {
+        return (fields[RACE_FIELD] & VARIANT_FLAG_MASK) != 0;
+    }
+
+    private static boolean startsWithIgnoringAsciiCase(@NotNull String line, @NotNull String prefix) {
+        if (line.length() < prefix.length()) {
+            return false;
+        }
+
+        for (int index = 0; index < prefix.length(); index++) {
+            if (toAsciiLowerCase(line.charAt(index)) != prefix.charAt(index)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private static char toAsciiLowerCase(char character) {
+        return character >= 'A' && character <= 'Z' ? (char) (character + ('a' - 'A')) : character;
+    }
+
+    private static boolean isSpace(char character) {
+        return character == ' ' || character >= '\t' && character <= '\r';
     }
 
     private static int @NotNull [] @NotNull [] getScenarioTable(boolean expansion, CharacterFile.@NotNull Race episode) {

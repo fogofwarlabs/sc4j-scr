@@ -15,6 +15,7 @@ import org.fogofwarlabs.sc4j.scr.data.type.ScrFlingyTypeView;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrWeaponTypeView;
 import org.fogofwarlabs.sc4j.scr.data.type.constant.UnitTypeFlags;
 import org.fogofwarlabs.sc4j.scr.data.type.constant.WeaponBehaviors;
+import org.fogofwarlabs.sc4j.scr.game.extension.ScrSimulationPlugin;
 import org.fogofwarlabs.sc4j.scr.game.extension.ScrSimulationPlugins;
 import org.fogofwarlabs.sc4j.scr.game.movement.*;
 import org.fogofwarlabs.sc4j.scr.game.save.SaveReferences;
@@ -697,6 +698,11 @@ public final class ProjectilePhase {
                 hash = HASH_MULTIPLIER * hash + bullet.getMovementDirection();
                 hash = HASH_MULTIPLIER * hash + bullet.getCurrentSpeed();
                 hash = HASH_MULTIPLIER * hash + bullet.getNextSpeed();
+
+                // Only a held bullet adds its flag, so a game without held bullets keeps its hash.
+                if (bullet.held) {
+                    hash = HASH_MULTIPLIER * hash + 1;
+                }
             }
 
             return hash;
@@ -830,6 +836,10 @@ public final class ProjectilePhase {
         int orderSignal;
         int remainingTime;
         int hitFlags;
+        /**
+         * Whether an extension holds the bullet ({@link #setHeld}).
+         */
+        boolean held;
 
         @Nullable Unit targetUnit;
         int targetX;
@@ -861,6 +871,7 @@ public final class ProjectilePhase {
             this.orderSignal   = 0;
             this.remainingTime = 0;
             this.hitFlags      = 0;
+            this.held          = false;
 
             this.targetUnit           = null;
             this.targetX              = 0;
@@ -890,6 +901,7 @@ public final class ProjectilePhase {
             this.orderSignal   = 0;
             this.remainingTime = 0;
             this.hitFlags      = 0;
+            this.held          = false;
 
             this.targetUnit           = null;
             this.targetX              = 0;
@@ -982,6 +994,26 @@ public final class ProjectilePhase {
          */
         public void setRemainingTime(int remainingTime) {
             this.remainingTime = remainingTime & BYTE_MASK;
+        }
+
+        /**
+         * @return {@code true} if an extension holds the bullet ({@link #setHeld}), {@code false} otherwise
+         */
+        public boolean isHeld() {
+            return this.held;
+        }
+
+        /**
+         * Sets whether the bullet is held. A held bullet runs neither its image script nor its order state (movement, remaining time, bounces,
+         * hit, damage over time) from the next frame on; its sprite's tile visibility is still updated and it keeps its place in the active list.
+         * The death of its target or source clears the reference as for every bullet, and the released bullet goes on without it. A created
+         * bullet starts released. A saved game does not keep the flag, so an extension that holds bullets refuses the saves that would release
+         * them ({@link ScrSimulationPlugin#allowsSave()}).
+         *
+         * @param held {@code true} to hold the bullet, {@code false} to release it
+         */
+        public void setHeld(boolean held) {
+            this.held = held;
         }
 
         /**
@@ -1201,7 +1233,8 @@ public final class ProjectilePhase {
          * Writes this part of the simulation state.
          * <p>
          * Writes the position, whether the bullet is active and its generation, the owner, weapon and behavior, the order state and signal, the
-         * remaining time and the hit flags, the target position, the remaining bounces and the near target index, and the flingy type.
+         * remaining time, the hit flags and whether the bullet is held, the target position, the remaining bounces and the near target index, and
+         * the flingy type.
          *
          * @param writer the writer of the snapshot
          */
@@ -1220,6 +1253,7 @@ public final class ProjectilePhase {
             writer.writeInt(this.orderSignal);
             writer.writeInt(this.remainingTime);
             writer.writeInt(this.hitFlags);
+            writer.writeBoolean(this.held);
 
             writer.writeInt(this.targetX);
             writer.writeInt(this.targetY);
@@ -1250,6 +1284,7 @@ public final class ProjectilePhase {
             this.orderSignal   = reader.readInt();
             this.remainingTime = reader.readInt();
             this.hitFlags      = reader.readInt();
+            this.held          = reader.readBoolean();
 
             this.targetX          = reader.readInt();
             this.targetY          = reader.readInt();
@@ -1398,7 +1433,7 @@ public final class ProjectilePhase {
     /**
      * Advances each bullet image before dispatching its order, reading the next link first. A bullet whose last image ended has no sprite and
      * keeps its order state: it waits in the init state for an order signal and counts down in the damage-over-time state, and a dying bullet
-     * without a sprite is released.
+     * without a sprite is released. A held bullet ({@link Bullet#setHeld}) only updates the tile visibility of its sprite.
      *
      * @param context          the retained projectile context
      * @param instructionLimit the per-sprite instruction budget
@@ -1420,12 +1455,14 @@ public final class ProjectilePhase {
                 if (bullet.sprite != null) {
                     SpriteVisibility.updatePositionTile(bullet.sprite, this.game.getMap(), this.game.getLocalVision().getComparisonMask());
 
-                    if (!this.game.getIscriptExecutor().executeSprite(bullet.sprite, null, instructionLimit)) {
+                    if (!bullet.held && !this.game.getIscriptExecutor().executeSprite(bullet.sprite, null, instructionLimit)) {
                         bullet.sprite = null;
                     }
                 }
 
-                this.execute(bullet, instructionLimit);
+                if (!bullet.held) {
+                    this.execute(bullet, instructionLimit);
+                }
 
                 if (bullet.orderState == STATE_DYING && bullet.sprite == null) {
                     int previous = context.getPrevious(index);
@@ -1713,6 +1750,7 @@ public final class ProjectilePhase {
         bullet.behavior         = behavior;
         bullet.remainingTime    = weapons.getLifetime(weapon);
         bullet.hitFlags         = 0;
+        bullet.held             = false;
         bullet.remainingBounces = 0;
 
         int headingOffset = (byte) weapons.getLaunchSpin(weapon);

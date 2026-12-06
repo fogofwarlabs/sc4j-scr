@@ -31,7 +31,8 @@ import java.util.List;
 
 /**
  * Checks resolved lobby records and header bytes against recorded replays, the command slots of a saved team game, the single-player Use Map
- * Settings slots with and without computers in human slots, and the lobby race resolution with its global-generator gate.
+ * Settings slots with and without computers in human slots, the refusal of a melee game without a computer, and the lobby race resolution
+ * with its global-generator gate.
  */
 final class MeleeGameSetupTest {
     private static final int TEMPLATE_OPTIONS_START = 0x40;
@@ -265,6 +266,28 @@ final class MeleeGameSetupTest {
                 Assertions.assertEquals(slot == TEAMMATE_SLOT ? TEAM_LEADER_SLOT : slot, commandSlots[slot], resource + " slot " + slot);
             }
         }
+    }
+
+    /**
+     * Checks that a melee game without a computer opponent is refused, as the single-player create game screen refuses one whose other slots
+     * are all closed; a blank computer text names no computer.
+     */
+    @Test
+    void load_should_refuse_a_melee_game_without_a_computer_opponent() {
+        Path map = GameTestResources.getPath(GameTestResources.MAP_ARCHIVE_NEW_AVALON);
+
+        Assertions.assertFalse(MeleeGameSetup.hasComputerOpponent(new int[0]));
+        Assertions.assertTrue(MeleeGameSetup.hasComputerOpponent(new int[]{ScrRaceIds.RANDOM}));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> MeleeGameSetup.load(map, PLAYER_NAME, "terran", "", 0, GameSpeed.FASTEST));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> MeleeGameSetup.load(map, PLAYER_NAME, "terran", " ", 0, GameSpeed.FASTEST));
+    }
+
+    @Test
+    void parse_races_should_read_no_race_from_blank_text() {
+        Assertions.assertArrayEquals(new int[0], MeleeGameSetup.parseRaces(""));
+        Assertions.assertArrayEquals(new int[0], MeleeGameSetup.parseRaces(" "));
+        Assertions.assertArrayEquals(new int[]{ScrRaceIds.ZERG, ScrRaceIds.RANDOM}, MeleeGameSetup.parseRaces("zerg,random"));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> MeleeGameSetup.parseRaces("zerg,,terran"));
     }
 
     @Test

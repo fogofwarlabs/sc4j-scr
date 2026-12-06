@@ -269,9 +269,7 @@ public final class UnitBuildingFlight {
             int positionX = sprite.getX();
             int positionY = sprite.getY() + sprite.getImages().getLast().getOffsetY() - (worker ? WORKER_FLIGHT_HEIGHT : FLIGHT_HEIGHT);
 
-            this.game.getEngineGame().getSystem(MovementSystem.KEY).setDestination(building, positionX, positionY);
-            building.setDirectionTargetX(positionX);
-            building.setDirectionTargetY(positionY);
+            this.game.getUnitPointMovement().moveToPoint(building, positionX, positionY);
             building.setPrimaryOrderState(LIFT_STATE_STARTING);
         } else if (phase == LIFT_STATE_STARTING || phase == LIFT_STATE_RISING) {
             if (phase == LIFT_STATE_STARTING) {
@@ -343,9 +341,7 @@ public final class UnitBuildingFlight {
         if (phase == LAND_STATE_START) {
             int destinationY = positionY - sprite.getImages().getLast().getOffsetY();
 
-            this.game.getEngineGame().getSystem(MovementSystem.KEY).setDestination(building, positionX, destinationY);
-            building.setDirectionTargetX(positionX);
-            building.setDirectionTargetY(destinationY);
+            this.game.getUnitPointMovement().moveToPoint(building, positionX, destinationY);
             building.setPrimaryOrderState(LAND_STATE_APPROACHING);
         } else if (phase == LAND_STATE_APPROACHING) {
             if (this.game.getEngineGame().getSystem(MovementSystem.KEY).isAtDestination(building)) {
@@ -362,9 +358,7 @@ public final class UnitBuildingFlight {
                 } else {
                     this.game.getUnitPositioning().setFootprintOccupied(type, positionX, positionY, true);
                     building.setLanding(true);
-                    this.game.getEngineGame().getSystem(MovementSystem.KEY).setDestination(building, positionX, positionY);
-                    building.setDirectionTargetX(positionX);
-                    building.setDirectionTargetY(positionY);
+                    this.game.getUnitPointMovement().moveToPoint(building, positionX, positionY);
 
                     SpriteImage shadow = sprite.getImages().getLast();
 

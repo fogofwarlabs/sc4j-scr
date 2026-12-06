@@ -30,6 +30,7 @@ import org.fogofwarlabs.sc4j.scr.game.extension.ScrGamePlugin;
 import org.fogofwarlabs.sc4j.scr.game.extension.ScrInputModifiers;
 import org.fogofwarlabs.sc4j.scr.game.extension.ScrMouseInput;
 import org.fogofwarlabs.sc4j.scr.game.session.LiveGame;
+import org.fogofwarlabs.sc4j.scr.game.state.GameCheats;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.fogofwarlabs.sc4j.scr.game.visibility.LocalVision;
 import org.jetbrains.annotations.NotNull;
@@ -682,11 +683,11 @@ final class GameClientState implements ClientState {
         }
 
         if (key == Key.TAB) {
-            // Tab toggles terrain; Shift+Tab cycles minimap colors.
+            // Tab toggles terrain; Shift+Tab cycles the player color mode.
             if (this.main.consoleView != null && !KeyModifier.SHIFT.isIn(modifiers)) {
                 this.main.consoleView.toggleMinimapTerrain();
-            } else if (this.main.consoleView != null) {
-                this.main.consoleView.cycleMinimapColorMode();
+            } else if (this.main.consoleView != null && this.main.session != null) {
+                this.main.consoleView.cycleMinimapColorMode(this.main.requireSession().getView().getLocalVision().isReplayOrObserver());
             }
 
             return true;
@@ -760,7 +761,8 @@ final class GameClientState implements ClientState {
     }
 
     /**
-     * Opens, edits, submits or closes the typed line according to the current session and modifier keys.
+     * Opens, edits, submits or closes the typed line according to the current session and modifier keys; the line does not open while the game's
+     * plugins hide the text box ({@link Main#isTextBoxHidden}).
      *
      * @param key       the key
      * @param modifiers the modifier mask ({@link KeyModifier#getMask()} bits)
@@ -768,8 +770,8 @@ final class GameClientState implements ClientState {
      */
     private boolean handlePromptKey(@NotNull Key key, int modifiers) {
         if (!this.chatPrompt.isOpen()) {
-            // Both Enter keys open the typed line.
-            if (key != Key.ENTER && key != Key.KEYPAD_ENTER) {
+            // Both Enter keys open the typed line, unless the text box is hidden.
+            if ((key != Key.ENTER && key != Key.KEYPAD_ENTER) || this.main.isTextBoxHidden()) {
                 return false;
             }
 
@@ -832,7 +834,8 @@ final class GameClientState implements ClientState {
 
     /**
      * Submits live-game text and sends discarded network text through chat, unless one of the game's plugins consumes the line
-     * ({@link ScrGamePlugin#onChatInput}).
+     * ({@link ScrGamePlugin#onChatInput}). Discarded single-player text may choose a campaign mission while {@link GameCheats#OPHELIA} is set
+     * ({@link Main#chooseTypedMission}); the music-only cheat switches the music ({@link Main#switchRadioFreeZerg}).
      *
      * @param session the active session
      * @param line    the submitted text
@@ -858,6 +861,10 @@ final class GameClientState implements ClientState {
 
         if (result == LiveGame.TEXT_DISCARDED && session.isNetworkGame()) {
             session.sendNetworkChat(line, mode);
+        } else if (result == LiveGame.TEXT_DISCARDED && (session.getView().getCheatFlags() & GameCheats.OPHELIA) != 0) {
+            this.main.chooseTypedMission(line);
+        } else if (result == LiveGame.TEXT_CHEAT_UNCHANGED) {
+            this.main.switchRadioFreeZerg();
         }
 
         LOGGER.debug("CHAT: \"" + line + "\" -> " + result);
@@ -866,7 +873,9 @@ final class GameClientState implements ClientState {
     /**
      * Delivers a key press to the game's plugins while the game takes play keys ({@link GameAccelerators.Mode#PLAY}: the chat box closed, no game
      * menu, dialog or trigger pause) and no network wait holds the game; the keys that open the chat box and the game menu and the presses that
-     * run an interface accelerator ({@link GameAcceleratorHandler#isInterfaceAccelerator}) are not delivered.
+     * run an interface accelerator ({@link GameAcceleratorHandler#isInterfaceAccelerator}) are not delivered. While only the triggers pause the
+     * game ({@link GameAcceleratorHandler#isTriggerPauseOnly}) the press goes to the plugins that take keys then, except the presses that run a
+     * popup accelerator.
      *
      * @param key        the key
      * @param virtualKey the key's Windows virtual-key code, or a negative value for a key without one
@@ -875,19 +884,23 @@ final class GameClientState implements ClientState {
      */
     private boolean pressPluginKey(@NotNull Key key, int virtualKey, int modifiers) {
         ClientSession session = this.main.session;
+        GameAcceleratorHandler accelerators = this.main.acceleratorHandler;
+        boolean triggerPaused = accelerators.isTriggerPauseOnly();
 
         if (session == null || virtualKey < 0 || key == Key.ENTER || key == Key.KEYPAD_ENTER || key == Key.F10 || !this.main.isConsoleShown() ||
-            this.main.isNetworkWaitDialogOpen() || this.main.acceleratorHandler.getMode() != GameAccelerators.Mode.PLAY) {
+            this.main.isNetworkWaitDialogOpen() || accelerators.getMode() != GameAccelerators.Mode.PLAY && !triggerPaused) {
             return false;
         }
 
         ScrGamePlugin[] plugins = session.getView().getPlugins();
+        boolean accelerator = triggerPaused ? GameAccelerators.find(GameAccelerators.Mode.POPUP, key, modifiers, false) != null
+                                            : accelerators.isInterfaceAccelerator(key, modifiers);
 
-        if (plugins.length == 0 || this.main.acceleratorHandler.isInterfaceAccelerator(key, modifiers)) {
+        if (plugins.length == 0 || accelerator) {
             return false;
         }
 
-        boolean consumed = this.pluginInput.pressKey(plugins, virtualKey, toPluginModifiers(modifiers));
+        boolean consumed = this.pluginInput.pressKey(plugins, virtualKey, toPluginModifiers(modifiers), triggerPaused);
 
         this.main.applyLocalViewWrite();
 
@@ -1266,11 +1279,11 @@ final class GameClientState implements ClientState {
         }
 
         boolean shift = KeyModifier.SHIFT.isIn(modifiers);
-        int[] minimapHit = this.main.findMinimapGeometry(this.main.pointerHorizontal, this.main.pointerVertical);
-        boolean overMinimap = ConsoleView.isInsideMinimap(minimapHit);
+        int[] minimap = this.main.findMinimapGeometry(this.main.pointerHorizontal, this.main.pointerVertical);
+        boolean onMinimap = ConsoleView.isInsideMinimap(minimap);
 
         // The game's plugins see a press over the map view before the map interaction.
-        if (pressed && !overMinimap && this.pressPluginButton(button, modifiers)) {
+        if (pressed && !onMinimap && this.pressPluginButton(button, modifiers)) {
             return true;
         }
 
@@ -1281,9 +1294,6 @@ final class GameClientState implements ClientState {
         ClientCamera camera = this.main.requireSession().getCamera();
 
         // Handles a press over the minimap; the minimap drag takes its release (MinimapDrag).
-        int[] minimap = this.main.findMinimapGeometry(this.main.pointerHorizontal, this.main.pointerVertical);
-        boolean onMinimap = ConsoleView.isInsideMinimap(minimap);
-
         if (onMinimap && pressed && (button == PointerButton.LEFT || button == PointerButton.RIGHT)) {
             if (this.main.isGamePopupOpen()) {
                 return true;

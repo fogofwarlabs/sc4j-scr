@@ -365,7 +365,7 @@ public final class UnitTerranConstruction {
      * frames. From state {@code 4} on, every frame resumes the building. A completed or lost target ends the order; a completed Refinery sends the
      * SCV to harvest gas.
      * <p>
-     * Pickup changes are kept before an early return.
+     * A move that starts a computer transport pickup keeps the order state and skips the building work of the frame.
      *
      * @param builder          the SCV executing {@link ScrOrderIds#CONSTRUCTING_BUILDING}
      * @param instructionLimit the order, animation and construction budget
@@ -412,10 +412,10 @@ public final class UnitTerranConstruction {
                                                                    null,
                                                                    0, 0,
                                                                    ScrUnitIds.NONE);
-                    this.game.getEngineGame().getSystem(MovementSystem.KEY).setDestination(builder, targetSprite.getX(), targetSprite.getY());
-                    builder.setDirectionTargetX(targetSprite.getX());
-                    builder.setDirectionTargetY(targetSprite.getY());
-                    builder.setPrimaryOrderState(CONSTRUCT_STATE_ENTERING);
+
+                    if (this.game.getUnitPointMovement().moveToPoint(builder, targetSprite.getX(), targetSprite.getY())) {
+                        builder.setPrimaryOrderState(CONSTRUCT_STATE_ENTERING);
+                    }
                 }
             }
         } else if (phase == CONSTRUCT_STATE_ENTERING) {
@@ -454,11 +454,13 @@ public final class UnitTerranConstruction {
                 positionY = position >> SECOND_WORD_SHIFT;
             }
 
-            this.game.getEngineGame().getSystem(MovementSystem.KEY).setDestination(builder, positionX, positionY);
-            builder.setDirectionTargetX(positionX);
-            builder.setDirectionTargetY(positionY);
             builder.setOrderTargetX(positionX);
             builder.setOrderTargetY(positionY);
+
+            if (!this.game.getUnitPointMovement().moveToPoint(builder, positionX, positionY)) {
+                return;
+            }
+
             builder.setPrimaryOrderState(CONSTRUCT_STATE_MOVING);
         } else if (phase == CONSTRUCT_STATE_MOVING) {
             builder.setPrimaryOrderState(CONSTRUCT_STATE_ARRIVING);

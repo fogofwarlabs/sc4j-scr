@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.client.ui.minimap;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.scr.client.ui.PlayerColorMode;
 import org.fogofwarlabs.sc4j.scr.client.ui.PlayerColorUtils;
 import org.fogofwarlabs.sc4j.scr.client.world.ScrGameView;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
@@ -95,11 +96,6 @@ public final class MinimapImage {
     private static final int MINIMUM_DOT_SIZE = 2;
     private static final int MAXIMUM_BUILDING_DOT_SIZE = 4;
     /**
-     * The Shift+Tab color modes: player colors and team colors.
-     */
-    private static final int PLAYER_COLOR_MODE = 0;
-    private static final int TEAM_COLOR_MODE = 2;
-    /**
      * The sides of a dot that its border extends: left and right, or top and bottom.
      */
     private static final int BORDER_SIDES = 2;
@@ -139,11 +135,6 @@ public final class MinimapImage {
     private static final int RESOURCE_TARGET = 0x00FFFF;
     private static final int ALLY_TARGET = 0xFFFF4F;
     private static final int ENEMY_TARGET = 0xCF0000;
-    /**
-     * Team colors indexed by team minus one, with the last entry used for team zero.
-     */
-    private static final int @NotNull [] TEAM_COLORS = {0xF40404FF, 0x0C48CCFF, 0x2CB494FF, 0x88409CFF,
-                                                        0xF88C14FF, 0x703014FF, 0xCCE0D0FF, 0xFCFC38FF};
 
     /**
      * Creates a {@link MinimapImage} instance whose bitmap dimensions, divisor and zoom follow the longer map side.
@@ -208,7 +199,7 @@ public final class MinimapImage {
      * @throws IOException if {@code dark.pcx} cannot be read
      */
     public static @NotNull MinimapImage build(@NotNull ScrGameView view, @NotNull InterfaceAssets assets, int localPlayer, boolean showTerrain) throws IOException {
-        return build(view, assets, localPlayer, showTerrain, List.of(), 0, new HashMap<>(), false, null);
+        return build(view, assets, localPlayer, showTerrain, List.of(), PlayerColorMode.PLAYER_COLORS, new HashMap<>(), false, null);
     }
 
     /**
@@ -220,7 +211,7 @@ public final class MinimapImage {
      * @param localPlayer the local player, whose own units a game draws last
      * @param showTerrain whether terrain is drawn
      * @param ghosts      the remembered buildings that are not currently seen
-     * @param colorMode   the Shift+Tab color mode: {@code 0} player colors, {@code 1} ally colors (allies yellow, enemies red), {@code 2} team colors
+     * @param colorMode   the player color mode ({@link PlayerColorMode#getMode})
      * @param blinks      the blinking units by pool index: a count and a palette index; each dot pass decrements the count and removes finished entries
      * @param blinkPhase  the {@code 200} ms blink phase
      * @param previous    the previous image of the same view, whose terrain samples are kept for unchanged tiles, or {@code null}
@@ -470,32 +461,21 @@ public final class MinimapImage {
     }
 
     /**
-     * Returns the team color in team mode, otherwise the color the player is shown in ({@link PlayerColorUtils#getPlayerColor}).
+     * Returns the team color in {@link PlayerColorMode#ALLY_COLORS}, otherwise the color the player is shown in
+     * ({@link PlayerColorUtils#getPlayerColor}).
      *
      * @param view      the game view
      * @param assets    the tileset interface assets
      * @param player    the player slot
-     * @param colorMode the Shift+Tab color mode
+     * @param colorMode the player color mode ({@link PlayerColorMode#getMode})
      * @return the packed {@code 0xRRGGBBAA} color
      */
     public static int getPlayerColor(@NotNull ScrGameView view, @NotNull InterfaceAssets assets, int player, int colorMode) {
-        if (colorMode == TEAM_COLOR_MODE) {
-            return getTeamColor(player < PlayerTable.PLAYER_SLOTS ? view.getPlayerTable().getPlayer(player) : null);
+        if (colorMode == PlayerColorMode.ALLY_COLORS) {
+            return PlayerColorUtils.getTeamColor(player < PlayerTable.PLAYER_SLOTS ? view.getPlayerTable().getPlayer(player) : null);
         }
 
         return PlayerColorUtils.getPlayerColor(view.getPlayerTable(), assets, player);
-    }
-
-    /**
-     * Returns the team color of a player: the color of its team, or the last color for team {@code 0} and a missing player.
-     *
-     * @param player the player, or {@code null}
-     * @return the packed opaque {@code 0xRRGGBBAA} color
-     */
-    private static int getTeamColor(@Nullable Player player) {
-        int team = player != null ? player.getTeam() : 0;
-
-        return TEAM_COLORS[team == 0 ? TEAM_COLORS.length - 1 : Math.clamp(team - 1, 0, TEAM_COLORS.length - 1)];
     }
 
     /**
@@ -608,7 +588,7 @@ public final class MinimapImage {
         this.liveTiles     = null;
         this.terrainAssets = null;
 
-        this.colorMode   = PLAYER_COLOR_MODE;
+        this.colorMode   = PlayerColorMode.PLAYER_COLORS;
         this.blinks      = new HashMap<>();
         this.blinkPhase  = false;
         this.localPlayer = 0;
@@ -1154,7 +1134,7 @@ public final class MinimapImage {
     private int getOwnerColor(@NotNull ScrGameView view, @NotNull InterfaceAssets assets, int owner, boolean replay) {
         Player player = owner < PlayerTable.PLAYER_SLOTS ? view.getPlayerTable().getPlayer(owner) : null;
 
-        if (this.colorMode == PLAYER_COLOR_MODE) {
+        if (this.colorMode == PlayerColorMode.PLAYER_COLORS) {
             PlayerColorRows rows = owner < PlayerTable.PLAYER_SLOTS ? view.getPlayerTable().getPlayerColorRows() : null;
 
             if (rows != null) {
@@ -1165,7 +1145,7 @@ public final class MinimapImage {
         }
 
         if (replay) {
-            return getTeamColor(player);
+            return PlayerColorUtils.getTeamColor(player);
         }
 
         PlayerRelations relations = view.getPlayerTable().getPlayerRelations();

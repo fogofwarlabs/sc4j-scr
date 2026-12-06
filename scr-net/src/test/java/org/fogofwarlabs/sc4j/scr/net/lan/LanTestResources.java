@@ -5,6 +5,7 @@ import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTypes;
+import org.fogofwarlabs.sc4j.scr.game.session.setup.GameTemplate;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.LobbyResolution;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.MeleeGameSetup;
 import org.jetbrains.annotations.NotNull;
@@ -34,6 +35,12 @@ final class LanTestResources {
     static final int CAPTURED_MAP_FILE_SIZE = 68376;
     static final int CAPTURED_MAP_CHECKSUM = 1484706167;
 
+    /**
+     * The game data of {@code Templates/Team Melee(1).got} with two teams, and the offset of its options.
+     */
+    private static final @NotNull String TEAM_MELEE_DATA = "0b0001000200000001010102020001010201000000000032000000" + "0000000000";
+    private static final int GAME_DATA_OPTIONS_OFFSET = 8;
+
     private static final int CHECKSUM_BITS = Integer.SIZE;
     private static final int SOLUTION_BITS = Integer.SIZE;
 
@@ -54,6 +61,20 @@ final class LanTestResources {
      * The bytes of the host's block that are {@code 1}.
      */
     private static final int @NotNull [] HOST_BLOCK_SET_BYTES = {94, 212, 260, 262, 264, 266, 308};
+
+    /**
+     * Creates the options of a Team Melee game.
+     *
+     * @param teams the number of teams, {@code 2..4}
+     * @return the created {@link LanGameOptions} instance
+     */
+    static @NotNull LanGameOptions createTeamMeleeOptions(int teams) {
+        byte[] data = HexFormat.of().parseHex(TEAM_MELEE_DATA);
+
+        data[GAME_DATA_OPTIONS_OFFSET + GameTemplate.TEAMS] = (byte) teams;
+
+        return LanGameOptions.parse(data);
+    }
 
     /**
      * Writes a file with the size and checksum of the recorded map into a folder.
@@ -224,7 +245,8 @@ final class LanTestResources {
             lobbyData[LanLobby.LOBBY_DATA_COLORS + slot] = (byte) LobbyResolution.COLOR_NONE;
         }
 
-        LobbyResolution.Table table = LanLobby.createResolutionTable(LanLobby.createGameSettings(setup), records, lobbyData);
+        LobbyResolution.Table table = LanLobby.createResolutionTable(LanGameOptions.TOP_VS_BOTTOM_1, LanLobby.createGameSettings(setup),
+                                                                     records, lobbyData);
 
         return MeleeGameSetup.createNetwork(mapData, "B",
                                             table, LanLobby.createResolutionOptions(LanGameOptions.TOP_VS_BOTTOM_1),

@@ -137,7 +137,8 @@ public final class UnitAddons {
      * Moves the building to its landed position for the requested add-on and creates the incomplete add-on.
      * <p>
      * A grounded building elsewhere lifts off first and a flying building lands first, each followed by a queued {@link ScrOrderIds#PLACE_ADDON}. The
-     * order target is converted from the building center to the add-on center before supply, resources and placement are checked.
+     * order target is converted from the building center to the add-on center before supply, resources and placement are checked. A start move
+     * that starts a computer transport pickup keeps the start state.
      *
      * @param building         the building executing {@link ScrOrderIds#PLACE_ADDON}
      * @param instructionLimit the order and unit creation budget
@@ -163,10 +164,9 @@ public final class UnitAddons {
                                FIXED_POINT_FRACTION_BITS;
 
                 if (distance == 0) {
-                    this.game.getEngineGame().getSystem(MovementSystem.KEY).setDestination(building, positionX, positionY);
-                    building.setDirectionTargetX(positionX);
-                    building.setDirectionTargetY(positionY);
-                    building.setPrimaryOrderState(PLACE_STATE_PLACING);
+                    if (this.game.getUnitPointMovement().moveToPoint(building, positionX, positionY)) {
+                        building.setPrimaryOrderState(PLACE_STATE_PLACING);
+                    }
                 } else {
                     this.game.getOrders().issue(building,
                                                 ScrOrderIds.BUILDING_LIFTOFF,

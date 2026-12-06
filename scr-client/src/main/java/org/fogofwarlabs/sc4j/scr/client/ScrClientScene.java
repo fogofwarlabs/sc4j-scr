@@ -43,7 +43,7 @@ public abstract class ScrClientScene implements ClientScene {
 
     /**
      * Creates the first scene of an SC:R run on the engine client, the game scene: the client in the mod's files ({@link ModContext#getFiles}),
-     * with the launch options and the replay of the launch request. The installation and the locale the mod chose stand in for the launch options
+     * with the launch options, the replay and the input script of the launch request. The installation and the locale the mod chose stand in for the launch options
      * {@code --data} and {@code --locale} the request does not give.
      *
      * @param client        the engine client
@@ -82,7 +82,7 @@ public abstract class ScrClientScene implements ClientScene {
         BeaconLink beaconLink = client.getRun().getServices().findBeaconLink();
         InstallLayout layout = InstallLayout.of(client.getRun().getContext().getFiles());
         Main main = Main.create(client.getPlatform(), client.getRun(), layout, installation, beaconLink, textPresenter, build, launchOptions,
-                                replay == null ? null : replay.getFile());
+                                replay == null ? null : replay.getFile(), request.getInputScript() != null);
 
         return new GameScene(main);
     }

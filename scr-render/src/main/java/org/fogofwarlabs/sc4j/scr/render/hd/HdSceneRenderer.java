@@ -934,9 +934,10 @@ public final class HdSceneRenderer implements SceneRenderer {
     }
 
     /**
-     * Sets the game context's player color rows (eight {@code tunit.pcx} palette indices per player), read at every draw: the classic remapping of
-     * palette indices {@code 8..15} and the HD team color (palette entry of byte {@code 0}). Player colors {@link #PLAYER_COLOR}{@code + player} then
-     * draw with them; an EUD write to the rows recolors the player's units.
+     * Sets the player color rows the players are drawn with (eight {@code tunit.pcx} palette indices per player), the game context's rows or the
+     * rows a player color mode shows the players with, read at every draw: the classic remapping of palette indices {@code 8..15} and the HD team
+     * color (palette entry of byte {@code 0}). Player colors {@link #PLAYER_COLOR}{@code + player} then draw with them; an EUD write to the game
+     * context's rows recolors the player's units.
      * <p>
      * This backend installs the HD team colors from byte {@code 0} of each row.
      *
@@ -951,8 +952,17 @@ public final class HdSceneRenderer implements SceneRenderer {
         }
     }
 
+    /**
+     * Sets the HD team color of a player to the color it is shown in (a custom color or a player color mode's color) instead of the palette entry
+     * of its row's first byte, until the next {@link #setPlayerColorRows}.
+     * <p>
+     * This backend draws the player's team-colored images and its placement ghosts with it.
+     *
+     * @param player the player slot
+     * @param color  the packed {@code 0xRRGGBBAA} color
+     */
     @Override
-    public void setCustomTeamColor(int player, int color) {
+    public void setTeamColor(int player, int color) {
         if (player < 0 || player >= PLAYER_COLOR_ROWS) {
             return;
         }

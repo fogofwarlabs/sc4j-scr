@@ -842,7 +842,7 @@ public final class ComputerCombat {
 
     /**
      * Returns the Carrier of an Interceptor target when the Carrier is in weapon movement range of the unit or the unit can move, or the target
-     * itself.
+     * itself. Only the Interceptor unit type counts, not an added unit type based on it.
      *
      * @param unit   the unit facing the target
      * @param target the target, or {@code null}
@@ -852,7 +852,7 @@ public final class ComputerCombat {
      */
     @Contract("_, null -> null; _, !null -> !null")
     @Nullable Unit resolveCarrier(@NotNull Unit unit, @Nullable Unit target) {
-        if (target == null || this.game.requireGameData().getBaseType(target) != ScrUnitIds.PROTOSS_INTERCEPTOR) {
+        if (target == null || target.getUnitId() != ScrUnitIds.PROTOSS_INTERCEPTOR) {
             return target;
         }
 

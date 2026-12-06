@@ -636,6 +636,17 @@ final class ReplayLoaderUtilsTest {
     }
 
     @Test
+    void create_initialized_replay_world_should_keep_the_teammate_record_slot_beside_its_command_slot() throws IOException {
+        Path replay = GameTestResources.getPath(GameTestResources.REPLAY_TEAM_MELEE_NATIVE_CLIENT);
+        Game state = createReplayWorld(ReplayFile.parse(Files.readAllBytes(replay)));
+        Player teammate = state.getPlayerTable().getPlayer(TEAMMATE_SLOT);
+
+        Assertions.assertNotNull(teammate);
+        Assertions.assertEquals(TEAMMATE_SLOT, teammate.getSlotIndex(), "the record names its own slot");
+        Assertions.assertEquals(TEAM_LEADER_SLOT, teammate.getCommandPlayerIndex());
+    }
+
+    @Test
     void create_initialized_replay_world_should_take_the_team_slot_races_the_replay_keeps() throws IOException {
         ReplayFile replay = ReplayFile.parse(Files.readAllBytes(GameTestResources.getPath(GameTestResources.REPLAY_TEAM_MELEE)));
 

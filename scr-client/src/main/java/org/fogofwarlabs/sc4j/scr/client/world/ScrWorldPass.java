@@ -27,9 +27,9 @@ import java.util.function.IntUnaryOperator;
  */
 public final class ScrWorldPass {
     /**
-     * What the SC:R world layers read from the client for a frame.
+     * What the SC:R world layers read from the client for a frame, the colors the players are shown with included.
      */
-    public interface Context {
+    public interface Context extends WorldSceneExtraction.ShownColors {
         /**
          * @return the running game's view
          */
@@ -155,6 +155,7 @@ public final class ScrWorldPass {
                                                        client.getView(),
                                                        overlay,
                                                        ScrWorldPass.this.playerColors,
+                                                       client,
                                                        ScrWorldPass.this.warnings);
             }
 

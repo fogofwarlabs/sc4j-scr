@@ -77,6 +77,10 @@ The engine version is `sc4jVersion` in `gradle.properties`, taken from Maven Cen
 | `.\gradlew.bat :run` | runs `scr.jar` with the user data of that install |
 | `..\sc4j\gradlew.bat -p ..\sc4j runDevLauncher` | opens the launcher of the development install |
 
+A map starts from the runtime's mod arguments after `--`: `--melee <map>` (with `--race`, `--computer <races>`, `--game-speed`) or `--ums <map>` starts it as a single-player game; a melee game without `--lan` needs `--computer`. With `--lan` the client hosts the map as a LAN game on UDP port 6118 and starts it once the lobby's start checks pass, so the game runs with the rules of a network game; the lobby takes the local race and in melee the computer slots of `--computer`. `--lan` excludes `--slot` and `--name`. A map the client cannot host shows the create game error and then the LAN game list.
+
+`--hidden` runs the client without a window and needs `--smoke`, `--frames <count>` or the runtime's `--input-script <file>`; a hidden run with an input script goes on as a player's game does, through the game's end and the score screen.
+
 ## Tests
 
 | Command | Runs | Needs |

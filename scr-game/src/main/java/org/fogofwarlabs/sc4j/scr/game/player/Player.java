@@ -67,6 +67,10 @@ public final class Player {
 
 
     private int commandPlayerIndex;
+    /**
+     * The slot index the player record stores; command dispatch uses {@link #commandPlayerIndex}.
+     */
+    private int slotIndex;
     private int id;
     private int type;
     private int race;
@@ -83,7 +87,7 @@ public final class Player {
     private int color;
 
     /**
-     * Creates a {@link Player} instance.
+     * Creates a {@link Player} instance whose record stores the command player index as its slot index ({@link #setSlotIndex}).
      *
      * @param commandPlayerIndex the stored command player index, independent of the record position
      * @param id                 the recorded issuer comparison value, preserving all {@code 32} bits
@@ -93,6 +97,8 @@ public final class Player {
      */
     public Player(int commandPlayerIndex, int id, int type, int race, int team) {
         this.setRecord(commandPlayerIndex, id, type, race, team);
+
+        this.slotIndex = commandPlayerIndex;
 
         this.victoryState = 0;
 
@@ -110,6 +116,23 @@ public final class Player {
      */
     public int getCommandPlayerIndex() {
         return this.commandPlayerIndex;
+    }
+
+    /**
+     * @return the slot index the player record stores, preserving all {@code 32} bits
+     */
+    public int getSlotIndex() {
+        return this.slotIndex;
+    }
+
+    /**
+     * Sets the slot index the player record stores: the record's own slot, also where a team game's human commands its force leader's
+     * slot. Command dispatch keeps the command player index.
+     *
+     * @param slotIndex the slot index, preserving all {@code 32} bits
+     */
+    public void setSlotIndex(int slotIndex) {
+        this.slotIndex = slotIndex;
     }
 
     /**
@@ -302,6 +325,7 @@ public final class Player {
      */
     public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
         writer.writeInt(this.commandPlayerIndex);
+        writer.writeInt(this.slotIndex);
         writer.writeInt(this.id);
         writer.writeInt(this.type);
         writer.writeInt(this.race);
@@ -326,6 +350,7 @@ public final class Player {
      */
     public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
         this.commandPlayerIndex = reader.readInt();
+        this.slotIndex          = reader.readInt();
         this.id                 = reader.readInt();
         this.type               = reader.readInt();
         this.race               = reader.readInt();

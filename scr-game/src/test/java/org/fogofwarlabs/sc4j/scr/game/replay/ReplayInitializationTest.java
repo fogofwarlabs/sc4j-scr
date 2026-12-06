@@ -93,6 +93,11 @@ final class ReplayInitializationTest {
      * The frame duration of the fast game speed, in milliseconds.
      */
     private static final int FAST_FRAME_DURATION = 56;
+    /**
+     * Every cheat bit of a previous game, and the bits a new game keeps of them: Ophelia, Noglues and bit 27.
+     */
+    private static final int EVERY_CHEAT_FLAG = 0xFFFFFFFF;
+    private static final int KEPT_CHEAT_FLAGS = 0x28000200;
 
     /**
      * Creates a {@link ReplayHeader} instance with the given player types and issuer identities.
@@ -184,6 +189,20 @@ final class ReplayInitializationTest {
         Assertions.assertEquals(LIVE_START_DRAWS, live.getRuntimeRandom().getDrawCount(), "a live player picks no human");
         Assertions.assertEquals(NO_MUSIC_PLAYER, live.getMusicPlayer());
         Assertions.assertEquals(FIRST_ROTATION, rotation.getRotation(), "the first draw 38 starts the rotation at 3");
+    }
+
+    @Test
+    void start_cheat_flags_should_keep_kept_cheat_flags_of_previous_game() {
+        ReplayHeader header = createHeader(new int[]{PlayerTypes.HUMAN, PlayerTypes.HUMAN}, new int[]{0, 1}, NO_CAMPAIGN_MISSION);
+        ReplayInitialization first = ReplayInitialization.createLiveGame(header, 0, false, 0, new MusicRotation());
+
+        Assertions.assertEquals(0, first.getStartCheatFlags(), "the first game of a process has no cheats");
+
+        ReplayInitialization next = ReplayInitialization.createLiveGame(header, 0, false, 0, new MusicRotation());
+
+        next.setPreviousCheatFlags(EVERY_CHEAT_FLAG);
+
+        Assertions.assertEquals(KEPT_CHEAT_FLAGS, next.getStartCheatFlags());
     }
 
     @Test

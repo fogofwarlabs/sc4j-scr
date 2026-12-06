@@ -11,6 +11,7 @@ import org.fogofwarlabs.sc4j.scr.client.ClientContext;
 import org.fogofwarlabs.sc4j.scr.client.TextTables;
 import org.fogofwarlabs.sc4j.scr.client.cursor.GameCursor;
 import org.fogofwarlabs.sc4j.scr.client.glue.campaign.*;
+import org.fogofwarlabs.sc4j.scr.client.glue.lobby.LanLaunch;
 import org.fogofwarlabs.sc4j.scr.client.glue.menu.MainMenuScreen;
 import org.fogofwarlabs.sc4j.scr.client.glue.menu.NativeGlueScreensUtils;
 import org.fogofwarlabs.sc4j.scr.client.glue.menu.TitleScreen;
@@ -462,16 +463,6 @@ public final class GlueInterface implements AutoCloseable {
     }
 
     /**
-     * Sets the game (Brood War or the original) as the main menu's choice does, for a screen the test harness opens
-     * directly ({@code -Dsc4j.glueScreen}).
-     *
-     * @param expansion {@code true} for Brood War
-     */
-    public void setExpansion(boolean expansion) {
-        this.context.setExpansion(expansion);
-    }
-
-    /**
      * Sets the asset set of the glue ({@link GlueCanvas#SD_PREFIX}, {@link GlueCanvas#HD2_PREFIX} or
      * {@link GlueCanvas#HD_PREFIX}), following the game's graphics mode.
      *
@@ -582,12 +573,25 @@ public final class GlueInterface implements AutoCloseable {
     }
 
     /**
-     * Shows a screen directly (developer path for screenshot runs; the menus normally reach it through the navigator).
+     * Shows a screen directly, without the navigator's way to it.
      *
      * @param destination the screen
      */
     public void showScreen(GlueNavigator.@NotNull Destination destination) {
         this.screenSwitch.replace(this.registry.create(this.context, destination));
+    }
+
+    /**
+     * Opens the lobby of a LAN game of the launch options in the multiplayer flow of Brood War, as the direct games of the launch options are
+     * Brood War games; the lobby screen hosts the game and starts it ({@link GlueContext#getLanLaunch}).
+     *
+     * @param launch the launched game
+     */
+    public void startLanLaunch(@NotNull LanLaunch launch) {
+        this.context.setExpansion(true);
+        this.context.setMultiplayer(true);
+        this.context.setLanLaunch(launch);
+        this.showScreen(GlueNavigator.Destination.GAME_LOBBY);
     }
 
     /**
@@ -1031,12 +1035,19 @@ public final class GlueInterface implements AutoCloseable {
     }
 
     /**
-     * Restores the game choice of a resumed glue, raises the player's campaign progress after a won mission and opens the glue's screen.
+     * Restores the game choice of a resumed glue, raises the player's campaign progress after a won mission and opens the glue's screen; a
+     * campaign mission chosen in the game opens its ready room instead ({@link #openChosenMission}).
      *
      * @param resume the screen to continue at
      * @return the resumed screen
      */
     private @NotNull GlueScreen resume(@NotNull GlueResume resume) {
+        CampaignEpisodes.Entry chosen = resume.getChosenMission();
+
+        if (chosen != null) {
+            return this.openChosenMission(chosen);
+        }
+
         this.context.setExpansion(resume.isExpansion());
 
         CampaignEpisodes.Entry played = resume.getCampaignMission() < 0
@@ -1135,7 +1146,24 @@ public final class GlueInterface implements AutoCloseable {
     }
 
     /**
-     * Creates a mission ready room after its establishing shot when one is available.
+     * Opens the ready room of a campaign mission chosen in a game, in the mission's campaign: after its establishing shot
+     * ({@link #openReadyRoom}), or with {@link GlueContext#isNoGlues} the mission starts at once.
+     *
+     * @param mission the chosen mission entry
+     * @return the establishing shot screen, or the ready room
+     */
+    private @NotNull GlueScreen openChosenMission(CampaignEpisodes.@NotNull Entry mission) {
+        this.context.setExpansion(mission.isExpansion());
+
+        if (this.context.isNoGlues()) {
+            this.gameRequest = GlueGameRequest.createCampaign(this.context.getPlayerName(), mission.isExpansion(), mission.getMission());
+        }
+
+        return this.openReadyRoom(mission);
+    }
+
+    /**
+     * Creates a mission ready room after its establishing shot when one is available and {@link GlueContext#isNoGlues} does not skip it.
      *
      * @param entry the mission entry
      * @return the establishing shot screen, or the ready room
@@ -1143,7 +1171,7 @@ public final class GlueInterface implements AutoCloseable {
     private @NotNull GlueScreen openReadyRoom(CampaignEpisodes.@NotNull Entry entry) {
         String shot = EstablishingShot.getName(entry.getMission());
 
-        if (shot == null) {
+        if (shot == null || this.context.isNoGlues()) {
             return new ReadyRoomScreen(entry);
         }
 
@@ -1151,7 +1179,8 @@ public final class GlueInterface implements AutoCloseable {
     }
 
     /**
-     * Continues at the target entry after the played mission's finale, when one is available.
+     * Continues at the target entry after the played mission's finale, when one is available and {@link GlueContext#isNoGlues} does not skip
+     * it.
      *
      * @param played the won mission's entry
      * @param target the entry to continue at
@@ -1160,7 +1189,7 @@ public final class GlueInterface implements AutoCloseable {
     private @NotNull GlueScreen continueAfterVictory(CampaignEpisodes.@NotNull Entry played, CampaignEpisodes.@NotNull Entry target) {
         String finale = EstablishingShot.getFinaleName(played.getMission());
 
-        if (finale == null) {
+        if (finale == null || this.context.isNoGlues()) {
             return this.createCampaignScreen(target);
         }
 

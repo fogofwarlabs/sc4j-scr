@@ -737,7 +737,8 @@ public final class UnitAttack {
     /**
      * Moves to the order position and detonates.
      * <p>
-     * The finishing path marks the lifetime expired before requesting death.
+     * The finishing path marks the lifetime expired before requesting death. A start move that starts a computer transport pickup returns in the
+     * start state.
      *
      * @param unit             the Infested Terran
      * @param instructionLimit the order and script budget
@@ -747,9 +748,10 @@ public final class UnitAttack {
         int targetY = (short) unit.getOrderTargetY();
 
         if (unit.getPrimaryOrderState() == ORDER_STATE_START) {
-            this.game.getEngineGame().getSystem(MovementSystem.KEY).setDestination(unit, targetX, targetY);
-            unit.setDirectionTargetX(targetX);
-            unit.setDirectionTargetY(targetY);
+            if (!this.game.getUnitPointMovement().moveToPoint(unit, targetX, targetY)) {
+                return;
+            }
+
             unit.setPrimaryOrderState(ORDER_STATE_RUNNING);
         }
 
@@ -888,7 +890,8 @@ public final class UnitAttack {
     /**
      * Moves to the position, resolves a visible unit of the requested type and queues its target order.
      * <p>
-     * On a target path, a turret's queued and activated order precedes the main unit's order.
+     * On a target path, a turret's queued and activated order precedes the main unit's order. A start move that starts a computer transport
+     * pickup keeps the start state.
      *
      * @param unit             the moving unit
      * @param instructionLimit the animation and order instruction budget
@@ -900,10 +903,8 @@ public final class UnitAttack {
         int positionY = (short) unit.getOrderTargetY();
 
         if (unit.getPrimaryOrderState() == ORDER_STATE_START) {
-            if ((unit.getStatus() & UnitStatusFlags.CAN_MOVE) != 0) {
-                this.game.getEngineGame().getSystem(MovementSystem.KEY).setDestination(unit, positionX, positionY);
-                unit.setDirectionTargetX(positionX);
-                unit.setDirectionTargetY(positionY);
+            if ((unit.getStatus() & UnitStatusFlags.CAN_MOVE) != 0 && !this.game.getUnitPointMovement().moveToPoint(unit, positionX, positionY)) {
+                return;
             }
 
             unit.setPrimaryOrderState(ORDER_STATE_RUNNING);

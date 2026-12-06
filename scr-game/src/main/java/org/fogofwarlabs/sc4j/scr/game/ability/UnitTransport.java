@@ -1,7 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.ability;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.movement.MovementSystem;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrWeaponIds;
@@ -492,9 +491,7 @@ public final class UnitTransport implements TransportCargo {
             this.game.getOrders().queueFront(unit, ScrOrderIds.UNLOAD, null, 0, 0, ScrUnitIds.NONE);
             this.game.getOrders().activateNext(unit, instructionLimit);
         } else {
-            this.game.getEngineGame().getSystem(MovementSystem.KEY).setDestination(unit, positionX, positionY);
-            unit.setDirectionTargetX(positionX);
-            unit.setDirectionTargetY(positionY);
+            this.game.getUnitPointMovement().moveToPoint(unit, positionX, positionY);
 
             if (unit.getComputerRecord() != null && this.canUnloadEarly(unit, positionX, positionY, distance)) {
                 this.game.getOrders().queueFront(unit, ScrOrderIds.UNLOAD, null, 0, 0, ScrUnitIds.NONE);

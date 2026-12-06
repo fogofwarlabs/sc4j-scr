@@ -6,9 +6,9 @@ import org.jetbrains.annotations.NotNull;
 /**
  * Moves a {@link ClientCamera} for the engine camera scrolls and jumps: the game screen's camera as a {@link CameraControl}. The position is
  * the map position of the game screen's top-left corner in whole map pixels (the camera rounded), between {@code 0} and the camera's map size
- * less the game screen columns and the view rows in whole map pixels. The view rows are the play view rows for the edge and key scroll and the
- * jumps, the whole window's rows for a center view scroll. A move pans the camera so that the game screen's top-left corner shows the position;
- * the camera then keeps itself inside its own limits.
+ * less the game screen columns and the view rows in whole map pixels. The view rows are the play view rows for the edge and key scroll, the
+ * whole window's rows for a center view scroll. The jumps center in the rows of trigger Center View ({@link GameViewport#getCenteringMapRows}). A
+ * move pans the camera so that the game screen's top-left corner shows the position; the camera then keeps itself inside its own limits.
  */
 public final class GameScreenCamera implements CameraControl {
     /**
@@ -102,11 +102,11 @@ public final class GameScreenCamera implements CameraControl {
     }
 
     /**
-     * @return the height of the shown area in projected pixels
+     * @return the height of the shown area in projected pixels: the rows the jumps center in ({@link GameViewport#getCenteringMapRows})
      */
     @Override
     public float getViewHeight() {
-        return this.viewport.getPlayMapRows(this.camera.getZoom());
+        return this.viewport.getCenteringMapRows(this.camera.getZoom());
     }
 
     /**

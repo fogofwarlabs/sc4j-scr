@@ -175,17 +175,40 @@ public final class MeleeGameSetup {
     }
 
     /**
+     * Parses comma-separated race names ({@link #parseRace}); a blank text names no race.
+     *
+     * @param names the race names, for example {@code zerg,random}
+     * @return the race bytes in the order of the names
+     * @throws IllegalArgumentException if a name is not a race
+     */
+    public static int @NotNull [] parseRaces(@NotNull String names) {
+        String text = names.trim();
+
+        return text.isEmpty() ? new int[0] : Arrays.stream(text.split(",")).mapToInt(MeleeGameSetup::parseRace).toArray();
+    }
+
+    /**
+     * Checks the opponent rule of a single-player melee game: at least one computer plays against the player.
+     *
+     * @param computerRaces the computer race bytes, in lobby order after the human
+     * @return {@code true} if at least one computer plays, {@code false} otherwise
+     */
+    public static boolean hasComputerOpponent(int @NotNull [] computerRaces) {
+        return computerRaces.length > 0;
+    }
+
+    /**
      * Creates a {@link MeleeGameSetup} instance from command-line style values.
      *
      * @param mapPath       a map archive or a raw {@code .chk} scenario
      * @param humanName     the local player name
      * @param humanRace     the human race name ({@link #parseRace})
-     * @param computerRaces the comma-separated computer race names, in lobby order
+     * @param computerRaces the comma-separated computer race names ({@link #parseRaces}), in lobby order
      * @param humanSlot     the human's index among the map's start slots
      * @param speed         the game speed, {@code 0} (Slowest) through {@code 6} (Fastest)
      * @return the created {@link MeleeGameSetup} instance
      * @throws IOException              if the map cannot be read
-     * @throws IllegalArgumentException if a value is invalid for the map
+     * @throws IllegalArgumentException if no computer plays ({@link #hasComputerOpponent}) or a value is invalid for the map
      */
     public static @NotNull MeleeGameSetup load(@NotNull Path mapPath,
                                                @NotNull String humanName, @NotNull String humanRace,
@@ -201,13 +224,13 @@ public final class MeleeGameSetup {
      * @param mapPath          a map archive or a raw {@code .chk} scenario
      * @param humanName        the local player name
      * @param humanRace        the human race name ({@link #parseRace})
-     * @param computerRaces    the comma-separated computer race names, in lobby order
+     * @param computerRaces    the comma-separated computer race names ({@link #parseRaces}), in lobby order
      * @param humanSlot        the human's index among the map's start slots
      * @param speed            the game speed, {@code 0} (Slowest) through {@code 6} (Fastest)
      * @param mapCompatibility whether the map loads with the 1.16-era relaxed rules ({@link ChkValidatorUtils#validate(ChkFile, boolean, boolean, boolean)}) instead of the strict rules
      * @return the created {@link MeleeGameSetup} instance
      * @throws IOException              if the map cannot be read or the rules reject it
-     * @throws IllegalArgumentException if a value is invalid for the map
+     * @throws IllegalArgumentException if no computer plays ({@link #hasComputerOpponent}) or a value is invalid for the map
      */
     public static @NotNull MeleeGameSetup load(@NotNull Path mapPath,
                                                @NotNull String humanName, @NotNull String humanRace,
@@ -217,16 +240,9 @@ public final class MeleeGameSetup {
                                                boolean mapCompatibility) throws IOException {
         MpqArchive mapArchive = openMapArchive(mapPath, mapCompatibility);
         byte[] mapData = readScenario(mapPath, mapArchive);
-        String[] names = computerRaces.split(",");
-        int[] races = new int[names.length];
-
-        for (int index = 0; index < names.length; index++) {
-            races[index] = parseRace(names[index]);
-        }
-
         MeleeGameSetup setup = new MeleeGameSetup(mapData,
                                                   humanName, parseRace(humanRace), humanSlot,
-                                                  races,
+                                                  parseRaces(computerRaces),
                                                   speed,
                                                   false,
                                                   0,
@@ -359,7 +375,7 @@ public final class MeleeGameSetup {
                                                         int speed, boolean expansion) throws IOException {
         MeleeGameSetup setup = new MeleeGameSetup(mapData,
                                                   hostName, ScrRaceIds.TERRAN, 0,
-                                                  new int[]{ScrRaceIds.TERRAN},
+                                                  new int[0],
                                                   speed,
                                                   options.isUseMapSettings(),
                                                   -1,
@@ -565,6 +581,14 @@ public final class MeleeGameSetup {
      * The speed override selector of the network game's name, {@code 0} for none.
      */
     private int speedOverrideIndex;
+    /**
+     * Whether the game was joined over the network rather than created here ({@link #setJoinedGame}).
+     */
+    private boolean joinedGame;
+    /**
+     * The game information's present player count: {@code 1} for a game created here, the advertised count for a joined game.
+     */
+    private int playersCurrent;
 
     private @Nullable BiFunction<String, Integer, String> nationNames;
 
@@ -603,7 +627,7 @@ public final class MeleeGameSetup {
      * @param computerRaces  the computer race bytes, in lobby order after the human
      * @param speed          the game speed, {@code 0} (Slowest) through {@code 6} (Fastest)
      * @throws IOException              if the map data is not a valid scenario
-     * @throws IllegalArgumentException if the lobby does not fit the map
+     * @throws IllegalArgumentException if no computer plays ({@link #hasComputerOpponent}) or the lobby does not fit the map
      */
     public MeleeGameSetup(byte @NotNull [] mapData,
                           @NotNull String humanName, int humanRace, int humanLobbySlot,
@@ -633,6 +657,8 @@ public final class MeleeGameSetup {
         this.networkGameName    = null;
         this.networkTurnRate    = 0;
         this.speedOverrideIndex = 0;
+        this.joinedGame         = false;
+        this.playersCurrent     = 1;
 
         this.nationNames = null;
 
@@ -694,6 +720,8 @@ public final class MeleeGameSetup {
         this.networkGameName    = null;
         this.networkTurnRate    = 0;
         this.speedOverrideIndex = 0;
+        this.joinedGame         = false;
+        this.playersCurrent     = 1;
 
         this.nationNames = null;
 
@@ -741,11 +769,11 @@ public final class MeleeGameSetup {
             return;
         }
 
-        int startSlots = this.getStartSlots().size();
-
-        if (computerRaces.length == 0) {
+        if (!hasComputerOpponent(computerRaces)) {
             throw Exceptions.newIllegalArgumentException("A melee game needs at least one computer opponent.");
         }
+
+        int startSlots = this.getStartSlots().size();
 
         if (1 + computerRaces.length > startSlots) {
             throw Exceptions.newIllegalArgumentException("The map has {0} start slots; {1} players requested.", startSlots,
@@ -787,6 +815,20 @@ public final class MeleeGameSetup {
      */
     public int getSpeedOverrideIndex() {
         return this.speedOverrideIndex;
+    }
+
+    /**
+     * @return {@code true} if the game was joined over the network ({@link #setJoinedGame}), {@code false} if it was created here
+     */
+    public boolean isJoinedGame() {
+        return this.joinedGame;
+    }
+
+    /**
+     * @return the game information's present player count: {@code 1} for a game created here, the advertised count for a joined game
+     */
+    public int getPlayersCurrent() {
+        return this.playersCurrent;
     }
 
     /**
@@ -1045,17 +1087,27 @@ public final class MeleeGameSetup {
     }
 
     /**
-     * @return the eight per-player melee unit flags, all {@code false} for a melee setup
+     * Lists the eight per-player melee unit flags the map gives in every game type: a slot whose map race ({@code SIDE}) lets the
+     * player choose the race.
+     *
+     * @return the eight per-player melee unit flags
      */
-    public boolean @NotNull [] getUseMapSettingsMeleeUnitPlayers() {
+    public boolean @NotNull [] getMeleeUnitPlayers() {
         boolean[] melee = new boolean[PlayerTable.PLAYABLE_PLAYER_SLOTS];
         byte[] sides = this.map.getSection(ChkFile.RACE_SECTION);
 
-        for (int slot = 0; this.useMapSettings && sides != null && slot < melee.length && slot < sides.length; slot++) {
+        for (int slot = 0; sides != null && slot < melee.length && slot < sides.length; slot++) {
             melee[slot] = Byte.toUnsignedInt(sides[slot]) == ScrRaceIds.USER_SELECTABLE;
         }
 
         return melee;
+    }
+
+    /**
+     * @return the melee unit flags ({@link #getMeleeUnitPlayers}) of a Use Map Settings setup, all {@code false} for a melee setup
+     */
+    public boolean @NotNull [] getUseMapSettingsMeleeUnitPlayers() {
+        return this.useMapSettings ? this.getMeleeUnitPlayers() : new boolean[PlayerTable.PLAYABLE_PLAYER_SLOTS];
     }
 
     /**
@@ -1092,6 +1144,17 @@ public final class MeleeGameSetup {
         this.networkGameName    = gameName;
         this.networkTurnRate    = turnRate;
         this.speedOverrideIndex = GameSpeed.parseOverrideIndex(gameName);
+    }
+
+    /**
+     * Marks the game as joined over the network: the game information takes the present player count the joined game advertised,
+     * where a game created here counts {@code 1}.
+     *
+     * @param playersCurrent the advertised present player count
+     */
+    public void setJoinedGame(int playersCurrent) {
+        this.joinedGame     = true;
+        this.playersCurrent = playersCurrent;
     }
 
     /**
@@ -1374,7 +1437,7 @@ public final class MeleeGameSetup {
             table.savedType[slot]    = templateType[slot];
         }
 
-        boolean[] selectable = this.getUseMapSettingsMeleeUnitPlayers();
+        boolean[] selectable = this.getMeleeUnitPlayers();
 
         System.arraycopy(selectable, 0, table.selectableRace, 0, PlayerTable.PLAYABLE_PLAYER_SLOTS);
 

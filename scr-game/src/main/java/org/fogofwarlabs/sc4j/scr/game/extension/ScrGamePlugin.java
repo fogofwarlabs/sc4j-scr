@@ -52,7 +52,8 @@ public interface ScrGamePlugin {
      * Called when the local player presses or releases a key in a running game, live or replayed, before the game's own keys see the press: the
      * command card hotkeys, the control group and screen position keys, the speed keys and Escape. The plugins see an input in extension order
      * until one consumes it. The client delivers a press only while the game takes play keys: not while the chat box is open, a game menu or
-     * dialog is open, or the triggers pause the game. It does not deliver the keys that open the chat box (Enter) and the game menu (F10), the
+     * dialog is open, or the triggers pause the game; while the triggers pause the game it delivers to the plugins that take keys then
+     * ({@link #isKeyInputTakenWhileTriggerPaused}). It does not deliver the keys that open the chat box (Enter) and the game menu (F10), the
      * presses that run an interface accelerator (the menus and their dialogs, the sound, music and graphics toggles, the chat history), nor the
      * repeats of a held key.
      * <p>
@@ -117,6 +118,30 @@ public interface ScrGamePlugin {
      */
     default boolean isCameraInputBlocked(@NotNull ScrCameraInput input) {
         return false;
+    }
+
+    /**
+     * Tells whether the plugin takes key input while the triggers pause the game (the Pause Game action), when no game menu, dialog or chat box
+     * is open. The client asks at every such press and delivers it ({@link #onKeyInput}) to the plugins that take it, in extension order until
+     * one consumes it; it does not deliver the keys of the popup accelerators that stay with the client (the sound, music and graphics toggles,
+     * the window mode and the edit keys) nor the keys that open the chat box (Enter) and the game menu (F10). A press that no plugin consumes
+     * goes on to the popup accelerators. Its release goes to the same plugins.
+     *
+     * @return {@code true} if the plugin takes key input while the triggers pause the game, {@code false} otherwise
+     */
+    default boolean isKeyInputTakenWhileTriggerPaused() {
+        return false;
+    }
+
+    /**
+     * Tells whether the client moves the pointer to the middle of the game screen when the triggers resume the game (the Unpause Game action).
+     * The client asks at every such resume; the pointer stays where it is while any plugin of the game returns {@code false}. The cursor and the
+     * accelerators the resume restores are the same either way.
+     *
+     * @return {@code true} if the pointer moves to the middle of the game screen at the resume, {@code false} if it stays
+     */
+    default boolean isPointerRecentredAtUnpause() {
+        return true;
     }
 
     /**
@@ -237,12 +262,18 @@ public interface ScrGamePlugin {
      * Tells whether the console covers no rows of the game screen, so that the play view is the whole game screen height: the selection box,
      * the captured pointer, the camera's scroll range and jumps and the Center View centering reach the bottom edge, and the art of a hidden
      * console takes no press. The client asks every frame; by default the play view is the whole height while the console is hidden
-     * ({@link #isConsoleHidden}).
+     * ({@link #isConsoleHidden}) or the plugin's placement hides the console art ({@link ScrConsolePlacement#isArtHidden}).
      *
      * @return {@code true} if the play view is the whole game screen height, {@code false} for the play view above the console
      */
     default boolean isPlayViewFullHeight() {
-        return this.isConsoleHidden();
+        if (this.isConsoleHidden()) {
+            return true;
+        }
+
+        ScrConsolePlacement placement = this.findConsolePlacement();
+
+        return placement != null && placement.isArtHidden();
     }
 
     /**

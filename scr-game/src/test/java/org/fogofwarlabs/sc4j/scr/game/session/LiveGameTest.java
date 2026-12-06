@@ -119,6 +119,15 @@ final class LiveGameTest {
      */
     private static final int REPLAY_HEADER_SECTION_OFFSET = 20;
     /**
+     * The game information counters of the header: the present player count and the byte after the speed.
+     */
+    private static final int PLAYERS_CURRENT_OFFSET = 0x38;
+    private static final int GAME_STATE_OFFSET = 0x3B;
+    /**
+     * The present player count a joined game advertised: the host and six computer slots.
+     */
+    private static final int ADVERTISED_PLAYERS = 7;
+    /**
      * The index of the name section among the sections after the replay ID of a replay without commands: header, command size, map size, map and
      * names.
      */
@@ -762,6 +771,34 @@ final class LiveGameTest {
         }
 
         Assertions.assertEquals(1, computers);
+    }
+
+    @Test
+    void game_header_should_count_one_present_player_and_mark_a_game_created_here() throws IOException {
+        LobbyResolution.Table table = createTable();
+
+        setRecord(table, JOINER_SLOT, JOINER_PLAYER, MeleeGameSetup.TYPE_HUMAN, JOINER_NAME);
+
+        byte[] header = ReplayFile.readHeaderSection(new LiveGame(createSetup(table), SEED, HOST_PLAYER).writeReplay(0, 0));
+
+        Assertions.assertEquals(1, header[PLAYERS_CURRENT_OFFSET], "a created game counts one present player, not its humans");
+        Assertions.assertEquals(1, header[GAME_STATE_OFFSET]);
+    }
+
+    @Test
+    void game_header_should_take_the_present_player_count_a_joined_game_advertised() throws IOException {
+        LobbyResolution.Table table = createTable();
+
+        setRecord(table, JOINER_SLOT, JOINER_PLAYER, MeleeGameSetup.TYPE_HUMAN, JOINER_NAME);
+
+        MeleeGameSetup setup = createSetup(table);
+
+        setup.setJoinedGame(ADVERTISED_PLAYERS);
+
+        byte[] header = ReplayFile.readHeaderSection(new LiveGame(setup, SEED, JOINER_PLAYER).writeReplay(0, 0));
+
+        Assertions.assertEquals(ADVERTISED_PLAYERS, header[PLAYERS_CURRENT_OFFSET]);
+        Assertions.assertEquals(0, header[GAME_STATE_OFFSET]);
     }
 
     @Test

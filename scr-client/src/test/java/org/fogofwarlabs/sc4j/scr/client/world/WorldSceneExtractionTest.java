@@ -81,7 +81,8 @@ final class WorldSceneExtractionTest {
     }
 
     /**
-     * Returns the draw function a view draws an image of a unit's sprite with, through the cloak view the sprite takes.
+     * Returns the draw function a view draws an image of a unit's sprite with, through the cloak view the sprite takes, for an image no remap
+     * turned into a cloaked variant.
      *
      * @param units    the unit types
      * @param unit     the unit
@@ -93,7 +94,7 @@ final class WorldSceneExtractionTest {
         Sprite sprite = unit.requireSprite();
         int cloakView = WorldSceneExtraction.getCloakView(units, unit, viewMask);
 
-        return WorldSceneExtraction.getViewModifier(image.getModifier(), cloakView, (sprite.getFlags() & Sprite.FLAG_BURROWED) != 0);
+        return WorldSceneExtraction.getViewModifier(image.getModifier(), cloakView, (sprite.getFlags() & Sprite.FLAG_BURROWED) != 0, false);
     }
 
     /**
@@ -144,24 +145,26 @@ final class WorldSceneExtractionTest {
 
     @Test
     void get_view_modifier_should_use_visible_draw_functions_for_seen_cloaked_images() {
-        // Modifiers 2..4 become 5..7 and normal images become 6.
-        Assertions.assertEquals(5, WorldSceneExtraction.getViewModifier(2, CLOAK_VIEW_VISIBLE, false));
-        Assertions.assertEquals(6, WorldSceneExtraction.getViewModifier(3, CLOAK_VIEW_VISIBLE, false));
-        Assertions.assertEquals(7, WorldSceneExtraction.getViewModifier(4, CLOAK_VIEW_VISIBLE, false));
-        Assertions.assertEquals(6, WorldSceneExtraction.getViewModifier(0, CLOAK_VIEW_VISIBLE, false));
-        Assertions.assertEquals(10, WorldSceneExtraction.getViewModifier(10, CLOAK_VIEW_VISIBLE, false), "shadows keep their draw function");
+        // Modifiers 2..4 become 5..7, and a normal image becomes 6 only while remapped.
+        Assertions.assertEquals(5, WorldSceneExtraction.getViewModifier(2, CLOAK_VIEW_VISIBLE, false, false));
+        Assertions.assertEquals(6, WorldSceneExtraction.getViewModifier(3, CLOAK_VIEW_VISIBLE, false, false));
+        Assertions.assertEquals(7, WorldSceneExtraction.getViewModifier(4, CLOAK_VIEW_VISIBLE, false, false));
+        Assertions.assertEquals(6, WorldSceneExtraction.getViewModifier(0, CLOAK_VIEW_VISIBLE, false, true));
+        Assertions.assertEquals(0, WorldSceneExtraction.getViewModifier(0, CLOAK_VIEW_VISIBLE, false, false), "an image made after the remap");
+        Assertions.assertEquals(10, WorldSceneExtraction.getViewModifier(10, CLOAK_VIEW_VISIBLE, false, false), "shadows keep their draw function");
         // A seen burrowed sprite draws normally.
-        Assertions.assertEquals(0, WorldSceneExtraction.getViewModifier(3, CLOAK_VIEW_VISIBLE, true));
+        Assertions.assertEquals(0, WorldSceneExtraction.getViewModifier(3, CLOAK_VIEW_VISIBLE, true, false));
     }
 
     @Test
     void get_view_modifier_should_keep_shared_draw_functions_for_unseen_cloaked_images() {
-        // Modifiers 5..7 become 2..4; a burrowed sprite draws 0, 2 and 4 as 3.
-        Assertions.assertEquals(3, WorldSceneExtraction.getViewModifier(3, CLOAK_VIEW_HIDDEN, false));
-        Assertions.assertEquals(2, WorldSceneExtraction.getViewModifier(5, CLOAK_VIEW_HIDDEN, false));
-        Assertions.assertEquals(0, WorldSceneExtraction.getViewModifier(0, CLOAK_VIEW_HIDDEN, false));
-        Assertions.assertEquals(3, WorldSceneExtraction.getViewModifier(0, CLOAK_VIEW_HIDDEN, true));
-        Assertions.assertEquals(3, WorldSceneExtraction.getViewModifier(3, CLOAK_VIEW_NONE, false), "units without detection keep their images");
+        // Modifiers 5..7 become 2..4, a remapped normal image draws 3; a burrowed sprite draws 0, 2 and 4 as 3.
+        Assertions.assertEquals(3, WorldSceneExtraction.getViewModifier(3, CLOAK_VIEW_HIDDEN, false, false));
+        Assertions.assertEquals(2, WorldSceneExtraction.getViewModifier(5, CLOAK_VIEW_HIDDEN, false, false));
+        Assertions.assertEquals(0, WorldSceneExtraction.getViewModifier(0, CLOAK_VIEW_HIDDEN, false, false));
+        Assertions.assertEquals(3, WorldSceneExtraction.getViewModifier(0, CLOAK_VIEW_HIDDEN, false, true));
+        Assertions.assertEquals(3, WorldSceneExtraction.getViewModifier(0, CLOAK_VIEW_HIDDEN, true, false));
+        Assertions.assertEquals(3, WorldSceneExtraction.getViewModifier(3, CLOAK_VIEW_NONE, false, false), "units without detection keep their images");
     }
 
     @Test

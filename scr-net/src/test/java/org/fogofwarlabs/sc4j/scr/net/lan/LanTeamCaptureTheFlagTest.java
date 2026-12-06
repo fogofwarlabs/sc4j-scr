@@ -90,7 +90,7 @@ final class LanTeamCaptureTheFlagTest {
             lobbyData[LanLobby.LOBBY_DATA_COLORS + slot] = (byte) LobbyResolution.COLOR_NONE;
         }
 
-        LobbyResolution.Table table = LanLobby.createResolutionTable(LanLobby.createGameSettings(setup), lobby, lobbyData);
+        LobbyResolution.Table table = LanLobby.createResolutionTable(TEAM_CAPTURE_THE_FLAG_2, LanLobby.createGameSettings(setup), lobby, lobbyData);
         MeleeGameSetup gameSetup = MeleeGameSetup.createNetwork(mapData, "host",
                                                                 table, LanLobby.createResolutionOptions(TEAM_CAPTURE_THE_FLAG_2),
                                                                 TEAM_CAPTURE_THE_FLAG_2.createTemplate(),

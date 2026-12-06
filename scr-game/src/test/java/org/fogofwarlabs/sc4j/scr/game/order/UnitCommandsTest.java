@@ -11,6 +11,7 @@ import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayCommandIds;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.SelectionRequest;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
+import org.fogofwarlabs.sc4j.scr.game.ai.ComputerPickupScenario;
 import org.fogofwarlabs.sc4j.scr.game.combat.CombatGameScenario;
 import org.fogofwarlabs.sc4j.scr.game.order.OrderPool.Order;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTechnology;
@@ -38,7 +39,8 @@ import java.io.IOException;
 
 /**
  * Checks how the order, right-click, rally, stop, return cargo, hold position, siege and building commands change the orders and rally targets
- * of the selected units, including a selected enemy turret of a Siege Tank.
+ * of the selected units, including a selected enemy turret of a Siege Tank, and that a Right Click Action move that starts a computer transport
+ * pickup keeps the start state.
  */
 @RequiresInstallation
 final class UnitCommandsTest {
@@ -1153,6 +1155,39 @@ final class UnitCommandsTest {
             Assertions.assertEquals(ScrUnitIds.TERRAN_SUPPLY_DEPOT, UnitQueries.getQueuedType(builder));
             Assertions.assertEquals(BUILD_MINERALS, game.getPlayerTable().requirePlayer(RunningGameScenario.HUMAN).getMinerals(),
                                     "the cost is spent when the building is placed");
+        });
+    }
+
+    @Test
+    void update_right_click_action_should_keep_the_start_state_when_the_move_starts_a_computer_pickup() throws IOException {
+        Assertions.assertNotNull(gameData);
+
+        ReplayRuntime runtime = RunningGameScenario.start(gameData);
+
+        RunningGameScenario.runInCommandDispatch(runtime, () -> {
+            Game game = runtime.getGame();
+            Unit scv = RunningGameScenario.createUnit(game,
+                                                      ScrUnitIds.TERRAN_SCV,
+                                                      ComputerPickupScenario.UNIT_X, ComputerPickupScenario.UNIT_Y,
+                                                      RunningGameScenario.COMPUTER);
+
+            ComputerPickupScenario.prepareUnsafeRoute(game, scv, ScrUnitIds.TERRAN_DROPSHIP);
+            game.getOrders().issue(scv,
+                                   ScrOrderIds.RIGHT_CLICK_ACTION,
+                                   null,
+                                   ComputerPickupScenario.DISTANT_X, ComputerPickupScenario.UNIT_Y,
+                                   ScrUnitIds.NONE,
+                                   false,
+                                   RunningGameScenario.INSTRUCTION_LIMIT);
+
+            game.getUnitCommands().updateRightClickAction(scv, RunningGameScenario.INSTRUCTION_LIMIT);
+
+            Order action = scv.getFirstOrder();
+
+            Assertions.assertEquals(ScrOrderIds.PICKUP4, scv.getPrimaryOrder(), "The move to the position starts a pickup.");
+            Assertions.assertEquals(0, scv.getPrimaryOrderState(), "The pickup wait keeps its start state.");
+            Assertions.assertNotNull(action);
+            Assertions.assertEquals(ScrOrderIds.RIGHT_CLICK_ACTION, action.getOrderId());
         });
     }
 }

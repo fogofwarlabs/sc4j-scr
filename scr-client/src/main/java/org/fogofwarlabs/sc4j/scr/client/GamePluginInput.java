@@ -11,8 +11,9 @@ import java.util.Arrays;
 /**
  * Delivers the local key and mouse button input of a running game to the game's plugins ({@link ScrGamePlugin#onKeyInput},
  * {@link ScrGamePlugin#onMouseInput}) in extension order until one consumes it, and pairs every release with its press: a release is delivered
- * when its press was, and a mouse release is withheld from the game when a plugin consumed its press. The caller decides which presses reach
- * the plugins.
+ * when its press was, and a mouse release is withheld from the game when a plugin consumed its press. A key press while the triggers pause the
+ * game, and its release, reach only the plugins that take keys then ({@link ScrGamePlugin#isKeyInputTakenWhileTriggerPaused}). The caller
+ * decides which presses reach the plugins.
  */
 final class GamePluginInput {
     /**
@@ -32,6 +33,10 @@ final class GamePluginInput {
      */
     private final boolean @NotNull [] deliveredKeys;
     /**
+     * Whether the last delivered press of each virtual key was delivered while the triggers paused the game.
+     */
+    private final boolean @NotNull [] triggerPausedKeys;
+    /**
      * The delivery state of the last press of each mouse button, by {@link ScrMouseInput.Button} ordinal.
      */
     private final byte @NotNull [] buttonStates;
@@ -40,26 +45,29 @@ final class GamePluginInput {
      * Creates a {@link GamePluginInput} instance without delivered presses.
      */
     GamePluginInput() {
-        this.deliveredKeys = new boolean[VIRTUAL_KEY_COUNT];
-        this.buttonStates  = new byte[ScrMouseInput.Button.values().length];
+        this.deliveredKeys     = new boolean[VIRTUAL_KEY_COUNT];
+        this.triggerPausedKeys = new boolean[VIRTUAL_KEY_COUNT];
+        this.buttonStates      = new byte[ScrMouseInput.Button.values().length];
     }
 
 
     /**
-     * Delivers a key press to the plugins.
+     * Delivers a key press to the plugins; while the triggers pause the game, to the plugins that take keys then.
      *
-     * @param plugins    the game's plugins in extension order
-     * @param virtualKey the Windows virtual-key code in {@code 0..0xFF}
-     * @param modifiers  the held modifier keys ({@link ScrInputModifiers} bits)
+     * @param plugins       the game's plugins in extension order
+     * @param virtualKey    the Windows virtual-key code in {@code 0..0xFF}
+     * @param modifiers     the held modifier keys ({@link ScrInputModifiers} bits)
+     * @param triggerPaused whether the triggers pause the game
      * @return {@code true} if a plugin consumed the press, {@code false} otherwise
      */
-    boolean pressKey(@NotNull ScrGamePlugin @NotNull [] plugins, int virtualKey, int modifiers) {
-        this.deliveredKeys[virtualKey] = true;
+    boolean pressKey(@NotNull ScrGamePlugin @NotNull [] plugins, int virtualKey, int modifiers, boolean triggerPaused) {
+        this.deliveredKeys[virtualKey]     = true;
+        this.triggerPausedKeys[virtualKey] = triggerPaused;
 
         ScrKeyInput input = new ScrKeyInput(virtualKey, true, modifiers);
 
         for (ScrGamePlugin plugin : plugins) {
-            if (plugin.onKeyInput(input)) {
+            if ((!triggerPaused || plugin.isKeyInputTakenWhileTriggerPaused()) && plugin.onKeyInput(input)) {
                 return true;
             }
         }
@@ -68,7 +76,8 @@ final class GamePluginInput {
     }
 
     /**
-     * Delivers a key release to the plugins if the key's press was delivered.
+     * Delivers a key release to the plugins if the key's press was delivered; to the plugins that take keys while the triggers pause the game if
+     * the press was delivered then.
      *
      * @param plugins    the game's plugins in extension order
      * @param virtualKey the Windows virtual-key code in {@code 0..0xFF}
@@ -79,12 +88,15 @@ final class GamePluginInput {
             return;
         }
 
-        this.deliveredKeys[virtualKey] = false;
+        boolean triggerPaused = this.triggerPausedKeys[virtualKey];
+
+        this.deliveredKeys[virtualKey]     = false;
+        this.triggerPausedKeys[virtualKey] = false;
 
         ScrKeyInput input = new ScrKeyInput(virtualKey, false, modifiers);
 
         for (ScrGamePlugin plugin : plugins) {
-            if (plugin.onKeyInput(input)) {
+            if ((!triggerPaused || plugin.isKeyInputTakenWhileTriggerPaused()) && plugin.onKeyInput(input)) {
                 return;
             }
         }
@@ -151,6 +163,7 @@ final class GamePluginInput {
      */
     void reset() {
         Arrays.fill(this.deliveredKeys, false);
+        Arrays.fill(this.triggerPausedKeys, false);
         Arrays.fill(this.buttonStates, NOT_DELIVERED);
     }
 }

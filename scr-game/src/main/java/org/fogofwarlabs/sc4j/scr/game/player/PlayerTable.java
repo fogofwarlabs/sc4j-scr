@@ -574,11 +574,19 @@ public final class PlayerTable implements GameSystem, StateHashContributor, Snap
             hash.mix(statistics.computeStateHash(0));
         }
 
-        for (Player player : this.players) {
+        for (int slot = 0; slot < this.players.length; slot++) {
+            Player player = this.players[slot];
+
             if (player == null) {
                 hash.mix(-1);
             } else {
                 hash.mix(player.getCommandPlayerIndex());
+
+                // Only a slot index other than the record's own slot mixes in.
+                if (player.getSlotIndex() != slot) {
+                    hash.mix(player.getSlotIndex());
+                }
+
                 hash.mix(player.getId());
                 hash.mix(player.getType());
                 hash.mix(player.getRace());

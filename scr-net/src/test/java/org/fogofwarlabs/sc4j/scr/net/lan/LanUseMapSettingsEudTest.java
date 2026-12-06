@@ -163,7 +163,7 @@ final class LanUseMapSettingsEudTest {
             lobbyData[LanLobby.LOBBY_DATA_COLORS + slot] = (byte) LanLobby.COLOR_DEFAULT;
         }
 
-        LobbyResolution.Table table = LanLobby.createResolutionTable(LanLobby.createGameSettings(setup), records, lobbyData);
+        LobbyResolution.Table table = LanLobby.createResolutionTable(options, LanLobby.createGameSettings(setup), records, lobbyData);
         MeleeGameSetup gameSetup = MeleeGameSetup.createNetwork(mapData, "host",
                                                                 table, LanLobby.createResolutionOptions(options),
                                                                 options.createTemplate(),

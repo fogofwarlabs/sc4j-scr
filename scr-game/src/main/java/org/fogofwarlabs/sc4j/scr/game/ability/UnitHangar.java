@@ -817,12 +817,7 @@ public final class UnitHangar {
                 this.setInterceptorMoveTarget(unit, PASS_SPREAD);
                 unit.setPrimaryOrderState(INTERCEPTOR_STATE_PASSING);
             } else {
-                int positionX = (short) unit.getOrderTargetX();
-                int positionY = (short) unit.getOrderTargetY();
-
-                this.game.getEngineGame().getSystem(MovementSystem.KEY).setDestination(unit, positionX, positionY);
-                unit.setDirectionTargetX(positionX);
-                unit.setDirectionTargetY(positionY);
+                this.game.getUnitPointMovement().moveToPoint(unit, (short) unit.getOrderTargetX(), (short) unit.getOrderTargetY());
             }
         } else if (unit.getPrimaryOrderState() == INTERCEPTOR_STATE_PASSING) {
             int destinationX = (short) unit.getMovementDestinationX();
@@ -841,13 +836,10 @@ public final class UnitHangar {
             if (RegionPathSearch.calculateDistance(unit.getFixedPositionX(), destinationX << FIXED_POINT_FRACTION_BITS,
                                                    unit.getFixedPositionY(), destinationY << FIXED_POINT_FRACTION_BITS) >>
                 FIXED_POINT_FRACTION_BITS <= INTERCEPTOR_ATTACK_RUN_RANGE) {
-                int positionX = (short) unit.getOrderTargetX();
-                int positionY = (short) unit.getOrderTargetY();
-
-                this.game.getEngineGame().getSystem(MovementSystem.KEY).setDestination(unit, positionX, positionY);
-                unit.setDirectionTargetX(positionX);
-                unit.setDirectionTargetY(positionY);
-                unit.setPrimaryOrderState(INTERCEPTOR_STATE_ATTACKING);
+                // A move that starts a computer transport pickup keeps the turning state.
+                if (this.game.getUnitPointMovement().moveToPoint(unit, (short) unit.getOrderTargetX(), (short) unit.getOrderTargetY())) {
+                    unit.setPrimaryOrderState(INTERCEPTOR_STATE_ATTACKING);
+                }
             }
         }
     }
@@ -888,9 +880,7 @@ public final class UnitHangar {
                                                     this.game.getMap().getHeight() * TerrainTileset.TILE_SIZE,
                                                     UnitPositioning.MAP_BOTTOM_MARGIN);
 
-        this.game.getEngineGame().getSystem(MovementSystem.KEY).setDestination(unit, positionX, positionY);
-        unit.setDirectionTargetX(positionX);
-        unit.setDirectionTargetY(positionY);
+        this.game.getUnitPointMovement().moveToPoint(unit, positionX, positionY);
     }
 
     /**
@@ -938,16 +928,14 @@ public final class UnitHangar {
             this.game.getUnitLifecycle().hide(unit, true);
             this.game.getOrders().issueUntargeted(unit, ScrOrderIds.NOTHING, instructionLimit);
         } else {
-            this.game.getEngineGame().getSystem(MovementSystem.KEY).setDestination(unit, parentSprite.getX(), parentSprite.getY());
-            unit.setDirectionTargetX(parentSprite.getX());
-            unit.setDirectionTargetY(parentSprite.getY());
+            this.game.getUnitPointMovement().moveToPoint(unit, parentSprite.getX(), parentSprite.getY());
         }
     }
 
     /**
      * Chases the target until splash range, starts the explosion animation and dies when the action signal is set.
      * <p>
-     * Startup ignores the core movement result before storing the launched state.
+     * A launch towards a position whose move starts a computer transport pickup keeps the start state.
      *
      * @param unit             the Scarab
      * @param instructionLimit the order and script budget
@@ -968,13 +956,8 @@ public final class UnitHangar {
 
             if (target != null) {
                 this.game.getEngineGame().getSystem(MovementSystem.KEY).setTargetUnit(unit, target);
-            } else {
-                int positionX = (short) unit.getOrderTargetX();
-                int positionY = (short) unit.getOrderTargetY();
-
-                this.game.getEngineGame().getSystem(MovementSystem.KEY).setDestination(unit, positionX, positionY);
-                unit.setDirectionTargetX(positionX);
-                unit.setDirectionTargetY(positionY);
+            } else if (!this.game.getUnitPointMovement().moveToPoint(unit, (short) unit.getOrderTargetX(), (short) unit.getOrderTargetY())) {
+                return;
             }
 
             unit.setPrimaryOrderState(SCARAB_STATE_LAUNCHED);

@@ -4,7 +4,6 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.column.ColumnKey;
 import org.fogofwarlabs.sc4j.engine.column.ColumnReset;
 import org.fogofwarlabs.sc4j.engine.column.IntColumn;
-import org.fogofwarlabs.sc4j.engine.movement.MovementSystem;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
@@ -414,12 +413,7 @@ public final class LarvaSpawner {
             }
         }
 
-        this.game.getEngineGame().getSystem(MovementSystem.KEY).setDestination(unit, candidateX, candidateY);
-
-        if ((short) unit.getDirectionTargetX() != candidateX || (short) unit.getDirectionTargetY() != candidateY) {
-            unit.setDirectionTargetX(candidateX);
-            unit.setDirectionTargetY(candidateY);
-        }
+        this.game.getUnitPointMovement().moveToPoint(unit, candidateX, candidateY);
     }
 
     private boolean isNearParent(@NotNull Unit unit, @NotNull Unit parent) {

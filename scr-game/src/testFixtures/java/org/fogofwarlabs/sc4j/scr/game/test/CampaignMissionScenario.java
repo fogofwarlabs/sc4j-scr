@@ -6,6 +6,7 @@ import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceProvider;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
 import org.fogofwarlabs.sc4j.scr.game.player.Player;
 import org.fogofwarlabs.sc4j.scr.game.player.UnitAccounting;
+import org.fogofwarlabs.sc4j.scr.game.replay.ReplayInitialization;
 import org.fogofwarlabs.sc4j.scr.game.replay.ReplayRuntime;
 import org.fogofwarlabs.sc4j.scr.game.session.LiveGame;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.CampaignMissions;
@@ -59,6 +60,21 @@ public final class CampaignMissionScenario {
      * @throws IOException if the installed data or the mission scenario cannot be read
      */
     public static void run(@NotNull Path gamePath, @NotNull String mission, boolean expansion, @NotNull MissionBody body) throws IOException {
+        run(gamePath, mission, expansion, 0, body);
+    }
+
+    /**
+     * Starts a campaign mission after a previous game of the process and runs a test body on it, as
+     * {@link #run(Path, String, boolean, MissionBody)} does.
+     *
+     * @param gamePath           the installed game
+     * @param mission            the campaign mission name, for example {@code bw-protoss-1}
+     * @param expansion          whether the mission is played as Brood War rather than StarCraft
+     * @param previousCheatFlags the cheat flags at the end of the previous game ({@link ReplayInitialization#setPreviousCheatFlags})
+     * @param body               the test body
+     * @throws IOException if the installed data or the mission scenario cannot be read
+     */
+    public static void run(@NotNull Path gamePath, @NotNull String mission, boolean expansion, int previousCheatFlags, @NotNull MissionBody body) throws IOException {
         try (CascStorage storage = CascStorage.open(gamePath); GameData gameData = GameData.load(storage)) {
             ScrResourceProvider resources = ScrResourceProvider.borrow(storage);
             CampaignMissions missions = CampaignMissions.load(resources);
@@ -72,6 +88,7 @@ public final class CampaignMissionScenario {
                                                               RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT,
                                                               RunningGameScenario.INSTRUCTION_LIMIT);
 
+            live.getInitialization().setPreviousCheatFlags(previousCheatFlags);
             live.start(0);
 
             Assertions.assertNull(live.getFailure());

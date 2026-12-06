@@ -907,6 +907,7 @@ public final class UnitCommands {
 
     /**
      * Moves to the fog target position, then resolves the requested unit type there once the position is visible and queues the default order for it.
+     * A start move that starts a computer transport pickup keeps the start state.
      *
      * @param unit             the unit executing the order
      * @param instructionLimit the order activation script budget
@@ -918,10 +919,9 @@ public final class UnitCommands {
         int positionY = (short) unit.getOrderTargetY();
 
         if (unit.getPrimaryOrderState() == RIGHT_CLICK_STATE_START) {
-            this.game.getUnitPositioning().setMovementDestination(unit, positionX, positionY);
-            unit.setDirectionTargetX(positionX);
-            unit.setDirectionTargetY(positionY);
-            unit.setPrimaryOrderState(RIGHT_CLICK_STATE_MOVING);
+            if (this.game.getUnitPointMovement().moveToPoint(unit, positionX, positionY)) {
+                unit.setPrimaryOrderState(RIGHT_CLICK_STATE_MOVING);
+            }
 
             return;
         }

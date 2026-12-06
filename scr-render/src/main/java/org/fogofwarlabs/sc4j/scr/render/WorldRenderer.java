@@ -2171,7 +2171,7 @@ public final class WorldRenderer implements AutoCloseable {
 
     /**
      * Sets the player remapping rows (palette rows {@code 17..28}, selected by player colors {@link SceneRenderer#PLAYER_COLOR}{@code + player}) with
-     * the game context's live rows.
+     * the rows the players are drawn with ({@link SceneRenderer#setPlayerColorRows}).
      *
      * @param rows the twelve rows of eight palette indices
      */

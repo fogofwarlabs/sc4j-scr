@@ -20,6 +20,7 @@ import org.fogofwarlabs.sc4j.scr.client.cursor.ScrCursorUtils;
 import org.fogofwarlabs.sc4j.scr.client.extension.ScrTextPresenter;
 import org.fogofwarlabs.sc4j.scr.client.glue.GlueCanvas;
 import org.fogofwarlabs.sc4j.scr.client.ui.PictureTextureCache;
+import org.fogofwarlabs.sc4j.scr.client.ui.PlayerColorMode;
 import org.fogofwarlabs.sc4j.scr.client.ui.PlayerColorUtils;
 import org.fogofwarlabs.sc4j.scr.client.ui.WebImageUtils;
 import org.fogofwarlabs.sc4j.scr.client.ui.command.CommandCard;
@@ -257,8 +258,6 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
      * The {@code tblink} row of {@link #ALLY_PING} pings.
      */
     private static final int ALLY_PING_ROW = 0x12;
-    private static final int MINIMAP_COLOR_MODES = 3;
-    private static final int TEAM_COLOR_MODE = 2;
     private static final int NO_PORTRAIT = 0xFFFF;
     private static final int MESSAGE_WIDTH_MARGIN = 2 * MessageAreaUtils.MARGIN;
     private static final int MAIN_WIREFRAME_SIZE = 64;
@@ -974,7 +973,6 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
      */
     private int minimapTurn;
 
-    private int minimapColorMode;
     private boolean minimapTerrain;
 
     private final @NotNull RememberedBuildings rememberedBuildings;
@@ -1041,6 +1039,10 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
      */
     private final @NotNull LongSupplier sceneClock;
     private final @NotNull TilesetSource tilesetAssets;
+    /**
+     * The client's player color mode, which Shift+Tab cycles and the minimap, the pings and the replay wireframes read.
+     */
+    private final @NotNull PlayerColorMode playerColorMode;
 
     private @NotNull HotkeyProfile hotkeyProfile;
     private final @NotNull HotkeyPress hotkeyPress;
@@ -1069,6 +1071,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
      * @param sceneClock the scene clock of the client's frames in milliseconds
      * @param records    the client's classic frame records of the dialog sheets, shared with the glue
      * @param tilesets   the client's interface data per tileset, kept for the run
+     * @param colorMode  the client's player color mode, kept for the run
      */
     public ConsoleView(@NotNull ScrResourceProvider resources,
                        @NotNull InterfaceRenderer renderer,
@@ -1078,7 +1081,8 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
                        @NotNull InterfaceTimers timers,
                        @NotNull LongSupplier sceneClock,
                        @NotNull SheetFrameRecords records,
-                       @NotNull TilesetSource tilesets) {
+                       @NotNull TilesetSource tilesets,
+                       @NotNull PlayerColorMode colorMode) {
         this.assets       = null;
         this.layout       = null;
         this.sdLayout     = null;
@@ -1199,8 +1203,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         this.minimapBlinked      = false;
         this.minimapTurn         = -1;
 
-        this.minimapColorMode = 0;
-        this.minimapTerrain   = true;
+        this.minimapTerrain = true;
 
         this.rememberedBuildings = new RememberedBuildings();
         this.minimapPings        = new MinimapPings(MINIMAP_PING_SLOTS, MINIMAP_PING_FRAMES);
@@ -1231,17 +1234,18 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         this.hoveredSlot  = -1;
         this.tooltipHover = null;
 
-        this.resources     = resources;
-        this.renderer      = renderer;
-        this.fonts         = fonts;
-        this.smallFont     = fonts.getFont(InterfaceFonts.SMALL);
-        this.normalFont    = fonts.getFont(InterfaceFonts.NORMAL);
-        this.bigFont       = fonts.getFont(InterfaceFonts.BIG);
-        this.gameCursor    = cursor;
-        this.text          = text;
-        this.timers        = timers;
-        this.sceneClock    = sceneClock;
-        this.tilesetAssets = tilesets;
+        this.resources       = resources;
+        this.renderer        = renderer;
+        this.fonts           = fonts;
+        this.smallFont       = fonts.getFont(InterfaceFonts.SMALL);
+        this.normalFont      = fonts.getFont(InterfaceFonts.NORMAL);
+        this.bigFont         = fonts.getFont(InterfaceFonts.BIG);
+        this.gameCursor      = cursor;
+        this.text            = text;
+        this.timers          = timers;
+        this.sceneClock      = sceneClock;
+        this.tilesetAssets   = tilesets;
+        this.playerColorMode = colorMode;
 
         this.hotkeyProfile = new HotkeyProfile(text, HotkeyProfile.DEVICE, Map.of());
         this.hotkeyPress   = new HotkeyPress();
@@ -1495,7 +1499,8 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
      * Sets how the game's plugins place the console: the dialogs and controls it moves, the text box included, are drawn and hit at their moved
      * places, and with a mask the console art and the console dialogs are drawn, and the console art hit, only where the mask shows them; the
      * leaderboard, the resource display and the countdown over the game screen are drawn whole. The readouts it hides are not drawn: the game
-     * timer and the APM of the race console and the message lines of both consoles.
+     * timer and the APM of the race console and the message lines of both consoles. While it hides the art, the art files of the race console
+     * (the frame, the time and APM plates and the portrait overlay) are neither drawn nor hit.
      *
      * @param placement the placement, or {@code null} for the installed console
      */
@@ -1511,6 +1516,15 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         ScrConsolePlacement shownPlacement = this.placement;
 
         return shownPlacement != null && shownPlacement.isReadoutHidden(readout);
+    }
+
+    /**
+     * @return {@code true} if the placement hides the art of the shown race console, {@code false} otherwise
+     */
+    private boolean isArtHidden() {
+        ScrConsolePlacement shownPlacement = this.placement;
+
+        return !this.layoutReplay && shownPlacement != null && shownPlacement.isArtHidden();
     }
 
     /**
@@ -1894,7 +1908,8 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
     /**
      * Tests the console alpha masks at the converted pointer position.
      * Replay panes do not claim console-art clicks; HD side and center masks retain their overlap precedence.
-     * No console is hit while its art is not loaded: before the first draw and after a graphics switch until the next draw.
+     * No console is hit while its art is not loaded, before the first draw and after a graphics switch until the next draw, or while the placement
+     * hides it.
      *
      * @param screenX the screen x
      * @param screenY the screen y
@@ -1904,7 +1919,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         ConsoleLayout console = this.layout;
         ConsoleArt art = this.consoleArt;
 
-        if (console == null || art == null || this.layoutReplay) {
+        if (console == null || art == null || this.layoutReplay || this.isArtHidden()) {
             return false;
         }
 
@@ -2529,15 +2544,17 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
             art.setPicture(piece, model.getView().findConsoleArt(this.hdScale == 0 ? ScrConsoleArt.CONSOLE : HD_CONSOLE_ARTS[piece]));
         }
 
-        // A replaced piece shows the whole frame; the placement then limits only the dialogs.
-        if (shownPlacement != null && shownPlacement.isMasked() && !art.hasPicture()) {
-            this.drawMaskedArt(console, loaded, race, shownPlacement);
-        } else if (this.hdScale == 0) {
-            this.drawArtPiece(console, art, ConsoleArt.LEFT_PIECE, this.consoleTexture);
-        } else {
-            // Side pieces first; the center piece covers their overlapping filler art.
-            for (int piece : new int[]{ConsoleArt.LEFT_PIECE, ConsoleArt.RIGHT_PIECE, ConsoleArt.CENTER_PIECE}) {
-                this.drawArtPiece(console, art, piece, this.pieceTextures[piece]);
+        // A hidden art draws no piece; a replaced piece shows the whole frame, and the placement then limits only the dialogs.
+        if (!this.isArtHidden()) {
+            if (shownPlacement != null && shownPlacement.isMasked() && !art.hasPicture()) {
+                this.drawMaskedArt(console, loaded, race, shownPlacement);
+            } else if (this.hdScale == 0) {
+                this.drawArtPiece(console, art, ConsoleArt.LEFT_PIECE, this.consoleTexture);
+            } else {
+                // Side pieces first; the center piece covers their overlapping filler art.
+                for (int piece : new int[]{ConsoleArt.LEFT_PIECE, ConsoleArt.RIGHT_PIECE, ConsoleArt.CENTER_PIECE}) {
+                    this.drawArtPiece(console, art, piece, this.pieceTextures[piece]);
+                }
             }
         }
 
@@ -2990,7 +3007,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         } else if (replay) {
             frame = HERO_WIREFRAME_FRAME;
 
-            tint = PlayerColorUtils.getPlayerColor(model.getView().getPlayerTable(), loaded, unit.getOwnerIndex());
+            tint = PlayerColorUtils.getShownColor(model.getView(), loaded, this.playerColorMode.getMode(), unit.getOwnerIndex());
 
             if ((status & UnitStatusFlags.HALLUCINATION) != 0) {
                 int red = Math.round((tint >>> PACKED_HIGH_BYTE_SHIFT) * WIREFRAME_COLOR_FACTOR);
@@ -4604,7 +4621,8 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
 
     /**
      * Draws a plate or the portrait overlay of the console at an interface position: the picture a plugin draws instead of its art file
-     * ({@link ScrGameView#findConsoleArt}) stretched over the installed image's size, or else the installed image.
+     * ({@link ScrGameView#findConsoleArt}) stretched over the installed image's size, or else the installed image; nothing while the placement
+     * hides the art of the race console.
      *
      * @param console the console layout
      * @param image   the installed image
@@ -4614,6 +4632,10 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
      */
     private void drawConsoleImage(@NotNull ConsoleLayout console, InterfaceImageCache.@NotNull Sprite image, @NotNull ScrConsoleArt art,
                                   float x, float y) {
+        if (this.isArtHidden()) {
+            return;
+        }
+
         ScrGameView view = this.pictureView;
         Picture picture = view == null ? null : view.findConsoleArt(art);
 
@@ -4856,7 +4878,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
                                                     model.getPlayer(),
                                                     this.minimapTerrain,
                                                     this.rememberedBuildings.getGhosts(),
-                                                    this.minimapColorMode,
+                                                    this.playerColorMode.getMode(),
                                                     this.minimapBlinks, this.minimapBlinkPhase,
                                                     this.minimapState == view ? this.minimapImage : null);
 
@@ -5078,7 +5100,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
                 float x = left + image.toBitmap(this.minimapPings.getX(slot) >>> TerrainTileset.TILE_SHIFT) * minimapScale - PING_ORIGIN_OFFSET;
                 float y = top + image.toBitmap(this.minimapPings.getY(slot) >>> TerrainTileset.TILE_SHIFT) * minimapScale - PING_ORIGIN_OFFSET;
                 int color = kind != null ? loaded.getBlinkColor(getPingRow(kind))
-                                         : MinimapImage.getPlayerColor(model.getView(), loaded, player.getIndex(), this.minimapColorMode);
+                                         : PlayerColorUtils.getShownColor(model.getView(), loaded, this.playerColorMode.getMode(), player.getIndex());
 
                 // The plain image draw: no classic frame offset (blink.grp's frames are offset).
                 this.painter.begin(console, loaded);
@@ -5259,14 +5281,14 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
     }
 
     /**
-     * Cycles the minimap color mode (Shift+Tab): {@code (mode + 1) % 3}; in a replay a nonzero result is forced to {@code 2} (team
-     * colors). The minimap is redrawn at once.
+     * Cycles the client's player color mode (Shift+Tab, {@link PlayerColorMode#cycle}); the minimap is redrawn at once.
+     *
+     * @param replayOrObserver whether the local view is a replay or an observer's
      */
-    public void cycleMinimapColorMode() {
-        int mode = (this.minimapColorMode + 1) % MINIMAP_COLOR_MODES;
+    public void cycleMinimapColorMode(boolean replayOrObserver) {
+        this.playerColorMode.cycle(replayOrObserver);
 
-        this.minimapColorMode = this.layoutReplay && mode != 0 ? TEAM_COLOR_MODE : mode;
-        this.minimapRefresh   = true;
+        this.minimapRefresh = true;
 
         this.showTerrainTooltip();
     }

@@ -44,7 +44,7 @@ public final class ReplayHeaderBuilder {
     static final int HOST_NAME_SIZE = 24;
     private static final int MAP_WIDTH_OFFSET = 0x34;
     private static final int MAP_HEIGHT_OFFSET = 0x36;
-    private static final int ACTIVE_PLAYERS_OFFSET = 0x38;
+    private static final int PLAYERS_CURRENT_OFFSET = 0x38;
     private static final int SLOT_COUNT_OFFSET = 0x39;
     private static final int SPEED_OFFSET = 0x3A;
     private static final int GAME_STATE_OFFSET = 0x3B;
@@ -236,19 +236,21 @@ public final class ReplayHeaderBuilder {
     }
 
     /**
-     * Sets the lobby counters at {@code 0x38..0x3b}.
+     * Sets the game information counters at {@code 0x38..0x3b}.
      *
-     * @param activePlayers the number of human players
-     * @param slotCount     the number of map slots
-     * @param speed         the game speed, {@code 0} (Slowest) through {@code 6} (Fastest)
-     * @param gameState     the game state byte
+     * @param playersCurrent the game information's present player count: {@code 1} for a game created by the recording
+     *                       machine, the count the game advertised for a joined game
+     * @param slotCount      the number of map slots
+     * @param speed          the game speed, {@code 0} (Slowest) through {@code 6} (Fastest)
+     * @param gameState      the game information byte after the speed: {@code 1} for a game created by the recording
+     *                       machine, {@code 0} for a joined game
      * @return this instance for chaining
      */
-    public @NotNull ReplayHeaderBuilder setCounts(int activePlayers, int slotCount, int speed, int gameState) {
-        this.data[ACTIVE_PLAYERS_OFFSET] = (byte) activePlayers;
-        this.data[SLOT_COUNT_OFFSET]     = (byte) slotCount;
-        this.data[SPEED_OFFSET]          = (byte) speed;
-        this.data[GAME_STATE_OFFSET]     = (byte) gameState;
+    public @NotNull ReplayHeaderBuilder setCounts(int playersCurrent, int slotCount, int speed, int gameState) {
+        this.data[PLAYERS_CURRENT_OFFSET] = (byte) playersCurrent;
+        this.data[SLOT_COUNT_OFFSET]      = (byte) slotCount;
+        this.data[SPEED_OFFSET]           = (byte) speed;
+        this.data[GAME_STATE_OFFSET]      = (byte) gameState;
 
         return this;
     }
@@ -441,7 +443,8 @@ public final class ReplayHeaderBuilder {
     }
 
     /**
-     * Sets the eight per-player melee unit bytes at {@code 0x271}.
+     * Sets the eight per-player melee unit bytes at {@code 0x271}: a slot whose map race lets the player choose the race, in every
+     * game type.
      *
      * @param values the eight bytes
      * @return this instance for chaining

@@ -39,6 +39,11 @@ public final class CustomGameScreen extends FileBrowserScreen {
     private static final int PLAYER_SLOT = 0;
 
     /**
+     * The glue text of the refusal of a melee game without a computer opponent ({@link MeleeGameSetup#hasComputerOpponent}).
+     */
+    private static final @NotNull String NEED_OPPONENT_KEY = "gameNEEDOPPONENT";
+
+    /**
      * The slot type values of the slot type lists.
      */
     private static final int SLOT_CLOSED = 0;
@@ -255,7 +260,7 @@ public final class CustomGameScreen extends FileBrowserScreen {
     /**
      * Called when Ok is chosen on a file.
      * <p>
-     * Checks the map's start slots and the template, resolves the local race and starts the custom game.
+     * Checks the map's start slots, the template and a melee game's computer opponent, resolves the local race and starts the custom game.
      *
      * @param file the file
      */
@@ -304,6 +309,12 @@ public final class CustomGameScreen extends FileBrowserScreen {
             }
 
             computerRaces = computers.stream().mapToInt(Integer::intValue).toArray();
+
+            if (!MeleeGameSetup.hasComputerOpponent(computerRaces)) {
+                this.showError(glueContext.getGluText().get(NEED_OPPONENT_KEY));
+
+                return;
+            }
         }
 
         // Resolve the local random race before opening the ready room or starting the game.

@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.scr.client.glue.score;
 
 import org.fogofwarlabs.sc4j.scr.client.glue.GlueGameRequest;
 import org.fogofwarlabs.sc4j.scr.client.glue.GlueNavigator;
+import org.fogofwarlabs.sc4j.scr.client.glue.campaign.CampaignEpisodes;
 import org.fogofwarlabs.sc4j.scr.client.glue.lobby.FileBrowserScreen;
 import org.fogofwarlabs.sc4j.scr.client.glue.popup.GlueSavePopup;
 import org.jetbrains.annotations.NotNull;
@@ -164,6 +165,7 @@ public final class GlueResume {
 
     private @Nullable GlueGameRequest nextScenario;
     private @Nullable String campaignScenario;
+    private CampaignEpisodes.@Nullable Entry chosenMission;
 
     private @Nullable ScoreScreen score;
     private @NotNull ReplaySaver replaySaver;
@@ -193,6 +195,7 @@ public final class GlueResume {
 
         this.nextScenario     = null;
         this.campaignScenario = null;
+        this.chosenMission    = null;
 
         this.score       = null;
         this.replaySaver = NO_REPLAY;
@@ -248,6 +251,13 @@ public final class GlueResume {
     }
 
     /**
+     * @return the campaign mission chosen in the game ({@link #withChosenMission}), whose ready room the glue opens, or {@code null}
+     */
+    public CampaignEpisodes.@Nullable Entry getChosenMission() {
+        return this.chosenMission;
+    }
+
+    /**
      * @return the score data shown first, or {@code null}
      */
     public @Nullable ScoreScreen getScore() {
@@ -294,6 +304,19 @@ public final class GlueResume {
         }
 
         this.nextScenario = played.createWithMap(map.resolveSibling(fileName));
+
+        return this;
+    }
+
+    /**
+     * Opens the ready room of a campaign mission chosen in the game instead of the screen the game returns to; the played game raises no
+     * campaign progress.
+     *
+     * @param mission the chosen mission entry, or {@code null} for none
+     * @return this instance for chaining
+     */
+    public @NotNull GlueResume withChosenMission(CampaignEpisodes.@Nullable Entry mission) {
+        this.chosenMission = mission;
 
         return this;
     }

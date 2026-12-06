@@ -13,6 +13,7 @@ import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTypes;
 import org.fogofwarlabs.sc4j.scr.game.presentation.MusicRotation;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.PlayerSlots;
+import org.fogofwarlabs.sc4j.scr.game.state.GameCheats;
 import org.fogofwarlabs.sc4j.scr.game.state.RuntimeRandom;
 import org.fogofwarlabs.sc4j.scr.game.state.VictoryCondition;
 import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerContext;
@@ -174,6 +175,7 @@ public final class ReplayInitialization {
 
     private final int multiplayerSession;
     private int @Nullable [] teamSlotRaces;
+    private int previousCheatFlags;
 
     /**
      * Creates a {@link ReplayInitialization} instance for a fresh replay lifecycle.
@@ -256,6 +258,7 @@ public final class ReplayInitialization {
 
         this.multiplayerSession = multiplayerSession;
         this.teamSlotRaces      = null;
+        this.previousCheatFlags = 0;
     }
 
     /**
@@ -371,6 +374,16 @@ public final class ReplayInitialization {
         return this.multiplayerSession != 0;
     }
 
+    /**
+     * Sets the cheat flags of the previous game of the process, of which the game keeps {@link GameCheats#KEPT_FLAGS}; {@code 0}, as for the first game
+     * of a process, unless set. Call it before the replay starts.
+     *
+     * @param previousCheatFlags the cheat flags at the end of the previous game
+     */
+    public void setPreviousCheatFlags(int previousCheatFlags) {
+        this.previousCheatFlags = previousCheatFlags;
+    }
+
 
     /**
      * Finds the player whose start location the game start's screen is placed on.
@@ -414,6 +427,13 @@ public final class ReplayInitialization {
         }
 
         this.triggerLocalPlayer = findNativeReplayLocalPlayer(this.header);
+    }
+
+    /**
+     * @return the cheat flags the game starts with: the {@link GameCheats#KEPT_FLAGS} of the previous game ({@link #setPreviousCheatFlags})
+     */
+    public int getStartCheatFlags() {
+        return this.previousCheatFlags & GameCheats.KEPT_FLAGS;
     }
 
     /**

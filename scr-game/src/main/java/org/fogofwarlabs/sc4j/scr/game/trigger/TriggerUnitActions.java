@@ -18,6 +18,8 @@ import org.fogofwarlabs.sc4j.scr.game.creep.CreepField;
 import org.fogofwarlabs.sc4j.scr.game.map.PreplacedUnitLoaderUtils;
 import org.fogofwarlabs.sc4j.scr.game.order.UnitOrderEligibility;
 import org.fogofwarlabs.sc4j.scr.game.player.*;
+import org.fogofwarlabs.sc4j.scr.game.production.PlacementResult;
+import org.fogofwarlabs.sc4j.scr.game.production.UnitPlacement;
 import org.fogofwarlabs.sc4j.scr.game.sprite.Sprite;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.unit.*;
@@ -515,8 +517,8 @@ public final class TriggerUnitActions {
 
     /**
      * Creates a {@link Unit} instance of a listed type below {@code 228}, clamps its center inside the map and completes it at
-     * a free position. Kills an unplaceable unit. A failed building site and an unplaceable unit show the warning
-     * {@code errCANTPLACE_sdd} ({@link UnitStorageConstructor#notifyUnplaceable}).
+     * a free position. A building's site is tested with {@link UnitPlacement#evaluateTriggerSite}. Kills an unplaceable unit. A failed building
+     * site and an unplaceable unit show the warning {@code errCANTPLACE_sdd} ({@link UnitStorageConstructor#notifyUnplaceable}).
      * <p>
      * The creep of a creep building ({@link CreepField#addBuilding}) is added before the placement, so an unplaceable unit
      * leaves it. A placed unit of any type is then finished in this order: a creep spreader provides creep again as a
@@ -659,7 +661,7 @@ public final class TriggerUnitActions {
 
     /**
      * Finds the center of a created unit: the requested center clamped inside the map; for a building, the placement box snapped to the tile
-     * grid inside the map, whose site is then tested without a builder.
+     * grid inside the map, whose footprint is then tested with the trigger site check ({@link UnitPlacement#evaluateTriggerSite}).
      *
      * @param center receives the center, also for a failed site
      * @return {@code false} if the building site fails, {@code true} otherwise
@@ -676,7 +678,7 @@ public final class TriggerUnitActions {
         boolean building = (units.getFlags(unitType) & UnitTypeFlags.BUILDING) != 0;
 
         if (building) {
-            // Snap the placement box to the tile grid inside the map and validate the site without a builder.
+            // Snap the placement box to the tile grid inside the map.
             int width = units.getPlacementWidth(unitType);
             int height = units.getPlacementHeight(unitType);
             int left = Math.max(0, Math.min(horizontal - width / POSITION_CENTER_DIVISOR,
@@ -691,7 +693,14 @@ public final class TriggerUnitActions {
         center[UnitPositioning.X_INDEX] = horizontal;
         center[UnitPositioning.Y_INDEX] = vertical;
 
-        return !building || this.game.getUnitPlacement().canPlaceTriggerBuilding(owner, unitType, horizontal, vertical);
+        if (!building) {
+            return true;
+        }
+
+        int tileX = horizontal / TerrainTileset.TILE_SIZE - units.getPlacementWidth(unitType) / POSITION_CENTER_DIVISOR / TerrainTileset.TILE_SIZE;
+        int tileY = vertical / TerrainTileset.TILE_SIZE - units.getPlacementHeight(unitType) / POSITION_CENTER_DIVISOR / TerrainTileset.TILE_SIZE;
+
+        return this.game.getUnitPlacement().evaluateTriggerSite(owner, unitType, tileX, tileY) == PlacementResult.VALID;
     }
 
     /**

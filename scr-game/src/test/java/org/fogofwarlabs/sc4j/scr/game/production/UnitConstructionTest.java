@@ -9,6 +9,7 @@ import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.game.ai.ComputerPickupScenario;
 import org.fogofwarlabs.sc4j.scr.game.order.OrderPool;
 import org.fogofwarlabs.sc4j.scr.game.player.Player;
+import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTypes;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerUpgrades;
 import org.fogofwarlabs.sc4j.scr.game.replay.ReplayRuntime;
@@ -32,7 +33,8 @@ import java.util.function.Consumer;
 
 /**
  * Checks the Probe placement and the Drone landing: the Probe walks to its site without charging resources, also with an emptied queue slot, and
- * after a move that starts a computer transport pickup the pickup wait keeps its start state, while only an uninterruptible Drone lands.
+ * after a move that starts a computer transport pickup the pickup wait keeps its start state, while only an uninterruptible Drone lands; a Drone
+ * whose Extractor landing move over its geyser starts a pickup waits for the pickup.
  */
 @RequiresInstallation
 final class UnitConstructionTest {
@@ -84,6 +86,14 @@ final class UnitConstructionTest {
     private static final int LANDING_SITE_Y = 368;
     private static final int LANDING_DRONE_X = 3568;
     private static final int LANDING_DRONE_Y = 480;
+    /**
+     * A geyser site on the map of the running game and the position of a Drone within geyser landing range east of it, in a region that is not
+     * next to the region of the site.
+     */
+    private static final int GEYSER_SITE_X = 576;
+    private static final int GEYSER_SITE_Y = 416;
+    private static final int GEYSER_DRONE_X = 672;
+    private static final int GEYSER_DRONE_Y = 416;
     /**
      * The order states of a Drone that approaches its site and that lands.
      */
@@ -206,7 +216,7 @@ final class UnitConstructionTest {
 
     @Test
     void land_drone_should_wait_for_the_pickup_that_its_landing_move_starts() throws IOException {
-        this.runLandingThatStartsPickup(0, drone -> {
+        this.runLandingThatStartsPickup(ScrUnitIds.ZERG_HATCHERY, LANDING_SITE_X, LANDING_SITE_Y, LANDING_DRONE_X, LANDING_DRONE_Y, 0, drone -> {
             OrderPool.Order landing = drone.getFirstOrder();
 
             Assertions.assertEquals(ScrOrderIds.PICKUP4, drone.getPrimaryOrder(), "The landing move starts a pickup.");
@@ -218,7 +228,7 @@ final class UnitConstructionTest {
 
     @Test
     void land_drone_should_land_an_uninterruptible_drone_whose_landing_move_starts_a_pickup() throws IOException {
-        this.runLandingThatStartsPickup(UnitStatusFlags.ISCRIPT_NO_BREAK, drone -> {
+        Consumer<@NotNull Unit> check = drone -> {
             OrderPool.Order pickup = drone.getFirstOrder();
 
             Assertions.assertNotNull(pickup);
@@ -226,25 +236,56 @@ final class UnitConstructionTest {
             Assertions.assertEquals(ScrOrderIds.DRONE_LAND, drone.getPrimaryOrder());
             Assertions.assertEquals(LAND_STATE_LANDING, drone.getPrimaryOrderState(), "The uninterruptible Drone lands.");
             Assertions.assertNotEquals(0, drone.getStatus() & UnitStatusFlags.ORDER_NOT_INTERRUPTIBLE);
+        };
+
+        this.runLandingThatStartsPickup(ScrUnitIds.ZERG_HATCHERY,
+                                        LANDING_SITE_X, LANDING_SITE_Y,
+                                        LANDING_DRONE_X, LANDING_DRONE_Y,
+                                        UnitStatusFlags.ISCRIPT_NO_BREAK,
+                                        check);
+    }
+
+    @Test
+    void land_drone_should_wait_for_the_pickup_that_its_extractor_landing_move_starts() throws IOException {
+        this.runLandingThatStartsPickup(ScrUnitIds.ZERG_EXTRACTOR, GEYSER_SITE_X, GEYSER_SITE_Y, GEYSER_DRONE_X, GEYSER_DRONE_Y, 0, drone -> {
+            OrderPool.Order landing = drone.getFirstOrder();
+
+            Assertions.assertEquals(ScrOrderIds.PICKUP4, drone.getPrimaryOrder(), "The landing move over the geyser starts a pickup.");
+            Assertions.assertEquals(0, drone.getPrimaryOrderState(), "The pickup wait keeps its start state.");
+            Assertions.assertNotNull(landing);
+            Assertions.assertEquals(ScrOrderIds.DRONE_LAND, landing.getOrderId());
+            Assertions.assertEquals(0, drone.getStatus() & UnitStatusFlags.ORDER_NOT_INTERRUPTIBLE, "The waiting Drone stays interruptible.");
+            Assertions.assertEquals(0, drone.getStatus() & UnitStatusFlags.GROUND_UNIT, "The Drone approaches the geyser above the ground.");
         });
     }
 
     /**
-     * Runs the approach state of a computer Drone that stands at its destination within landing reach of its Hatchery site, on an unsafe route
-     * with an own Overlord nearby, so that its landing move starts a pickup, and checks the Drone.
+     * Runs the approach state of a computer Drone that stands at its destination within landing reach of its site, on an unsafe route with an own
+     * Overlord nearby, so that its landing move starts a pickup, and checks the Drone. An Extractor site gets a neutral Vespene Geyser.
      *
-     * @param status the status flags the Drone has besides its own
-     * @param check  the check of the Drone
+     * @param buildType the building type of the site
+     * @param siteX     the horizontal position of the site
+     * @param siteY     the vertical position of the site
+     * @param droneX    the horizontal position of the Drone
+     * @param droneY    the vertical position of the Drone
+     * @param status    the status flags the Drone has besides its own
+     * @param check     the check of the Drone
      * @throws IOException if the replay cannot be read
      */
-    private void runLandingThatStartsPickup(int status, @NotNull Consumer<@NotNull Unit> check) throws IOException {
+    private void runLandingThatStartsPickup(int buildType, int siteX, int siteY, int droneX, int droneY, int status,
+                                            @NotNull Consumer<@NotNull Unit> check) throws IOException {
         Assertions.assertNotNull(gameData);
 
         ReplayRuntime runtime = RunningGameScenario.start(gameData);
 
         RunningGameScenario.runInCommandDispatch(runtime, () -> {
             Game game = runtime.getGame();
-            Unit drone = RunningGameScenario.createUnit(game, ScrUnitIds.ZERG_DRONE, LANDING_DRONE_X, LANDING_DRONE_Y, RunningGameScenario.COMPUTER);
+
+            if (buildType == ScrUnitIds.ZERG_EXTRACTOR) {
+                RunningGameScenario.createUnit(game, ScrUnitIds.RESOURCE_VESPENE_GEYSER, siteX, siteY, PlayerTable.NEUTRAL_PLAYER_ID);
+            }
+
+            Unit drone = RunningGameScenario.createUnit(game, ScrUnitIds.ZERG_DRONE, droneX, droneY, RunningGameScenario.COMPUTER);
             PlayerUpgrades upgrades = game.getPlayerTable().getPlayerUpgrades();
 
             Assertions.assertNotNull(upgrades);
@@ -252,9 +293,9 @@ final class UnitConstructionTest {
             upgrades.setLevel(RunningGameScenario.COMPUTER, ScrUpgradeIds.VENTRAL_SACS, 1);
             ComputerPickupScenario.prepareUnsafeRoute(game, drone, ScrUnitIds.ZERG_OVERLORD);
             drone.setBuildQueueIndex(0);
-            drone.setFirstBuildQueueType(ScrUnitIds.ZERG_HATCHERY);
-            drone.setOrderTargetX(LANDING_SITE_X);
-            drone.setOrderTargetY(LANDING_SITE_Y);
+            drone.setFirstBuildQueueType(buildType);
+            drone.setOrderTargetX(siteX);
+            drone.setOrderTargetY(siteY);
             game.getUnitConstruction().startDroneBuild(drone, RunningGameScenario.INSTRUCTION_LIMIT);
 
             Sprite sprite = drone.requireSprite();

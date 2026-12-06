@@ -956,6 +956,10 @@ public final class LanClient implements AutoCloseable {
 
                 this.lobby.setTurnRate(joined == null ? 0 : joined.getNetworkTurnRate());
 
+                if (joined != null) {
+                    this.lobby.setPlayersCurrent(joined.getPlayersCurrent());
+                }
+
                 this.state = State.LOBBY;
             } else if (joinState == ProviderSession.JoinState.REJECTED || joinState == ProviderSession.JoinState.TIMED_OUT) {
                 this.joinFailure = joinState;

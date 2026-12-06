@@ -11,6 +11,7 @@ import org.fogofwarlabs.sc4j.scr.client.ui.input.HotkeyBindingsUtils;
 import org.fogofwarlabs.sc4j.scr.client.ui.input.HotkeyProfile;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.SoundPathResolver;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
+import org.fogofwarlabs.sc4j.scr.game.session.setup.MeleeGameSetup;
 import org.fogofwarlabs.sc4j.scr.render.hd.HdRenderAssets;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -75,12 +76,13 @@ public final class ClientOptions {
 
     /**
      * A single-player game against computer players ({@code --melee}), with the map's own settings ({@code --ums}),
-     * or a built-in campaign mission ({@code --campaign}).
+     * or a built-in campaign mission ({@code --campaign}); with {@code --lan} a melee or Use Map Settings game is hosted as a LAN game instead.
      */
     public static final class Melee {
         private final @NotNull Path map;
         private final @Nullable String campaign;
         private final boolean usingMapSettings;
+        private final boolean lan;
 
         private final @NotNull String name;
         private final @NotNull String race;
@@ -99,6 +101,7 @@ public final class ClientOptions {
          * @param map              the map archive or raw {@code .chk}
          * @param campaign         the built-in campaign mission ({@code --campaign}: index or launch name such as {@code bw-terran-1})
          * @param usingMapSettings whether the map's own settings fix players, races and forces ({@code --ums})
+         * @param lan              whether the game is hosted as a LAN game ({@code --lan})
          * @param name             the human player's name ({@code --name})
          * @param race             the human race: {@code terran}, {@code zerg}, {@code protoss} or {@code random} ({@code --race})
          * @param slot             the human player's slot ({@code --slot})
@@ -106,7 +109,7 @@ public final class ClientOptions {
          * @param speed            the game speed {@code 0..6}, {@code 6 = Fastest} ({@code --game-speed})
          * @param save             where the replay is saved at the end, or {@code null} for the default path ({@code --save})
          */
-        Melee(@NotNull Path map, @Nullable String campaign, boolean usingMapSettings,
+        Melee(@NotNull Path map, @Nullable String campaign, boolean usingMapSettings, boolean lan,
               @NotNull String name, @NotNull String race, int slot,
               @NotNull String computers,
               int speed,
@@ -114,6 +117,7 @@ public final class ClientOptions {
             this.map              = map;
             this.campaign         = campaign;
             this.usingMapSettings = usingMapSettings;
+            this.lan              = lan;
 
             this.name      = name;
             this.race      = race;
@@ -146,6 +150,13 @@ public final class ClientOptions {
         }
 
         /**
+         * @return {@code true} if the game is hosted as a LAN game ({@code --lan}), {@code false} if it starts directly
+         */
+        public boolean isLan() {
+            return this.lan;
+        }
+
+        /**
          * @return the local player name
          */
         public @NotNull String getName() {
@@ -171,6 +182,16 @@ public final class ClientOptions {
          */
         public @NotNull String getComputers() {
             return this.computers;
+        }
+
+        /**
+         * Reads the computer races of the computer-player specification ({@link MeleeGameSetup#parseRaces}), none for an empty one.
+         *
+         * @return the computer races in lobby order
+         * @throws IllegalArgumentException if a name is not a race
+         */
+        public int @NotNull [] parseComputerRaces() {
+            return MeleeGameSetup.parseRaces(this.computers);
         }
 
         /**
@@ -232,13 +253,14 @@ public final class ClientOptions {
      *
      * @param launchOptions the values of the launch options, of {@link ScrLaunchOptions#SCHEMA}
      * @param replay        the replay of the launch request, or {@code null} for none
+     * @param inputScripted whether an input script of the launch request feeds the client's input, which ends a hidden run as a player would
      * @param layout        the client root and its folders
      * @param run           the store of the run's options ({@link ScrOptions}) and engine settings (vertical sync, window mode) the client starts
      *                      from and keeps the menus' choices in, or {@code null} for a client without a run
      * @return the created {@link ClientOptions} instance
      * @throws IllegalArgumentException if a launch option needs or excludes another one, or a value of a composite form is out of its range
      */
-    public static @NotNull ClientOptions create(@NotNull SettingValues launchOptions, @Nullable Path replay,
+    public static @NotNull ClientOptions create(@NotNull SettingValues launchOptions, @Nullable Path replay, boolean inputScripted,
                                                 @NotNull InstallLayout layout,
                                                 @Nullable OptionStore run) {
         boolean hidden = isSet(launchOptions, ScrLaunchOptions.HIDDEN);
@@ -336,8 +358,27 @@ public final class ClientOptions {
             meleeMap = Path.of(campaign);
         }
 
-        if (hidden && frameLimit == 0 && !help) {
-            throw Exceptions.newIllegalArgumentException("--hidden requires --smoke or --frames to ensure the client exits.");
+        boolean lan = isSet(launchOptions, ScrLaunchOptions.LAN);
+
+        if (lan && melee == null && ums == null && !help) {
+            throw Exceptions.newIllegalArgumentException("--lan requires --melee or --ums.");
+        }
+
+        if (lan && (isGiven(launchOptions, ScrLaunchOptions.SLOT) || isGiven(launchOptions, ScrLaunchOptions.NAME))) {
+            throw Exceptions.newIllegalArgumentException("--lan excludes --slot and --name.");
+        }
+
+        // A LAN lobby applies its own start checks; a direct melee game needs a computer opponent.
+        if (melee != null && !lan && !help) {
+            int[] computerRaces = MeleeGameSetup.parseRaces(readText(launchOptions, ScrLaunchOptions.COMPUTER, DEFAULT_MELEE_COMPUTERS));
+
+            if (!MeleeGameSetup.hasComputerOpponent(computerRaces)) {
+                throw Exceptions.newIllegalArgumentException("--melee without --lan requires --computer.");
+            }
+        }
+
+        if (hidden && frameLimit == 0 && !inputScripted && !help) {
+            throw Exceptions.newIllegalArgumentException("--hidden requires --smoke, --frames or --input-script.");
         }
 
         if (isGiven(launchOptions, ScrLaunchOptions.CONTENT_SCALE) && !hidden && !help) {
@@ -447,13 +488,20 @@ public final class ClientOptions {
             dataDirectory = layout.resolveDataDirectory(dataFolder);
         }
 
-        Melee meleeGame = meleeMap == null ? null : new Melee(meleeMap, campaign, ums != null,
+        Melee meleeGame = meleeMap == null ? null : new Melee(meleeMap, campaign, ums != null, lan,
                                                               readText(launchOptions, ScrLaunchOptions.NAME, DEFAULT_PLAYER_NAME),
                                                               readText(launchOptions, ScrLaunchOptions.RACE, DEFAULT_MELEE_RACE),
                                                               readInteger(launchOptions, ScrLaunchOptions.SLOT, 0),
                                                               readText(launchOptions, ScrLaunchOptions.COMPUTER, DEFAULT_MELEE_COMPUTERS),
                                                               readInteger(launchOptions, ScrLaunchOptions.GAME_SPEED, GameSpeed.FASTEST),
                                                               save == null ? null : layout.resolveUserPath(Path.of(save)));
+
+        // A LAN game sets its races up in the lobby, so they are read here, before the lobby opens.
+        if (meleeGame != null && meleeGame.isLan()) {
+            MeleeGameSetup.parseRace(meleeGame.getRace());
+            meleeGame.parseComputerRaces();
+        }
+
         ClientOptions created = new ClientOptions(layout,
                                                   dataDirectory,
                                                   replayPath,

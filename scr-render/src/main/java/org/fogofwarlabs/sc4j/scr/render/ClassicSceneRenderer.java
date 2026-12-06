@@ -136,9 +136,9 @@ public final class ClassicSceneRenderer implements SceneRenderer, AutoCloseable 
     }
 
     /**
-     * Sets the game context's player color rows (eight {@code tunit.pcx} palette indices per player), read at every draw for the classic remapping of
-     * palette indices {@code 8..15}. Player colors {@link #PLAYER_COLOR}{@code + player} then draw with them; an EUD write to the rows recolors the
-     * player's units.
+     * Sets the player color rows the players are drawn with (eight {@code tunit.pcx} palette indices per player), the game context's rows or the
+     * rows a player color mode shows the players with, read at every draw for the classic remapping of palette indices {@code 8..15}. Player colors
+     * {@link #PLAYER_COLOR}{@code + player} then draw with them; an EUD write to the game context's rows recolors the player's units.
      *
      * @param rows the twelve rows of eight palette indices
      */

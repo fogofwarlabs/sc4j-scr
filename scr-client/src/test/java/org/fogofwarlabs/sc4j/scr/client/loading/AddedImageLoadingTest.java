@@ -82,7 +82,7 @@ final class AddedImageLoadingTest {
         world.beginFrame(FRAME_SIZE, FRAME_SIZE, FRAME_SIZE, FRAME_SIZE, 0, 0, 1);
 
         try {
-            new WorldSceneExtraction().draw(scene, world, new ScrGameView(game), null, owner -> owner, warnings::add);
+            new WorldSceneExtraction().draw(scene, world, new ScrGameView(game), null, owner -> owner, null, warnings::add);
         } finally {
             scene.finishScene();
             world.endFrame();

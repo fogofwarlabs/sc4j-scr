@@ -32,6 +32,7 @@ final class LanGameResolutionTest {
     private static final int SECOND_GAME_SEED = 0x6ABCBF70;
 
     private static final int PROTOSS_RACE = 2;
+    private static final int FOUR_TEAMS = 4;
 
     private static @NotNull ReplayHeader loadReplayHeader(@NotNull String replay) throws IOException {
         return ReplayFile.parse(TestResourceUtils.readAllBytes(replay)).getHeader();
@@ -53,7 +54,8 @@ final class LanGameResolutionTest {
             lobbyData[LanLobby.LOBBY_DATA_COLORS + slot] = (byte) LobbyResolution.COLOR_NONE;
         }
 
-        LobbyResolution.Table table = LanLobby.createResolutionTable(LanLobby.createGameSettings(setup), records, lobbyData);
+        LobbyResolution.Table table = LanLobby.createResolutionTable(LanGameOptions.TOP_VS_BOTTOM_1, LanLobby.createGameSettings(setup),
+                                                                     records, lobbyData);
 
         return LobbyResolution.resolve(table, LanLobby.createResolutionOptions(LanGameOptions.TOP_VS_BOTTOM_1), seed);
     }
@@ -75,6 +77,24 @@ final class LanGameResolutionTest {
         Assertions.assertArrayEquals(header.getColors(), result.getColors());
     }
 
+
+    @Test
+    void team_game_table_should_restore_the_team_forces_of_the_game_type() {
+        LanLobby.Setup setup = LanTestResources.createCapturedLobbySetup(HOST_NAME);
+        MeleeGameSetup.PlayerRecord[] records = new MeleeGameSetup.PlayerRecord[LanLobby.RECORDS];
+
+        for (int index = 0; index < LanLobby.RECORDS; index++) {
+            records[index] = setup.getRecord(index);
+        }
+
+        byte[] settings = LanLobby.createGameSettings(setup);
+        byte[] lobbyData = new byte[LanLobby.LOBBY_DATA_SIZE];
+        LobbyResolution.Table team = LanLobby.createResolutionTable(LanTestResources.createTeamMeleeOptions(FOUR_TEAMS), settings, records, lobbyData);
+        LobbyResolution.Table melee = LanLobby.createResolutionTable(LanGameOptions.TOP_VS_BOTTOM_1, settings, records, lobbyData);
+
+        Assertions.assertArrayEquals(new int[]{1, 1, 2, 2, 3, 3, 4, 4, 0, 0, 0, 0}, team.templateTeam);
+        Assertions.assertArrayEquals(new int[]{1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}, melee.templateTeam, "other games restore the map forces");
+    }
 
     @Test
     void first_game_resolves_colors_and_records_like_its_replay() throws IOException {

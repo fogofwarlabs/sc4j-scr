@@ -18,6 +18,7 @@ import org.fogofwarlabs.sc4j.scr.client.audio.SoundTable;
 import org.fogofwarlabs.sc4j.scr.client.configuration.InstallLayout;
 import org.fogofwarlabs.sc4j.scr.client.cursor.GameCursor;
 import org.fogofwarlabs.sc4j.scr.client.extension.ScrTextPresenter;
+import org.fogofwarlabs.sc4j.scr.client.ui.PlayerColorMode;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.DialogSpaceUtils;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.ScrDialog;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.SheetFrameRecords;
@@ -30,6 +31,7 @@ import org.fogofwarlabs.sc4j.scr.data.resource.ScrModGraphics;
 import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceProvider;
 import org.fogofwarlabs.sc4j.scr.game.presentation.InterfaceTimers;
 import org.fogofwarlabs.sc4j.scr.game.presentation.MusicRotation;
+import org.fogofwarlabs.sc4j.scr.game.state.GameCheats;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.fogofwarlabs.sc4j.scr.render.hd.HdImageSet;
 import org.fogofwarlabs.sc4j.scr.render.hd.HdRenderAssets;
@@ -171,6 +173,11 @@ public final class ClientContext implements AutoCloseable {
      */
     private final @NotNull MusicRotation musicRotation;
 
+    /**
+     * The player color mode of this client process, which Shift+Tab cycles in every game.
+     */
+    private final @NotNull PlayerColorMode playerColorMode;
+
     private final @NotNull BeaconLinkAccess beaconLink;
     private final @NotNull ScrTextPresenter textPresenter;
     private final @NotNull ReleaseStatus releaseStatus;
@@ -184,6 +191,10 @@ public final class ClientContext implements AutoCloseable {
      * Retains the final game state; lobby race resolution temporarily opens its gate.
      */
     private final @NotNull LcgRandom globalRandom;
+    /**
+     * The cheat flags of the last game of this client process, of which the next game keeps {@link GameCheats#KEPT_FLAGS}.
+     */
+    private int cheatFlags;
 
     /**
      * The client window, or {@code null} while it does not exist (an offscreen test).
@@ -273,6 +284,8 @@ public final class ClientContext implements AutoCloseable {
         this.music         = new Music(installation.getResources(), audio);
         this.musicRotation = new MusicRotation();
 
+        this.playerColorMode = new PlayerColorMode();
+
         this.beaconLink    = beaconLink;
         this.textPresenter = textPresenter;
         this.releaseStatus = releaseStatus;
@@ -281,6 +294,7 @@ public final class ClientContext implements AutoCloseable {
 
         this.globalRandom = new LcgRandom(GLOBAL_RANDOM_SEED);
         this.globalRandom.setEnabled(GLOBAL_RANDOM_DISABLED);
+        this.cheatFlags = 0;
 
         this.window    = null;
         this.clipboard = new WindowClipboard(() -> this.window);
@@ -467,10 +481,33 @@ public final class ClientContext implements AutoCloseable {
     }
 
     /**
+     * @return the player color mode of this client process, which Shift+Tab cycles in every game
+     */
+    public @NotNull PlayerColorMode getPlayerColorMode() {
+        return this.playerColorMode;
+    }
+
+    /**
      * @return the generator that retains the last game state between games
      */
     public @NotNull LcgRandom getGlobalRandom() {
         return this.globalRandom;
+    }
+
+    /**
+     * @return the cheat flags of the last game of this client process, {@code 0} before the first game
+     */
+    public int getCheatFlags() {
+        return this.cheatFlags;
+    }
+
+    /**
+     * Sets the cheat flags of the last game of this client process, read by the glue and kept in part by the next game.
+     *
+     * @param cheatFlags the cheat flags at the end of the game
+     */
+    public void setCheatFlags(int cheatFlags) {
+        this.cheatFlags = cheatFlags;
     }
 
     /**

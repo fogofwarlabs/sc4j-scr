@@ -10,9 +10,10 @@ import java.util.Map;
 
 /**
  * How a plugin places the console of a classic screen: the top-left corners of console dialogs and of their controls moved in the classic screen,
- * the dialogs and controls not shown, the console readouts not shown ({@link Readout}), the mask of the pixels where the console and its dialogs
- * are shown, and the pictures the dialogs show over it ({@link #getSurfaces()}). A dialog or control that is neither moved nor hidden keeps its
- * place in its dialog; a control is named by its ID in the dialog's definition. Without a mask the whole console is shown.
+ * the dialogs and controls not shown, the console readouts not shown ({@link Readout}), whether the console art is shown ({@link #hideArt}), the
+ * mask of the pixels where the console and its dialogs are shown, and the pictures the dialogs show over it ({@link #getSurfaces()}). A dialog or
+ * control that is neither moved nor hidden keeps its place in its dialog; a control is named by its ID in the dialog's definition. Without a mask
+ * the whole console is shown.
  * <p>
  * The classic screen of a dialog's positions stands centered in an interface wider than {@value #CLASSIC_WIDTH} units, or at its left or right
  * edge ({@link #setDialogAnchor}), so that a layout at an edge follows the interface width; the mask and the surfaces stay centered. The minimap
@@ -20,7 +21,7 @@ import java.util.Map;
  * grows or shrinks with it.
  * <p>
  * The change count grows with every move, every hidden or restored dialog, every hidden or restored control, every hidden or restored readout,
- * every anchor and minimap size change and every mask change.
+ * every hidden or restored art, every anchor and minimap size change and every mask change.
  */
 public final class ScrConsolePlacement {
     /**
@@ -156,6 +157,7 @@ public final class ScrConsolePlacement {
     private final @NotNull Map<Dialog, Map<Integer, ControlPlace>> controls;
 
     private final boolean @NotNull [] hiddenReadouts;
+    private boolean artHidden;
 
     private final boolean @NotNull [] mask;
     private boolean masked;
@@ -165,7 +167,8 @@ public final class ScrConsolePlacement {
     private long changeCount;
 
     /**
-     * Creates a {@link ScrConsolePlacement} instance with no moved dialog or control, no hidden readout, no mask and no surface pixel.
+     * Creates a {@link ScrConsolePlacement} instance with no moved dialog or control, no hidden readout, the art shown, no mask and no surface
+     * pixel.
      *
      * @param width  the screen width in pixels
      * @param height the screen height in pixels
@@ -185,6 +188,7 @@ public final class ScrConsolePlacement {
         this.controls = new EnumMap<>(Dialog.class);
 
         this.hiddenReadouts = new boolean[Readout.values().length];
+        this.artHidden      = false;
 
         this.mask   = new boolean[width * height];
         this.masked = false;
@@ -211,7 +215,7 @@ public final class ScrConsolePlacement {
     }
 
     /**
-     * @return the number of changes so far, each move, hidden or restored part, anchor, minimap size and mask change
+     * @return the number of changes so far, each move, hidden or restored part or art, anchor, minimap size and mask change
      */
     public long getChangeCount() {
         return this.changeCount;
@@ -508,6 +512,39 @@ public final class ScrConsolePlacement {
      */
     public boolean isReadoutHidden(@NotNull Readout readout) {
         return this.hiddenReadouts[readout.ordinal()];
+    }
+
+    /**
+     * Hides the console art: the art files of the race console ({@link ScrConsoleArt}) are neither drawn nor hit, so the map shows through the
+     * console. The dialogs and the readouts keep their own settings. By default the play view is then the whole game screen height
+     * ({@link ScrGamePlugin#isPlayViewFullHeight}).
+     */
+    public void hideArt() {
+        if (this.artHidden) {
+            return;
+        }
+
+        this.artHidden = true;
+        this.changeCount++;
+    }
+
+    /**
+     * Restores the console art: it is drawn and hit again.
+     */
+    public void restoreArt() {
+        if (!this.artHidden) {
+            return;
+        }
+
+        this.artHidden = false;
+        this.changeCount++;
+    }
+
+    /**
+     * @return {@code true} if the console art is hidden, {@code false} otherwise
+     */
+    public boolean isArtHidden() {
+        return this.artHidden;
     }
 
     /**

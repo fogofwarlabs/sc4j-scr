@@ -129,7 +129,7 @@ public final class UnitBuildingMove {
         int tileX = (short) (targetX / TerrainTileset.TILE_SIZE - halfWidth / TerrainTileset.TILE_SIZE);
         int tileY = (short) (targetY / TerrainTileset.TILE_SIZE - halfHeight / TerrainTileset.TILE_SIZE);
 
-        if (this.game.getUnitPlacement().evaluateTriggerMove(building.getOwnerIndex(), type, tileX, tileY) != 0) {
+        if (this.game.getUnitPlacement().evaluateTriggerSite(building.getOwnerIndex(), type, tileX, tileY) != 0) {
             return;
         }
 

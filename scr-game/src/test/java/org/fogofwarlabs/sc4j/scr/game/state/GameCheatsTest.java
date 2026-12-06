@@ -22,10 +22,11 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /**
- * Checks cheat enablement, multiplayer gating, resource consumption, the damage gate without a player and the requirement waivers of
- * typed cheats in a running campaign mission.
+ * Checks cheat enablement, multiplayer gating, resource consumption, the damage gate without a player, the requirement waivers of
+ * typed cheats in a running campaign mission and the cheat flags the next game keeps.
  */
 @RequiresInstallation
 final class GameCheatsTest {
@@ -78,6 +79,11 @@ final class GameCheatsTest {
      * The flag of the Show Me The Money cheat, which the game does not keep.
      */
     private static final int SHOW_ME_THE_MONEY_FLAG = 0x10;
+    /**
+     * The flags of the Ophelia and Noglues cheats, which the next game keeps, and of the Power Overwhelming cheat, which it does not.
+     */
+    private static final int OPHELIA_AND_NOGLUES_FLAGS = 0x20000200;
+    private static final int POWER_OVERWHELMING_FLAG = 0x4;
 
     private static @Nullable GameData gameData;
     private static @Nullable ReplayRuntime runtime;
@@ -307,6 +313,30 @@ final class GameCheatsTest {
                                   "medieval man waives the research");
 
             CampaignMissionScenario.exchangeTurnsAndStep(game, live, FINAL_TURNS);
+        });
+    }
+
+    @Test
+    void next_game_keeps_ophelia_and_noglues_of_the_previous_game() throws IOException {
+        AtomicInteger previousFlags = new AtomicInteger();
+
+        CampaignMissionScenario.run(ExternalInput.INSTALLATION.getPath(), TERRAN_MISSION, true, (game, live) -> {
+            Game state = live.getGame();
+
+            CampaignMissionScenario.exchangeTurnsAndStep(game, live, STARTUP_TURNS);
+
+            for (String cheat : new String[]{"ophelia", "noglues", "power overwhelming"}) {
+                game.submitText(cheat, state.getCheatFlags(), state.areCheatsEnabled(), state.getRuntimeRandom(), TYPED_TIME);
+                CampaignMissionScenario.exchangeTurnsAndStep(game, live, CHEAT_TURNS);
+            }
+
+            previousFlags.set(state.getCheatFlags());
+        });
+
+        Assertions.assertEquals(OPHELIA_AND_NOGLUES_FLAGS | POWER_OVERWHELMING_FLAG, previousFlags.get());
+
+        CampaignMissionScenario.run(ExternalInput.INSTALLATION.getPath(), TERRAN_MISSION, true, previousFlags.get(), (game, live) -> {
+            Assertions.assertEquals(OPHELIA_AND_NOGLUES_FLAGS, live.getGame().getCheatFlags());
         });
     }
 }
