@@ -20,6 +20,7 @@ final class SpriteImagePoolTest {
      * An empty capacity, which the pool rejects.
      */
     private static final int EMPTY_CAPACITY = 0;
+
     /**
      * The pool indices in the allocation order of a new pool.
      */
@@ -36,6 +37,7 @@ final class SpriteImagePoolTest {
      * The free head of an exhausted pool.
      */
     private static final int NO_FREE_INDEX = -1;
+
     /**
      * The {@code images.dat} index stored into the recycled image.
      */
@@ -56,10 +58,12 @@ final class SpriteImagePoolTest {
      * The script position stored into the recycled image.
      */
     private static final int STORED_PROGRAM_COUNTER = 33;
+
     /**
      * The image type of a foreign fixture image, which the ownership check does not depend on.
      */
     private static final int IMAGE_TYPE = 0;
+
     /**
      * The capacity of a classic image table.
      */

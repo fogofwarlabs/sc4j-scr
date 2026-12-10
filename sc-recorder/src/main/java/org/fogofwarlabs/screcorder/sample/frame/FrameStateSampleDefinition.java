@@ -129,6 +129,7 @@ public final class FrameStateSampleDefinition extends SampleDefinition<FrameStat
         byte[] counterStorage = new byte[COUNTER_BYTES];
         byte[] clockStorage = new byte[Integer.BYTES];
         byte[] capacityStorage = new byte[Integer.BYTES];
+
         ByteBuffer random = ByteBuffer.wrap(randomStorage).order(ByteOrder.LITTLE_ENDIAN);
         ByteBuffer counters = ByteBuffer.wrap(counterStorage).order(ByteOrder.LITTLE_ENDIAN);
         ByteBuffer clock = ByteBuffer.wrap(clockStorage).order(ByteOrder.LITTLE_ENDIAN);

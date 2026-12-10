@@ -35,8 +35,8 @@ import org.junit.jupiter.params.provider.ValueSource;
 import java.io.IOException;
 
 /**
- * Checks the unit creation of the trigger actions, with and without the messages of a failed creation, the trigger building sites of campaign
- * missions, the search of the position a creation places a unit at, and the building-flight exclusion of Move Unit for types beyond units.dat.
+ * Checks the unit creation of the trigger actions, the trigger building sites of campaign missions, the creation position search and the
+ * building-flight exclusion of Move Unit for types past units.dat.
  */
 @RequiresInstallation
 final class TriggerUnitActionsTest {
@@ -100,6 +100,7 @@ final class TriggerUnitActionsTest {
      */
     private static final int BROOD_WAR_TERRAN_TWO_BEACONS = 3;
 
+
     /**
      * Finds the first open Hatchery site, in row order, whose surroundings are inside the map and have no creep.
      *
@@ -154,7 +155,7 @@ final class TriggerUnitActionsTest {
      * @param game   the live game of the mission
      * @param live   the started runtime of the mission
      * @param frames the number of frames
-     * @return the number of error-message events, the placement warnings among them, raised while stepping
+     * @return the number of error-message events raised while stepping
      */
     private static int stepWithPlayerInput(@NotNull LiveGame game, @NotNull ReplayRuntime live, int frames) {
         Game state = live.getGame();

@@ -12,11 +12,12 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 
 /**
- * Checks the localized game type names of the installed string table.
+ * Verifies the localized game type names of the installed string table.
  */
 @RequiresInstallation
 final class GameTemplatesTest {
     private static final @NotNull String LOCALE = "enUS";
+
     private static final int MELEE = 2;
     private static final @NotNull String MELEE_NAME = "Melee";
     private static final int TOP_VS_BOTTOM = 15;

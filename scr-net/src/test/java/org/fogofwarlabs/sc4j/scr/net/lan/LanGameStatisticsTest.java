@@ -7,8 +7,7 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 /**
- * Checks the game statistics string against the statistics of a captured native host and the field defaults it leaves
- * empty.
+ * Verifies the game statistics string against the statistics of a captured native host and the field defaults it leaves empty.
  */
 final class LanGameStatisticsTest {
     /**
@@ -24,6 +23,7 @@ final class LanGameStatisticsTest {
     private static final int CAPTURED_SPEED = 6;
     private static final int CAPTURED_MAP_STATUS = 1;
     private static final int CAPTURED_GAME_TYPE = 15;
+
     /**
      * The slot counts the captured statistics are rewritten with.
      */
@@ -31,6 +31,7 @@ final class LanGameStatisticsTest {
     private static final int OBSERVER_COUNT = 1;
     private static final int OBSERVER_LIMIT = 3;
     private static final int CLOSED_SLOT_COUNT = 1;
+
     /**
      * Statistics whose fields all hold their defaults but the saved game ID and the replay flag.
      */
@@ -40,6 +41,7 @@ final class LanGameStatisticsTest {
     private static final int DEFAULT_SPEED = 4;
     private static final int DEFAULT_OBSERVER_LIMIT = 4;
     private static final @NotNull String DEFAULT_STATISTICS = "9abcdef0,,,,,,,,,,1,H\rM\r\rfeedda7a,,,,";
+
     /**
      * The byte limits of the host name and the map name, names at those limits, and a character of three UTF-8 bytes.
      */

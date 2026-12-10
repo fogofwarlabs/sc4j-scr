@@ -16,10 +16,12 @@ final class RecordingDialogPainter implements DialogPainter {
      * The height of every sheet frame, the height of a list or combo box bar.
      */
     static final float BAR_HEIGHT = 16;
+
     /**
      * The line height of every font slot.
      */
     static final float LINE_HEIGHT = 15;
+
     private static final float FRAME_WIDTH = 8;
     private static final int CHARACTER_ADVANCE = 6;
     private static final int FONT_SLOT = 0;
@@ -75,7 +77,6 @@ final class RecordingDialogPainter implements DialogPainter {
     @NotNull List<Integer> getColors() {
         return this.colors;
     }
-
 
     /**
      * The recording painter gives every sheet and index the same fixed-size frame.

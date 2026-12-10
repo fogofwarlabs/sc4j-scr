@@ -8,12 +8,10 @@ public final class SoundSettings {
      * The default music volume.
      */
     public static final int DEFAULT_MUSIC_VOLUME = 25;
-
     /**
      * The default sound effect volume.
      */
     public static final int DEFAULT_SOUND_EFFECTS_VOLUME = 50;
-
     /**
      * The highest volume; the setters clamp to it.
      */
@@ -232,7 +230,6 @@ public final class SoundSettings {
         this.gameSubtitles = gameSubtitles;
     }
 
-
     /**
      * @return {@code true} if cinematics start with subtitles shown, {@code false} otherwise
      */
@@ -248,6 +245,7 @@ public final class SoundSettings {
     public void setCinematicSubtitles(boolean cinematicSubtitles) {
         this.cinematicSubtitles = cinematicSubtitles;
     }
+
 
     /**
      * @return {@code true} if original English unit voices are selected, {@code false} otherwise

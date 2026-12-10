@@ -54,6 +54,9 @@ final class UnitSpeechTest {
     private static final int RUNTIME_RANDOM_MULTIPLIER = 214013;
     private static final int RUNTIME_RANDOM_INCREMENT = 2531011;
 
+    /**
+     * Records the sounds and talks a {@link UnitSpeech} requests.
+     */
     private static final class Recorder implements UnitSpeech.Output {
         private static final int SOUND_LENGTH_MILLISECONDS = 2500;
 

@@ -33,18 +33,23 @@ import java.io.IOException;
  */
 @RequiresInstallation
 final class UnitMedicTest {
+    private static final int INSTRUCTION_LIMIT = 10000;
+    private static final int FIXED_POINT_FRACTION_BITS = 8;
+
+    private static final int MEDIC_INDEX = 1;
+    private static final int PATIENT_INDEX = 2;
+    private static final int MEDIC_POSITION_X = 200;
+    private static final int PATIENT_POSITION_X = 220;
+    private static final int UNIT_POSITION_Y = 200;
+    /**
+     * The distance in pixels of the Heal Move destination east of the Medic.
+     */
+    private static final int HEAL_MOVE_DISTANCE = 64;
+
     /**
      * The team size of the selection outside a team game.
      */
     private static final int NO_TEAM_SIZE = 0;
-
-    private static final int INSTRUCTION_LIMIT = 10000;
-    private static final int FIXED_POINT_FRACTION_BITS = 8;
-    private static final int MEDIC_POSITION_X = 200;
-    private static final int PATIENT_POSITION_X = 220;
-    private static final int UNIT_POSITION_Y = 200;
-    private static final int MEDIC_INDEX = 1;
-    private static final int PATIENT_INDEX = 2;
     private static final int HANDLE_WIDTH_BYTES = 2;
 
     private static final int DAMAGE = 10;
@@ -54,11 +59,6 @@ final class UnitMedicTest {
     private static final int MAXIMUM_HEAL_AMOUNT = 200;
     private static final int HIT_POINTS_PER_ENERGY = 2;
     private static final int HEALING_STATE_HEALED = 1;
-
-    /**
-     * The distance in pixels of the Heal Move destination east of the Medic.
-     */
-    private static final int HEAL_MOVE_DISTANCE = 64;
 
     private static @Nullable GameData gameData;
 
@@ -95,6 +95,25 @@ final class UnitMedicTest {
                           TwoUnitGameScenario.PLAYER);
 
         return game;
+    }
+
+    /**
+     * Creates a completed computer Medic at {@link ComputerPickupScenario#UNIT_X}, {@link ComputerPickupScenario#UNIT_Y} whose owner has Healing.
+     *
+     * @param game the running game
+     * @return the created Medic
+     */
+    private static @NotNull Unit createHealingMedic(@NotNull Game game) {
+        PlayerTechnology technology = game.getPlayerTable().getPlayerTechnology();
+
+        Assertions.assertNotNull(technology);
+
+        technology.setResearched(RunningGameScenario.COMPUTER, ScrTechIds.HEALING, true);
+
+        return RunningGameScenario.createUnit(game,
+                                              ScrUnitIds.TERRAN_MEDIC,
+                                              ComputerPickupScenario.UNIT_X, ComputerPickupScenario.UNIT_Y,
+                                              RunningGameScenario.COMPUTER);
     }
 
 
@@ -238,21 +257,5 @@ final class UnitMedicTest {
             Assertions.assertEquals(ScrOrderIds.HEAL_MOVE, move.getOrderId(), "The Heal Move waits behind the pickup.");
             Assertions.assertEquals(ComputerPickupScenario.DISTANT_X, move.getTargetX());
         });
-    }
-
-    /**
-     * Creates a completed computer Medic at {@link ComputerPickupScenario#UNIT_X}, {@link ComputerPickupScenario#UNIT_Y} whose owner has Healing.
-     */
-    private static @NotNull Unit createHealingMedic(@NotNull Game game) {
-        PlayerTechnology technology = game.getPlayerTable().getPlayerTechnology();
-
-        Assertions.assertNotNull(technology);
-
-        technology.setResearched(RunningGameScenario.COMPUTER, ScrTechIds.HEALING, true);
-
-        return RunningGameScenario.createUnit(game,
-                                              ScrUnitIds.TERRAN_MEDIC,
-                                              ComputerPickupScenario.UNIT_X, ComputerPickupScenario.UNIT_Y,
-                                              RunningGameScenario.COMPUTER);
     }
 }

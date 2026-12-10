@@ -119,6 +119,10 @@ final class ComputerTargetsTest {
      * Plays the scripted fight with a wave of one unit type and returns, for every frame, the units of every player without their types: pool
      * index, owner, position, hit points, primary order and order target. The computer player decides the same in two fights exactly when the
      * lists are equal.
+     *
+     * @param unitType the unit type of the wave
+     * @return the units of every frame
+     * @throws IOException if the running game cannot be started
      */
     private static @NotNull List<String> playFight(int unitType) throws IOException {
         ReplayRuntime runtime = start();

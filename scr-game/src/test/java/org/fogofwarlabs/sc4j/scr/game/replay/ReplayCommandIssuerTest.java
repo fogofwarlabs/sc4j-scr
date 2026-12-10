@@ -17,7 +17,7 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 
 /**
- * Checks the issuer scan of replay commands against explicit player-record fixtures.
+ * Verifies how {@link ReplayCommandIssuer} resolves the player record of an issuer byte.
  */
 @RequiresInstallation
 final class ReplayCommandIssuerTest {
@@ -67,6 +67,7 @@ final class ReplayCommandIssuerTest {
             gameData.close();
         }
     }
+
 
     @Test
     void resolve_should_use_first_full_dword_match_without_type_or_stored_index_gate() {

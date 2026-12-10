@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.session;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.MachineInputSource;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
@@ -20,23 +21,29 @@ import java.util.Locale;
  * Sending copies the used bytes, Keep Alive for an empty turn, and queues the next turn's Sync command. Bytes beyond the
  * length retain earlier turns. Once a game starts its Sync records ({@link #startSync}), the queued Sync command carries
  * the newest record of its ring at the time it is queued, and a sent turn's leading Sync command carries the newest record
- * at the time it is sent. EUD writes that change the Sync command stop explicitly.
+ * at the time it is sent. An EUD write that changes the queued Sync command throws.
  * <p>
  * A command that does not fit the turn sends the turn early through the game's turn sender ({@link #setTurnSender}), as an extra turn,
  * and starts the next turn with it; while too many turns are in transit ({@link #MAXIMUM_TURNS_IN_TRANSIT}) the command is dropped.
  * <p>
  * The state snapshot holds the bytes and the length ({@link #writeSnapshot}); the turn sender and the Keep Alive and observer choices are the
  * game's setup, and the game's Sync records write their own ({@link SyncRing#writeSnapshot}).
+ * <p>
+ * A game whose ticks may run again takes the buffer as a machine input source ({@link #writeMachineInputs}): a run again reads the bytes and
+ * the length of the tick's first run, and what it queues or writes is replaced by the live buffer, which goes on with what the first runs and
+ * the client queued.
  */
-public final class OutgoingTurnBuffer implements SnapshotContributor {
+public final class OutgoingTurnBuffer implements SnapshotContributor, MachineInputSource {
     /**
      * The buffer size.
      */
     public static final int SIZE = 0x200;
+
     /**
      * The bound on the turns in transit plus the game's base turns in transit below which a command that does not fit sends the turn early.
      */
     public static final int MAXIMUM_TURNS_IN_TRANSIT = 16;
+
     /**
      * The Sync command type.
      */
@@ -55,7 +62,9 @@ public final class OutgoingTurnBuffer implements SnapshotContributor {
      * The offset of the first Sync record byte, after the command type.
      */
     private static final int RECORD_START = 1;
+
     private static final int BYTE_MASK = 0xFF;
+
     /**
      * The upper-case hexadecimal digits of the byte values in the messages.
      */
@@ -204,9 +213,10 @@ public final class OutgoingTurnBuffer implements SnapshotContributor {
             TurnSender sender = this.turnSender;
 
             if (sender == null) {
-                throw Exceptions.newIllegalStateException("Queuing {0} command bytes on {1} passes the maximum turn bytes 0x{2}, and no turn sender is set.",
-                                                          command.length, this.length,
-                                                          Integer.toHexString(this.maximumBytes).toUpperCase(Locale.ROOT));
+                throw Exceptions.newIllegalStateException(
+                        "Queuing {0} command bytes on {1} passes the maximum turn bytes 0x{2}, and no turn sender is set.",
+                        command.length, this.length, Integer.toHexString(this.maximumBytes).toUpperCase(Locale.ROOT)
+                );
             }
 
             if (sender.getTurnsInTransit() >= MAXIMUM_TURNS_IN_TRANSIT - this.baseTurnsInTransit) {
@@ -279,7 +289,9 @@ public final class OutgoingTurnBuffer implements SnapshotContributor {
     }
 
     /**
-     * Writes this part of the simulation state: the turn bytes, also those beyond the length, and the length.
+     * Writes this part of the simulation state.
+     * <p>
+     * Writes the turn bytes, also those beyond the length, and the length.
      *
      * @param writer the writer of the snapshot
      */
@@ -290,15 +302,38 @@ public final class OutgoingTurnBuffer implements SnapshotContributor {
     }
 
     /**
-     * Reads this part of the simulation state back, replacing the turn bytes and the length.
+     * Reads this part of the simulation state back, replacing the current values.
      *
      * @param reader the reader of the snapshot
-     * @throws IOException if the snapshot ends early or its turn bytes have another size
+     * @throws IOException if the snapshot ends early or its values do not fit this part
      */
     @Override
     public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
         reader.readBytes(this.bytes);
         this.length = reader.readInt();
+    }
+
+    /**
+     * Writes the current values that the next tick reads.
+     * <p>
+     * Writes the turn bytes, also those beyond the length, and the length.
+     *
+     * @param writer the writer of the values
+     */
+    @Override
+    public void writeMachineInputs(@NotNull StateSnapshotWriter writer) {
+        this.writeSnapshot(writer);
+    }
+
+    /**
+     * Reads values that {@link #writeMachineInputs} wrote and sets them as the values the next tick reads.
+     *
+     * @param reader the reader of the values
+     * @throws IOException if the values end early or do not fit this source
+     */
+    @Override
+    public void readMachineInputs(@NotNull StateSnapshotReader reader) throws IOException {
+        this.readSnapshot(reader);
     }
 
     /**

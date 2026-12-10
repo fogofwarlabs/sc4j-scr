@@ -26,8 +26,6 @@ public final class TrapCompletionHook implements UnitCompletedHook, GameSystem {
 
     /**
      * Resolves what this system uses from the game. Called once, after every system exists.
-     * <p>
-     * Binds the SC:R game system of the game.
      *
      * @param game the game
      */

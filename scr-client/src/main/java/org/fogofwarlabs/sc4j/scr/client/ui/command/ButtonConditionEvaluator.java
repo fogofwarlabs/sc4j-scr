@@ -29,10 +29,12 @@ public final class ButtonConditionEvaluator {
     private static final int ENABLED = RequirementEvaluator.ENABLED;
     private static final int HIDDEN = RequirementEvaluator.HIDDEN;
     private static final int DISABLED = RequirementEvaluator.DISABLED;
+
     /**
      * The mask of the BYTE condition value of a button.
      */
     private static final int CONDITION_VALUE_MASK = 0xFF;
+
     private static final int @NotNull [] ZERG_BASIC = {0x83, 0x8f, 0x95, 0x8e, 0x8b, 0x87};
     private static final int @NotNull [] ZERG_ADVANCED = {0x86, 0x8d, 0x8a, 0x8c, 0x88};
     private static final int @NotNull [] PROTOSS_BASIC = {0x9a, 0x9c, 0x9d, 0xa0, 0xa6, 0xa2, 0xa4, 0xac};
@@ -70,6 +72,7 @@ public final class ButtonConditionEvaluator {
     private static boolean isHatchery(@NotNull Unit unit) {
         return unit.getUnitId() >= ScrUnitIds.ZERG_HATCHERY && unit.getUnitId() <= ScrUnitIds.ZERG_HIVE;
     }
+
 
     private final @NotNull ScrGameView view;
     private final @NotNull RequirementEvaluator requirements;

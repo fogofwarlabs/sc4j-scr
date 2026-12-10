@@ -41,6 +41,7 @@ final class PreplacedUnitLoaderUtilsTest {
      * The digest algorithm of the capture hashes.
      */
     private static final @NotNull String DIGEST_ALGORITHM = "SHA-256";
+
     /**
      * The script instruction budget passed to every loader and unit call.
      */
@@ -49,6 +50,7 @@ final class PreplacedUnitLoaderUtilsTest {
      * The width and height of the fixture maps in tiles.
      */
     private static final int MAP_SIZE = 64;
+
     /**
      * The bytes of one captured unit record.
      */
@@ -72,6 +74,7 @@ final class PreplacedUnitLoaderUtilsTest {
     private static final int OWNER_OFFSET = 0x68;
     private static final int UNIT_TYPE_OFFSET = 0x8C;
     private static final int STATUS_OFFSET = 0x140;
+
     /**
      * The unit memory offset of the resource animation byte of a mineral field.
      */

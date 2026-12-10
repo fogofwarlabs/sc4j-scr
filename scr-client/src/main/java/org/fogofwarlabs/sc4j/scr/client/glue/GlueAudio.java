@@ -20,6 +20,7 @@ import java.util.List;
  */
 public final class GlueAudio implements AutoCloseable {
     private static final @NotNull Logger LOGGER = Logger.of(GlueAudio.class);
+
     /**
      * The number of glue sound channels.
      */
@@ -29,7 +30,7 @@ public final class GlueAudio implements AutoCloseable {
      */
     private static final int FULL_VOLUME = ClientAudio.MAXIMUM_VOLUME;
     /**
-     * Glue sounds take the oldest channel and have no channel rules; they keep the centre.
+     * The cue of every glue sound, without channel rules.
      */
     private static final @NotNull SoundCue GLUE_CUE = SoundCue.of(0);
     private static final float CENTRE = 0.0f;
@@ -37,6 +38,7 @@ public final class GlueAudio implements AutoCloseable {
      * The gain of a silent sound effect group.
      */
     private static final float SILENT = 0.0f;
+
     /**
      * The folder of the glue sounds.
      */

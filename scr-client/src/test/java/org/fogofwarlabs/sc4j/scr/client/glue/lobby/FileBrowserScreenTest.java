@@ -7,7 +7,7 @@ import java.nio.file.Path;
 import java.util.List;
 
 /**
- * Tests which files {@link FileBrowserScreen} takes as maps: the native map extensions in any case, without a data extension that adds one.
+ * Verifies that {@link FileBrowserScreen} takes files with the native map extensions in any case as maps, without a data extension that adds one.
  */
 final class FileBrowserScreenTest {
     @Test

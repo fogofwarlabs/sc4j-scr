@@ -27,33 +27,20 @@ import java.io.IOException;
 import java.nio.file.Files;
 
 /**
- * Checks that canceling build queue entries shifts the later entries and refunds the canceled unit, that a queue reset
- * cancels every entry and restarts the queue, that emptying the current queue slot writes past the five slots, that a
- * dying hallucination leaves its death sprite with the hallucination's visibility, that a dying refinery leaves a
- * Vespene Geyser that the neutral player owns, sprite included, and that a hidden refinery dies without restoring the
- * geyser and leaves the hidden list.
+ * Checks build queue cancel, reset and current slot clearing, and the death of hallucinations and refineries.
  * <p>
- * The current slot test pins the {@code 488}-byte unit layout after the build queue, because maps read and write it through EUD:
+ * The current slot test pins the {@code 488}-byte unit layout after the build queue, which maps read and write through EUD:
  * queue index {@code 5} is the energy and queue index {@code 6} the queue index with the slot's generation.
  */
 final class UnitLifecycleTest {
-    private static final int HALLUCINATION_VISIBILITY = 0b11;
+    private static final int MAP_DIMENSION = 32;
+    private static final int MAP_TILE_COUNT = MAP_DIMENSION * MAP_DIMENSION;
+    private static final int PLAYER = 0;
+
+    private static final int INSTRUCTION_LIMIT = 1000;
+
     /**
-     * The build queue index whose WORD is the energy, the first WORD after the five queue slots.
-     */
-    private static final int ENERGY_QUEUE_INDEX = 5;
-    /**
-     * The build queue index whose WORD is the queue index and the slot's generation.
-     */
-    private static final int GENERATION_QUEUE_INDEX = 6;
-    /**
-     * The native offset of the slot's generation byte, after the queue index.
-     */
-    private static final int GENERATION_OFFSET = 0xE9;
-    private static final int ENERGY = 0x1234;
-    private static final int GENERATION = 7;
-    /**
-     * The queue index of the reset test, so that the queue wraps past the fifth slot.
+     * The queue head of the reset test, which makes the queue wrap past the fifth slot.
      */
     private static final int RESET_QUEUE_INDEX = 3;
     /**
@@ -61,29 +48,41 @@ final class UnitLifecycleTest {
      */
     private static final int CURRENT_QUEUE_INDEX = 2;
     /**
-     * The unit type ID {@code None} that an emptied queue WORD holds.
+     * The build queue index whose word is the energy, the first word after the five queue slots.
+     */
+    private static final int ENERGY_QUEUE_INDEX = 5;
+    /**
+     * The build queue index whose word is the queue index and the slot's generation.
+     */
+    private static final int GENERATION_QUEUE_INDEX = 6;
+    /**
+     * The offset of the slot's generation byte, after the queue index.
+     */
+    private static final int GENERATION_OFFSET = 0xE9;
+    private static final int ENERGY = 0x1234;
+    private static final int GENERATION = 7;
+    /**
+     * The unit type ID {@code None} that an emptied queue word holds.
      */
     private static final int NO_UNIT_TYPE = 228;
-    private static final int INSTRUCTION_LIMIT = 1000;
+
+    private static final int HALLUCINATION_VISIBILITY = 0b11;
+    /**
+     * The position of the hallucination in the running game.
+     */
+    private static final int HALLUCINATION_X = 3560;
+    private static final int HALLUCINATION_Y = 2160;
+
     /**
      * The position of the refinery in the running game.
      */
     private static final int REFINERY_X = 3560;
     private static final int REFINERY_Y = 2160;
     /**
-     * The position of the hallucination in the running game.
-     */
-    private static final int HALLUCINATION_X = 3560;
-    private static final int HALLUCINATION_Y = 2160;
-    /**
      * The owner of a neutral unit and the unit type of a Vespene Geyser.
      */
     private static final int NEUTRAL_PLAYER = 11;
     private static final int VESPENE_GEYSER_TYPE = 188;
-
-    private static final int MAP_DIMENSION = 32;
-    private static final int MAP_TILE_COUNT = MAP_DIMENSION * MAP_DIMENSION;
-    private static final int PLAYER = 0;
 
     private static final int REFINERY_SEARCH_FRAME_LIMIT = 9000;
     private static final int STEP_MILLISECONDS = 42;

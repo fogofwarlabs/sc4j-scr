@@ -15,12 +15,12 @@ import java.util.*;
 
 /**
  * Holds one message of the room port of a Beacon.Link game. The host sends its members the game's record (the attributes the LAN discovery
- * advertises, {@link Kind#GAME}) and the room's members with the addresses the host assigned them ({@link Kind#MEMBERS}), so that every
- * member adds every other one to its overlay at the same address; every member reports to the host the members its channels are open to
- * ({@link Kind#CHANNELS}), so that the host starts only when every pair is connected. A message is one overlay datagram: a kind byte, then
- * the record's bytes, or a member count byte and per member its participant ({@value LinkParticipant#LENGTH} bytes: its key and connection
- * number), its IPv4 address (four bytes) and its port (two bytes, big-endian), or a count byte and the participants. {@link #parse} returns
- * {@code null} for a malformed datagram and never throws.
+ * advertises, {@link Kind#GAME}) and the room's members with the addresses the host assigned them ({@link Kind#MEMBERS}); every member
+ * reports to the host the members its channels are open to ({@link Kind#CHANNELS}).
+ * <p>
+ * A message is one overlay datagram: a kind byte, then the record's bytes, or a member count byte and per member its participant
+ * ({@value LinkParticipant#LENGTH} bytes: its key and connection number), its IPv4 address (four bytes) and its port (two bytes, big-endian),
+ * or a count byte and the participants. {@link #parse} returns {@code null} for a malformed datagram and never throws.
  */
 final class StormRoomMessage {
     /**
@@ -38,6 +38,7 @@ final class StormRoomMessage {
 
     private static final int UNSIGNED_BYTE_MASK = 0xFF;
     private static final int UNSIGNED_SHORT_MASK = 0xFFFF;
+
     private static final int IPV4_ADDRESS_SIZE = 4;
     private static final int MEMBER_LENGTH = LinkParticipant.LENGTH + IPV4_ADDRESS_SIZE + Short.BYTES;
 
@@ -58,12 +59,6 @@ final class StormRoomMessage {
          */
         CHANNELS(4);
 
-        private final int code;
-
-        Kind(int code) {
-            this.code = code;
-        }
-
         private static @Nullable Kind of(int code) {
             for (Kind kind : values()) {
                 if (kind.code == code) {
@@ -72,6 +67,13 @@ final class StormRoomMessage {
             }
 
             return null;
+        }
+
+
+        private final int code;
+
+        Kind(int code) {
+            this.code = code;
         }
     }
 

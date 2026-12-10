@@ -31,7 +31,6 @@ public final class ClassicDynamicRegionsUtils {
     public static final int STRING_SECTION_BASE = NativeRegionLayout.MAP_REGION_BASE;
 
     private static final int TYPE_18_SIZE = 0x15260;
-
     private static final int TYPE_19_SIZE = 0xC758;
 
     /**
@@ -51,7 +50,6 @@ public final class ClassicDynamicRegionsUtils {
      * The pointer to the map string section.
      */
     private static final int STRING_POINTER = 0x005993D4;
-
     /**
      * The zeroed 8-byte prefix before the map string section, separate from its contents.
      */
@@ -61,15 +59,12 @@ public final class ClassicDynamicRegionsUtils {
      * The type {@code 0x2A} storage of {@code 0x30} bytes: the classic address and size of a {@code 0x12DA} buffer and screen sizes.
      */
     private static final int TYPE_2A_BASE = 0x00E77080;
-
     private static final int @NotNull [] TYPE_2A_DWORDS = {
             0, 0, 0x00E770B0, 0x12DA, 0xF80, 0, 0x280, 0x1E0, 0, 0x125, 0x280, 0x1E0
     };
 
     private static final int TYPE_03_POINTER = 0x006D5CD8;
-
     private static final int TYPE_18_POINTER = 0x0068C104;
-
     private static final int TYPE_19_POINTER = 0x0068C108;
 
     /**
@@ -99,17 +94,14 @@ public final class ClassicDynamicRegionsUtils {
             0x006DE000, 0x4BE, 10, 0x00776620, 0x2DE, 12, 0x0082F280, 0x31A, 8, 0x008A4EE0, 0x1B6, 13,
             0x0096D920, 0xB8, 11, 0x00A141B0, 0x10E, 6, 0x190F4930, 0x1388, 9
     };
-
     /**
      * The number of values of one row of {@link #NODE_LISTS}.
      */
     private static final int NODE_LIST_ROW_SIZE = 3;
-
     /**
      * The row value of {@link #NODE_LISTS} holding the node size.
      */
     private static final int NODE_LIST_SIZE = 1;
-
     /**
      * The row value of {@link #NODE_LISTS} holding the node count.
      */
@@ -119,36 +111,29 @@ public final class ClassicDynamicRegionsUtils {
      * The buffer size for each node but the last.
      */
     private static final int NODE_BUFFER_SIZE = 0x109A0;
-
     /**
      * The node DWORD holding the next node.
      */
     private static final int NODE_NEXT = 0x00;
-
     /**
      * The node DWORD holding the node's buffer.
      */
     private static final int NODE_BUFFER = 0x10;
-
     /**
      * The node DWORD holding the first marker.
      */
     private static final int NODE_FIRST_MARKER = 0x14;
-
     /**
      * The unaligned node DWORD holding the second marker.
      */
     private static final int NODE_SECOND_MARKER = 0x2A;
-
     /**
      * The unaligned node DWORD holding the third marker.
      */
     private static final int NODE_THIRD_MARKER = 0x2E;
 
     private static final int FIRST_MARKER = 0xDEADBEE2;
-
     private static final int SECOND_MARKER = 0xDEADBEEF;
-
     private static final int THIRD_MARKER = 0xDEADBEE0;
 
     /**
@@ -165,26 +150,21 @@ public final class ClassicDynamicRegionsUtils {
     private static final @NotNull String @NotNull [] WIREFRAME_FILES = {
             "unit/wirefram/wirefram.grp", "unit/wirefram/grpwire.grp", "unit/wirefram/tranwire.grp"
     };
-
     private static final int @NotNull [] WIREFRAME_SIZES = {0x4AED5, 0xBE4A, 0xC807};
-
     private static final int @NotNull [] WIREFRAME_BASES = {0x190913E0, 0x190DC2C0, 0x190E8110};
 
     /**
      * The size of a GRP header: the frame count, width and height WORDs.
      */
     private static final int GRP_HEADER_SIZE = 6;
-
     /**
      * The size of a GRP frame entry: x, y, width and height bytes and the data offset DWORD.
      */
     private static final int GRP_FRAME_ENTRY_SIZE = 8;
-
     /**
      * The offset of the data offset DWORD of a GRP frame entry, after the four position and size bytes.
      */
     private static final int GRP_FRAME_DATA_OFFSET = 4;
-
     /**
      * The bytes each frame entry grows by when its data offset becomes a QWORD.
      */
@@ -278,7 +258,7 @@ public final class ClassicDynamicRegionsUtils {
          * Reads this part of the simulation state back, replacing the current values.
          *
          * @param reader the reader of the snapshot
-         * @throws IOException if the snapshot ends early
+         * @throws IOException if the snapshot ends early or its values do not fit this part
          */
         @Override
         public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
@@ -291,7 +271,6 @@ public final class ClassicDynamicRegionsUtils {
      */
     private static final class UnrepresentedHost implements ClassicRegion {
         private final int base;
-
         private final int size;
 
         private final @NotNull String host;
@@ -299,6 +278,7 @@ public final class ClassicDynamicRegionsUtils {
         UnrepresentedHost(int base, int size, @NotNull String host) {
             this.base = base;
             this.size = size;
+
             this.host = host;
         }
 
@@ -354,7 +334,6 @@ public final class ClassicDynamicRegionsUtils {
      */
     private static final class Unbound implements ClassicRegion {
         private final int base;
-
         private final int size;
 
         Unbound(int base, int size) {
@@ -401,9 +380,10 @@ public final class ClassicDynamicRegionsUtils {
         }
 
         /**
-         * Tells whether the region is served from the emulation's own storage.
+         * Tells whether the region is served from the emulation's own storage: zero-initialized memory, a write-protected value or the
+         * emulation's own node bytes, which no game state holds and a memory source may serve instead ({@link ClassicMemorySource}).
          *
-         * @return {@code true}: the buffer holds zero and no game state
+         * @return {@code true} if the region is emulation storage, {@code false} otherwise; always {@code true} for an unbound buffer
          */
         @Override
         public boolean isEmulatorStorage() {

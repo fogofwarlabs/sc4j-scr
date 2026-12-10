@@ -11,10 +11,11 @@ import java.nio.file.Path;
 
 /**
  * Holds an opened StarCraft: Remastered installation: its CASC storage, its game data ({@link GameData}: the DAT tables, the iscript and the
- * image names, extended by the content extensions of the running mod) and the resource provider over the storage, which reads the frames of
- * the images the mods add ({@link ScrResourceProvider#borrow(CascStorage, org.fogofwarlabs.sc4j.scr.content.ScrAddedGraphics)}). The game data
- * owns the storage; closing the installation closes both. Whoever opens an installation closes it: the mod closes the installation of its run,
- * the client one it opened itself; the client's resources only read it ({@link ClientContext}).
+ * image names, extended by the content extensions of the running mod) and the resource provider over the storage, which also reads the frames
+ * of the images the mods add ({@link ScrResourceProvider#borrow}).
+ * <p>
+ * The game data owns the storage; closing the installation closes both. Whoever opens an installation closes it: the mod closes the
+ * installation of its run, the client one it opened itself; the client's resources only read it ({@link ClientContext}).
  */
 public final class ScrInstallation implements AutoCloseable {
     /**

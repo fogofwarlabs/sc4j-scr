@@ -19,6 +19,7 @@ public final class CampaignEpisodes {
     private static final int MISSION_FIELD = 1;
     private static final int CINEMATIC_FIELD = 2;
     private static final int RACE_FIELD = 3;
+
     /**
      * The race bits of the race field; the bits above are entry flags.
      */
@@ -40,6 +41,7 @@ public final class CampaignEpisodes {
      * The cinematic field of a mission entry.
      */
     private static final int NO_CINEMATIC = 0;
+
     /**
      * The next-scenario extension that selects the original episodes; other extensions select Brood War.
      */
@@ -279,7 +281,7 @@ public final class CampaignEpisodes {
      *
      * @param scenario the next scenario string
      * @param missions the {@code mapdata} missions
-     * @return the mission entry, or {@code null} when the name has no extension or no mission matches (the cursor stays)
+     * @return the mission entry, or {@code null} if the name has no extension or no mission matches
      */
     public static @Nullable Entry findScenario(@NotNull String scenario, @NotNull CampaignMissions missions) {
         int dotIndex = scenario.lastIndexOf(EXTENSION_SEPARATOR);

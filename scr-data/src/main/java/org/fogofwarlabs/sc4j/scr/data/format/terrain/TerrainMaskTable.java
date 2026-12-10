@@ -15,6 +15,7 @@ public final class TerrainMaskTable {
     private static final int MAGIC = 0x4B534D54;
     private static final int HEADER_SIZE = 8;
     private static final int COUNT_OFFSET = 6;
+
     private static final int RECORD_SIZE = 4;
     private static final int RECORD_FRAME_OFFSET = 2;
 

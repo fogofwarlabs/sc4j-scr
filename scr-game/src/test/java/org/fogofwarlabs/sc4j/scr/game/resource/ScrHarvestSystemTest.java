@@ -18,8 +18,8 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 
 /**
- * Checks the engine harvest view over SC:R harvesting: the resource kinds of the native container types, what a worker carries by its carrying
- * flags, the container amounts, the container and drop-off searches, the reach of a worker and the absent trip steps.
+ * Checks the engine {@link HarvestSystem} view of SC:R harvesting: container kinds, carried resources, container amounts, searches,
+ * worker reach and the absent trips.
  */
 final class ScrHarvestSystemTest {
     /**
@@ -30,6 +30,7 @@ final class ScrHarvestSystemTest {
      * The amount the mineral field and the geyser of the scenario hold.
      */
     private static final int CONTAINER_AMOUNT = 1500;
+
     /**
      * A search range that covers the scenario's map.
      */

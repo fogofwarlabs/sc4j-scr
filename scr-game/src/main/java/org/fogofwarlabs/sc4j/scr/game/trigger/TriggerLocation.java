@@ -12,9 +12,8 @@ import java.io.IOException;
  * One location of a game: the current pixel rectangle, name string and elevation flags of a map location ({@link MapLocation}), which Move
  * Location and EUD writes change.
  * <p>
- * Bounds are the raw DWORDs of the record and may be inverted or out of the map; callers apply their masks. It is the region with its current
- * bounds ({@link WorldRegion}) that the trigger regions of its game ({@link TriggerLocations#resolve}) resolve the map location of the same index
- * to, and it reads them on every query.
+ * Bounds are the raw DWORDs of the record and may be inverted or out of the map; callers apply their masks. It is the {@link WorldRegion} that
+ * {@link TriggerLocations#resolve} returns for the map location of the same index, and it reads its current bounds on every query.
  */
 public final class TriggerLocation implements WorldRegion {
     /**
@@ -101,7 +100,7 @@ public final class TriggerLocation implements WorldRegion {
     }
 
     /**
-     * @return the x coordinate of the point units are created at in the location, its horizontal center {@code (left + right) / 2}
+     * @return the x coordinate of the point units are created at in the region, usually its centre
      */
     @Override
     public int getCenterX() {
@@ -109,7 +108,7 @@ public final class TriggerLocation implements WorldRegion {
     }
 
     /**
-     * @return the y coordinate of the point units are created at in the location, its vertical center {@code (top + bottom) / 2}
+     * @return the y coordinate of the point units are created at in the region, usually its centre
      */
     @Override
     public int getCenterY() {
@@ -146,12 +145,11 @@ public final class TriggerLocation implements WorldRegion {
 
 
     /**
-     * Checks whether a point lies in the location: its current bounds taken as unsigned WORDs, as the location searches take them, with the
-     * edges inside ({@link MapLocation#containsPoint}). An inverted location contains no point.
+     * Checks whether a point lies in the region.
      *
-     * @param x the x coordinate of the point
-     * @param y the y coordinate of the point
-     * @return {@code true} if the point lies in the location, {@code false} otherwise
+     * @param x the x coordinate
+     * @param y the y coordinate
+     * @return {@code true} if the point lies in the region, {@code false} otherwise
      */
     @Override
     public boolean contains(int x, int y) {

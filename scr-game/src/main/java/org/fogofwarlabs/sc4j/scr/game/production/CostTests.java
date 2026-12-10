@@ -116,7 +116,8 @@ public final class CostTests {
         }
 
         if (game.getBaseType(unitType) == ScrUnitIds.ZERG_LURKER) {
-                                      supply -= units.getSupplyRequired(ScrUnitIds.ZERG_HYDRALISK);
+            supply -= units.getSupplyRequired(ScrUnitIds.ZERG_HYDRALISK);
+
             this.supplyCosts[owner] = supply;
         }
 

@@ -29,8 +29,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Checks ground and air elevation filters through completed units with independent public unit WORD storage, and the locations of the map
- * as the trigger regions of the game.
+ * Checks the ground and air elevation filters of completed units and the map locations as the trigger regions of the game.
  */
 @RequiresInstallation
 final class TriggerLocationsTest {
@@ -46,15 +45,16 @@ final class TriggerLocationsTest {
     private static final int LOCATION_BOTTOM = 131;
     private static final int OUTSIDE_CENTER = -50;
     /**
-     * A left bound whose every byte differs from {@link #LOCATION_LEFT}, so a byte-wise store would change the location four times.
+     * A left bound whose every byte differs from {@link #LOCATION_LEFT}.
      */
     private static final int WRITTEN_LEFT = 0x01010101;
 
+
     /**
-     * Checks aligned positions first, then changes only the unit WORDs while retaining the created sprite.
+     * Asserts that the elevation filter reads the tile under the sprite rather than the unit position storage.
      *
-     * @param unitType      the genuine ground or flying type
-     * @param elevationFlag its low-ground elevation flag
+     * @param unitType      the ground or flying unit type
+     * @param elevationFlag the low-ground elevation flag of the unit type
      * @throws IOException if the installation or replay cannot be loaded
      */
     private static void assertSpriteElevation(int unitType, int elevationFlag) throws IOException {

@@ -18,8 +18,10 @@ import java.util.List;
  */
 final class ChannelListPopup extends BeaconLinkPopup {
     private static final @NotNull String DIALOG = "gluBattlenetChannelListPopup";
+
     private static final int OK = 92;
     private static final int CANCEL = 93;
+
     /**
      * The install's texts: the page's title and hint, the pages' Ok and Cancel.
      */
@@ -27,6 +29,7 @@ final class ChannelListPopup extends BeaconLinkPopup {
     private static final @NotNull String HINT_KEY = "bnet_chat_channelSelectPopup_body";
     private static final @NotNull String OK_KEY = "str_ok";
     private static final @NotNull String CANCEL_KEY = "str_cancel";
+
     /**
      * The most characters of a channel name ({@code .channelSelectionInput}: {@code maxLength 31}).
      */
@@ -38,7 +41,8 @@ final class ChannelListPopup extends BeaconLinkPopup {
      * ({@link ParticipantRowsUtils#ROW_HEIGHT}, {@link ParticipantRowsUtils#ROW_INSET}).
      */
     private static final float ROW_TEXT_SIZE = 11;
-    private static final int ROW_TEXT = WebPanelStyleUtils.getFontSlot(TrueTypeText.WEB_REGULAR_FAMILY, ROW_TEXT_SIZE, WebPanelStyleUtils.NORMAL_LINE_HEIGHT);
+    private static final int ROW_TEXT = WebPanelStyleUtils.getFontSlot(TrueTypeText.WEB_REGULAR_FAMILY,
+                                                                       ROW_TEXT_SIZE, WebPanelStyleUtils.NORMAL_LINE_HEIGHT);
     private static final float ICON_SIZE = 10;
     private static final float ICON_GAP = 4;
     private static final @NotNull String ICON = "chat_bubble_32.png";
@@ -130,6 +134,7 @@ final class ChannelListPopup extends BeaconLinkPopup {
     int getRowCount() {
         return this.channels.size();
     }
+
 
     /**
      * Draws a list row.

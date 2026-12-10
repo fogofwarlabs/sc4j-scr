@@ -71,7 +71,7 @@ public final class PreviewCommands {
         /**
          * Mirrors the shown GRP frame and closes the preview.
          *
-         * @return {@code true} if the frame is now mirrored, {@code false} otherwise
+         * @return {@code true} if the frame is mirrored after the toggle, {@code false} otherwise
          */
         boolean toggleMirror();
 

@@ -12,8 +12,8 @@ import org.junit.jupiter.api.Test;
 import java.util.HexFormat;
 
 /**
- * Checks the hosted game's advertisement built from the provider session against the captured game records of a native
- * host, the turn rate a host chooses in the native turn rate bytes, and its revisions as the lobby's slot counts change.
+ * Verifies the hosted game's advertisement against the captured game records of a native host, its turn rate bytes and its revisions as the
+ * lobby's slot counts change.
  */
 final class LanGameAdvertisementTest {
     private static final int CLOCK_BASE = 10_000_000;
@@ -29,12 +29,14 @@ final class LanGameAdvertisementTest {
      */
     private static final @NotNull String CREATED_GAME_STATISTICS = ",44,12,6,1,f,,1,18,1,,B\rBottleneck\r\rfeedda7a,,,18,";
     private static final byte @NotNull [] GAME_DATA = HexFormat.of().parseHex("0f00010001000000010101020200010100010000000000320000000000000000");
+
     /**
      * The captured game records of the native host {@code 192.168.0.88}: revision {@code 0} at the game creation (four observer
      * slots), revision {@code 1} after its lobby counted the slots (the observer records are closed).
      */
     private static final @NotNull String CREATED_GAME_RECORD = "0a014210001a0a0a055f6e616d651201421a0e0a0570726f7879120566616c73651a150a076d61705f637263120a313438343730363136371a110a0c636c6f7365645f736c6f74731201301a160a0d6d61705f66696c655f73697a65120536383337361a160a086d61705f6e616d65120a426f74746c656e65636b1a130a0d6e65745f7475726e5f72617465120232341a2b0a076d61705f6d6435122037323545414136423343303531333741324543414639373346313434314341301a120a0969735f7265706c6179120566616c73651a140a0f706c61796572735f63757272656e741201311a0b0a055f74797065120231331a160a116f62736572766572735f63757272656e741201301a0d0a085f737562747970651201311a0f0a0a67616d655f73706565641201361a110a0c736176655f67616d655f69641201301a220a0d6d61705f66696c655f6e616d651211283229426f74746c656e65636b2e73636d1a0a0a05666c6167731201301a0f0a0a706c61796572735f61691201301a100a0b706c61796572735f6d61781201321a0e0a09686f73745f6e616d651201421a110a0c6d61705f74696c655f7365741201311a090a0472616e6b1201311a120a0d6f62736572766572735f6d61781201341a110a0a6d61705f68656967687412033132381a0b0a065f666c6167731201301a100a096d61705f77696474681203313238";
     private static final @NotNull String LOBBY_GAME_RECORD = "0a014210011a0a0a055f6e616d651201421a0e0a0570726f7879120566616c73651a150a076d61705f637263120a313438343730363136371a110a0c636c6f7365645f736c6f74731201301a160a0d6d61705f66696c655f73697a65120536383337361a160a086d61705f6e616d65120a426f74746c656e65636b1a130a0d6e65745f7475726e5f72617465120232341a2b0a076d61705f6d6435122037323545414136423343303531333741324543414639373346313434314341301a120a0969735f7265706c6179120566616c73651a140a0f706c61796572735f63757272656e741201311a0b0a055f74797065120231331a160a116f62736572766572735f63757272656e741201301a0d0a085f737562747970651201311a0f0a0a67616d655f73706565641201361a110a0c736176655f67616d655f69641201301a220a0d6d61705f66696c655f6e616d651211283229426f74746c656e65636b2e73636d1a0a0a05666c6167731201301a0f0a0a706c61796572735f61691201301a100a0b706c61796572735f6d61781201321a0e0a09686f73745f6e616d651201421a110a0c6d61705f74696c655f7365741201311a090a0472616e6b1201311a120a0d6f62736572766572735f6d61781201301a110a0a6d61705f68656967687412033132381a0b0a065f666c6167731201301a100a096d61705f77696474681203313238";
+
     /**
      * A turn rate the host chooses instead of the captured {@code 24} ({@code 0x18}): the created game's statistics and record with its
      * turn rate bytes, {@code c} in both statistics fields and {@code "12"} in the record's {@code net_turn_rate}, otherwise the captured ones.
@@ -43,10 +45,12 @@ final class LanGameAdvertisementTest {
     private static final @NotNull String CHOSEN_TURN_RATE_STATISTICS = ",44,12,6,1,f,,1,c,1,,B\rBottleneck\r\rfeedda7a,,,c,";
     private static final @NotNull String CAPTURED_TURN_RATE_ENTRY = "0a0d6e65745f7475726e5f726174651202" + "3234";
     private static final @NotNull String CHOSEN_TURN_RATE_ENTRY = "0a0d6e65745f7475726e5f726174651202" + "3132";
+
     private static final int CAPTURED_MAP_SIZE = 128;
     private static final int CAPTURED_SUBTYPE = 1;
     private static final int CAPTURED_TILESET = 1;
     private static final int OBSERVER_LIMIT = 4;
+
     /**
      * The longest wait for the host's own slot change to come back in its turns.
      */

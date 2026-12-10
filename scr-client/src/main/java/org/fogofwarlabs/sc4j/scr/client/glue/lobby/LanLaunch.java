@@ -15,12 +15,12 @@ import java.nio.file.Path;
 
 /**
  * A LAN game the launch options host and start without a person in the lobby ({@code --lan} with {@code --melee} or {@code --ums}): the lobby
- * screen hosts the map on {@link #PORT} ({@link #host}), asks the lobby for the setup as the host's controls do ({@link #prepare}) and starts the game once
- * its own start checks pass, so the game takes the network start of every LAN game.
+ * screen hosts the map on {@link #PORT} ({@link #host}), asks the lobby for the setup as the host's controls do ({@link #prepare}) and starts
+ * the game once its own start checks pass, with the network start of every LAN game.
  */
 public final class LanLaunch {
     /**
-     * The UDP port of a launched game: not the game port, so that another client on the same machine keeps it.
+     * The UDP port of a launched game; it differs from the game port, which another client on the same machine keeps.
      */
     public static final int PORT = 6118;
 
@@ -37,8 +37,7 @@ public final class LanLaunch {
      *
      * @param map              the map to host
      * @param usingMapSettings whether the game uses the map's settings ({@code --ums}) instead of melee
-     * @param race             the local race ({@link MeleeGameSetup#parseRace}); a Use Map Settings slot takes it only when the map lets
-     *                         the player choose
+     * @param race             the local race ({@link MeleeGameSetup#parseRace}); a Use Map Settings slot takes it only when the map lets the player choose
      * @param computerRaces    the races of the computer slots of a melee game ({@link MeleeGameSetup#parseRace}), in slot order
      * @param speed            the game speed, {@code 0} (Slowest) through {@code 6} (Fastest)
      */
@@ -64,8 +63,7 @@ public final class LanLaunch {
      *
      * @param client           the room client that hosts the game
      * @param mapCompatibility whether the map is read with the relaxed {@code 1.16}-era map rules
-     * @return the message key of the create game screen's error ({@link CreateGameScreen#INVALID_MAP_KEY} for the map,
-     *         {@link CreateGameScreen#CREATE_ERROR_KEY} if the game cannot be created), or {@code null} if the game is hosted
+     * @return the message key of the create game screen's error ({@link CreateGameScreen#INVALID_MAP_KEY} for the map, {@link CreateGameScreen#CREATE_ERROR_KEY} if the game cannot be created), or {@code null} if the game is hosted
      */
     @Nullable String host(@NotNull ScrRoomClient client, boolean mapCompatibility) {
         MapInformation information;

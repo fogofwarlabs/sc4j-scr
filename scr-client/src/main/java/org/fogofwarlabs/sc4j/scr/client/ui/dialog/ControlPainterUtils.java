@@ -29,14 +29,13 @@ public final class ControlPainterUtils {
      */
     public static final int BUTTON_FORMAT = InterfaceText.CENTER | InterfaceText.MIDDLE;
     /**
-     * A line on a control row, vertically centered on the row's box by the font's line box, never by the text's own glyphs, so that lines of
-     * any script and any letters stand on one baseline beside their mark: the drop-down's item text, a label beside a control in the row, a
-     * radio button's and a check box's label, and a list row's text beside its icon.
+     * The format of a line on a control row, vertically centered on the row's box by the font's line box, not by the text's glyphs: the
+     * drop-down's item text, a label beside a control, a radio button's or check box's label and a list row's text beside its icon.
      */
     public static final int ROW_TEXT_FORMAT = InterfaceText.LEFT | InterfaceText.MIDDLE | InterfaceText.NO_BASELINE_TWEAK;
     /**
-     * The text layout centers a line in its rectangle less the rectangle's last row ({@link InterfaceText}); a mark beside a row's text (a radio
-     * button's circle, a check box) is centered in the same space, so that the two share one center.
+     * The bottom rows the text layout leaves out when it centers a line in a rectangle ({@link InterfaceText}); a mark beside a row's text
+     * (a radio button's circle, a check box) is centered in the same space.
      */
     public static final float ROW_TEXT_BOTTOM_INSET = 1;
     /**
@@ -65,26 +64,41 @@ public final class ControlPainterUtils {
     public static final int FOCUS = 0x0C48CCFF;
 
     /**
-     * The slots of the composition clause of {@link InputMethod#getCompositionClause}: start, end and cursor.
+     * The slot of the clause start in {@link InputMethod#getCompositionClause}.
      */
     private static final int CLAUSE_START_INDEX = 0;
-    private static final int CLAUSE_END_INDEX = 1;
-    private static final int CLAUSE_CURSOR_INDEX = 2;
-    private static final int RING_GROWTH = 2;
     /**
-     * 3-slice frame offsets from the style base: disabled, normal, pressed.
+     * The slot of the clause end in {@link InputMethod#getCompositionClause}.
+     */
+    private static final int CLAUSE_END_INDEX = 1;
+    /**
+     * The slot of the cursor in {@link InputMethod#getCompositionClause}.
+     */
+    private static final int CLAUSE_CURSOR_INDEX = 2;
+
+    private static final int RING_GROWTH = 2;
+
+    /**
+     * The 3-slice frame offset of a normal button from the style base, which is the disabled frame.
      */
     private static final int BAR_NORMAL = 3;
+    /**
+     * The 3-slice frame offset of a pressed button from the style base.
+     */
     private static final int BAR_PRESSED = 6;
     /**
-     * Single-frame offsets from the style base: normal and pressed (disabled is the base).
+     * The single-frame offset of a normal button from the style base, which is the disabled frame.
      */
     private static final int FRAME_NORMAL = 1;
+    /**
+     * The single-frame offset of a pressed button from the style base.
+     */
     private static final int FRAME_PRESSED = 2;
     /**
      * The single-frame text offset of a pressed button ({@code (flags >> 29) & 2}).
      */
     private static final int PRESSED_TEXT_SHIFT = 2;
+
     /**
      * The input-language marks of an edit control, indexed by the input language of {@link InputMethod#getInputLanguage}: {@code 1} Japanese,
      * {@code 2} Korean, {@code 3} and {@code 4} Chinese, {@code 6} Polish, {@code 7} Russian; every other language
@@ -105,11 +119,18 @@ public final class ControlPainterUtils {
      * The gap between the input-language mark and the control's right edge.
      */
     private static final int INPUT_LANGUAGE_MARK_GAP = 5;
+
     /**
-     * The text size flags of a control, from the smallest.
+     * The control flag of small text.
      */
     private static final @NotNull String SMALL_TEXT_FLAG = "RC_SMALLTEXT";
+    /**
+     * The control flag of big text.
+     */
     private static final @NotNull String BIG_TEXT_FLAG = "RC_BIGTEXT";
+    /**
+     * The control flag of bigger text.
+     */
     private static final @NotNull String BIGGER_TEXT_FLAG = "RC_BIGGERTEXT";
 
     /**
@@ -159,9 +180,8 @@ public final class ControlPainterUtils {
         }
 
         int code = !enabled ? DialogPainter.CODE_DISABLED : hovered ? DialogPainter.CODE_HIGHLIGHT : DialogPainter.CODE_BUTTON;
-        // A disabled button is gray throughout: the hotkey letter's inline color (code 4 in the strings) is dropped, as the
-        // native popups draw it.
         int fontSlot = painter.getControlFontSlot(control);
+        // A disabled button drops the inline colors of its text, the hotkey letter's too.
         String shownText = enabled ? text : StatText.stripColors(text);
 
         painter.drawCodeText(fontSlot, shownText, left + shift, top + shift, control.getWidth(), control.getHeight(), BUTTON_FORMAT, code);
@@ -275,8 +295,7 @@ public final class ControlPainterUtils {
                                     boolean focused,
                                     int code,
                                     int color) {
-        // A page's text field lays its text out in one line box of its family (InterfaceFonts.toInputLineBox): Latin and
-        // Hangul text, the mark and the composition share one baseline.
+        // The text, the mark and the composition share one line box of the font's family and so one baseline.
         int slot = InterfaceFonts.toInputLineBox(fontSlot);
         String mark = getInputLanguageMark(InputMethod.getInputLanguage());
         float markWidth = painter.measure(slot, mark);
@@ -308,8 +327,7 @@ public final class ControlPainterUtils {
 
         String visible = edit.getText().substring(Math.min(edit.getScroll(), edit.getText().length()));
 
-        // The selection of the edit operations (TextEditOperation) is marked as the composition clause is: one fill rule for
-        // every text input.
+        // The selection is filled as the composition clause is.
         if (focused) {
             fillTextRange(painter,
                           slot,
@@ -326,8 +344,7 @@ public final class ControlPainterUtils {
             return;
         }
 
-        // The composition starts at the caret less the IME cursor; the clause is filled from the floor of the width before it
-        // over the ceiling of its own width (the caret glyph advances nothing here), the .fnt maximum height tall.
+        // The composition starts at the caret less the IME cursor.
         int compositionStart = edit.getCaret() - edit.getScroll() - clause[CLAUSE_CURSOR_INDEX];
 
         fillTextRange(painter,
@@ -392,7 +409,8 @@ public final class ControlPainterUtils {
      * @return the {@link InterfaceFonts} slot
      */
     public static int getFontSlot(@NotNull ControlDefinition control) {
-        return InterfaceFonts.getSlot(ScrDialogControlUtils.hasFlag(control, SMALL_TEXT_FLAG), ScrDialogControlUtils.hasFlag(control, BIG_TEXT_FLAG),
+        return InterfaceFonts.getSlot(ScrDialogControlUtils.hasFlag(control, SMALL_TEXT_FLAG),
+                                      ScrDialogControlUtils.hasFlag(control, BIG_TEXT_FLAG),
                                       ScrDialogControlUtils.hasFlag(control, BIGGER_TEXT_FLAG));
     }
 
@@ -464,8 +482,7 @@ public final class ControlPainterUtils {
         int slot = painter.getControlFontSlot(control);
         int format = getButtonFormat(control);
 
-        // A disabled label is gray throughout, its hotkey character too (the native screens show no colored hotkey on a
-        // disabled button): the inline color codes are left out.
+        // A disabled label drops its inline color codes, the hotkey character's too.
         if (!enabled) {
             painter.drawCodeText(slot, StatText.stripColors(text), textLeft, textTop, width, height, format, DialogPainter.CODE_DISABLED);
         } else {
@@ -539,8 +556,7 @@ public final class ControlPainterUtils {
             case PUSHBUTTON, DEFPUSHBUTTON -> {
                 drawPushButton(painter, sheet, control, left, top, text, buttonBase, threeSlice, enabled, pressed, over);
 
-                // The focused button's outline around its rectangle in the focus color, from one pixel left of
-                // and above the rectangle to its inclusive right and bottom edges.
+                // Outlines the focused button from one pixel left of and above its rectangle to its inclusive right and bottom edges.
                 if (dialog.isButtonFocused(control)) {
                     drawRing(painter, left - 1, top - 1, control.getWidth() + 1, control.getHeight() + 1, FOCUS);
                 }
@@ -555,7 +571,7 @@ public final class ControlPainterUtils {
                                                              pressed,
                                                              over);
             case LTEXT, CTEXT, RTEXT -> {
-                // A procedure's run-time format or text size (ScrDialog.setTextFormat / setFontSlot) replaces the type's.
+                // A control's replacement format or font slot replaces the type's.
                 Integer format = dialog.requireControl(control.getId()).getTextFormat();
                 Integer slot = dialog.requireControl(control.getId()).getFontSlot();
 

@@ -91,6 +91,7 @@ public final class ScrResourceKeys {
      * The prefix of an HD skin key.
      */
     public static final @NotNull String SKIN_PREFIX = "skin/";
+
     /**
      * The skin segment of a texture sheet, skin or asset key without a skin.
      */
@@ -238,8 +239,7 @@ public final class ScrResourceKeys {
      *
      * @param quality the asset quality
      * @param skin    the skin folder name, or {@code null} for the default assets; ignored for {@link AssetResolver.AssetSet#SD}
-     * @param locale  the locale whose candidates come first ({@link AssetResolver#resolveLocalized}), such as {@code koKR}, or {@code null} for
-     *                the unlocalized candidates only ({@link AssetResolver#resolve})
+     * @param locale  the locale whose candidates come first ({@link AssetResolver#resolveLocalized}), such as {@code koKR}, or {@code null} for the unlocalized candidates only
      * @param path    the asset path below the quality prefix, such as {@code cursor/arrow.dds.grp}
      * @return the key
      * @throws IllegalArgumentException if the skin or the locale is not a valid key segment or the path is empty

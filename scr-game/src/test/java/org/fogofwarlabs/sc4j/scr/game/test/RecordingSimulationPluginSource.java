@@ -28,12 +28,13 @@ import java.util.function.ToIntFunction;
 
 /**
  * A simulation extension of the tests, named by the service file of the tests, that creates a plugin only while a thread records with it
- * ({@link #record}): the plugin keeps the scenarios, map archives and replay sections its games were created with and the events, mod commands
- * and frame starts of the games the thread creates in a {@link Recording}, lets the recording's decider decide and its adjuster adjust, sets the
- * recording's replay section in its game, allows a save and supplies a pause rule as the recording says. It counts its frame starts and writes
- * the count with the game snapshot while the recording gives it a snapshot form; otherwise its game cannot snapshot. It also creates the pause
- * rule of a live game without a plugin as the recording says, and creates no plugin when the recording says so. Without recording it creates
- * neither plugin nor rule, so the other tests run without one.
+ * ({@link #record}).
+ * <p>
+ * The plugin keeps the scenarios, map archives and replay sections its games were created with and the events, mod commands and frame starts of
+ * the games the thread creates in a {@link Recording}, lets the recording's decider decide and its adjuster adjust, sets the recording's replay
+ * section in its game, allows a save and supplies a pause rule as the recording says. It counts its frame starts and writes the count with the
+ * game snapshot while the recording gives it a snapshot form. The extension also creates the pause rule of a live game without a plugin as the
+ * recording says, and creates no plugin when the recording says so.
  */
 public final class RecordingSimulationPluginSource implements ScrSimulationExtension {
     /**
@@ -288,6 +289,10 @@ public final class RecordingSimulationPluginSource implements ScrSimulationExten
             return this.startedFrames;
         }
 
+        /**
+         * Called once per frame when the frame's trigger step runs, before the triggers, with the random generator enabled as for the triggers;
+         * the trigger step also runs while the game is paused.
+         */
         @Override
         public void onFrameStarted() {
             this.startedFrames++;
@@ -299,11 +304,22 @@ public final class RecordingSimulationPluginSource implements ScrSimulationExten
             }
         }
 
+        /**
+         * Called when something happens in the simulation, from inside the routine where it happens.
+         *
+         * @param event the event; its kind is its class
+         */
         @Override
         public void onEvent(@NotNull SimulationEvent event) {
             this.recording.events.add(event);
         }
 
+        /**
+         * Called at a decision point of a simulation routine, which continues with the values the plugins leave in the decision; the plugins
+         * decide in extension order, each on the values the previous one left.
+         *
+         * @param decision the decision; its kind is its class
+         */
         @Override
         public void decide(@NotNull SimulationDecision decision) {
             Consumer<SimulationDecision> decider = this.recording.decider;
@@ -313,6 +329,14 @@ public final class RecordingSimulationPluginSource implements ScrSimulationExten
             }
         }
 
+        /**
+         * Adjusts the maximum range of a unit's weapon after the native bonuses, wherever the simulation reads the range.
+         *
+         * @param unit   the attacking unit or turret
+         * @param weapon the weapons.dat entry
+         * @param range  the range in pixels
+         * @return the range in pixels, compared unsigned
+         */
         @Override
         public int adjustWeaponRange(@NotNull Unit unit, int weapon, int range) {
             ScrSimulationPlugin adjuster = this.recording.adjuster;
@@ -320,6 +344,13 @@ public final class RecordingSimulationPluginSource implements ScrSimulationExten
             return adjuster != null ? adjuster.adjustWeaponRange(unit, weapon, range) : range;
         }
 
+        /**
+         * Adjusts a movement speed of a unit after its speed modifiers.
+         *
+         * @param unit  the unit
+         * @param speed the speed in {@code 1/256} pixels per frame
+         * @return the speed in {@code 1/256} pixels per frame
+         */
         @Override
         public int adjustMovementSpeed(@NotNull Unit unit, int speed) {
             ScrSimulationPlugin adjuster = this.recording.adjuster;
@@ -327,6 +358,13 @@ public final class RecordingSimulationPluginSource implements ScrSimulationExten
             return adjuster != null ? adjuster.adjustMovementSpeed(unit, speed) : speed;
         }
 
+        /**
+         * Adjusts the acceleration of a unit after its speed modifiers, when the unit's movement fields are recalculated.
+         *
+         * @param unit         the unit
+         * @param acceleration the {@code flingy.dat} acceleration after the speed modifiers
+         * @return the acceleration, a WORD
+         */
         @Override
         public int adjustAcceleration(@NotNull Unit unit, int acceleration) {
             ScrSimulationPlugin adjuster = this.recording.adjuster;
@@ -334,6 +372,13 @@ public final class RecordingSimulationPluginSource implements ScrSimulationExten
             return adjuster != null ? adjuster.adjustAcceleration(unit, acceleration) : acceleration;
         }
 
+        /**
+         * Adjusts the maximum hit points of a unit, wherever the game reads the maximum of a unit.
+         *
+         * @param unit             the unit
+         * @param maximumHitPoints the {@code units.dat} hit points of the unit's type in {@code 1/256} points
+         * @return the maximum hit points in {@code 1/256} points
+         */
         @Override
         public int adjustMaximumHitPoints(@NotNull Unit unit, int maximumHitPoints) {
             ScrSimulationPlugin adjuster = this.recording.adjuster;
@@ -341,32 +386,66 @@ public final class RecordingSimulationPluginSource implements ScrSimulationExten
             return adjuster != null ? adjuster.adjustMaximumHitPoints(unit, maximumHitPoints) : maximumHitPoints;
         }
 
+        /**
+         * Called when a mod command of a player runs, at its place in the command stream of the frame.
+         *
+         * @param player the issuing player's record
+         * @param data   the command data, which every plugin of the game receives; the plugin does not change it
+         */
         @Override
         public void onModCommand(@NotNull Player player, byte @NotNull [] data) {
             this.recording.modCommandPlayers.add(player);
             this.recording.modCommandData.add(data);
         }
 
+        /**
+         * Tells whether the game can be saved while this plugin runs it; a game is saved only when every plugin allows it.
+         *
+         * @return {@code true} if the game can be saved, {@code false} otherwise
+         */
         @Override
         public boolean allowsSave() {
             return this.recording.saveAllowed;
         }
 
+        /**
+         * Finds the rule that decides the Pause and Resume commands of the game instead of the native rule.
+         *
+         * @return the rule, or {@code null} for the native rule
+         */
         @Override
         public @Nullable PauseRule findPauseRule() {
             return this.pauseRule;
         }
 
+        /**
+         * Tests whether this part can write and read its state in its game. If any part returns {@code false}, the game takes no snapshot
+         * ({@link org.fogofwarlabs.sc4j.engine.game.Game#canSnapshot()}). A part made of other contributors answers for them too. The answer does not
+         * change once the game's systems are attached.
+         *
+         * @return {@code true} if this part can write and read its state, {@code false} otherwise
+         */
         @Override
         public boolean canSnapshot() {
             return this.recording.snapshotForm;
         }
 
+        /**
+         * Writes this part of the simulation state.
+         *
+         * @param writer the writer of the snapshot
+         */
         @Override
         public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
             writer.writeInt(this.startedFrames);
         }
 
+        /**
+         * Reads this part of the simulation state back, replacing the current values.
+         *
+         * @param reader the reader of the snapshot
+         * @throws IOException if the snapshot ends early or its values do not fit this part
+         */
         @Override
         public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
             this.startedFrames = reader.readInt();

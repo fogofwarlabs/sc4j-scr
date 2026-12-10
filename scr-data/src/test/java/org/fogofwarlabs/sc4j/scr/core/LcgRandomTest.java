@@ -18,17 +18,20 @@ final class LcgRandomTest {
      * The mask that keeps the 32 state bits of the 64-bit reference computation.
      */
     private static final long STATE_MASK = 0xFFFFFFFFL;
+
     /**
      * The output: state bits 16-30, a value of 15 bits.
      */
     private static final int OUTPUT_SHIFT = 16;
     private static final int OUTPUT_MASK = 0x7FFF;
     private static final int OUTPUT_BITS = 15;
+
     /**
      * The first output and state of the seed {@code 1}.
      */
     private static final int FIRST_OUTPUT = 346;
     private static final int FIRST_STATE = 22695478;
+
     /**
      * The number of calls compared with the reference computation.
      */
@@ -38,6 +41,7 @@ final class LcgRandomTest {
      */
     private static final int RANGE_FROM = 15;
     private static final int RANGE_TO = 100;
+
     /**
      * An enable flag other than {@code 1}, as an EUD write leaves it.
      */
@@ -201,7 +205,8 @@ final class LcgRandomTest {
 
         random.setEnabled(1);
 
-        Assertions.assertEquals(RANGE_FROM + ((FIRST_OUTPUT * (RANGE_TO - RANGE_FROM + 1)) >>> OUTPUT_BITS), random.nextRange(RANGE_FROM, RANGE_TO));
+        Assertions.assertEquals(RANGE_FROM + ((FIRST_OUTPUT * (RANGE_TO - RANGE_FROM + 1)) >>> OUTPUT_BITS),
+                                random.nextRange(RANGE_FROM, RANGE_TO));
         Assertions.assertEquals(1, random.getTotalRandomCounts());
         Assertions.assertEquals(0, random.getCallCount(0));
     }

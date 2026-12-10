@@ -20,7 +20,7 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 
 /**
- * Checks resource-depot selection for a completed worker in a genuine running game.
+ * Checks resource-depot selection for a completed worker in a running game.
  */
 @RequiresInstallation
 final class UnitResourceSearchTest {
@@ -63,6 +63,7 @@ final class UnitResourceSearchTest {
             }
 
             Assertions.assertNull(result, "The fixture must expose exactly one completed human Command Center.");
+
             result = unit;
         }
 

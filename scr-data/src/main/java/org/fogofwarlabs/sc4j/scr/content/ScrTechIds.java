@@ -3,9 +3,9 @@ package org.fogofwarlabs.sc4j.scr.content;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 
 /**
- * Holds the native tech IDs (techdata.dat entries) of the SC:R mod as {@code int} constants: the values the SC:R
- * simulation stores and compares, and the values EUD, CHK sections, replays and saved games hold. {@link ScrTechs} holds the
- * engine identities; {@link ScrNativeIds} maps between the two.
+ * Holds the native tech IDs (techdata.dat entries) of the SC:R mod as {@code int} constants: the values the SC:R simulation,
+ * EUD, CHK sections, replays and saved games hold. {@link ScrTechs} holds the engine identities; {@link ScrNativeIds} maps
+ * between the two.
  */
 public final class ScrTechIds {
     /**
@@ -218,8 +218,7 @@ public final class ScrTechIds {
     }
 
     /**
-     * Returns a value, or {@link #NONE} for a value outside the table: a {@code switch} over the result without a
-     * {@code NONE} case keeps its {@code default} branch for values read from replays, triggers or scripts.
+     * Returns a value, or {@link #NONE} for a value outside the table.
      *
      * @param id the value
      * @return the value if it is valid, {@link #NONE} otherwise

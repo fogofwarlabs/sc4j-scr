@@ -45,9 +45,7 @@ import java.nio.file.Path;
 import java.util.*;
 
 /**
- * Exercises installed EUD maps through LAN and single-player startup, session values and local interface input.
- * <p>
- * The EUD maps are read from the installed client's maps folder ({@link ExternalInput#MAPS}, {@code scr-client/build/install/sc4j/maps}).
+ * Exercises installed EUD maps from {@link ExternalInput#MAPS} through LAN and single-player startup, session values and local interface input.
  */
 @CorpusTest({ExternalInput.INSTALLATION, ExternalInput.MAPS})
 final class LanEudSessionMapsTest {
@@ -56,27 +54,33 @@ final class LanEudSessionMapsTest {
      * The options of a Use Map Settings LAN game.
      */
     private static final @NotNull String OPTIONS = "0a00010000000000000000020001030100010000000000000000000000000000";
-    private static final int FRAMES = 3000;
-    /**
-     * The map's choice square unit type.
-     */
-    private static final int CHOICE_SQUARE = ScrUnitIds.SPECIAL_UPPER_LEVEL_DOOR;
+
     private static final @NotNull String SNAKE_MAP = "[SCA] 뱀서류 저글링 막기(싱글) v0.07.scx";
-    /**
-     * The frame at which the single-player snake map reads an EUD address without a native region, which ends its game.
-     */
-    private static final int SNAKE_FAILURE_FRAME = 2;
     private static final @NotNull String SNOW_MAP = "[EUD]스노우 브라더스 1.2.scx";
     private static final @NotNull String SCENARIO = "staredit\\scenario.chk";
+
     private static final int CLOCK_BASE = 10_000_000;
+    private static final int LOBBY_STEPS = 500;
+    private static final int COUNTDOWN_LIMIT = 10_000;
+    private static final int BRIEFING_LIMIT = 5000;
+    private static final int BRIEFING_READY_STEP = 300;
+    private static final int FRAMES = 3000;
     private static final int FRAME_MILLISECONDS = 42;
     private static final int TURNS_IN_TRANSIT = 3;
+    private static final int ITERATION_LIMIT = 400_000;
+    private static final int TIMEOUT_SECONDS = 900;
+
     private static final int VIEWPORT_WIDTH = 640;
     private static final int VIEWPORT_HEIGHT = 480;
+    /**
+     * The divisor that halves a view width or height.
+     */
+    private static final int HALF_DIVISOR = 2;
     private static final int INSTRUCTION_LIMIT = 100_000;
-    private static final int ITERATION_LIMIT = 400_000;
     private static final int LOCAL_PLAYER = 0;
     private static final int SINGLE_PLAYER_SEED = 0x12345678;
+    private static final int SELECTION_CAPACITY = 12;
+
     /**
      * The classic address of the session's turns in transit.
      */
@@ -94,18 +98,31 @@ final class LanEudSessionMapsTest {
      * The mask of a byte's offset inside its dword.
      */
     private static final int DWORD_OFFSET_MASK = 3;
+
     private static final int SPEED_TIMEOUT_EXPECTED = 1000;
+    private static final int DEFAULT_TURNS_IN_TRANSIT = 2;
+    private static final int DEFAULT_TURNS_PER_SECOND = 24;
+    private static final int MAXIMUM_TURN_BYTES = 0x1F0;
+
     private static final int KEY_SPACE = 0x20;
     private static final int KEY_DOWN = 1;
     private static final int KEY_UP = 0;
     private static final int LEFT_BUTTON_DOWN = 2;
-    private static final int SELECTION_CAPACITY = 12;
+
+    /**
+     * The map's choice square unit type.
+     */
+    private static final int CHOICE_SQUARE = ScrUnitIds.SPECIAL_UPPER_LEVEL_DOOR;
     private static final int CHOICE_SQUARE_SPREAD = 208;
     private static final int CHOICE_SETTLE_FRAMES = 60;
     /**
      * The choices the snake map offers before the test ends: the difficulty and the first level-up.
      */
     private static final int CHOICES = 2;
+    /**
+     * The frame at which the single-player snake map reads an EUD address without a native region, which ends its game.
+     */
+    private static final int SNAKE_FAILURE_FRAME = 2;
     /**
      * The snake map's input frames: Space at the launcher, a click on the middle square and Space for the difficulty,
      * then D and W held; each range ends before its end frame.
@@ -120,6 +137,7 @@ final class LanEudSessionMapsTest {
     private static final int WALK_UP_FRAME = 600;
     private static final int WALK_END_FRAME = 800;
     private static final int START_SCREEN_X = 1728;
+
     private static final int SNOW_FRAMES = 2000;
     private static final int SNOW_TITLE_FRAME = 200;
     /**
@@ -127,19 +145,6 @@ final class LanEudSessionMapsTest {
      */
     private static final int SNOW_KEY_FRAME = 300;
     private static final int SNOW_KEY_END = 304;
-    private static final int LOBBY_STEPS = 500;
-    private static final int COUNTDOWN_LIMIT = 10_000;
-    private static final int BRIEFING_LIMIT = 5000;
-    private static final int BRIEFING_READY_STEP = 300;
-    private static final int TIMEOUT_SECONDS = 900;
-
-    private static final int DEFAULT_TURNS_IN_TRANSIT = 2;
-    private static final int DEFAULT_TURNS_PER_SECOND = 24;
-    private static final int MAXIMUM_TURN_BYTES = 0x1F0;
-    /**
-     * The divisor that halves a view width or height.
-     */
-    private static final int HALF_DIVISOR = 2;
 
     /**
      * One client's network game: the live game, its runtime and its game.
@@ -496,6 +501,7 @@ final class LanEudSessionMapsTest {
             System.out.println("SP " + name + ": " + game.getCurrentFrame() + " frames, EUD failure notices " + notices);
         }
     }
+
 
     /**
      * Starts a one-human LAN game through the in-memory lobby, countdown, ready room and live runtime.

@@ -29,8 +29,7 @@ import java.nio.ByteOrder;
 import java.util.Arrays;
 
 /**
- * Verifies the creep fill against the native creep fill captures, the graphics cache read of a retained saved cache and the creep fill of one
- * tile.
+ * Checks the creep fill against the native creep fill captures, the graphics cache read of a retained saved cache and the creep fill of one tile.
  */
 @RequiresInstallation
 final class CreepFieldTest {
@@ -53,6 +52,7 @@ final class CreepFieldTest {
     private static final int REVEALED_CASE_PERIOD = 7;
 
     private static final int RANDOM_STEPS_PER_CHANGED_TILE = 2;
+
     /**
      * The tile group of a creep tile ID.
      */
@@ -74,6 +74,7 @@ final class CreepFieldTest {
     private static final int PENDING_POSITION_Y_OFFSET = 0x158;
     private static final int SECONDARY_ORDER_POSITION_OFFSET = 0x146;
     private static final int PENDING_POSITION_BYTE = 255;
+
     private static final int HATCHERY_FRAME_NUMBER = 10000;
     /**
      * The pool index of the unit the Hatchery builds; the pool holds the Hatchery at index {@code 1} and this unit.
@@ -89,6 +90,7 @@ final class CreepFieldTest {
             throw Exceptions.newAssertionError("case={0} tile={1} field={2} expected={3} actual={4}", caseIndex, tileIndex, field, expected, actual);
         }
     }
+
 
     @Test
     void matches_native_creep_fill_cases() throws IOException {

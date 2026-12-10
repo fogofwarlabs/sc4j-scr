@@ -23,31 +23,24 @@ import java.util.List;
  */
 final class GameContextFields {
     private static final int FIRST_OFFSET = GameStructureView.LOCAL_PLAYER_OFFSET;
-
     private static final int LOW_END = 0xD70;
 
     private static final int COLOR_REMAP_OFFSET = 0x2870;
-
     private static final int COLOR_REMAP_END = 0x2CF4;
 
     private static final int FORCES_OFFSET = 0xE430;
-
     private static final int FORCES_END = 0xE544;
 
     private static final int LEGACY_SWITCHES_OFFSET = 0xE60C;
-
     private static final int PAUSES_OFFSET = 0xE628;
-
     private static final int LEGACY_END = 0xEB50;
 
     private static final int CONTEXT_END = ClassicAddressSpace.GAME_DATA_SIZE;
 
     private static final int SCREEN_AND_MAP_END = GameStructureView.MAP_SIZE_OFFSET + Integer.BYTES;
-
     private static final int VISION_END = PlayerRelations.SHARED_VISION_OFFSET + PlayerTable.PLAYER_SLOTS * Integer.BYTES;
 
     private static final int AVAILABILITY_OFFSET = 0x18C;
-
     private static final int AVAILABILITY_END = AVAILABILITY_OFFSET + PlayerTable.PLAYER_SLOTS * UnitsDat.UNIT_COUNT;
 
     private static final int UNIT_COLOR_ROWS_OFFSET = 0x2C86;
@@ -75,7 +68,6 @@ final class GameContextFields {
 
 
     private final @NotNull Game world;
-
     /**
      * The world's context storage ({@link GameContext#getContextStorage()}), indexed by context offset.
      */
@@ -101,8 +93,7 @@ final class GameContextFields {
             world.getGameContext().markContextSnapshotsTaken();
         }
 
-        // The player color remapping of the twelve players and their minimap indices; the world owns them
-        // (PlayerTable#getPlayerColorRows), because every draw reads them too.
+        // The player color remapping of the twelve players and their minimap indices, owned by the world (PlayerTable#getPlayerColorRows).
         if (world.getGameData() == null) {
             this.colorRows = null;
 

@@ -60,7 +60,7 @@ public final class ScrResourceAreaSystem implements GameSystem, StateHashContrib
     /**
      * Resolves what this system uses from the game. Called once, after every system exists.
      * <p>
-     * The resource area system uses nothing from the engine game: world initialization installs its resource areas.
+     * Does nothing.
      *
      * @param game the game
      */
@@ -103,10 +103,10 @@ public final class ScrResourceAreaSystem implements GameSystem, StateHashContrib
     }
 
     /**
-     * Reads this part of the simulation state back, replacing the current values: the state of the installed resource areas.
+     * Reads this part of the simulation state back, replacing the current values.
      *
      * @param reader the reader of the snapshot
-     * @throws IOException if the snapshot ends early, does not fit the installed resource areas or differs in whether they are installed
+     * @throws IOException if the snapshot ends early or its values do not fit this part
      */
     @Override
     public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {

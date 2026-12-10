@@ -29,11 +29,9 @@ import java.util.List;
  */
 public final class GameLoader {
     /**
-     * The Start Location unit type ({@link org.fogofwarlabs.sc4j.scr.content.ScrUnitIds#SPECIAL_START_LOCATION}), kept as a compile-time
-     * constant for callers.
+     * The Start Location unit type ({@link org.fogofwarlabs.sc4j.scr.content.ScrUnitIds#SPECIAL_START_LOCATION}).
      */
     public static final int START_LOCATION_UNIT_ID = 214;
-
 
     /**
      * Identifies a verified record-routing boundary without predicting construction success.
@@ -114,7 +112,7 @@ public final class GameLoader {
         }
 
         /**
-         * @return the original source type WORD
+         * @return the source type WORD
          */
         public int getTypeId() {
             return this.typeId;
@@ -152,8 +150,8 @@ public final class GameLoader {
     /**
      * Creates an input ledger with THG2 records before UNIT records.
      * <p>
-     * Duplicate sections retain discovery order within each tag. The ledger does not execute constructors, append
-     * provisional units, assign runtime identities, consume RNG or include the subsequent incomplete starting-unit phase.
+     * Duplicate sections keep their discovery order within each tag. The ledger does not execute constructors, append
+     * provisional units, assign runtime identities, consume random draws or include the starting units created after the map objects.
      *
      * @param settings the game policy supplying the map-settings predicate
      * @param mapFile  the indexed map
@@ -210,14 +208,14 @@ public final class GameLoader {
      * @param context                the established creation and completion inputs
      * @param game                   the construction state with its active initialization random scope
      * @param settings               the accepted game creation policy
-     * @param foliageSeed            the original setup seed, independent of the current random generator state
-     * @param mapFile                the original ordered map sections
+     * @param foliageSeed            the setup seed, independent of the current random generator state
+     * @param mapFile                the ordered map sections
      * @param expansionEnabled       the accepted expansion mode
      * @param restrictPreplacedUnits the preplaced-unit filter
      * @param teamStart              the starting-unit input of a team game, or {@code null}
      * @param cameraPosition         the retained camera tile WORD pair
-     * @param viewportWidth          the original viewport width in pixels
-     * @param viewportHeight         the original viewport height in pixels
+     * @param viewportWidth          the viewport width in pixels
+     * @param viewportHeight         the viewport height in pixels
      * @param instructionLimit       the checked script execution bound
      * @throws IllegalStateException if the construction scope is not fresh, or the foliage is enabled but not created
      */

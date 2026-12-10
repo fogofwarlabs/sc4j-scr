@@ -50,10 +50,10 @@ public final class RuntimeRandomSampleDefinition extends SampleDefinition<Runtim
     /**
      * Reads the random state of every thread whose fiber local storage holds runtime thread data.
      * <p>
-     * The threads are listed and their thread data blocks found on the first sample; later samples read the found blocks
-     * again. A thread whose block can no longer be read, or whose slot no longer addresses its block, has exited: it is
-     * left out of that sample and the next sample lists the threads again, which also finds threads created meanwhile.
-     * A block that the thread's slot still addresses but that fails the exception action table check fails the sample.
+     * The first sample lists the threads and finds their thread data blocks; later samples read the found blocks again.
+     * A thread whose block cannot be read, or whose slot no longer addresses its block, is left out of the sample, and the
+     * next sample lists the threads again. A block that its thread's slot still addresses but that fails the exception
+     * action table check fails the sample.
      */
     private static final class RuntimeRandomSampler implements Sampler<RuntimeRandomSample> {
         private final @NotNull CaptureContext context;
@@ -325,11 +325,10 @@ public final class RuntimeRandomSampleDefinition extends SampleDefinition<Runtim
     /**
      * Creates a {@link Sampler} instance with session-owned capture buffers.
      * <p>
-     * The sampler reads the runtime thread data slot from the executable, follows the fiber local storage of every
-     * listed target thread to its runtime thread data block and keeps the blocks whose first pointer addresses the
-     * executable's exception action table. A thread that exited is left out and the threads are listed again for the
-     * next sample; thread orders are ranks by creation time in the latest listing, so after a relisting the orders of
-     * threads created after an exited thread decrease, while the initial thread keeps order {@code 0}. A sample fails if no
+     * A sample holds the target threads whose runtime thread data block, addressed by the runtime thread data slot of their
+     * fiber local storage, starts with a pointer to the executable's exception action table. Thread orders are ranks by
+     * creation time in the latest thread listing, the initial thread at {@code 0}. A thread that exited is left out and the
+     * threads are listed again for the next sample, so the orders of threads created after it decrease. A sample fails if no
      * listed thread holds readable runtime thread data, or if a block that its thread's slot still addresses fails the check.
      *
      * @param context the capture session

@@ -55,6 +55,7 @@ final class ProjectileLifetimeTest {
      * An EUD-written active bullet count of {@code 2^32 - 1}, the largest unsigned DWORD.
      */
     private static final int LARGEST_ACTIVE_COUNT = -1;
+
     /**
      * The launch position of the created bullets.
      */
@@ -85,6 +86,7 @@ final class ProjectileLifetimeTest {
      * The pool index of the sprite of the second source unit, in the same bound sprite pool.
      */
     private static final int SECOND_SOURCE_SPRITE_INDEX = 2;
+
     /**
      * The bullet capacity of the mining bullet test.
      */
@@ -97,6 +99,7 @@ final class ProjectileLifetimeTest {
      * The pool index of the target of the full bullet pool test; the pool holds the worker at index {@code 1} and the target.
      */
     private static final int TARGET_POOL_INDEX = 2;
+
     /**
      * The image type of the created mining bullet.
      */
@@ -113,6 +116,7 @@ final class ProjectileLifetimeTest {
      * The order state of a bullet waiting for its order signal.
      */
     private static final int INIT_ORDER_STATE = 0;
+
     /**
      * The {@code iscript.bin} entry whose Init animation shows a frame, waits two frames and ends without an order signal.
      */
@@ -129,6 +133,7 @@ final class ProjectileLifetimeTest {
      * The frames a bullet whose image ended is updated.
      */
     private static final int SPRITELESS_UPDATE_FRAMES = 10;
+
     /**
      * The mask of a heading.
      */

@@ -130,6 +130,7 @@ public final class ProductionStatistics {
         return samples;
     }
 
+
     private boolean samplePresent;
     private final int @NotNull [] sampleValues;
     private final float @NotNull [] accumulatedValues;
@@ -232,8 +233,7 @@ public final class ProductionStatistics {
     /**
      * Advances the replay accounting window and the float decay.
      * <p>
-     * A replay reads the unscaled duration of its recorded speed. The decay factors keep the original float results for those exact inputs; the
-     * configuration-dependent publication is skipped in a replay.
+     * A replay reads the unscaled duration of its recorded speed, which selects the decay factor.
      *
      * @param duration the recorded replay speed's unscaled duration
      * @throws UnsupportedOperationException if the duration is not an unscaled game speed duration or the first sample is not initialized

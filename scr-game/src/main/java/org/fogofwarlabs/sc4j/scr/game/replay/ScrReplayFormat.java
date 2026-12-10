@@ -43,7 +43,7 @@ public final class ScrReplayFormat implements GameFileFormat<GameFileSummary> {
     }
 
     /**
-     * @return the name of the format for people: {@value #NAME}
+     * @return the name of the format for people, such as {@code SC4J engine replay}
      */
     @Override
     public @NotNull String getName() {
@@ -51,7 +51,7 @@ public final class ScrReplayFormat implements GameFileFormat<GameFileSummary> {
     }
 
     /**
-     * @return the file name extension of the format's replay files, without the dot: {@value #FILE_EXTENSION}
+     * @return the file name extension of the format's files, without the dot, such as {@code sc4r}
      */
     @Override
     public @NotNull String getFileExtension() {
@@ -60,11 +60,10 @@ public final class ScrReplayFormat implements GameFileFormat<GameFileSummary> {
 
 
     /**
-     * Tests whether file contents start like a replay of this format: with the replay ID section of a {@code .rep} file
-     * ({@link ReplayFile#isReplay}); the contents may still be damaged.
+     * Tests whether file contents start like a file of this format; the contents may still be damaged.
      *
      * @param contents the file contents
-     * @return {@code true} if the contents start like a replay of this format, {@code false} otherwise
+     * @return {@code true} if the contents start like a file of this format, {@code false} otherwise
      */
     @Override
     public boolean matches(byte @NotNull [] contents) {
@@ -72,12 +71,11 @@ public final class ScrReplayFormat implements GameFileFormat<GameFileSummary> {
     }
 
     /**
-     * Reads what a replay list shows of a replay: the map title, the length in game frames as its end tick and the players with a name of
-     * its header.
+     * Reads the summary of a file: its map, its tick and its players.
      *
      * @param contents the file contents
-     * @return the created {@link GameFileSummary} instance
-     * @throws IOException if the contents are no readable {@code .rep} file
+     * @return the created summary
+     * @throws IOException if the contents are no readable file of this format for the running mod
      */
     @Override
     public @NotNull GameFileSummary readSummary(byte @NotNull [] contents) throws IOException {
@@ -94,7 +92,7 @@ public final class ScrReplayFormat implements GameFileFormat<GameFileSummary> {
     }
 
     /**
-     * Reads a replay file for playback; a format that records no games, such as a saved game format, plays none back.
+     * Reads a replay file for playback.
      *
      * @param contents the file contents
      * @return the created playback, or {@code null} if the format plays no games back

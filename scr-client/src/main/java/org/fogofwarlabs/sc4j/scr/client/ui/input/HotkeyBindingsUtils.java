@@ -109,9 +109,12 @@ public final class HotkeyBindingsUtils {
     };
 
     /**
-     * The fixed hotkey ids by name, and the names in table order.
+     * The fixed hotkey ids by name.
      */
     private static final @NotNull Map<String, Integer> IDS = new HashMap<>();
+    /**
+     * The names in table order.
+     */
     private static final @NotNull List<@NotNull String> NAMES;
 
     /**

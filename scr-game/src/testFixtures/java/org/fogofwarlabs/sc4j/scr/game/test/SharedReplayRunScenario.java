@@ -17,14 +17,16 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 /**
- * Plays one replay in replay mode and shares the run between the tests of one test JVM, so that a replay that several tests read is simulated once.
+ * Plays one replay in replay mode and shares the run between the tests of one test JVM.
  * <p>
  * {@link InstallationTestResources#getReplayRun(Path)} keeps one instance per replay. The run only moves forward: {@link #inspect(int, Inspection)}
  * advances it to a frame and hands the live {@link Game} to a check that must only read it. The check fails when the frame, the RNG or the observable
  * state ({@link StateDigestCheck}) changed while it ran, and the run is then discarded. A request for a frame the run has passed starts a new run
- * from frame {@code 0}. When the run reaches the replay's last frame it records its end values (those of {@link ReplayRunScenario} and
- * {@link CommandAcceptanceCheck}) and keeps the command validity counts of the run ({@link CommandValidityCheck}). Both stay available after
- * {@link InstallationTestResources} released the live run, so that the detection of the replay ({@link ReplaySurveyCheck#of}) reads the same run.
+ * from frame {@code 0}.
+ * <p>
+ * When the run reaches the replay's last frame it records its end values (those of {@link ReplayRunScenario} and {@link CommandAcceptanceCheck})
+ * and keeps its command validity counts ({@link CommandValidityCheck}). Both stay available after {@link InstallationTestResources} released the
+ * live run; {@link ReplaySurveyCheck#of} reads them.
  */
 public final class SharedReplayRunScenario {
     private static final @NotNull String MISSING_END_VALUES = "The replay run stopped before its last frame without end values.";
@@ -78,6 +80,7 @@ public final class SharedReplayRunScenario {
             this.validity.onAfterCommand(game, command);
         }
     }
+
 
     private final @NotNull GameData gameData;
 

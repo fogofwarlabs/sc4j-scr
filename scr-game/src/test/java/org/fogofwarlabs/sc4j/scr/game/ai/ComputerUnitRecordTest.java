@@ -65,8 +65,7 @@ final class ComputerUnitRecordTest {
 
             barracks.setBuildQueueIndex(3);
 
-            int[] slots = {ScrUnitIds.TERRAN_GHOST, ScrUnitIds.NONE, ScrUnitIds.NONE,
-                           ScrUnitIds.TERRAN_MARINE, ScrUnitIds.TERRAN_FIREBAT};
+            int[] slots = {ScrUnitIds.TERRAN_GHOST, ScrUnitIds.NONE, ScrUnitIds.NONE, ScrUnitIds.TERRAN_MARINE, ScrUnitIds.TERRAN_FIREBAT};
 
             barracks.setFirstBuildQueueType(slots[0]);
             barracks.setSecondBuildQueueType(slots[1]);

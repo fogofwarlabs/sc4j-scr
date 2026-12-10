@@ -298,7 +298,7 @@ public final class ClientCamera {
 
         this.place(fromX + horizontal / zoom, fromY + vertical / zoom, zoom);
 
-        // A pan during an animated zoom moves its anchor along, so the rest of the zoom does not undo it.
+        // A pan during an animated zoom moves its anchor along.
         this.anchorWorldX += this.getX() - fromX;
         this.anchorWorldY += this.getY() - fromY;
 
@@ -378,8 +378,8 @@ public final class ClientCamera {
 
     /**
      * Advances the animated zoom by real time. The zoom approaches its target exponentially in logarithmic space,
-     * {@code zoom *= (target / zoom) ^ (1 - exp(-seconds / ZOOM_TIME_CONSTANT_SECONDS))}, so the path does not depend on the frame rate, and snaps to
-     * the target once within {@code 0.2} percent of it. The camera position follows the anchor and is clamped to the map.
+     * {@code zoom *= (target / zoom) ^ (1 - exp(-seconds / ZOOM_TIME_CONSTANT_SECONDS))}, independent of the frame rate, and snaps to the target once
+     * within {@code 0.2} percent of it. The camera position follows the anchor and is clamped to the map.
      *
      * @param elapsedSeconds the real time since the previous call, in seconds
      */

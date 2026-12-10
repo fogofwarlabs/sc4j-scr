@@ -69,6 +69,7 @@ final class UnitMovementTest {
     private static final int SPRITE_ROW_HEIGHT = 32;
 
     private static final int UNIT_POSITION = 512;
+
     private static final int TRANSITION_LIMIT = 4;
     private static final int PATH_TRANSITION_LIMIT = 8;
     private static final int INSTRUCTION_LIMIT = 64;
@@ -100,6 +101,7 @@ final class UnitMovementTest {
      */
     private static final int RETAINED_USER_ACTION_FLAG = 0x80;
     private static final int RETAINED_PATH_FLAG = 0x80;
+
     /**
      * The movement destination, the path timer and the random source of the start-path case.
      */
@@ -152,6 +154,7 @@ final class UnitMovementTest {
 
     private static final int COLLISION_UNIT_COUNT = 2;
     private static final int BLOCKER_POOL_INDEX = 2;
+
     /**
      * The result an inert-state case starts with.
      */
@@ -363,7 +366,6 @@ final class UnitMovementTest {
 
             UnitDiagnosticAssert.assertDomainEquals(expectedUnit, unit, "State9 unit case " + caseIndex);
             MovementCheck.assertState(expectedScratch, context);
-
             Assertions.assertEquals(expectedResult, context.getResult(), "State9 result case " + caseIndex);
         }
 
@@ -406,7 +408,6 @@ final class UnitMovementTest {
             Assertions.assertThrows(IllegalStateException.class, () -> game.getUnitMovement().update(context, unit, SINGLE_TRANSITION_LIMIT));
 
             UnitDiagnosticAssert.assertDomainEquals(expected, unit, "State11 unit case " + caseIndex);
-
             Assertions.assertEquals(-1, unit.getPathIndex());
             Assertions.assertEquals(records.getInt(), pool.getFirstFreeIndex(), "State11 free head case " + caseIndex);
             Assertions.assertEquals(records.getInt(), PathPoolAssert.readSourcePositionOrFreeLink(pool, 1));
@@ -470,7 +471,6 @@ final class UnitMovementTest {
 
             UnitDiagnosticAssert.assertDomainEquals(expectedUnit, unit, "Commit unit case " + caseIndex);
             MovementCheck.assertState(expectedScratch, context);
-
             Assertions.assertEquals(expectedResult, context.getResult(), "Commit result case " + caseIndex);
         }
 
@@ -776,7 +776,6 @@ final class UnitMovementTest {
                                 expected.get(expectedUnit);
 
                                 UnitDiagnosticAssert.assertDomainEquals(expectedUnit, unit, "State twelve invocation " + invocation);
-
                                 Assertions.assertEquals(MovementStates.DORMANT, unit.getMovementState());
                                 Assertions.assertEquals(expected.getInt(), context.getResult());
                             }

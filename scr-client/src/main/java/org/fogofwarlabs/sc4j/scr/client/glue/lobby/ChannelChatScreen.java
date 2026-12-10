@@ -55,6 +55,7 @@ public final class ChannelChatScreen extends GlueScreen {
 
     private static final @NotNull String DIALOG = "gluBattlenetChat";
     private static final @NotNull String PALETTE_FOLDER = "glue/Battlenet";
+
     /**
      * The base name of the SC:R mod's default channels ({@code <base>-1}, {@code <base>-2}, ...).
      */
@@ -66,11 +67,13 @@ public final class ChannelChatScreen extends GlueScreen {
     private static final int BUTTON_PANEL = 3;
     private static final int CREATE = 12;
     private static final int JOIN = 13;
+
     /**
      * The play menu's third and fourth buttons, Ladder and Records, shown disabled: Beacon.Link has no ladder and keeps no records.
      */
     private static final int LADDER = 11;
     private static final int RECORDS = 10;
+
     /**
      * The button left of Leave (the news'), which the chat uses for Whisper.
      */
@@ -78,11 +81,14 @@ public final class ChannelChatScreen extends GlueScreen {
     private static final int LEAVE = 14;
     private static final int CHAT_PAGE = 15;
     private static final int USER_PAGE = 16;
+
     /**
      * The dialog's controls the chat does not use: the second play menu, the matchmaking menus and page and the advertisement.
      */
     private static final int @NotNull [] HIDDEN = {7, 8, 9, 17, 21, 22};
+
     private static final int CHAT_INPUT = 90;
+
     /**
      * The synthesized ids of the chat log's and the participants list's scroll bars ({@link WebScrollBar#createDefinition}), the status
      * drop-down and the tab's button.
@@ -91,6 +97,7 @@ public final class ChannelChatScreen extends GlueScreen {
     private static final int USER_SCROLL = 92;
     private static final int STATUS_CHOICE = 93;
     private static final int TAB_BUTTON = 94;
+
     /**
      * Slides the chat and play menus in from the left, the user menu from the right and the button holder from below, with no delay.
      */
@@ -127,11 +134,13 @@ public final class ChannelChatScreen extends GlueScreen {
     private static final int SIDE_COUNT = 2;
     private static final @NotNull String TAB_FORMAT = "%s (%d)";
     private static final @NotNull String PORTRAIT = "App.png";
+
     /**
      * The status drop-down's values.
      */
     private static final int AVAILABLE_VALUE = 0;
     private static final int AWAY_VALUE = 1;
+
     private static final int NO_MENU_ACTION = -1;
     private static final int OUTSIDE_LIST = -2;
 
@@ -146,6 +155,7 @@ public final class ChannelChatScreen extends GlueScreen {
     private static final @NotNull String JOIN_CHANNEL_KEY = "bnet_participantsPanel_joinChannel";
     private static final @NotNull String AWAY_KEY = "bnet_participantsPanel_statusAway";
     private static final @NotNull String NETWORK_ERROR_KEY = "gameNETWORKERROR";
+
     /**
      * The install's labels of the context menu's actions.
      */
@@ -168,6 +178,7 @@ public final class ChannelChatScreen extends GlueScreen {
     private static final int WHISPER_COLOR = 0xF85CF8FF;
     private static final int INFO_COLOR = 0xF2D008FF;
     private static final int ERROR_COLOR = 0xFF0000FF;
+
     /**
      * The member names' colors besides the page's name color: this player ({@code .playerName}) and friends ({@code .friendFollow}).
      */
@@ -327,7 +338,8 @@ public final class ChannelChatScreen extends GlueScreen {
                                                          userPage.getX() + PAGE_INSET,
                                                          userPage.getY() + userPage.getHeight() - PAGE_INSET / SIDE_COUNT - BUTTON_HEIGHT,
                                                          userPage.getWidth() - SIDE_COUNT * PAGE_INSET, BUTTON_HEIGHT,
-                                                         Set.of(VISIBLE_FLAG, TAB_STOP_FLAG, HOTKEY_FLAG, HORIZONTAL_CENTER_FLAG, VERTICAL_CENTER_FLAG,
+                                                         Set.of(VISIBLE_FLAG, TAB_STOP_FLAG, HOTKEY_FLAG,
+                                                                HORIZONTAL_CENTER_FLAG, VERTICAL_CENTER_FLAG,
                                                                 FRAMED_FLAG),
                                                          "",
                                                          List.of()));
@@ -411,6 +423,8 @@ public final class ChannelChatScreen extends GlueScreen {
 
     /**
      * Shows the network's error box once; closing it returns to the connection choice.
+     *
+     * @param message the error box's text
      */
     private void fail(@NotNull String message) {
         GlueContext glueContext = this.getContext();
@@ -428,6 +442,8 @@ public final class ChannelChatScreen extends GlueScreen {
 
     /**
      * Enters a chat: the player shows available again and the screen's log takes the chat's entries.
+     *
+     * @param opened the opened chat
      */
     private void enter(@NotNull ChannelChat opened) {
         this.chat = opened;
@@ -439,8 +455,8 @@ public final class ChannelChatScreen extends GlueScreen {
      * Called by {@link #update} for screen-specific timers.
      * <p>
      * Polls the network, which hands the channel's lines, members and whispers to the chat. Before the chat opens, it waits for a node to
-     * register the session (after the first frame: the first call finds the account's player stamp, a proof of work once per account) and
-     * shows the network's failure; once it is open, the status drop-down follows this player's status.
+     * register the session (after the first frame) and shows the network's failure; once it is open, the status drop-down follows this
+     * player's status.
      *
      * @param time the time in milliseconds
      */
@@ -497,7 +513,6 @@ public final class ChannelChatScreen extends GlueScreen {
         opened.open();
         this.enter(opened);
     }
-
 
     private static boolean isRegistered(@NotNull BeaconLinkSession session) {
         for (LinkNode node : session.getNodes()) {
@@ -587,6 +602,8 @@ public final class ChannelChatScreen extends GlueScreen {
 
     /**
      * Makes a player the input's whisper target and gives the input the focus; this player is never the target.
+     *
+     * @param player the player to whisper to
      */
     private void whisper(@NotNull PlayerPresence player) {
         ChannelChat current = this.chat;
@@ -787,6 +804,9 @@ public final class ChannelChatScreen extends GlueScreen {
     /**
      * Finds the row of the participants list under a point.
      *
+     * @param x    the interface x
+     * @param y    the interface y
+     * @param rows the rows of the shown tab
      * @return the row's index, {@link WebRowList#NO_SELECTION} under the list's last row, or {@link #OUTSIDE_LIST} outside the list
      */
     private int findListRow(float x, float y, @NotNull List<Row> rows) {
@@ -870,6 +890,9 @@ public final class ChannelChatScreen extends GlueScreen {
     /**
      * Runs an action of a player's context menu: makes the player the input's whisper target, adds or removes the friend, or blocks or
      * unblocks the player.
+     *
+     * @param row    the player's row
+     * @param action the action
      */
     private void runMenuAction(@NotNull Row row, @NotNull MenuAction action) {
         ChannelChat current = this.chat;
@@ -1036,6 +1059,7 @@ public final class ChannelChatScreen extends GlueScreen {
     }
 
     /**
+     * @param page the user page
      * @return the width of both tabs: the page less its insets and the tabs' right padding
      */
     private static float getTabWidth(@NotNull ControlDefinition page) {
@@ -1043,6 +1067,7 @@ public final class ChannelChatScreen extends GlueScreen {
     }
 
     /**
+     * @param page the user page
      * @return the height of the participants list: from under the tabs to above the tab's button
      */
     private static float getListHeight(@NotNull ControlDefinition page) {
@@ -1053,6 +1078,10 @@ public final class ChannelChatScreen extends GlueScreen {
      * Draws the participants page: this player's portrait and names (the status drop-down draws as a control), the tabs with their counts and
      * the rows of the shown tab; while the chat is not open yet, the network's state in the list's place.
      *
+     * @param canvas the glue canvas
+     * @param page   the user page
+     * @param left   the page's left edge in interface pixels
+     * @param top    the page's top edge in interface pixels
      * @throws IOException if an image cannot be read
      */
     private void drawUsers(@NotNull GlueCanvas canvas, @NotNull ControlDefinition page, float left, float top) throws IOException {
@@ -1115,6 +1144,12 @@ public final class ChannelChatScreen extends GlueScreen {
      * Draws a row: a group's label, a channel member (one line: the name, the mod and the latency bars; this player white, friends yellow)
      * or a friend (the name and the tagged name, the status line with the mod, the latency bars).
      *
+     * @param canvas   the glue canvas
+     * @param row      the row
+     * @param selected whether the row is the selected one
+     * @param left     the row's left edge in interface pixels
+     * @param top      the row's top edge in interface pixels
+     * @param width    the row's width
      * @throws IOException if an image cannot be read
      */
     private void drawRow(@NotNull GlueCanvas canvas, @NotNull Row row, boolean selected, float left, float top, float width) throws IOException {
@@ -1152,7 +1187,13 @@ public final class ChannelChatScreen extends GlueScreen {
         if (row.group == Group.CHANNEL && presence != null) {
             int nameColor = current.isSelf(presence) ? SELF_COLOR : current.isFriend(presence) ? FRIEND_COLOR : ParticipantRowsUtils.TEXT_COLOR;
 
-            ParticipantRowsUtils.drawMember(canvas, left, top, width, selected, true, presence.getTaggedName(), "", nameColor, null, "", mod, playable,
+            ParticipantRowsUtils.drawMember(canvas,
+                                            left, top, width,
+                                            selected,
+                                            true,
+                                            presence.getTaggedName(), "", nameColor,
+                                            null, "",
+                                            mod, playable,
                                             bars);
 
             return;

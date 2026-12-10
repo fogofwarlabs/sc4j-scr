@@ -9,15 +9,16 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 /**
- * Tests the flyer repulsion grid: every operation that reaches a grid that is not allocated, or a cell outside it, fails with the same
- * exception type.
+ * Checks that every {@link FlyerRepulsion} operation on a grid that is not allocated, or on a cell outside it, fails with an illegal state.
  */
 final class FlyerRepulsionTest {
     private static final int GRID_DIMENSION = 4;
     private static final int CELL_SIZE = 64;
-    private static final int RANDOM_SOURCE = 0;
     private static final int MAP_SIZE = GRID_DIMENSION * CELL_SIZE;
     private static final int OUTSIDE_CELL = GRID_DIMENSION + 1;
+
+    private static final int RANDOM_SOURCE = 0;
+
     private static final int POOL_CAPACITY = 1;
     private static final int UNIT_INDEX = 1;
 

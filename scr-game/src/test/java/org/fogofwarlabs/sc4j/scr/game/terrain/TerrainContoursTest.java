@@ -32,18 +32,21 @@ final class TerrainContoursTest {
     private static final int TILESET_GROUP_COUNT = 3;
     private static final int TILES_PER_GROUP = 16;
     private static final int LISTED_TILE_COUNT = 32;
+
     /**
      * The pixel margin around the map and the pixel steps of the placement query grid.
      */
     private static final int QUERY_MARGIN = 8;
     private static final int QUERY_STEP_X = 3;
     private static final int QUERY_STEP_Y = 5;
+
     /**
      * The number of unit types of the extent table input, which is also the first unit type past that table, and the number of extent WORDs of
      * each unit type.
      */
     private static final int UNIT_TYPE_COUNT = 1;
     private static final int UNIT_EXTENT_WORDS = 4;
+
     /**
      * The number of footprint control WORDs.
      */

@@ -14,8 +14,8 @@ import java.util.List;
  */
 public final class CaptureContext {
     /**
-     * Creates a {@link CaptureContext} instance whose thread environment block addresses the target lists each time a sampler
-     * reads them, so that only samplers that need the threads depend on the listing.
+     * Creates a {@link CaptureContext} instance that lists the thread environment block addresses of the target each time a
+     * sampler reads them.
      *
      * @param target         the target that serves memory reads and lists its threads
      * @param moduleBase     the executable module base

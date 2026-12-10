@@ -30,9 +30,8 @@ import org.junit.jupiter.api.Assertions;
 import java.io.IOException;
 
 /**
- * Builds the small combat worlds of the combat and command tests: a map of {@link #MAP_SIDE_TILES} by {@link #MAP_SIDE_TILES} tiles of the first
- * tileset with its terrain contours, two human players with their pools, the sight coverage and frame state of a combat, and completed units that
- * guard their position. The duel world places a unit of each player and selects the first one.
+ * Builds small combat worlds on a map of {@link #MAP_SIDE_TILES} by {@link #MAP_SIDE_TILES} tiles with two human players and completed units that
+ * guard their position.
  */
 public final class CombatGameScenario {
     /**
@@ -43,6 +42,7 @@ public final class CombatGameScenario {
      * The image and order instruction budget of the created units.
      */
     public static final int INSTRUCTION_LIMIT = 10000;
+
     /**
      * The pool index of the first unit of the duel world.
      */
@@ -51,6 +51,7 @@ public final class CombatGameScenario {
      * The pool index of the second unit of the duel world.
      */
     public static final int SECOND_UNIT_INDEX = 2;
+
     /**
      * The horizontal position of the first unit of the duel world, which belongs to player {@code 0}.
      */
@@ -71,8 +72,7 @@ public final class CombatGameScenario {
     private static final int TILE_COUNT = MAP_SIDE_TILES * MAP_SIDE_TILES;
     private static final int ORDER_CAPACITY = 100;
     /**
-     * The vision bit of player {@code 0}: the shared vision mask of every player is this bit shifted by the player index, and the local vision
-     * compares this bit.
+     * The vision bit of player {@code 0}, which the local vision compares; the shared vision mask of a player is this bit shifted by its index.
      */
     private static final int FIRST_PLAYER_BIT = 1;
 
@@ -86,6 +86,7 @@ public final class CombatGameScenario {
      * The scheduler counters of the computer-player phase of the duel world.
      */
     private static final int COMPUTER_COUNTER_COUNT = 8;
+
     /**
      * The team size of the duel selection outside a team game.
      */

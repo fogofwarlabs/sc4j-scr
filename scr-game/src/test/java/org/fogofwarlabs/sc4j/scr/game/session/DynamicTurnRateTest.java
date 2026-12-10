@@ -139,6 +139,7 @@ final class DynamicTurnRateTest {
         return game.takeCommands();
     }
 
+
     @Test
     void dynamic_turn_rate_sends_the_scan_start_after_the_initial_wait() {
         TestClock clock = new TestClock();

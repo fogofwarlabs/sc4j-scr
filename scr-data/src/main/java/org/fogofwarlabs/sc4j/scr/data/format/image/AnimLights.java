@@ -11,6 +11,7 @@ import java.io.IOException;
  */
 public final class AnimLights {
     private static final int BYTE_MASK = 0xFF;
+
     private static final int TABLE_OFFSET = 12;
     private static final int COUNT_SIZE = 4;
     private static final int OFFSET_SIZE = 4;
@@ -73,11 +74,13 @@ public final class AnimLights {
 
 
     private final byte @NotNull [] data;
+
     private final int @NotNull [] offsets;
     private final int @NotNull [] frameCounts;
 
     private AnimLights(byte @NotNull [] data, int @NotNull [] offsets, int @NotNull [] frameCounts) {
-        this.data        = data;
+        this.data = data;
+
         this.offsets     = offsets;
         this.frameCounts = frameCounts;
     }

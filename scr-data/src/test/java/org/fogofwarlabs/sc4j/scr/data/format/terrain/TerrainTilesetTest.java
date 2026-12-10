@@ -15,28 +15,32 @@ import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
 
 /**
- * Tests original terrain thresholds, bit overlap and installed classic assets.
+ * Checks the terrain height, miniature flag and tile flag rules of {@link TerrainTileset} and the installed tilesets.
  */
 final class TerrainTilesetTest {
     private static final int TILE_VARIANTS_PER_GROUP = 16;
-    private static final int MINIATURES_PER_MEGATILE = TerrainTileset.MINI_TILES_PER_ROW * TerrainTileset.MINI_TILES_PER_ROW;
-    private static final int RAW_MEGATILE_FLAG = 0x8000;
-    private static final int RAW_MEGATILE_COUNT = 0x8003;
-    private static final int FIRST_RAW_VARIANT = 13;
-    private static final int LAST_RAW_VARIANT = 15;
-    private static final int WALKABLE_COUNT_THRESHOLD = 12;
-    private static final int HIGH_COUNT_THRESHOLD = 12;
-    private static final int MIDDLE_COUNT_THRESHOLD = 6;
     private static final int MAXIMUM_TILE_GROUPS = 2048;
-    private static final int FIRST_UNREPRESENTED_MEGATILE_COUNT = 65536;
     private static final int MINIMUM_TERRAIN_GROUPS = 3;
     private static final int TERRAIN_GROUP_RECORD_BYTES = 52;
     private static final int TERRAIN_GROUP_TILES_OFFSET = 20;
     private static final int TERRAIN_GROUP_FLAGS_OFFSET = Short.BYTES;
+
+    private static final int MINIATURES_PER_MEGATILE = TerrainTileset.MINI_TILES_PER_ROW * TerrainTileset.MINI_TILES_PER_ROW;
     private static final int LAST_MINIATURE_INDEX = TerrainTileset.MINI_TILES_PER_ROW * TerrainTileset.MINI_TILES_PER_ROW - 1;
     private static final int MEGATILE_RECORD_BYTES = (LAST_MINIATURE_INDEX + 1) * Short.BYTES;
+
+    private static final int RAW_MEGATILE_FLAG = 0x8000;
+    private static final int RAW_MEGATILE_COUNT = 0x8003;
+    private static final int FIRST_RAW_VARIANT = 13;
+    private static final int LAST_RAW_VARIANT = 15;
+    private static final int FIRST_UNREPRESENTED_MEGATILE_COUNT = 65536;
     private static final int DIRECT_MEGATILE_COUNT = 2;
     private static final int DIRECT_FLAG_WORD = 0x8001;
+
+    private static final int WALKABLE_COUNT_THRESHOLD = 12;
+    private static final int HIGH_COUNT_THRESHOLD = 12;
+    private static final int MIDDLE_COUNT_THRESHOLD = 6;
+
     private static final int WORD_MASK = 0xFFFF;
     private static final int WALKABLE_BIT = 1;
     private static final int HEIGHT_BITS = 6;
@@ -231,6 +235,7 @@ final class TerrainTilesetTest {
         ByteBuffer miniatureFlags = ByteBuffer.allocate(DIRECT_MEGATILE_COUNT * MEGATILE_RECORD_BYTES).order(ByteOrder.LITTLE_ENDIAN);
 
         groups.putShort(TERRAIN_GROUP_TILES_OFFSET, (short) 1);
+
         miniatureFlags.putShort(MEGATILE_RECORD_BYTES, (short) DIRECT_FLAG_WORD);
         miniatureFlags.putShort(MEGATILE_RECORD_BYTES + LAST_MINIATURE_INDEX * Short.BYTES, (short) WORD_MASK);
 

@@ -68,7 +68,7 @@ final class LiveGameNetworkPauseTest {
             game.requestPause();
             iteration = this.runUntilPaused(game, live, iteration, true);
 
-            List<PauseNotice> notices = game.takePauseNotices();
+            List<PauseNotice> notices = live.takePauseNotices();
 
             Assertions.assertEquals(1, notices.size());
             Assertions.assertTrue(notices.getFirst().isPaused());
@@ -84,12 +84,12 @@ final class LiveGameNetworkPauseTest {
             game.requestPause();
             iteration = LiveSessionScenario.runIterations(game, live, iteration, 5);
 
-            Assertions.assertTrue(game.takePauseNotices().isEmpty(), "a pause of a paused game does nothing");
+            Assertions.assertTrue(live.takePauseNotices().isEmpty(), "a pause of a paused game does nothing");
 
             game.requestResume();
             iteration = this.runUntilPaused(game, live, iteration, false);
 
-            Assertions.assertFalse(game.takePauseNotices().getFirst().isPaused());
+            Assertions.assertFalse(live.takePauseNotices().getFirst().isPaused());
 
             LiveSessionScenario.runIterations(game, live, iteration, 3);
 
@@ -114,6 +114,7 @@ final class LiveGameNetworkPauseTest {
                                   "Pause and Resume are not recorded");
         }
     }
+
 
     /**
      * Runs until the session reaches the requested pause state.

@@ -6,7 +6,7 @@ import org.junit.jupiter.api.Test;
 import java.util.List;
 
 /**
- * Checks how the web pages' tooltip wraps a plain text, where it stands next to the text it belongs to and that it draws every line in its
+ * Verifies how the web pages' tooltip wraps a plain text, where it stands next to the text it belongs to and that it draws every line in its
  * text color.
  */
 final class WebTooltipTest {
@@ -18,11 +18,14 @@ final class WebTooltipTest {
 
     private static final float INTERFACE_WIDTH = 640;
     private static final float INTERFACE_HEIGHT = 480;
+
     private static final float BOX_WIDTH = 100;
     private static final float BOX_HEIGHT = 30;
+
     private static final float ANCHOR_LEFT = 50;
     private static final float ANCHOR_TOP = 200;
     private static final float ANCHOR_BOTTOM = 220;
+
     private static final float RIGHT_EDGE_ANCHOR = 600;
     private static final float NEGATIVE_ANCHOR = -10;
     private static final float TOP_EDGE_ANCHOR = 10;

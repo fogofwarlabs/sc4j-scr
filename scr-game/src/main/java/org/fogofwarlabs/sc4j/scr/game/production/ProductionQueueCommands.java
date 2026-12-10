@@ -11,9 +11,8 @@ import org.jetbrains.annotations.NotNull;
 /**
  * Applies the recorded command that cancels a production queue entry.
  * <p>
- * The command cancels at the single selected unit of the issuer through the player actions ({@link PlayerActions#cancel}) with its request and
- * its recorded slot: the player actions test the owner, and the production system's form of the command cancels
- * ({@link ScrProductionSystem#cancel(ActionRequest, org.fogofwarlabs.sc4j.engine.entity.Unit, int)}).
+ * The command cancels at the single selected unit of the issuer through {@link PlayerActions#cancel}, which tests the owner and calls
+ * {@link ScrProductionSystem#cancel(ActionRequest, org.fogofwarlabs.sc4j.engine.entity.Unit, int)}.
  */
 public final class ProductionQueueCommands {
     private final @NotNull Game game;

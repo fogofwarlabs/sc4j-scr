@@ -27,19 +27,20 @@ import java.util.*;
 import java.util.stream.Stream;
 
 /**
- * Checks that the state snapshot of a game holds its whole state: at many ticks of a replay, a capture, a run of further ticks, a restore of the
- * capture and a run of the same ticks again give the state hash of the first run after every tick and its snapshot bytes at the end.
+ * Checks that a restored state snapshot of a game reruns the ticks of a replay with the state hashes and snapshot bytes of the first run.
  */
 final class GameSnapshotTest {
     /**
      * The checks of a replay, spread evenly over its recorded frames.
      */
     private static final int CHECK_COUNT = 12;
+
     /**
-     * The checks of the EUD replay and the first frames they are spread over, fewer than for the other replays because its ticks take longer.
+     * The checks of the EUD replay and the first frames they are spread over.
      */
     private static final int EUD_CHECK_COUNT = 4;
     private static final long EUD_FRAMES = 2000;
+
     /**
      * The ticks a check runs after its capture, and again after the restore.
      */
@@ -185,6 +186,8 @@ final class GameSnapshotTest {
     }
 
     /**
+     * Finds the systems whose state hash differs between two runs of a tick.
+     *
      * @param game   the game
      * @param first  the values a tick noted ({@link #runTicks})
      * @param second the values the same tick noted in another run
@@ -249,6 +252,8 @@ final class GameSnapshotTest {
     }
 
     /**
+     * Finds the systems whose snapshot bytes differ between two games.
+     *
      * @param first  the snapshot bytes of the systems of a game
      * @param second the snapshot bytes of the systems of a game
      * @return the systems whose bytes differ, or that only one of the games has
@@ -309,7 +314,7 @@ final class GameSnapshotTest {
 
     /**
      * Creates one test per replay below the corpus folder ({@link ExternalInput#CORPUS}). A replay whose playback fails is skipped from the
-     * failure on, unless the failure comes in a run after a restore; the corpus survey classifies such replays.
+     * failure on, unless the failure comes in a run after a restore.
      *
      * @param resources the installed game resources
      * @return one test per corpus replay

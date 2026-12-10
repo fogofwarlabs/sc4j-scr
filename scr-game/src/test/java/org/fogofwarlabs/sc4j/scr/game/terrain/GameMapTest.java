@@ -31,6 +31,7 @@ final class GameMapTest {
     private static final int SMALL_MAP_TILE_COUNT = SMALL_MAP_WIDTH * SMALL_MAP_HEIGHT;
     private static final int SMALL_MAP_PIXEL_WIDTH = SMALL_MAP_WIDTH * TerrainTileset.TILE_SIZE;
     private static final int SMALL_MAP_PIXEL_HEIGHT = SMALL_MAP_HEIGHT * TerrainTileset.TILE_SIZE;
+
     private static final int BORDER_MAP_WIDTH = 12;
     private static final int BORDER_MAP_HEIGHT = 4;
     private static final int BORDER_MAP_TILE_COUNT = BORDER_MAP_WIDTH * BORDER_MAP_HEIGHT;
@@ -39,6 +40,7 @@ final class GameMapTest {
      */
     private static final int BORDER_ROWS = 2;
     private static final int BORDER_COLUMNS = 5;
+
     /**
      * The flags of tile {@code 0} of the numbered flag inputs; tile {@code n} has this value plus {@code n}.
      */
@@ -411,8 +413,8 @@ final class GameMapTest {
     void replace_terrain_should_keep_visibility_occupancy_and_creep() {
         int previous = MapTileFlags.WALKABLE | MapTileFlags.MIDDLE;
         int replacement = MapTileFlags.UNWALKABLE | MapTileFlags.UNBUILDABLE | MapTileFlags.HIGH;
-        GameMap map = new GameMap(3, 1, 0, new int[]{0x21, 0x22, 0x23}, new int[]{previous | MapTileFlags.OCCUPIED | 0x0102, previous | 0x00FF,
-                                                                                  previous | MapTileFlags.OCCUPIED});
+        GameMap map = new GameMap(3, 1, 0, new int[]{0x21, 0x22, 0x23},
+                                  new int[]{previous | MapTileFlags.OCCUPIED | 0x0102, previous | 0x00FF, previous | MapTileFlags.OCCUPIED});
 
         map.initializeOverlayTiles();
         map.retainTerrainUnderCreep(1);

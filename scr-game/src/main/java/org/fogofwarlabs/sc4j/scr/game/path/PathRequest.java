@@ -14,11 +14,6 @@ import java.io.IOException;
  */
 final class PathRequest {
     /**
-     * The multiplier that combines the fields of {@link #computeStateHash(int)}.
-     */
-    private static final int HASH_MULTIPLIER = 31;
-
-    /**
      * The region slots of a path request (slots {@code 0} through {@code 49}).
      */
     static final int REGION_CAPACITY = 50;
@@ -26,6 +21,11 @@ final class PathRequest {
      * The waypoint slots of a path request (slots {@code 0} through {@code 49}).
      */
     static final int WAYPOINT_CAPACITY = 50;
+
+    /**
+     * The multiplier that combines the fields of {@link #computeStateHash(int)}.
+     */
+    private static final int HASH_MULTIPLIER = 31;
 
     int sourcePosition;
     int destinationPosition;

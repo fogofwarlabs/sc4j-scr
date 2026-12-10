@@ -17,31 +17,33 @@ import java.io.IOException;
 import java.util.Map;
 
 /**
- * Checks the queue, hit point, life, rank and cloaking technology reads that the simulation and the interface share.
+ * Verifies the queue, hit point, life, rank and cloaking technology queries of {@link UnitQueries}.
  * <p>
- * The tests of the queue indexes {@code 5} and {@code 6} pin the {@code 488}-byte unit layout, because that layout is the contract:
- * a queue index past the last queue slot reads the WORD that follows the queue, the energy at index {@code 5} and the queue
- * index with the slot's generation at index {@code 6}, as EUD maps observe it.
+ * The queue index tests pin the {@code 488}-byte unit layout, which EUD maps read and is therefore a contract: a queue index past the last
+ * queue slot reads the word that follows the queue, the energy at index {@code 5} and the queue index with the slot's generation at index
+ * {@code 6}.
  */
 final class UnitQueriesTest {
     private static final int POOL_INDEX = 1;
     private static final int POOL_CAPACITY = 1;
     private static final int POINT_FRACTION_BITS = 8;
+
     /**
-     * The build queue index whose WORD is the energy, the first WORD after the five queue slots.
+     * The build queue index whose word is the energy, the first word after the five queue slots.
      */
     private static final int ENERGY_QUEUE_INDEX = 5;
     /**
-     * The build queue index whose WORD is the queue index itself and the slot's generation.
+     * The build queue index whose word is the queue index itself and the slot's generation.
      */
     private static final int GENERATION_QUEUE_INDEX = 6;
     /**
-     * A build queue index whose WORD lies past the {@code 488}-byte unit layout.
+     * A build queue index whose word lies past the {@code 488}-byte unit layout.
      */
     private static final int OUTSIDE_QUEUE_INDEX = 200;
     private static final int GENERATION = 0x13;
     private static final int LAST_QUEUE_INDEX = 4;
     private static final int THIRD_QUEUE_SLOT_OFFSET = 3;
+
     private static final int ZERGLING_BUILD_TIME = 420;
     private static final int LAIR_BUILD_TIME = 1500;
     private static final int HATCHERY_BUILD_TIME = 1800;
@@ -49,6 +51,7 @@ final class UnitQueriesTest {
      * The first requirement index, which the build time of the empty queue type reads.
      */
     private static final int FIRST_REQUIREMENT_INDEX = 77;
+
     private static final int MARINE_HIT_POINTS = 40;
     private static final int CURRENT_HIT_POINTS = 25;
     private static final int NEGATIVE_UNITS_DAT_HIT_POINTS = -2;
@@ -64,20 +67,22 @@ final class UnitQueriesTest {
     private static final int ZEALOT_HIT_POINTS = 100;
     private static final int ZEALOT_SHIELDS = 60;
     private static final int ZEALOT_CURRENT_SHIELDS = 30;
+
     /**
-     * The largest unit type WORD, far past the units.dat types.
+     * The largest unit type word, far past the units.dat types.
      */
     private static final int LAST_TYPE_WORD = 0xFFFF;
     /**
-     * The first unit type WORD past the units.dat types.
+     * The first unit type word past the units.dat types.
      */
     private static final int FIRST_UNSUPPORTED_TYPE_WORD = ScrUnitIds.NONE + 1;
+
     /**
-     * The native byte offset of the rank increase, independent of its neighbors.
+     * The unit memory offset of the rank increase byte.
      */
     private static final int RANK_INCREASE_OFFSET = 0xD2;
     /**
-     * The synthetic sublabel chosen to exercise unsigned byte wrapping.
+     * A Marine sublabel close to the byte maximum.
      */
     private static final int MARINE_SUBLABEL = 250;
     private static final int BYTE_MASK = 0xFF;
@@ -96,14 +101,16 @@ final class UnitQueriesTest {
     private static final int LAIR_TYPE = 132;
     private static final int SUNKEN_COLONY_TYPE = 146;
     private static final int NO_UNIT_TYPE = 228;
+
     /**
      * The expected cloaking technologies: Cloaking Field, Personnel Cloaking and the technology ID {@code None}.
      */
     private static final int CLOAKING_FIELD_TECHNOLOGY = 9;
     private static final int PERSONNEL_CLOAKING_TECHNOLOGY = 10;
     private static final int NO_TECHNOLOGY = 44;
+
     /**
-     * The unit types with the trait columns of the installed content and empty DAT columns.
+     * The unit types with the content trait columns and empty DAT columns.
      */
     private static final @NotNull ScrUnitTypeView TRAIT_TYPES = new ScrUnitTypeView(column -> new ArrayDatColumn(new int[ScrUnitIds.NONE]),
                                                                                     ScrUnitTraits.createColumns(),

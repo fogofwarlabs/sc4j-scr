@@ -22,9 +22,9 @@ import java.util.Locale;
 import java.util.Set;
 
 /**
- * Checks the input-language mapping of keyboard layout locales, the language marks, the unbound input method, the caret of a composition shown in
- * an edit control, a composition while no edit control takes text, the edit control's text input state and the composition a dialog hands its
- * text input edit control.
+ * Verifies the input language mapping of keyboard layout locales, the language marks, the unbound input method, the caret of a composition in
+ * an edit control, a composition while no edit control takes text, the text input state and the composition a dialog hands its text input
+ * edit control.
  */
 final class InputMethodTest {
     private static final int NO_LANGUAGE = 0;
@@ -38,6 +38,7 @@ final class InputMethodTest {
 
     private static final int MAXIMUM_LENGTH = 78;
     private static final long TIME = 0;
+
     private static final int FONT_SLOT = 0;
     private static final float EDIT_RIGHT = 400;
     private static final float EDIT_HEIGHT = 20;
@@ -47,6 +48,7 @@ final class InputMethodTest {
      */
     private static final @NotNull String HANGUL_INITIAL = "ㄱ";
     private static final @NotNull String HANGUL_SYLLABLE = "한";
+
     /**
      * Two kana in one clause, as a Japanese input method composes them.
      */

@@ -13,8 +13,8 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 /**
- * Checks the trigger state of a current player past player 11, addressed without a range check: the alliance bytes after the alliance table,
- * the mission objectives DWORDs, and the result bytes and records of the observer slot ids.
+ * Checks the trigger state of current players past player 11: alliance bytes after the alliance table, mission objectives DWORDs, and the
+ * result bytes and records of the observer slots.
  */
 final class TriggerOutOfRangePlayerTest {
     private static final int GAME_DATA = ClassicAddressSpace.GAME_DATA_ADDRESS;
@@ -24,31 +24,37 @@ final class TriggerOutOfRangePlayerTest {
     private static final int SWITCH_BYTES_24 = 0xEB68;
     private static final int LOCATION_SIZE = 20;
     private static final int LOCATION_COUNT = 255;
+
     /**
      * A current player past player 11: its alliance row starts at switch byte 24, its diagonal is byte 3 of location 6.
      */
     private static final int OUT_OF_RANGE_PLAYER = 131;
     private static final int DIAGONAL_LOCATION = 6;
     private static final int STATUS_ALLIED_VICTORY = 2;
+
     /**
      * The current player whose mission objectives DWORD is the left edge of location 0.
      */
     private static final int LOCATION_0_OBJECTIVES_PLAYER = 359;
+
     /**
      * The result bytes of these players are the current-record pointer and the first byte after the fallback record.
      */
     private static final int CURRENT_RECORD_RESULT = 56;
     private static final int PAST_FALLBACK_RECORD_RESULT = 72 + TriggerRecordCodec.RECORD_SIZE;
+
     /**
      * A player whose record lies past the sixteen player records.
      */
     private static final int PAST_RECORDS_PLAYER = 16;
     private static final int WAIT_DURATION = 0x01020304;
+
     /**
      * The scripts {@code +Vi0} (human players may run it) and {@code ZB3C} (computers only).
      */
     private static final int HUMAN_SCRIPT = 0x3069562B;
     private static final int COMPUTER_SCRIPT = 'Z' | 'B' << 8 | '3' << 16 | 'C' << 24;
+
 
     private static @NotNull ScrTriggerContext createContext(int location0Left, int location6Left, int switches24) {
         int[] types = new int[PlayerTable.PLAYER_SLOTS];
@@ -138,9 +144,9 @@ final class TriggerOutOfRangePlayerTest {
     @Test
     void mission_objectives_of_a_player_past_11_write_the_game_data_dword() {
         ScrTriggerContext context = createContext(0, 0, 0);
+        int offset = ScrTriggerContext.MISSION_OBJECTIVES_OFFSET + Integer.BYTES * LOCATION_0_OBJECTIVES_PLAYER;
 
-        ExtendedDeathsUtils.writeGameDataDword(context, ScrTriggerContext.MISSION_OBJECTIVES_OFFSET + Integer.BYTES * LOCATION_0_OBJECTIVES_PLAYER,
-                                               77);
+        ExtendedDeathsUtils.writeGameDataDword(context, offset, 77);
 
         Assertions.assertEquals(77, context.getLocation(0).getLeft());
     }

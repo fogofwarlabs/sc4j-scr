@@ -25,15 +25,16 @@ import java.util.List;
  * Derives the engine values that a native field determines but does not hold as such: the race of a unit type from its group flags, the unit tags and
  * the movement layer from the special ability flags, the footprint from the placement size, the weapon target filter from the target flags, the
  * weapon mounts from the ground and air weapons, the splash profile from the splash radii, the upgrade level costs and times from their base values
- * and factors and a boolean from a native byte. The importer derives the initial values with these rules and an SC:R table writes the derived value
- * each time it writes the native field, so the engine values always match the native values. The weapon mounts, the target filter, the splash profile
- * and the upgrade level costs and times are per-game value properties of the engine; an SC:R table writes them per game.
+ * and factors and a boolean from a native byte. The importer derives the initial values with these rules, and an SC:R table writes the derived
+ * value each time it writes the native field. The weapon mounts, the target filter, the splash profile and the upgrade level costs and times are
+ * per-game value properties of the engine; an SC:R table writes them per game.
  */
 public final class ScrDerivedValueUtils {
     /**
      * The native race number of no race.
      */
     public static final int NO_RACE = -1;
+
     /**
      * The width in pixels of a footprint cell: the footprint of a unit type is its placement size in these cells, rounded up.
      */
@@ -43,6 +44,7 @@ public final class ScrDerivedValueUtils {
      * The number of bits of a tag word.
      */
     private static final int WORD_BITS = Integer.SIZE;
+
     /**
      * The share of the damage in percent of the inner, middle and outer splash ring.
      */

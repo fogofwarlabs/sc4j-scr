@@ -33,7 +33,7 @@ public final class TextTablesLoadTask implements LoadingTask {
     }
 
     /**
-     * @return the text shown on the loading screen, for example {@code "Loading graphics"}
+     * @return the text shown on the loading screen
      */
     @Override
     public @NotNull String getTitle() {
@@ -50,9 +50,9 @@ public final class TextTablesLoadTask implements LoadingTask {
 
 
     /**
-     * Does up to about {@code budgetNanoseconds} of work on the render thread (with the graphics context current).
+     * Does up to about {@code budgetNanoseconds} of work on the render thread with the graphics context current.
      *
-     * @param budgetNanoseconds the time after which the call returns
+     * @param budgetNanoseconds the time budget in nanoseconds
      * @return the progress from {@code 0} to {@code 1}
      */
     @Override

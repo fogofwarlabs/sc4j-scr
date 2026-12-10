@@ -29,7 +29,7 @@ final class ScrTriggerTimers implements TriggerTimers {
     }
 
     /**
-     * @return the number of timers: {@code 1}, the native countdown
+     * @return {@code 1}
      */
     @Override
     public int getCount() {
@@ -67,11 +67,15 @@ final class ScrTriggerTimers implements TriggerTimers {
     }
 
     /**
-     * Returns the time that advanced a game, in the time unit of the timers: what the elapsed-time condition compares
+     * Returns the elapsed time of a game in the time unit of the timers
      * ({@link org.fogofwarlabs.sc4j.engine.trigger.condition.ElapsedTimeCondition}).
+     * <p>
+     * The default returns the game time in ticks ({@link org.fogofwarlabs.sc4j.engine.game.tick.GameClock#getGameTime()}).
+     * <p>
+     * Returns the native elapsed game seconds ({@link ScrTriggerContext#getElapsedClockTicks()}).
      *
      * @param game the game whose triggers run
-     * @return the elapsed time: the native elapsed game seconds ({@link ScrTriggerContext#getElapsedClockTicks()})
+     * @return the elapsed time
      */
     @Override
     public int getElapsedTime(@NotNull Game game) {
@@ -81,7 +85,7 @@ final class ScrTriggerTimers implements TriggerTimers {
     /**
      * Counts every timer down by the time of a number of ticks, to {@code 0} at the least.
      * <p>
-     * Changes nothing: the native trigger clock counts the countdown down once a game second.
+     * Does nothing: the native trigger clock counts the countdown down once a game second.
      *
      * @param ticks the ticks that passed
      */

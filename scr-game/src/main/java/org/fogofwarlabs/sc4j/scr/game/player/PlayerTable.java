@@ -25,8 +25,8 @@ import java.util.List;
  * The tables other than the slots and start locations are installed by world initialization and stay {@code null} until then. The class also owns the
  * player slot numbers every game package uses.
  * <p>
- * The SC:R game creates its player table with itself, and the engine game registers that instance under {@link #KEY}, so the engine state hash
- * and the state snapshot hold the per-player state through this system.
+ * The engine game registers the table under {@link #KEY}; the engine state hash and the state snapshot hold the per-player state through
+ * this system.
  */
 public final class PlayerTable implements GameSystem, StateHashContributor, SnapshotContributor {
     /**
@@ -290,8 +290,8 @@ public final class PlayerTable implements GameSystem, StateHashContributor, Snap
     }
 
     /**
-     * Sets the player relations produced by world initialization; with an engine game ({@link #attach}) the engine relations mirror them from now
-     * on, and no longer the relations they replace.
+     * Sets the player relations produced by world initialization; with an engine game ({@link #attach}) the engine relations mirror them
+     * instead of the relations they replace.
      *
      * @param relations the player relations produced by world initialization
      */
@@ -662,7 +662,7 @@ public final class PlayerTable implements GameSystem, StateHashContributor, Snap
      * Color rows the snapshot does not hold are created again from the start colors at their next use.
      *
      * @param reader the reader of the snapshot
-     * @throws IOException if the snapshot ends early, differs in the occupied slots or installed tables, or its values do not fit the tables
+     * @throws IOException if the snapshot ends early or its values do not fit this part
      */
     @Override
     public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {

@@ -21,7 +21,7 @@ import java.nio.file.Path;
 import java.util.List;
 
 /**
- * Checks {@link LanClient}s on this computer over the real network stack, from the game list through the map download to
+ * Verifies {@link LanClient}s on this computer over the real network stack, from the game list through the map download to
  * the first frames, and the game flags and slot counts a host alone advertises.
  */
 @RequiresInstallation
@@ -62,12 +62,11 @@ final class LanClientLiveTest {
     private static final int OBSERVER_LIMIT = 0;
 
     /**
-     * Runs a host and a joiner over multicast discovery and two free UDP game ports ({@link LanTestPortUtils}): the host
-     * creates a Top vs Bottom game on the installed {@code (2)Bottleneck.scm}, the joiner finds it in the game list, joins
-     * without the map and downloads it from the host (map transfer {@code 0x4f}) into its download folder, the host starts
-     * once the transfer is complete, both reach the game start with the same seed, and both games exchange their first
-     * frames' turns at the turn rate the host chose, which its advertisement and both lobbies carry. Fails without the installed
-     * game; skipped when the network does not deliver the discovery within the time limit.
+     * Runs a host and a joiner over multicast discovery and two free UDP game ports ({@link LanTestPortUtils}): the joiner finds the host's
+     * Top vs Bottom game on the installed {@code (2)Bottleneck.scm} in the game list and downloads the map (map transfer {@code 0x4f}) into
+     * its download folder, both reach the game start with the same seed, and both exchange their first frames' turns at the host's turn rate.
+     * <p>
+     * Skipped when the network does not deliver the discovery within the time limit.
      */
     @Test
     void host_and_joiner_download_the_map_and_play_their_first_frames(@TempDir @NotNull Path joinerMaps) throws Exception {
@@ -137,7 +136,8 @@ final class LanClientLiveTest {
             Assertions.assertTrue(hostLobby.isMapTransferComplete(), "the joiner downloaded the map");
             Assertions.assertTrue(hostLobby.startGame());
 
-            while ((hostLobby.getState() != ScrGameRoom.State.GAME || joinerLobby.getState() != ScrGameRoom.State.GAME) && System.currentTimeMillis() < deadline) {
+            while ((hostLobby.getState() != ScrGameRoom.State.GAME || joinerLobby.getState() != ScrGameRoom.State.GAME) &&
+                   System.currentTimeMillis() < deadline) {
                 host.update();
                 joiner.update();
                 Thread.sleep(LOBBY_POLL_MILLISECONDS);
@@ -164,6 +164,7 @@ final class LanClientLiveTest {
 
             host.startNetworkThread();
             joiner.startNetworkThread();
+
             LanTurnTransport hostTransport = host.createTurnTransport();
             LanTurnTransport joinerTransport = joiner.createTurnTransport();
 

@@ -1,5 +1,8 @@
 package org.fogofwarlabs.sc4j.scr.game.visibility;
 
+import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
@@ -43,6 +46,7 @@ final class LocalVisionTest {
      * The slot of the fifth player.
      */
     private static final int FIFTH_PLAYER_SLOT = 4;
+
     /**
      * The mask of the first player.
      */
@@ -71,6 +75,7 @@ final class LocalVisionTest {
      * The mask of the eight playable players.
      */
     private static final int EVERY_PLAYER = 0xFF;
+
     /**
      * A tile no player sees: the low byte has a bit for each player that does not see the tile.
      */
@@ -79,6 +84,7 @@ final class LocalVisionTest {
      * A tile only the second player sees.
      */
     private static final int SECOND_PLAYER_TILE = UNSEEN_TILE & ~SECOND_PLAYER;
+
     /**
      * The horizontal pixel position of the created unit.
      */
@@ -92,6 +98,11 @@ final class LocalVisionTest {
      */
     private static final int UNSEEING_PLAYER_MASK = 0x80;
     /**
+     * The sprite flag of a shown solid selection circle.
+     */
+    private static final int SELECTION_CIRCLE_FLAG = 0x01;
+
+    /**
      * The race of the players out of the game.
      */
     private static final int PLAYER_RACE = 0;
@@ -99,6 +110,7 @@ final class LocalVisionTest {
      * The team of the players out of the game.
      */
     private static final int PLAYER_TEAM = 0;
+
     /**
      * The capacity of the unit pool behind the observer's selection.
      */
@@ -107,10 +119,46 @@ final class LocalVisionTest {
      * The team size of the observer's selection, which is not in a team game.
      */
     private static final int NO_TEAM_SIZE = 0;
+
     /**
-     * The sprite flag of a shown solid selection circle.
+     * A system snapshot part that writes and reads the local section of a vision.
      */
-    private static final int SELECTION_CIRCLE_FLAG = 0x01;
+    private static final class LocalVisionPart implements SnapshotContributor {
+        /**
+         * The vision whose local section this part writes and reads.
+         */
+        private final @NotNull LocalVision vision;
+
+        /**
+         * Creates a {@link LocalVisionPart} instance.
+         *
+         * @param vision the vision whose local section this part writes and reads
+         */
+        private LocalVisionPart(@NotNull LocalVision vision) {
+            this.vision = vision;
+        }
+
+        /**
+         * Writes this part of the simulation state.
+         *
+         * @param writer the writer of the snapshot
+         */
+        @Override
+        public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
+            this.vision.writeLocalSnapshot(writer);
+        }
+
+        /**
+         * Reads this part of the simulation state back, replacing the current values.
+         *
+         * @param reader the reader of the snapshot
+         * @throws IOException if the snapshot ends early or its values do not fit this part
+         */
+        @Override
+        public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+            this.vision.readLocalSnapshot(reader);
+        }
+    }
 
     private static @NotNull Game createGame(boolean replay) {
         Game game = Game.create(null, new GameMap(1, 1, 0, new int[1]), 0);
@@ -136,6 +184,7 @@ final class LocalVisionTest {
         game.getPlayerTable().setPlayer(THIRD_PLAYER_SLOT, defeated);
         game.getPlayerTable().setPlayer(FOURTH_PLAYER_SLOT, dropped);
     }
+
 
     @Test
     void start_replay_or_observer_should_show_every_player_without_revealing_the_map() {
@@ -334,7 +383,7 @@ final class LocalVisionTest {
     }
 
     @Test
-    void read_snapshot_should_restore_the_masks_the_reveal_and_the_unchecked_players() throws IOException {
+    void read_local_snapshot_should_restore_the_masks_the_reveal_and_the_unchecked_players() throws IOException {
         LocalVision source = createGame(true).getLocalVision();
         LocalVision target = createGame(true).getLocalVision();
 
@@ -342,12 +391,13 @@ final class LocalVisionTest {
         source.keepViewerChoice(true, SECOND_PLAYER);
         source.setComparisonMask(FIRST_PLAYER);
 
-        SystemSnapshotScenario.copySnapshot(source, target);
+        SystemSnapshotScenario.copySnapshot(new LocalVisionPart(source), new LocalVisionPart(target));
 
         Assertions.assertEquals(EVERY_PLAYER & ~SECOND_PLAYER, target.getReplayMask());
         Assertions.assertEquals(FIRST_PLAYER, target.getComparisonMask());
         Assertions.assertTrue(target.isRevealed());
         Assertions.assertEquals(SECOND_PLAYER, target.getHiddenPlayers());
-        Assertions.assertArrayEquals(SystemSnapshotScenario.captureSnapshot(source), SystemSnapshotScenario.captureSnapshot(target));
+        Assertions.assertArrayEquals(SystemSnapshotScenario.captureSnapshot(new LocalVisionPart(source)),
+                                     SystemSnapshotScenario.captureSnapshot(new LocalVisionPart(target)));
     }
 }

@@ -30,10 +30,10 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 
 /**
- * Creates units: {@link #create} allocates a unit slot, applies the state before and after {@link UnitInitializer#initialize} in the established
- * execution order and commits the slot.
+ * Creates units: {@link #create} allocates a unit slot, applies the state before and after {@link UnitInitializer#initialize} and commits the
+ * slot.
  * <p>
- * Completed-unit initialization and placement remain separate from storage creation and active-list insertion.
+ * Completion and placement are separate steps ({@link #tryComplete}).
  */
 public final class UnitStorageConstructor {
     /**
@@ -80,7 +80,7 @@ public final class UnitStorageConstructor {
     private static final int SUBUNIT_OVERLAY_POINT = 0;
 
     /**
-     * Resets the modeled unit state before {@link UnitInitializer#initialize} while retaining unrelated fields.
+     * Resets the unit state before {@link UnitInitializer#initialize}; the other fields keep their values.
      *
      * @param unit the free unit slot that the creation reuses
      */
@@ -117,15 +117,14 @@ public final class UnitStorageConstructor {
     }
 
     /**
-     * Applies the modeled state changes after {@link UnitInitializer#initialize} succeeds.
+     * Applies the state changes after {@link UnitInitializer#initialize} succeeds.
      * <p>
-     * Generation advances here while the slot remains on the free list. The caller must finish the remaining storage
-     * effects before committing pool allocation.
+     * The generation advances here while the slot is still on the free list; the caller finishes the storage and then commits the slot.
      *
-     * @param pool          the pool owning the available unit slot
+     * @param pool          the pool owning the free unit slot
      * @param unit          the unit slot after a successful {@link UnitInitializer#initialize}
      * @param requestedType the unsigned WORD constructor type
-     * @param units         the initialized unit type table
+     * @param units         the unit type table
      * @param random        the shared random generator
      * @throws UnsupportedOperationException if the unit type is past {@link ScrUnitIds#NONE}
      */
@@ -347,14 +346,14 @@ public final class UnitStorageConstructor {
      * creation after its list insertion.
      *
      * @param creation         the unit creation inputs
-     * @param accounting       the established game-context counters
+     * @param accounting       the unit accounting
      * @param unitType         the DWORD constructor type
      * @param positionX        the horizontal DWORD coordinate
      * @param positionY        the vertical DWORD coordinate
      * @param owner            the DWORD owner
      * @param creationTag      the caller's WORD metadata
      * @param instructionLimit the iscript execution bound
-     * @return the linked unit, or {@code null} for a represented creation failure
+     * @return the linked unit, or {@code null} if the creation failed
      * @throws NullPointerException          if the world was built without game data
      * @throws UnsupportedOperationException if the unit pool is not initialized
      */
@@ -417,21 +416,21 @@ public final class UnitStorageConstructor {
     }
 
     /**
-     * Initializes an available unit slot and commits it after accounting and storage setup succeed.
+     * Initializes a free unit slot and commits it after the accounting and the storage setup succeed.
      * <p>
-     * {@link #create} calls it with the normalized owner after consuming random source {@code 14}. Active-list insertion, subunit creation and
-     * completed-unit initialization are separate operations. An unsupported later effect preserves preceding writes and does not commit the pool.
+     * {@link #create} calls it with the normalized owner. A failure after the slot initialization keeps the preceding writes and does not
+     * commit the slot.
      *
      * @param creation         the unit creation inputs
-     * @param accounting       the established game-context counters
+     * @param accounting       the unit accounting
      * @param unitType         the requested unit type
      * @param positionX        the horizontal DWORD coordinate
      * @param positionY        the vertical DWORD coordinate
-     * @param owner            the previously normalized owner in {@code 0..11}
+     * @param owner            the normalized owner in {@code 0..11}
      * @param creationTag      the caller's WORD metadata
      * @param instructionLimit the iscript execution bound
-     * @return the created storage, or {@code null} for a handled creation failure
-     * @throws UnsupportedOperationException if required creation storage or effects are unavailable
+     * @return the created unit, or {@code null} if the creation failed
+     * @throws UnsupportedOperationException if the unit pool or a required creation part is not initialized
      * @throws NullPointerException          if the world was built without game data
      */
     public @Nullable Unit createStorage(@NotNull UnitCreationContext creation,
@@ -537,7 +536,8 @@ public final class UnitStorageConstructor {
     }
 
     /**
-     * Applies the established spatial, occupancy and collision sequence of a new unit.
+     * Registers a new unit in the unit finder, the tile occupancy of a building, the collision state, the flying units and the foliage of a
+     * resource.
      *
      * @param unit           the unit being registered
      * @param foliageEnabled whether foliage is enabled, which registers a resource in the foliage
@@ -620,9 +620,9 @@ public final class UnitStorageConstructor {
     }
 
     /**
-     * Finishes storage after owner and global accounting updates.
+     * Finishes the storage of a unit after the owner and global accounting updates.
      *
-     * @param unit             the storage after creation accounting
+     * @param unit             the unit after the creation accounting
      * @param requestedType    the unsigned WORD constructor type
      * @param creation         the unit creation inputs
      * @param instructionLimit the iscript execution bound
@@ -646,7 +646,6 @@ public final class UnitStorageConstructor {
             sprite.setVisibilityFlags(0);
         } else {
             int currentType = unit.getUnitId();
-
             int ammunition = this.game.requireGameData().getUnitTypes().getInitialAmmunition(currentType);
 
             if (ammunition != 0) {

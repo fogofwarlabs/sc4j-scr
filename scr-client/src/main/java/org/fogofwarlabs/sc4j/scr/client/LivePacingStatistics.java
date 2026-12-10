@@ -7,9 +7,10 @@ import java.util.Locale;
 
 /**
  * Collects the pacing of a live game for a report once a second: the frames simulated with their average and longest simulation time, the
- * presented frames, and the time the game waited for players' turns with its longest single wait. A wait lasts from the first step that found
- * a turn missing to the next step that runs a frame; a wait still in progress at a report counts up to the report, and its later part counts
- * in the next report. Times are {@link System#nanoTime()} readings supplied by the caller.
+ * presented frames, and the time the game waited for players' turns with its longest single wait.
+ * <p>
+ * A wait lasts from the first step that found a turn missing to the next step that runs a frame; a wait still in progress at a report counts up
+ * to the report, and its rest counts in the next report. Times are {@link System#nanoTime()} readings supplied by the caller.
  */
 final class LivePacingStatistics {
     private static final long NANOSECONDS_PER_SECOND = 1_000_000_000L;

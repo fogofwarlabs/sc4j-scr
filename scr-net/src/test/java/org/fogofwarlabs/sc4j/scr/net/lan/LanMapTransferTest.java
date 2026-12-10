@@ -25,11 +25,8 @@ import java.util.Random;
 import java.util.stream.Stream;
 
 /**
- * Verifies the lobby's map transfer ({@link LanMapTransfer}, messages {@code 0x4f}) between sc4j clients in memory: a
- * joiner without the map downloads it from the host into its download folder byte for byte, with the download percent
- * ({@code 0x3d}) rising to {@code 100} on every client, the host's start check ({@code chatFILETRANSFERRING}) passing
- * only then; a joiner that has the map feeds another joiner (the owner pairs the first needer with the first holder),
- * and the download resumes from the host when that holder leaves.
+ * Verifies the lobby's map transfer ({@link LanMapTransfer}, messages {@code 0x4f}) between in-memory clients: downloads and their
+ * percents, chunk sizes and acknowledgements, received file names, map copies, joiner feeding, cancels and mod downloaders.
  */
 final class LanMapTransferTest {
     private static final byte @NotNull [] GAME_DATA = RoomGameOptions.MELEE.encode();
@@ -471,9 +468,8 @@ final class LanMapTransferTest {
     }
 
     /**
-     * Checks that a download never replaces another file of its name (another run of the install or the host may have it open): the existing
-     * file keeps its bytes and the download takes the next free name; a file of the download's name and contents is taken as it is, nothing is
-     * written, and no temporary file stays.
+     * Checks that a download never replaces another file of its name: the existing file keeps its bytes and the download takes the next free
+     * name; a file of the download's name and contents is taken as it is, nothing is written, and no temporary file stays.
      *
      * @param folder the temporary folder of the download folder
      */
@@ -712,20 +708,39 @@ final class LanMapTransferTest {
 
             transfers[player] = new LanMapTransfer(player, (target, data) -> queue.add(new Object[]{sender, target, data}), MESSAGE_LIMIT);
             transfers[player].setDownloader(new LanMapDownloader() {
+                /**
+                 * Shares a map the local player shares through message {@code 0x4f} with the downloaders of the other players.
+                 *
+                 * @param map the shared map
+                 */
                 @Override
                 public void share(LanMapTransfer.@NotNull SharedFile map) {
                     shared.add(map);
                 }
 
+                /**
+                 * Takes over the download of a map the local player lacks, right after its information arrived and before its first status goes
+                 * to the owner.
+                 *
+                 * @param transfer the transfer of the map
+                 * @return {@code true} if the downloader downloads the map, {@code false} to leave it to message {@code 0x4f}
+                 */
                 @Override
                 public boolean download(LanMapTransfer.@NotNull Transfer transfer) {
                     return taken.add(transfer);
                 }
 
+                /**
+                 * Runs the due work of the downloads and shares; the lobby calls it with every update.
+                 */
                 @Override
                 public void update() {
                 }
 
+
+                /**
+                 * Ends the downloads and shares. Calling it again does nothing.
+                 */
                 @Override
                 public void close() {
                     closed[0] = true;
@@ -766,6 +781,7 @@ final class LanMapTransferTest {
         other[0] ^= 1;
 
         Assertions.assertFalse(transfers[JOINER_PLAYER].completeDownload(taken.getFirst(), other));
+
         deliver.run();
 
         Assertions.assertTrue(transfers[HOST_PLAYER].isComplete(map), "the chunks carried the map");
@@ -784,6 +800,7 @@ final class LanMapTransferTest {
 
         Assertions.assertEquals(2, taken.size());
         Assertions.assertTrue(transfers[JOINER_PLAYER].completeDownload(taken.getLast(), contents));
+
         deliver.run();
 
         Assertions.assertTrue(transfers[HOST_PLAYER].isComplete(second), "the downloaded map completes the host's map");

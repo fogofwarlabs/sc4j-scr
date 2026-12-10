@@ -7,8 +7,7 @@ import java.nio.ByteBuffer;
 /**
  * Retains the uninterpreted BYTE and WORD payloads of computer saved records for their fixed typed pool identities.
  * <p>
- * These values are saved-format metadata. They are preserved through represented load, save and pool reuse without
- * interpreting them as gameplay state or retaining a second memory image.
+ * The values are saved-format metadata that the game does not interpret. They are kept through load, save and pool reuse.
  */
 public final class ComputerSaveMetadata {
     private static final int SAVED_TOWN_SIZE = 0x1CC;

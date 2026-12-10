@@ -9,9 +9,8 @@ import org.jetbrains.annotations.Nullable;
 import java.util.Locale;
 
 /**
- * Lists SC4J's own texts of the glue screens: the main menu's status panel and the Beacon.Link screens. The install and the engine's
- * {@code CommunityText} have no texts for them. The texts are in the catalog {@code scr/client/glue/own.properties} (English, Korean); a text
- * with {@code {0}} takes its values through {@link #format}.
+ * Lists SC4J's own texts of the glue screens: the main menu's status panel and the Beacon.Link screens. The texts are in the catalog
+ * {@code scr/client/glue/own.properties} (English, Korean); a text with {@code {0}} takes its values through {@link #format}.
  */
 public enum OwnText implements TranslatedText {
     VERSION,
@@ -48,7 +47,9 @@ public enum OwnText implements TranslatedText {
     private static final @NotNull TextCatalog CATALOG = new TextCatalog("org.fogofwarlabs.sc4j.scr.client.glue.own", OwnText.class.getClassLoader());
 
     /**
-     * @return the key of the text in the catalog, {@code glue.} and the lower-case name
+     * The key is {@code glue.} followed by the lower-case name.
+     *
+     * @return the key of the text in its catalog
      */
     @Override
     public @NotNull String getTranslationKey() {

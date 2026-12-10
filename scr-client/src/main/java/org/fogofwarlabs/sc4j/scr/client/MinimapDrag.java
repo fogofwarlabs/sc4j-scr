@@ -33,8 +33,10 @@ final class MinimapDrag implements PointerDrag {
     }
 
     /**
+     * Takes a button release while the drag runs and runs the drag's release action if the release ends the drag.
+     *
      * @param event the button release
-     * @return {@code true} for a left or right release, {@code false} otherwise
+     * @return {@code true} if the release ended the drag, {@code false} if the drag goes on
      */
     @Override
     public boolean release(@NotNull InputEvent event) {
@@ -42,7 +44,7 @@ final class MinimapDrag implements PointerDrag {
     }
 
     /**
-     * Ends the drag; the camera stays where it is.
+     * Drops the drag without its release action.
      */
     @Override
     public void cancel() {

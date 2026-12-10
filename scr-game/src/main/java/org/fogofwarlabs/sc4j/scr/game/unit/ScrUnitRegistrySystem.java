@@ -67,9 +67,9 @@ public final class ScrUnitRegistrySystem implements GameSystem, StateHashContrib
     }
 
     /**
-     * Sets the unit registry before owner population; it is installed once.
+     * Sets the unit registry once, before owner population.
      *
-     * @param registry the established registry context
+     * @param registry the unit registry
      * @throws IllegalStateException if a unit registry is already installed
      */
     public void setRegistry(@NotNull UnitRegistry registry) {
@@ -83,8 +83,6 @@ public final class ScrUnitRegistrySystem implements GameSystem, StateHashContrib
 
     /**
      * Resolves what this system uses from the game. Called once, after every system exists.
-     * <p>
-     * The unit registry system binds the SC:R game; world initialization installs its registry.
      *
      * @param game the game
      */
@@ -131,7 +129,7 @@ public final class ScrUnitRegistrySystem implements GameSystem, StateHashContrib
      * Reads this part of the simulation state back, replacing the current values.
      *
      * @param reader the reader of the snapshot
-     * @throws IOException if the snapshot ends early, the game and the snapshot differ in whether the unit registry is installed, or the values do not fit the registry
+     * @throws IOException if the snapshot ends early or its values do not fit this part
      */
     @Override
     public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {

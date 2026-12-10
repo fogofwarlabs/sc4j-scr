@@ -67,6 +67,9 @@ final class LarvaSpawnerTest {
     private static final int PATH_DESTINATION = 0x12345678;
     private static final int MOVEMENT_DESTINATION_COUNTDOWN = 15;
 
+    /**
+     * The bytes of a unit record and the unit memory offsets the cases read and write.
+     */
     private static final int UNIT_RECORD_SIZE = 488;
     private static final int MOVEMENT_DESTINATION_X_OFFSET = 0x20;
     private static final int MOVEMENT_DESTINATION_Y_OFFSET = 0x22;
@@ -76,6 +79,8 @@ final class LarvaSpawnerTest {
     private static final int PRIMARY_ORDER_OFFSET = 0x69;
     private static final int PRIMARY_ORDER_STATE_OFFSET = 0x6A;
     private static final int UNIT_TYPE_OFFSET = 0x8C;
+    private static final int PRIMARY_ORDER_COUNTDOWN_OFFSET = 0xC9;
+    private static final int LARVA_SPAWN_COUNTDOWN_OFFSET = 0x116;
     private static final int LARVA_SIDE_COUNT_OFFSET = 0x128;
     private static final int STATUS_OFFSET = 0x140;
 
@@ -146,11 +151,6 @@ final class LarvaSpawnerTest {
      * The pool index of the Larva that the idle-hatchery case checks.
      */
     private static final int CHECKED_LARVA_POOL_INDEX = 2;
-    /**
-     * The unit memory offsets of the primary order countdown and of the Larva spawn countdown.
-     */
-    private static final int PRIMARY_ORDER_COUNTDOWN_OFFSET = 0xC9;
-    private static final int LARVA_SPAWN_COUNTDOWN_OFFSET = 0x116;
     /**
      * The random source of unit creation.
      */
@@ -412,7 +412,6 @@ final class LarvaSpawnerTest {
                 UnitPool creationTags = game.getUnitSystem().getUnitPool();
 
                 Assertions.assertNotNull(creationTags);
-
                 Assertions.assertEquals(HATCHERY_CREATION_TAG, creationTags.getCreationTag(larva.getIndex()));
                 Assertions.assertEquals(SPAWNED_LARVA_ORDER_STATE, UnitMemoryScenario.of(larva).readMemoryUnsignedByte(PRIMARY_ORDER_STATE_OFFSET));
             }
@@ -420,7 +419,6 @@ final class LarvaSpawnerTest {
             UnitPool units = game.getUnitSystem().getUnitPool();
 
             Assertions.assertNotNull(units);
-
             Assertions.assertEquals(SPAWN_CASE_UNIT_COUNT, units.getAllocatedCount());
             Assertions.assertEquals(SPAWN_CASE_CREATION_RANDOM_CALLS, game.getRandom().getCallCount(CREATION_RANDOM_SOURCE));
             Assertions.assertFalse(game.hasInitializedWorldState());
@@ -470,7 +468,6 @@ final class LarvaSpawnerTest {
             UnitSpatialIndex spatialIndex = game.getUnitSystem().getUnitSpatialIndex();
 
             Assertions.assertNotNull(spatialIndex);
-
             Assertions.assertEquals(INITIAL_LARVA_COUNT, spatialIndex.countLarvaeNearParent(parent));
 
             game.getUnitSystem().setUnitCreationContext(new UnitCreationContext(false, true, true, true, 0));
@@ -480,7 +477,6 @@ final class LarvaSpawnerTest {
             UnitPool units = game.getUnitSystem().getUnitPool();
 
             Assertions.assertNotNull(units);
-
             Assertions.assertEquals(IDLE_HATCHERY_CASE_UNIT_COUNT, units.getAllocatedCount());
 
             spatialIndex = game.getUnitSystem().getUnitSpatialIndex();
@@ -501,7 +497,6 @@ final class LarvaSpawnerTest {
             UnitPool creationTags = game.getUnitSystem().getUnitPool();
 
             Assertions.assertNotNull(creationTags);
-
             Assertions.assertEquals(HATCHERY_CREATION_TAG, creationTags.getCreationTag(CHECKED_LARVA_POOL_INDEX));
 
             int randomCount = game.getRandom().getTotalRandomCounts();

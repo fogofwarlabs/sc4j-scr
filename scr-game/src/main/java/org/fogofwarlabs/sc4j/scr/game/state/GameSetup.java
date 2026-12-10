@@ -376,7 +376,7 @@ public final class GameSetup {
 
     /**
      * Returns the archive of the map file a live game starts from (single player, a network host, or a joiner with the map it received), which
-     * holds the scenario. The archive holds the whole file content, shared with the game's start and not copied.
+     * holds the scenario. The archive reads the map file only while it reads from it ({@link MpqArchive#readArchiveBytes} for raw bytes).
      *
      * @return the archive, or {@code null} for a replay, a saved game, a campaign mission, a raw scenario file or a setup without one
      */
@@ -421,7 +421,7 @@ public final class GameSetup {
     }
 
     /**
-     * @return the setup seed of the replay header or lobby, independent of the random generator's state (foliage and map object initialization read it)
+     * @return the setup seed of the replay header or lobby, independent of the random generator's state; foliage and map objects read it
      */
     public int getSeed() {
         return this.seed;

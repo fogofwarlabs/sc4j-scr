@@ -507,7 +507,7 @@ final class ComputerRegions {
     }
 
     /**
-     * Sets the linked region WORD, as the attack preparation does for a staging region.
+     * Sets the linked region WORD.
      *
      * @param index  the record index
      * @param region the linked region
@@ -1281,7 +1281,6 @@ final class ComputerRegions {
                     return;
                 }
 
-                // The leader is chosen when missing.
                 if (this.leaders[index] == null) {
                     this.updateLeader(phase, index);
                 }
@@ -1455,7 +1454,6 @@ final class ComputerRegions {
                 throw Exceptions.newUnsupportedOperationException("Computer path neighbor count underflows: region={0}", region);
             }
         } else {
-            // An accessible region reads its walkable neighbors.
             count = terrain.getWalkableNeighborCount(region);
         }
 
@@ -1948,7 +1946,6 @@ final class ComputerRegions {
                 return false;
             }
 
-            // Within the arrival distance of the region center the unit stops, otherwise it moves there.
             TerrainRegions terrain = this.game.getComputerTerrain().getRegions();
             int centerX = terrain.getCenterX(region);
             int centerY = terrain.getCenterY(region);

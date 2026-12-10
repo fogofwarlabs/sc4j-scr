@@ -26,8 +26,7 @@ import java.util.HexFormat;
 import java.util.Map;
 
 /**
- * Checks trigger registration, execution, waits and failure effects, and that a defeat in a multiplayer session releases the classic trigger
- * list of the player, against the synchronization words of a recorded LAN game.
+ * Checks trigger registration, execution, waits and failure effects, and the release of the classic trigger list of a defeated player.
  */
 final class ScrTriggerSystemTest {
     private static final int FRAME_DURATION = GameSpeed.FASTEST_DURATION;
@@ -64,6 +63,7 @@ final class ScrTriggerSystemTest {
      * The current-player DWORD after the active-player walk ended.
      */
     private static final int WALK_END_PLAYER = 8;
+
     /**
      * The execution flags of a disabled record whose actions run.
      */
@@ -107,6 +107,7 @@ final class ScrTriggerSystemTest {
     private static final int COUNTERS_OFFSET = 0x2CF4;
     private static final int CAPTURE_CASE_COUNT = 64;
     private static final int FIRST_UPDATE_CASE_COUNT = 512;
+
     /**
      * The recording client's player of the defeat test.
      */
@@ -115,6 +116,7 @@ final class ScrTriggerSystemTest {
      * The last frame the recording of the defeat test runs to.
      */
     private static final int DEFEAT_LAST_FRAME = 4802;
+
 
     private static @NotNull ScrTriggerContext createBoundedContext(byte @NotNull [] resource) {
         int[] playerTypes = {PlayerTypes.HUMAN, PlayerTypes.NONE, PlayerTypes.NONE, PlayerTypes.NONE, PlayerTypes.NONE, PlayerTypes.NONE,
@@ -125,6 +127,7 @@ final class ScrTriggerSystemTest {
         context.initializeEvaluation(PlayerProgressTestUtils.createUnitAccounting(), new PlayerRelations(playerTypes, false, false, false),
                                      new int[ScrTriggerContext.CONTROL_COUNT]);
         context.loadAllPlayersResource(resource);
+
         ScrTriggerSystem.update(context, FRAME_DURATION, REPLAY_GAME, GAME_PAUSED, TRIGGERS_RUN_WHILE_PAUSED);
 
         return context;
@@ -251,6 +254,7 @@ final class ScrTriggerSystemTest {
                 context.initializeClassicPlayerRecords(TriggerPlayerScenario.createPlayers(playerTypes, outcomes));
                 context.loadAllPlayersResource(resource);
                 context.initializeEvaluation(accounting, relations, new int[]{0, 0, (caseIndex >> 1) & 1, 0, 0});
+
                 ScrTriggerSystem.update(context, FRAME_DURATION, REPLAY_GAME, 0, 0);
                 ScrTriggerSystem.update(context, FRAME_DURATION, REPLAY_GAME, 0, 0);
 
@@ -344,6 +348,7 @@ final class ScrTriggerSystemTest {
             }
 
             ScrTriggerSystem.update(context, durations[caseIndex % durations.length], REPLAY_GAME, (caseIndex >> 3) & 1, (caseIndex >> 4) & 1);
+
             output.clear();
             output.putInt(context.getCycleCountdown());
             output.putInt(context.getPeriodicCountdown());
@@ -383,6 +388,7 @@ final class ScrTriggerSystemTest {
         byte[] outcomes = {1, 0, 0, 0, 0, 0, 0, 0};
 
         context.initializeClassicPlayerRecords(TriggerPlayerScenario.createPlayers(playerTypes, outcomes));
+
         ScrTriggerSystem.update(context, FRAME_DURATION, REPLAY_GAME, 0, 0);
         ScrTriggerSystem.update(context, FRAME_DURATION, REPLAY_GAME, 0, 0);
 
@@ -398,6 +404,7 @@ final class ScrTriggerSystemTest {
 
         resource[TriggerRecordCodec.OWNERS_OFFSET + TriggerPlayerSelectors.ALL_PLAYERS] = 1;
         nonemptyContext.loadAllPlayersResource(resource);
+
         ScrTriggerSystem.update(nonemptyContext, FRAME_DURATION, REPLAY_GAME, 0, 0);
 
         Assertions.assertThrows(UnsupportedOperationException.class,
@@ -413,6 +420,7 @@ final class ScrTriggerSystemTest {
         context.beginWait(1, FRAME_DURATION + 1);
         context.beginWait(2, -1);
         context.beginWait(3, Integer.MIN_VALUE);
+
         ScrTriggerSystem.update(context, FRAME_DURATION, REPLAY_GAME, GAME_PAUSED, TRIGGERS_RUN_WHILE_PAUSED);
 
         Assertions.assertFalse(context.isWaiting(0));

@@ -39,6 +39,7 @@ public final class ScrAddedUnitTypes {
      * The difference between the SC:R id and the engine content index of an added type: the ids {@code 228..232} have no content type.
      */
     public static final int CONTENT_INDEX_SHIFT = FIRST_ID - ScrUnits.COUNT;
+
     /**
      * The {@code weapons.dat} id of the first added weapon, the first id after the none id.
      */
@@ -96,6 +97,13 @@ public final class ScrAddedUnitTypes {
      */
     public @NotNull List<@NotNull ScrAddedUnitType> getTypes() {
         return Collections.unmodifiableList(this.types);
+    }
+
+    /**
+     * @return the added weapons in registration order, the order of their ids
+     */
+    public @NotNull List<@NotNull ScrAddedWeapon> getWeapons() {
+        return Collections.unmodifiableList(this.weapons);
     }
 
     /**
@@ -167,25 +175,6 @@ public final class ScrAddedUnitTypes {
     }
 
     /**
-     * @return the added weapons in registration order, the order of their ids
-     */
-    public @NotNull List<@NotNull ScrAddedWeapon> getWeapons() {
-        return Collections.unmodifiableList(this.weapons);
-    }
-
-    /**
-     * Tests whether an id names an added weapon.
-     *
-     * @param weaponId a {@code weapons.dat} id or any other value
-     * @return {@code true} if the id names an added weapon, {@code false} otherwise
-     */
-    public boolean containsWeapon(int weaponId) {
-        int index = weaponId - FIRST_WEAPON_ID;
-
-        return index >= 0 && index < this.weapons.size();
-    }
-
-    /**
      * Closes the registration; the content of the games is built from the closed registration.
      */
     public void freeze() {
@@ -246,5 +235,17 @@ public final class ScrAddedUnitTypes {
         }
 
         return id;
+    }
+
+    /**
+     * Tests whether an id names an added weapon.
+     *
+     * @param weaponId a {@code weapons.dat} id or any other value
+     * @return {@code true} if the id names an added weapon, {@code false} otherwise
+     */
+    public boolean containsWeapon(int weaponId) {
+        int index = weaponId - FIRST_WEAPON_ID;
+
+        return index >= 0 && index < this.weapons.size();
     }
 }

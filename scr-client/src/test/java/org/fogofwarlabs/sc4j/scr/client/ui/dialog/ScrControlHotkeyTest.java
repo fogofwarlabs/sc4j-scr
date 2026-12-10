@@ -19,7 +19,7 @@ import java.util.Set;
 import java.util.function.Function;
 
 /**
- * Checks that a page control shows an installed hotkey string as the pages do: the latency labels of the options' Network tab without their
+ * Verifies that a page control shows an installed hotkey string as the pages do: the latency labels of the options' Network tab without their
  * hotkey character, the hotkey letter marked with code {@code 0x04}, in English and Korean.
  */
 @RequiresInstallation
@@ -28,7 +28,9 @@ final class ScrControlHotkeyTest {
     private static final @NotNull String HIGH_KEY = "bnet119_optionsPanel_network_label_highLat";
     private static final @NotNull String EXTRA_HIGH_KEY = "bnet119_optionsPanel_network_label_extraHighLat";
     private static final @NotNull String LATENCY_KEY = "bnet119_optionsPanel_network_subtitle_defaultLatency";
+
     private static final @NotNull Function<String, String> NO_CONTROL_TEXTS = content -> "";
+
     private static final int CONTROL_ID = 1;
     private static final int CONTROL_SIZE = 10;
 
@@ -41,6 +43,10 @@ final class ScrControlHotkeyTest {
         control.setReplacedText(text);
 
         return control;
+    }
+
+    private static @NotNull String getDrawnString(@NotNull GluText strings, @NotNull String key) {
+        return createPageControl(ScrControlType.RADIOBUTTON, strings.get(key)).getDrawnString(NO_CONTROL_TEXTS);
     }
 
     @Test
@@ -61,9 +67,5 @@ final class ScrControlHotkeyTest {
             Assertions.assertEquals(english.get(LATENCY_KEY), getDrawnString(english, LATENCY_KEY));
             Assertions.assertFalse(createPageControl(ScrControlType.LTEXT, english.get(LATENCY_KEY)).isHotkey('l', NO_CONTROL_TEXTS));
         }
-    }
-
-    private static @NotNull String getDrawnString(@NotNull GluText strings, @NotNull String key) {
-        return createPageControl(ScrControlType.RADIOBUTTON, strings.get(key)).getDrawnString(NO_CONTROL_TEXTS);
     }
 }

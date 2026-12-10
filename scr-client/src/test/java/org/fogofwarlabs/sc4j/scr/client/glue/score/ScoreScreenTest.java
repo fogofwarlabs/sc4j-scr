@@ -30,7 +30,7 @@ import java.util.List;
 final class ScoreScreenTest {
     private static final long SELECT_TIME = 1000;
     /**
-     * A pump interval just past the {@code 20} ms fill timer period, so that every pump fires the timer once.
+     * A pump interval just past the {@code 20} ms fill timer period: every pump fires the timer once.
      */
     private static final int PUMP_INTERVAL = 21;
     private static final int MAXIMUM_PUMPS = 250;
@@ -168,11 +168,13 @@ final class ScoreScreenTest {
         ScoreScreen.Counter large = score.getCounter(LOCAL_SHOWN_ROW, LARGE_VALUE_COLUMN);
 
         Assertions.assertFalse(large.isShown(), "the text is written by the first tick");
+
         // The timer fires when the pump's clock is past its interval, one step per pump.
         timers.pump((int) SELECT_TIME + PUMP_INTERVAL);
 
         Assertions.assertTrue(large.isShown());
         Assertions.assertEquals(LARGE_FIRST_STEP, large.getValue(), "1000 / 8");
+
         timers.pump((int) SELECT_TIME + 2 * PUMP_INTERVAL);
 
         Assertions.assertEquals(LARGE_FIRST_STEP + (LARGE_VALUE - LARGE_FIRST_STEP) / FILL_DIVISOR, large.getValue());
@@ -204,6 +206,7 @@ final class ScoreScreenTest {
 
         Assertions.assertEquals(List.of(1, 2, 0), shown.stream().map(ScoreScreen.Row::getPlayer).toList());
         Assertions.assertEquals(LARGE_VALUE, score.getColumnMaximum(LARGE_VALUE_COLUMN));
+
         score.selectTab(ScoreScreen.Tab.UNITS, SELECT_TIME + TAB_CHANGE_DELAY);
 
         Assertions.assertEquals(ScoreScreen.Tab.UNITS, score.getTab());
@@ -216,9 +219,11 @@ final class ScoreScreenTest {
 
         Assertions.assertFalse(score.isEnabled(ScoreScreen.WATCH_REPLAY_CONTROL), "Watch Replay is disabled in single player");
         Assertions.assertTrue(score.isEnabled(ScoreScreen.SAVE_REPLAY_CONTROL));
+
         score.setReplaySaved();
 
         Assertions.assertFalse(score.isEnabled(ScoreScreen.SAVE_REPLAY_CONTROL));
+
         // A multiplayer game's written replay enables Watch Replay.
         score.setWatchedReplay(Path.of(WATCHED_REPLAY_FILE));
 

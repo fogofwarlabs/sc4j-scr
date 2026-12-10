@@ -65,6 +65,7 @@ final class TriggerRecordCodecTest {
      */
     private static final int FINISHED_ACTION_INDEX = 0x40;
 
+
     @Test
     void export_record_should_preserve_every_byte_of_the_record() {
         byte[] source = new byte[TriggerRecordCodec.RECORD_SIZE];
@@ -96,12 +97,11 @@ final class TriggerRecordCodecTest {
 
     @Test
     void load_all_players_resource_should_keep_registrations_before_unsupported_selector() {
+        int[] playerTypes = {PlayerTypes.HUMAN, PlayerTypes.HUMAN, PlayerTypes.NONE, PlayerTypes.NONE, PlayerTypes.NONE, PlayerTypes.NONE,
+                             PlayerTypes.NONE, PlayerTypes.NONE};
         ScrTriggerContext context = new ScrTriggerContext();
 
-        context.initializeClassicPlayerRecords(TriggerPlayerScenario.createPlayers(new int[]{PlayerTypes.HUMAN, PlayerTypes.HUMAN,
-                                                                                             PlayerTypes.NONE, PlayerTypes.NONE, PlayerTypes.NONE,
-                                                                                             PlayerTypes.NONE, PlayerTypes.NONE, PlayerTypes.NONE},
-                                                                                   new byte[PlayerTable.PLAYABLE_PLAYER_SLOTS]));
+        context.initializeClassicPlayerRecords(TriggerPlayerScenario.createPlayers(playerTypes, new byte[PlayerTable.PLAYABLE_PLAYER_SLOTS]));
 
         byte[] source = new byte[TriggerRecordCodec.RECORD_SIZE + 11];
 
@@ -148,6 +148,7 @@ final class TriggerRecordCodecTest {
         context.loadAllPlayersResource(source);
         context.initializeEvaluation(PlayerProgressTestUtils.createUnitAccounting(), new PlayerRelations(playerTypes, false, false, false),
                                      new int[ScrTriggerContext.CONTROL_COUNT]);
+
         ScrTriggerSystem.update(context, FRAME_DURATION, REPLAY_GAME, 0, 0);
         ScrTriggerSystem.update(context, FRAME_DURATION, REPLAY_GAME, 0, 0);
 
@@ -158,11 +159,10 @@ final class TriggerRecordCodecTest {
 
         Assertions.assertArrayEquals(expected, context.getPlayerRecord(0, 0));
         Assertions.assertArrayEquals(expected, context.getPlayerRecord(1, 0));
-        Assertions.assertArrayEquals(source,
-                                     TriggerRecordCodec.exportRecord(TriggerRecordCodec.createExecution(
-                                             TriggerRecordCodec.decodeDefinition(source, 0), source, 0
-                                     )),
-                                     "The shared definition is unchanged.");
+
+        ScrRunningTrigger execution = TriggerRecordCodec.createExecution(TriggerRecordCodec.decodeDefinition(source, 0), source, 0);
+
+        Assertions.assertArrayEquals(source, TriggerRecordCodec.exportRecord(execution), "The shared definition is unchanged.");
         Assertions.assertEquals(WALK_END_PLAYER, context.getCurrentPlayerIndex());
         Assertions.assertNotNull(context.getAccountingSnapshot());
     }

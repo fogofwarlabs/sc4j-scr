@@ -40,8 +40,6 @@ public final class ScrRallyPoints implements RallyPoints {
 
     /**
      * Resolves what this system uses from the game. Called once, after every system exists.
-     * <p>
-     * Binds the SC:R game system of the game.
      *
      * @param game the game
      */
@@ -51,7 +49,7 @@ public final class ScrRallyPoints implements RallyPoints {
     }
 
     /**
-     * Reads the rally point of a producer: its native rally position, the position of its rally target unit when the point was set on one.
+     * Reads the rally point of a producer.
      *
      * @param producer the producing unit
      * @param point    receives the rally point
@@ -74,7 +72,7 @@ public final class ScrRallyPoints implements RallyPoints {
     }
 
     /**
-     * Finds the unit a producer's rally point targets: its native rally target unit.
+     * Finds the unit a producer's rally point targets.
      *
      * @param producer the producing unit
      * @return the target unit, or {@code null} if the producer has no rally point, a point rally point or a target that left the game
@@ -91,13 +89,13 @@ public final class ScrRallyPoints implements RallyPoints {
 
 
     /**
-     * Checks whether a producer may have a rally point. The owner of the producer is the player the check is for.
+     * Checks whether a producer may have a rally point, for the producer's owner.
      * <p>
-     * The native order rules of the rally-to-point order ({@link ScrOrderSystem#checkNativeOrder}), which are the same for every player, then the
-     * rally trait of its type.
+     * Checks the native order rules of the rally-to-point order ({@link ScrOrderSystem#checkNativeOrder}), then the rally trait of the
+     * producer's type; a type without the trait gets {@link ActionVerdict#UNSUPPORTED}.
      *
      * @param producer the producing unit
-     * @return {@link ActionVerdict#ALLOWED} if a rally point can be set, the verdict of the order rules, or {@link ActionVerdict#UNSUPPORTED} for a type without the rally trait
+     * @return {@link ActionVerdict#ALLOWED} if a rally point can be set, else why not
      * @throws IllegalArgumentException if the producer is not an SC:R unit
      * @throws IllegalStateException    if the system is not attached
      * @throws NullPointerException     if the world was built without game data
@@ -108,10 +106,9 @@ public final class ScrRallyPoints implements RallyPoints {
     }
 
     /**
-     * Sets the rally point of a producer after checking it ({@link #checkRallyPoint}): the units it makes from now on are sent there.
+     * Sets the rally point of a producer after checking it ({@link #checkRallyPoint}).
      * <p>
-     * The check takes the point as the target of the rally-to-point order, which refuses a point outside the map
-     * ({@link ActionVerdict#INVALID_TARGET}); the native rally-to-point order clears the rally target unit and keeps the position.
+     * A point outside the map is refused ({@link ActionVerdict#INVALID_TARGET}). Setting the point clears the rally target unit.
      *
      * @param producer the producing unit
      * @param x        the x coordinate of the rally point
@@ -139,8 +136,7 @@ public final class ScrRallyPoints implements RallyPoints {
     }
 
     /**
-     * Sets the rally point of a producer to a unit after checking it ({@link #checkRallyPoint}): the units it makes from now on are sent to the
-     * unit.
+     * Sets the rally point of a producer to a unit after checking it ({@link #checkRallyPoint}).
      * <p>
      * The check takes the unit as the target of the rally-to-unit order; the native rally-to-unit order keeps the unit as the rally target unit
      * and its position as the rally position.
@@ -168,9 +164,7 @@ public final class ScrRallyPoints implements RallyPoints {
     }
 
     /**
-     * Removes the rally point of a producer: the units it makes stay where they appear.
-     * <p>
-     * Its rally fields return to those of a new unit, without position and target unit.
+     * Removes the rally point of a producer.
      *
      * @param producer the producing unit
      * @throws IllegalArgumentException if the producer is not an SC:R unit
@@ -185,8 +179,7 @@ public final class ScrRallyPoints implements RallyPoints {
     }
 
     /**
-     * Sends a unit a producer made to the producer's rally point, if it has one: the native rally order ({@link UnitRally#issueRallyOrder}), Follow
-     * for a rally target unit of the unit's owner and Move otherwise, with the instruction limit of the current frame.
+     * Sends a unit a producer made to the producer's rally point, if it has one.
      *
      * @param producer the producing unit
      * @param unit     the unit it made
@@ -206,6 +199,11 @@ public final class ScrRallyPoints implements RallyPoints {
     /**
      * Checks the native order rules of a rally order with its target ({@link ScrOrderSystem#checkNativeOrder}), then the rally trait of the
      * producer's type.
+     *
+     * @param producer    the producing unit
+     * @param rallyOrder  the rally order
+     * @param rallyTarget the target of the rally order
+     * @return {@link ActionVerdict#ALLOWED} if a rally point can be set, the verdict of the order rules, or {@link ActionVerdict#UNSUPPORTED} for a type without the rally trait
      */
     private @NotNull ActionVerdict checkRallyPoint(org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit producer,
                                                    @NotNull OrderType rallyOrder, @NotNull OrderTarget rallyTarget) {

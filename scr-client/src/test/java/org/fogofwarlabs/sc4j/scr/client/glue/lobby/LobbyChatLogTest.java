@@ -26,9 +26,8 @@ import java.util.Locale;
 import java.util.Set;
 
 /**
- * Checks the chat log's rectangle in a chat page after the page's style cascade, the log of a page with a text field down to the field, the
- * text field being the screens' framed one, that a log stays the chat's log when the screen it replaced closes, which entries the text
- * presenter shows, and that the logs of one chat share the shown text of each entry.
+ * Verifies the chat log's rectangle and framed text field in a chat page, that a log keeps listening when the screen it replaced closes, which
+ * entries the text presenter shows, and that the logs of one chat share the shown text of each entry.
  */
 final class LobbyChatLogTest {
     /**
@@ -62,6 +61,7 @@ final class LobbyChatLogTest {
     private static final float GLOBAL_PADDING_LEFT = 7;
     private static final float GLOBAL_PADDING_TOP = 2;
     private static final float FIELD_GAP = 4;
+
     private static final int SELF_KEY = 1;
     private static final int ZERATUL_KEY = 2;
 

@@ -14,8 +14,8 @@ import org.jetbrains.annotations.NotNull;
 import java.io.IOException;
 
 /**
- * Applies map graphics-cache, visibility reset and reveal-cheat passes. Control fields retain their encoded widths. Input controls and diagnostic
- * snapshots do not share mutable storage.
+ * Holds the map visibility controls (the shared mode byte, the cheat flags, the display byte and the refresh controls, each kept at its stored
+ * width) and applies the graphics-cache refresh, the visibility reset and the reveal cheats to the map.
  */
 public final class MapVisibility {
     /**
@@ -82,8 +82,8 @@ public final class MapVisibility {
     /**
      * Creates the graphics-cache WORDs: the megatile ID of every tile with the tile ID's high bit.
      *
-     * @param map     the map with the already normalized MTXM tile IDs
-     * @param terrain the original installed CV5 records
+     * @param map     the map with the normalized MTXM tile IDs
+     * @param terrain the installed CV5 records
      * @return the initialized graphics-cache WORDs
      */
     public static int @NotNull [] createGraphicsCache(@NotNull GameMap map, @NotNull TerrainTileset terrain) {
@@ -109,7 +109,7 @@ public final class MapVisibility {
     /**
      * Creates a {@link MapVisibility} instance with the retained rendering and visibility controls.
      *
-     * @param terrain  the original installed CV5 records
+     * @param terrain  the installed CV5 records
      * @param controls the shared mode BYTE, the cheat DWORD, the display BYTE, the graphics refresh BYTE and the display refresh DWORD, in that order
      * @throws IllegalArgumentException if the control array does not hold the five fields
      */
@@ -136,7 +136,7 @@ public final class MapVisibility {
     }
 
     /**
-     * @return the shared original cheat bit field
+     * @return the shared cheat bit field
      */
     public int getCheatFlags() {
         return this.cheatFlags;
@@ -152,7 +152,7 @@ public final class MapVisibility {
     }
 
     /**
-     * @return an independent snapshot of the controls in the constructor's order
+     * @return a copy of the controls in the constructor's order
      */
     public int @NotNull [] getControlSnapshot() {
         return new int[]{this.visibilityOverride, this.cheatFlags, this.visibilityFlags, this.graphicsDirty, this.displayDirty};
@@ -301,14 +301,14 @@ public final class MapVisibility {
     }
 
     /**
-     * Mixes the synchronized controls into a diagnostic hash: the visibility override, the cheat flags and the visibility flags. The graphics and
-     * display dirty bytes follow the local creep graphics and stay out.
+     * Mixes the synchronized controls into a diagnostic hash: the cheat flags and the visibility flags. The visibility override, the session
+     * mode that a network game sets and its replay playback clears, stays out, and so do the graphics and display dirty bytes, which follow the
+     * local creep graphics.
      *
      * @param hash the preceding diagnostic hash
      * @return the hash including the synchronized controls
      */
     public int computeStateHash(int hash) {
-        hash = HASH_MULTIPLIER * hash + this.visibilityOverride;
         hash = HASH_MULTIPLIER * hash + this.cheatFlags;
         hash = HASH_MULTIPLIER * hash + this.visibilityFlags;
 

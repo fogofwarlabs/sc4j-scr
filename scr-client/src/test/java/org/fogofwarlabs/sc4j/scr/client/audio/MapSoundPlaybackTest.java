@@ -23,7 +23,7 @@ import java.util.List;
 
 /**
  * Checks that map sound files play on the native number of map sound channels and that a map sound started while every channel plays does not
- * replace a playing one, so a long map music keeps playing under short trigger sounds.
+ * replace a playing one.
  */
 final class MapSoundPlaybackTest {
     private static final int SAMPLE_RATE = 22050;
@@ -39,6 +39,7 @@ final class MapSoundPlaybackTest {
      * The RIFF size field counts the file from the WAVE tag on.
      */
     private static final int RIFF_SIZE_EXCLUDED = 8;
+
     private static final int VOLUME = 100;
 
     /**
@@ -61,7 +62,7 @@ final class MapSoundPlaybackTest {
     }
 
     /**
-     * Creates the sound files of a provider without resources: map sound data needs none.
+     * Creates the sound files of a provider without resources.
      *
      * @return the sound files
      */

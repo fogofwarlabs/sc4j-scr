@@ -16,6 +16,8 @@ import java.nio.ByteBuffer;
  */
 final class MapTriggerScoreTest {
     private static final int FRAME_DURATION = GameSpeed.FASTEST_DURATION;
+    private static final int LEADERBOARD_UPDATE_CALLS = 40;
+
     /**
      * The replay mode argument while replaying.
      */
@@ -24,7 +26,6 @@ final class MapTriggerScoreTest {
      * The local player of a replay observer, outside the playable slots.
      */
     private static final int REPLAY_OBSERVER = 8;
-    private static final int LEADERBOARD_UPDATE_CALLS = 40;
 
     /**
      * Writes one condition and its score operands.

@@ -8,31 +8,37 @@ import org.junit.jupiter.api.Test;
 import java.util.function.ToDoubleFunction;
 
 /**
- * Checks the first visible character of the caret-following and end-following scroll modes and the drawn caret.
+ * Verifies the first visible character of the caret-following and end-following scroll modes and the drawn caret.
  */
 final class EditTextTest {
     private static final int TYPED_MAXIMUM_LENGTH = 78;
     private static final long TIME = 0;
+
     /**
      * The fixed advance of every character in interface pixels.
      */
     private static final float CHARACTER_ADVANCE = 10;
+
     /**
      * Ten pixels per character.
      */
     private static final @NotNull ToDoubleFunction<String> ADVANCE = character -> CHARACTER_ADVANCE;
+
     /**
      * The width of a text at ten pixels per character.
      */
     private static final @NotNull ToDoubleFunction<String> MEASURE = text -> text.length() * CHARACTER_ADVANCE;
+
     /**
      * The interface x where the visible text was drawn.
      */
     private static final float TEXT_LEFT = 100;
+
     /**
      * The text room in interface pixels: four and a half characters.
      */
     private static final float ROOM = 45;
+
     /**
      * The highlighted caret glyph followed by the normal text color code.
      */

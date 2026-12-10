@@ -29,24 +29,24 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Checks that the shared game rules outside the computer player handle a unit of an added unit type as a unit of its base type, with the values
- * of its own type: the upgrade modifiers of the stats, the technologies an ownership transfer grants, the per-type queries of cloaking and weapons,
- * and a whole fight of upgraded copies of the Marine and the Medic.
+ * Checks that the shared game rules handle a unit of an added unit type as a unit of its base type.
  */
 @RequiresInstallation
 final class AddedUnitRulesTest {
     /**
-     * The offset of the created units below the human player's town center.
+     * The offset of the created units below the human player's town center, in pixels.
      */
     private static final int UNIT_OFFSET_Y = 96;
+
     /**
-     * The scripted fight: a wave of Marines and Medics of the human player with their upgrades, created below its town center, attack-moves to
-     * the computer's town center and the game runs on for a fixed number of frames.
+     * The scripted fight: the units of the human player's wave, every how many units a Medic is created, the spacing of the units in pixels and
+     * the frames the fight runs.
      */
     private static final int WAVE_SIZE = 8;
     private static final int MEDIC_INTERVAL = 4;
     private static final int WAVE_SPACING = 24;
     private static final int FIGHT_FRAMES = 2400;
+
     /**
      * The maximum energy, sight range and armor the modifiers start from: any value the upgrades change.
      */
@@ -55,6 +55,7 @@ final class AddedUnitRulesTest {
     private static final int ARMOR = 1 << 8;
 
     private static @Nullable GameData gameData;
+
     private static int addedMarine;
     private static int addedMedic;
     private static int addedGhost;
@@ -69,7 +70,8 @@ final class AddedUnitRulesTest {
     static void loadGameData() throws IOException {
         GameData installedData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath());
 
-        gameData       = installedData;
+        gameData = installedData;
+
         addedMarine    = addType(installedData, "Marine copy", ScrUnits.TERRAN_MARINE);
         addedMedic     = addType(installedData, "Medic copy", ScrUnits.TERRAN_MEDIC);
         addedGhost     = addType(installedData, "Ghost copy", ScrUnits.TERRAN_GHOST);
@@ -136,9 +138,8 @@ final class AddedUnitRulesTest {
     }
 
     /**
-     * Plays the scripted fight with Marines and Medics of two types and returns, for every frame, the units of every player without their types:
-     * pool index, owner, position, hit points, energy, primary order and order target. The rules treat both types the same exactly when the lists
-     * are equal.
+     * Plays the scripted fight with Marines and Medics of the given types and returns, for every frame, the units of every player without their
+     * types: pool index, owner, position, hit points, energy, primary order and order target.
      *
      * @param marineType the unit type of the Marines
      * @param medicType  the unit type of the Medics

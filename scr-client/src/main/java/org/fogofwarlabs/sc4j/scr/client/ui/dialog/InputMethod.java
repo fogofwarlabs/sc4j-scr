@@ -28,6 +28,7 @@ public final class InputMethod {
     private static final int INPUT_ENGLISH = 5;
     private static final int INPUT_POLISH = 6;
     private static final int INPUT_RUSSIAN = 7;
+
     /**
      * The country of traditional Chinese input ({@code zh-TW}).
      */
@@ -236,6 +237,7 @@ public final class InputMethod {
         return binding != null && binding.takingText ? binding : null;
     }
 
+
     private final @NotNull TextInputMethod method;
     private final @NotNull Sink sink;
 
@@ -264,10 +266,16 @@ public final class InputMethod {
     private boolean rejected;
 
     /**
-     * The target clause and the cursor within the shown composition, in characters.
+     * The start of the target clause within the shown composition, in characters.
      */
     private int clauseStart;
+    /**
+     * The end of the target clause within the shown composition, in characters.
+     */
     private int clauseEnd;
+    /**
+     * The cursor within the shown composition, in characters.
+     */
     private int clauseCursor;
 
     /**

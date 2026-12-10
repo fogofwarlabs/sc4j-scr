@@ -40,9 +40,7 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 
 /**
- * Checks the build prerequisites of producers, the build, train and morph requests of a selected producer and their resource, queue and order
- * effects, and the previews of the native Train, Unit Morph and Cancel Train commands, which get the verdicts of their execution and change
- * nothing.
+ * Checks the build prerequisites of producers and the train, morph and Cancel Train requests of a selected producer with their previews.
  */
 @RequiresInstallation
 final class UnitProductionTest {
@@ -50,6 +48,7 @@ final class UnitProductionTest {
      * The tileset of the test maps.
      */
     private static final int TILESET = 0;
+
     /**
      * The command player of the test, the owner of the test units.
      */
@@ -87,6 +86,7 @@ final class UnitProductionTest {
     private static final int ZERG_RACE = 0;
     private static final int TERRAN_RACE = 1;
     private static final int PROTOSS_RACE = 2;
+
     private static final int LOCAL_PLAYER_INDEX = 8;
     private static final int HANDLE_WIDTH_BYTES = 2;
 
@@ -107,10 +107,12 @@ final class UnitProductionTest {
      */
     private static final int EMPTY_CANCEL_SLOT = 2;
     private static final int LAST_OCCUPIED_CANCEL_SLOT = 254;
+
     private static final int STALE_SECONDARY_STATE = 9;
     private static final int RETAINED_SECONDARY_STATE = 7;
     private static final int TRAIN_ORDER = 38;
     private static final int ZERG_UNIT_MORPH_ORDER = 42;
+
     private static final int LARVA_TYPE = 35;
     private static final int DRONE_TYPE = 41;
     private static final int LURKER_TYPE = 103;
@@ -133,6 +135,7 @@ final class UnitProductionTest {
             gameData.close();
         }
     }
+
 
     private static @NotNull Game createState(int workerType) {
         Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, TILESET, new int[MAP_TILE_COUNT]), 0);
@@ -337,7 +340,6 @@ final class UnitProductionTest {
         Player player = game.getPlayerTable().getPlayer(PLAYER);
 
         Assertions.assertNotNull(player);
-
         Assertions.assertEquals(INITIAL_MINERALS, player.getMinerals());
         Assertions.assertEquals(EMPTY_QUEUE_TYPE, probe.getFirstBuildQueueType());
         Assertions.assertEquals(0, game.getRandom().getTotalRandomCounts());
@@ -369,7 +371,6 @@ final class UnitProductionTest {
             Player player = game.getPlayerTable().getPlayer(PLAYER);
 
             Assertions.assertNotNull(player);
-
             Assertions.assertEquals(MINERALS_AFTER_TRAINING, player.getMinerals());
             Assertions.assertEquals(TRAIN_ORDER, producer.getSecondaryOrder());
             Assertions.assertEquals(0, producer.getSecondaryOrderState());
@@ -488,7 +489,6 @@ final class UnitProductionTest {
         OrderPool ordersAfterMorph = game.getOrderPool();
 
         Assertions.assertNotNull(ordersAfterMorph);
-
         Assertions.assertEquals(0, ordersAfterMorph.getAllocatedCount());
         Assertions.assertEquals(EMPTY_QUEUE_TYPE, first.getFirstBuildQueueType());
 
@@ -558,7 +558,6 @@ final class UnitProductionTest {
             Player player = game.getPlayerTable().getPlayer(PLAYER);
 
             Assertions.assertNotNull(player);
-
             Assertions.assertEquals(INITIAL_MINERALS, player.getMinerals());
             Assertions.assertEquals(EMPTY_QUEUE_TYPE, producer.getFirstBuildQueueType());
         }

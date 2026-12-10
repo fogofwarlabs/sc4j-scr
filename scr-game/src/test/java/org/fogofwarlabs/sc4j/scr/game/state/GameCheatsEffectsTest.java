@@ -33,9 +33,11 @@ final class GameCheatsEffectsTest {
 
     private static final int HUMAN_PLAYER = 0;
     private static final int COMPUTER_PLAYER = 1;
+
     private static final int ZERG_SUPPLY_COUNTERS = 0;
     private static final int HALF_SUPPLY_REQUEST = 2;
     private static final int HALF_SUPPLY_CAP = 400;
+
     private static final int ENERGY_SHIFT = 8;
     /**
      * The energy points of the unit, the points it spends, the points it keeps after spending and the points of a request it cannot afford.
@@ -73,7 +75,6 @@ final class GameCheatsEffectsTest {
         game.getPlayerTable().setPlayer(COMPUTER_PLAYER, new Player(COMPUTER_PLAYER, COMPUTER_PLAYER, PlayerTypes.COMPUTER, 0, 0));
 
         PlayerUpgrades upgrades = PlayerProgressTestUtils.createPlayerUpgrades(true);
-
         GameData activeGameData = gameData;
 
         Assertions.assertNotNull(activeGameData);

@@ -5,8 +5,8 @@ import org.fogofwarlabs.sc4j.engine.client.console.ConsoleCommandRegistry;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Registers SC:R's camera zoom and drag-panning commands, which the camera driver of each game screen registers after the engine camera commands
- * ({@link org.fogofwarlabs.sc4j.scr.client.world.ScrCameraDriver#registerCommands}): its {@code /zoom} replaces the engine's. Wheel zoom starts
+ * Registers the SC:R camera zoom and drag-panning commands after the engine camera commands
+ * ({@link org.fogofwarlabs.sc4j.scr.client.world.ScrCameraDriver#registerCommands}); {@code /zoom} replaces the engine's command. Wheel zoom starts
  * enabled in the replay viewer and disabled in live games; drag panning starts disabled. Neither choice is saved across launches. Zoom changes
  * animate about the pointer or the view center. While the game locks the zoom ({@link Target#isZoomLocked}), the commands leave it as it is.
  */
@@ -53,7 +53,7 @@ public final class CameraCommands {
         boolean hasGameView();
 
         /**
-         * @return {@code true} if the game blocks the client's zoom, so that the zoom stays, {@code false} otherwise
+         * @return {@code true} if the game blocks the client's zoom, {@code false} otherwise
          */
         boolean isZoomLocked();
 
@@ -71,7 +71,7 @@ public final class CameraCommands {
     }
 
     /**
-     * Registers {@code /zoom} and {@code /pan}; a command of the same name registered before is replaced.
+     * Registers {@code /zoom} and {@code /pan}, replacing commands of the same name.
      *
      * @param registry the command registry
      * @param target   where the commands act

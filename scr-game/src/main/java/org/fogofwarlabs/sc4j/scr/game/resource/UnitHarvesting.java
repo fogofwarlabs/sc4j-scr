@@ -32,12 +32,12 @@ import java.util.List;
 /**
  * Executes worker resource orders against retained movement targets and pooled orders.
  * <p>
- * The resource state of the native unit union is registered as unit pool columns ({@link #RESOURCE_COLUMNS}): the
- * resource amount, the resource area, the computer claim byte and the being-gathered byte. The columns keep their values
- * when a slot is reused, as the union fields do; unit creation and the unit reset methods set them.
+ * The resource state of a unit is registered as unit pool columns ({@link #RESOURCE_COLUMNS}): the resource amount, the resource area, the
+ * computer claim byte and the being-gathered byte. The columns keep their values when a slot is reused; unit creation and the unit reset
+ * methods set them.
  * <p>
- * The worker gathering state of the native unit union is registered as unit pool columns ({@link #WORKER_COLUMNS}): the
- * target resource position, the gathering byte and the carried amount, with the same reuse rule as the resource state.
+ * The worker gathering state is registered as unit pool columns ({@link #WORKER_COLUMNS}): the target resource position, the gathering byte and
+ * the carried amount, with the same reuse rule as the resource state.
  */
 public final class UnitHarvesting {
     /**
@@ -525,7 +525,7 @@ public final class UnitHarvesting {
     /**
      * Hides a gas gatherer, waits for extraction, then searches the actual structure exit.
      * <p>
-     * Initial hiding and the harvest timer can return before exit placement; failed placement sets a retry timer before returning.
+     * Returns after hiding the worker and while the harvest timer runs; when no exit position is found, sets a retry timer and returns.
      *
      * @param worker           the gas gatherer
      * @param instructionLimit the order and carrying-image instruction budget
@@ -619,7 +619,7 @@ public final class UnitHarvesting {
             return;
         }
 
-        // Reset the next, current and facing directions before moving out of the gas structure.
+        // Resets the next, current and facing directions before the worker leaves the gas structure.
         worker.resetDirection(this.game, heading);
         this.game.getUnitPositioning().move(worker, position[UnitPositioning.X_INDEX], position[UnitPositioning.Y_INDEX]);
         this.game.getUnitVisibility().show(worker, this.game.getUnitSystem().requireUnitCreationContext().isFoliageEnabled());
@@ -705,8 +705,6 @@ public final class UnitHarvesting {
 
     /**
      * Releases a worker's claim on a resource and lets the first eligible waiting worker of its gathering queue begin gathering.
-     * <p>
-     * The worker's claim clears before the null-resource return.
      *
      * @param worker           the releasing worker
      * @param resource         the claimed resource, or {@code null} to only clear the worker's claim
@@ -764,10 +762,8 @@ public final class UnitHarvesting {
     /**
      * Returns carried resources at an active depot and resumes the saved resource target or computer order.
      * <p>
-     * The follow-up order is queued and finished before carrying-image removal and player resource accounting.
-     * <p>
-     * The carrying-image storage check follows queueing and order completion. Resource credit and the carrying-state reset follow successful
-     * image removal.
+     * The follow-up order is queued and finished before the carrying images are removed; the owner is credited and the carrying state is reset
+     * after the removal.
      *
      * @param worker           the returning worker
      * @param instructionLimit the order transition animation budget

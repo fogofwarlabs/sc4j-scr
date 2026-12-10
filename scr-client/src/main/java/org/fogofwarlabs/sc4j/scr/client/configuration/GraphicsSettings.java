@@ -14,12 +14,10 @@ public final class GraphicsSettings {
      * The lowest display gamma value.
      */
     public static final int MINIMUM_GAMMA = 60;
-
     /**
      * The highest display gamma value.
      */
     public static final int MAXIMUM_GAMMA = 140;
-
     /**
      * The neutral {@code Gamma} value (factor {@code 1.0}, the identity ramp).
      */
@@ -29,12 +27,10 @@ public final class GraphicsSettings {
      * The windowed display mode.
      */
     public static final int WINDOWED = 0;
-
     /**
      * The default desktop-resolution fullscreen mode.
      */
     public static final int WINDOWED_FULLSCREEN = 1;
-
     /**
      * The fullscreen video mode.
      */

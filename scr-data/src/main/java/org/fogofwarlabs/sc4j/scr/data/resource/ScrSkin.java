@@ -169,7 +169,7 @@ public final class ScrSkin {
     }
 
     /**
-     * Returns the image whose anim an image shares: both load the same texture sheet, so their textures and frame placement are the same.
+     * Returns the image whose anim an image shares; both images use the same texture sheet.
      *
      * @param image the image ID
      * @return the lowest image drawn by the same anim, {@code image} itself when no lower image shares it

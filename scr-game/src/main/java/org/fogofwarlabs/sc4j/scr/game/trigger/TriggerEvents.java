@@ -11,15 +11,13 @@ import org.jetbrains.annotations.Nullable;
  * {@link ScrTriggerContext#completeCenterView()}.
  * <p>
  * Trigger actions fill the queue; {@link ScrTriggerSystem#update} clears it when the next trigger update begins. The client
- * presents the queue with {@link #present}, which clears it after the complete presentation pass returns normally,
- * including events handled as normal no-ops, so a batch is presented once even when no trigger update follows. A
- * presentation failure retains the batch and any earlier effects. Readers that do not acknowledge the queue retain the
- * producer-owned reset lifecycle.
+ * presents the queue with {@link #present}, which clears it after the complete presentation pass returns normally; a
+ * presentation failure retains the batch and any earlier effects.
  */
 public final class TriggerEvents {
     /**
      * Display Text Message or the text of a Transmission: {@code first} is the map string index, {@code second} is
-     * {@code 1} when action flag {@code 0x4} forces display regardless of the subtitle option, {@code third} is a minimum
+     * {@code 1} when {@link TriggerFlags#ACTION_ALWAYS_DISPLAY} forces display regardless of the subtitle option, {@code third} is a minimum
      * display time in milliseconds ({@code 0} for Display Text).
      */
     public static final int TEXT = 1;

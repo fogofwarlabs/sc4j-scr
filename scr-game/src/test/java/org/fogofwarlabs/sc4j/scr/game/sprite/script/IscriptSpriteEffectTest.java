@@ -38,6 +38,7 @@ final class IscriptSpriteEffectTest {
      * The seed of the game random generator.
      */
     private static final int RANDOM_SEED = 1;
+
     /**
      * The script offset of a {@code spruluselo} instruction.
      */
@@ -54,6 +55,19 @@ final class IscriptSpriteEffectTest {
      * The opcode of {@code lowsprul}.
      */
     private static final int LOW_UNDERLAY_OPCODE = 0x11;
+    /**
+     * The operand of {@code lowsprul} that holds the sprite type.
+     */
+    private static final int SPRITE_OPERAND = 0;
+    /**
+     * The operand of {@code lowsprul} that holds the horizontal offset.
+     */
+    private static final int OFFSET_X_OPERAND = 1;
+    /**
+     * The operand of {@code lowsprul} that holds the vertical offset.
+     */
+    private static final int OFFSET_Y_OPERAND = 2;
+
     /**
      * The elevation level of the source sprite.
      */
@@ -75,6 +89,11 @@ final class IscriptSpriteEffectTest {
      */
     private static final int LOWERING_DIRECTION = 8;
     /**
+     * The elevation level of a {@code lowsprul} sprite.
+     */
+    private static final int LOW_ELEVATION = 1;
+
+    /**
      * The capacity of the image pool of the elevation test.
      */
     private static final int IMAGE_POOL_CAPACITY = 16;
@@ -90,6 +109,15 @@ final class IscriptSpriteEffectTest {
      * The capacity of the effect pool of the birth effect test.
      */
     private static final int BIRTH_EFFECT_POOL_CAPACITY = 4;
+    /**
+     * The instruction limit of the sprite executions and effect updates.
+     */
+    private static final int INSTRUCTION_LIMIT = 10000;
+    /**
+     * The effect updates the birth effect may take to end.
+     */
+    private static final int UPDATE_LIMIT = 200;
+
     /**
      * The horizontal position of the source sprite.
      */
@@ -111,9 +139,10 @@ final class IscriptSpriteEffectTest {
      */
     private static final int SOURCE_OFFSET_Y = -2;
     /**
-     * The instruction limit of the sprite executions and effect updates.
+     * The pool index of the source unit.
      */
-    private static final int INSTRUCTION_LIMIT = 10000;
+    private static final int UNIT_POOL_INDEX = 1;
+
     /**
      * The horizontal source position plus the horizontal image offset.
      */
@@ -123,17 +152,9 @@ final class IscriptSpriteEffectTest {
      */
     private static final int EFFECT_BASE_Y = 118;
     /**
-     * The elevation level of a {@code lowsprul} sprite.
-     */
-    private static final int LOW_ELEVATION = 1;
-    /**
      * The visibility flags of a sprite visible to every player.
      */
     private static final int ALL_PLAYERS_VISIBILITY = 255;
-    /**
-     * The effect updates the birth effect may take to end.
-     */
-    private static final int UPDATE_LIMIT = 200;
     /**
      * The effect count after the underlay instruction: the spawned effect.
      */
@@ -142,22 +163,6 @@ final class IscriptSpriteEffectTest {
      * The owner of the spawned effect sprite.
      */
     private static final int EFFECT_OWNER = 0;
-    /**
-     * The operand of {@code lowsprul} that holds the sprite type.
-     */
-    private static final int SPRITE_OPERAND = 0;
-    /**
-     * The operand of {@code lowsprul} that holds the horizontal offset.
-     */
-    private static final int OFFSET_X_OPERAND = 1;
-    /**
-     * The operand of {@code lowsprul} that holds the vertical offset.
-     */
-    private static final int OFFSET_Y_OPERAND = 2;
-    /**
-     * The pool index of the source unit.
-     */
-    private static final int UNIT_POOL_INDEX = 1;
 
     @Test
     void execute_sprite_should_lower_directional_underlay_elevation_and_saturate_at_zero() throws Exception {

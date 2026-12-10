@@ -48,9 +48,7 @@ import java.util.HexFormat;
 import java.util.List;
 
 /**
- * Checks installed game data loading: image and unit tables, image file lookups, special overlay offsets, table copies and the content they
- * start from, the files one game copy is given, the registration of its content in a run's game definition, the sprite sheet every image names
- * and the state snapshot of a game copy.
+ * Checks the loading of the installed game data and its game copies, game files, content registration and state snapshot.
  */
 @RequiresInstallation
 final class GameDataTest {
@@ -58,19 +56,24 @@ final class GameDataTest {
      * The number of units whose target acquisition range the loading changes.
      */
     private static final int CHANGED_RANGE_COUNT = 45;
+
     private static final int BYTE_MASK = 0xFF;
+
     /**
      * The elements past a field's end that the overrun check reads.
      */
     private static final int OVERRUN_ELEMENTS = 8;
+
     private static final int GAME_COPY_HIT_POINT_INCREASE = 256;
     private static final int SCENARIO_COPY_HIT_POINT_INCREASE = 512;
+
     /**
      * The canvas side of the frames a game file gives an image, and the position the game file gives a special overlay.
      */
     private static final int GAME_FILE_CANVAS = 8;
     private static final byte GAME_FILE_OVERLAY_X = 9;
     private static final byte GAME_FILE_OVERLAY_Y = -7;
+
     /**
      * The byte offset of the frame count in a special overlay file.
      */
@@ -104,6 +107,7 @@ final class GameDataTest {
     private static final int WRITTEN_OVERLAY_COUNT = 45;
 
     private static final @NotNull String TARGET_ACQUISITION_RANGE = "Target Acquisition Range";
+
     private static final @NotNull String HASH_ALGORITHM = "SHA-256";
     /**
      * The digests of the damage overlay counts of every image and of the initialized target acquisition ranges of every unit.

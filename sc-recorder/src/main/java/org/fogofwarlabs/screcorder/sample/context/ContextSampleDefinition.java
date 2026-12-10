@@ -42,8 +42,7 @@ public final class ContextSampleDefinition extends SampleDefinition<ContextSampl
     };
 
     /**
-     * Clears the context bytes that are not simulation state: the loaded map or replay path (it names the recorder's per-session directory) and the
-     * screen tile position of the local view.
+     * Clears the context bytes that are not simulation state: the loaded map or replay path and the screen tile position of the local view.
      *
      * @param memory the raw context image
      */

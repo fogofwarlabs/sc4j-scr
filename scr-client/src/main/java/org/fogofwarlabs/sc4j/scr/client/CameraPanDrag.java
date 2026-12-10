@@ -6,9 +6,9 @@ import org.fogofwarlabs.sc4j.engine.client.input.PointerDrag;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * The camera drag of {@code /pan} (a client feature): the camera moves against the client's pointer while the button that started the drag is
- * held, and that button's release ends it. The pointer capture's moves only tell the drag that the pointer moved; it reads the client's pointer
- * in framebuffer pixels.
+ * Moves the camera of {@code /pan} against the client's pointer while the button that started the drag is held; that button's release ends it.
+ * <p>
+ * The capture's moves only signal a pointer movement; the drag reads the client's pointer in framebuffer pixels.
  */
 final class CameraPanDrag implements PointerDrag {
     /**
@@ -45,9 +45,12 @@ final class CameraPanDrag implements PointerDrag {
 
     private @NotNull PointerButton button;
     /**
-     * The pointer position the camera last moved from, in framebuffer pixels.
+     * The pointer column the camera last moved from, in framebuffer pixels.
      */
     private float lastX;
+    /**
+     * The pointer row the camera last moved from, in framebuffer pixels.
+     */
     private float lastY;
 
     /**
@@ -78,10 +81,12 @@ final class CameraPanDrag implements PointerDrag {
     }
 
     /**
-     * Moves the camera against the client's pointer movement since the last position.
+     * Follows a pointer move while the drag runs.
+     * <p>
+     * Moves the camera against the client's pointer movement since the last position; {@code x} and {@code y} are not used.
      *
-     * @param x the pointer column in the units of the capture, unused
-     * @param y the pointer row in the units of the capture, unused
+     * @param x the pointer column
+     * @param y the pointer row
      */
     @Override
     public void move(float x, float y) {
@@ -97,8 +102,10 @@ final class CameraPanDrag implements PointerDrag {
     }
 
     /**
+     * Takes a button release while the drag runs and runs the drag's release action if the release ends the drag.
+     *
      * @param event the button release
-     * @return {@code true} for the release of the button that started the drag, {@code false} otherwise
+     * @return {@code true} if the release ended the drag, {@code false} if the drag goes on
      */
     @Override
     public boolean release(@NotNull InputEvent event) {
@@ -106,7 +113,9 @@ final class CameraPanDrag implements PointerDrag {
     }
 
     /**
-     * Ends the drag; the camera stays where it is.
+     * Drops the drag without its release action.
+     * <p>
+     * The camera stays where it is.
      */
     @Override
     public void cancel() {

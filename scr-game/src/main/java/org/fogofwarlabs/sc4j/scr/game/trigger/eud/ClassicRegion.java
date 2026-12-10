@@ -24,7 +24,6 @@ public interface ClassicRegion extends SnapshotContributor {
      * The mask of the low BYTE.
      */
     int BYTE_MASK = 0xFF;
-
     /**
      * The mask of a byte's position inside its aligned DWORD.
      */
@@ -199,10 +198,9 @@ public interface ClassicRegion extends SnapshotContributor {
 
     /**
      * Writes this part of the simulation state.
-     * <p>
-     * A region that shows the state of a game part writes nothing; a region with state of its own overrides this method.
      *
      * @param writer the writer of the snapshot
+     * @implSpec Writes nothing.
      */
     @Override
     default void writeSnapshot(@NotNull StateSnapshotWriter writer) {
@@ -210,11 +208,10 @@ public interface ClassicRegion extends SnapshotContributor {
 
     /**
      * Reads this part of the simulation state back, replacing the current values.
-     * <p>
-     * A region that shows the state of a game part reads nothing; a region with state of its own overrides this method.
      *
      * @param reader the reader of the snapshot
-     * @throws IOException if the snapshot ends early or its values do not fit this region
+     * @throws IOException if the snapshot ends early or its values do not fit this part
+     * @implSpec Reads nothing.
      */
     @Override
     default void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {

@@ -19,7 +19,6 @@ public final class UnitRelocation {
      */
     private static final int WORD_MASK = 0xFFFF;
 
-
     private final @NotNull Game game;
 
     /**

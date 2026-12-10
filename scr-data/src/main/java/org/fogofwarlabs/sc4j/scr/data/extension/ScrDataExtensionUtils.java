@@ -19,6 +19,7 @@ public final class ScrDataExtensionUtils {
                                                                                             .stream()
                                                                                             .map(ServiceLoader.Provider::get)
                                                                                             .toList();
+
     /**
      * The form of a map file extension in lower case.
      */
@@ -90,6 +91,7 @@ public final class ScrDataExtensionUtils {
 
         return List.copyOf(fileExtensions);
     }
+
 
     private ScrDataExtensionUtils() {
     }

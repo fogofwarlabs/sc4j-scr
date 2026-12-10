@@ -39,6 +39,7 @@ public final class ObserverOverlay {
         return new ObserverOverlay();
     }
 
+
     private ObserverOverlay() {
     }
 

@@ -75,7 +75,6 @@ final class ResourceRowLayoutTest {
         return lefts;
     }
 
-
     @Test
     void place_item_should_keep_items_in_their_slots_while_their_texts_fit() {
         float[] lefts = placeItems(new String[]{"\u0007200\u0001/200", "1000", "50000"});

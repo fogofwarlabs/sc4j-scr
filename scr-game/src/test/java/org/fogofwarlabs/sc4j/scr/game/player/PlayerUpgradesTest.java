@@ -13,8 +13,8 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 
 /**
- * Checks that player upgrade levels and maximum levels keep their byte width and take the {@code upgrades.dat} and upgrade section values, and that
- * a level, maximum level or upgrading bit access past the tables reads or writes the game-context byte it addresses.
+ * Verifies the byte width, the {@code upgrades.dat} and section values of player upgrades and the game-context bytes that accesses past the tables
+ * address.
  */
 final class PlayerUpgradesTest {
     /**
@@ -41,6 +41,7 @@ final class PlayerUpgradesTest {
      * The upgrade count of a classic upgrade section, whose levels classic storage keeps.
      */
     private static final int CLASSIC_UPGRADE_COUNT = 46;
+
     /**
      * The byte length of an {@code upgrades.dat} image.
      */
@@ -53,6 +54,7 @@ final class PlayerUpgradesTest {
      * The maximum level step between neighboring upgrades of the {@code upgrades.dat} image.
      */
     private static final int MAXIMUM_LEVEL_STEP = 17;
+
     /**
      * The largest level byte.
      */
@@ -101,6 +103,7 @@ final class PlayerUpgradesTest {
      * The first player slot.
      */
     private static final int FIRST_PLAYER = 0;
+
     /**
      * The default maximum level of {@link ScrUpgradeIds#UNUSED_60} in a created payload.
      */
@@ -117,6 +120,7 @@ final class PlayerUpgradesTest {
      * The initial state hash of the hash comparison.
      */
     private static final int INITIAL_HASH = 1;
+
     /**
      * The first player past the player slots, whose classic levels lie on the legacy upgrading bits of player {@code 0}.
      */
@@ -167,6 +171,7 @@ final class PlayerUpgradesTest {
      * A player whose classic maximum level bytes lie outside the upgrade tables, from {@link #FORCES_PLAYER_OFFSET} on.
      */
     private static final int FORCES_MAXIMUM_PLAYER = 26;
+
     /**
      * The game-context offset of the expansion BYTE, on which the upgrading bits of upgrades {@code 0..7} of player {@code 12} lie.
      */
@@ -232,6 +237,7 @@ final class PlayerUpgradesTest {
             this.contents[contextOffset] = (byte) value;
         }
     }
+
 
     private static byte @NotNull [] createPayload(int upgradeCount) {
         byte[] payload = new byte[upgradeCount * PlayerTable.SETTINGS_ROWS];

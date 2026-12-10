@@ -33,8 +33,6 @@ public final class ScrVisibilitySystem implements VisibilitySystem {
 
     /**
      * Resolves what this system uses from the game. Called once, after every system exists.
-     * <p>
-     * Binds the SC:R game system of the game.
      *
      * @param game the game
      */
@@ -103,11 +101,9 @@ public final class ScrVisibilitySystem implements VisibilitySystem {
 
     /**
      * Returns the current sight range of a unit, after its stat modifiers.
-     * <p>
-     * The range is {@link UnitVisibility#calculateSightRange} (in tiles, blindness included) times the tile size.
      *
      * @param unit the unit
-     * @return the sight range in pixels
+     * @return the sight range in world units
      * @throws IllegalArgumentException if the unit is not an SC:R unit
      * @throws IllegalStateException    if the system is not attached
      * @throws NullPointerException     if the world was built without game data

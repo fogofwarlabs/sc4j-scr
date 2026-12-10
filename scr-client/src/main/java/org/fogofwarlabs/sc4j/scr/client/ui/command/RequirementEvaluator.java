@@ -14,12 +14,10 @@ public final class RequirementEvaluator {
      * The result of an enabled button.
      */
     public static final int ENABLED = 1;
-
     /**
      * The result of a hidden button.
      */
     public static final int HIDDEN = 0;
-
     /**
      * The result of a disabled, grayed button.
      */

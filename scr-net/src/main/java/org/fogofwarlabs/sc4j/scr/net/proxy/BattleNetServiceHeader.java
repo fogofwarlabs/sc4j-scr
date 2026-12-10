@@ -57,10 +57,7 @@ public final class BattleNetServiceHeader {
      * @return the created {@link BattleNetServiceHeader} instance
      * @throws IllegalArgumentException if any value is outside the unsigned 32-bit range
      */
-    public static @NotNull BattleNetServiceHeader createRequest(long serviceId, long methodId,
-                                                                long token,
-                                                                long payloadSize,
-                                                                long serviceHash) {
+    public static @NotNull BattleNetServiceHeader createRequest(long serviceId, long methodId, long token, long payloadSize, long serviceHash) {
         long[] values = new long[FIELD_SLOTS];
 
         values[SERVICE_ID_FIELD]   = serviceId;

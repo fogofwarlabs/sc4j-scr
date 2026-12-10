@@ -41,6 +41,7 @@ public final class CommandInput {
      * stat_txt {@code 874} "Not enough life remaining."
      */
     public static final int NOT_ENOUGH_LIFE = 874;
+
     /**
      * Status panel controls {@code 2..6}: the production queue slots {@code 0..4}.
      */
@@ -57,6 +58,7 @@ public final class CommandInput {
      * Status panel control {@code 17}: the egg's unit or the add-on under construction.
      */
     public static final int EGG_ADDON_CONTROL = 17;
+
     /**
      * The status view mode of a research in progress.
      */
@@ -71,6 +73,7 @@ public final class CommandInput {
     private static final int OBSCURED_TARGET_ORDER = 2;
 
     private static final int UNIT_HANDLE_BYTES = Integer.BYTES;
+
     /**
      * Unit energy and technology costs compare with eight fractional bits.
      */
@@ -79,6 +82,7 @@ public final class CommandInput {
      * The Stim Packs test: more than {@code 10} hit points.
      */
     private static final int STIM_MINIMUM_HIT_POINTS = 0xA00;
+
     /**
      * The landing error sound (SND_Z_CANT_LAND_THERE) + race.
      */
@@ -168,6 +172,7 @@ public final class CommandInput {
             default -> false;
         };
     }
+
 
     private final @NotNull ConsoleModel console;
     private final @NotNull ScrCommandIssuer issuer;
@@ -375,8 +380,8 @@ public final class CommandInput {
     }
 
     /**
-     * Unloads one unit from the selected transport, bunker or Nydus canal: the cargo slot click of the status panel (event
-     * {@code 14/2}) sends command {@code 0x62} with the loaded unit's handle (no sound, no queueing).
+     * Unloads one unit from the selected transport, bunker or Nydus canal: the cargo slot click of the status panel sends command
+     * {@code 0x62} with the loaded unit's handle (no sound, no queueing).
      *
      * @param loaded the loaded unit
      * @return the effect

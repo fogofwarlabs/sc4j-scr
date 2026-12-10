@@ -154,6 +154,7 @@ public final class IscriptExecutor {
      * The iscript {@code Enable} animation type.
      */
     public static final int ANIMATION_ENABLE = 27;
+
     /**
      * The {@code force} argument of an animation request ({@link #runSpriteAnimation}) that also runs while the sprite's nonbreaking flag is set.
      */
@@ -1346,10 +1347,9 @@ public final class IscriptExecutor {
     }
 
     /**
-     * Creates image storage, links it before Init, and invokes the checked instruction subset.
+     * Creates an image, links it into the sprite before its Init script and runs the script within a bounded invocation.
      * <p>
-     * The supplied sprite and unit context must already be established. Sprite allocation, viewport geometry caches and complete constructor success
-     * are not established by this bounded operation. An image ended by Init is returned as recycled storage with its retained object identity.
+     * The sprite and the unit context must already exist. An image that its Init script ends is returned recycled.
      *
      * @param sprite           the owning sprite
      * @param referenceImage   the insertion reference, required when the sprite list is not empty
@@ -1402,6 +1402,7 @@ public final class IscriptExecutor {
         }
 
         this.initializeImage(image, sprite, imageType, offsetX, offsetY);
+
         IscriptExecution preview = this.acquireExecution(instructionLimit);
 
         try {
@@ -1725,7 +1726,7 @@ public final class IscriptExecutor {
     }
 
     /**
-     * Creates the actual mineral carry image and its Init overlays from the image pool.
+     * Creates the mineral carry image of a worker and its Init overlays from the image pool.
      *
      * @param worker           the carrying worker
      * @param small            whether the final partial resource chunk uses {@link ImageIds#MINERAL_CHUNK_TYPE2}

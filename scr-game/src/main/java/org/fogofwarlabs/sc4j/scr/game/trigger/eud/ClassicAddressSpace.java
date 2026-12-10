@@ -1515,11 +1515,9 @@ public final class ClassicAddressSpace implements ScrTriggerSystem.ExtendedDeath
 
     /**
      * Reads this part of the simulation state back, replacing the current values.
-     * <p>
-     * The digests of the provided regions ({@link #computeProvidedStateHash}) are made again at their next use.
      *
      * @param reader the reader of the snapshot
-     * @throws IOException if the snapshot ends early, holds another region layout or values that do not fit a region
+     * @throws IOException if the snapshot ends early or its values do not fit this part
      */
     @Override
     public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {

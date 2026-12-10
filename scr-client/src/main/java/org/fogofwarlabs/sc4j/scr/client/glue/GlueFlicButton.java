@@ -7,14 +7,15 @@ import org.jetbrains.annotations.NotNull;
 import java.util.List;
 
 /**
- * Holds the runtime state of one glue {@code FLCBTN}: its videos of both definition modes and its hover level, which its hover timer
- * moves toward full while the pointer is on the button. The screen attaches it at open and its procedure painter draws it.
+ * Holds the runtime state of one glue {@code FLCBTN}: its videos of both definition modes and its hover level, which moves toward full
+ * while the pointer is on the button.
  */
 final class GlueFlicButton extends ScrControl {
     private static final int HIGHLIGHT_STEP = 15;
     private static final int HIGHLIGHT_MAXIMUM = 100;
 
     private final @NotNull List<GlueVideo> videos;
+
     private int level;
 
     /**
@@ -27,7 +28,8 @@ final class GlueFlicButton extends ScrControl {
         super(definition);
 
         this.videos = videos;
-        this.level  = 0;
+
+        this.level = 0;
     }
 
     /**

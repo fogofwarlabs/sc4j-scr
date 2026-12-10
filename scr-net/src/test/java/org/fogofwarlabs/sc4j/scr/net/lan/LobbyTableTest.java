@@ -146,8 +146,7 @@ final class LobbyTableTest {
     private static final int SAVED_SLOT = 3;
     private static final int OTHER_SAVED_SLOT = 4;
 
-    private static @NotNull ChkFile createScenario(int @NotNull [] owners, int @NotNull [] races, int @NotNull [] forces,
-                                                   byte @Nullable [] colors) throws IOException {
+    private static @NotNull ChkFile createScenario(int @NotNull [] owners, int @NotNull [] races, int @NotNull [] forces, byte @Nullable [] colors) throws IOException {
         ByteArrayOutputStream data = new ByteArrayOutputStream();
         byte[] ownerSection = new byte[LobbyTable.RECORDS];
         byte[] raceSection = new byte[LobbyTable.RECORDS];
@@ -234,8 +233,7 @@ final class LobbyTableTest {
         return table;
     }
 
-    private static void assertRecord(int playerId, int type, int race, int team, @NotNull String name,
-                                     MeleeGameSetup.@NotNull PlayerRecord actual) {
+    private static void assertRecord(int playerId, int type, int race, int team, @NotNull String name, MeleeGameSetup.@NotNull PlayerRecord actual) {
         assertRecord(new MeleeGameSetup.PlayerRecord(playerId, type, race, team, name), actual, "record");
     }
 

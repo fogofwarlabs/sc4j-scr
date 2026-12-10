@@ -5,7 +5,7 @@ import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Applies the original partial-tile region remapping and signed pixel lookup.
+ * Applies the partial-tile region remapping and the signed pixel lookup of the terrain regions.
  */
 public final class TerrainRegionLookupUtils {
     /**
@@ -107,7 +107,7 @@ public final class TerrainRegionLookupUtils {
     /**
      * Looks up a region while choosing the walkable half of a split tile.
      *
-     * @param regions   the original region storage
+     * @param regions   the region storage
      * @param positionX the horizontal pixel coordinate
      * @param positionY the vertical pixel coordinate
      * @return the preferred region ID
@@ -123,7 +123,7 @@ public final class TerrainRegionLookupUtils {
      * Moves a destination into a required region: a tile spiral around the destination clamped to the region bounds takes the center of the first
      * tile of the region, else the region center.
      *
-     * @param regions     the original tile and region storage
+     * @param regions     the tile and region storage
      * @param widthTiles  the unsigned map width WORD
      * @param heightTiles the unsigned map height WORD
      * @param region      the required region WORD
@@ -182,7 +182,7 @@ public final class TerrainRegionLookupUtils {
      * Moves a destination to the first position of a pixel spiral whose extent lies inside the map and covers no blocked tile. Partial-tile
      * IDs are accepted without consulting their miniature masks.
      *
-     * @param regions      the original fixed-stride tile and region storage
+     * @param regions      the fixed-stride tile and region storage
      * @param widthPixels  the unsigned map width WORD
      * @param heightPixels the unsigned map height WORD
      * @param left         the signed left extent WORD
@@ -259,8 +259,8 @@ public final class TerrainRegionLookupUtils {
      * Tests whether the tile index that {@link #lookup} computes for a pixel position selects an entry of the fixed {@code 256}-column tile grid.
      * A position left of the grid or right of it in a row inside the grid selects a tile of a neighboring row.
      *
-     * @param positionX the original horizontal pixel DWORD
-     * @param positionY the original vertical pixel DWORD
+     * @param positionX the horizontal pixel DWORD
+     * @param positionY the vertical pixel DWORD
      * @return {@code true} if the tile index lies in the grid, {@code false} otherwise
      */
     public static boolean isInTileGrid(int positionX, int positionY) {
@@ -273,8 +273,8 @@ public final class TerrainRegionLookupUtils {
      * Computes the row-major tile index of a pixel position in the fixed {@code 256}-column tile grid, each coordinate divided with truncation toward
      * zero and neither bounded.
      *
-     * @param positionX the original horizontal pixel DWORD
-     * @param positionY the original vertical pixel DWORD
+     * @param positionX the horizontal pixel DWORD
+     * @param positionY the vertical pixel DWORD
      * @return the tile index
      */
     private static long getTileIndex(int positionX, int positionY) {
@@ -282,12 +282,12 @@ public final class TerrainRegionLookupUtils {
     }
 
     /**
-     * Looks up the region of a pixel position against the original fixed {@code 256}-column tile grid; a split tile selects its region by the
+     * Looks up the region of a pixel position against the fixed {@code 256}-column tile grid; a split tile selects its region by the
      * mini-tile mask.
      *
      * @param regions   the initialized region storage
-     * @param positionX the original horizontal pixel DWORD
-     * @param positionY the original vertical pixel DWORD
+     * @param positionX the horizontal pixel DWORD
+     * @param positionY the vertical pixel DWORD
      * @return the unsigned region WORD
      */
     public static int lookup(@NotNull TerrainRegions regions, int positionX, int positionY) {
@@ -311,8 +311,8 @@ public final class TerrainRegionLookupUtils {
      * @param regions        the retained region records and fixed-stride tile grid
      * @param map            the map supplying expanded tile flags and normalized tile IDs
      * @param terrain        the installed VF4 data
-     * @param miniatureFlags the original {@code 1024}-column miniature byte grid
-     * @throws IllegalArgumentException      if the grids do not have the original extents
+     * @param miniatureFlags the {@code 1024}-column miniature byte grid
+     * @throws IllegalArgumentException      if the grids do not have the native extents
      * @throws UnsupportedOperationException if a partial tile has no primary region record
      */
     public static void remapPartialTiles(@NotNull TerrainRegions regions,

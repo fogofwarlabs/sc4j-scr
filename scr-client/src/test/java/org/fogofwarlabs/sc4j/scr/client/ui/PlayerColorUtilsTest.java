@@ -32,7 +32,7 @@ final class PlayerColorUtilsTest {
     private static final int WHITE = 6;
 
     /**
-     * The color of each playable slot: teal in slot 1, red in slot 2 and yellow in slot 3, so no color ID names the slot that holds it.
+     * The color of each playable slot: teal in slot 1, red in slot 2 and yellow in slot 3; no color ID names the slot that holds it.
      */
     private static final int @NotNull [] SLOT_COLORS = {5, TEAL, RED, YELLOW, 1, 3, 4, WHITE};
     /**
@@ -63,6 +63,10 @@ final class PlayerColorUtilsTest {
     /**
      * Creates a player table of a human in slot {@code 0}, computers in the other playable slots but a rescuable one in slot {@code 6}, with the
      * given colors; the local player is allied with slot {@code 4}.
+     *
+     * @param gameData the game data
+     * @param colors   the color of each playable slot
+     * @return the created {@link PlayerTable} instance
      */
     private static @NotNull PlayerTable createPlayers(@NotNull GameData gameData, int @NotNull [] colors) {
         PlayerTable players = new PlayerTable(gameData);

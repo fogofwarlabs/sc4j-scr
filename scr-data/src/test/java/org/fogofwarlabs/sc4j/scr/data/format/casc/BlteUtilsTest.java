@@ -14,11 +14,11 @@ import java.util.zip.Deflater;
  * Checks chunk-table decoding, embedded containers and malformed decoded sizes.
  */
 final class BlteUtilsTest {
-    private static final int STORED_MODE_PERIOD = 2;
     private static final int CONTENT_PATTERN_PERIOD = 97;
     private static final int RANDOM_CONTENT_LENGTH = 40;
     private static final int UNSIGNED_BYTE_VALUE_COUNT = 256;
     private static final int CONTENT_RUN_DIVISOR = 3;
+
     private static final int SMALL_CONTENT_SIZE = 100_000;
     private static final int SMALL_CHUNK_SIZE = 16_384;
     private static final int LARGE_CONTENT_SIZE = 9 << 20;
@@ -37,9 +37,10 @@ final class BlteUtilsTest {
     private static final byte @NotNull [] MAGIC = {'B', 'L', 'T', 'E'};
     private static final char ZLIB_MODE = 'Z';
     private static final char STORED_MODE = 'N';
+    private static final int STORED_MODE_PERIOD = 2;
 
     /**
-     * Builds a BLTE container with a chunk table: chunks alternate zlib ({@code Z}) and stored ({@code N}).
+     * Creates a BLTE container with a chunk table: chunks alternate zlib ({@code Z}) and stored ({@code N}).
      */
     private static byte @NotNull [] createContainer(byte @NotNull [] content, int chunkSize) {
         int chunkCount = (content.length + chunkSize - 1) / chunkSize;

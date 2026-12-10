@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.scr.client.world;
 
 import org.fogofwarlabs.sc4j.engine.client.display.LetterboxFit;
 import org.fogofwarlabs.sc4j.engine.client.display.UiSurface;
+import org.fogofwarlabs.sc4j.engine.client.host.AspectRange;
 import org.fogofwarlabs.sc4j.engine.client.host.PointerClip;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.LocalView;
 import org.fogofwarlabs.sc4j.scr.render.ui.InterfaceTransform;
@@ -171,7 +172,7 @@ public final class GameViewport implements InterfaceTransform {
     }
 
     /**
-     * @return the logical width {@code W} of the interface pixels the transform maps ({@link org.fogofwarlabs.sc4j.engine.client.host.AspectRange#getLogicalWidth}): {@code 640}, or wider for the widescreen interface
+     * @return the logical width {@code W} of the interface pixels the transform maps ({@link AspectRange#getLogicalWidth}): {@code 640}, or wider for the widescreen interface
      */
     @Override
     public float getLogicalWidth() {
@@ -216,8 +217,7 @@ public final class GameViewport implements InterfaceTransform {
 
     /**
      * Returns the game screen as the window's pointer clip: its columns and the whole window height in screen pixels. The mouse confinement keeps
-     * the cursor in it (the native {@code ClipCursor}), so the bars beside a pillarboxed frame are outside; it follows every window size, graphics
-     * mode and aspect setting.
+     * the cursor in it; the bars beside a pillarboxed frame are outside.
      *
      * @return the game screen's clip, recomputed with the geometry
      */

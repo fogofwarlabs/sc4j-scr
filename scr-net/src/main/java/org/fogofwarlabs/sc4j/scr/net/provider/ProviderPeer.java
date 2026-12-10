@@ -309,8 +309,9 @@ public final class ProviderPeer {
 
 
     /**
-     * Takes the number of resend requests sent for this player's turns since the previous call: the requests for an overdue turn and for a
-     * turn missing ahead of a received one.
+     * Returns and resets the number of resend requests sent for this player's turns since the previous call.
+     * <p>
+     * Counts the requests for an overdue turn and for a turn missing ahead of a received one.
      *
      * @return the number of requests
      */
@@ -323,7 +324,7 @@ public final class ProviderPeer {
     }
 
     /**
-     * Takes the number of turn resend requests received from this peer since the previous call.
+     * Returns and resets the number of turn resend requests received from this peer since the previous call.
      *
      * @return the number of requests
      */
@@ -364,6 +365,7 @@ public final class ProviderPeer {
 
     /**
      * Measures a keep-alive round trip from the last ping.
+     * <p>
      * A supplied ID must match the last ping; an absent ID still updates the measured time.
      *
      * @param id        the ping ID of the answer, ignored when absent
@@ -385,8 +387,7 @@ public final class ProviderPeer {
     }
 
     /**
-     * Turns a departed player into an anonymous record once its departure turn is reached: flags cleared, ID kept
-     * as the former ID, ID unknown.
+     * Clears the flags, keeps the ID as the former ID and sets the ID to {@link #UNKNOWN_ID}.
      */
     void clearId() {
         this.flags    = 0;

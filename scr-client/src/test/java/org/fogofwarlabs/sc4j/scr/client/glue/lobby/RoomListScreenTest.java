@@ -33,13 +33,14 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * Checks that the Beacon.Link room list's search row starts under its title as the local network game list's list does, and that a double
+ * Verifies that the Beacon.Link room list's search row starts under its title as the local network game list's list does, and that a double
  * press on a room while the list slides away starts no join.
  */
 @RequiresInstallation
 final class RoomListScreenTest {
     private static final @NotNull String RENDER_SMOKE_PROPERTY = "sc4j.render.smoke";
     private static final @NotNull String RENDER_SMOKE_MESSAGE = "Pass -Psc4j.render.smoke=true to run the GPU check.";
+
     private static final @NotNull String ENGINE_VERSION = "0.1";
     /**
      * The digest length of the advertised identities: SHA-256.
@@ -51,18 +52,22 @@ final class RoomListScreenTest {
     private static final int SELF_KEY = 1;
     private static final int KERRIGAN_KEY = 2;
     private static final int TASSADAR_KEY = 3;
+
     /**
      * The estimated round trip time to a host, in milliseconds.
      */
     private static final long FAIR_MILLISECONDS = 150;
     private static final int FASTEST_SPEED = 6;
     private static final int MAP_SIZE = 128;
+
     /**
      * The room list's title and search field, and how far the local network game list's list starts under the top of its title
      * ({@code gluJoin}: the title at {@code 60}, the list at {@code 92}).
      */
     private static final int TITLE = 103;
     private static final int SEARCH = 90;
+    private static final int LAN_LIST_UNDER_TITLE = 32;
+
     /**
      * The room list's Cancel (the dialog's control {@code 10}), and the middle of the first room row below the search field's bottom: the
      * page's inset ({@code 4}), the header ({@code 12}) and half a row ({@code 17}).
@@ -71,7 +76,7 @@ final class RoomListScreenTest {
     private static final float FIRST_ROW_BELOW_SEARCH = 24;
     private static final float ROW_INSET = 20;
     private static final float CENTER_DIVISOR = 2;
-    private static final int LAN_LIST_UNDER_TITLE = 32;
+
     /**
      * The channel's earlier lines, more than the chat under the rooms shows, so its log scrolls to the end above the input.
      */

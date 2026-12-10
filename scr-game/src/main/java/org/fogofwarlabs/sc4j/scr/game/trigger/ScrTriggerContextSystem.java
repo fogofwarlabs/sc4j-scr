@@ -5,6 +5,7 @@ import org.fogofwarlabs.sc4j.engine.game.system.GameSystem;
 import org.fogofwarlabs.sc4j.engine.game.system.SystemKey;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.LocalSnapshotContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
@@ -17,10 +18,11 @@ import java.io.IOException;
  * Holds the trigger context of one SC:R game: the trigger scheduling and record state ({@link ScrTriggerContext}), which world initialization
  * installs.
  * <p>
- * The SC:R game creates its trigger context system with itself, and the engine game registers that instance under {@link #KEY}, so the engine
- * state hash and the state snapshot hold the trigger context through this system.
+ * The engine game registers the instance under {@link #KEY}. The engine state hash and the state snapshot hold the trigger context through this
+ * system; the local section of the snapshot holds the context's values that follow the local player
+ * ({@link ScrTriggerContext#writeLocalSnapshot}).
  */
-public final class ScrTriggerContextSystem implements GameSystem, StateHashContributor, SnapshotContributor {
+public final class ScrTriggerContextSystem implements GameSystem, StateHashContributor, SnapshotContributor, LocalSnapshotContributor {
     /**
      * The key of the trigger context system of an SC:R game.
      */
@@ -55,7 +57,7 @@ public final class ScrTriggerContextSystem implements GameSystem, StateHashContr
     /**
      * Resolves what this system uses from the game. Called once, after every system exists.
      * <p>
-     * The trigger context system uses nothing from the engine game: world initialization installs its context.
+     * Does nothing.
      *
      * @param game the game
      */
@@ -101,7 +103,7 @@ public final class ScrTriggerContextSystem implements GameSystem, StateHashContr
      * Reads this part of the simulation state back, replacing the current values.
      *
      * @param reader the reader of the snapshot
-     * @throws IOException if the snapshot ends early, the game and the snapshot differ in whether the trigger context is installed, or the values do not fit the context
+     * @throws IOException if the snapshot ends early or its values do not fit this part
      */
     @Override
     public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
@@ -109,6 +111,37 @@ public final class ScrTriggerContextSystem implements GameSystem, StateHashContr
 
         if (reader.readPresence(triggerContext, "trigger context")) {
             triggerContext.readSnapshot(reader);
+        }
+    }
+
+    /**
+     * Writes the local values of this part into the local section of a state snapshot.
+     * <p>
+     * Writes whether the trigger context is installed, then its values that follow the local player ({@link ScrTriggerContext#writeLocalSnapshot}).
+     *
+     * @param writer the writer of the snapshot
+     */
+    @Override
+    public void writeLocalSnapshot(@NotNull StateSnapshotWriter writer) {
+        ScrTriggerContext triggerContext = this.context;
+
+        if (writer.writePresence(triggerContext)) {
+            triggerContext.writeLocalSnapshot(writer);
+        }
+    }
+
+    /**
+     * Reads the local values of this part back from the local section of a state snapshot, replacing the current values.
+     *
+     * @param reader the reader of the snapshot
+     * @throws IOException if the local section ends early or its values do not fit this part
+     */
+    @Override
+    public void readLocalSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+        ScrTriggerContext triggerContext = this.context;
+
+        if (reader.readPresence(triggerContext, "trigger context")) {
+            triggerContext.readLocalSnapshot(reader);
         }
     }
 }

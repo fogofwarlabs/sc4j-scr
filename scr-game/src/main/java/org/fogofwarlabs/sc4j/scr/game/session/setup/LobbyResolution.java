@@ -27,6 +27,7 @@ public final class LobbyResolution {
      * The lobby type of a closed slot.
      */
     public static final int TYPE_CLOSED = 8;
+
     /**
      * A lobby color byte that names no color.
      */
@@ -35,6 +36,7 @@ public final class LobbyResolution {
      * The number of network colors.
      */
     public static final int COLOR_IDS = 22;
+
     /**
      * The game type of Use Map Settings, whose custom colors follow the host's flag.
      */
@@ -53,8 +55,10 @@ public final class LobbyResolution {
     private static final int RACE_RANDOM = ScrRaceIds.RANDOM;
     private static final int RACE_POOL_SIZE = 2 * PlayerTable.PLAYABLE_PLAYER_SLOTS;
     private static final int RACE_POOL_SWAPS = 16;
+
     private static final int SECOND_RACE_CHANCE_BOUND = 7;
     private static final int SECOND_RACE_CHANCE_TRIGGER = 4;
+
     private static final int SECOND_RANDOM_PLAYER = 2;
     private static final int THIRD_RANDOM_PLAYER = 3;
     private static final int SIXTH_RANDOM_PLAYER = 6;
@@ -419,7 +423,6 @@ public final class LobbyResolution {
 
             this.templateType = table.templateType.clone();
         }
-
 
         /**
          * Places the players of the masked slots at random masked slots: their records and names are taken out, every masked

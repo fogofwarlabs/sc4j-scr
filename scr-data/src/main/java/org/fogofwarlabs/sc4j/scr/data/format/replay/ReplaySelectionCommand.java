@@ -37,7 +37,7 @@ public final class ReplaySelectionCommand extends SelectionRequest {
      * Creates a {@link ReplaySelectionCommand} instance from the command payload.
      * <p>
      * The payload excludes the opcode and must contain one count byte followed by exactly that many little-endian handles. Counts above
-     * {@code 12} are retained because this method does not execute the request.
+     * {@code 12} are retained.
      *
      * @param command the source command
      * @return the created {@link ReplaySelectionCommand} instance

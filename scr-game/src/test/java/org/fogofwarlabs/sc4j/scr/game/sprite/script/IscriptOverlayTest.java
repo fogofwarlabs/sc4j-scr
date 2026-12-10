@@ -26,6 +26,7 @@ final class IscriptOverlayTest {
      * The capacity of the image pool.
      */
     private static final int IMAGE_POOL_CAPACITY = 16;
+
     /**
      * The marine image type.
      */
@@ -42,6 +43,7 @@ final class IscriptOverlayTest {
      * The iscript of the marine shadow.
      */
     private static final int SHADOW_SCRIPT = 275;
+
     /**
      * The instruction limit of a marine traversal.
      */
@@ -50,6 +52,7 @@ final class IscriptOverlayTest {
      * The instruction limit of a single instruction.
      */
     private static final int SINGLE_INSTRUCTION_LIMIT = 1;
+
     /**
      * The shadow draw function.
      */
@@ -70,6 +73,7 @@ final class IscriptOverlayTest {
      * The image flag of an image that runs every animation of its script.
      */
     private static final int USES_FULL_ISCRIPT_FLAG = 0x10;
+
     /**
      * The program counter advance of the shadow's Init script.
      */
@@ -94,6 +98,23 @@ final class IscriptOverlayTest {
      * The image count of a marine sprite with its shadow.
      */
     private static final int IMAGES_WITH_SHADOW = 2;
+    /**
+     * The image list position of the marine's shadow, after the marine image.
+     */
+    private static final int SHADOW_POSITION = 1;
+    /**
+     * The random calls of the marine's Init script: its {@code waitrand}.
+     */
+    private static final int MARINE_INIT_RANDOM_CALLS = 1;
+    /**
+     * The shadow's program counter when the shared instruction budget runs out.
+     */
+    private static final int SHADOW_INTERRUPTED_PROGRAM_COUNTER = 31250;
+    /**
+     * The shadow's program counter after its Init script.
+     */
+    private static final int SHADOW_INIT_PROGRAM_COUNTER = 31252;
+
     /**
      * The image type of the executing image.
      */
@@ -135,13 +156,22 @@ final class IscriptOverlayTest {
      */
     private static final int UNDERLAY_OFFSET_Y = -122;
     /**
-     * The shadow's program counter when the shared instruction budget runs out.
+     * The image list position of the main image of the underlay test.
      */
-    private static final int SHADOW_INTERRUPTED_PROGRAM_COUNTER = 31250;
+    private static final int MAIN_POSITION = 0;
     /**
-     * The shadow's program counter after its Init script.
+     * The image list position of the executing image of the underlay test.
      */
-    private static final int SHADOW_INIT_PROGRAM_COUNTER = 31252;
+    private static final int EXECUTING_POSITION = 1;
+    /**
+     * The image list position of the attached underlay, after the executing image.
+     */
+    private static final int UNDERLAY_POSITION = 2;
+    /**
+     * The image list position of the trailing image of the underlay test.
+     */
+    private static final int TRAILING_POSITION = 3;
+
     /**
      * The frame base of the main image.
      */
@@ -162,6 +192,7 @@ final class IscriptOverlayTest {
      * The instruction limit of a shadow traversal that follows the main image.
      */
     private static final int FOLLOW_INSTRUCTION_LIMIT = 3;
+
     /**
      * The iscript whose Death animation reaches {@code end}.
      */
@@ -183,38 +214,6 @@ final class IscriptOverlayTest {
      */
     private static final int ENDING_INSTRUCTION_LIMIT = 2;
     /**
-     * The Init animation.
-     */
-    private static final int INIT_ANIMATION = 0;
-    /**
-     * The Death animation.
-     */
-    private static final int DEATH_ANIMATION = 1;
-    /**
-     * The random calls of the marine's Init script: its {@code waitrand}.
-     */
-    private static final int MARINE_INIT_RANDOM_CALLS = 1;
-    /**
-     * The image list position of the marine's shadow, after the marine image.
-     */
-    private static final int SHADOW_POSITION = 1;
-    /**
-     * The image list position of the main image of the underlay test.
-     */
-    private static final int MAIN_POSITION = 0;
-    /**
-     * The image list position of the executing image of the underlay test.
-     */
-    private static final int EXECUTING_POSITION = 1;
-    /**
-     * The image list position of the attached underlay, after the executing image.
-     */
-    private static final int UNDERLAY_POSITION = 2;
-    /**
-     * The image list position of the trailing image of the underlay test.
-     */
-    private static final int TRAILING_POSITION = 3;
-    /**
      * The image count after the ending image is removed: the waiting image.
      */
     private static final int REMAINING_IMAGE_COUNT = 1;
@@ -222,6 +221,16 @@ final class IscriptOverlayTest {
      * The image type of the ending and waiting images, which the removal does not depend on.
      */
     private static final int PLAIN_IMAGE_TYPE = 0;
+
+    /**
+     * The Init animation.
+     */
+    private static final int INIT_ANIMATION = 0;
+    /**
+     * The Death animation.
+     */
+    private static final int DEATH_ANIMATION = 1;
+
     /**
      * The width and height of the test map in tiles.
      */

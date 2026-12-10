@@ -16,9 +16,11 @@ import java.nio.ByteOrder;
  */
 final class SaveGameFileTest {
     private static final int SAVING_PLAYER_SLOT = 3;
+
     private static final @NotNull String LAYOUT_FAILURE_PREFIX = "Cannot split the saved game header: ";
     private static final @NotNull String MISSING_BANNER_MESSAGE = "The file has no saved game banner.";
     private static final @NotNull String TRUNCATED_MESSAGE_PREFIX = "The saved game is truncated at ";
+
     /**
      * The format and version WORDs of the game information part.
      */

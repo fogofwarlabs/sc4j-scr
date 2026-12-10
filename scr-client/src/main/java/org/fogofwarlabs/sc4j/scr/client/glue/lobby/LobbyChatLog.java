@@ -53,6 +53,7 @@ final class LobbyChatLog {
      */
     private static final float TEXT_SIZE = 8;
     static final int TEXT = WebPanelStyleUtils.getFontSlot(TrueTypeText.WEB_ARIAL_FAMILY, TEXT_SIZE, WebPanelStyleUtils.NORMAL_LINE_HEIGHT);
+
     /**
      * {@code .message_prepend} and {@code .joinLeave}; {@code .message} and the input.
      */
@@ -60,9 +61,8 @@ final class LobbyChatLog {
     static final int MESSAGE_COLOR = 0x89F85CFF;
 
     /**
-     * The chat page ({@code .chatPanel}): the log ({@code .textAreaContainer.chatArea}) {@code 3} below the top and {@code 30} above the input form,
-     * without padding (the later {@code .chatArea{padding:0}} overrides the paddings of {@code .textAreaContainer}); the form
-     * ({@code margin-bottom: 4px}) holds the one-line input at the page's left.
+     * The chat page ({@code .chatPanel}): the log ({@code .textAreaContainer.chatArea}) {@code 3} below the top and {@code 30} above the input
+     * form, without padding ({@code .chatArea{padding:0}}); the form ({@code margin-bottom: 4px}) holds the one-line input at the page's left.
      */
     private static final float TOP = 3;
     private static final float LOG_BOTTOM = 30;
@@ -72,6 +72,7 @@ final class LobbyChatLog {
      */
     private static final float PARAGRAPH_GAP = 2;
     private static final int TEXT_WIDTH_PADDING = 1;
+
     /**
      * The text whose line box gives the height of an input line.
      */
@@ -91,8 +92,8 @@ final class LobbyChatLog {
     private static final @NotNull String NO_SCROLL_BAR_MESSAGE = "The chat log has no scroll bar yet.";
 
     /**
-     * A chat page whose input is the screens' framed text field: where its log starts inside the page and how far the field stands above the page's
-     * bottom.
+     * A chat page whose input is the screens' framed text field: where its log starts inside the page and how far the field stands above the
+     * page's bottom.
      */
     enum Page {
         /**
@@ -788,7 +789,8 @@ final class LobbyChatLog {
 
         Bounds area = this.textArea;
 
-        if (area == null || !GlueCanvas.contains(x, y, area.getLeft(), area.getTop(), area.getRight() - area.getLeft(), area.getBottom() - area.getTop())) {
+        if (area == null ||
+            !GlueCanvas.contains(x, y, area.getLeft(), area.getTop(), area.getRight() - area.getLeft(), area.getBottom() - area.getTop())) {
             this.selection.clear();
 
             return false;

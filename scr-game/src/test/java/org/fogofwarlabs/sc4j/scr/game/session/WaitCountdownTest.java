@@ -4,9 +4,8 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 /**
- * Checks the waiting dialog's countdown: it opens with the full count, counts one second down only after more than a step time, stops at
- * zero, keeps its count while held with a full step after the hold, and a dialog reopened within the resume time continues below its last
- * count.
+ * Checks the waiting dialog's countdown: opening, counting down, stopping at zero, holding, and continuing below its last count when reopened
+ * within the resume time.
  */
 final class WaitCountdownTest {
     /**

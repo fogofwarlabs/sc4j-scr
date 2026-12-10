@@ -239,8 +239,8 @@ public final class TerrainRegions implements RegionGraph {
      * Creates a {@link TerrainRegions} instance through the fresh-map region passes.
      *
      * @param map           the map with expanded tile flags
-     * @param terrain       the original terrain tables
-     * @param miniatureGrid the original stride-{@code 1024} miniature grid before contour consumption
+     * @param terrain       the terrain tables
+     * @param miniatureGrid the stride-{@code 1024} miniature grid before contour consumption
      * @return the created {@link TerrainRegions} instance
      * @throws UnsupportedOperationException if the map or the regions exceed the represented storage
      */
@@ -456,7 +456,7 @@ public final class TerrainRegions implements RegionGraph {
 
     /**
      * @param regionIndex the region index
-     * @return the unsigned tile-count WORD read by the computer defense planner
+     * @return the unsigned tile-count WORD
      */
     public int getTileCount(int regionIndex) {
         return Short.toUnsignedInt(this.tileCounts[regionIndex]);

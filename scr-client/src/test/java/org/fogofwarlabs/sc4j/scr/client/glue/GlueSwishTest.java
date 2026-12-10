@@ -43,7 +43,8 @@ final class GlueSwishTest {
      */
     private static final int @NotNull [] LEAVING_OFFSETS = {-1, -3, -7, -15, -31, -63, -127, -255, -511, -1023};
     /**
-     * The pane's offsets after each tick of its slide in from {@link #PANE_OUT_OFFSET}: a quarter of the remaining distance, all of it below four.
+     * The pane's offsets after each tick of its slide in from {@link #PANE_OUT_OFFSET}: a quarter of the remaining distance, all of it below
+     * four.
      */
     private static final int @NotNull [] ENTERING_OFFSETS = {-233, -175, -132, -99, -75, -57, -43, -33, -25, -19, -15, -12, -9, -7, -6, -5, -4, -3, 0};
     /**
@@ -67,13 +68,15 @@ final class GlueSwishTest {
     private final @NotNull GlueSwish swish;
     private final @NotNull InterfaceTimers timers;
     private final @NotNull List<GlueAudio.Sound> sounds;
+
     private int time;
 
     GlueSwishTest() {
         this.swish  = new GlueSwish();
         this.timers = new InterfaceTimers();
         this.sounds = new ArrayList<>();
-        this.time   = 0;
+
+        this.time = 0;
     }
 
     /**

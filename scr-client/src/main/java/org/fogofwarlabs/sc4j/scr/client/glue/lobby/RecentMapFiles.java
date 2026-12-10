@@ -33,7 +33,6 @@ final class RecentMapFiles {
         return new RecentMapFiles(RecentMaps.read(file), mapDirectory);
     }
 
-
     private final @NotNull RecentMaps maps;
     private final @NotNull Path mapDirectory;
 
@@ -82,6 +81,7 @@ final class RecentMapFiles {
     }
 
     /**
+     * @param name a map's name relative to the map folder
      * @return the map file the name names below the map folder, or {@code null} if it names none
      */
     private @Nullable Path resolve(@NotNull String name) {

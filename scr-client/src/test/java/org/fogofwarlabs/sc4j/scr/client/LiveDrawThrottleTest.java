@@ -48,7 +48,7 @@ final class LiveDrawThrottleTest {
     private static final double MILLISECONDS_PER_SECOND = 1000;
 
     /**
-     * The frames per drawn frame at {@code #x5} stay above this: native draws every 16 ms with a 1 ms frame.
+     * The frames per drawn frame at {@code #x5} stay above this: a draw every 16 ms with a 1 ms frame.
      */
     private static final int FASTEST_OVERRIDE_FRAMES_PER_DRAW = 4;
     /**
@@ -90,7 +90,7 @@ final class LiveDrawThrottleTest {
                 }
 
                 /**
-                 * Sends the local player's next turn.
+                 * Sends the local participant's next turn. The transport copies the bytes; the caller may reuse the array.
                  *
                  * @param turn the turn bytes
                  */
@@ -100,7 +100,7 @@ final class LiveDrawThrottleTest {
                 }
 
                 /**
-                 * Takes both players' next turns once both arrived, the second client's first.
+                 * Takes the next turn of every participant once all of them arrived. The list and its turns stay valid until the next receive.
                  *
                  * @return the participants' turns in execution order, or {@code null} while a participant's turn is missing
                  */

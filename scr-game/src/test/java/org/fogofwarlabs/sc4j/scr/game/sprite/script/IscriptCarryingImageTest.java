@@ -43,6 +43,7 @@ final class IscriptCarryingImageTest {
      * The seed of the game random generator.
      */
     private static final int RANDOM_SEED = 1;
+
     /**
      * The capacity of the image pool.
      */
@@ -63,6 +64,7 @@ final class IscriptCarryingImageTest {
      * The vertical position of the worker sprite.
      */
     private static final int SPRITE_POSITION_Y = 100;
+
     /**
      * The instruction limit of the carried image's creation scripts.
      */
@@ -75,6 +77,7 @@ final class IscriptCarryingImageTest {
      * The owner of the carried powerup.
      */
     private static final int POWERUP_OWNER = 0;
+
     /**
      * The frame bases of the worker's main image whose special overlay offsets the carried image follows.
      */
@@ -103,6 +106,7 @@ final class IscriptCarryingImageTest {
      * The image count and the allocated image count after the carried image is removed: the main image.
      */
     private static final int REMAINING_IMAGE_COUNT = 1;
+
     /**
      * The flipped frame direction of the worker's main image before the carried image is created.
      */

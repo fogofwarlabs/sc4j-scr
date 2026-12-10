@@ -19,9 +19,9 @@ final class ReplayCommandScenario {
     private static final int UNMATCHED_ISSUER_ID_BASE = 0x10000;
 
     /**
-     * Creates a {@link Game} instance for the explicit fixture whose player records match no issuer.
+     * Creates a {@link Game} instance on a one-tile map whose player records match no issuer.
      *
-     * @param gameData the installed game data
+     * @param gameData the installed game data, or {@code null}
      * @return the created {@link Game} instance
      */
     static @NotNull Game createGame(@Nullable GameData gameData) {

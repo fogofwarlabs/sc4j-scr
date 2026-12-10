@@ -52,6 +52,7 @@ public abstract class GlueScreen {
      * The popup panel image of a palette folder, appended to the folder.
      */
     public static final @NotNull String POPUP_PANEL_IMAGE = "/pdpopup.pcx";
+
     /**
      * The client flag (not a native dialog flag) of a button or text field that stands on a page without frame art: the screen draws a
      * frame behind it ({@link #drawControlFrame}).
@@ -62,6 +63,7 @@ public abstract class GlueScreen {
      * ({@code gluCreat} drop-downs).
      */
     public static final int FRAMED_CONTROL_HEIGHT = 20;
+
     /**
      * The top of a page's content under the page's title ({@link #createPageTitle}): the local network game list's list starts {@code 32}
      * under the top of its title ({@code gluJoin}: the title at {@code 60}, the list at {@code 92}).
@@ -127,6 +129,7 @@ public abstract class GlueScreen {
     private static final long INITIAL_MOUSE_OVER_TIME = Long.MIN_VALUE / 2;
 
     private static final int HIGHLIGHT_TICK_MILLISECONDS = 10;
+
     /**
      * The hover timer ID of a flic button ({@code 0x48}).
      */
@@ -138,23 +141,28 @@ public abstract class GlueScreen {
     private static final @NotNull String ANCHOR_CENTER_FLAG = "RC_ANCHOR_CENTER";
     private static final @NotNull String POPUP_BACKGROUND_FLAG = "RC_POPUP_BACKGROUND";
     private static final @NotNull String FLIC_HIGH_DEFINITION_FLAG = "RC_FLC_HD";
+    private static final @NotNull String VISIBLE_FLAG = "WS_VISIBLE";
+    private static final @NotNull String BIGGER_TEXT_FLAG = "RC_BIGGERTEXT";
+
     private static final @NotNull String SCREEN_NOT_OPEN_MESSAGE = "The glue screen is not open.";
     private static final @NotNull String BACKGROUND_FILE = "/backgnd.DDS";
+
     /**
      * The text a text field measures its line height on.
      */
     private static final @NotNull String FIELD_LINE_SAMPLE = "A";
+
     /**
      * A page title's inset from the page's sides ({@link #createPageTitle}).
      */
     private static final int PAGE_TITLE_INSET = 4;
-    private static final @NotNull String VISIBLE_FLAG = "WS_VISIBLE";
-    private static final @NotNull String BIGGER_TEXT_FLAG = "RC_BIGGERTEXT";
+
     /**
      * The space between a framed text field's frame and its text: the edit popup's text box starts {@code 5} right of the field's frame in
      * its art.
      */
     private static final float FIELD_TEXT_INSET = 5;
+
     /**
      * An option check box ({@code CHECKBOX} with {@link WebPanelStyleUtils#FLAG}): the box's size, the mark's inset in it, the gap to the
      * label, and the box's colors (its border plain, hovered and disabled, and its fill).
@@ -617,7 +625,7 @@ public abstract class GlueScreen {
     }
 
     /**
-     * @return {@code true} if Shift is held with the press {@link #onPointerPressed} handles, which extends a text selection, {@code false} otherwise
+     * @return {@code true} if Shift is held with the press {@link #onPointerPressed} handles, {@code false} otherwise
      */
     protected final boolean isExtendingPress() {
         return KeyModifier.SHIFT.isIn(this.modifiers);
@@ -1389,6 +1397,7 @@ public abstract class GlueScreen {
                 int id = control.getId();
                 boolean enabled = this.requireDialogState().requireControl(id).isEnabled();
                 int code = this.requireDialogState().requireControl(id).isHighlighted() ? DialogPainter.CODE_WHITE : DialogPainter.CODE_TEXT;
+
                 // Apply a screen-specific text format when present: a horizontal one keeps the type's top line, a label beside a
                 // control centers its line on the row (ControlPainterUtils.ROW_TEXT_FORMAT).
                 Integer override = this.requireDialogState().requireControl(id).getTextFormat();

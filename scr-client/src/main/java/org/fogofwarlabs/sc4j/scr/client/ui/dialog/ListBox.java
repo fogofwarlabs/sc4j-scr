@@ -32,9 +32,10 @@ public final class ListBox extends ScrControl {
      * An item without a color of its own: its row starts in its color code.
      */
     public static final int NO_COLOR = 0;
+
     private static final int NO_ICON = -1;
     /**
-     * The file list painter puts the text {@code 4} pixels right of the icon.
+     * The gap between a row's icon and its text.
      */
     private static final int ICON_TEXT_GAP = 4;
     /**
@@ -46,6 +47,7 @@ public final class ListBox extends ScrControl {
     private static final int SMALL_FONT_SELECTED_BAR = 56;
     private static final int BAR = 77;
     private static final int SELECTED_BAR = 80;
+
     private static final int TEXT_INDENT = 2;
     /**
      * The gap adds to the maximum glyph height to make the line height.
@@ -64,6 +66,7 @@ public final class ListBox extends ScrControl {
     private static final int TRACK_MIDDLE = 0x1E;
     private static final int TRACK_BOTTOM = 0x1F;
     private static final int THUMB = 0x1C;
+
     /**
      * The two pixels between an arrow and the track.
      */
@@ -74,6 +77,7 @@ public final class ListBox extends ScrControl {
      * The thumb's drag clamp above the lower arrow.
      */
     private static final int DRAG_EXTRA = 3;
+
     private static final int TICK_MILLISECONDS = 100;
     /**
      * The list scroll-repeat timer ID.
@@ -236,6 +240,7 @@ public final class ListBox extends ScrControl {
 
         canvas.drawCodeText(fontSlot, shown, textLeft, top, width, height, ControlPainterUtils.ROW_TEXT_FORMAT, code);
     }
+
 
     private final @NotNull String sheetPath;
     private final @NotNull ListModel<Row> model;

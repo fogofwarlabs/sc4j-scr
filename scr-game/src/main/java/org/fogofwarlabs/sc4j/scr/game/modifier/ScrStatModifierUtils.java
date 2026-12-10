@@ -17,9 +17,9 @@ import java.util.List;
 /**
  * Registers the SC:R upgrade effects as engine stat modifiers of a content ({@link #register}): the modifier of a stat finds the SC:R game
  * system of the query's game and applies the effect that game created for the stat ({@link ScrStatModifiers#applyNative}) on the entries of the
- * query's unit type and weapon type and on its player slot; a content index after the native types names an added type or weapon. The engine
- * rule queries, such as the client views and the simulation's values of valid players and types ({@link ScrStatModifiers#apply}), so see the
- * SC:R upgrades.
+ * query's unit type and weapon type and on its player slot; a content index after the native types names an added type or weapon. Every engine
+ * rule query, such as the client views and the simulation's values of valid players and types ({@link ScrStatModifiers#apply}), sees the SC:R
+ * upgrades.
  */
 public final class ScrStatModifierUtils {
     /**

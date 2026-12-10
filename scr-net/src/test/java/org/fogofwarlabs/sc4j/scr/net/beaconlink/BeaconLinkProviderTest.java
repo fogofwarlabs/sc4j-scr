@@ -56,13 +56,8 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
 
 /**
- * Plays SC:R Storm games of sc4j clients over Beacon.Link on 127.0.0.1 behind emulated NATs: the host's room is the game, every joiner finds
- * it in its game list and joins it, the lobbies reach the game start, every client plays the same commands to a fixed frame with equal unit
- * hashes at every frame, and the host's recorded replay plays back to the same hashes; every participant has one address of the games, the
- * joiners follow the host's member list when a member leaves, the host starts only when every member pair is connected, a private
- * room's host lets in only a joiner with its password, and a joiner that joins again from the lobby leaves the host's lobby at once. A
- * started game keeps a member whose channel closed and opens a new channel to it, until the game reports the member's departure. A closed
- * game socket clears the failure of its connection.
+ * Verifies that {@link BeaconLinkProvider} lists, joins and plays SC:R Storm games of sc4j clients behind emulated NATs with equal unit hashes
+ * and replay playback, member lists, passwords, start readiness and channel reopening.
  */
 final class BeaconLinkProviderTest {
     private static final @NotNull String GAME_NAME = "s4jbeacongame";
@@ -97,7 +92,7 @@ final class BeaconLinkProviderTest {
     private static final long CLOCK_STEP_MILLISECONDS = 20L;
     private static final int UNREPORTED_STEPS = 150;
     /**
-     * The clock steps of three of the overlay's reopen intervals (2 seconds each): a kept participant would get a new channel in them.
+     * The clock steps of three overlay reopen intervals of 2 seconds each.
      */
     private static final int REOPEN_WAIT_STEPS = 300;
     /**
@@ -522,7 +517,7 @@ final class BeaconLinkProviderTest {
             Assertions.assertEquals(ConnectionState.CONNECTED, host.getConnectionState(joinerAddress));
             Assertions.assertTrue(hostOverlay.getParticipants().contains(joinerParticipant));
 
-            // The game reports the joiner's departure: the host no longer opens a new channel once the joiner is gone.
+            // The game reports the joiner's departure: the host opens no new channel to the departed joiner.
             ParticipantChannel released = hostOverlay.getChannel(joinerParticipant);
             int[] steps = {0};
 
@@ -686,7 +681,7 @@ final class BeaconLinkProviderTest {
 
             BeaconLinkProvider second = joinProvider(link, node, identity, providers);
 
-            // The second member's provider stops before it reports: its channel to the first may open, the host has no word of it.
+            // Stops updating the second member's provider before it reports its channels to the host.
             providers.remove(second);
 
             for (int step = 0; step < UNREPORTED_STEPS; step++) {
@@ -760,7 +755,8 @@ final class BeaconLinkProviderTest {
                 driver.runUntil(() -> {
                     LanLobby lobby = joiner.client.getLobby();
 
-                    return joiner.client.getState() == ScrRoomClient.State.LOBBY && lobby != null && lobby.getState().compareTo(ScrGameRoom.State.LOBBY) >= 0;
+                    return joiner.client.getState() == ScrRoomClient.State.LOBBY && lobby != null &&
+                           lobby.getState().compareTo(ScrGameRoom.State.LOBBY) >= 0;
                 }, "the joiner reaches the lobby");
 
                 LanLobby hostLobby = host.requireLobby();
@@ -823,7 +819,8 @@ final class BeaconLinkProviderTest {
                 driver.runUntil(() -> {
                     LanLobby lobby = joiner.client.getLobby();
 
-                    return joiner.client.getState() == ScrRoomClient.State.LOBBY && lobby != null && lobby.getState().compareTo(ScrGameRoom.State.LOBBY) >= 0;
+                    return joiner.client.getState() == ScrRoomClient.State.LOBBY && lobby != null &&
+                           lobby.getState().compareTo(ScrGameRoom.State.LOBBY) >= 0;
                 }, "the joiner reaches the lobby");
 
                 LanLobby hostLobby = host.requireLobby();
@@ -845,7 +842,8 @@ final class BeaconLinkProviderTest {
                 }, DEPARTURE_LIMIT_MILLISECONDS, "the host's lobby loses the first join's player");
                 driver.runUntil(() -> joiner.client.getState() != ScrRoomClient.State.JOINING, "the second join ends");
 
-                Assertions.assertEquals(List.of(ScrGameRoom.Notice.Kind.LEFT + " joiner"), departures, "the first join's leave reaches the host with its name");
+                Assertions.assertEquals(List.of(ScrGameRoom.Notice.Kind.LEFT + " joiner"), departures,
+                                        "the first join's leave reaches the host with its name");
                 Assertions.assertTrue(joiner.client.getState() == ScrRoomClient.State.LOBBY || joiner.client.getState() == ScrRoomClient.State.FAILED,
                                       () -> "the second join ends in " + joiner.client.getState());
             } finally {
@@ -905,7 +903,8 @@ final class BeaconLinkProviderTest {
                     driver.runUntil(() -> {
                         LanLobby lobby = joiner.client.getLobby();
 
-                        return joiner.client.getState() == ScrRoomClient.State.LOBBY && lobby != null && lobby.getState().compareTo(ScrGameRoom.State.LOBBY) >= 0;
+                        return joiner.client.getState() == ScrRoomClient.State.LOBBY && lobby != null &&
+                               lobby.getState().compareTo(ScrGameRoom.State.LOBBY) >= 0;
                     }, "the joiner reaches the lobby");
                 }
 

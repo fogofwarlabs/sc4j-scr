@@ -43,8 +43,10 @@ final class SyncState {
 
     private static final int INITIAL_ENTRIES = 64;
     private static final int GROWTH_FACTOR = 2;
+
     private static final int WORD_MASK = 0xFFFF;
     private static final int BYTE_MASK = 0xFF;
+
     private static final int SORT_KEY_SHIFT = Integer.SIZE;
     private static final long SORT_OFFSET_MASK = 0xFFFFFFFFL;
 
@@ -91,6 +93,7 @@ final class SyncState {
 
         return offsets;
     }
+
 
     private boolean captured;
 

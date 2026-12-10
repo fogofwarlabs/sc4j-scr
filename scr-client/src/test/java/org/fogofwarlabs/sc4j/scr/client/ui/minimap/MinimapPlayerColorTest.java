@@ -248,6 +248,7 @@ final class MinimapPlayerColorTest {
                 // The dots take the slot's custom color.
                 Assertions.assertEquals(rows.getPlayerColor(slot, assets::getPaletteColor), dots[slot], "slot " + slot);
                 Assertions.assertEquals(rows.getCustomColor(slot), dots[slot], "slot " + slot);
+
                 // The leaderboard box takes the minimap index of the row.
                 Assertions.assertEquals(assets.getPaletteColor(rows.getMinimapColor(slot)),
                                         PlayerColorUtils.getMinimapIndexColor(game.getPlayerTable(), assets, slot), "slot " + slot);

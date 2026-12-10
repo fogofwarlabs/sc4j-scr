@@ -150,7 +150,7 @@ public final class ClientOptions {
         }
 
         /**
-         * @return {@code true} if the game is hosted as a LAN game ({@code --lan}), {@code false} if it starts directly
+         * @return {@code true} if the game is hosted as a LAN game ({@code --lan}), {@code false} otherwise
          */
         public boolean isLan() {
             return this.lan;
@@ -331,7 +331,7 @@ public final class ClientOptions {
             throw Exceptions.newIllegalArgumentException("--pointer coordinates must be finite.");
         }
 
-        // The count of a launch wait is checked here, so the frame loop reads a valid count.
+        // Check the frame count of every launch wait.
         for (String command : commands) {
             getLaunchWaitFrames(command);
         }
@@ -496,7 +496,7 @@ public final class ClientOptions {
                                                               readInteger(launchOptions, ScrLaunchOptions.GAME_SPEED, GameSpeed.FASTEST),
                                                               save == null ? null : layout.resolveUserPath(Path.of(save)));
 
-        // A LAN game sets its races up in the lobby, so they are read here, before the lobby opens.
+        // Check the races of a LAN game before its lobby opens.
         if (meleeGame != null && meleeGame.isLan()) {
             MeleeGameSetup.parseRace(meleeGame.getRace());
             meleeGame.parseComputerRaces();
@@ -633,6 +633,7 @@ public final class ClientOptions {
                 new LiveOption<>(ScrOptions.ACTIONS_PER_MINUTE_ALERT_SOUND,
                                  (client, value) -> client.interfaceSettings.setActionsPerMinuteAlertSoundEnabled(value))
         );
+
         Map<SettingKey<?>, LiveOption<?>> byKey = new LinkedHashMap<>();
 
         for (LiveOption<?> option : options) {
@@ -1153,7 +1154,7 @@ public final class ClientOptions {
     }
 
     /**
-     * @return the fixed pointer column in framebuffer pixels that stands in for the mouse (screenshots of the game cursor), or {@link Float#NaN} to follow the mouse
+     * @return the fixed pointer column in framebuffer pixels that stands in for the mouse, or {@link Float#NaN} to follow the mouse
      */
     public float getPointerX() {
         return this.pointerX;
@@ -1167,7 +1168,7 @@ public final class ClientOptions {
     }
 
     /**
-     * @return the debug layers to show from startup as a comma-separated list of {@code /debug} arguments (for example {@code info} or {@code path,collision,regions}), or {@code null} to start without the debug view
+     * @return the debug layers shown from startup as a comma-separated list of {@code /debug} arguments, or {@code null} for none
      */
     public @Nullable String getDebugLayers() {
         return this.debugLayers;
@@ -1195,7 +1196,7 @@ public final class ClientOptions {
     }
 
     /**
-     * @return the prompt commands ({@code --command}, repeatable) run after each command-line seek, for example {@code /shot file.png} for a screenshot
+     * @return the prompt commands ({@code --command}, repeatable) run after each command-line seek
      */
     public @NotNull List<String> getCommands() {
         return this.commands;
@@ -1223,7 +1224,7 @@ public final class ClientOptions {
     }
 
     /**
-     * @return {@code true} if maps load with the relaxed {@code 1.16}-era rules ({@code --map-compat}, settings {@code maps.compatibility}), {@code false} otherwise (the native rules)
+     * @return {@code true} if maps load with the relaxed {@code 1.16}-era rules ({@code --map-compat}), {@code false} otherwise
      */
     public boolean isMapCompatibility() {
         return this.mapCompatibility;
@@ -1354,9 +1355,8 @@ public final class ClientOptions {
 
     /**
      * Applies the run's value of an option or engine setting to the live values: the display's vertical sync and window mode, and the options
-     * the client applies while it runs. The client applies every change of the run's values; a caller applies a value that did not change
-     * while the live value differs from it, as after a launch option. An option the client reads only at start, or one without a value, is
-     * left as it is.
+     * the client applies while it runs. An unchanged value is applied as well, which restores a live value that a launch option changed. An
+     * option the client reads only at start, or one without a value, is left as it is.
      *
      * @param key the key of the option or engine setting
      */

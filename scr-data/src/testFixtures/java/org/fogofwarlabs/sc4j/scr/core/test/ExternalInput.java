@@ -13,7 +13,7 @@ import java.nio.file.Path;
  * <p>
  * A blank or missing property counts as not configured. Tests declare the inputs they need with
  * {@link RequiresInstallation} or {@link CorpusTest} and read the paths only through {@link #getPath()} and
- * {@link #resolveFile}, which fail with the configuration message, so no test reads the system properties itself.
+ * {@link #resolveFile}, which fail with the configuration message.
  */
 public enum ExternalInput {
     /**
@@ -60,7 +60,8 @@ public enum ExternalInput {
      * @return the message that tells how to configure this input
      */
     public @NotNull String getMissingMessage() {
-        return Exceptions.format("{0} is required: set the Gradle property {1}, for example -P{1}=<directory>.", this.description, this.propertyName);
+        return Exceptions.format("{0} is required: set the Gradle property {1}, for example -P{1}=<directory>.",
+                                 this.description, this.propertyName);
     }
 
     /**

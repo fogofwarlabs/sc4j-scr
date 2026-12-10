@@ -15,9 +15,12 @@ import java.io.IOException;
  */
 public final class ReplayTargetCommand {
     /**
-     * The payload bytes besides the handle: x, y and unit type WORDs and the queue byte, plus the order byte.
+     * The right-click payload bytes besides the handle: the x, y and unit type WORDs and the queue byte.
      */
     private static final int RIGHT_CLICK_FIELDS_SIZE = 7;
+    /**
+     * The targeted order payload bytes besides the handle: the right-click fields and the order byte.
+     */
     private static final int TARGETED_ORDER_FIELDS_SIZE = 8;
 
     /**
@@ -51,8 +54,7 @@ public final class ReplayTargetCommand {
     /**
      * Creates a {@link ReplayTargetCommand} instance from the command payload.
      * <p>
-     * Payloads exclude the opcode and use one of the four supported target layouts. Targeted orders later sign-extend coordinate words
-     * after checking unsigned map bounds; this decoder retains the raw words for the caller to interpret.
+     * Payloads exclude the opcode and use one of the four supported target layouts. The coordinate words are kept unsigned as encoded.
      *
      * @param command the source command
      * @return the created {@link ReplayTargetCommand} instance
@@ -114,8 +116,7 @@ public final class ReplayTargetCommand {
     public static @NotNull ReplayTargetCommand createTargetedOrder(int x, int y,
                                                                    long targetHandle, int handleWidthBytes,
                                                                    int unitTypeId, int orderId, int queueFlags) {
-        return new ReplayTargetCommand(Operation.TARGETED_ORDER, x, y, targetHandle, handleWidthBytes, unitTypeId, orderId,
-                                       queueFlags);
+        return new ReplayTargetCommand(Operation.TARGETED_ORDER, x, y, targetHandle, handleWidthBytes, unitTypeId, orderId, queueFlags);
     }
 
     /**
@@ -137,6 +138,7 @@ public final class ReplayTargetCommand {
                                                                          : ReplayCommandUtils.HANDLE_WIDTH_121;
         boolean targetedOrder = operation == Operation.TARGETED_ORDER;
         int expectedLength = handleWidthBytes + (targetedOrder ? TARGETED_ORDER_FIELDS_SIZE : RIGHT_CLICK_FIELDS_SIZE);
+
         if (input.getRemaining() != expectedLength) {
             throw Exceptions.newIOException("The target command payload has an incorrect length: expected {0}, got {1}.",
                                             expectedLength, input.getRemaining());

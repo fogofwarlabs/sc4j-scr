@@ -14,11 +14,9 @@ import java.io.UncheckedIOException;
 import java.util.Arrays;
 
 /**
- * The emulation's copy of the {@code stat_txt} string table, which the emulation builds when it starts: it loads
- * {@code rez\stat_txt.tbl}, allocates the file size plus a spare of {@code 0x6000} bytes rounded down to a DWORD, copies the file to
- * the start and leaves the rest zero, and registers the pointer regions to the buffer. Reads and writes reach every byte of
- * the buffer; a write also puts the region on the emulator's modified list. The end of a trigger pass commits the list:
- * this region's commit clears the flag and makes the buffer the game's {@code stat_txt} table.
+ * The emulation's copy of the {@code stat_txt} string table: the installed {@code rez/stat_txt.tbl} followed by zeros, the file size plus
+ * {@code 0x6000} bytes rounded down to a DWORD. Reads and writes reach every byte of the buffer; a write marks the region modified, and
+ * {@link #commit} makes the buffer the game's {@code stat_txt} table.
  */
 public final class ClassicStatTextRegion implements ClassicRegion {
     /**
@@ -171,7 +169,7 @@ public final class ClassicStatTextRegion implements ClassicRegion {
      * Reads this part of the simulation state back, replacing the current values.
      *
      * @param reader the reader of the snapshot
-     * @throws IOException if the snapshot ends early or holds a buffer that does not fit this region
+     * @throws IOException if the snapshot ends early or its values do not fit this part
      */
     @Override
     public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {

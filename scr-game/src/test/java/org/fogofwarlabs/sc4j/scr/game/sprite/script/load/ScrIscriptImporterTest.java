@@ -31,9 +31,9 @@ import java.io.IOException;
 import java.util.Map;
 
 /**
- * Checks that the iscript library holds, at the position of every WORD offset, the instruction class, operands and
- * successor that {@link IscriptFile#decodeInstruction} decodes there, that the offset map is a bijection with the reachable
- * code first, and that the sets start the declared animations at the positions of their offsets.
+ * Checks that the iscript library holds the instruction class, operands and successor that {@link IscriptFile#decodeInstruction} decodes at
+ * every WORD offset, that the offset map is a bijection with the reachable code first, and that the sets start the declared animations at the
+ * positions of their offsets.
  */
 @RequiresInstallation
 final class ScrIscriptImporterTest {
@@ -141,6 +141,7 @@ final class ScrIscriptImporterTest {
                 AnimationInstruction instruction = program.get(position);
 
                 Assertions.assertEquals(offset, offsets.getOffset(position), "offset " + offset);
+
                 IscriptInstruction decoded;
                 int size;
 

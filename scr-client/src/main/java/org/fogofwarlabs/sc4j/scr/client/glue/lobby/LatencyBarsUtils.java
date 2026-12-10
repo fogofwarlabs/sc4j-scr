@@ -23,14 +23,17 @@ final class LatencyBarsUtils {
 
     private static final float BAR_HEIGHT = 10;
     private static final int CENTER_DIVISOR = 2;
+
     private static final int GOOD_BARS = 3;
     private static final int FAIR_BARS = 1;
+
     /**
      * The bars of a Beacon.Link latency estimate's classes.
      */
     private static final int GOOD_CLASS_BARS = MAXIMUM_BARS;
     private static final int FAIR_CLASS_BARS = 3;
     private static final int POOR_CLASS_BARS = 1;
+
     /**
      * The bar images for good ({@code 4} or {@code 5} bars), fair ({@code 2} or {@code 3}) and poor ({@code 1}) connections.
      */

@@ -42,20 +42,22 @@ public final class GlueSavePopup extends GlueFramedPopup {
     private static final @NotNull Logger LOGGER = Logger.of(GlueSavePopup.class);
 
     private static final @NotNull String DIALOG = "savegame";
+
     private static final int LIST = 1;
     private static final int NAME = 2;
     private static final int DELETE = 3;
     private static final int TITLE = 4;
     private static final int SAVE = -2;
     private static final int CANCEL = -3;
+
     private static final int FIRST_ROW = 0;
+
     /**
      * The bytes from which the name box takes no typed character: the bytes a saved game name keeps.
      */
     private static final int TYPED_NAME_BYTES = ReplayFile.SAVED_GAME_NAME_SIZE - 1;
     /**
-     * The most bytes the edit control itself holds; as characters never outnumber bytes,
-     * the name box's own limit ({@link #isTypable}) stops typing first.
+     * The most bytes the edit control itself holds; the name box's own limit ({@link #isTypable}) stops typing first.
      */
     private static final int EDIT_CONTROL_BYTES = 0xFF;
     /**
@@ -66,6 +68,7 @@ public final class GlueSavePopup extends GlueFramedPopup {
      * The typed space that an empty name box refuses.
      */
     private static final @NotNull String TYPED_SPACE = " ";
+
     /**
      * The maximum number of new game saves in one folder.
      */
@@ -74,8 +77,10 @@ public final class GlueSavePopup extends GlueFramedPopup {
      * The file name pattern that matches any name before the extension.
      */
     private static final @NotNull String ANY_NAME_PATTERN = "*";
+
     private static final @NotNull String EMPTY_NAME = "";
     private static final @NotNull String NO_REJECTED_CHARACTERS = "";
+
     private static final @NotNull String TITLE_KEY = "saveReplayDialogTitle";
     private static final @NotNull String CONFIRM_REPLACE_KEY = "strCONFIRM_REPLACE_s";
     private static final @NotNull String CONFIRM_DELETE_KEY = "strCONFIRM_DELETE_s";
@@ -256,7 +261,9 @@ public final class GlueSavePopup extends GlueFramedPopup {
 
         files.setItems(this.names);
         this.list = files;
+
         this.setNameText(EMPTY_NAME);
+
         requireBound(this.saveButton).setEnabled(false);
         requireBound(this.deleteButton).setEnabled(false);
 
@@ -402,6 +409,7 @@ public final class GlueSavePopup extends GlueFramedPopup {
         }
 
         LOGGER.info("SAVE DIALOG: " + TerminatedStringUtils.readText(name));
+
         this.finish();
         this.result.accept(true);
     }

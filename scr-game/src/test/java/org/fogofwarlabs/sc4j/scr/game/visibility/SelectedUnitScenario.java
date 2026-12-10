@@ -59,6 +59,7 @@ public final class SelectedUnitScenario {
      * The seed of the game random generator.
      */
     private static final int RANDOM_SEED = 1;
+
     /**
      * The capacity of the unit pool.
      */
@@ -75,6 +76,7 @@ public final class SelectedUnitScenario {
      * The capacity of the order pool.
      */
     private static final int ORDER_POOL_CAPACITY = 100;
+
     /**
      * The slot of the second player.
      */
@@ -91,6 +93,7 @@ public final class SelectedUnitScenario {
      * The horizontal and vertical WORD position of the created units.
      */
     private static final int UNIT_POSITION = 200;
+
     /**
      * The team size of the selection, which is not in a team game.
      */

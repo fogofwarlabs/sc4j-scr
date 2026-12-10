@@ -32,8 +32,7 @@ public final class UnitProduction {
      * @return {@code true} if the producer is producing, researching or upgrading (the busy test of the requirement scripts), {@code false} otherwise
      */
     public static boolean isBusy(@NotNull Unit producer) {
-        return UnitQueries.isProducing(producer) || producer.getResearchType() != ScrTechIds.NONE ||
-               producer.getUpgradeType() != ScrUpgradeIds.NONE;
+        return UnitQueries.isProducing(producer) || producer.getResearchType() != ScrTechIds.NONE || producer.getUpgradeType() != ScrUpgradeIds.NONE;
     }
 
 
@@ -180,8 +179,12 @@ public final class UnitProduction {
 
     /**
      * Queues a type at a selected unit through the player actions ({@link PlayerActions#train}), which test the owner and hand the command's
-     * request to the production system. An id without content type, such as the none entry, queues nothing, as the native forms of the commands
-     * refuse it as well.
+     * request to the production system. An id without content type, such as the none entry, queues nothing.
+     *
+     * @param request  the request of the command
+     * @param producer the selected unit
+     * @param unitType the requested type
+     * @return {@code true} if the type was queued, {@code false} otherwise
      */
     private boolean enqueue(@NotNull ActionRequest request, @NotNull Unit producer, int unitType) {
         org.fogofwarlabs.sc4j.engine.game.Game engineGame = this.game.getEngineGame();

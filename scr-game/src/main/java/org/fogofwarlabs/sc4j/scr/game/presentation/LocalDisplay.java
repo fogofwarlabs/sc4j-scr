@@ -8,7 +8,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * The game screen of the local machine as the client last drew it: the interface size in interface units, the real pixels per interface unit, the
+ * Holds the game screen of the local machine as the client last drew it: the interface size in interface units, the real pixels per interface unit, the
  * graphics and the measure of the interface fonts. The client supplies it for every drawn frame; until then the screen is the classic
  * {@value #CLASSIC_WIDTH} by {@value #CLASSIC_HEIGHT} screen at one pixel per unit in the classic graphics, and texts measure {@code 0}.
  * <p>
@@ -36,7 +36,7 @@ public final class LocalDisplay {
          *
          * @param dialog    the dialog
          * @param rectangle receives the left, top, width and height
-         * @return {@code true} if the client drew the dialog, {@code false} if the dialog is hidden or unknown, the rectangle then unchanged
+         * @return {@code true} if the client drew the dialog, {@code false} otherwise, leaving the rectangle unchanged
          */
         boolean findDialogRectangle(ScrConsolePlacement.@NotNull Dialog dialog, float @NotNull [] rectangle);
 
@@ -46,7 +46,7 @@ public final class LocalDisplay {
          * @param dialog    the dialog
          * @param control   the control's ID in the dialog's definition
          * @param rectangle receives the left, top, width and height
-         * @return {@code true} if the client drew the dialog with the control, {@code false} if the dialog or the control is hidden or unknown, the rectangle then unchanged
+         * @return {@code true} if the client drew the dialog with the control, {@code false} otherwise, leaving the rectangle unchanged
          */
         boolean findControlRectangle(ScrConsolePlacement.@NotNull Dialog dialog, int control, float @NotNull [] rectangle);
     }
@@ -65,6 +65,7 @@ public final class LocalDisplay {
          */
         float measureText(@NotNull String text, ScrDrawList.@NotNull Font font);
     }
+
 
     private int interfaceWidth;
     private int interfaceHeight;

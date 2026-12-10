@@ -16,6 +16,7 @@ import java.io.IOException;
  */
 public final class GlueVideo implements AutoCloseable {
     private static final @NotNull Logger LOGGER = Logger.of(GlueVideo.class);
+
     private static final int WHITE = 0xFFFFFFFF;
     private static final int COLOR_WITHOUT_ALPHA = 0xFFFFFF00;
     private static final int ALPHA_MAXIMUM = 0xFF;
@@ -202,7 +203,7 @@ public final class GlueVideo implements AutoCloseable {
     }
 
     /**
-     * Restarts the clip timing, so that a hover clip starts at its current frame when shown again.
+     * Restarts the clip timing: the next frame is due at the given time.
      *
      * @param now the time in milliseconds
      */

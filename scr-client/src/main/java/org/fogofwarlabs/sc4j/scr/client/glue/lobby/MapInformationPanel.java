@@ -25,6 +25,7 @@ import java.util.List;
  */
 public final class MapInformationPanel {
     private static final int WHITE = 0xFFFFFFFF;
+
     /**
      * Halves the free space around an item, which centers the item in its box or row.
      */
@@ -33,18 +34,21 @@ public final class MapInformationPanel {
      * The sides an inset applies to: left and right.
      */
     private static final int SIDE_COUNT = 2;
+
     /**
      * The image box, the margin under its holder and the image border.
      */
     private static final float IMAGE_SIZE = 105;
     private static final float IMAGE_MARGIN = 5;
     private static final float IMAGE_BORDER_WIDTH = 0.5f;
+
     /**
      * The centered placeholder font for an unavailable preview.
      */
     private static final float IMAGE_TEXT_SIZE = 9;
     private static final int IMAGE_TEXT = WebPanelStyleUtils.getFontSlot(TrueTypeText.WEB_REGULAR_FAMILY,
                                                                          IMAGE_TEXT_SIZE, WebPanelStyleUtils.NORMAL_LINE_HEIGHT);
+
     /**
      * The gap between a summary label and its value.
      */
@@ -53,6 +57,7 @@ public final class MapInformationPanel {
      * The summary row columns sharing the row width: the label and the value.
      */
     private static final int ROW_COLUMN_COUNT = 2;
+
     /**
      * The indexes of the label and the value in a summary row or a lobby block.
      */
@@ -68,6 +73,7 @@ public final class MapInformationPanel {
      */
     private static final float BROWSER_PADDING = 4;
     private static final float BROWSER_PADDING_TOP = 8;
+
     /**
      * The browser heading font and maximum line count.
      */
@@ -76,6 +82,7 @@ public final class MapInformationPanel {
     private static final int BROWSER_HEADING = WebPanelStyleUtils.getFontSlot(TrueTypeText.WEB_EXTENDED_FAMILY,
                                                                               BROWSER_HEADING_SIZE, BROWSER_HEADING_LINE);
     private static final int BROWSER_HEADING_LINES = 2;
+
     /**
      * The description inset, font, line height and maximum line count.
      */
@@ -92,6 +99,7 @@ public final class MapInformationPanel {
      * The space above the description: two description insets.
      */
     private static final float DESCRIPTION_TOP_GAP = 2 * DESCRIPTION_INSET;
+
     /**
      * The summary row font.
      */
@@ -108,18 +116,21 @@ public final class MapInformationPanel {
      * The gap between centered lobby labels.
      */
     private static final float CENTER_MARGIN = 4;
+
     /**
      * The lobby text font: the labels, the summary rows and the countdown.
      */
     private static final float LOBBY_TEXT_SIZE = 8;
     private static final int LOBBY_TEXT = WebPanelStyleUtils.getFontSlot(TrueTypeText.WEB_REGULAR_FAMILY,
                                                                          LOBBY_TEXT_SIZE, WebPanelStyleUtils.NORMAL_LINE_HEIGHT);
+
     /**
      * The centered lobby value font and line height.
      */
     private static final float LOBBY_VALUE_SIZE = 9;
     private static final float LOBBY_VALUE_LINE = 10;
     private static final int LOBBY_VALUE = WebPanelStyleUtils.getFontSlot(TrueTypeText.WEB_EXTENDED_FAMILY, LOBBY_VALUE_SIZE, LOBBY_VALUE_LINE);
+
     /**
      * The gap before the lobby summary and between its rows.
      */
@@ -143,12 +154,14 @@ public final class MapInformationPanel {
     private static final int ZERG_RACE_ID = 0;
     private static final int TERRAN_RACE_ID = 1;
     private static final int PROTOSS_RACE_ID = 2;
+
     /**
      * The player race label colors, with white reserved for a random race.
      */
     private static final int TERRAN_COLOR = 0x80D4FFFF;
     private static final int ZERG_COLOR = 0xD480FFFF;
     private static final int PROTOSS_COLOR = 0xFFF066FF;
+
     /**
      * The replay header font, inset, line height and maximum line count.
      */
@@ -158,10 +171,12 @@ public final class MapInformationPanel {
     private static final int REPLAY_HEADER_LINES = 2;
     private static final float REPLAY_TEXT_LEFT = 3;
     private static final float REPLAY_HEADER_GAP = 5;
+
     /**
      * The replay summary block height.
      */
     private static final float REPLAY_INFORMATION_HEIGHT = 120;
+
     /**
      * The replay summary label and value fonts.
      */
@@ -179,6 +194,7 @@ public final class MapInformationPanel {
      * The gap below a replay summary row.
      */
     private static final float REPLAY_ROW_GAP = 2;
+
     /**
      * The gap below the player list heading.
      */
@@ -187,6 +203,7 @@ public final class MapInformationPanel {
      * The width of each player name and race column.
      */
     private static final float PLAYER_NAME_WIDTH = 100;
+
     /**
      * The replay file-name box dimensions.
      */
@@ -635,8 +652,8 @@ public final class MapInformationPanel {
     }
 
     /**
-     * Draws summary rows from the first row's top: the label with its colon right aligned in the left half less the label padding, the value left
-     * aligned in the right half; each item's line box centered in the row; the rows' collapsed margins between them.
+     * Draws summary rows from the first row's top: the label with its colon right aligned in the left half less the label padding, the value
+     * left aligned in the right half; each item's line box centered in the row; the rows' collapsed margins between them.
      *
      * @param canvas the glue canvas
      * @param slot   the font slot of the rows
@@ -646,7 +663,11 @@ public final class MapInformationPanel {
      * @param top    the top edge of the first row
      * @param width  the width of the rows
      */
-    private static void drawRows(@NotNull GlueCanvas canvas, int slot, @NotNull List<String[]> rows, float margin, float left, float top, float width) {
+    private static void drawRows(@NotNull GlueCanvas canvas,
+                                 int slot,
+                                 @NotNull List<String[]> rows,
+                                 float margin,
+                                 float left, float top, float width) {
         float rowLeft = left + margin;
         // Divide the space between the label and value after reserving the label padding.
         float share = (width - SIDE_COUNT * margin - LABEL_PADDING) / ROW_COLUMN_COUNT;

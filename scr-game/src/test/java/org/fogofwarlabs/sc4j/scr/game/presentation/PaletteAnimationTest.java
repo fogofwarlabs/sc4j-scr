@@ -118,6 +118,7 @@ final class PaletteAnimationTest {
      * The color of a palette entry of the zeroed fixture palette that no update writes.
      */
     private static final int UNWRITTEN_COLOR = 0;
+
     /**
      * The activation flag of an enabled cycle.
      */
@@ -142,6 +143,7 @@ final class PaletteAnimationTest {
      * The countdown of a cycle that updates on the next update.
      */
     private static final int IMMEDIATE_COUNTDOWN = 1;
+
     /**
      * The first source color of the copied-input cycle.
      */
@@ -158,6 +160,7 @@ final class PaletteAnimationTest {
      * A source color written into the supplied array after the decoding.
      */
     private static final int CHANGED_SOURCE_COLOR = 77;
+
     /**
      * The period of the failing cycle.
      */
@@ -178,6 +181,7 @@ final class PaletteAnimationTest {
      * The source cycle length of the failing cycle, which its empty source cannot supply.
      */
     private static final int FAILING_SOURCE_COLOR_COUNT = 10;
+
     /**
      * The period of the wrapping cycle.
      */
@@ -190,6 +194,7 @@ final class PaletteAnimationTest {
      * The countdown that a zero countdown wraps to.
      */
     private static final byte WRAPPED_COUNTDOWN = (byte) 0xFF;
+
     /**
      * The initial redraw flag of the decoded fixture animations.
      */
@@ -202,6 +207,7 @@ final class PaletteAnimationTest {
      * The redraw flag after an update that writes the palette.
      */
     private static final int SET_DIRTY = 1;
+
     /**
      * The palette step that repeats a color index in every byte of the color.
      */
@@ -353,8 +359,7 @@ final class PaletteAnimationTest {
 
     @Test
     void matches_native_static_tileset_cycle_initialization_cases() throws Exception {
-        byte[] bytes = GameTestResources.readNativeCapture(GameTestResources.CAPTURE_PALETTE_STATIC_INITIALIZATION,
-                                                           STATIC_INITIALIZATION_CAPTURE_HASH);
+        byte[] bytes = GameTestResources.readNativeCapture(GameTestResources.CAPTURE_PALETTE_STATIC_INITIALIZATION, STATIC_INITIALIZATION_CAPTURE_HASH);
         ByteBuffer input = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN);
 
         for (int index = 0; index < STATIC_TILESET_CASE_COUNT; index++) {

@@ -37,10 +37,7 @@ import java.util.List;
 import java.util.function.IntUnaryOperator;
 
 /**
- * Tests the SC:R game view against the SC:R game it shows: in a replay the active units with their owners, sprite positions, bounds and hit
- * points, unit search, visibility, minerals and gas, the local player the console sets and the tile IDs of its terrain; in a melee game
- * the placement rules against the placement preview; and the site grid of the placement rules and the tile IDs of a replay that is not
- * started yet.
+ * Verifies that the SC:R game view reports the units, players, visibility, resources, terrain tiles and placement rules of the game it shows.
  */
 @RequiresInstallation
 final class ScrGameViewTest {

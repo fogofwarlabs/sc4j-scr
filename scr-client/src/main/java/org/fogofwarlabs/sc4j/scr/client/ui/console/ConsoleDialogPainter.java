@@ -80,7 +80,7 @@ final class ConsoleDialogPainter implements Canvas, DialogPainter {
         }
 
         /**
-         * @return the frame height of the sheet's classic {@code .grp} header; the drawn height when there is none
+         * @return the frame height of the sheet's classic {@code .grp} header, or the drawn height without one
          */
         @Override
         public float getClassicHeight() {
@@ -245,17 +245,7 @@ final class ConsoleDialogPainter implements Canvas, DialogPainter {
     }
 
     /**
-     * Selects the asset set of the frames looked up next, without a layout (for sizes and textures only).
-     *
-     * @param assets the console's interface assets
-     */
-    void useAssets(@NotNull InterfaceAssets assets) {
-        this.assets = assets;
-    }
-
-    /**
-     * Begins drawing over the whole window, in window pixel coordinates: the interface renderer begins over the framebuffer, and the
-     * painter maps the interface pixels of its layout ({@link #begin(InterfaceTransform, InterfaceAssets)}) onto it.
+     * Begins drawing over the whole window, in window pixel coordinates.
      *
      * @param width  the window framebuffer width in pixels
      * @param height the window framebuffer height in pixels
@@ -266,7 +256,16 @@ final class ConsoleDialogPainter implements Canvas, DialogPainter {
     }
 
     /**
-     * @return the width of the drawing coordinates of the current layout: its logical interface width in interface pixels
+     * Selects the asset set of the frames looked up next, without a layout (for sizes and textures only).
+     *
+     * @param assets the console's interface assets
+     */
+    void useAssets(@NotNull InterfaceAssets assets) {
+        this.assets = assets;
+    }
+
+    /**
+     * @return the width of the drawing coordinates of the current drawing
      * @throws IllegalStateException if no layout is selected ({@link #begin(InterfaceTransform, InterfaceAssets)})
      */
     @Override
@@ -275,7 +274,7 @@ final class ConsoleDialogPainter implements Canvas, DialogPainter {
     }
 
     /**
-     * @return the height of the drawing coordinates: {@link InterfaceTransform#INTERFACE_HEIGHT} interface pixels
+     * @return {@link InterfaceTransform#INTERFACE_HEIGHT}
      */
     @Override
     public int getHeight() {
@@ -283,12 +282,12 @@ final class ConsoleDialogPainter implements Canvas, DialogPainter {
     }
 
     /**
-     * Sets the rectangle the following drawing is limited to, or lifts the limit, in interface pixels: the screen rectangle from the truncated
-     * screen left and top to the rounded-up screen right and bottom.
+     * Sets the rectangle the following drawing is limited to, or lifts the limit. Within a drawing begun with a clip of its own
+     * ({@link #begin(org.fogofwarlabs.sc4j.engine.client.render.RenderTarget, int, int, int, int, int, int)}) the rectangle is limited to that clip, and lifting the limit returns to it.
      *
      * @param x      the left coordinate
      * @param y      the top coordinate
-     * @param width  the width, or a negative value to draw over the whole target again
+     * @param width  the width, or a negative value to lift the limit
      * @param height the height
      * @throws IllegalStateException if no layout is selected ({@link #begin(InterfaceTransform, InterfaceAssets)})
      */
@@ -311,11 +310,11 @@ final class ConsoleDialogPainter implements Canvas, DialogPainter {
     }
 
     /**
-     * Uploads an image as a texture of this canvas: a texture of the interface renderer, drawn in interface pixels.
+     * Uploads an image as an {@link org.fogofwarlabs.sc4j.engine.client.render.TextureFormat#RGBA8} texture of the canvas's device, sampled as {@link org.fogofwarlabs.sc4j.engine.client.render.TextureSampling#PICTURE}.
      *
      * @param width  the image width in pixels
      * @param height the image height in pixels
-     * @param colors the row-major pixels, top row first, packed {@code 0xAARRGGBB} with straight alpha as the resource model stores them
+     * @param colors the row-major pixels, top row first, packed {@code 0xAARRGGBB} with straight alpha
      * @return the created {@link Texture} instance, closed by the caller
      * @throws IllegalArgumentException if a dimension is not positive or the pixels do not match the dimensions
      */
@@ -325,9 +324,9 @@ final class ConsoleDialogPainter implements Canvas, DialogPainter {
     }
 
     /**
-     * Draws a whole texture into a rectangle, in interface pixels.
+     * Draws a whole texture into a rectangle.
      *
-     * @param texture the texture of this canvas
+     * @param texture the texture, of the canvas's device
      * @param x       the left coordinate
      * @param y       the top coordinate
      * @param width   the drawn width
@@ -344,9 +343,9 @@ final class ConsoleDialogPainter implements Canvas, DialogPainter {
     }
 
     /**
-     * Draws part of a texture into a rectangle, in interface pixels.
+     * Draws part of a texture into a rectangle.
      *
-     * @param texture the texture of this canvas
+     * @param texture the texture, of the canvas's device
      * @param x       the left coordinate
      * @param y       the top coordinate
      * @param width   the drawn width
@@ -373,7 +372,7 @@ final class ConsoleDialogPainter implements Canvas, DialogPainter {
     }
 
     /**
-     * Draws a rectangle outline inside the rectangle, in interface pixels.
+     * Draws a rectangle outline inside the rectangle.
      *
      * @param x         the left coordinate
      * @param y         the top coordinate
@@ -392,7 +391,7 @@ final class ConsoleDialogPainter implements Canvas, DialogPainter {
     }
 
     /**
-     * Draws a straight line of the given thickness, in interface pixels.
+     * Draws a straight line of the given thickness.
      *
      * @param sourceX      the start x
      * @param sourceY      the start y
@@ -413,7 +412,7 @@ final class ConsoleDialogPainter implements Canvas, DialogPainter {
     }
 
     /**
-     * Ends the drawing: the interface renderer flushes its batch.
+     * Submits the pending drawing.
      */
     @Override
     public void end() {
@@ -441,8 +440,7 @@ final class ConsoleDialogPainter implements Canvas, DialogPainter {
     }
 
     /**
-     * Draws a frame at its size, at the position plus the frame's offset of the sheet's classic {@code .grp} header, as the dialog frame draw does in
-     * every asset set.
+     * Draws a frame at its size, at the position plus the frame's offset of the sheet's classic {@code .grp} header.
      *
      * @param frame     a frame of {@link #getSheetFrame}
      * @param positionX the interface left
@@ -499,8 +497,7 @@ final class ConsoleDialogPainter implements Canvas, DialogPainter {
     }
 
     /**
-     * Draws a frame at its size exactly at a position, without the classic frame offset: the plain image draw that the list item painters use for
-     * their icons (the file list painter places an {@code glue\create\iCreate} icon from the frame height alone).
+     * Draws a frame at its size exactly at a position, without the classic frame offset.
      *
      * @param frame     a frame of {@link #getSheetFrame}
      * @param positionX the interface left
@@ -629,13 +626,13 @@ final class ConsoleDialogPainter implements Canvas, DialogPainter {
     }
 
     /**
-     * Fills an interface rectangle with a color.
+     * Fills a rectangle.
      *
-     * @param positionX the interface left
-     * @param positionY the interface top
-     * @param width     the interface width
-     * @param height    the interface height
-     * @param color     the packed {@code 0xRRGGBBAA} color
+     * @param positionX the left coordinate
+     * @param positionY the top coordinate
+     * @param width     the width
+     * @param height    the height
+     * @param color     the packed colour
      * @throws IllegalStateException if no layout is selected ({@link #begin})
      */
     @Override
@@ -660,7 +657,7 @@ final class ConsoleDialogPainter implements Canvas, DialogPainter {
 
 
     /**
-     * Forgets the frames, whose textures the image cache has released, and the decoded frames (the asset set or skin may change).
+     * Forgets the frames, whose textures the image cache has released, and the decoded frames.
      */
     void release() {
         this.frames.clear();

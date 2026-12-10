@@ -12,46 +12,63 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 /**
- * Tests the game screen's camera of the engine camera scrolls: whole map pixels of the game screen's top-left corner, the native 640 by 383
- * play view at the native scale, the range ending at the play view rows or the whole window's rows, moves that land on whole pixels and the
- * camera's own limits, a stepped engine scroll moving it, the range and jumps of a play view of the whole window height, and jumps that center in
- * the rows of trigger Center View in a window narrower than 4:3.
+ * Verifies that the game screen camera moves the client camera in whole pixels of the native view and gives scrolls and jumps the rows of its
+ * play view.
  */
 final class GameScreenCameraTest {
     private static final int MAP_SIZE = 128 * 32;
+
     private static final int WINDOW_WIDTH = 1280;
     private static final int WINDOW_HEIGHT = 960;
     private static final int GAME_COLUMNS = 640;
     private static final int PLAY_ROWS = 383;
     private static final int WINDOW_ROWS = 480;
+
     private static final int TARGET_X = 1000;
     private static final int TARGET_Y = 500;
     private static final float ODD_CENTER = 1234.4f;
+
     private static final int STEP_UNIT = 8;
     /**
      * The step count of the test table, whose one speed row takes the step index times the unit.
      */
     private static final int STEP_COUNT = 7;
     /**
-     * The first two steps of the test table: one unit, then two.
+     * The distance of the first two steps of the test table: one unit, then two.
      */
     private static final int FIRST_TWO_STEPS = 3 * STEP_UNIT;
     private static final int EDGE_WIDTH = 2;
     private static final int INTERFACE_WIDTH = 640;
     private static final int INTERFACE_HEIGHT = 480;
+
     /**
-     * The alignment of a centred jump, a point the jumps center, and the top rows they move to: the point less half the 383 play view rows
-     * (191) and less half the 480 window rows (240), aligned down to the snap.
+     * The alignment of the top row of a centered jump.
      */
     private static final int JUMP_SNAP = 8;
-    private static final int JUMP_CENTER_Y = 1000;
-    private static final int PLAY_VIEW_JUMP_Y = 808;
-    private static final int FULL_HEIGHT_JUMP_Y = 760;
     /**
-     * A window narrower than 4:3 at scale 2: 600 game rows, 120 of them above the interface, and the console's top at 120 + 383 rows.
+     * The row the jumps center.
+     */
+    private static final int JUMP_CENTER_Y = 1000;
+    /**
+     * The top row of a jump centered in the 383 play view rows: the center less 191, aligned down to {@link #JUMP_SNAP}.
+     */
+    private static final int PLAY_VIEW_JUMP_Y = 808;
+    /**
+     * The top row of a jump centered in the 480 window rows: the center less 240, aligned down to {@link #JUMP_SNAP}.
+     */
+    private static final int FULL_HEIGHT_JUMP_Y = 760;
+
+    /**
+     * The height of a window narrower than 4:3 at scale 2.
      */
     private static final int NARROW_WINDOW_HEIGHT = 1200;
+    /**
+     * The game rows of the narrow window, 120 of them above the interface.
+     */
     private static final int NARROW_WINDOW_ROWS = 600;
+    /**
+     * The console's top row in the narrow window: 120 + 383 rows.
+     */
     private static final int NARROW_CONSOLE_TOP = 503;
 
     private static @NotNull ClientCamera createCamera(@NotNull GameViewport viewport) {

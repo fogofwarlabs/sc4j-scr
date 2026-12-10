@@ -68,12 +68,9 @@ public final class ScrColorCycleLayer implements WorldLayer {
     }
 
     /**
-     * Updates the layer's timed visuals for the time since the last frame and the interface ticks due since, before the frame draws: advances
-     * the shown game's display palette at most once per {@value #PALETTE_PERIOD} host ticks while the host window is not minimized, the
-     * ColorCycle option is on and the game is not paused, then shows the cycled colours. The cycle keeps its own timer on the host clock, so it
-     * reads neither the frame time nor the interface ticks.
+     * Updates the layer's timed visuals before the frame draws. The default does nothing.
      *
-     * @param milliseconds   the time since the last frame
+     * @param milliseconds   the time since the last frame in milliseconds
      * @param interfaceTicks the number of interface ticks due since the last frame
      */
     @Override
@@ -97,7 +94,9 @@ public final class ScrColorCycleLayer implements WorldLayer {
     }
 
     /**
-     * Draws the layer for a frame: nothing, the world draws with the shown colours.
+     * Draws the layer for a frame.
+     * <p>
+     * Does nothing.
      *
      * @param viewport the frame's viewport
      */

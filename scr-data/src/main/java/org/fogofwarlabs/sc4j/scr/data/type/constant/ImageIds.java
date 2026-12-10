@@ -1,7 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.data.type.constant;
 
 /**
- * Names images.dat entries used by game and presentation code; data-driven IDs remain int values.
+ * Names images.dat entries used by game and presentation code.
  */
 public final class ImageIds {
     /**

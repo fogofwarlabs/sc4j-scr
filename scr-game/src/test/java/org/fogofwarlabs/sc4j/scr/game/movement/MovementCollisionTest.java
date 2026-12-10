@@ -44,6 +44,7 @@ final class MovementCollisionTest {
 
     private static final int BOUNDARIES_PER_DIRECTION = 32;
     private static final int SAVED_SIZE_FIELDS_PER_DIRECTION = 2;
+
     private static final int SEGMENT_CASE_COUNT = 4096;
     private static final int RECTANGLE_HALF_EXTENT = 128;
     private static final long WORD_MASK = 0xFFFFL;

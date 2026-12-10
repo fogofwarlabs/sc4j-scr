@@ -62,6 +62,7 @@ public final class IscriptHeader {
         }
     }
 
+
     private final int id;
     private final int offset;
     private final int type;
@@ -111,7 +112,7 @@ public final class IscriptHeader {
     /**
      * Returns the animation block offset within the declared inspection table.
      * <p>
-     * Runtime consumers use {@link IscriptFile#getAnimationOffset(int, int)} without this inspection table's declared type bound.
+     * {@link IscriptFile#getAnimationOffset(int, int)} reads the entry without the bound of the declared type.
      *
      * @param typeIndex the animation type index
      * @return the absolute file offset of the block, or {@code 0} if unused

@@ -70,7 +70,7 @@ final class OrderSlotPolicy implements SlotPolicy {
 
 
     /**
-     * Links every slot of a new pool into the empty free list, as {@link #append} links added slots.
+     * Links every slot of a new pool into the empty free list.
      *
      * @param freeSlots the empty free list
      * @param capacity  the pool capacity; the slots are {@code 1} up to it
@@ -88,8 +88,7 @@ final class OrderSlotPolicy implements SlotPolicy {
     }
 
     /**
-     * Unlinks the first free slot when an allocation commits it: the head becomes the slot's next link, the tail becomes the slot's previous link
-     * when the slot was the tail, the neighbours are linked to each other and the slot's links are cleared.
+     * Unlinks the first free slot when an allocation commits it. By default the slot is removed from the list and its neighbors are linked.
      *
      * @param freeSlots the free list
      * @param index     the first free slot
@@ -118,10 +117,12 @@ final class OrderSlotPolicy implements SlotPolicy {
     }
 
     /**
-     * Links a freed slot into the free list: right after the head; into an empty list the slot becomes head and tail without links.
+     * Links a freed slot into the free list.
+     * <p>
+     * Links the slot right after the head, or as head and tail without links into an empty list.
      *
      * @param freeSlots the free list
-     * @param index     the freed slot, unlinked from its queue
+     * @param index     the freed slot, not linked
      */
     @Override
     public void release(@NotNull SlotList freeSlots, int index) {
@@ -140,9 +141,12 @@ final class OrderSlotPolicy implements SlotPolicy {
     }
 
     /**
-     * Links the slots a growth of the pool adds into the free list by replacing the free list with them: the first one becomes head and tail
-     * without links, then every further one is inserted right after the head, so the list runs from the first added slot to the last one in
-     * descending order, with the second added slot as tail. The slots of the previous free list keep their links and stay free outside the list.
+     * Links the slots a growth of the pool adds into the free list ({@link org.fogofwarlabs.sc4j.engine.entity.pool.PoolGrowth}). By default
+     * they are linked after the last free slot, in ascending order.
+     * <p>
+     * Replaces the free list with the added slots: the first added slot becomes head and tail without links, and every further one is linked
+     * right after the head, so the list runs from the first added slot to the last one in descending order, with the second added slot as tail.
+     * The slots of the previous free list keep their links and stay free outside the list.
      *
      * @param freeSlots  the free list
      * @param firstIndex the first added slot, the previous capacity plus one

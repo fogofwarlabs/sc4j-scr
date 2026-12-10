@@ -20,8 +20,8 @@ import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 
 /**
- * Builds the worker command world of the command tests: a map of {@code 32} by {@code 32} tiles, one human player, a completed worker of that
- * player that guards its position and is selected, and a Mineral Field beside it.
+ * Builds the worker command world: a map of {@code 32} by {@code 32} tiles, one human player, a selected, completed and guarding worker of
+ * that player, and a Mineral Field beside it.
  */
 public final class WorkerCommandScenario {
     /**
@@ -39,13 +39,15 @@ public final class WorkerCommandScenario {
 
     private static final int MAP_DIMENSION = 32;
     private static final int MAP_TILE_COUNT = MAP_DIMENSION * MAP_DIMENSION;
+
     private static final int RANDOM_SEED = 1;
+    private static final int LOCAL_PLAYER_INDEX = 8;
+    private static final int INSTRUCTION_LIMIT = 10000;
+
     private static final int UNIT_CAPACITY = 2;
     private static final int SPRITE_CAPACITY = 4;
     private static final int IMAGE_CAPACITY = 32;
     private static final int ORDER_CAPACITY = 100;
-    private static final int LOCAL_PLAYER_INDEX = 8;
-    private static final int INSTRUCTION_LIMIT = 10000;
 
     private static final int RESOURCE_POSITION = 320;
     private static final int RESOURCE_ELEVATION = 11;
@@ -66,6 +68,7 @@ public final class WorkerCommandScenario {
         game.getSpriteSystem().initializeImagePool(IMAGE_CAPACITY);
         game.initializeOrderPool(ORDER_CAPACITY);
         game.initializeExecutionScope();
+
         game.getPlayerTable().setUnitAccounting(PlayerProgressTestUtils.createUnitAccounting());
         game.getPlayerTable().setPlayerUpgrades(PlayerProgressTestUtils.createPlayerUpgrades(true));
         game.getPlayerTable().setPlayerRelations(new PlayerRelations(new int[PlayerTable.PLAYER_SLOTS], false, false, false));

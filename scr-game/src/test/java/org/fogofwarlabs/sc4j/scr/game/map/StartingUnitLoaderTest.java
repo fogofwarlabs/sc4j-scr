@@ -45,6 +45,7 @@ final class StartingUnitLoaderTest {
      * The WORDs of one start position: the horizontal WORD and the vertical WORD.
      */
     private static final int POSITION_COMPONENT_COUNT = 2;
+
     /**
      * The starting minerals of the starting-unit settings.
      */
@@ -54,11 +55,13 @@ final class StartingUnitLoaderTest {
      */
     private static final int WORKERS_MODE = 1;
     private static final int DEPOT_AND_WORKERS_MODE = 2;
+
     /**
      * The random sources of unit creation and of the creep spread.
      */
     private static final int CREATION_RANDOM_SOURCE = 14;
     private static final int CREEP_SPREAD_RANDOM_SOURCE = 26;
+
     /**
      * The unit memory offsets of the position WORDs and of the fixed-point position DWORDs.
      */
@@ -70,6 +73,7 @@ final class StartingUnitLoaderTest {
      * The fraction bits of a fixed-point position DWORD.
      */
     private static final int FIXED_POSITION_FRACTION_BITS = 8;
+
     /**
      * The starting units of a Protoss or Terran player in the depot mode: the depot and four workers.
      */
@@ -78,6 +82,7 @@ final class StartingUnitLoaderTest {
      * The starting units of one player in the worker mode.
      */
     private static final int WORKERS_PER_PLAYER = 4;
+
     /**
      * The unit pool capacities of the depot, worker, creep and failed-coordinate cases.
      */
@@ -373,7 +378,6 @@ final class StartingUnitLoaderTest {
         Assertions.assertSame(hatchery, units.getUnit(7).getParentUnit());
         Assertions.assertEquals(13, game.getRandom().getCallCount(CREATION_RANDOM_SOURCE));
         Assertions.assertTrue(game.getRandom().getCallCount(CREEP_SPREAD_RANDOM_SOURCE) > 0);
-
         Assertions.assertTrue(game.getRuntimeRandom().getDrawCount() > 0);
         Assertions.assertFalse(game.hasInitializedWorldState());
     }

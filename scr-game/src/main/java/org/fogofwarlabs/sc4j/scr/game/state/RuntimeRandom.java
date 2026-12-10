@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.state;
 
+import org.fogofwarlabs.sc4j.engine.state.snapshot.MachineInputSource;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.jetbrains.annotations.NotNull;
@@ -7,14 +8,16 @@ import org.jetbrains.annotations.NotNull;
 import java.io.IOException;
 
 /**
- * Holds the one C runtime random generator ({@code srand}/{@code rand}) that a game and its interface share, distinct from
- * the simulation generator {@link org.fogofwarlabs.sc4j.scr.core.LcgRandom}.
+ * Holds the C runtime random generator ({@code srand}/{@code rand}) that a game and its interface share, distinct from the simulation
+ * generator {@link org.fogofwarlabs.sc4j.scr.core.LcgRandom}.
  * <p>
- * The start-up draws, the creep tile variants, the player-list orders, the cheat input and the unit responses all draw
- * from and reseed this one state in the order they run, so a reseed or a draw by one of them changes what the next one
- * draws. The state is local to this client: it is not synchronized and replays do not record it.
+ * The start-up draws, the creep tile variants, the player-list orders, the cheat input and the unit responses draw from and reseed this one
+ * state in the order they run. The state is local to this client: it is not synchronized and replays do not record it.
+ * <p>
+ * The state is a per-tick machine input of the game ({@link #writeMachineInputs}): a run again of a tick starts from the state its first run
+ * started from. The local section of the game's snapshot also holds it ({@link #writeSnapshot}).
  */
-public final class RuntimeRandom {
+public final class RuntimeRandom implements MachineInputSource {
     /**
      * The state of a generator that nothing has seeded yet.
      */
@@ -102,5 +105,30 @@ public final class RuntimeRandom {
     public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
         this.state     = reader.readInt();
         this.drawCount = reader.readInt();
+    }
+
+    /**
+     * Writes the current values that the next tick reads.
+     * <p>
+     * Writes the state and the draw count.
+     *
+     * @param writer the writer of the values
+     */
+    @Override
+    public void writeMachineInputs(@NotNull StateSnapshotWriter writer) {
+        this.writeSnapshot(writer);
+    }
+
+    /**
+     * Reads values that {@link #writeMachineInputs} wrote and sets them as the values the next tick reads.
+     * <p>
+     * Reads the state and the draw count.
+     *
+     * @param reader the reader of the values
+     * @throws IOException if the values end early or do not fit this source
+     */
+    @Override
+    public void readMachineInputs(@NotNull StateSnapshotReader reader) throws IOException {
+        this.readSnapshot(reader);
     }
 }

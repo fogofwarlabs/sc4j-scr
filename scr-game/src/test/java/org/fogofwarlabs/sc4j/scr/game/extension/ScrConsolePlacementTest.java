@@ -4,18 +4,18 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 /**
- * Checks the console placement: dialogs and their controls keep their place until moved or hidden, a restored dialog returns to its place, a
- * readout is shown until hidden and again once restored, the classic screen of a dialog stands at its anchor's interface edge, the console is shown
- * everywhere on the screen until a mask pixel is set, and the change count follows the moves, the hidden and restored dialogs, controls and
- * readouts, the anchors, the minimap size and the mask changes.
+ * Checks the console placement of dialogs, controls, readouts, the art, the anchors and the mask, and its change count.
  */
 final class ScrConsolePlacementTest {
     private static final int WIDTH = 4;
     private static final int HEIGHT = 3;
+
     private static final int LEFT = 2;
     private static final int TOP = 1;
+
     private static final int CONTROL = 3;
     private static final int OTHER_CONTROL = -10;
+
     /**
      * The interface width of a 16:9 screen.
      */

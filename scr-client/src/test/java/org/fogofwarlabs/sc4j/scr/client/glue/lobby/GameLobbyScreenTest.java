@@ -27,12 +27,13 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Checks the LAN lobby's disabled Start of occupied slots with an unchosen race, that a lobby screen without a joined game shows the join
- * error, and which room chat lines the text presenter shows.
+ * Verifies that the LAN lobby disables Start while an occupied slot has an unchosen race, that a lobby screen without a joined game shows the
+ * join error, and which room chat lines the text presenter shows.
  */
 final class GameLobbyScreenTest {
     private static final @NotNull String RENDER_SMOKE_PROPERTY = "sc4j.render.smoke";
     private static final @NotNull String RENDER_SMOKE_MESSAGE = "Pass -Psc4j.render.smoke=true to run the GPU check.";
+
     private static final int OPEN = LobbyResolution.TYPE_OPEN;
     private static final int SELF_KEY = 1;
     private static final int SMALL_WIDTH = 640;

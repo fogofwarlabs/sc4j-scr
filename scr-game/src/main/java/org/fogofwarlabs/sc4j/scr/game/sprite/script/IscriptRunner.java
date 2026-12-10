@@ -117,7 +117,7 @@ public final class IscriptRunner implements AnimationInterpreter {
         }
 
         /**
-         * @return the animated entity; the context holds it for the whole update, so an instruction reads no pool: the game's target, whose current image is the image of this update
+         * @return the animated entity
          */
         @Override
         public @NotNull Animated getAnimated() {
@@ -125,7 +125,7 @@ public final class IscriptRunner implements AnimationInterpreter {
         }
 
         /**
-         * @return the running program: the iscript program of the game
+         * @return the running program
          */
         @Override
         public @NotNull AnimationProgram getProgram() {
@@ -141,7 +141,7 @@ public final class IscriptRunner implements AnimationInterpreter {
         }
 
         /**
-         * Sets the position the program continues at after this instruction, instead of the next position.
+         * Sets the position the program continues at after this instruction.
          *
          * @param position the position, {@code 0} up to the program length minus one
          * @throws IndexOutOfBoundsException if the position is outside the program
@@ -158,8 +158,7 @@ public final class IscriptRunner implements AnimationInterpreter {
         }
 
         /**
-         * Sets how long a {@link AnimationStep#WAIT} pauses the program: it goes on in the update {@code ticks} updates after this one, and the
-         * updates in between only count the wait timer down.
+         * Sets how many updates a {@link AnimationStep#WAIT} pauses the program.
          *
          * @param ticks the number of updates, at least {@code 1}
          * @throws IllegalArgumentException if the ticks are below {@code 1}
@@ -174,7 +173,7 @@ public final class IscriptRunner implements AnimationInterpreter {
         }
 
         /**
-         * @return the call stack of the animated entity: the one return address of the image
+         * @return the call stack of the animated entity
          */
         @Override
         public @NotNull CallStack getCallStack() {
@@ -182,7 +181,7 @@ public final class IscriptRunner implements AnimationInterpreter {
         }
 
         /**
-         * @return the budget of the update, shared with the nested updates the instruction starts; an instruction that hands a limit to another part of the game reads the remaining count
+         * @return the instruction budget of the update, shared with the nested updates the instruction starts
          */
         @Override
         public @NotNull InstructionBudget getInstructionBudget() {
@@ -190,7 +189,7 @@ public final class IscriptRunner implements AnimationInterpreter {
         }
 
         /**
-         * @return the random generator of the game, the stream every instruction draws from
+         * @return the random generator of the game
          */
         @Override
         public @NotNull DeterministicRandom getRandom() {
@@ -223,7 +222,7 @@ public final class IscriptRunner implements AnimationInterpreter {
         }
 
         /**
-         * @return the number of return positions the stack holds at most: the call stack capacity of the visual state, one
+         * @return {@code 1}
          */
         @Override
         public int getCapacity() {
@@ -240,8 +239,6 @@ public final class IscriptRunner implements AnimationInterpreter {
 
         /**
          * Returns one return position on the stack.
-         * <p>
-         * The return address is stored as a WORD offset and converted to its position.
          *
          * @param level the level, {@code 0} (the oldest) up to {@link #getDepth()} minus one
          * @return the return position
@@ -259,8 +256,6 @@ public final class IscriptRunner implements AnimationInterpreter {
 
         /**
          * Pushes a return position.
-         * <p>
-         * The position is stored as the WORD offset of the return address.
          *
          * @param returnPosition the position a later {@link #pop} returns
          * @throws IllegalStateException if the stack is full
@@ -277,8 +272,6 @@ public final class IscriptRunner implements AnimationInterpreter {
 
         /**
          * Pops the newest return position.
-         * <p>
-         * The return address keeps its WORD offset; only the call depth drops.
          *
          * @return the return position
          * @throws IllegalStateException if the stack is empty
@@ -413,8 +406,8 @@ public final class IscriptRunner implements AnimationInterpreter {
     /**
      * Starts an animation of a set on an entity; no instruction runs until the next update.
      * <p>
-     * The set is an iscript header of the library, whose set index is the header ID, and the kind an animation type: the header becomes
-     * the image's iscript header and the animation starts at the offset of the header entry, as {@link #startAtOffset} starts it.
+     * The set index is the ID of an iscript header of the library, and the kind an animation type. The header becomes the image's iscript
+     * header.
      *
      * @param state  the visual state of the entity's pool
      * @param entity the entity
@@ -439,15 +432,15 @@ public final class IscriptRunner implements AnimationInterpreter {
     }
 
     /**
-     * Updates one entity once: counts its wait down or runs its program until it waits or ends; an entity that does not run its program is left
-     * as it is.
+     * Updates one entity once: counts its wait down or runs its program until it waits or ends. An entity whose program does not run is left
+     * unchanged.
      * <p>
-     * Updates the image as the class description says, without a budget; the target enters the image before an update that runs instructions.
+     * The update runs without a budget. The target enters the image before an update that runs instructions.
      *
      * @param state  the visual state of the entity's pool
      * @param entity the entity
      * @return {@code false} if an instruction of this update ended the program, {@code true} otherwise
-     * @throws IllegalStateException if the update uses up its budget or runs past the end of the program, an instruction fails or the update runs instructions on an image the target has not entered
+     * @throws IllegalStateException if the update uses up its budget or runs past the end of the program, or an instruction fails
      */
     @Override
     public boolean update(@NotNull VisualState state, @NotNull Entity entity) {

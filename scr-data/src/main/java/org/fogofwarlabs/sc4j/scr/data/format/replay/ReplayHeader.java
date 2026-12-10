@@ -98,14 +98,14 @@ public final class ReplayHeader {
     private final int mapWidth;
     private final int mapHeight;
     /**
-     * The number of available slots, kept with the recorded header although replay setup does not read it.
+     * The number of available slots of the recorded header.
      */
     private final int availableSlotsCount;
 
     private final int speed;
     private final int type;
     /**
-     * The game subtype WORD, kept with the recorded header although replay setup reads {@link ReplaySettings#getSubtypeValue} instead.
+     * The game subtype WORD of the recorded header; replay setup reads {@link ReplaySettings#getSubtypeValue}.
      */
     private final int subType;
 
@@ -323,7 +323,7 @@ public final class ReplayHeader {
     /**
      * Finds the first header record with the given full ID value.
      * <p>
-     * This metadata lookup does not implement slot eligibility or the extended runtime player records used by command dispatch.
+     * The lookup reads only the header records; it does not check slot eligibility.
      *
      * @param id the player ID
      * @return the matching player, or {@code null} if not found

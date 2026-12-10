@@ -238,10 +238,10 @@ public final class TerrainContours {
     /**
      * Creates a {@link TerrainContours} instance through the represented grid and contour production.
      *
-     * @param map     the normalized original map tiles
-     * @param tileset the original CV5 and VF4 data
+     * @param map     the normalized map tiles
+     * @param tileset the CV5 and VF4 data
      * @return the created {@link TerrainContours} instance
-     * @throws UnsupportedOperationException if the map size, the contour count or the boundary ordering is unsupported, or the contour traversal does not terminate
+     * @throws UnsupportedOperationException if the map size, contour count or boundary ordering is unsupported, or the traversal does not end
      */
     public static @NotNull TerrainContours create(@NotNull GameMap map, @NotNull TerrainTileset tileset) {
         int width = map.getWidth() * MINI_TILES_PER_ROW;
@@ -428,8 +428,8 @@ public final class TerrainContours {
      * Creates a {@link TerrainContours} instance with miniature-grid and region storage but without contour records, before a saved game replaces the
      * pathing data.
      *
-     * @param map     the normalized original map tiles
-     * @param tileset the original CV5 and VF4 data
+     * @param map     the normalized map tiles
+     * @param tileset the CV5 and VF4 data
      * @return the created {@link TerrainContours} instance with no contour records
      * @throws UnsupportedOperationException if the map is too small or too large for the grid or the regions exceed the represented storage
      */
@@ -441,8 +441,8 @@ public final class TerrainContours {
      * Builds the miniature walkability grid: one byte per walkability miniature (bit {@code 7} blocked), the map's border rows and columns blocked,
      * and the four edge bits of every open miniature.
      *
-     * @param map     the normalized original map tiles
-     * @param tileset the original CV5 and VF4 data
+     * @param map     the normalized map tiles
+     * @param tileset the CV5 and VF4 data
      * @return the miniature grid, {@code 1024} cells square
      * @throws UnsupportedOperationException if the map is too small or too large for the grid
      */
@@ -550,7 +550,7 @@ public final class TerrainContours {
     }
 
     /**
-     * @param direction the original contour array from {@code 0..3}
+     * @param direction the contour array from {@code 0..3}
      * @return the number of eight-byte contour records
      * @throws IndexOutOfBoundsException if the direction is outside {@code 0..3}
      */
@@ -559,9 +559,9 @@ public final class TerrainContours {
     }
 
     /**
-     * @param direction the original contour array from {@code 0..3}
+     * @param direction the contour array from {@code 0..3}
      * @param index     the sorted contour index
-     * @return the original little-endian eight-byte contour record
+     * @return the little-endian eight-byte contour record
      * @throws IndexOutOfBoundsException if the direction or the index is outside its range
      */
     public long getBoundary(int direction, int index) {
@@ -584,7 +584,7 @@ public final class TerrainContours {
     }
 
     /**
-     * @return the original fresh-map region storage
+     * @return the fresh-map region storage
      */
     public @NotNull TerrainRegions getRegions() {
         return this.regions;
@@ -608,7 +608,7 @@ public final class TerrainContours {
      * Establishes the eight signed extents used by subsequent contour queries.
      *
      * @param unitType the unit type WORD, or radius with bit {@code 15} set
-     * @param units    the original unit extents
+     * @param units    the unit extents
      */
     public void initializeCollisionFootprint(int unitType, @NotNull ScrUnitTypeView units) {
         int normalizedType = unitType & WORD_MASK;
@@ -682,7 +682,7 @@ public final class TerrainContours {
      * @param unitType  the unit type WORD, or radius with bit {@code 15} set
      * @param positionX the horizontal WORD coordinate
      * @param positionY the vertical WORD coordinate
-     * @param units     the original initialized unit type table
+     * @param units     the initialized unit type table
      * @return {@code true} if no contour intersects the placement footprint, {@code false} otherwise
      */
     public boolean isPlacementClear(int unitType, int positionX, int positionY, @NotNull ScrUnitTypeView units) {

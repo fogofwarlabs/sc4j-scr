@@ -17,6 +17,7 @@ import java.util.Locale;
  */
 public final class AssetResolver {
     private static final @NotNull String ENGLISH = "enUS";
+
     private static final int MAXIMUM_CANDIDATES = 3;
 
     /**

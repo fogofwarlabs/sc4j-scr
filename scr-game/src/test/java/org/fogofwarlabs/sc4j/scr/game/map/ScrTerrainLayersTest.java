@@ -37,6 +37,7 @@ final class ScrTerrainLayersTest {
      * The ticks of the replay the test plays, long enough for the creep of the hatcheries to spread.
      */
     private static final int PLAYED_TICKS = 2000;
+
     /**
      * The passability layer of the ground units.
      */

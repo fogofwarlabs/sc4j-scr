@@ -19,15 +19,13 @@ import java.io.IOException;
 import java.util.Set;
 
 /**
- * Covers the shape of the SC:R order table in a game's order behaviors: which orders run before the disabled test, which ids the main-order dispatch
- * represents, the hidden-unit default and shared handlers, and the handlers of the creep-growth stop and of AttackTile in a running mission.
+ * Verifies the order table of {@link ScrOrderBehaviors} and the creep-growth stop and AttackTile handlers in a running mission.
  */
 final class NativeOrderTableTest {
     /**
      * The tileset of the test maps.
      */
     private static final int TILESET = 0;
-
     private static final int ORDER_COUNT = 190;
     /**
      * The orders that run before the disabled test: Die, Incomplete Warping, Warp In and Nuke Track.

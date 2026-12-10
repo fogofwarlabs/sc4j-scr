@@ -19,7 +19,7 @@ import java.util.List;
  */
 public final class LocalNetworkProvider implements NetworkProvider {
     /**
-     * Opens the LAN discovery of a local network provider.
+     * Creates a {@link LocalNetworkProvider} instance with an opened LAN discovery.
      *
      * @return the created {@link LocalNetworkProvider} instance
      * @throws IOException if the discovery cannot be opened
@@ -65,7 +65,6 @@ public final class LocalNetworkProvider implements NetworkProvider {
     public ProviderSession.@Nullable JoinState getConnectionFailure() {
         return null;
     }
-
 
     /**
      * @return {@code true} if the hosted game may start as far as the network goes (every pair of its players can reach each other) or this client hosts no game, {@code false} otherwise
@@ -148,6 +147,7 @@ public final class LocalNetworkProvider implements NetworkProvider {
     @Override
     public void update() {
     }
+
 
     /**
      * Closes the network: it withdraws what it published and closes its sockets.

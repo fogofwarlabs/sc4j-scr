@@ -17,14 +17,18 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 
 /**
- * Checks target field storage, shared queue links, counter wrap and the capacity tests: the free order count, the Die order capacity test and the
- * nearly full pool.
+ * Checks order target field storage, queue links, highlighted count wrap, the free order count, the Die order test and the nearly full pool.
  */
 final class OrderPoolTest {
     /**
      * The order limit of the capacity tests.
      */
     private static final int ORDER_LIMIT = 3;
+    /**
+     * The highlighted queued orders from which a unit refuses the Die order.
+     */
+    private static final int HIGHLIGHTED_ORDER_CAPACITY = 8;
+
     /**
      * The order limit of the classic limits.
      */
@@ -57,10 +61,7 @@ final class OrderPoolTest {
      * The length of the classic chain of the free-list commit in the nearly full test.
      */
     private static final int COMMITTED_CHAIN_LENGTH = 10;
-    /**
-     * The highlighted queued orders from which a unit refuses the Die order.
-     */
-    private static final int HIGHLIGHTED_ORDER_CAPACITY = 8;
+
     /**
      * The offset of the highlighted order count BYTE in the unit record.
      */
@@ -69,6 +70,11 @@ final class OrderPoolTest {
      * The highest highlighted order count that the count BYTE holds.
      */
     private static final int FULL_HIGHLIGHTED_ORDER_COUNT = 255;
+    /**
+     * The name of the Highlight column of the order tables.
+     */
+    private static final @NotNull String HIGHLIGHT_COLUMN = "Highlight";
+
     /**
      * The number of order types of the Highlight column of the target field test.
      */
@@ -96,6 +102,23 @@ final class OrderPoolTest {
      */
     private static final int TARGET_FIELD_CAPACITY = 4;
     /**
+     * The order id, target type and target position that the pool stores for {@link #RAW_ORDER_ID}, {@link #RAW_TARGET_TYPE},
+     * {@link #RAW_TARGET_POSITION_X} and {@link #RAW_TARGET_POSITION_Y}.
+     */
+    private static final int STORED_ORDER_ID = 2;
+    private static final int STORED_TARGET_TYPE = 1;
+    private static final int STORED_TARGET_POSITION_X = 65535;
+    private static final int STORED_TARGET_POSITION_Y = 2;
+    /**
+     * The highlighted order count after the three orders of the target field test are enqueued.
+     */
+    private static final int ENQUEUED_HIGHLIGHTED_ORDER_COUNT = 3;
+    /**
+     * The pool indices of the free list of the target field test after its three orders are removed.
+     */
+    private static final int @NotNull [] RECYCLED_FREE_ORDER = {1, 3, 0, 2};
+
+    /**
      * The order capacities of the highlighted count wrap test and of the front enqueue test.
      */
     private static final int WRAP_CAPACITY = 1;
@@ -114,26 +137,7 @@ final class OrderPoolTest {
      * {@link #UNHIGHLIGHTED_CASE_ORDER}.
      */
     private static final byte @NotNull [] HIGHLIGHT_CASE_COLUMN = {0, 0, -1, -1};
-    /**
-     * The name of the Highlight column of the order tables.
-     */
-    private static final @NotNull String HIGHLIGHT_COLUMN = "Highlight";
-    /**
-     * The order id, target type and target position that the pool stores for {@link #RAW_ORDER_ID}, {@link #RAW_TARGET_TYPE},
-     * {@link #RAW_TARGET_POSITION_X} and {@link #RAW_TARGET_POSITION_Y}.
-     */
-    private static final int STORED_ORDER_ID = 2;
-    private static final int STORED_TARGET_TYPE = 1;
-    private static final int STORED_TARGET_POSITION_X = 65535;
-    private static final int STORED_TARGET_POSITION_Y = 2;
-    /**
-     * The highlighted order count after the three orders of the target field test are enqueued.
-     */
-    private static final int ENQUEUED_HIGHLIGHTED_ORDER_COUNT = 3;
-    /**
-     * The pool indices of the free list of the target field test after its three orders are removed.
-     */
-    private static final int @NotNull [] RECYCLED_FREE_ORDER = {1, 3, 0, 2};
+
     /**
      * The pool indices of the ordered unit and of the target unit.
      */

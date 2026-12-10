@@ -3,9 +3,9 @@ package org.fogofwarlabs.sc4j.scr.content;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 
 /**
- * Holds the native unit type IDs (units.dat entries) of the SC:R mod as {@code int} constants: the values the SC:R
- * simulation stores and compares, and the values EUD, CHK sections, replays and saved games hold. {@link ScrUnits} holds the
- * engine identities; {@link ScrNativeIds} maps between the two.
+ * Holds the native unit type IDs (units.dat entries) of the SC:R mod as {@code int} constants: the values the SC:R simulation,
+ * EUD, CHK sections, replays and saved games hold. {@link ScrUnits} holds the engine identities; {@link ScrNativeIds} maps
+ * between the two.
  */
 public final class ScrUnitIds {
     /**
@@ -954,12 +954,12 @@ public final class ScrUnitIds {
     }
 
     /**
-     * Checks that a value is a unit type ID or an id of the added unit type range ({@link ScrAddedUnitTypes}), for a {@code switch} over
-     * the native types: an added id becomes {@link #NONE}, so the {@code switch} takes the branch of a type without a native rule.
+     * Checks that a value is a unit type ID or an ID of the added unit type range ({@link ScrAddedUnitTypes}); an added ID maps to
+     * {@link #NONE}.
      *
      * @param id the value to check
-     * @return the value if it is a unit type ID, {@link #NONE} for an id of the added range
-     * @throws IllegalArgumentException if the value is neither a unit type ID nor an id of the added range
+     * @return the value if it is a unit type ID, {@link #NONE} for an ID of the added range
+     * @throws IllegalArgumentException if the value is neither a unit type ID nor an ID of the added range
      */
     public static int requireValidOrAdded(int id) {
         if (id >= ScrAddedUnitTypes.FIRST_ID && id <= ScrAddedUnitTypes.LAST_ID) {
@@ -970,8 +970,7 @@ public final class ScrUnitIds {
     }
 
     /**
-     * Returns a value, or {@link #NONE} for a value outside the table: a {@code switch} over the result without a
-     * {@code NONE} case keeps its {@code default} branch for values read from replays, triggers or scripts.
+     * Returns a value, or {@link #NONE} for a value outside the table.
      *
      * @param id the value
      * @return the value if it is valid, {@link #NONE} otherwise

@@ -21,6 +21,7 @@ final class SupplyCheckTest {
      * The Zerglings that hatch from an egg.
      */
     private static final int ZERGLINGS_PER_EGG = 2;
+
     /**
      * The supply check result of a type that fits.
      */
@@ -29,6 +30,7 @@ final class SupplyCheckTest {
      * The player of the supply check.
      */
     private static final int PLAYER = 0;
+
     /**
      * The tileset of the test map.
      */

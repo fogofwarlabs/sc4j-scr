@@ -40,9 +40,8 @@ import java.util.HexFormat;
 import java.util.List;
 
 /**
- * Verifies a Team Melee game of four sc4j clients in memory ({@code Templates/Team Melee(1).got}: two teams): each
- * team's leader takes a start slot and its teammate commands the leader's units (shared control), so both teammates play
- * the same player; every client runs the same commands and hashes alike.
+ * Verifies a Team Melee game of four sc4j clients in memory ({@code Templates/Team Melee(1).got}: two teams): each team's leader takes a
+ * start slot and its teammate commands the leader's units (shared control), and every client runs the same commands and hashes alike.
  */
 @RequiresInstallation
 final class LanTeamMeleeGameTest {
@@ -53,14 +52,17 @@ final class LanTeamMeleeGameTest {
     private static final byte @NotNull [] TEAM_MELEE_2 = HexFormat.of().parseHex(
             "0b0001000200000001010102020001010201000000000032000000" + "0000000000"
     );
+
     private static final @NotNull String MAP_NAME = "(4)Blood Bath.scm";
 
     private static final int FRAMES = 300;
     private static final int LATENCY = 2;
     private static final int TURNS_IN_TRANSIT = 3;
     private static final int FRAME_MILLISECONDS = 42;
+
     private static final int VIEWPORT_WIDTH = 640;
     private static final int VIEWPORT_HEIGHT = 480;
+
     private static final int INSTRUCTION_LIMIT = 100_000;
     private static final int ITERATION_LIMIT = 300_000;
 
@@ -106,6 +108,7 @@ final class LanTeamMeleeGameTest {
      * The select command's unit count byte, ahead of the units' handles.
      */
     private static final int SELECT_COUNT_SIZE = 1;
+
     private static final int FIRST_MOVE_FRAME = 40;
     private static final int MOVE_FRAME_SPACING = 20;
     private static final int MOVE_ORIGIN = 1200;
@@ -120,6 +123,7 @@ final class LanTeamMeleeGameTest {
      * The sprite flags of the dashed team selection circle.
      */
     private static final int TEAM_SELECTION_CIRCLE = 0x06;
+
     /**
      * The commands each client sends: one select and one order.
      */
@@ -473,8 +477,6 @@ final class LanTeamMeleeGameTest {
             for (int frame = 0; frame < FRAMES; frame++) {
                 Assertions.assertTrue(playback.step(FRAME_MILLISECONDS), () -> "replay frame failed: " + playback.getFailure());
             }
-
-            // Replay and live team-base worker races are excluded from this comparison.
         }
     }
 }

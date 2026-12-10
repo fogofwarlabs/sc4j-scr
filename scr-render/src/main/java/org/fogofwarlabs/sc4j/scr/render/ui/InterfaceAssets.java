@@ -39,6 +39,14 @@ public final class InterfaceAssets {
      * The separator after the skin folder in the cache key of a sheet.
      */
     private static final @NotNull String SKIN_FOLDER_SUFFIX = "/";
+    /**
+     * The prefix of the cache key of a mod's sheet file, which no installed path starts with.
+     */
+    private static final @NotNull String ADDED_SHEET_KEY = "mod:";
+
+    /**
+     * The tileset file names by tileset index.
+     */
     private static final @NotNull String @NotNull [] TILESET_NAMES = {
             "badlands", "platform", "install", "ashworld",
             "jungle", "desert", "ice", "twilight"
@@ -62,10 +70,7 @@ public final class InterfaceAssets {
      * The entries of {@code game/twire.pcx}.
      */
     private static final int WIREFRAME_COLORS = 24;
-    /**
-     * The prefix of the cache key of a mod's sheet file, which no installed path starts with.
-     */
-    private static final @NotNull String ADDED_SHEET_KEY = "mod:";
+
     /**
      * The sheet versions above this shift carry a texture scale in their low {@code 4} bits.
      */
@@ -75,14 +80,16 @@ public final class InterfaceAssets {
      */
     private static final int SCALE_MASK = 0xF;
     /**
-     * The DDS signature and header size, and the header DWORD whose low {@code 4} bits hold the texture scale.
+     * The DDS signature and header size, and the offset of the header DWORD whose low {@code 4} bits hold the texture scale.
      */
     private static final int DDS_HEADER_SIZE = 0x80;
     private static final int DDS_SCALE_OFFSET = 0x7C;
+
     /**
      * The VX4EX minitile reference bits below its VR4 index: the flip bit.
      */
     private static final int MINITILE_INDEX_SHIFT = 1;
+
     /**
      * The mask of an unsigned byte, of a palette index and of a color channel.
      */
@@ -91,6 +98,7 @@ public final class InterfaceAssets {
      * The squared RGB distance above every real distance ({@link #findNearestNonCyclingIndex}).
      */
     private static final long NO_DISTANCE = 0xFFFFFFFFL;
+
     /**
      * The color-cycling ranges per tileset ({@code first, last}); Space Platform and Installation have none.
      */
@@ -234,7 +242,7 @@ public final class InterfaceAssets {
 
     /**
      * @param frame the icon frame
-     * @return the classic {@code cmdicons.grp} frame-header width byte without canvas margins, used to center SD command and stat icons; the SD width of an added icon
+     * @return the classic {@code cmdicons.grp} frame-header width byte without canvas margins; the SD width of an added icon
      * @throws IOException if the SD file of an added icon cannot be read
      */
     public int getClassicCommandIconWidth(int frame) throws IOException {

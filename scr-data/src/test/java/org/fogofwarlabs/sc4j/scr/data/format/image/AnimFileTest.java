@@ -25,14 +25,13 @@ final class AnimFileTest {
     private static final int LAYER_NAMES_OFFSET = 12;
     private static final int LAYER_NAME_SIZE = 32;
     private static final int TEXTURE_SIZE = 136;
+
     private static final int HD_SCALE = 4;
     private static final int HD2_SCALE = 2;
+
     private static final int IMAGE_COUNT = 999;
 
-    private static @NotNull ByteBuffer createHeader(int contentSize,
-                                                    int imageScale, int entryType,
-                                                    int entryCount,
-                                                    @NotNull String @NotNull ... layerNames) {
+    private static @NotNull ByteBuffer createHeader(int contentSize, int imageScale, int entryType, int entryCount, @NotNull String @NotNull ... layerNames) {
         ByteBuffer contents = ByteBuffer.allocate(contentSize).order(ByteOrder.LITTLE_ENDIAN);
 
         contents.put("ANIM".getBytes(StandardCharsets.US_ASCII)).put((byte) imageScale).put((byte) entryType).putShort((short) 0);

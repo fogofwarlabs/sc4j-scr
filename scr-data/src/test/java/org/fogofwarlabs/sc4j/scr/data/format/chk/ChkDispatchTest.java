@@ -112,7 +112,7 @@ final class ChkDispatchTest {
 
     @Test
     void parse_tolerant_should_stop_at_cycles_and_headers_before_the_buffer() throws IOException {
-        // The original loops forever on a cycle and reads heap memory for a header before the buffer; both stop here.
+        // A section cycle and a header before the buffer both end the traversal.
         ChkFile cycle = ChkFile.parseTolerant(HexFormat.of().parseHex("4c4f4f50f8ffffff"));
 
         Assertions.assertEquals(1, cycle.getSections().size());

@@ -10,12 +10,13 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 /**
- * Verifies the slot index of the classic player records: a team game's human whose commands act for its force leader's slot.
+ * Checks the slot index of a classic player record whose commands act for the force leader's slot.
  */
 final class ClassicPlayerInfoRegionTest {
     private static final int TEAMMATE_SLOT = 0;
     private static final int LEADER_SLOT = 3;
     private static final int WRITTEN_SLOT = 5;
+
     private static final int TEAMMATE_ID = 1;
     private static final int TEAM = 1;
 

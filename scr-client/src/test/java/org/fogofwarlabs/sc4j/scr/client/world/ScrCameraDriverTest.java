@@ -21,13 +21,12 @@ import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
- * Tests SC:R's camera driver: one native scroll step per interface tick by the held keys and none at a frame update, the edge zones in interface
- * pixels at the screen's pointer, no edge scroll without a pointer in the window, a paused scroll clearing the edge, no key events, the engine
- * camera of the shown game, the blocked edge and key scroll, the Center View scroll: its steps toward the target in place of the native scroll,
- * its pause, its finish and its reset, and the camera commands: the engine's with SC:R's own zoom and drag panning, each listed once.
+ * Verifies that SC:R's camera driver scrolls one native step per interface tick by keys and edge zones, runs the Center View scroll and registers
+ * the camera commands.
  */
 final class ScrCameraDriverTest {
     private static final int MAP_SIZE = 128 * 32;
+
     private static final int WINDOW_WIDTH = 1280;
     private static final int WINDOW_HEIGHT = 960;
 
@@ -172,7 +171,6 @@ final class ScrCameraDriverTest {
         public void setZoomPercent(int percent) {
         }
     }
-
 
     private static @NotNull GameViewport createViewport() {
         GameViewport viewport = new GameViewport();

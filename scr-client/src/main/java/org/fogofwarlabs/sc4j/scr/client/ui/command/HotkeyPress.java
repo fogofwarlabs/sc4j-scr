@@ -9,7 +9,7 @@ import java.util.function.IntUnaryOperator;
  * Tracks command-button hotkey presses and mouse holds.
  * Hotkey actions run when the {@code 20} ms release timer expires; pressing an already held key activates it immediately.
  * A second hotkey while another timer is pending stays pressed until pressed again.
- * A card refresh cancels a press when its slot changes or disappears, so releases cannot activate a replacement button.
+ * A card refresh cancels a press when its slot changes or disappears.
  * Mouse release activates a button only when its press remains valid and the pointer is still over the button.
  */
 public final class HotkeyPress {
@@ -22,9 +22,12 @@ public final class HotkeyPress {
     private final int @NotNull [] pressCancellations;
 
     /**
-     * The command button the left mouse button holds pressed, or {@code -1}, and its slot's cancellation count then.
+     * The command button slot the left mouse button holds pressed, or {@code -1}.
      */
     private int mouseSlot;
+    /**
+     * The cancellation count of the mouse slot when it was pressed.
+     */
     private int mouseCancellations;
 
     private int timerSlot;

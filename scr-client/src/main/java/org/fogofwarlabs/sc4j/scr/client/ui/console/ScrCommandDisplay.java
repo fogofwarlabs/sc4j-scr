@@ -54,10 +54,10 @@ public final class ScrCommandDisplay implements CommandDisplay {
     }
 
     /**
-     * Sets the shown buttons: a button that names its cell shows there, the others take the free cells row by row ({@link CommandDisplay#findCells}).
+     * Sets the shown buttons: a button that names its cell shows there, the others take the free cells row by row ({@link #findCells}).
      *
      * @param buttons the buttons; the ones without a cell in the order they take the free cells
-     * @throws IllegalArgumentException if the buttons do not fit the grid ({@link CommandDisplay#findCells} returns {@code null})
+     * @throws IllegalArgumentException if the buttons do not fit the grid ({@link #findCells} returns {@code null})
      */
     @Override
     public void setButtons(@NotNull List<@NotNull CommandButton> buttons) {

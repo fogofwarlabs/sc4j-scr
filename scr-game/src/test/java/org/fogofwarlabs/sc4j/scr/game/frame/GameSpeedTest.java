@@ -21,6 +21,7 @@ final class GameSpeedTest {
     private static final int CAPTURED_CASE_COUNT = 1024;
     private static final int CAPTURED_RECORD_INTEGER_COUNT = 14;
     private static final int BYTE_MASK = 0xFF;
+
     /**
      * The speed indices of Slower, Fast and Faster.
      */
@@ -41,6 +42,7 @@ final class GameSpeedTest {
      * The frame duration an EUD write stores in the speed table.
      */
     private static final int EUD_FRAME_DURATION = 10;
+
     /**
      * The multiplayer session BYTE of a network game.
      */
@@ -61,6 +63,11 @@ final class GameSpeedTest {
      * The turn-wait budget one game loop takes, and the budget the game start stores.
      */
     private static final int FRAME_BUDGET = 1000;
+    /**
+     * The budget after the scheduled loops: {@code 1000 - 10 * 1000 + 4 * 2976}.
+     */
+    private static final int BUDGET_AFTER_SCHEDULED_LOOPS = 2904;
+
     /**
      * The override selector of {@code #x3} and its frame duration in milliseconds.
      */
@@ -110,10 +117,6 @@ final class GameSpeedTest {
             Map.entry("x3", 0),
             Map.entry("", 0)
     );
-    /**
-     * The budget after the scheduled loops: {@code 1000 - 10 * 1000 + 4 * 2976}.
-     */
-    private static final int BUDGET_AFTER_SCHEDULED_LOOPS = 2904;
 
     @Test
     void matches_native_frame_timing_cases() throws IOException {

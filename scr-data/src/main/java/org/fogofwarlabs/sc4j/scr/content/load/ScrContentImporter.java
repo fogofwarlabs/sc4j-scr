@@ -59,95 +59,6 @@ public final class ScrContentImporter {
      */
     private static final int NO_NATIVE_NONE = Integer.MIN_VALUE;
 
-    private final @NotNull DatTable units;
-    private final @NotNull DatTable weapons;
-    private final @NotNull DatTable flingy;
-    private final @NotNull DatTable sprites;
-    private final @NotNull DatTable images;
-    private final @NotNull DatTable orders;
-    private final @NotNull DatTable upgrades;
-    private final @NotNull DatTable techdata;
-    private final @NotNull DatTable sfxdata;
-
-    private final @NotNull AnimationLibrary animations;
-    private final @NotNull TblFile imageNames;
-
-    private final @NotNull ScrAddedUnitTypes addedUnits;
-    private final @NotNull ScrAddedGraphics addedGraphics;
-
-    private final @NotNull List<@NotNull VisualType> imageTypes;
-    private final @NotNull List<@NotNull ScrSpriteType> spriteTypes;
-    private final @NotNull List<@NotNull MotionProfile> flingyTypes;
-    private final @NotNull List<@NotNull WeaponType> weaponTypes;
-
-    /**
-     * Creates a {@link ScrContentImporter} instance over the installed DAT tables, which the registration reads and does not change.
-     *
-     * @param units         the unit type table ({@code units.dat})
-     * @param weapons       the weapon type table ({@code weapons.dat})
-     * @param flingy        the flingy type table ({@code flingy.dat})
-     * @param sprites       the sprite type table ({@code sprites.dat})
-     * @param images        the image type table ({@code images.dat})
-     * @param orders        the order type table ({@code orders.dat})
-     * @param upgrades      the upgrade type table ({@code upgrades.dat})
-     * @param techdata      the tech type table ({@code techdata.dat})
-     * @param sfxdata       the sound type table ({@code sfxdata.dat})
-     * @param animations    the animation library of the iscript with the added scripts, whose sets the image types name
-     * @param imageNames    the image file names ({@code images.tbl}), whose GRP paths name the sprite sheets of the image types
-     * @param addedUnits    the added unit types registered after the native ones, closed by the registration
-     * @param addedGraphics the added images, sprites and flingy entries registered after the native ones, closed by the registration
-     */
-    public ScrContentImporter(@NotNull DatTable units,
-                              @NotNull DatTable weapons,
-                              @NotNull DatTable flingy,
-                              @NotNull DatTable sprites,
-                              @NotNull DatTable images,
-                              @NotNull DatTable orders,
-                              @NotNull DatTable upgrades,
-                              @NotNull DatTable techdata,
-                              @NotNull DatTable sfxdata,
-                              @NotNull AnimationLibrary animations,
-                              @NotNull TblFile imageNames,
-                              @NotNull ScrAddedUnitTypes addedUnits,
-                              @NotNull ScrAddedGraphics addedGraphics) {
-        this.units    = units;
-        this.weapons  = weapons;
-        this.flingy   = flingy;
-        this.sprites  = sprites;
-        this.images   = images;
-        this.orders   = orders;
-        this.upgrades = upgrades;
-        this.techdata = techdata;
-        this.sfxdata  = sfxdata;
-
-        this.animations = animations;
-        this.imageNames = imageNames;
-
-        this.addedUnits    = addedUnits;
-        this.addedGraphics = addedGraphics;
-
-        this.imageTypes  = new ArrayList<>(ScrImages.getTypes());
-        this.spriteTypes = new ArrayList<>(ScrSprites.getTypes());
-        this.flingyTypes = new ArrayList<>(ScrFlingies.getTypes());
-        this.weaponTypes = new ArrayList<>(ScrWeapons.getTypes());
-
-        for (ScrAddedImage image : addedGraphics.getImages()) {
-            this.imageTypes.add(image.getType());
-        }
-
-        for (ScrAddedSprite sprite : addedGraphics.getSprites()) {
-            this.spriteTypes.add(sprite.getType());
-        }
-
-        for (ScrAddedFlingy entry : addedGraphics.getFlingies()) {
-            this.flingyTypes.add(entry.getType());
-        }
-
-        for (ScrAddedWeapon weapon : addedUnits.getWeapons()) {
-            this.weaponTypes.add(weapon.getType());
-        }
-    }
-
     /**
      * Registers the SC:R properties: those of each DAT table in table order, each in its field order, then the unit trait properties.
      *
@@ -269,6 +180,96 @@ public final class ScrContentImporter {
                   .set(UnitProperties.UPGRADES, offers.getUpgrades());
     }
 
+
+    private final @NotNull DatTable units;
+    private final @NotNull DatTable weapons;
+    private final @NotNull DatTable flingy;
+    private final @NotNull DatTable sprites;
+    private final @NotNull DatTable images;
+    private final @NotNull DatTable orders;
+    private final @NotNull DatTable upgrades;
+    private final @NotNull DatTable techdata;
+    private final @NotNull DatTable sfxdata;
+
+    private final @NotNull AnimationLibrary animations;
+    private final @NotNull TblFile imageNames;
+
+    private final @NotNull ScrAddedUnitTypes addedUnits;
+    private final @NotNull ScrAddedGraphics addedGraphics;
+
+    private final @NotNull List<@NotNull VisualType> imageTypes;
+    private final @NotNull List<@NotNull ScrSpriteType> spriteTypes;
+    private final @NotNull List<@NotNull MotionProfile> flingyTypes;
+    private final @NotNull List<@NotNull WeaponType> weaponTypes;
+
+    /**
+     * Creates a {@link ScrContentImporter} instance over the installed DAT tables, which the registration reads and does not change.
+     *
+     * @param units         the unit type table ({@code units.dat})
+     * @param weapons       the weapon type table ({@code weapons.dat})
+     * @param flingy        the flingy type table ({@code flingy.dat})
+     * @param sprites       the sprite type table ({@code sprites.dat})
+     * @param images        the image type table ({@code images.dat})
+     * @param orders        the order type table ({@code orders.dat})
+     * @param upgrades      the upgrade type table ({@code upgrades.dat})
+     * @param techdata      the tech type table ({@code techdata.dat})
+     * @param sfxdata       the sound type table ({@code sfxdata.dat})
+     * @param animations    the animation library of the iscript with the added scripts, whose sets the image types name
+     * @param imageNames    the image file names ({@code images.tbl}), whose GRP paths name the sprite sheets of the image types
+     * @param addedUnits    the added unit types registered after the native ones, closed by the registration
+     * @param addedGraphics the added images, sprites and flingy entries registered after the native ones, closed by the registration
+     */
+    public ScrContentImporter(@NotNull DatTable units,
+                              @NotNull DatTable weapons,
+                              @NotNull DatTable flingy,
+                              @NotNull DatTable sprites,
+                              @NotNull DatTable images,
+                              @NotNull DatTable orders,
+                              @NotNull DatTable upgrades,
+                              @NotNull DatTable techdata,
+                              @NotNull DatTable sfxdata,
+                              @NotNull AnimationLibrary animations,
+                              @NotNull TblFile imageNames,
+                              @NotNull ScrAddedUnitTypes addedUnits,
+                              @NotNull ScrAddedGraphics addedGraphics) {
+        this.units    = units;
+        this.weapons  = weapons;
+        this.flingy   = flingy;
+        this.sprites  = sprites;
+        this.images   = images;
+        this.orders   = orders;
+        this.upgrades = upgrades;
+        this.techdata = techdata;
+        this.sfxdata  = sfxdata;
+
+        this.animations = animations;
+        this.imageNames = imageNames;
+
+        this.addedUnits    = addedUnits;
+        this.addedGraphics = addedGraphics;
+
+        this.imageTypes  = new ArrayList<>(ScrImages.getTypes());
+        this.spriteTypes = new ArrayList<>(ScrSprites.getTypes());
+        this.flingyTypes = new ArrayList<>(ScrFlingies.getTypes());
+        this.weaponTypes = new ArrayList<>(ScrWeapons.getTypes());
+
+        for (ScrAddedImage image : addedGraphics.getImages()) {
+            this.imageTypes.add(image.getType());
+        }
+
+        for (ScrAddedSprite sprite : addedGraphics.getSprites()) {
+            this.spriteTypes.add(sprite.getType());
+        }
+
+        for (ScrAddedFlingy entry : addedGraphics.getFlingies()) {
+            this.flingyTypes.add(entry.getType());
+        }
+
+        for (ScrAddedWeapon weapon : addedUnits.getWeapons()) {
+            this.weaponTypes.add(weapon.getType());
+        }
+    }
+
     /**
      * Registers the content: the SC:R sprite kind and properties, the unit tags, the supply, the resource and damage kinds, the races, the
      * animation library, then sounds, images, sprites, flingies, upgrades, techs, weapons, orders and units (the native ones, then the added
@@ -343,9 +344,9 @@ public final class ScrContentImporter {
         for (int index = 0; index < added.size(); index++) {
             ScrAddedImage image = added.get(index);
             int id = ScrAddedGraphics.FIRST_IMAGE_ID + index;
+            TypeDefinition<VisualType> definition = this.createImageDefinition(image::getValue, id, this.findSpriteSheet(id));
 
-            requireNativeOrder(content, content.register(image.getType(), this.createImageDefinition(image::getValue, id, this.findSpriteSheet(id))),
-                               id);
+            requireNativeOrder(content, content.register(image.getType(), definition), id);
         }
     }
 
@@ -541,9 +542,9 @@ public final class ScrContentImporter {
         for (int index = 0; index < added.size(); index++) {
             ScrAddedWeapon weapon = added.get(index);
             int id = ScrAddedUnitTypes.FIRST_WEAPON_ID + index;
+            TypeDefinition<WeaponType> definition = this.createWeaponDefinition(weapon::getValue, id);
 
-            requireNativeOrder(content, content.register(weapon.getType(), this.createWeaponDefinition(weapon::getValue, id)),
-                               id - ScrAddedUnitTypes.WEAPON_CONTENT_INDEX_SHIFT);
+            requireNativeOrder(content, content.register(weapon.getType(), definition), id - ScrAddedUnitTypes.WEAPON_CONTENT_INDEX_SHIFT);
         }
     }
 

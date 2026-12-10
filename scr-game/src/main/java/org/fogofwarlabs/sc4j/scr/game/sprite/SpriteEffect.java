@@ -79,7 +79,6 @@ public final class SpriteEffect extends Entity {
         return this.life;
     }
 
-
     /**
      * Sets the sprite; only the owning pool attaches and clears it.
      *
@@ -127,7 +126,7 @@ public final class SpriteEffect extends Entity {
      * Reads this part of the simulation state back, replacing the current values.
      *
      * @param reader the reader of the snapshot
-     * @throws IOException if the snapshot ends early
+     * @throws IOException if the snapshot ends early or its values do not fit this part
      */
     @Override
     public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {

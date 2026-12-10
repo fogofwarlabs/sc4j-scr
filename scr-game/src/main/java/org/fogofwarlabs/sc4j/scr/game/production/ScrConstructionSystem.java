@@ -118,8 +118,6 @@ public final class ScrConstructionSystem implements ConstructionSystem {
 
     /**
      * Resolves what this system uses from the game. Called once, after every system exists.
-     * <p>
-     * Binds the SC:R game system of the game and creates the placement rules of its game, without remembered images.
      *
      * @param game the game
      */
@@ -132,7 +130,7 @@ public final class ScrConstructionSystem implements ConstructionSystem {
     }
 
     /**
-     * @return the rules of where buildings may stand: the native placement test on the tile grid
+     * @return the rules of where buildings may stand
      * @throws IllegalStateException if the system is not attached
      */
     @Override
@@ -174,8 +172,7 @@ public final class ScrConstructionSystem implements ConstructionSystem {
             return null;
         }
 
-        return UnitTypeIdUtils.findUnitType(this.requireGame().getEngineGame().getContent().getDefinition().getTypes(UnitType.KIND),
-                                            unitType);
+        return UnitTypeIdUtils.findUnitType(this.requireGame().getEngineGame().getContent().getDefinition().getTypes(UnitType.KIND), unitType);
     }
 
     /**
@@ -213,7 +210,7 @@ public final class ScrConstructionSystem implements ConstructionSystem {
     }
 
     /**
-     * Returns the ticks the construction of a building takes in all, so that its progress is the share of this time that has passed.
+     * Returns the total ticks of the construction of a building.
      *
      * @param building the building
      * @return the ticks of the construction, {@code 0} for a unit that is not under construction
@@ -232,7 +229,7 @@ public final class ScrConstructionSystem implements ConstructionSystem {
      * Returns what constructing a building type costs.
      *
      * @param type the building type
-     * @return the cost: the {@code units.dat} minerals and gas, as the production system gives them
+     * @return the cost
      * @throws IllegalStateException if the system is not attached
      */
     @Override
@@ -241,13 +238,13 @@ public final class ScrConstructionSystem implements ConstructionSystem {
     }
 
     /**
-     * Tells whether an order to construct checks the site ({@link #orderConstruction}). When it does, an order is refused whose site the check
-     * with the site refuses now ({@link #checkConstruction(org.fogofwarlabs.sc4j.engine.entity.Unit, UnitType, int, int)}); otherwise the order
-     * checks the worker and the type alone and the site is checked when the building is placed.
+     * Checks whether an order to construct checks the site ({@link #orderConstruction}). If so, the order applies
+     * {@link #checkConstruction(org.fogofwarlabs.sc4j.engine.entity.Unit, UnitType, int, int)}; otherwise it checks the worker and the type,
+     * and the site is checked when the building is placed.
      * <p>
-     * Always {@code true}: the native build command checks the site when the order is given.
+     * The default returns {@code false}: the site is checked when the worker places the building.
      *
-     * @return {@code true} if an order checks the site, {@code false} otherwise
+     * @return {@code true}
      */
     @Override
     public boolean isSiteCheckedOnOrder() {
@@ -256,12 +253,11 @@ public final class ScrConstructionSystem implements ConstructionSystem {
 
 
     /**
-     * Checks whether a worker may construct a building type now, wherever its site will be, by the rules {@link #orderConstruction} applies. The
-     * owner of the worker is the player the check is for.
+     * Checks whether a worker may construct a building type for its owner, wherever its site is, by the rules {@link #orderConstruction} applies.
      * <p>
-     * In this order: the unit has an order that places the type, the requirements, the Drone's own order, the supply, the minerals and the gas, as
-     * the class description says. A unit without an order that places the type gets {@link ActionVerdict#UNSUPPORTED}, a failed requirement script
-     * its requirement result, a Drone that is building or landing uninterruptibly {@link ActionVerdict#BUSY}, and a missing supply, minerals or gas
+     * Checks in this order: an order of the unit that places the type, the requirements, the Drone's own order, the supply, the minerals and
+     * the gas. A unit without an order that places the type gets {@link ActionVerdict#UNSUPPORTED}, a failed requirement script its
+     * requirement result, a Drone that is building or landing uninterruptibly {@link ActionVerdict#BUSY}, and a missing supply, minerals or gas
      * the verdict of what is missing.
      *
      * @param worker the worker
@@ -320,17 +316,18 @@ public final class ScrConstructionSystem implements ConstructionSystem {
     }
 
     /**
-     * Checks whether a worker may construct a building type at a site now: {@link #checkConstruction(org.fogofwarlabs.sc4j.engine.entity.Unit,
-     * UnitType)}, then the site.
+     * Checks whether a worker may construct a building type at a site:
+     * {@link #checkConstruction(org.fogofwarlabs.sc4j.engine.entity.Unit, UnitType)}, then the site by the placement rules with the worker as
+     * builder, as the placement of the building checks it ({@link org.fogofwarlabs.sc4j.engine.production.ConstructionSteps}).
      * <p>
-     * The site is the snapped footprint of the class description, checked by the native placement test with the worker as the builder, as the
-     * native build command checks it; an add-on's site is checked with the footprint of the unit's type at the add-on's offset after it.
+     * The site is the snapped footprint, checked by the native placement test as the native build command checks it; an add-on's site is
+     * checked with the footprint of the unit's type at the add-on's offset after it.
      *
      * @param worker the worker
      * @param type   the building type
      * @param x      the x coordinate of the site's center
      * @param y      the y coordinate of the site's center
-     * @return {@link ActionVerdict#ALLOWED} if the building could be placed there now, {@link ActionVerdict#INVALID_TARGET} for a footprint that starts outside the map, the verdict of a refused site, else the verdict without site
+     * @return {@link ActionVerdict#ALLOWED} if the building could be placed there now, else why not
      * @throws IllegalArgumentException if the worker is not an SC:R unit or the type is not a unit type of the game
      * @throws IllegalStateException    if the system is not attached
      * @throws NullPointerException     if the world was built without game data
@@ -390,24 +387,21 @@ public final class ScrConstructionSystem implements ConstructionSystem {
     }
 
     /**
-     * Orders a worker to construct a building at a site after checking it ({@link #checkConstruction(org.fogofwarlabs.sc4j.engine.entity.Unit,
-     * UnitType)}, with the site when the system checks it on order, {@link #isSiteCheckedOnOrder()}): the worker goes there and places the
-     * building; the cost is spent when the building is placed. A preview request ({@link ActionRequest#isPreview()}) is only checked and changes
-     * nothing.
+     * Orders a worker to construct a building at a site after checking it
+     * ({@link #checkConstruction(org.fogofwarlabs.sc4j.engine.entity.Unit, UnitType)}, with the site if {@link #isSiteCheckedOnOrder()}). The
+     * worker goes there and places the building; the cost is spent at the placement. The build order is issued with the request and the
+     * building type as target operand. A preview request ({@link ActionRequest#isPreview()}) is only checked and changes nothing.
      * <p>
-     * The build order is the order the request asks for, or without one the order the system chooses: a game whose commands build by different
-     * orders passes each command's order with its request, and the system gives the worker that order or refuses it.
+     * The build order is the order the request asks for or, without one, the order the system chooses. The system gives the worker that order
+     * or refuses it.
      * <p>
-     * Without a requested order, the worker and the site are checked as the native build command checks them, and the order is the native
-     * placement of the unit's own build order on the snapped footprint, for an add-on on the footprint of the unit's type at the add-on's offset
-     * ({@link UnitConstruction#place}), with the instruction limit of the current frame. A request without command may ask only for the unit's
-     * own build order, which takes this path; any other order is refused ({@link ActionVerdict#UNSUPPORTED}) and nothing changes. A preview of a
-     * command's request gets these checks whatever order it asks for.
+     * Without a requested order, the worker and the site are checked as the native build command checks them, and the unit's own build order
+     * is placed on the snapped footprint ({@link UnitConstruction#place}); an add-on uses the footprint of the unit's type at the add-on's
+     * offset. A request without command may ask only for the unit's own build order; any other order is refused
+     * ({@link ActionVerdict#UNSUPPORTED}) and nothing changes. A preview of a command's request gets these checks whatever order it asks for.
      * <p>
-     * The requested order of an executing request that a command carries is the order of a native build command, which tested the worker with it
-     * ({@link UnitOrderEligibility#canPlace}): the construction is given in the command's form
-     * ({@link #orderConstruction(Unit, int, int, int, int, int)}) with that order and the instruction limit of the current frame, without the
-     * checks of the worker.
+     * An executing request that a command carries gives the construction in the command's form
+     * ({@link #orderConstruction(Unit, int, int, int, int, int)}) with the requested order, without the checks of the worker.
      *
      * @param request   the request of the order: the issuing player, the command that carries it and whether it is a preview
      * @param worker    the worker
@@ -503,11 +497,11 @@ public final class ScrConstructionSystem implements ConstructionSystem {
     /**
      * Cancels the construction of a building under construction: the owner gets a share of its cost back and the building leaves the game.
      * <p>
-     * The native cancellation with the instruction limit of the current frame: a Terran or Protoss building refunds {@code 3/4} of its cost, a
-     * Drone-built Zerg building refunds {@code 3/4} and restores its Drone, and a Zerg building morph reverts to its previous building.
+     * A Terran or Protoss building refunds {@code 3/4} of its cost, a Drone-built Zerg building refunds {@code 3/4} and restores its Drone, and a
+     * Zerg building morph reverts to its previous building.
      *
      * @param building the building
-     * @return {@code true} if the construction was cancelled, {@code false} if the unit is not under construction or the native cancellation refuses it
+     * @return {@code true} if the construction was cancelled, {@code false} if the unit is not under construction
      * @throws IllegalArgumentException      if the building is not an SC:R unit
      * @throws IllegalStateException         if the system is not attached
      * @throws NullPointerException          if the world was built without game data
@@ -521,17 +515,19 @@ public final class ScrConstructionSystem implements ConstructionSystem {
     }
 
     /**
-     * Cancels the construction of a building under construction for the request of an action: the cancel of the player actions
-     * ({@link org.fogofwarlabs.sc4j.engine.action.PlayerActions#cancel}) for a building under construction, which checked before that the
-     * request's player owns the building. A preview request ({@link ActionRequest#isPreview()}) is only checked and changes nothing. A game whose
-     * construction rules depend on the command that carries the request overrides this form.
+     * Cancels the construction of a building for the request of an action ({@link org.fogofwarlabs.sc4j.engine.action.PlayerActions#cancel} for
+     * a building under construction), which has checked that the request's player owns the building. A preview request
+     * ({@link ActionRequest#isPreview()}) is only checked and changes nothing. A game whose construction rules depend on the command that carries
+     * the request overrides this method.
      * <p>
-     * A request of the native Cancel Build or Cancel Morph command cancels in the form of the command: the native cancellation of the unit, a
-     * building, an Egg or a Cocoon as well ({@link UnitConstruction#cancelBuildingUnit}), with the instruction limit of the current frame, for an
-     * executing request and its tests ({@link UnitConstruction#canCancelBuildingUnit}) for a preview; the production system hands these commands
-     * here for a complete unit too, which the cancellation refuses. Cancel Train cancels nothing at a unit without the completed status. A request
-     * without native command is answered by whether the unit is under construction for a preview and cancels the construction otherwise
+     * The default answers a preview by whether the building is under construction
+     * ({@link org.fogofwarlabs.sc4j.engine.entity.UnitLifecycleState#UNDER_CONSTRUCTION}) and cancels the construction of an executing request
      * ({@link #cancelConstruction(org.fogofwarlabs.sc4j.engine.entity.Unit)}).
+     * <p>
+     * A request of the native Cancel Build or Cancel Morph command cancels in the command's form: the native cancellation of the unit, also of
+     * an Egg or a Cocoon ({@link UnitConstruction#cancelBuildingUnit}), or its tests for a preview
+     * ({@link UnitConstruction#canCancelBuildingUnit}). The cancellation refuses a complete unit. Cancel Train cancels nothing at a unit
+     * without the completed status. A request without native command is handled as by the default.
      *
      * @param request  the request of the action: the issuing player, the command that carries it and whether it is a preview
      * @param building the building
@@ -650,8 +646,7 @@ public final class ScrConstructionSystem implements ConstructionSystem {
      * Checks whether a unit is a building under construction: a {@code units.dat} building without the completed status.
      */
     private boolean isUnderConstruction(@NotNull Unit unit) {
-        return (this.getUnitTypes().getFlags(unit.getUnitId()) & UnitTypeFlags.BUILDING) != 0 &&
-               (unit.getStatus() & UnitStatusFlags.COMPLETED) == 0;
+        return (this.getUnitTypes().getFlags(unit.getUnitId()) & UnitTypeFlags.BUILDING) != 0 && (unit.getStatus() & UnitStatusFlags.COMPLETED) == 0;
     }
 
     private int toUnitType(@NotNull UnitType type) {

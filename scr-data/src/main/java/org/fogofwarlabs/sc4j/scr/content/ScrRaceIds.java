@@ -20,6 +20,7 @@ public final class ScrRaceIds {
      * Protoss ({@code 2}).
      */
     public static final int PROTOSS = 2;
+
     /**
      * Independent ({@code 3}): not a playable race.
      */
@@ -28,6 +29,7 @@ public final class ScrRaceIds {
      * Neutral ({@code 4}): not a playable race.
      */
     public static final int NEUTRAL = 4;
+
     /**
      * User selectable ({@code 5}): the player chooses the race in the lobby.
      */
@@ -43,6 +45,7 @@ public final class ScrRaceIds {
      * before it draws the random races.
      */
     public static final int INACTIVE = 7;
+
     /**
      * The number of playable races, Zerg, Terran and Protoss, the first values.
      */

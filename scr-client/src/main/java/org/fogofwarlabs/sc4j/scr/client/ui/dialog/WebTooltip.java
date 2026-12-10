@@ -236,6 +236,7 @@ public final class WebTooltip {
         }
     }
 
+
     private WebTooltip() {
     }
 }

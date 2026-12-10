@@ -142,7 +142,7 @@ public final class GameStructureView implements GameContextBytes {
      */
     @Override
     public int readContextByte(int offset) {
-        // The local camera and interface keep these; a game without an interface (a replay simulated in a test) has 0.
+        // The local camera and interface keep these; a game without an interface reads 0.
         if (offset >= SCREEN_TILES_OFFSET && offset < SCREEN_TILES_OFFSET + Integer.BYTES && !this.view.isKnown() ||
             offset >= ALERT_SCREEN_OFFSET && offset < ALERT_SCREEN_END && !this.view.isAlertKnown()) {
             return 0;

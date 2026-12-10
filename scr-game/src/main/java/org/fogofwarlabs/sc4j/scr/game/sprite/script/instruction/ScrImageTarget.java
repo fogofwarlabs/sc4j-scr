@@ -16,15 +16,15 @@ import org.jetbrains.annotations.Nullable;
 import java.util.Arrays;
 
 /**
- * Gives the iscript instructions of one game the image they run on: the image, its sprite, the unit context and the bounded invocation of the current
- * update, and through them the game.
+ * Gives the iscript instructions of one game the image they run on: the image, its sprite, the unit context and the bounded
+ * invocation of the current update, and through them the game.
  * <p>
- * The interpreter enters the image of each update before it runs and leaves it afterwards ({@link #enter}, {@link #leave}). An instruction may start
- * a nested update (an image it creates runs its Init script at once), which enters and leaves its own image, so the entries form a stack and an
- * instruction reads its image before it starts nested work.
+ * The interpreter enters the image of each update before it runs and leaves it afterwards ({@link #enter}, {@link #leave}). An
+ * instruction may start a nested update (an image it creates runs its Init script at once), which enters and leaves its own
+ * image, so the entries form a stack and an instruction reads its image before it starts nested work.
  * <p>
- * The target is the {@link Animated} entity of every iscript context: the image of the current update. The iscript programs hold only SC:R
- * instructions, which act on the game through this target; the game registers no engine effect service for them.
+ * The target is the {@link Animated} entity of every iscript context: the image of the current update. The iscript programs
+ * hold only SC:R instructions, which act on the game through this target; the game registers no engine effect service for them.
  */
 public final class ScrImageTarget implements Animated {
     /**
@@ -135,10 +135,37 @@ public final class ScrImageTarget implements Animated {
         return this.image == entity;
     }
 
+    /**
+     * @return the animated entity
+     * @throws IllegalStateException if no update runs
+     */
+    @Override
+    public @NotNull Entity getEntity() {
+        return this.getImage();
+    }
 
     /**
-     * Enters the image of an update; the image stays current until the matching {@link #leave}, which makes the image of the enclosing update current
-     * again.
+     * @return the visual type the entity shows, or {@code null} for none
+     * @throws IllegalStateException if no update runs
+     */
+    @Override
+    public @Nullable VisualType getVisualType() {
+        return this.getImage().getType();
+    }
+
+    /**
+     * @return the frame the entity's visual shows
+     * @throws IllegalStateException if no update runs
+     */
+    @Override
+    public int getFrame() {
+        return this.getImage().getFrameIndex();
+    }
+
+
+    /**
+     * Enters the image of an update; the image stays current until the matching {@link #leave}, which makes the image of the
+     * enclosing update current again.
      *
      * @param execution the bounded invocation, or {@code null} for an unbounded update
      * @param image     the image
@@ -194,38 +221,9 @@ public final class ScrImageTarget implements Animated {
     }
 
     /**
-     * @return the animated entity; an effect checks its class, such as {@code Unit}, to reach the rest of its state: the {@link SpriteImage} of the current update
-     * @throws IllegalStateException if no update runs
-     */
-    @Override
-    public @NotNull Entity getEntity() {
-        return this.getImage();
-    }
-
-    /**
-     * @return the visual type the entity shows, or {@code null} for none
-     * @throws IllegalStateException if no update runs
-     */
-    @Override
-    public @Nullable VisualType getVisualType() {
-        return this.getImage().getType();
-    }
-
-    /**
-     * @return the frame the entity's visual shows: the frame index base of the image
-     * @throws IllegalStateException if no update runs
-     */
-    @Override
-    public int getFrame() {
-        return this.getImage().getFrameIndex();
-    }
-
-    /**
-     * Shows a frame on the entity's visual.
-     * <p>
-     * Sets the frame index base of the SC:R image ({@link SpriteImage#showFrame}); its direction offset selects the drawn frame.
+     * Shows a frame on the entity's visual. Changes nothing else and draws no random value.
      *
-     * @param frame the frame number of the visual; how it maps to a picture (facing, mirroring) is up to the client that draws it
+     * @param frame the frame number of the visual
      * @throws IllegalStateException if no update runs
      */
     @Override

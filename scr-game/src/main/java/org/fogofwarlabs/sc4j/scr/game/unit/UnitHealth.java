@@ -81,7 +81,7 @@ public final class UnitHealth {
     }
 
     /**
-     * Sets bounded fixed-point health and refreshes completed-unit presentation and strength.
+     * Sets the hit points of a unit, capped at its maximum, and refreshes its health bar, damage overlays and strength.
      *
      * @param unit             the receiving unit
      * @param hitPoints        the requested health with eight fractional bits

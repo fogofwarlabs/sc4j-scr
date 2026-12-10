@@ -18,6 +18,7 @@ final class GameCheatsRevealTest {
     private static final int MAP_WIDTH = 8;
     private static final int MAP_HEIGHT = 8;
     private static final int TILE_COUNT = MAP_WIDTH * MAP_HEIGHT;
+
     private static final int CHECKED_TILE = 5;
     private static final int TILE_VISIBILITY_MASK = 0xFF;
     private static final int TILE_EXPLORED_MASK = 0xFF00;
@@ -26,6 +27,7 @@ final class GameCheatsRevealTest {
      * The visibility bits of a tile that no player sees.
      */
     private static final int HIDDEN_TILE_VISIBILITY = 0xFF;
+
     /**
      * The visibility cheat flags of the reveal cheat and of the two requirement cheats.
      */

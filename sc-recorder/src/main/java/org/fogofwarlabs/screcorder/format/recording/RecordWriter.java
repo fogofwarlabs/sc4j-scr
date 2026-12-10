@@ -29,8 +29,8 @@ import java.util.zip.CRC32C;
 /**
  * Stages complete typed frames and writes {@code SCRECBIN 0.1} records.
  * <p>
- * This writer owns its output stream. Closing without {@link #finish(Termination)} leaves an incomplete record and never
- * invents normal termination. Instances are confined to one thread.
+ * This writer owns its output stream. Closing without {@link #finish(Termination)} leaves an incomplete record without an
+ * {@code END} chunk. Instances are confined to one thread.
  */
 public final class RecordWriter implements Closeable {
     private static final int INITIAL_BUFFER_BYTES = 4096;
@@ -200,6 +200,7 @@ public final class RecordWriter implements Closeable {
         }
 
         this.quality.validateFrame(frameNumber, elapsedNanoseconds);
+
         Arrays.fill(this.sectionOffsets, -1);
         Arrays.fill(this.sectionLengths, 0);
 
@@ -364,6 +365,7 @@ public final class RecordWriter implements Closeable {
 
         this.writeChunk(RecordFormatUtils.FRAME_KIND, payloadBytes);
         this.quality.commit(this.stagedFrame, this.stagedElapsedNanoseconds, this.stagedConsistency, this.stagedUnavailableSamples);
+
         this.activeFrame = false;
     }
 
@@ -489,20 +491,16 @@ public final class RecordWriter implements Closeable {
 
 
     /**
-     * Closes this stream and releases any system resources associated
-     * with it. If the stream is already closed then invoking this
+     * Closes this stream and releases any system resources associated with it. If the stream is already closed then invoking this
      * method has no effect.
-     *
      * <p>
-     * As noted in {@link AutoCloseable#close()}, cases where the
-     * close may fail require careful attention. It is strongly advised
-     * to relinquish the underlying resources and to internally
-     * <em>mark</em> the {@code Closeable} as closed, prior to throwing
+     * As noted in {@link AutoCloseable#close()}, cases where the close may fail require careful attention. It is strongly advised
+     * to relinquish the underlying resources and to internally <em>mark</em> the {@code Closeable} as closed, prior to throwing
      * the {@code IOException}.
      *
      * @throws IOException if an I/O error occurs
-     * @implSpec Closes the owned output stream without fabricating an {@code END} chunk; the writer is marked closed and its
-     *         frame stage inactive first.
+     * @implSpec Closes the owned output stream without writing an {@code END} chunk; the writer is marked closed and its frame
+     *         stage inactive first.
      */
     @Override
     public void close() throws IOException {

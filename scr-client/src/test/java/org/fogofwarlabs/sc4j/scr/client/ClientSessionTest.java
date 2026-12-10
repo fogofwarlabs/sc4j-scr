@@ -18,12 +18,12 @@ import org.fogofwarlabs.sc4j.scr.game.frame.GameExecutionScope;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
 import org.fogofwarlabs.sc4j.scr.game.player.Player;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTypes;
-import org.fogofwarlabs.sc4j.scr.game.presentation.CommandErrorEvents;
-import org.fogofwarlabs.sc4j.scr.game.presentation.MessageLines;
-import org.fogofwarlabs.sc4j.scr.game.presentation.NotificationEvents;
+import org.fogofwarlabs.sc4j.scr.game.presentation.*;
 import org.fogofwarlabs.sc4j.scr.game.replay.ReplayCommandIssuer;
 import org.fogofwarlabs.sc4j.scr.game.save.SaveGameKind;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.MeleeGameSetup;
+import org.fogofwarlabs.sc4j.scr.game.sprite.Sprite;
+import org.fogofwarlabs.sc4j.scr.game.sprite.SpritePool;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.fogofwarlabs.sc4j.scr.game.state.GameEnd;
@@ -54,8 +54,8 @@ import java.util.*;
  * Verifies that a client session inspects synthetic replay inputs without executing them, retains startup and frame failures, ends a frame failure
  * by a seek back past it, seeks back by a restart a replay whose game cannot snapshot, restarts installed replays with their camera and vision,
  * starts a replay at the first human start location and at the viewer's speed setting, runs the paused viewer's held loops, plays alike whatever
- * the audio set and seeks, reports command errors and notifications of live games, writes the replay of a stopped live game, ends an EUD replay
- * at its EUD failure and resumes saved games.
+ * the audio set and seeks, keeps the viewer's local view over a seek back, reports command errors and notifications of live games, writes the
+ * replay of a stopped live game, ends an EUD replay at its EUD failure and resumes saved games.
  */
 @RequiresInstallation
 final class ClientSessionTest {
@@ -286,6 +286,17 @@ final class ClientSessionTest {
     private static final int SEEK_BEFORE_FAILURE_FRAME = 12;
     private static final int AFTER_FAILURE_FRAME = 60;
     /**
+     * The frame at which the viewer selects units, before the replay player's snapshot at tick {@code 1000}, the frame the viewer seeks back from
+     * and the frame after the snapshot it seeks back to, the number of Probes the viewer selects, and the camera center the viewer moves to before
+     * the seek.
+     */
+    private static final int VIEWER_SELECTION_FRAME = 4;
+    private static final int LOCAL_VIEW_SEEK_FROM_FRAME = 1300;
+    private static final int LOCAL_VIEW_SEEK_BACK_FRAME = 1200;
+    private static final int VIEWER_SELECTED_UNITS = 2;
+    private static final float VIEWER_CAMERA_X = 1200.0f;
+    private static final float VIEWER_CAMERA_Y = 900.0f;
+    /**
      * The screen top-left corners centered on the start location in the screen width and the 383-row play view, and with the tall screen clamped
      * to the map.
      */
@@ -509,6 +520,68 @@ final class ClientSessionTest {
         }
 
         throw Exceptions.newAssertionError("No unit of type {0}", type);
+    }
+
+    /**
+     * Finds the first allocated units of a type that have a sprite.
+     *
+     * @param game  the initialized world
+     * @param type  the unit type
+     * @param count the number of units
+     * @return the units in pool order
+     * @throws AssertionError if the world has fewer such units
+     */
+    private static @NotNull Unit @NotNull [] findUnits(@NotNull Game game, int type, int count) {
+        UnitPool pool = game.getUnitSystem().getUnitPool();
+        List<Unit> found = new ArrayList<>();
+
+        Assertions.assertNotNull(pool);
+
+        for (int index = 1; index <= pool.getCapacity() && found.size() < count; index++) {
+            if (pool.isAllocated(index) && pool.getUnit(index).getUnitId() == type && pool.getUnit(index).getSpriteOrNull() != null) {
+                found.add(pool.getUnit(index));
+            }
+        }
+
+        Assertions.assertEquals(count, found.size(), "units of type " + type);
+
+        return found.toArray(Unit[]::new);
+    }
+
+    /**
+     * Selects units in the local selection and marks their circles as the console does, as a local action of the game.
+     *
+     * @param session the playback session
+     * @param units   the selected units
+     */
+    private static void selectLocally(@NotNull ClientSession session, @NotNull Unit @NotNull [] units) {
+        Game game = session.getGame();
+        InterfaceLink link = game.getInterfaceLink();
+
+        link.runLocalAction(() -> {
+            UnitPool pool = game.getUnitSystem().getUnitPool();
+            LocalSelection selection = link.getLocalSelection();
+            Unit[] previous = new Unit[LocalSelection.CAPACITY];
+
+            Assertions.assertNotNull(pool);
+
+            for (int position = 0; position < LocalSelection.CAPACITY; position++) {
+                int poolIndex = selection.getSelectedPoolIndex(position);
+
+                previous[position] = poolIndex == LocalSelection.EMPTY_SLOT ? null : pool.getUnit(poolIndex);
+            }
+
+            selection.showSelection(units);
+            session.getPresentation().getSelectionImages().changeLocalSelection(previous, units);
+        });
+    }
+
+    /**
+     * @param sprite the sprite, or {@code null}
+     * @return {@code true} if the sprite is selected or shows its selection circle, {@code false} otherwise
+     */
+    private static boolean isMarked(@Nullable Sprite sprite) {
+        return sprite != null && (sprite.getFlags() & (Sprite.FLAG_SELECTED | Sprite.FLAG_SELECTION_CIRCLE)) != 0;
     }
 
     /**
@@ -1110,8 +1183,7 @@ final class ClientSessionTest {
 
 
     /**
-     * The replay and its restart start on the screen of the first human start location with the set screen size, so camera-dependent trigger
-     * waits follow the recorded timing.
+     * The replay and its restart start on the screen of the first human start location with the set screen size.
      */
     @Test
     void replay_starts_on_first_human_start_location(@TempDir @NotNull Path folder) throws IOException {
@@ -1286,7 +1358,7 @@ final class ClientSessionTest {
 
     /**
      * A seek back restores a snapshot of the same game, keeps the vision dialog's choice and runs only the replay's own game loops: the paused
-     * loops the viewer ran before the seek do not run again, so the replay reaches a later frame at the tick and in the state of straight
+     * loops the viewer ran before the seek do not run again, and the replay reaches a later frame at the tick and in the state of straight
      * playback.
      */
     @Test
@@ -1335,8 +1407,38 @@ final class ClientSessionTest {
     }
 
     /**
+     * The listener of the changes that were not presented hears the restore of a seek back and the end of each seek after its last game loop.
+     */
+    @Test
+    void seek_end_is_heard_by_the_resync_listener() throws IOException {
+        Path replay = GameTestResources.getPath(GameTestResources.REPLAY_PVP_FORTRESS);
+
+        try (ClientSession session = ClientSession.load(ExternalInput.INSTALLATION.getPath(), replay)) {
+            session.getCamera().setViewportSize(PLAYBACK_VIEWPORT_WIDTH, PLAYBACK_VIEWPORT_HEIGHT);
+            session.startReplay();
+            advanceToFrame(session, PAUSE_FRAME, true);
+
+            List<String> heard = new ArrayList<>();
+
+            session.setResyncListener(() -> heard.add(session.isSeeking() + " " + session.getLastCompletedFrame()));
+            seekToFrame(session, SEEK_BACK_FRAME);
+
+            Assertions.assertEquals(2, heard.size(), "The restore and the end of the seek back are heard: " + heard);
+            Assertions.assertEquals("false " + SEEK_BACK_FRAME, heard.getLast());
+
+            seekToFrame(session, AFTER_PAUSE_FRAME);
+
+            Assertions.assertEquals(List.of("false " + AFTER_PAUSE_FRAME), heard.subList(2, heard.size()), "The end of the seek forward is heard.");
+
+            advanceToFrame(session, AFTER_PAUSE_FRAME + 1, true);
+
+            Assertions.assertEquals(3, heard.size(), "A frame step is presented and not heard.");
+        }
+    }
+
+    /**
      * A seek back of a replay whose game cannot snapshot (a simulation plugin without a snapshot form) restarts the replay on a new game, keeps the
-     * vision dialog's choice and runs forward from the replay's start, so the replay reaches a later frame at the tick and in the state of
+     * vision dialog's choice and runs forward from the replay's start, and the replay reaches a later frame at the tick and in the state of
      * straight playback.
      */
     @Test
@@ -1388,7 +1490,7 @@ final class ClientSessionTest {
     }
 
     /**
-     * A game loop that fails part way stops the session. A seek back restores a snapshot before the failed loop, which ends the failure, so the
+     * A game loop that fails part way stops the session. A seek back restores a snapshot before the failed loop and ends the failure: the
      * session drops its stopping reason and plays on through the failed loop to the state of straight playback; a seek forward after the failure
      * starts none.
      */
@@ -1433,6 +1535,60 @@ final class ClientSessionTest {
 
             Assertions.assertEquals(straightTick, readTick(session));
             Assertions.assertEquals(straight, describeFinalState(session));
+        }
+    }
+
+    /**
+     * A seek back keeps the viewer's local view: the camera and the vision dialog's choice stay, and the local selection is empty with no selection
+     * circle marked, although the restored snapshot holds the selection the viewer made before it with its circles.
+     */
+    @Test
+    void seek_back_keeps_the_viewer_local_view() throws IOException {
+        Path replay = GameTestResources.getPath(GameTestResources.REPLAY_PVP_FORTRESS);
+
+        try (ClientSession session = ClientSession.load(ExternalInput.INSTALLATION.getPath(), replay)) {
+            session.getCamera().setViewportSize(PLAYBACK_VIEWPORT_WIDTH, PLAYBACK_VIEWPORT_HEIGHT);
+            session.startReplay();
+            advanceToFrame(session, VIEWER_SELECTION_FRAME, true);
+
+            Game game = session.getGame();
+            Unit[] selected = findUnits(game, ScrUnitIds.PROTOSS_PROBE, VIEWER_SELECTED_UNITS);
+
+            selectLocally(session, selected);
+
+            for (Unit unit : selected) {
+                Assertions.assertTrue(isMarked(unit.getSpriteOrNull()), "The viewer's selection marks its circles.");
+            }
+
+            advanceToFrame(session, LOCAL_VIEW_SEEK_FROM_FRAME, true);
+
+            ClientCamera camera = session.getCamera();
+
+            camera.centerOn(VIEWER_CAMERA_X, VIEWER_CAMERA_Y);
+            game.getLocalVision().acceptDialog(FIRST_PLAYER, false);
+
+            float cameraX = camera.getX();
+            float cameraY = camera.getY();
+
+            seekToFrame(session, LOCAL_VIEW_SEEK_BACK_FRAME);
+
+            Assertions.assertEquals(cameraX, camera.getX(), "The camera stays.");
+            Assertions.assertEquals(cameraY, camera.getY(), "The camera stays.");
+            Assertions.assertEquals(FIRST_PLAYER, game.getLocalVision().getReplayMask(), "The players the dialog unchecked stay hidden.");
+
+            LocalSelection selection = game.getInterfaceLink().getLocalSelection();
+
+            for (int position = 0; position < LocalSelection.CAPACITY; position++) {
+                Assertions.assertEquals(LocalSelection.EMPTY_SLOT, selection.getSelectedPoolIndex(position), "The local selection is empty.");
+            }
+
+            SpritePool sprites = game.getSpriteSystem().getSpritePool();
+
+            Assertions.assertNotNull(sprites);
+
+            for (int poolIndex = 0; poolIndex < sprites.getCapacity(); poolIndex++) {
+                Assertions.assertFalse(isMarked(sprites.getSprite(poolIndex)), "No selection circle stays marked.");
+            }
         }
     }
 
@@ -1574,8 +1730,8 @@ final class ClientSessionTest {
     }
 
     /**
-     * A live game whose simulation stops (here an EUD map whose local view nobody supplies, so its first view read stops the frame) still
-     * writes its replay at the stop, with every command executed before the stop and ending at the last completed frame.
+     * A live game whose simulation stops (an EUD map without a supplied local view stops the frame at its first view read) writes its replay
+     * at the stop, with every command executed before the stop and ending at the last completed frame.
      */
     @Test
     void stopped_live_game_writes_replay_up_to_stop(@TempDir @NotNull Path folder) throws IOException {

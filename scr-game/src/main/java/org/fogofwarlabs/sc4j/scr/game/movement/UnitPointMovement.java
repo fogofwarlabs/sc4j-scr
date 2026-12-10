@@ -21,6 +21,7 @@ public final class UnitPointMovement {
      * The Move order state that waits for the unit to reach its move target.
      */
     private static final int MOVE_STATE_MOVING = 1;
+
     /**
      * The fraction bits of the fixed-point braking destination.
      */

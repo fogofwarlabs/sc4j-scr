@@ -35,8 +35,8 @@ public final class FlingyMotion {
     private static final @NotNull ColumnKey<IntColumn> TARGET_HEADING_COLUMN = ColumnKey.ofInt("targetHeading", 0, ColumnReset.KEEP);
     private static final @NotNull ColumnKey<IntColumn> TURN_RATE_COLUMN = ColumnKey.ofInt("turnRate", 0, ColumnReset.KEEP);
     private static final @NotNull ColumnKey<IntColumn> MOVEMENT_DIRECTION_COLUMN = ColumnKey.ofInt("movementDirection", 0, ColumnReset.KEEP);
-    private static final @NotNull ColumnKey<IntColumn> DESIRED_MOVEMENT_DIRECTION_COLUMN = ColumnKey.ofInt("desiredMovementDirection", 0,
-                                                                                                           ColumnReset.KEEP);
+    private static final @NotNull ColumnKey<IntColumn> DESIRED_MOVEMENT_DIRECTION_COLUMN = ColumnKey.ofInt("desiredMovementDirection", 0, ColumnReset.KEEP);
+
     private static final @NotNull ColumnKey<IntColumn> TOP_SPEED_COLUMN = ColumnKey.ofInt("topSpeed", 0, ColumnReset.KEEP);
     private static final @NotNull ColumnKey<IntColumn> CURRENT_SPEED_COLUMN = ColumnKey.ofInt("currentSpeed", 0, ColumnReset.KEEP);
     private static final @NotNull ColumnKey<IntColumn> NEXT_SPEED_COLUMN = ColumnKey.ofInt("nextSpeed", 0, ColumnReset.KEEP);
@@ -45,6 +45,7 @@ public final class FlingyMotion {
     private static final @NotNull ColumnKey<IntColumn> VELOCITY_Y_COLUMN = ColumnKey.ofInt("velocityY", 0, ColumnReset.KEEP);
     private static final @NotNull ColumnKey<IntColumn> FIXED_POSITION_X_COLUMN = ColumnKey.ofInt("fixedPositionX", 0, ColumnReset.KEEP);
     private static final @NotNull ColumnKey<IntColumn> FIXED_POSITION_Y_COLUMN = ColumnKey.ofInt("fixedPositionY", 0, ColumnReset.KEEP);
+
     private static final @NotNull ColumnKey<IntColumn> MOVEMENT_DESTINATION_X_COLUMN = ColumnKey.ofInt("movementDestinationX", 0, ColumnReset.KEEP);
     private static final @NotNull ColumnKey<IntColumn> MOVEMENT_DESTINATION_Y_COLUMN = ColumnKey.ofInt("movementDestinationY", 0, ColumnReset.KEEP);
     private static final @NotNull ColumnKey<IntColumn> MOVEMENT_WAYPOINT_X_COLUMN = ColumnKey.ofInt("movementWaypointX", 0, ColumnReset.KEEP);

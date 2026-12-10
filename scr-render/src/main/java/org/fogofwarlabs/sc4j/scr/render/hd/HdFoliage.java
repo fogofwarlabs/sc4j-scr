@@ -99,10 +99,15 @@ final class HdFoliage {
      * The game pixels of a tile.
      */
     private static final float TILE_SIZE = 32.0f;
+    private static final int INITIAL_COVERED_CAPACITY = 64;
+
+    /**
+     * The rate of the exponential visibility draw and the draw a visible foliage reaches.
+     */
     private static final float DISTRIBUTION_LAMBDA = 1.618033f;
     private static final float DISTRIBUTION_THRESHOLD = 0.8f;
+
     private static final float MILLISECONDS_PER_SECOND = 1000.0f;
-    private static final int INITIAL_COVERED_CAPACITY = 64;
 
     /**
      * The shifts of the foliage xorshift generator.
@@ -163,7 +168,7 @@ final class HdFoliage {
         ByteBuffer foliage = ByteBuffer.wrap(contents).order(ByteOrder.LITTLE_ENDIAN);
         int entryCount = foliage.getInt(FOL_ENTRY_COUNT_OFFSET);
 
-        // The loader rejects a .fol whose type count differs from foliage.bin.
+        // A .fol whose type count differs from foliage.bin gives no foliage.
         if (foliage.getInt(FOL_TYPE_COUNT_OFFSET) != typeCount) {
             return null;
         }
@@ -247,6 +252,7 @@ final class HdFoliage {
 
         return (float) ((double) (unsigned % UNIT_MODULUS + 1) / UNIT_DIVISOR);
     }
+
 
     private final float @NotNull [] typeFloats;
     private final int @NotNull [] typeInts;
@@ -596,8 +602,9 @@ final class HdFoliage {
                 }
             }
 
-                                this.maximumWidth  = Math.max(this.maximumWidth, tilesWide);
-                                this.maximumHeight = Math.max(this.maximumHeight, tilesHigh);
+            this.maximumWidth  = Math.max(this.maximumWidth, tilesWide);
+            this.maximumHeight = Math.max(this.maximumHeight, tilesHigh);
+
             this.flags[tile] |= FLAG_PLACED;
         }
 

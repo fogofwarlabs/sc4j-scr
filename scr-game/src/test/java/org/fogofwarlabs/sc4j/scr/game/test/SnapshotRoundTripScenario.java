@@ -15,12 +15,13 @@ import java.util.function.Function;
 /**
  * Checks the state snapshot side of one part of a running game (the game of {@link RunningGameScenario}, or one a {@link GameStarter} starts), as a
  * restore uses it: two equal games start, a change replaces the state of the part in the second one, the part of the second game reads the snapshot
- * of the part of the first one back, and then both games hash equal and run equal ticks. It also checks that a capture of every snapshot side of a
- * running game changes nothing ({@link #checkCapture}).
+ * of the part of the first one back, and then both games hash equal and run equal ticks.
+ * <p>
+ * It also checks that a capture of every snapshot side of a running game changes nothing ({@link #checkCapture}).
  */
 public final class SnapshotRoundTripScenario {
     /**
-     * The frames a later game runs past the start frame, so that the state of its parts differs from that of the started games.
+     * The frames a later game runs past the start frame.
      */
     private static final int LATER_FRAMES = 240;
     /**
@@ -168,7 +169,7 @@ public final class SnapshotRoundTripScenario {
 
     /**
      * Starts the running game of {@link RunningGameScenario} with the unit finder search counter of the data at {@code 0}, as the first game of a
-     * process starts, so that two started games also hold equal query markers.
+     * process starts. Two games started this way hold equal query markers.
      *
      * @param gameData the installed game data, which must stay open while the runtime is used
      * @return the started runtime

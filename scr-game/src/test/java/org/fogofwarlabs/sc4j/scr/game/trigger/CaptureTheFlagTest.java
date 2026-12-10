@@ -47,9 +47,12 @@ final class CaptureTheFlagTest {
     private static final int INITIAL_FRAME_COUNT = 100;
     private static final int HOST_TICK_INTERVAL = 42;
     private static final int FLAG_BEACON_SCAN_DELAY = 15;
+
     private static final int CREATION_TAG_SHIFT = 8;
+
     private static final int UNKNOWN_VICTORY_CONDITION = 2;
     private static final int OUT_OF_RANGE_VICTORY_CONDITION = 260;
+
     private static final @NotNull String MISSING_SETTINGS_MESSAGE = "The flag message requires the established game options.";
 
     /**
@@ -60,6 +63,7 @@ final class CaptureTheFlagTest {
      * The Nothing order of a carried Flag.
      */
     private static final int NOTHING_ORDER = 23;
+
     /**
      * The carrying flags of a worker that carries a powerup.
      */

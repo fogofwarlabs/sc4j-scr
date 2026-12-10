@@ -7,7 +7,7 @@ import java.util.Locale;
 
 /**
  * A client extension of the tests, named by the service file of the tests, that gives one keyed text in English and Korean and creates no text
- * presenter, so the other tests run with the client's own presenter.
+ * presenter.
  */
 public final class TextGivingClientExtension implements ScrClientExtension {
     /**

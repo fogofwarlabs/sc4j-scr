@@ -44,6 +44,7 @@ final class UnitOrderEligibilityTest {
         }
     }
 
+
     private static @NotNull Game createDuelGame(int firstUnitType, int secondUnitType) {
         Assertions.assertNotNull(gameData);
 

@@ -1,5 +1,8 @@
 package org.fogofwarlabs.sc4j.scr.game.presentation;
 
+import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTypes;
 import org.fogofwarlabs.sc4j.scr.game.presentation.MessageLines.TextLayout;
 import org.fogofwarlabs.sc4j.scr.game.test.GameTestResources;
@@ -56,6 +59,10 @@ final class MessageLinesTest {
      * The most text bytes of a line.
      */
     private static final int LINE_TEXT_LIMIT = 217;
+    /**
+     * The length of the first piece of the expiring trigger text.
+     */
+    private static final int FIRST_PIECE_LENGTH = 2;
 
     /**
      * The duration of a game message that asks for the default duration.
@@ -77,6 +84,7 @@ final class MessageLinesTest {
      * The transmission duration of a trigger string that has none.
      */
     private static final int NO_TRANSMISSION_DURATION = 0;
+
     /**
      * The host clock of the rotation test, in milliseconds.
      */
@@ -89,10 +97,6 @@ final class MessageLinesTest {
      * The host clock of the departure test, in milliseconds.
      */
     private static final int DEPARTURE_HOST_CLOCK = 100;
-    /**
-     * The length of the first piece of the expiring trigger text.
-     */
-    private static final int FIRST_PIECE_LENGTH = 2;
 
     /**
      * The SHA-256 digest of the message line expiry capture.
@@ -127,6 +131,7 @@ final class MessageLinesTest {
      * A player slot without a name.
      */
     private static final int UNNAMED_PLAYER = 9;
+
     /**
      * The screens that show a chat line: the sender's and a receiver's.
      */
@@ -169,6 +174,7 @@ final class MessageLinesTest {
      * The style of a whisper line.
      */
     private static final int WHISPER_STYLE = 3;
+
     /**
      * The transmission sounds of one chat line or whisper.
      */
@@ -224,6 +230,7 @@ final class MessageLinesTest {
      * The line offset of the DWORD that spans the end of a line and the start of the next.
      */
     private static final int LINE_END_DWORD_OFFSET = 216;
+
     /**
      * The value of a cleared line byte.
      */
@@ -232,6 +239,38 @@ final class MessageLinesTest {
      * A DWORD of four zero bytes.
      */
     private static final int ZERO_DWORD = 0;
+
+    /**
+     * Exposes the local section of the message lines as a system snapshot part.
+     */
+    private static final class LocalLines implements SnapshotContributor {
+        private final @NotNull MessageLines lines;
+
+        private LocalLines(@NotNull MessageLines lines) {
+            this.lines = lines;
+        }
+
+        /**
+         * Writes this part of the simulation state.
+         *
+         * @param writer the writer of the snapshot
+         */
+        @Override
+        public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
+            this.lines.writeLocalSnapshot(writer);
+        }
+
+        /**
+         * Reads this part of the simulation state back, replacing the current values.
+         *
+         * @param reader the reader of the snapshot
+         * @throws IOException if the snapshot ends early or its values do not fit this part
+         */
+        @Override
+        public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+            this.lines.readLocalSnapshot(reader);
+        }
+    }
 
     /**
      * Creates a {@link MessageLines} instance with the fixture layout, clock, sender names and colors.
@@ -376,7 +415,7 @@ final class MessageLinesTest {
             }
 
             MessageLines lines = new MessageLines();
-            // The entry of the line no writer gives a deadline runs on a rotating line of other lines.
+            // No writer gives line 11 a deadline; its entry runs on a rotating line of separate lines.
             MessageLines spare = new MessageLines();
 
             lines.setLayout(SINGLE_LINE);
@@ -511,8 +550,8 @@ final class MessageLinesTest {
         });
         lines.setTextListener(new MessageLines.TextListener() {
             @Override
-            public void onTextWritten(MessageLines.@NotNull TextSource source, int sender, byte @NotNull [] line, int textStart, int firstLine,
-                                      int lineCount) {
+            public void onTextWritten(MessageLines.@NotNull TextSource source, int sender, byte @NotNull [] line, int textStart,
+                                      int firstLine, int lineCount) {
                 Assertions.assertSame(chatLines.getLast(), line, "The chat listener receives the same line first.");
 
                 textLines.add(line);
@@ -741,7 +780,7 @@ final class MessageLinesTest {
     }
 
     @Test
-    void read_snapshot_should_restore_the_lines_and_tell_the_text_listener_every_line() throws IOException {
+    void read_local_snapshot_should_restore_the_lines_and_tell_the_text_listener_every_line() throws IOException {
         MessageLines source = new MessageLines();
         MessageLines target = new MessageLines();
         List<Integer> written = new ArrayList<>();
@@ -753,8 +792,8 @@ final class MessageLinesTest {
 
         target.setTextListener(new MessageLines.TextListener() {
             @Override
-            public void onTextWritten(MessageLines.@NotNull TextSource textSource, int sender, byte @NotNull [] line, int textStart, int firstLine,
-                                      int lineCount) {
+            public void onTextWritten(MessageLines.@NotNull TextSource textSource, int sender, byte @NotNull [] line, int textStart,
+                                      int firstLine, int lineCount) {
             }
 
             @Override
@@ -767,7 +806,7 @@ final class MessageLinesTest {
             }
         });
 
-        SystemSnapshotScenario.copySnapshot(source, target);
+        SystemSnapshotScenario.copySnapshot(new LocalLines(source), new LocalLines(target));
 
         for (int line = 0; line < MessageLines.LINE_COUNT; line++) {
             Assertions.assertArrayEquals(source.getLine(line), target.getLine(line), "line " + line);
@@ -781,6 +820,7 @@ final class MessageLinesTest {
         Assertions.assertTrue(target.isTriggerText(WRAPPED_LINE));
         Assertions.assertEquals(source.getNextLine(), target.getNextLine());
         Assertions.assertEquals(MessageLines.ROTATING_LINES + 1, written.size(), "Every rotating line and the system line count as written.");
-        Assertions.assertArrayEquals(SystemSnapshotScenario.captureSnapshot(source), SystemSnapshotScenario.captureSnapshot(target));
+        Assertions.assertArrayEquals(SystemSnapshotScenario.captureSnapshot(new LocalLines(source)),
+                                     SystemSnapshotScenario.captureSnapshot(new LocalLines(target)));
     }
 }

@@ -23,19 +23,21 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Checks the keyboard focus and the text input over the Beacon.Link screens on a hidden context: an edit control keeps taking text from the
- * chat page to the game creation and the room list (each opens before the left one closes), and a click on the chat input of either gives
- * it the keys, so a typed line is said in the channel.
+ * Verifies that text input stays on from the chat page to the game creation and the room list, and that a click on the chat input of either
+ * screen gives it the keys so a typed line is said in the channel.
  */
 @RequiresInstallation
 final class BeaconLinkFocusTest {
     private static final @NotNull String RENDER_SMOKE_PROPERTY = "sc4j.render.smoke";
     private static final @NotNull String RENDER_SMOKE_MESSAGE = "Pass -Psc4j.render.smoke=true to run the GPU check.";
+
     private static final int SELF_KEY = 1;
+
     private static final int SMALL_WIDTH = 640;
     private static final int SMALL_HEIGHT = 480;
     private static final int LARGE_WIDTH = 1920;
     private static final int LARGE_HEIGHT = 1080;
+
     /**
      * A point of the chat input under the room list and the game creation, in dialog pixels.
      */
@@ -55,9 +57,6 @@ final class BeaconLinkFocusTest {
         }
     }
 
-    @TempDir
-    @Nullable Path directory;
-
     private static @NotNull List<String> getSaid(@NotNull RecordingCommunitySession community) {
         for (ChatChannel channel : community.getChannels()) {
             if (channel.isJoined()) {
@@ -67,6 +66,9 @@ final class BeaconLinkFocusTest {
 
         return List.of();
     }
+
+    @TempDir
+    @Nullable Path directory;
 
     @Test
     void text_input_should_stay_on_and_a_clicked_chat_input_should_take_the_keys() throws IOException {

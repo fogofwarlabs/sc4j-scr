@@ -8,8 +8,8 @@ import java.util.function.Supplier;
 
 /**
  * Gives the SC:R camera scroll steps: {@value LocalInterfaceState#SCROLL_SPEED_COUNT} speed rows of
- * {@value LocalInterfaceState#SCROLL_STEP_COUNT} steps, read from the local interface of the running game at every tick, so that EUD writes to
- * the table change the scrolling at once.
+ * {@value LocalInterfaceState#SCROLL_STEP_COUNT} steps, read from the local interface of the running game at every tick; EUD writes to the
+ * table take effect at once.
  */
 public final class ScrScrollStepTable implements ScrollStepTable {
     private final @NotNull Supplier<@NotNull LocalInterfaceState> localInterface;
@@ -32,7 +32,7 @@ public final class ScrScrollStepTable implements ScrollStepTable {
     }
 
     /**
-     * @return the number of steps of every speed row, at least {@code 1}: a scroll raises its step index by one per moving update up to the last step
+     * @return the number of steps of every speed row, at least {@code 1}
      */
     @Override
     public int getStepCount() {

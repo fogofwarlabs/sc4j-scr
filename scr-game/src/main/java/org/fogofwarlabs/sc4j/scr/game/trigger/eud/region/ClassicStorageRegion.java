@@ -71,8 +71,8 @@ public final class ClassicStorageRegion implements ClassicRegion {
                                                             0x66D8C0, 0x68C238, 0x6CEFF0, 0x6D0F24};
 
     /**
-     * The terrain contour tables of the contour builder (read only while a map loads, so a write during a game changes
-     * nothing it uses): {base, host bytes}, the bytes that hold the constants of {@link TerrainContours}.
+     * The terrain contour tables of the contour builder, read only while a map loads: {base, host bytes}, the bytes that hold the constants
+     * of {@link TerrainContours}.
      */
     private static final Object @NotNull [] @NotNull [] TERRAIN_CONTOURS = {
             {0x515AF8, "ff000100020001000300010002000100"}, // Initial directions
@@ -373,7 +373,7 @@ public final class ClassicStorageRegion implements ClassicRegion {
      * Reads this part of the simulation state back, replacing the current values.
      *
      * @param reader the reader of the snapshot
-     * @throws IOException if the snapshot ends early or its values do not fit this region
+     * @throws IOException if the snapshot ends early or its values do not fit this part
      */
     @Override
     public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {

@@ -21,6 +21,7 @@ final class UnitAvoidance {
      * The largest number of nearby moving units collected.
      */
     private static final int NEARBY_LIMIT = 32;
+
     /**
      * The frames ahead each prediction looks.
      */
@@ -29,6 +30,7 @@ final class UnitAvoidance {
      * The number of positions of one prediction: the single position {@link #PREDICTION_FRAMES} frames ahead.
      */
     private static final int PREDICTED_POSITION_COUNT = 1;
+
     /**
      * The mask of the unsigned BYTE turn rate.
      */

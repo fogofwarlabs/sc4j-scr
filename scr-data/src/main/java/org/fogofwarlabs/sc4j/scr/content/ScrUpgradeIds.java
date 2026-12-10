@@ -3,9 +3,9 @@ package org.fogofwarlabs.sc4j.scr.content;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 
 /**
- * Holds the native upgrade IDs (upgrades.dat entries) of the SC:R mod as {@code int} constants: the values the SC:R
- * simulation stores and compares, and the values EUD, CHK sections, replays and saved games hold. {@link ScrUpgrades} holds the
- * engine identities; {@link ScrNativeIds} maps between the two.
+ * Holds the native upgrade IDs (upgrades.dat entries) of the SC:R mod as {@code int} constants: the values the SC:R simulation,
+ * EUD, CHK sections, replays and saved games hold. {@link ScrUpgrades} holds the engine identities; {@link ScrNativeIds} maps
+ * between the two.
  */
 public final class ScrUpgradeIds {
     /**
@@ -264,18 +264,18 @@ public final class ScrUpgradeIds {
 
     /**
      * @param id the value to check
-     * @return {@code true} if the value is a upgrade ID, {@code false} otherwise
+     * @return {@code true} if the value is an upgrade ID, {@code false} otherwise
      */
     public static boolean isValid(int id) {
         return id >= 0 && id < VALUE_COUNT;
     }
 
     /**
-     * Checks that a value is a upgrade ID.
+     * Checks that a value is an upgrade ID.
      *
      * @param id the value to check
      * @return the value
-     * @throws IllegalArgumentException if the value is not a upgrade ID
+     * @throws IllegalArgumentException if the value is not an upgrade ID
      */
     public static int requireValid(int id) {
         if (!isValid(id)) {
@@ -286,8 +286,7 @@ public final class ScrUpgradeIds {
     }
 
     /**
-     * Returns a value, or {@link #NONE} for a value outside the table: a {@code switch} over the result without a
-     * {@code NONE} case keeps its {@code default} branch for values read from replays, triggers or scripts.
+     * Returns a value, or {@link #NONE} for a value outside the table.
      *
      * @param id the value
      * @return the value if it is valid, {@link #NONE} otherwise

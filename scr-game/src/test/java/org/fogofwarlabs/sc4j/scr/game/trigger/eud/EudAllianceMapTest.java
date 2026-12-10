@@ -20,10 +20,7 @@ import java.io.IOException;
 import java.nio.file.Path;
 
 /**
- * Plays an EUD map headless whose start triggers run Set Alliance Status, Set Mission Objectives and Defeat with an observer slot id as the
- * current player, and checks that the run does not fail.
- * <p>
- * The map is read from the client's maps folder ({@link ExternalInput#MAPS}).
+ * Verifies that an EUD map whose start triggers use an observer slot as the current player runs without failure.
  */
 @CorpusTest({ExternalInput.INSTALLATION, ExternalInput.MAPS})
 final class EudAllianceMapTest {

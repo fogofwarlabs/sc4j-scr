@@ -23,7 +23,7 @@ import java.security.MessageDigest;
 import java.util.HexFormat;
 
 /**
- * Compares unit maintenance state against captured timer results.
+ * Verifies the unit timer update: captured timer cases, lifetime expiry, the failure without a sprite and cloak energy.
  */
 @RequiresInstallation
 final class UnitTimersTest {
@@ -39,6 +39,7 @@ final class UnitTimersTest {
     private static final int MAP_DIMENSION = 8;
     private static final int MAP_TILE_COUNT = MAP_DIMENSION * MAP_DIMENSION;
     private static final int ORDER_CAPACITY = 8;
+
     /**
      * The image offsets of the unit fields that the timer cases write and read.
      */
@@ -50,6 +51,7 @@ final class UnitTimersTest {
     private static final int HEALING_STATE_OFFSET = 0x193;
     private static final int REMAINING_LIFETIME_OFFSET = 0x19C;
     private static final int STATUS_CYCLE_ELAPSED_OFFSET = 0x1B2;
+
     /**
      * The timer update cases of each unit type and the case index bits that choose the image modifier, the sprite flags and the status.
      */
@@ -58,6 +60,7 @@ final class UnitTimersTest {
     private static final int HIDDEN_SPRITE_CASE_BIT = 2;
     private static final int FLAGGED_SPRITE_CASE_BIT = 4;
     private static final int MODIFIER_CASE_BIT = 16;
+
     /**
      * The image modifiers, the image flags, the sprite flags and the status that the timer cases choose from.
      */
@@ -67,6 +70,7 @@ final class UnitTimersTest {
     private static final int FLAGGED_SPRITE_FLAG = 0x8;
     private static final int SPRITE_HIDDEN_FLAG = 0x20;
     private static final int COMPLETED_BUILDING_STATUS = 0x3;
+
     /**
      * The shield fraction bits and the period, the center and the step of the shield points around the maximum shields.
      */
@@ -74,23 +78,27 @@ final class UnitTimersTest {
     private static final int SHIELD_CASE_PERIOD = 5;
     private static final int SHIELD_CASE_CENTER = 2;
     private static final int SHIELD_CASE_STEP = 5;
+
     /**
      * The multipliers of the case index for the second, third and fourth cooldown byte.
      */
     private static final int SECOND_COOLDOWN_MULTIPLIER = 3;
     private static final int THIRD_COOLDOWN_MULTIPLIER = 5;
     private static final int FOURTH_COOLDOWN_MULTIPLIER = 7;
+
     /**
      * The primary order countdown and the healing state that every timer case starts with.
      */
     private static final int PRIMARY_ORDER_COUNTDOWN = 0xA5;
     private static final int HEALING_STATE = 0x7E;
+
     /**
      * The period of the cases without a lifetime, and the smallest lifetime and the lifetime period of the others.
      */
     private static final int NO_LIFETIME_PERIOD = 3;
     private static final int MINIMUM_LIFETIME = 2;
     private static final int LIFETIME_PERIOD = 8;
+
     private static final @NotNull String DIGEST_ALGORITHM = "SHA-256";
     private static final @NotNull String TIMER_CASES_DIGEST = "4c0534eac8254eaf087454b4b0838df3add66c35f3bbd7efd32f2144fe8ca522";
 
@@ -104,6 +112,7 @@ final class UnitTimersTest {
     private static final int LAST_LIFETIME = 1;
     private static final int UPDATED_COOLDOWN = 3;
     private static final int DIE_ORDER = 0;
+
     /**
      * The spriteless failure test: the unit type WORD, the cooldown bytes before and after the cooldown update, the shield points and the
      * status cycle.

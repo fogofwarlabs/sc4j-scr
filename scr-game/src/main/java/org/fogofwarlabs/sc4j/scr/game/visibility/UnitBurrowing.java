@@ -183,6 +183,7 @@ public final class UnitBurrowing {
                 int direction = baseType == ScrUnitIds.ZERG_DEFILER || baseType == ScrUnitIds.HERO_UNCLEAN_ONE
                                 ? DEFILER_BURROW_DIRECTION
                                 : baseType == ScrUnitIds.ZERG_DRONE ? DRONE_BURROW_DIRECTION : DEFAULT_BURROW_DIRECTION;
+
                 FlingyMotionUtils.faceFrameDirection(unit, direction);
                 unit.setPrimaryOrderState(BURROWING_STATE_FACING);
             }

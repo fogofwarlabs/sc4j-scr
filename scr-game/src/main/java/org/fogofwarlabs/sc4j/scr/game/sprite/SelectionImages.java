@@ -1,6 +1,9 @@
 package org.fogofwarlabs.sc4j.scr.game.sprite;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.LocalSnapshotContributor;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.data.format.image.GrpFile;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrSpriteTypeView;
 import org.fogofwarlabs.sc4j.scr.data.type.constant.ImageIds;
@@ -20,6 +23,9 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
 
 /**
  * Links the selection circles and the health bar of the sprites into their image lists, and unlinks them again.
@@ -37,13 +43,17 @@ import java.io.IOException;
  * <p>
  * The nodes follow the local player only: the local selection array, the flash timer while the sprite is visible to the local comparison mask, and
  * the team marks of the local player's teammates. Their sprite flags ({@link #LOCAL_SPRITE_FLAGS}), the flash timer and the selection index are the
- * view marks of the sprite, local columns of the sprite pool ({@link SpriteViewMarks}), which the state hash and the snapshot leave out. The colors
- * come from the local relation table of the game context ({@link #COLOR_OWN}, {@link #COLOR_ALLIED} and {@link #COLOR_ENEMY}), which
- * {@link #updateLocalRelations} rebuilds at the game start and after the alliance changes of the local player, linking the nodes again in the new
- * colors. A restore of the game from a snapshot leaves the node pools and the view marks as they are; {@link #rebuildNodes} links the nodes of the
- * local selection again.
+ * view marks of the sprite, restored local columns of the sprite pool ({@link SpriteViewMarks}), which the state hash and the shared part of the
+ * snapshot leave out. The colors come from the local relation table of the game context ({@link #COLOR_OWN}, {@link #COLOR_ALLIED} and
+ * {@link #COLOR_ENEMY}), which {@link #updateLocalRelations} rebuilds at the game start and after the alliance changes of the local player, linking
+ * the nodes again in the new colors.
+ * <p>
+ * The local section of a snapshot holds the linked nodes: the sprite, the position in its image list, the image type, the offsets and the
+ * drawing values of each ({@link #writeLocalSnapshot}). A restore that reads the local section links these nodes again as they were
+ * ({@link #rebuildNodes}), so a selection that marked no circles, such as an EUD write of the local selection array, stays without them; a
+ * restore that leaves the local section unread marks the local selection again.
  */
-public final class SelectionImages {
+public final class SelectionImages implements LocalSnapshotContributor {
     /**
      * The number of circle nodes, solid and dashed together.
      */
@@ -107,6 +117,48 @@ public final class SelectionImages {
      * The mask of the low BYTE of a value.
      */
     private static final int BYTE_MASK = 0xFF;
+    /**
+     * The bytes a linked node takes in the local section of a snapshot: the sprite, the position, the image type, the two offsets, the drawing
+     * function and its first value, one int each.
+     */
+    private static final int LINKED_NODE_SIZE = 7 * Integer.BYTES;
+
+    /**
+     * A selection node of a sprite as the local section of a snapshot holds it: its sprite, its position in the sprite's image list and the
+     * values its creation gave it.
+     */
+    private static final class LinkedNode {
+        private final @NotNull Sprite sprite;
+        private final int position;
+
+        private final int imageTypeId;
+        private final int offsetX;
+        private final int offsetY;
+        private final int modifier;
+        private final int modifierData1;
+
+        /**
+         * Creates a {@link LinkedNode} instance.
+         *
+         * @param sprite        the sprite whose image list holds the node
+         * @param position      the position of the node in the image list, from the head
+         * @param imageTypeId   the {@code images.dat} index of the node
+         * @param offsetX       the x offset of the node in pixels
+         * @param offsetY       the y offset of the node in pixels
+         * @param modifier      the drawing function: {@link SpriteImage#MODIFIER_HEALTH_BAR} or {@link SpriteImage#MODIFIER_SELECTION_CIRCLE}
+         * @param modifierData1 the first value of the drawing function: the circle color or the unit pool index of the health bar
+         */
+        private LinkedNode(@NotNull Sprite sprite, int position, int imageTypeId, int offsetX, int offsetY, int modifier, int modifierData1) {
+            this.sprite   = sprite;
+            this.position = position;
+
+            this.imageTypeId   = imageTypeId;
+            this.offsetX       = offsetX;
+            this.offsetY       = offsetY;
+            this.modifier      = modifier;
+            this.modifierData1 = modifierData1;
+        }
+    }
 
     /**
      * Tests whether an image is a selection node: a health bar or a solid or dashed circle.
@@ -165,10 +217,57 @@ public final class SelectionImages {
         pool.rebuildFreeList();
     }
 
+    /**
+     * @param pool the node pool
+     * @return the number of allocated nodes of the pool that are linked to a sprite
+     */
+    private static int countLinkedNodes(@NotNull SpriteImagePool pool) {
+        int count = 0;
+
+        for (int poolIndex = 0; poolIndex < pool.getCapacity(); poolIndex++) {
+            if (pool.isAllocated(poolIndex) && pool.getImage(poolIndex).getSprite() != null) {
+                count++;
+            }
+        }
+
+        return count;
+    }
+
+    /**
+     * Writes the allocated nodes of a pool that are linked to a sprite, in slot order ({@link #writeLocalSnapshot}).
+     *
+     * @param writer the writer of the snapshot
+     * @param pool   the node pool
+     */
+    private static void writeLinkedNodes(@NotNull StateSnapshotWriter writer, @NotNull SpriteImagePool pool) {
+        for (int poolIndex = 0; poolIndex < pool.getCapacity(); poolIndex++) {
+            SpriteImage node = pool.getImage(poolIndex);
+            Sprite sprite = node.getSprite();
+
+            if (!pool.isAllocated(poolIndex) || sprite == null) {
+                continue;
+            }
+
+            SpritePool.writeSprite(writer, sprite);
+            writer.writeInt(sprite.getImages().indexOf(node));
+            writer.writeInt(node.getImageTypeId());
+            writer.writeInt(node.getOffsetX());
+            writer.writeInt(node.getOffsetY());
+            writer.writeInt(node.getModifier());
+            writer.writeInt(node.getModifierData1());
+        }
+    }
+
     private final @NotNull Game game;
 
     private final @NotNull SpriteImagePool circles;
     private final @NotNull SpriteImagePool healthBars;
+
+    /**
+     * The nodes the last read of the local section holds ({@link #readLocalSnapshot}), in the order of their sprites and positions, until
+     * {@link #rebuildNodes} links them; {@code null} when no read is waiting for its rebuild.
+     */
+    private @Nullable List<LinkedNode> restoredNodes;
 
     /**
      * Creates a {@link SelectionImages} instance with circle and health bar pools that the game's local engine pools bind and fill when the game
@@ -181,6 +280,8 @@ public final class SelectionImages {
 
         this.circles    = new SpriteImagePool();
         this.healthBars = new SpriteImagePool();
+
+        this.restoredNodes = null;
     }
 
     /**
@@ -675,14 +776,29 @@ public final class SelectionImages {
     }
 
     /**
-     * Rebuilds the nodes after the game was restored from a snapshot: the restore brings the sprites back and leaves the local node pools and the
-     * view marks of the sprites as they are. Every allocated node leaves its sprite's image list and both node pools are cleared with every node free
-     * in ascending slot order, every sprite slot loses the local sprite flags ({@link #LOCAL_SPRITE_FLAGS}), then the local selection and the
-     * selections of the local player's teammates are marked again ({@link #restoreAfterSave}).
+     * Rebuilds the nodes after the game was restored from a snapshot: the restore brings the sprites back and leaves the local node pools as they
+     * are. Every allocated node leaves its sprite's image list and both node pools are cleared with every node free in ascending slot order.
+     * <p>
+     * A restore that read the local section ({@link #readLocalSnapshot}) brought the view marks back with it: the nodes it holds are linked again at
+     * their positions, sprite by sprite in slot order, each running its Init script. A restore that left it unread clears the local sprite flags
+     * ({@link #LOCAL_SPRITE_FLAGS}) of every sprite slot, then marks the local selection and the selections of the local player's teammates again
+     * ({@link #restoreAfterSave}).
      */
     public void rebuildNodes() {
         clearNodes(this.circles);
         clearNodes(this.healthBars);
+
+        List<LinkedNode> nodes = this.restoredNodes;
+
+        this.restoredNodes = null;
+
+        if (nodes != null) {
+            for (LinkedNode node : nodes) {
+                this.linkNode(node);
+            }
+
+            return;
+        }
 
         SpritePool sprites = this.game.getSpriteSystem().getSpritePool();
 
@@ -695,6 +811,91 @@ public final class SelectionImages {
         }
 
         this.restoreAfterSave();
+    }
+
+    /**
+     * Writes the local values of this part into the local section of a state snapshot.
+     * <p>
+     * Writes the number of linked nodes, then for each allocated node of the circle pool and then of the health bar pool, in slot order, its
+     * sprite ({@link SpritePool#writeSprite}), its position in the sprite's image list, its image type, its offsets, its drawing function and
+     * the first value of it.
+     *
+     * @param writer the writer of the snapshot
+     */
+    @Override
+    public void writeLocalSnapshot(@NotNull StateSnapshotWriter writer) {
+        writer.writeInt(countLinkedNodes(this.circles) + countLinkedNodes(this.healthBars));
+
+        writeLinkedNodes(writer, this.circles);
+        writeLinkedNodes(writer, this.healthBars);
+    }
+
+    /**
+     * Reads the local values of this part back from the local section of a state snapshot, replacing the current values.
+     * <p>
+     * Reads the linked nodes; {@link #rebuildNodes} links them again when the restore rebuilds the local state. The node pools and the image
+     * lists stay as they are until then.
+     *
+     * @param reader the reader of the snapshot
+     * @throws IOException if the local section ends early or its values do not fit this part
+     */
+    @Override
+    public void readLocalSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+        SpritePool sprites = this.game.getSpriteSystem().getSpritePool();
+        int count = reader.readCount(LINKED_NODE_SIZE);
+        List<LinkedNode> nodes = new ArrayList<>(count);
+
+        for (int index = 0; index < count; index++) {
+            Sprite sprite = SpritePool.readSprite(reader, sprites);
+
+            if (sprite == null) {
+                throw Exceptions.newIOException("The state snapshot holds a selection node without a sprite.");
+            }
+
+            int position = reader.readInt();
+            int imageTypeId = reader.readInt();
+            int offsetX = reader.readInt();
+            int offsetY = reader.readInt();
+            int modifier = reader.readInt();
+            int modifierData1 = reader.readInt();
+
+            nodes.add(new LinkedNode(sprite, position, imageTypeId, offsetX, offsetY, modifier, modifierData1));
+        }
+
+        nodes.sort(Comparator.comparingInt((LinkedNode node) -> node.sprite.getPoolIndex()).thenComparingInt(node -> node.position));
+
+        this.restoredNodes = nodes;
+    }
+
+    /**
+     * Links a node of the local section again: takes a node of its pool, links it at its position in the sprite's image list (at the tail when
+     * the list is shorter), sets its image type, offsets and drawing values and runs its Init script. A pool without a free node links nothing.
+     *
+     * @param restored the node as the local section holds it
+     * @throws NullPointerException if the world was built without game data
+     */
+    private void linkNode(@NotNull LinkedNode restored) {
+        SpriteImagePool pool = restored.modifier == SpriteImage.MODIFIER_HEALTH_BAR ? this.healthBars : this.circles;
+        SpriteImage node = pool.allocate();
+
+        if (node == null) {
+            return;
+        }
+
+        Sprite sprite = restored.sprite;
+        List<SpriteImage> images = sprite.getImages();
+        int position = Math.min(Math.max(restored.position, 0), images.size());
+
+        if (position == 0) {
+            sprite.insertHeadImage(node);
+        } else {
+            sprite.insertImageBelow(images.get(position - 1), node);
+        }
+
+        node.initializeNativeStorage(restored.imageTypeId, restored.offsetX, restored.offsetY, node.getFlags() | SpriteImage.FLAG_REDRAW,
+                                     restored.modifier);
+        node.setModifierData1(restored.modifierData1);
+        this.initializeScript(sprite, node);
     }
 
     /**

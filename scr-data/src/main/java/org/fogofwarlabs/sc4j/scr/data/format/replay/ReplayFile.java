@@ -24,10 +24,9 @@ import java.util.zip.Inflater;
  * sections are decompressed per {@code 0x2000}-byte chunk with the PKWARE DCL codec, modern sections per chunk with zlib when the chunk
  * carries a zlib header.
  * <p>
- * A {@code 1.21+} file may also carry mod sections ({@link ReplayWriter#addModSection}): tagged sections after the classic replay data whose
- * tags mods choose themselves, four printable ASCII characters other than the tags of SC:R's own sections ({@link #isModSectionTag}). SC:R
- * skips tagged sections it does not know. A mod section's body is two sections of the replay codec, the data size DWORD and the data, as the
- * command and map sections are stored; the parser only notes where they are, and {@link #readModSection} decodes one on request.
+ * A {@code 1.21+} file may also carry mod sections ({@link ReplayWriter#addModSection}): tagged sections after the classic replay data, each
+ * tag four printable ASCII characters other than the tags of SC:R's own sections ({@link #isModSectionTag}). A mod section's body is two
+ * sections of the replay codec, the data size DWORD and the data. {@link #readModSection} decodes one on request.
  */
 public final class ReplayFile {
     /**
@@ -48,14 +47,16 @@ public final class ReplayFile {
      * The replay ID of a file whose ID is followed by the extension offset DWORD.
      */
     static final @NotNull String EXTENDED_REPLAY_ID = "seRS";
+
     /**
      * The size of a section chunk before compression.
      */
     static final int CHUNK_SIZE = 0x2000;
     /**
-     * The final complement that the original section checksum (CRC flags {@code 3}) omits.
+     * The final CRC-32 complement, which the section checksum omits.
      */
     static final long CHECKSUM_COMPLEMENT = 0xFFFFFFFFL;
+
     /**
      * The type byte of a recorded command.
      */
@@ -98,6 +99,7 @@ public final class ReplayFile {
      */
     private static final int @NotNull [] NATIVE_TAGS = {SKIN_TAG, LIMITS_TAG, FIX_FLAGS_TAG, CUSTOM_COLORS_TAG, VERSION_BLOCK_TAG, SPEED_OVERRIDE_TAG,
                                                         TEAM_SLOT_RACES_TAG};
+
     /**
      * The number of characters of a section tag.
      */
@@ -110,7 +112,6 @@ public final class ReplayFile {
 
     private static final int BYTE_MASK = 0xFF;
     private static final long DWORD_MASK = 0xFFFFFFFFL;
-    private static final int RESERVED_HEADER_BYTE_SIZE = Byte.BYTES;
 
     private static final int REPLAY_ID_SIZE = 4;
     /**
@@ -142,6 +143,11 @@ public final class ReplayFile {
     private static final int AFTER_SUBTYPE_SKIP = 8;
     private static final int MAP_TITLE_LENGTH = 26;
     private static final int AFTER_MAP_TITLE_SKIP = 38;
+    private static final int RESERVED_HEADER_BYTE_SIZE = Byte.BYTES;
+
+    /**
+     * The header offsets of the game settings.
+     */
     private static final int SUBTYPE_VALUE_OFFSET = 0x85;
     private static final int VICTORY_CONDITION_OFFSET = 0x89;
     private static final int RESOURCE_TYPE_OFFSET = 0x8A;
@@ -312,8 +318,7 @@ public final class ReplayFile {
      * Creates a {@link ReplayFile} instance for a game recorded by this client, as {@link #parse} would read it after
      * {@link ReplayWriter} wrote it.
      * <p>
-     * The command list is retained, not copied: a live game appends its executed commands to it, and the replay
-     * session consumes them in the same order a recorded replay supplies them.
+     * The command list is retained, not copied; the caller may append commands to it.
      *
      * @param header       the {@code 0x279}-byte header section
      * @param commands     the command list, retained and extended by the caller
@@ -366,7 +371,7 @@ public final class ReplayFile {
 
             replayId = new String(section, StandardCharsets.US_ASCII);
         } catch (IOException | RuntimeException exception) {
-            // Content of any other kind fails the section codec somewhere: it is no replay.
+            // Content that fails the section codec is no replay.
             return false;
         }
 
@@ -464,7 +469,7 @@ public final class ReplayFile {
 
         // Section 2: commands (size-prefixed).
         int commandsSize = readInt32Section(reader, format);
-        // The native writer omits the command data section when the history is empty.
+        // A 1.21 file without commands has no command data section.
         byte[] commandsData = commandsSize == 0 && format == ReplayContainerFormat.MODERN_121 ? new byte[0]
                                                                                               : readSection(reader, format, commandsSize);
         List<ReplayCommand> commands = new ArrayList<>();
@@ -482,6 +487,7 @@ public final class ReplayFile {
 
         // Section 4: player names (modern formats only); without them the header records name the players.
         byte[] nameSection = format != ReplayContainerFormat.LEGACY && reader.getRemaining() > 0 ? readNameSection(reader, format) : null;
+
         ReplayFile file = new ReplayFile(format, header, limits, gameVersion, commands, List.copyOf(commandBlocks), mapData, unknownTypeCount);
 
         if (headerData.length == ReplayHeaderBuilder.HEADER_SIZE) {
@@ -546,7 +552,7 @@ public final class ReplayFile {
 
         checksum.update(section);
 
-        // The original section reader uses CRC flags 3, omitting the final complement.
+        // The stored checksum omits the final CRC-32 complement.
         if ((checksum.getValue() ^ CHECKSUM_COMPLEMENT) != expectedChecksum) {
             throw Exceptions.newIOException("The replay section checksum does not match.");
         }
@@ -585,9 +591,7 @@ public final class ReplayFile {
             byte[] chunk = reader.readBytes(length);
             int rawLength = Math.min(size - chunkIndex * CHUNK_SIZE, CHUNK_SIZE);
 
-            // The section reader copies a block whose stored length is its raw length and inflates any other; the writer
-            // stores a block raw whenever deflate does not shrink it, so a raw block may start with bytes that look like
-            // a zlib header.
+            // A chunk whose stored length is its raw length is stored raw, even if it starts like a zlib header.
             if (length != rawLength) {
                 byte[] decompressedChunk = inflate(chunk, Integer.MAX_VALUE);
 
@@ -798,8 +802,8 @@ public final class ReplayFile {
     }
 
     /**
-     * Finds the tagged sections other than SC:R's own, which may be mod sections; of a tag that repeats, the last section counts, as for SC:R's
-     * own sections. A section size that does not fit the file ends the search.
+     * Finds the tagged sections other than SC:R's own, which may be mod sections; of a tag that repeats, the last section counts. A section
+     * size that does not fit the file ends the search.
      *
      * @param reader the reader at the extension sections
      * @return the body of each found section by its tag DWORD
@@ -1069,6 +1073,7 @@ public final class ReplayFile {
      * @param commands receives the commands in stream order
      * @param blocks   receives the command blocks in stream order
      * @return the number of skipped command types
+     * @throws IOException if a command is truncated
      */
     private static int parseCommands(byte @NotNull [] data, @NotNull List<ReplayCommand> commands, @NotNull List<ReplayCommandBlock> blocks) throws IOException {
         Reader reader = new Reader(data);
@@ -1098,6 +1103,7 @@ public final class ReplayFile {
                 byte[] payload = reader.readBytes(length - COMMAND_TYPE_SIZE);
 
                 commands.add(new ReplayCommand(frame, playerId, typeId, payload));
+
                 consumedSize = (consumedSize + length + COMMAND_PLAYER_SIZE) & BYTE_MASK;
             }
 
@@ -1293,9 +1299,8 @@ public final class ReplayFile {
     }
 
     /**
-     * Returns the game's name table, the names the game's messages name the players with: the names of the replay's name
-     * section or of a live game ({@link #setPlayerNames}), else the header records' names in UTF-8, each cut to the
-     * {@code 0x5f} bytes a name record holds.
+     * Returns the game's name table: the names of the replay's name section or of a live game ({@link #setPlayerNames}),
+     * else the header records' names in UTF-8, each cut to the {@code 0x5f} bytes a name record holds.
      *
      * @return twelve name byte arrays in record order, without terminator
      */
@@ -1341,6 +1346,13 @@ public final class ReplayFile {
      */
     public boolean isSavedGameStart() {
         return this.savedGameStart;
+    }
+
+    /**
+     * Marks the game this recording runs as one that starts from a saved game.
+     */
+    public void markSavedGameStart() {
+        this.savedGameStart = true;
     }
 
     /**
@@ -1431,9 +1443,9 @@ public final class ReplayFile {
         this.mapArchive = mapArchive;
     }
 
+
     /**
-     * Reads a mod section of the parsed file ({@link ReplayWriter#addModSection}). The parser keeps the file content while it has a tagged section
-     * other than SC:R's own, and each call decodes the section anew.
+     * Reads a mod section of the parsed file ({@link ReplayWriter#addModSection}). Each call decodes the section from the retained file content.
      *
      * @param tag the section tag ({@link #isModSectionTag})
      * @return the section data, or {@code null} if the file has no section of the tag
@@ -1456,12 +1468,5 @@ public final class ReplayFile {
         }
 
         return readSizedSection(reader, size);
-    }
-
-    /**
-     * Marks the game this recording runs as one that starts from a saved game.
-     */
-    public void markSavedGameStart() {
-        this.savedGameStart = true;
     }
 }

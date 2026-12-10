@@ -14,8 +14,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Tests that a {@link RecordedCommandType} writes back what it reads and runs a whole recorded command through its handler, whatever player
- * the stream submits it as.
+ * Verifies that a {@link RecordedCommandType} writes back what it reads and runs the recorded command through its handler.
  */
 final class RecordedCommandTypeTest {
     private static final int SEED = 0x2026_1106;

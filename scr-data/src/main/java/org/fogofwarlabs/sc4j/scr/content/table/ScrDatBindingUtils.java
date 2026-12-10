@@ -25,18 +25,18 @@ import java.util.function.Function;
 
 /**
  * Creates the DAT tables of a game over its engine content: tables with the fields and native memory layout of the installed DAT tables
- * whose columns read and write the columns of the engine and SC:R properties of the content ({@link ScrDatKind}), so the content is the only
- * store of the game's values.
+ * whose columns read and write the engine and SC:R property columns of the content ({@link ScrDatKind}).
  * <p>
- * A column keeps the native value of its field: the human idle order converts the engine's {@link TypeRegistry#NO_INDEX} to and from the
- * native "none" entry ({@link ScrNativeIds}) and every other reference passes its value through, a cost, capacity or collision field reads
- * and writes one value of the rows of its engine property, and a field that an engine value derives from keeps its native value in its SC:R
- * property and writes the derived value with it: the special ability flags the unit tags and the movement layer, the group flags the unit
- * faction, the placement size the footprint, the race byte the upgrade and tech faction, the order flags the interruptible and queueable
- * values, the ground and air weapons the weapon mounts, the target flags the weapon targets, the splash radii the splash profile, the upgrade
- * base values and factors the level costs and times ({@link ScrDerivedValueUtils}). The weapon mounts, targets, splash profiles and upgrade
- * level costs and times are per-game value properties, so a write of one game leaves every other game's values as they are. The DAT
- * table narrows every write to the field's width and sign before the column stores it, as for the installed tables.
+ * A column keeps the native value of its field. The human idle order converts {@link TypeRegistry#NO_INDEX} to and from the native "none"
+ * entry ({@link ScrNativeIds}); every other reference passes its value through. A cost, capacity or collision field reads and writes one value
+ * of the rows of its engine property.
+ * <p>
+ * A field that an engine value derives from keeps its native value in its SC:R property and writes the derived value on every write
+ * ({@link ScrDerivedValueUtils}): the special ability flags write the unit tags and the movement layer, the group flags the unit faction, the
+ * placement size the footprint, the race byte the upgrade and tech faction, the order flags the interruptible and queueable values, the ground
+ * and air weapons the weapon mounts, the target flags the weapon targets, the splash radii the splash profile, and the upgrade base values and
+ * factors the level costs and times. The weapon mounts, targets, splash profiles and upgrade level costs and times are per-game values: a
+ * write of one game leaves the other games' values unchanged. The DAT table narrows every write to the field's width and sign.
  */
 public final class ScrDatBindingUtils {
     /**

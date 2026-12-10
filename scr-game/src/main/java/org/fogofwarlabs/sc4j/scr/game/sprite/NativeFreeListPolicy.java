@@ -42,7 +42,7 @@ abstract class NativeFreeListPolicy implements SlotPolicy {
     }
 
     /**
-     * @return {@link GenerationTiming#ON_INITIALIZE}: every allocation advances the generation of its slot
+     * @return {@link GenerationTiming#ON_INITIALIZE}
      */
     @Override
     public final @NotNull GenerationTiming getGenerationTiming() {
@@ -51,7 +51,9 @@ abstract class NativeFreeListPolicy implements SlotPolicy {
 
 
     /**
-     * Links every slot of a new pool into the empty free list, as {@link #append} links added slots.
+     * Links every slot of a new pool into the empty free list.
+     * <p>
+     * Links the slots as {@link #append} links added slots.
      *
      * @param freeSlots the empty free list
      * @param capacity  the pool capacity; the slots are {@code 1} up to it

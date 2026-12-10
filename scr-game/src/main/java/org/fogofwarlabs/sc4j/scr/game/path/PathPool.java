@@ -720,7 +720,7 @@ public final class PathPool {
     }
 
     /**
-     * Adds the free-list state, the retained header fields and the shared route cells to a diagnostic hash, in their declared domain order.
+     * Adds the free head, the header fields of every record and the route cells to a diagnostic hash.
      *
      * @param hash the previous hash
      * @return the updated hash

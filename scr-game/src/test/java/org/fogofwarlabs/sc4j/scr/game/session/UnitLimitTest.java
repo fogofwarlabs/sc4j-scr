@@ -60,7 +60,6 @@ final class UnitLimitTest {
     @Test
     void lobby_option_selects_classic_or_extended_unit_capacity_and_records_it() throws IOException {
         byte[] mapData = LiveSessionScenario.readBottleneckScenario();
-
         MeleeGameSetup extended = new MeleeGameSetup(mapData, PLAYER_NAME, ScrRaceIds.TERRAN, 0, new int[]{ScrRaceIds.ZERG}, GameSpeed.FASTEST);
 
         Assertions.assertEquals(EXTENDED_UNIT_CAPACITY, new LiveGame(extended, GAME_SEED).getReplay().getLimits().getUnitCapacity());

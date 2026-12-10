@@ -16,7 +16,7 @@ import org.fogofwarlabs.sc4j.scr.game.unit.UnitStatusFlags;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Creates the {@link ScrOrderBehavior} of every unit order id: an {@link Order} step per order ID and {@link OrderStage}, the behaviors of
+ * Creates the {@link ScrOrderBehavior} of every unit order ID: an {@link Order} step per order ID and {@link OrderStage}, the behaviors of
  * the order types registered in an engine {@link OrderRegistry}.
  * <p>
  * Every order calls the game's systems at the time it runs, so the owners that world initialization installs later are found. Orders that share a
@@ -62,7 +62,7 @@ public final class NativeOrderTable {
     }
 
     /**
-     * Creates the behaviors of every order id: the steps of each id per stage, registered in an engine order registry over the order types of
+     * Creates the behaviors of every order ID: the steps of each ID per stage, registered in an engine order registry over the order types of
      * {@link ScrOrders}, and the behavior of {@link ScrOrderIds#NONE}.
      *
      * @return the created {@link ScrOrderBehaviors} instance, with a frozen registry
@@ -252,8 +252,7 @@ public final class NativeOrderTable {
                 ScrOrderIds.REPAIR);
         setStep(behaviors,
                 stage,
-                (context, unit) ->
-                        this.game.getUnitTerranConstruction().updateIncompleteBuilding(unit, context.getInstructionLimit()),
+                (context, unit) -> this.game.getUnitTerranConstruction().updateIncompleteBuilding(unit, context.getInstructionLimit()),
                 ScrOrderIds.INCOMPLETE_BUILDING);
         setStep(behaviors,
                 stage,
@@ -508,8 +507,7 @@ public final class NativeOrderTable {
                 ScrOrderIds.PICKUP_IDLE);
         setStep(behaviors,
                 stage,
-                (context, unit) ->
-                        this.game.getUnitShieldBattery().updateRechargeShieldsBattery(unit, context.getInstructionLimit()),
+                (context, unit) -> this.game.getUnitShieldBattery().updateRechargeShieldsBattery(unit, context.getInstructionLimit()),
                 ScrOrderIds.RECHARGE_SHIELDS_BATTERY);
         // Queen Hold Position runs the Suicide Hold Position order.
         setStep(behaviors,
@@ -558,8 +556,8 @@ public final class NativeOrderTable {
                 (context, unit) -> this.game.getUnitSpells().updateSpell(unit, context.getInstructionLimit()),
                 ScrOrderIds.FIRE_YAMATO_GUN, ScrOrderIds.CAST_LOCKDOWN, ScrOrderIds.CAST_DARK_SWARM, ScrOrderIds.CAST_PARASITE,
                 ScrOrderIds.CAST_SPAWN_BROODLINGS, ScrOrderIds.CAST_EMP_SHOCKWAVE, ScrOrderIds.CAST_PSIONIC_STORM, ScrOrderIds.CAST_IRRADIATE,
-                ScrOrderIds.CAST_PLAGUE, ScrOrderIds.CAST_CONSUME, ScrOrderIds.CAST_ENSNARE, ScrOrderIds.CAST_STASIS_FIELD, ScrOrderIds.CAST_RESTORATION,
-                ScrOrderIds.CAST_DISRUPTION_WEB, ScrOrderIds.CAST_OPTICAL_FLARE, ScrOrderIds.CAST_MAELSTROM);
+                ScrOrderIds.CAST_PLAGUE, ScrOrderIds.CAST_CONSUME, ScrOrderIds.CAST_ENSNARE, ScrOrderIds.CAST_STASIS_FIELD,
+                ScrOrderIds.CAST_RESTORATION, ScrOrderIds.CAST_DISRUPTION_WEB, ScrOrderIds.CAST_OPTICAL_FLARE, ScrOrderIds.CAST_MAELSTROM);
         setStep(behaviors,
                 stage,
                 (context, unit) -> this.game.getUnitSpells().updateRecall(unit, context.getInstructionLimit()),
@@ -652,13 +650,11 @@ public final class NativeOrderTable {
         setStep(behaviors, OrderStage.SECONDARY_UNCONDITIONAL, this::updateHallucination, ScrOrderIds.HALLUCINATION2);
         setStep(behaviors,
                 stage,
-                (context, unit) ->
-                        this.game.getLarvaSpawner().updateIdleHatchery(unit, context.getOwnerPlayerType(), context.getInstructionLimit()),
+                (context, unit) -> this.game.getLarvaSpawner().updateIdleHatchery(unit, context.getOwnerPlayerType(), context.getInstructionLimit()),
                 ScrOrderIds.SPAWNING_LARVA);
         setStep(behaviors,
                 stage,
-                (context, unit) ->
-                        this.game.getLarvaSpawner().updateHatchery(unit, context.getOwnerPlayerType(), context.getInstructionLimit()),
+                (context, unit) -> this.game.getLarvaSpawner().updateHatchery(unit, context.getOwnerPlayerType(), context.getInstructionLimit()),
                 ScrOrderIds.SPREAD_CREEP);
         setStep(behaviors, stage, (context, unit) -> this.game.getUnitTraining().update(unit, context.getInstructionLimit()), ScrOrderIds.TRAIN);
         setStep(behaviors, stage, trainFighter, ScrOrderIds.TRAIN_FIGHTER);

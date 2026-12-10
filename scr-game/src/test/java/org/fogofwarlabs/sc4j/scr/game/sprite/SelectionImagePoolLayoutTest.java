@@ -25,7 +25,7 @@ final class SelectionImagePoolLayoutTest {
 
         Assertions.assertEquals(PoolScope.LOCAL, engineGame.getPoolScope(SpriteImage.SELECTION_CIRCLE_KIND));
         Assertions.assertEquals(PoolScope.LOCAL, engineGame.getPoolScope(SpriteImage.HEALTH_BAR_KIND));
-        Assertions.assertEquals(PoolScope.SHARED, engineGame.getPoolScope(SpriteImage.KIND));
+        Assertions.assertEquals(PoolScope.MACHINE, engineGame.getPoolScope(SpriteImage.KIND));
         Assertions.assertEquals(SelectionImages.CIRCLE_CAPACITY, circles.getCapacity());
         Assertions.assertEquals(SelectionImages.HEALTH_BAR_CAPACITY, healthBars.getCapacity());
         Assertions.assertSame(engineGame.getPool(SpriteImage.SELECTION_CIRCLE_KIND), circles.getVisualState().getPool());

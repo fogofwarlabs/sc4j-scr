@@ -24,8 +24,8 @@ import java.nio.ByteBuffer;
 /**
  * Represents an image of a sprite with its iscript execution state.
  * <p>
- * Flags and interpreter/frame words use their stored widths. Position offsets are signed bytes; direction/frame offset, animation and wait are
- * unsigned bytes. Pool storage retains object identity after recycling.
+ * The flags and the frame words keep their stored widths. The offsets are signed bytes; the direction offset, animation and wait are unsigned
+ * bytes. A recycled image stays the same object.
  * <p>
  * The visual type and the iscript state of the image live in the engine {@link VisualState} of its pool ({@link SpriteImagePool#getVisualState()}),
  * the iscript state raw as the native image holds it: the script ID (the iscript header) is the raw program, the animation the raw animation
@@ -439,7 +439,6 @@ public final class SpriteImage extends Entity {
         return this.frozenMapY;
     }
 
-
     /**
      * Sets the owning sprite; only the sprite attaches and detaches its images, and the image pool's snapshot read restores the reference
      * ({@link SpriteImagePool#readSnapshot}).
@@ -780,7 +779,7 @@ public final class SpriteImage extends Entity {
      * The visual type of the visual state stays as it is; the pool reads it with its columns.
      *
      * @param reader the reader of the snapshot
-     * @throws IOException if the snapshot ends early
+     * @throws IOException if the snapshot ends early or its values do not fit this part
      */
     @Override
     public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {

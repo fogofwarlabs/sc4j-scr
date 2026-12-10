@@ -77,7 +77,9 @@ public final class LoopbackTurns implements OutgoingTurnBuffer.TurnSender, Snaps
     }
 
     /**
-     * Writes this part of the simulation state: the number of turns in transit, then each turn's bytes from the oldest on.
+     * Writes this part of the simulation state.
+     * <p>
+     * Writes the number of turns in transit, then the bytes of each turn from the oldest on.
      *
      * @param writer the writer of the snapshot
      */
@@ -91,10 +93,10 @@ public final class LoopbackTurns implements OutgoingTurnBuffer.TurnSender, Snaps
     }
 
     /**
-     * Reads this part of the simulation state back, replacing the turns in transit.
+     * Reads this part of the simulation state back, replacing the current values.
      *
      * @param reader the reader of the snapshot
-     * @throws IOException if the snapshot ends early
+     * @throws IOException if the snapshot ends early or its values do not fit this part
      */
     @Override
     public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {

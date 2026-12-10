@@ -29,42 +29,47 @@ import java.security.MessageDigest;
 import java.util.HexFormat;
 
 /**
- * Verifies unit initialization: the marine setup without a committed pool slot, the role state reset, the walking speed recalculation, the motion
- * fields, the native maximum energy and construction increment cases and the worker sprite at the requested position and owner.
+ * Verifies unit initialization: marine setup, role state reset, walking speed, motion fields, maximum energy, construction increments and
+ * worker sprites.
  */
 @RequiresInstallation
 final class UnitInitializerTest {
+    private static final int MAP_DIMENSION = 64;
+    private static final int MAP_TILE_COUNT = MAP_DIMENSION * MAP_DIMENSION;
+
+    private static final int IMAGE_CAPACITY = 2;
+    /**
+     * The image capacity of the worker initialization test.
+     */
+    private static final int WORKER_IMAGE_CAPACITY = 8;
+
+    /**
+     * The interpreter instruction limit of the initialization calls.
+     */
+    private static final int INSTRUCTION_LIMIT = 512;
+    private static final int SPRITE_INSTRUCTION_LIMIT = 32;
+
+    private static final int CREATION_X = 321;
+    private static final int CREATION_Y = 654;
+    private static final int OWNER = 3;
+
     /**
      * The horizontal and vertical position of the unit that the role state test initializes.
      */
     private static final int POSITION = 100;
     /**
-     * The interpreter instruction limit of the role state test.
+     * The pool index of the unit a scenario links to the unit at pool index {@code 1}.
      */
-    private static final int INSTRUCTION_LIMIT = 512;
+    private static final int LINKED_POOL_INDEX = 2;
     /**
      * The Spider Mine count a previous unit type left.
      */
     private static final int PREVIOUS_SPIDER_MINE_COUNT = 3;
     /**
-     * The nonzero gathering byte and silo ready DWORD a previous unit type left.
+     * The nonzero gathering byte and silo ready value a previous unit type left.
      */
     private static final int PREVIOUS_ROLE_VALUE = 1;
 
-    private static final int MAP_DIMENSION = 64;
-    private static final int MAP_TILE_COUNT = MAP_DIMENSION * MAP_DIMENSION;
-    private static final int IMAGE_CAPACITY = 2;
-    /**
-     * The pool index of the unit a scenario links to the unit at pool index {@code 1}.
-     */
-    private static final int LINKED_POOL_INDEX = 2;
-    /**
-     * The image capacity of the worker initialization test.
-     */
-    private static final int WORKER_IMAGE_CAPACITY = 8;
-    private static final int CREATION_X = 321;
-    private static final int CREATION_Y = 654;
-    private static final int OWNER = 3;
     private static final int FIXED_POINT_BITS = 8;
     private static final int MARINE_TOP_SPEED = 1024;
     private static final int MARINE_ENERGY = 12800;
@@ -89,7 +94,7 @@ final class UnitInitializerTest {
     private static final int SPEED_DECREASE_OFFSET = 0x1A2;
 
     /**
-     * The speed increase, speed decrease and status DWORD of each walking speed case.
+     * The speed increase, speed decrease and status value of each walking speed case.
      */
     private static final int @NotNull [] @NotNull [] SPEED_MODIFIERS = {
             {0, 0, 0}, {1, 0, 0}, {0, 1, 0}, {1, 1, 0}, {0, 0, 0x10000000}, {1, 1, 0x10000000}, {0, 1, 0x10000000}
@@ -101,7 +106,6 @@ final class UnitInitializerTest {
      */
     private static final int FIRST_SPECIAL_SPEED_TYPE = 70;
     private static final int WALKING_MOVEMENT_CONTROL = 2;
-    private static final int SPRITE_INSTRUCTION_LIMIT = 32;
 
     private static final int LAST_WORD = 65535;
     private static final int SIGN_WORD = 32768;
@@ -118,9 +122,11 @@ final class UnitInitializerTest {
     private static final @NotNull String DIGEST_ALGORITHM = "SHA-256";
     private static final @NotNull String CONSTRUCTION_DIGEST = "6bb4e9931b02f89bf52ffc03d0e346721263ee099364448d534f0d2ad8448fb2";
     private static final @NotNull String ENERGY_DIGEST = "a66cc98e2f19b9fe4fbde64a0a418558ea225468f178296169497e2b29b9921e";
+
     private static final int @NotNull [] UPGRADE_LEVELS = {0, 1, 255};
     private static final int PLAYER_COUNT = 12;
     private static final int UPGRADE_COUNT = 61;
+
     private static final int @NotNull [] CONSTRUCTION_STATUSES = {0, 2, -1};
     private static final int FILL_DWORD = 0xA5A5A5A5;
 
@@ -137,6 +143,7 @@ final class UnitInitializerTest {
             gameData.close();
         }
     }
+
 
     @Test
     void initialize_should_set_up_a_marine_without_committing_its_pool_slot() {
@@ -419,7 +426,6 @@ final class UnitInitializerTest {
             SpritePool spritePool = game.getSpriteSystem().getSpritePool();
 
             Assertions.assertNotNull(spritePool);
-
             Assertions.assertEquals(1, spritePool.getAllocatedCount());
             Assertions.assertEquals(0, unitPool.getAllocatedCount());
             Assertions.assertFalse(game.hasInitializedWorldState());

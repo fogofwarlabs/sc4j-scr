@@ -32,12 +32,14 @@ final class GameStructureSectionTest {
     private static final int LOCATION_TOP = 100;
     private static final int LOCATION_RIGHT = 163;
     private static final int LOCATION_BOTTOM = 131;
+
     /**
      * The saved left and bottom bounds; every byte of each differs from {@link #LOCATION_LEFT} and {@link #LOCATION_BOTTOM}, so a byte-wise
      * restore would change the location four times for each.
      */
     private static final int SAVED_LEFT = 0x01010101;
     private static final int SAVED_BOTTOM = 0x02020202;
+
     /**
      * The offsets of the left and bottom bounds in a location record.
      */

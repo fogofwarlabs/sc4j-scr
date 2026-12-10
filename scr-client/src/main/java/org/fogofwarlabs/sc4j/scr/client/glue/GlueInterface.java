@@ -48,6 +48,7 @@ import java.util.function.Consumer;
  */
 public final class GlueInterface implements AutoCloseable {
     private static final @NotNull Logger LOGGER = Logger.of(GlueInterface.class);
+
     private static final float NOT_LOADING = -1;
     /**
      * The message key for a next scenario that cannot be loaded.
@@ -142,7 +143,7 @@ public final class GlueInterface implements AutoCloseable {
 
                 GlueInterface.this.screenSwitch.replace(screen);
             } catch (IOException | RuntimeException exception) {
-                // The map was read when it was chosen; a failure now leaves the start to the game's own map check.
+                // Starts the game without the ready room; the game checks the map itself.
                 LOGGER.warning("READY ROOM UNAVAILABLE: " + exception.getMessage());
                 GlueInterface.this.gameRequest = request;
             }
@@ -542,11 +543,12 @@ public final class GlueInterface implements AutoCloseable {
 
 
     /**
-     * Enters an empty screen as a game starts: the glue stays open, with a screen that draws nothing and does not clear the framebuffer, so
-     * the same dialog runtime shows its popups over the game view (the options popup, {@link #showOptions}, and the loading panel,
-     * {@link #setLoading}); the window draws it after the game frame and gives it the input while {@link #isPopupOpen} (a modal dialog). The
-     * empty screen is no scene of the client's: the client shows the game ({@link GlueScreenSwitch#showGame}), which leaves the screen shown
-     * before. The game's start ends the glue music itself (the client's {@code Music}).
+     * Enters an empty screen as a game starts: the glue stays open with a screen that draws nothing and does not clear the framebuffer, and
+     * shows its popups over the game view (the options popup {@link #showOptions}, the loading panel {@link #setLoading}). The window draws the
+     * glue after the game frame and gives it the input while {@link #isPopupOpen}.
+     * <p>
+     * The empty screen is no scene of the client's: the client shows the game ({@link GlueScreenSwitch#showGame}), which leaves the screen
+     * shown before. The glue music is not stopped here.
      */
     public void enterGame() {
         try {
@@ -582,8 +584,8 @@ public final class GlueInterface implements AutoCloseable {
     }
 
     /**
-     * Opens the lobby of a LAN game of the launch options in the multiplayer flow of Brood War, as the direct games of the launch options are
-     * Brood War games; the lobby screen hosts the game and starts it ({@link GlueContext#getLanLaunch}).
+     * Opens the lobby of a LAN game of the launch options in the multiplayer flow of Brood War; the lobby screen hosts the game and starts it
+     * ({@link GlueContext#getLanLaunch}).
      *
      * @param launch the launched game
      */
@@ -591,6 +593,7 @@ public final class GlueInterface implements AutoCloseable {
         this.context.setExpansion(true);
         this.context.setMultiplayer(true);
         this.context.setLanLaunch(launch);
+
         this.showScreen(GlueNavigator.Destination.GAME_LOBBY);
     }
 
@@ -720,7 +723,7 @@ public final class GlueInterface implements AutoCloseable {
             menu.showError(message);
         }
 
-        // The title screen stays until the client's start loading (the glue itself, and the HD image set of the chosen graphics) has finished.
+        // The title screen stays until the client's start loading has finished.
         this.titleScreen.setLoadingFinished(!this.clientLoading);
     }
 
@@ -734,8 +737,7 @@ public final class GlueInterface implements AutoCloseable {
         int framebufferWidth = surface.getFramebufferWidth();
         int framebufferHeight = surface.getFramebufferHeight();
 
-        // Over a game the scene passes may leave another framebuffer, viewport or clip set; the glue draws into its own,
-        // in window coordinates mapped onto the target (the pointer and the hit tests use the same coordinates).
+        // The glue sets its own target, viewport and clip, in window coordinates mapped onto the target.
         RenderTarget drawTarget = this.target;
 
         if (drawTarget != null) {

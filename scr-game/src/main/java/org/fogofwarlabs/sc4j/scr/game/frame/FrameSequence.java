@@ -10,16 +10,15 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Holds the engine tick phases of one SC:R game in the native frame order ({@link Step}), which {@link Game#register} registers as the mod's phase
- * list together with the phase of the trigger system ({@link ScrTriggerSystem}), which runs between {@link Step#FOLIAGE} and
+ * Holds the engine tick phases of one SC:R game in the native frame order ({@link Step}). {@link Game#register} registers them as the mod's
+ * phase list together with the phase of the trigger system ({@link ScrTriggerSystem}), which runs between {@link Step#FOLIAGE} and
  * {@link Step#DISPLAY_CLOCK}.
  * <p>
- * The world phases of the frame ({@link ScrFramePhase}) are steps of their own, in native order between the begin and end brackets of the world
- * ({@link Step#WORLD_BEGIN}, {@link Step#WORLD_END}), which open and close the frame phase of the execution scope and the SC:R random gate (the
- * generator's enable flag) around them ({@link GameFrame#beginWorld}, {@link GameFrame#endWorld}); a world step that throws ends the frame phase. The
- * random gate follows the native scopes, independent of the engine's active range; the trigger system opens and closes it around the trigger
- * evaluation ({@link ReplayFrameRunner#updateTriggers()}). Setup ticks run only the world steps, as the native startup frames do. The steps after the
- * world need the established frame caller ({@link Game#requireReplayFrameRunner()}).
+ * The world phases ({@link ScrFramePhase}) run as steps between {@link Step#WORLD_BEGIN} and {@link Step#WORLD_END}, which open and close the
+ * frame phase of the execution scope and the SC:R random gate ({@link GameFrame#beginWorld}, {@link GameFrame#endWorld}). A world step that throws
+ * ends the frame phase. The random gate is independent of the engine's active random range; the trigger system opens and closes it around the
+ * trigger evaluation ({@link ReplayFrameRunner#updateTriggers()}). Setup ticks run only the world steps. The steps after the world require the
+ * frame runner ({@link Game#requireReplayFrameRunner()}).
  */
 public final class FrameSequence {
     /**
@@ -35,8 +34,7 @@ public final class FrameSequence {
          */
         PRODUCTION_STATISTICS(PhaseSchedule.RUNNING),
         /**
-         * Opens the world of the frame ({@link GameFrame#beginWorld}): the frame phase of the execution scope and the random gate; setup frames run
-         * it too, as every world step.
+         * Opens the frame phase of the execution scope and the random gate ({@link GameFrame#beginWorld}); runs in setup ticks too.
          */
         WORLD_BEGIN(PhaseSchedule.RUNNING_AND_SETUP),
         /**
@@ -68,7 +66,7 @@ public final class FrameSequence {
          */
         SPRITE_EFFECTS(ScrFramePhase.SPRITE_EFFECTS),
         /**
-         * Closes the world of the frame ({@link GameFrame#endWorld}): the random gate and the frame phase of the execution scope.
+         * Closes the random gate and the frame phase of the execution scope ({@link GameFrame#endWorld}).
          */
         WORLD_END(PhaseSchedule.RUNNING_AND_SETUP),
         /**
@@ -129,8 +127,10 @@ public final class FrameSequence {
         }
 
         /**
-         * Runs this phase of the current tick. A world phase that throws still ends the frame phase of the execution scope
-         * ({@link GameFrame#abortWorld}), and the phase index of the frame does not advance.
+         * Runs this phase of the current tick.
+         * <p>
+         * A world phase that throws ends the frame phase of the execution scope ({@link GameFrame#abortWorld}) without advancing the phase index of
+         * the frame.
          *
          * @param game the game
          */

@@ -304,8 +304,8 @@ final class ProviderSessionTest {
         Assertions.assertEquals("A", host.getPeers().getFirst().getName());
         Assertions.assertEquals(expected, actual);
 
-        // The fixture's times are the joiner's: the host's fourth request for turn 21 (344 milliseconds) left the host before the
-        // joiner's turn 21 (sent at 336 milliseconds) reached it, while the replay delivers that turn at 336 milliseconds.
+        // Skips the host's fourth request for turn 21: the fixture times are the joiner's, and the replay delivers the joiner's turn 21
+        // at 336 milliseconds, before that request at 344 milliseconds.
         List<ProviderPacket> expectedHost = new ArrayList<>();
 
         for (ProviderTestResources.CapturedPacket captured : capture) {

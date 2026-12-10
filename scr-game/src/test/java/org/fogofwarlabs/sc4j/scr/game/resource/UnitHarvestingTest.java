@@ -40,10 +40,12 @@ import java.io.IOException;
 final class UnitHarvestingTest {
     private static final int INSTRUCTION_LIMIT = 512;
     private static final int GATHER_INSTRUCTION_LIMIT = 10000;
+
     private static final int SMALL_MAP_DIMENSION = 8;
     private static final int SMALL_MAP_TILE_COUNT = SMALL_MAP_DIMENSION * SMALL_MAP_DIMENSION;
     private static final int MAP_DIMENSION = 32;
     private static final int MAP_TILE_COUNT = MAP_DIMENSION * MAP_DIMENSION;
+
     private static final int SMALL_ORDER_CAPACITY = 8;
     private static final int ORDER_CAPACITY = 16;
     private static final int SMALL_IMAGE_CAPACITY = 8;
@@ -54,11 +56,12 @@ final class UnitHarvestingTest {
      */
     private static final int GAS_ENTRY_REFINERY_POOL_INDEX = 3;
     private static final int GAS_ENTRY_UNIT_CAPACITY = GAS_ENTRY_REFINERY_POOL_INDEX;
-    private static final int RESOURCE_ELEVATION = 11;
 
     private static final int WORKER_INDEX = 1;
     private static final int GATHERED_FIELD_INDEX = 2;
     private static final int FREE_FIELD_INDEX = 3;
+
+    private static final int RESOURCE_ELEVATION = 11;
     private static final int WORKER_POSITION = 128;
     private static final int GATHERED_FIELD_HORIZONTAL_POSITION = 64;
     /**
@@ -79,11 +82,13 @@ final class UnitHarvestingTest {
     private static final int BYTE_MASK = 0xFF;
     private static final int INTERRUPTION_COUNTDOWN = 4;
     private static final int RESUMED_ORDER_COUNTDOWN = 8;
+
     private static final int GATHER_SPRITE_POSITION = 100;
     private static final int @NotNull [] MINERAL_AMOUNTS = {0, 3, 8};
     private static final int @NotNull [] GAS_AMOUNTS = {0, 7, 8, 9};
     private static final int RESOURCES_PER_TRIP = 8;
     private static final int DEPLETED_GAS_PER_TRIP = 2;
+
     private static final int SAVED_TARGET_HORIZONTAL_POSITION = 123;
     private static final int SAVED_TARGET_VERTICAL_POSITION = 124;
 
@@ -91,6 +96,7 @@ final class UnitHarvestingTest {
     private static final int WAITING_WORKER_HORIZONTAL_POSITION = 288;
     private static final int RETURN_VERTICAL_POSITION = 240;
     private static final int SAVED_FIELD_HORIZONTAL_POSITION = 400;
+
     private static final int GATHERED_MINERALS = 50;
     private static final int LARVA_SIDE_COUNT = 10;
     private static final int DECREMENTED_LARVA_SIDE_COUNT = 9;
@@ -100,6 +106,7 @@ final class UnitHarvestingTest {
     private static final int GAP_RANGE = 10;
     private static final int SHORT_RANGE = 9;
     private static final int DESTINATION_COUNTDOWN = 3;
+
     private static final int MOVING_WORKER_POSITION = 64;
     private static final int MOVE_TO_MINERALS_COUNTDOWN = 15;
     private static final int QUEUED_ORDER_COUNT = 2;
@@ -113,9 +120,11 @@ final class UnitHarvestingTest {
     private static final int GATHERING_INTERRUPTED_ORDER = 88;
     private static final int GATHER_WAIT_INTERRUPTED_ORDER = 89;
     private static final int RESET_HARVEST_COLLISION_ORDER = 151;
+
     private static final int GATHERING_STATUS = 0x800000;
     private static final int GAS_CARRYING_FLAG = 1;
     private static final int MINERALS_CARRYING_FLAG = 2;
+
     /**
      * The full-load image types of the carried gas: the Terran gas tank, the Zerg gas sac and the Protoss gas orb; the depleted-load image
      * follows each of them.
@@ -184,6 +193,7 @@ final class UnitHarvestingTest {
 
         accounting.updateCompleted(gathered, gameData.getUnitTypes(), 1, false, null);
         accounting.updateCompleted(free, gameData.getUnitTypes(), 1, false, null);
+
         gathered.setResourceBeingGathered(true);
         worker.setStatus(UnitStatusFlags.COMPLETED | UnitStatusFlags.GATHERING);
         worker.setPrimaryOrderState(1);
@@ -235,6 +245,7 @@ final class UnitHarvestingTest {
 
         sprite.setVisibilityFlags(Sprite.VISIBLE_TO_ALL_PLAYERS);
         worker.setSprite(sprite);
+
         pool.prependToOwnerList(worker, 0);
         pool.insertCreatedUnit(worker);
         pool.transferCreatedUnitToActive(worker);
@@ -251,6 +262,7 @@ final class UnitHarvestingTest {
         refinery.setUnitId(ScrUnitIds.TERRAN_REFINERY);
         refinery.setStatus(UnitStatusFlags.COMPLETED | UnitStatusFlags.GROUNDED_BUILDING);
         refinery.setResourceBeingGathered(true);
+
         worker.setGatherTarget(refinery);
         worker.setGatheringResource(true);
         worker.setOrderTargetUnit(refinery);
@@ -334,6 +346,7 @@ final class UnitHarvestingTest {
         resource.setResourceBeingGathered(true);
         worker.setGatherTarget(resource);
         worker.setGatheringResource(true);
+
         game.getOrders().queueFront(worker, ScrOrderIds.NOTHING, null, 0, 0, ScrUnitIds.NONE);
 
         game.getUnitOrders().updatePrimary(worker, PlayerTypes.HUMAN, INSTRUCTION_LIMIT);
@@ -392,6 +405,7 @@ final class UnitHarvestingTest {
             mineral.setSprite(resourceSprite);
             mineral.setPrimaryOrder(ScrOrderIds.NOTHING);
             mineral.setResources(available);
+
             game.getOrders().queueFront(mineral, ScrOrderIds.NOTHING, null, 0, 0, ScrUnitIds.NONE);
 
             game.getUnitHarvesting().gatherResources(worker, mineral, GATHER_INSTRUCTION_LIMIT);
@@ -420,6 +434,7 @@ final class UnitHarvestingTest {
 
         mineral.setUnitId(ScrUnitIds.RESOURCE_MINERAL_FIELD);
         mineral.setSprite(SpriteScenario.createUnitSprite(game, 0, WORKER_POSITION, WORKER_POSITION, RESOURCE_ELEVATION));
+
         worker.setTargetResource(mineral, SAVED_TARGET_HORIZONTAL_POSITION, SAVED_TARGET_VERTICAL_POSITION);
         worker.setGatherTarget(mineral);
         worker.setGatheringResource(true);
@@ -614,6 +629,7 @@ final class UnitHarvestingTest {
         Assertions.assertNotNull(accounting);
 
         accounting.updateCompleted(mineral, gameData.getUnitTypes(), 1, false, null);
+
         game.getUnitHarvesting().moveToMinerals(worker, INSTRUCTION_LIMIT);
 
         Assertions.assertSame(mineral, worker.getOrderTargetUnit());
@@ -629,6 +645,7 @@ final class UnitHarvestingTest {
 
         placeMineralSearchUnit(game, GATHERED_FIELD_INDEX, ScrUnitIds.RESOURCE_MINERAL_FIELD, PlayerTable.NEUTRAL_PLAYER_ID,
                                UNCOMPLETED_FIELD_HORIZONTAL_POSITION, WORKER_POSITION);
+
         game.getUnitHarvesting().moveToMinerals(worker, INSTRUCTION_LIMIT);
 
         Assertions.assertNull(worker.getOrderTargetUnit());
@@ -707,6 +724,7 @@ final class UnitHarvestingTest {
         depot.setSecondLarvaSideCount(LARVA_SIDE_COUNT);
         depot.setThirdLarvaSideCount(LARVA_SIDE_COUNT);
         depot.setFourthLarvaSideCount(LARVA_SIDE_COUNT);
+
         worker.setOrderTargetUnit(depot);
 
         Unit mineral = units.getUnit(3);
@@ -714,6 +732,7 @@ final class UnitHarvestingTest {
         mineral.setUnitId(ScrUnitIds.RESOURCE_MINERAL_FIELD);
         mineral.setPrimaryOrder(ScrOrderIds.NOTHING);
         mineral.setSprite(SpriteScenario.createUnitSprite(game, 0, SAVED_FIELD_HORIZONTAL_POSITION, RETURN_VERTICAL_POSITION, RESOURCE_ELEVATION));
+
         worker.setTargetResource(mineral, SAVED_FIELD_HORIZONTAL_POSITION, RETURN_VERTICAL_POSITION);
 
         game.getOrders().queueFront(worker, ScrOrderIds.RESET_HARVEST_COLLISION, null, 0, 0, ScrUnitIds.NONE);
@@ -837,6 +856,7 @@ final class UnitHarvestingTest {
         mineral.setUnitId(ScrUnitIds.RESOURCE_MINERAL_FIELD);
         mineral.setPrimaryOrder(ScrOrderIds.NOTHING);
         mineral.setSprite(SpriteScenario.createUnitSprite(game, 0, FIELD_POSITION, FIELD_POSITION, RESOURCE_ELEVATION));
+
         worker.setOrderTargetUnit(mineral);
 
         game.getOrders().queueFront(worker, ScrOrderIds.RESET_HARVEST_COLLISION, null, 0, 0, ScrUnitIds.NONE);
@@ -931,6 +951,7 @@ final class UnitHarvestingTest {
 
         mineral.setUnitId(ScrUnitIds.RESOURCE_MINERAL_FIELD);
         mineral.setSprite(SpriteScenario.createUnitSprite(game, 0, FIELD_POSITION, FIELD_POSITION, RESOURCE_ELEVATION));
+
         worker.setOrderTargetUnit(mineral);
         worker.setOrderTargetX(FIELD_POSITION);
         worker.setOrderTargetY(FIELD_POSITION);

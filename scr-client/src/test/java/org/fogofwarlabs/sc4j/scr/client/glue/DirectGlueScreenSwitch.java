@@ -34,13 +34,13 @@ public final class DirectGlueScreenSwitch implements GlueScreenSwitch {
         }
 
         /**
-         * Opens the scene: loads what it shows. Called each time a switcher switches to the scene or covers a scene with it, before its next
-         * {@link #update}, also while the scene is open: the retained scene that comes back or the current scene switched to again.
+         * Opens the scene and loads what it shows. A switcher calls it before the next {@link #update} each time it switches to the scene or covers a
+         * scene with it, also when the scene is already open.
          * <p>
          * Enters the screen into the glue.
          *
-         * @param context the glue the screen enters
-         * @throws IOException if the screen's dialog, palette or assets cannot be read
+         * @param context the client's shared services
+         * @throws IOException if a resource of the scene cannot be read
          */
         @Override
         public void open(@NotNull GlueInterface context) throws IOException {
@@ -72,9 +72,8 @@ public final class DirectGlueScreenSwitch implements GlueScreenSwitch {
         }
 
         /**
-         * Closes the scene: releases what it holds. A switcher closes a scene it opened when the scene is left or the switcher closes, and the
-         * retained scene ({@link SceneSwitcher#setRetainedScene}) only when the switcher closes, also if it never opened it. It closes no other
-         * scene it never opened, such as a requested scene it never switched to or a scene that failed to open.
+         * Closes the scene and releases what it holds. A switcher closes a scene it opened when the scene is left or the switcher closes, and the
+         * retained scene only when the switcher closes, also if it never opened it. It closes no other scene it never opened.
          * <p>
          * Leaves the screen.
          */
@@ -95,12 +94,12 @@ public final class DirectGlueScreenSwitch implements GlueScreenSwitch {
      */
     private static final class GameScene implements Scene<GlueInterface, UiSurface> {
         /**
-         * Opens the scene: loads what it shows. Called each time a switcher switches to the scene or covers a scene with it, before its next
-         * {@link #update}, also while the scene is open: the retained scene that comes back or the current scene switched to again.
+         * Opens the scene and loads what it shows. A switcher calls it before the next {@link #update} each time it switches to the scene or covers a
+         * scene with it, also when the scene is already open.
          * <p>
          * Does nothing: the game shows no screen.
          *
-         * @param context the glue
+         * @param context the client's shared services
          */
         @Override
         public void open(@NotNull GlueInterface context) {
@@ -129,9 +128,8 @@ public final class DirectGlueScreenSwitch implements GlueScreenSwitch {
         }
 
         /**
-         * Closes the scene: releases what it holds. A switcher closes a scene it opened when the scene is left or the switcher closes, and the
-         * retained scene ({@link SceneSwitcher#setRetainedScene}) only when the switcher closes, also if it never opened it. It closes no other
-         * scene it never opened, such as a requested scene it never switched to or a scene that failed to open.
+         * Closes the scene and releases what it holds. A switcher closes a scene it opened when the scene is left or the switcher closes, and the
+         * retained scene only when the switcher closes, also if it never opened it. It closes no other scene it never opened.
          * <p>
          * Does nothing.
          */
@@ -145,9 +143,8 @@ public final class DirectGlueScreenSwitch implements GlueScreenSwitch {
      */
     private static final class SwitchLog implements SceneSwitcher.Listener<Scene<GlueInterface, UiSurface>> {
         /**
-         * Called after a scene became current: the switcher opened it and closed the left scene unless it stays open. A scene that covers the
-         * current scene ({@link SceneSwitcher#cover}) becomes current with the covered scene as the left scene, which stays open; when it is
-         * taken off ({@link SceneSwitcher#uncover}), the covered scene, which is open, becomes current again.
+         * Called after a scene became current. A covering scene ({@link SceneSwitcher#cover}) becomes current with the covered scene as the left
+         * scene; when it is taken off ({@link SceneSwitcher#uncover}), the covered scene becomes current again.
          * <p>
          * Does nothing.
          *

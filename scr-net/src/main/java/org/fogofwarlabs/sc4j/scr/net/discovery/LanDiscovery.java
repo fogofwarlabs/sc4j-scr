@@ -59,18 +59,19 @@ public final class LanDiscovery implements AutoCloseable {
     private static final int UNIQUE = MulticastDnsMessage.CLASS_INTERNET | MulticastDnsMessage.CLASS_FLAG;
     private static final int SHARED = MulticastDnsMessage.CLASS_INTERNET;
     private static final byte @NotNull [] EMPTY_TEXT = {0};
+
     private static final int MAXIMUM_DATAGRAM = 9000;
 
     private static final int TICK_INTERVAL_MILLISECONDS = 250;
     private static final int FIRST_QUERY_INTERVAL_MILLISECONDS = 1000;
     private static final int MAXIMUM_QUERY_INTERVAL_MILLISECONDS = 30000;
-    private static final int ANNOUNCE_INTERVAL_MILLISECONDS = 1000;
-    private static final long MILLISECONDS_PER_SECOND = 1000;
-
     /**
      * The factor the browse query interval grows by after each query.
      */
     private static final int QUERY_INTERVAL_GROWTH = 2;
+    private static final int ANNOUNCE_INTERVAL_MILLISECONDS = 1000;
+
+    private static final long MILLISECONDS_PER_SECOND = 1000;
 
     /**
      * A cached record of another responder.
@@ -243,6 +244,7 @@ public final class LanDiscovery implements AutoCloseable {
 
         receiver.setDaemon(true);
         receiver.start();
+
         this.scheduler.scheduleWithFixedDelay(this::onTick, 0, TICK_INTERVAL_MILLISECONDS, TimeUnit.MILLISECONDS);
     }
 
@@ -347,12 +349,9 @@ public final class LanDiscovery implements AutoCloseable {
 
 
     /**
-     * Resolves an instance's game address: the address the SRV record came from, else the address the instance's data
-     * record came from; the SRV port swapped back, else {@link GameProxySocket#GAME_PORT}.
-     * <p>
-     * The SRV host's address record is not used: a responder with several interfaces sends one per interface, each with
-     * that interface's address, and a receiver on the same computer gets all of them. The sender address of the SRV is the
-     * one on the receiving network.
+     * Resolves an instance's game address: the sender address of the instance's SRV record with the SRV port swapped back, or without an SRV
+     * record the sender address of the instance's data record with {@link GameProxySocket#GAME_PORT}. The address records of the SRV host are
+     * not used.
      *
      * @param instance the full instance name
      * @param source   the address the instance's data record came from
@@ -369,7 +368,7 @@ public final class LanDiscovery implements AutoCloseable {
     }
 
     /**
-     * Restarts the browse queries at their shortest interval, as a list screen does when it opens or refreshes.
+     * Restarts the browse queries at their shortest interval.
      */
     public synchronized void refresh() {
         this.queryInterval = FIRST_QUERY_INTERVAL_MILLISECONDS;
@@ -515,6 +514,7 @@ public final class LanDiscovery implements AutoCloseable {
         answers.add(MulticastDnsMessage.Record.createPointer(SERVICES, SHARED, SERVICE_TIME_TO_LIVE, SERVICE));
         answers.addAll(this.createPointerRecords(instance, SERVICE_TIME_TO_LIVE));
         answers.addAll(records.subList(1, records.size()));
+
         this.sendAll(MulticastDnsMessage.RESPONSE_FLAGS, List.of(), answers, List.of(this.createInstanceNextSecureRecord(instance)), false);
     }
 
@@ -658,7 +658,7 @@ public final class LanDiscovery implements AutoCloseable {
                               : createRecordKey(record.getName(), record.getType());
 
             if (record.getTimeToLive() == 0) {
-                // A goodbye: the list drops it at once instead of keeping it one more second.
+                // A goodbye record removes the cached record at once.
                 this.cache.remove(cacheKey);
 
                 continue;

@@ -16,6 +16,32 @@ import java.util.Arrays;
  * A list is reused: {@link #clear()} keeps its storage, so a list that is refilled every frame allocates only while it grows.
  */
 public final class ScrDrawList {
+    private static final int FILL_RECTANGLE = 0;
+    private static final int DRAW_RECTANGLE = 1;
+    private static final int FILL_CIRCLE = 2;
+    private static final int DRAW_CIRCLE = 3;
+    private static final int DRAW_LINE = 4;
+    private static final int DRAW_POINT = 5;
+    private static final int DRAW_TEXT = 6;
+    private static final int DRAW_PICTURE = 7;
+
+    /**
+     * The float values of one command: five, and the four of a picture's source rectangle after them.
+     */
+    private static final int VALUE_STRIDE = 9;
+    /**
+     * The offset of the source rectangle in the values of a picture command.
+     */
+    private static final int SOURCE_OFFSET = 5;
+
+    private static final int INITIAL_CAPACITY = 16;
+    private static final int GROWTH_FACTOR = 2;
+
+    private static final int ALIGN_SHIFT = 8;
+    private static final int OPTION_MASK = 0xFF;
+    private static final @NotNull Font @NotNull [] FONTS = Font.values();
+    private static final @NotNull Align @NotNull [] ALIGNS = Align.values();
+
     /**
      * Where the commands of a space are drawn and what their coordinates mean.
      */
@@ -184,30 +210,6 @@ public final class ScrDrawList {
                          float x, float y, float width, float height,
                          float opacity);
     }
-
-    private static final int FILL_RECTANGLE = 0;
-    private static final int DRAW_RECTANGLE = 1;
-    private static final int FILL_CIRCLE = 2;
-    private static final int DRAW_CIRCLE = 3;
-    private static final int DRAW_LINE = 4;
-    private static final int DRAW_POINT = 5;
-    private static final int DRAW_TEXT = 6;
-    private static final int DRAW_PICTURE = 7;
-
-    /**
-     * The float values of one command: five, and the four of a picture's source rectangle after them.
-     */
-    private static final int VALUE_STRIDE = 9;
-    /**
-     * The offset of the source rectangle in the values of a picture command.
-     */
-    private static final int SOURCE_OFFSET = 5;
-    private static final int INITIAL_CAPACITY = 16;
-    private static final int GROWTH_FACTOR = 2;
-    private static final int ALIGN_SHIFT = 8;
-    private static final int OPTION_MASK = 0xFF;
-    private static final @NotNull Font @NotNull [] FONTS = Font.values();
-    private static final @NotNull Align @NotNull [] ALIGNS = Align.values();
 
     /**
      * The commands of one space, in struct-of-arrays form.
@@ -483,8 +485,8 @@ public final class ScrDrawList {
                                                              values[offset + 4], color);
                 case FILL_CIRCLE -> painter.fillCircle(values[offset], values[offset + 1], values[offset + 2], color);
                 case DRAW_CIRCLE -> painter.drawCircle(values[offset], values[offset + 1], values[offset + 2], values[offset + 3], color);
-                case DRAW_LINE -> painter.drawLine(values[offset], values[offset + 1], values[offset + 2], values[offset + 3], values[offset + 4],
-                                                   color);
+                case DRAW_LINE -> painter.drawLine(values[offset], values[offset + 1], values[offset + 2], values[offset + 3],
+                                                   values[offset + 4], color);
                 case DRAW_POINT -> painter.drawPoint(values[offset], values[offset + 1], color);
                 case DRAW_TEXT -> {
                     int option = commands.options[index];

@@ -9,13 +9,14 @@ import java.nio.charset.StandardCharsets;
 import java.util.zip.CRC32;
 
 /**
- * Encodes replay files of uncompressed sections from a header and data blocks, for the tests that read a replay built from their own inputs.
+ * Encodes replay files of uncompressed sections from a header and data blocks.
  */
 public final class ReplayFileScenario {
     /**
      * The ID section that starts a replay file.
      */
     private static final @NotNull String REPLAY_ID = "reRS";
+
     /**
      * The value whose exclusive or with a section's CRC-32 is the section checksum.
      */

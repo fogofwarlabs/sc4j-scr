@@ -37,6 +37,9 @@ final class UnitPsiTest {
      * The tileset of the test maps.
      */
     private static final int TILESET = 0;
+    private static final int MAP_SIZE = 64;
+    private static final int TILE_COUNT = MAP_SIZE * MAP_SIZE;
+
     /**
      * The owner of every test unit but the second Pylon.
      */
@@ -47,8 +50,6 @@ final class UnitPsiTest {
     private static final int OTHER_PLAYER = 1;
 
     private static final int INSTRUCTION_LIMIT = 10000;
-    private static final int MAP_SIZE = 64;
-    private static final int TILE_COUNT = MAP_SIZE * MAP_SIZE;
     private static final int UNIT_CAPACITY = 4;
     private static final int SPRITE_CAPACITY = 8;
     private static final int IMAGE_CAPACITY = 64;
@@ -152,7 +153,6 @@ final class UnitPsiTest {
         Sprite fieldSprite = first.getPsiFieldSprite();
 
         Assertions.assertNotNull(fieldSprite);
-
         Assertions.assertEquals(HIDDEN_FLAG, fieldSprite.getFlags() & Sprite.FLAG_HIDDEN);
         Assertions.assertEquals(0, fieldSprite.getVisibilityFlags());
         Assertions.assertTrue(game.getPsi().isPowered(PLAYER, PYLON_X, UNIT_Y));
@@ -204,7 +204,6 @@ final class UnitPsiTest {
         OrderPool orderPool = game.getOrderPool();
 
         Assertions.assertNotNull(orderPool);
-
         Assertions.assertEquals(0, orderPool.getAllocatedCount());
         Assertions.assertNotNull(pylon.getPsiFieldSprite());
         Assertions.assertTrue(game.getPsi().isPowered(PLAYER, PYLON_X, UNIT_Y));
@@ -215,7 +214,6 @@ final class UnitPsiTest {
         Game game = createState();
         Unit pylon = createUnit(game, ScrUnitIds.PROTOSS_PYLON, PYLON_X, PLAYER);
         Unit gateway = createUnit(game, ScrUnitIds.PROTOSS_GATEWAY, GATEWAY_X, PLAYER);
-
         UnitPool unitPool = game.getUnitSystem().getUnitPool();
 
         Assertions.assertNotNull(unitPool);
@@ -239,7 +237,6 @@ final class UnitPsiTest {
         SpriteImage poweredGatewayImage = gatewaySprite.getMainImage();
 
         Assertions.assertNotNull(poweredGatewayImage);
-
         Assertions.assertEquals(ENABLE_ANIMATION, poweredGatewayImage.getAnimationType());
 
         game.getPsi().removeProvider(pylon);
@@ -250,7 +247,6 @@ final class UnitPsiTest {
         SpriteImage unpoweredGatewayImage = gatewaySprite.getMainImage();
 
         Assertions.assertNotNull(unpoweredGatewayImage);
-
         Assertions.assertEquals(DISABLE_ANIMATION, unpoweredGatewayImage.getAnimationType());
         Assertions.assertEquals(0, game.getBuildingPowerRefresh());
     }

@@ -29,10 +29,8 @@ import java.io.IOException;
 import java.util.stream.IntStream;
 
 /**
- * Checks the projectile list updates, the Halo Rockets creation limit and the cover tile of the miss chance of {@link ProjectilePhase}, the
- * unsigned halt distance test of a fast bullet, the creation of a bullet with given target, flingy entry and heading, and its detonation, the
- * held bullets, and the bullets as the slots of an engine projectile pool in the native free-list order, with their flingy motion in the columns
- * of the pool.
+ * Checks the list updates, creation limits, miss chance, braking, creation, detonation and held bullets of {@link ProjectilePhase} and its bullets
+ * as the slots of an engine projectile pool.
  */
 final class ProjectilePhaseTest {
     /**
@@ -75,7 +73,7 @@ final class ProjectilePhaseTest {
     private static final int WRAPPED_REMAINING_TIME = 300;
 
     /**
-     * The native miss chance, out of {@code 256}, against a target on higher ground.
+     * The miss chance, out of {@code 256}, against a target on higher ground.
      */
     private static final int MISS_CHANCE_COVERED = 119;
     /**
@@ -111,6 +109,7 @@ final class ProjectilePhaseTest {
      * The speed after one braking update: {@link #OVERFLOWING_SPEED} less {@link #OVERFLOWING_ACCELERATION}.
      */
     private static final int BRAKED_SPEED = 49999;
+
     /**
      * The target position and heading a created bullet is given, and the order state of a dying bullet.
      */
@@ -118,6 +117,7 @@ final class ProjectilePhaseTest {
     private static final int GIVEN_TARGET_Y = 260;
     private static final int GIVEN_HEADING = 96;
     private static final int DYING_STATE = 5;
+
     /**
      * A small bullet capacity, its native free-list order and the entries a free-list commit adds to it, with their order.
      */
@@ -157,9 +157,11 @@ final class ProjectilePhaseTest {
         Unit source = pool.getUnit(CombatGameScenario.FIRST_UNIT_INDEX);
         Unit target = pool.getUnit(CombatGameScenario.SECOND_UNIT_INDEX);
         boolean active = game.getRandom().setActive(true);
-        ProjectilePhase.Bullet bullet = game.getProjectilePhase().create(source, ScrWeaponIds.GEMINI_MISSILES, CombatGameScenario.FIRST_UNIT_X,
-                                                                         CombatGameScenario.FIRST_UNIT_Y, target, 0, 0, ProjectilePhase.WEAPON_FLINGY,
-                                                                         source.getHeading(), CombatGameScenario.INSTRUCTION_LIMIT);
+        ProjectilePhase.Bullet bullet = game.getProjectilePhase().create(source, ScrWeaponIds.GEMINI_MISSILES,
+                                                                         CombatGameScenario.FIRST_UNIT_X, CombatGameScenario.FIRST_UNIT_Y,
+                                                                         target, 0, 0,
+                                                                         ProjectilePhase.WEAPON_FLINGY, source.getHeading(),
+                                                                         CombatGameScenario.INSTRUCTION_LIMIT);
 
         game.getRandom().setActive(active);
 
@@ -375,12 +377,14 @@ final class ProjectilePhaseTest {
             Unit source = pool.getUnit(CombatGameScenario.FIRST_UNIT_INDEX);
             Unit target = pool.getUnit(CombatGameScenario.SECOND_UNIT_INDEX);
             int otherFlingy = gameData.getWeaponTypes().getFlingyType(ScrWeaponIds.ARCLITE_SHOCK_CANNON);
-            ProjectilePhase.Bullet atPosition = game.getProjectilePhase().create(source, ScrWeaponIds.GEMINI_MISSILES, CombatGameScenario.FIRST_UNIT_X,
-                                                                                 CombatGameScenario.FIRST_UNIT_Y, null, GIVEN_TARGET_X,
-                                                                                 GIVEN_TARGET_Y, otherFlingy, GIVEN_HEADING,
+            ProjectilePhase.Bullet atPosition = game.getProjectilePhase().create(source, ScrWeaponIds.GEMINI_MISSILES,
+                                                                                 CombatGameScenario.FIRST_UNIT_X, CombatGameScenario.FIRST_UNIT_Y,
+                                                                                 null, GIVEN_TARGET_X, GIVEN_TARGET_Y,
+                                                                                 otherFlingy, GIVEN_HEADING,
                                                                                  CombatGameScenario.INSTRUCTION_LIMIT);
-            ProjectilePhase.Bullet atUnit = game.getProjectilePhase().create(source, ScrWeaponIds.GEMINI_MISSILES, CombatGameScenario.FIRST_UNIT_X,
-                                                                             CombatGameScenario.FIRST_UNIT_Y, target, GIVEN_TARGET_X, GIVEN_TARGET_Y,
+            ProjectilePhase.Bullet atUnit = game.getProjectilePhase().create(source, ScrWeaponIds.GEMINI_MISSILES,
+                                                                             CombatGameScenario.FIRST_UNIT_X, CombatGameScenario.FIRST_UNIT_Y,
+                                                                             target, GIVEN_TARGET_X, GIVEN_TARGET_Y,
                                                                              ProjectilePhase.WEAPON_FLINGY, GIVEN_HEADING,
                                                                              CombatGameScenario.INSTRUCTION_LIMIT);
 
@@ -408,9 +412,11 @@ final class ProjectilePhaseTest {
             Unit target = pool.getUnit(CombatGameScenario.SECOND_UNIT_INDEX);
             int hitPoints = target.getHitPoints();
             boolean active = game.getRandom().setActive(true);
-            ProjectilePhase.Bullet bullet = game.getProjectilePhase().create(source, ScrWeaponIds.GEMINI_MISSILES, CombatGameScenario.FIRST_UNIT_X,
-                                                                             CombatGameScenario.FIRST_UNIT_Y, target, 0, 0, ProjectilePhase.WEAPON_FLINGY,
-                                                                             source.getHeading(), CombatGameScenario.INSTRUCTION_LIMIT);
+            ProjectilePhase.Bullet bullet = game.getProjectilePhase().create(source, ScrWeaponIds.GEMINI_MISSILES,
+                                                                             CombatGameScenario.FIRST_UNIT_X, CombatGameScenario.FIRST_UNIT_Y,
+                                                                             target, 0, 0,
+                                                                             ProjectilePhase.WEAPON_FLINGY, source.getHeading(),
+                                                                             CombatGameScenario.INSTRUCTION_LIMIT);
 
             game.getRandom().setActive(active);
 

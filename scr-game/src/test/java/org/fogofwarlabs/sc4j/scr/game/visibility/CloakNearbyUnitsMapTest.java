@@ -31,9 +31,11 @@ import java.nio.file.Path;
 final class CloakNearbyUnitsMapTest {
     private static final @NotNull String MAP_NAME = "[EUD]랜덤영웅디펜스_1.09.6(hotfix1).scx";
     private static final @NotNull String SCENARIO_FILE = "staredit\\scenario.chk";
+
     private static final @NotNull String PLAYER_NAME = "tester";
     private static final int GAME_SEED = 0x1234;
     private static final int HUMAN_LOBBY_SLOT = 0;
+
     /**
      * The frame the run reaches.
      */

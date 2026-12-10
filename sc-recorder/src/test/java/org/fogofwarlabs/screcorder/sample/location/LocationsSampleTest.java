@@ -20,6 +20,7 @@ final class LocationsSampleTest {
     private static final int LOCATION_OFFSET = 0xEB70;
     private static final long MODULE_BASE = 0x140000000L;
     private static final long CONTEXT_ADDRESS = 0x200000000L;
+
     private static final int LOCATION_COUNT = 255;
     private static final int LOCATION_STRIDE = 20;
     private static final int LOCATION_BYTES = LOCATION_COUNT * LOCATION_STRIDE;

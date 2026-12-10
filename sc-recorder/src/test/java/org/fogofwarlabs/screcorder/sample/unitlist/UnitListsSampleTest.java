@@ -21,6 +21,7 @@ final class UnitListsSampleTest {
     private static final long MODULE_BASE = 0x140000000L;
     private static final long CONTEXT_ADDRESS = 0x200000000L;
     private static final long POOL_ADDRESS = 0x300000000L;
+
     private static final int HIDDEN_HEAD_OFFSET = 32;
     private static final int UNIT_NEXT_OFFSET = 8;
     private static final int UNIT_POOL_SLOT_COUNT = 3;

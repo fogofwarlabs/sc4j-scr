@@ -6,7 +6,7 @@ import org.junit.jupiter.api.Test;
 import java.util.Set;
 
 /**
- * Checks the font selection of a dialog control by its text size flags.
+ * Verifies the font selection of a dialog control by its text size flags.
  */
 final class ControlPainterUtilsTest {
     /**

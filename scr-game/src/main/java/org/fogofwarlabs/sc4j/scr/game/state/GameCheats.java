@@ -13,14 +13,12 @@ import org.fogofwarlabs.sc4j.scr.game.visibility.MapVisibility;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Applies recorded cheat commands with the original game-option and game-mode gates, and owns the bits of the cheat
- * flags.
+ * Applies recorded cheat commands with the game-option and game-mode gates, and owns the bits of the cheat flags.
  * <p>
- * Only the Cheat command reaches this class; chat text is never interpreted as a cheat here. The full flags are stored
- * first. A change of {@link #WAR_AINT_WHAT_IT_USED_TO_BE} refreshes the display and a change of {@link #BLACK_SHEEP_WALL}
- * applies the reveal update, both only while the game runs (the only mode in which recorded commands execute). Then the
- * resource bits are consumed, then {@link #SOMETHING_FOR_NOTHING} raises every upgrade below its {@code upgrades.dat} maximum by
- * one level for each human player and refreshes the unit speed effects.
+ * Only the Cheat command reaches this class; chat text is never interpreted as a cheat here. Commands apply only while the game runs.
+ * A change of {@link #WAR_AINT_WHAT_IT_USED_TO_BE} refreshes the display and a change of {@link #BLACK_SHEEP_WALL} applies the reveal
+ * update. The resource bits grant their resources once and are cleared, and {@link #SOMETHING_FOR_NOTHING} raises every upgrade below its
+ * {@code upgrades.dat} maximum by one level for each human player and refreshes the unit speed effects.
  * <p>
  * The other bits are only stored, and other systems read them: {@link #OPERATION_CWAL} production and construction
  * ({@link Game#isOperationCwal()}, {@link UnitBuildTime}), {@link #POWER_OVERWHELMING} damage

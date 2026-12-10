@@ -61,6 +61,7 @@ final class ImageScriptPreviewTest {
         return new ChkUnit(UNIT_SERIAL, UNIT_POSITION, UNIT_POSITION, unitType, 0, 0, 0, 0, FULL_HIT_POINTS_PERCENT, 0, 0, 0, 0, 0, 0);
     }
 
+
     @Test
     void preview_steps_attack_animation_without_changing_world_state() throws IOException {
         try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {

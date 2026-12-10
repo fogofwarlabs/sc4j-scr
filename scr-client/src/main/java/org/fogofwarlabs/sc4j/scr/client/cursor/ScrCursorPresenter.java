@@ -31,10 +31,10 @@ public final class ScrCursorPresenter implements CursorPresenter {
 
 
     /**
-     * Shows the cursor of a context: keeps the context for the placement of the animated cursor.
+     * Shows the cursor of a context.
      *
      * @param context   the cursor context of the pointer
-     * @param orderType the order type of the waiting targeted action, or {@code null} for none; not kept
+     * @param orderType the order type of the waiting targeted action, or {@code null} for none
      */
     @Override
     public void show(@NotNull CursorContext context, @Nullable OrderType orderType) {

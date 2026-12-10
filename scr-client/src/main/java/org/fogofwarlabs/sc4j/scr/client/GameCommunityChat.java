@@ -16,16 +16,16 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 
 /**
- * Brings the Beacon.Link community into a network game's message area from the shared channel chat's log: a received whisper shows as the
- * install's {@code bnet_chat_whisperFromPrefix} with the sender's tagged name, a space and the text, a delivered whisper as
- * {@code bnet_chat_whisperToPrefix} with the target's tagged name, both in the whisper style through
- * {@link MessageLines#writeWhisper(String, String, byte[], boolean)}; a whisper to a player who is not online is answered with
- * {@code bnet_chat_whisper_invalidUser}. The community commands typed in the chat box ({@link #isCommand}) run in the channel chat
- * ({@link ChannelChat#submit}); its answers and errors, such as the away notice after a whisper, go to the message area in the chat's order,
- * while channel lines and member notices stay in the channel screens. The chat hides blocked players' whispers.
+ * Shows the Beacon.Link community of the shared channel chat's log in a network game's message area.
  * <p>
- * The community calls the chat while the network polls; every method is used under the network's lock, and {@link #takeWrites} hands the
- * collected writes to the thread that owns the message lines.
+ * A received whisper shows as the install's {@code bnet_chat_whisperFromPrefix} with the sender's tagged name, a space and the text, a
+ * delivered whisper as {@code bnet_chat_whisperToPrefix} with the target's tagged name, both in the whisper style
+ * ({@link MessageLines#writeWhisper(String, String, byte[], boolean)}); a whisper to a player who is not online shows
+ * {@code bnet_chat_whisper_invalidUser}. The community commands typed in the chat box ({@link #isCommand}) run in the channel chat
+ * ({@link ChannelChat#submit}); their answers and errors show in the message area in the chat's order. Channel lines and member notices stay in
+ * the channel screens, and the chat hides blocked players' whispers.
+ * <p>
+ * Every method runs under the network's lock; {@link #takeWrites} hands the collected writes to the thread that owns the message lines.
  */
 public final class GameCommunityChat {
     /**

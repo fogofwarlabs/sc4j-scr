@@ -19,22 +19,24 @@ import java.util.function.Function;
  * store of the value. Every write narrows the value to the field's width and sign first.
  * <p>
  * A lookup by name of a field that the schema lacks throws {@link IllegalArgumentException}. The typed tables of {@code data.type} read a column
- * through {@link #getColumnOrEmpty(String)}, which gives an empty column for a field that a partial schema (for example a test schema) lacks, so
- * their accessors read every id outside the column instead.
+ * through {@link #getColumnOrEmpty(String)}, which returns an empty column for a field that the schema lacks; their accessors then treat every id
+ * as outside the column.
  * <p>
  * {@link #readNativeElement(String, int)} reads an element at any index through the DAT memory layout: the column blocks follow each other in file
  * order in the game's memory, each one aligned as the schema sets.
  */
 public final class DatTable {
     private static final @NotNull DatColumn EMPTY_COLUMN = new ArrayDatColumn(new int[0]);
+
     /**
-     * The slots per field of the open-addressing name table, at least: a load factor of one quarter or less.
+     * The minimum slots per field of the open-addressing name table: a load factor of one quarter or less.
      */
     private static final int SLOTS_PER_FIELD = 4;
     /**
      * The shift that folds the high half of a name hash into the low bits that select a slot of the name table.
      */
     private static final int HASH_SPREAD_SHIFT = 16;
+
     /**
      * The mask that keeps an unsigned {@code 8}-bit value.
      */
@@ -98,8 +100,7 @@ public final class DatTable {
     private final @NotNull DatColumn @NotNull [] columns;
 
     /**
-     * The field names and indices as an open-addressing table keyed by name hash: {@link #get} runs in simulation hot paths, so the lookup avoids
-     * boxing and node traversal. A repeated name maps to its last field.
+     * The field names and indices as an open-addressing table keyed by name hash. A repeated name maps to its last field.
      */
     private final @Nullable String @NotNull [] fieldNameSlots;
     private final int @NotNull [] fieldIndexSlots;
@@ -250,7 +251,7 @@ public final class DatTable {
     }
 
     /**
-     * Returns the index of a field for {@link #get(int, int)}, which loops use to read one field of many elements.
+     * Returns the index of a field for {@link #get(int, int)}.
      *
      * @param fieldName the field name
      * @return the field index
@@ -323,8 +324,7 @@ public final class DatTable {
     }
 
     /**
-     * Returns the column of a field for a typed table of this package, or an empty column if the table lacks the field (a partial schema); a typed
-     * table then reads every id of that column outside the column.
+     * Returns the column of a field for a typed table of this package, or an empty column if the table lacks the field.
      *
      * @param fieldName the field name
      * @return the column, or an empty column
@@ -349,7 +349,7 @@ public final class DatTable {
     /**
      * Creates a {@link DatTable} instance that shares this table's fields and unchanged columns and uses copies of the supplied replacement columns.
      * <p>
-     * This table is not modified, so a shared installed table can serve as the base of per-game overrides.
+     * This table is not modified.
      *
      * @param replacementColumns the replacement values by field name, each with the field's element count
      * @return the created {@link DatTable} instance

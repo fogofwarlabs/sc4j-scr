@@ -3,7 +3,7 @@ package org.fogofwarlabs.sc4j.scr.game.session;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * The local simulation state at a network game's first Sync mismatch, as a plain-text file to compare with the other player's
+ * Holds the local simulation state at a network game's first Sync mismatch, as a plain-text file to compare with the other player's
  * file: a header, the compared record with every value that goes into it, the state the record hashed ({@code hashed} lines) and
  * the state of the frame about to run ({@code current} lines).
  * <p>

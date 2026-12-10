@@ -157,7 +157,7 @@ public final class PlacementPreview {
 
         ScrUnitTypeView units = view.requireGameData().getUnitTypes();
 
-        // The local player's psi fields are shown whenever the active unit is Protoss (== 2).
+        // The local player's psi fields are shown while the active unit is Protoss.
         this.psiFields = builder != null && (units.getGroupFlags(builder.getUnitId()) & UnitGroupFlags.PROTOSS) != 0;
 
         if (viewX < 0 || viewY < 0 || viewX >= viewWidth || viewY >= viewHeight) {

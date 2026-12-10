@@ -200,6 +200,36 @@ public final class LocalPathSearch {
         return RegionPathSearch.calculateDistance(firstHorizontal, secondHorizontal, firstVertical, secondVertical);
     }
 
+    /**
+     * Adds every value of an array to a diagnostic hash.
+     *
+     * @param hash   the previous hash
+     * @param values the values
+     * @return the updated hash
+     */
+    static int hashInts(int hash, int @NotNull [] values) {
+        for (int value : values) {
+            hash = HASH_MULTIPLIER * hash + value;
+        }
+
+        return hash;
+    }
+
+    /**
+     * Adds every flag of an array to a diagnostic hash.
+     *
+     * @param hash  the previous hash
+     * @param flags the flags
+     * @return the updated hash
+     */
+    private static int hashBooleans(int hash, boolean @NotNull [] flags) {
+        for (boolean flag : flags) {
+            hash = HASH_MULTIPLIER * hash + (flag ? 1 : 0);
+        }
+
+        return hash;
+    }
+
 
     private final int @NotNull [] horizontalBoundaries;
     private final int @NotNull [] bandRecords;
@@ -432,36 +462,6 @@ public final class LocalPathSearch {
         hash = HASH_MULTIPLIER * hash + this.selectedUnitIndex;
 
         return this.obstacleCollector.computeStateHash(hash);
-    }
-
-    /**
-     * Adds every value of an array to a diagnostic hash.
-     *
-     * @param hash   the previous hash
-     * @param values the values
-     * @return the updated hash
-     */
-    static int hashInts(int hash, int @NotNull [] values) {
-        for (int value : values) {
-            hash = HASH_MULTIPLIER * hash + value;
-        }
-
-        return hash;
-    }
-
-    /**
-     * Adds every flag of an array to a diagnostic hash.
-     *
-     * @param hash  the previous hash
-     * @param flags the flags
-     * @return the updated hash
-     */
-    private static int hashBooleans(int hash, boolean @NotNull [] flags) {
-        for (boolean flag : flags) {
-            hash = HASH_MULTIPLIER * hash + (flag ? 1 : 0);
-        }
-
-        return hash;
     }
 
     /**

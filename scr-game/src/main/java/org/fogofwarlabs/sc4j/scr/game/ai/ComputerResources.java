@@ -56,6 +56,7 @@ public final class ComputerResources {
      */
     private static final int REPAIR_SEARCH_RADIUS = 0x800;
 
+
     private final @NotNull Game game;
 
     /**

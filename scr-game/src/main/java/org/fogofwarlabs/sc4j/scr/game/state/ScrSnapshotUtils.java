@@ -17,7 +17,7 @@ import java.io.IOException;
 public final class ScrSnapshotUtils {
     /**
      * Reads a byte array that the snapshot may hold, written as its presence ({@link StateSnapshotWriter#writePresence}) and then its bytes
-     * ({@link StateSnapshotWriter#writeBytes}), into the current array if it has the written length, so that every holder of the array sees the
+     * ({@link StateSnapshotWriter#writeBytes}), into the current array if it has the written length; every holder of the array then sees the
      * read bytes.
      *
      * @param reader  the reader of the snapshot

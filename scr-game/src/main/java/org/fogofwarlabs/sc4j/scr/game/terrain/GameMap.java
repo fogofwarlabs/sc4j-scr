@@ -898,7 +898,7 @@ public final class GameMap implements SightGrid {
      *
      * @param reader     the reader of the snapshot
      * @param localFlags the flag bits the local machine keeps
-     * @throws IOException if the snapshot ends early, holds tables of another size or holds tile flags the map does not have, or the other way round
+     * @throws IOException if the snapshot ends early, holds tables of another size, or the tile flags exist on one side only
      */
     public void readSnapshot(@NotNull StateSnapshotReader reader, int localFlags) throws IOException {
         int[] tiles = new int[this.tileIds.length];
@@ -958,7 +958,7 @@ public final class GameMap implements SightGrid {
      *
      * @param reader     the reader of the snapshot
      * @param localFlags the flag bits the local machine keeps
-     * @throws IOException if the snapshot ends early, holds tile flags of another size or holds tile flags the map does not have, or the other way round
+     * @throws IOException if the snapshot ends early, holds tile flags of another size, or the tile flags exist on one side only
      */
     public void readLocalSnapshot(@NotNull StateSnapshotReader reader, int localFlags) throws IOException {
         int[] current = this.tileFlags;

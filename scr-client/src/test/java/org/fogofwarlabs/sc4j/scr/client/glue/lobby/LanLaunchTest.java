@@ -30,9 +30,8 @@ import java.util.HexFormat;
 import java.util.List;
 
 /**
- * Tests the setup a launched LAN game asks of a hosted melee lobby without a network peer: the local race and the computer slots with their
- * races, applied by the lobby's own commands; the create game errors of a launch whose host fails; and the game type and port of a launched
- * game.
+ * Verifies that a launched LAN game asks a hosted melee lobby for the local race and the computer slots, answers the create game errors of a
+ * failed host, and hosts the game type of its map on its own port.
  */
 final class LanLaunchTest {
     private static final int CLOCK_BASE = 10_000_000;
@@ -121,10 +120,10 @@ final class LanLaunchTest {
         }
     }
 
-    private int now;
-
     /**
      * Creates a melee lobby setup: the host in slot {@code 0}, slots {@code 1..3} open, the other player slots unused, two open observer slots.
+     *
+     * @return the created lobby setup
      */
     private static @NotNull LanLobby.Setup createMeleeSetup() {
         MeleeGameSetup.PlayerRecord[] records = new MeleeGameSetup.PlayerRecord[LobbyTable.RECORDS];
@@ -157,6 +156,8 @@ final class LanLaunchTest {
                                   records,
                                   "melee.scm", 1, 1);
     }
+
+    private int now;
 
     /**
      * Hosts the lobby alone and calls {@link LanLaunch#prepare} on every step of the lobby until it holds the setup.

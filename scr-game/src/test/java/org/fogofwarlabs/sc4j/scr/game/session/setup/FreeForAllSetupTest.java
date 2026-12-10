@@ -34,6 +34,7 @@ final class FreeForAllSetupTest {
     private static final int TEMPLATE_OPTIONS_START = 0x40;
     private static final int TEMPLATE_OPTIONS_END = 0x61;
     private static final int HEADER_TEMPLATE_OFFSET = 0x40;
+
     /**
      * The game types of a free-for-all and of a Use Map Settings game.
      */
@@ -50,7 +51,6 @@ final class FreeForAllSetupTest {
     @Test
     void free_for_all_header_matches_the_installed_template() throws IOException {
         Path mapPath = ExternalInput.INSTALLATION.resolveFile(ExternalInput.MAPS_FOLDER, TWO_PLAYER_MAP_NAME);
-
         byte[] mapData = MpqArchive.open(mapPath).readFile(SCENARIO_FILE);
 
         try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath())) {
@@ -73,7 +73,6 @@ final class FreeForAllSetupTest {
     @Test
     void only_melee_allies_the_computers() throws IOException {
         Path mapPath = ExternalInput.INSTALLATION.resolveFile(ExternalInput.MAPS_FOLDER, FOUR_PLAYER_MAP_NAME);
-
         byte[] mapData = MpqArchive.open(mapPath).readFile(SCENARIO_FILE);
 
         try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
@@ -130,7 +129,6 @@ final class FreeForAllSetupTest {
     @Test
     void use_map_settings_keeps_its_type_and_rejects_free_for_all_template() throws IOException {
         Path mapPath = ExternalInput.INSTALLATION.resolveFile(ExternalInput.MAPS_FOLDER, TWO_PLAYER_MAP_NAME);
-
         byte[] mapData = MpqArchive.open(mapPath).readFile(SCENARIO_FILE);
         MeleeGameSetup setup = MeleeGameSetup.createUseMapSettings(mapData, PLAYER_NAME, ScrRaceIds.TERRAN, 0, GameSpeed.FASTEST);
 

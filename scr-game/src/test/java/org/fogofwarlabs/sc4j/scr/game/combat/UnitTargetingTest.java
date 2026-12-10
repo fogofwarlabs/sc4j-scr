@@ -27,9 +27,7 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * Checks the tile visibility tests of a unit's order target position and of a position, including positions off the map, the attack test of an
- * Arbiter with a computer record, nearest-query self exclusion and candidate evaluation, and the stopping distance of a unit whose squared speed
- * overflows.
+ * Checks the target and position visibility tests, the attack test, the nearest-unit query and the halt distance of {@link UnitTargeting}.
  */
 final class UnitTargetingTest {
     private static final int MAP_WIDTH = 4;

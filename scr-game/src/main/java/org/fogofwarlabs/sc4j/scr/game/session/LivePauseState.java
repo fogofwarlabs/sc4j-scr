@@ -1,14 +1,23 @@
 package org.fogofwarlabs.sc4j.scr.game.session;
 
+import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
+import org.jetbrains.annotations.NotNull;
+
+import java.io.IOException;
 
 /**
- * The {@link PauseState} a {@link LiveGame} keeps for its pause rule and updates at its executed turn steps.
+ * Holds the {@link PauseState} a {@link LiveGame} keeps for its pause rule and updates at its executed turn steps.
+ * <p>
+ * The state snapshot holds every value ({@link #writeSnapshot}).
  */
-final class LivePauseState implements PauseState {
+final class LivePauseState implements PauseState, SnapshotContributor {
     private static boolean isSlotSet(int slots, int slot) {
         return slot >= 0 && slot < PlayerTable.PLAYABLE_PLAYER_SLOTS && (slots & 1 << slot) != 0;
     }
+
 
     private boolean networkGame;
     /**
@@ -144,5 +153,42 @@ final class LivePauseState implements PauseState {
      */
     void countTurnStep() {
         this.turnSteps++;
+    }
+
+    /**
+     * Writes this part of the simulation state.
+     * <p>
+     * Writes the network state, the human records, the present humans, the pausing slot, the turn steps, the frame and the turn rate.
+     *
+     * @param writer the writer of the snapshot
+     */
+    @Override
+    public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
+        writer.writeBoolean(this.networkGame);
+        writer.writeInt(this.humanSlots);
+
+        writer.writeInt(this.presentHumanSlots);
+        writer.writeInt(this.pausingSlot);
+        writer.writeLong(this.turnSteps);
+        writer.writeInt(this.frame);
+        writer.writeInt(this.turnRate);
+    }
+
+    /**
+     * Reads this part of the simulation state back, replacing the current values.
+     *
+     * @param reader the reader of the snapshot
+     * @throws IOException if the snapshot ends early or its values do not fit this part
+     */
+    @Override
+    public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+        this.networkGame = reader.readBoolean();
+        this.humanSlots  = reader.readInt();
+
+        this.presentHumanSlots = reader.readInt();
+        this.pausingSlot       = reader.readInt();
+        this.turnSteps         = reader.readLong();
+        this.frame             = reader.readInt();
+        this.turnRate          = reader.readInt();
     }
 }

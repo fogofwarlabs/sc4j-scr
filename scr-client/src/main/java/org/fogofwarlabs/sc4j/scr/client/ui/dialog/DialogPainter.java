@@ -245,8 +245,8 @@ public interface DialogPainter {
     }
 
     /**
-     * Returns where the baseline of a line of text lies below the line's top: in a web text slot the baseline of the line box the text takes, so that
-     * spans of one line that take different faces share it.
+     * Returns where the baseline of a line of text lies below the line's top: in a web text slot the baseline of the line box the text takes,
+     * which every span of the line shares.
      *
      * @param slot the font slot
      * @param text the line
@@ -314,7 +314,7 @@ public interface DialogPainter {
 
     /**
      * Draws a frame at its size exactly at a position, without the classic frame offset: the plain image draw that the list item painters use for
-     * their icons (the file list painter places an {@code glue\create\iCreate} icon from the frame height alone).
+     * their icons.
      *
      * @param frame     a frame of {@link #getSheetFrame}
      * @param positionX the interface left

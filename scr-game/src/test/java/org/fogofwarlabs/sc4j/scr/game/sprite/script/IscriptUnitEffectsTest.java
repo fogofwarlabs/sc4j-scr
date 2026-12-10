@@ -27,6 +27,10 @@ import java.io.IOException;
 @RequiresInstallation
 final class IscriptUnitEffectsTest {
     /**
+     * The installed script file that the instruction sequences are found in.
+     */
+    private static final @NotNull String ISCRIPT_FILE = "scripts/iscript.bin";
+    /**
      * The bytes of {@code setvertpos 0} followed by {@code wait 1}.
      */
     private static final byte @NotNull [] VERTICAL_OFFSET_SEQUENCE = {3, 0, 5, 1};
@@ -38,10 +42,15 @@ final class IscriptUnitEffectsTest {
      * The bytes of {@code setflspeed 0}, {@code playfram 0} and {@code wait 2}.
      */
     private static final byte @NotNull [] SET_SPEED_SEQUENCE = {0x37, 0, 0, 0, 0, 0, 5, 2};
+
     /**
      * The iscript of the marine.
      */
     private static final int MARINE_SCRIPT = 78;
+    /**
+     * The Walking animation.
+     */
+    private static final int WALKING_ANIMATION = 11;
     /**
      * The opcode of {@code move}.
      */
@@ -79,6 +88,7 @@ final class IscriptUnitEffectsTest {
      * The opcode of {@code wait}.
      */
     private static final int WAIT_OPCODE = 5;
+
     /**
      * The capacity of the unit pool.
      */
@@ -88,13 +98,10 @@ final class IscriptUnitEffectsTest {
      */
     private static final int UNIT_POOL_INDEX = 1;
     /**
-     * The Walking animation.
-     */
-    private static final int WALKING_ANIMATION = 11;
-    /**
      * The unit status without any flag.
      */
     private static final int NO_STATUS = 0;
+
     /**
      * The vertical offset that {@code setvertpos 0} sets.
      */
@@ -103,14 +110,6 @@ final class IscriptUnitEffectsTest {
      * The wait that {@code wait 1} leaves after its execution.
      */
     private static final int REMAINING_WAIT = 0;
-    /**
-     * The top speed that {@code setflspeed 0} writes.
-     */
-    private static final int SET_TOP_SPEED = 0;
-    /**
-     * The initial state hash of the unit hash comparison.
-     */
-    private static final int INITIAL_HASH = 0;
     /**
      * The vertical offset of an image before {@code setvertpos 0}.
      */
@@ -135,6 +134,7 @@ final class IscriptUnitEffectsTest {
      * The instruction limit of the image previews.
      */
     private static final int PREVIEW_INSTRUCTION_LIMIT = 2;
+
     /**
      * The marine image type.
      */
@@ -167,6 +167,7 @@ final class IscriptUnitEffectsTest {
      * The program counter advance over the marine's Walking {@code move} and its {@code wait}.
      */
     private static final int MOVE_ADVANCE = 4;
+
     /**
      * The program counter advance over {@code gotorepeatattk} and {@code wait 1}.
      */
@@ -224,6 +225,15 @@ final class IscriptUnitEffectsTest {
      */
     private static final int SET_SPEED_PREVIEW_LIMIT = 3;
     /**
+     * The top speed that {@code setflspeed 0} writes.
+     */
+    private static final int SET_TOP_SPEED = 0;
+    /**
+     * The initial state hash of the unit hash comparison.
+     */
+    private static final int INITIAL_HASH = 0;
+
+    /**
      * The program counter advance over {@code setspawnframe 20} and {@code wait 1}.
      */
     private static final int SET_SPAWN_FRAME_ADVANCE = 4;
@@ -248,6 +258,7 @@ final class IscriptUnitEffectsTest {
      * The direction target of the unit before {@code setspawnframe 20}.
      */
     private static final int OLD_DIRECTION_TARGET = 0;
+
     /**
      * The width and height of the test map in tiles.
      */
@@ -272,18 +283,14 @@ final class IscriptUnitEffectsTest {
      * The image type of the executing images outside the movement test, which the unit effects do not depend on.
      */
     private static final int IMAGE_TYPE = 0;
-    /**
-     * The installed script file that the instruction sequences are found in.
-     */
-    private static final @NotNull String ISCRIPT_FILE = "scripts/iscript.bin";
 
     private static @Nullable GameData gameData;
 
     private static int verticalOffset;
     private static int repeatAttackOffset;
     private static int setSpeedOffset;
-    private static int movementOffset;
     private static int spawnFrameOffset;
+    private static int movementOffset;
 
     @BeforeAll
     static void loadGameData() throws IOException {

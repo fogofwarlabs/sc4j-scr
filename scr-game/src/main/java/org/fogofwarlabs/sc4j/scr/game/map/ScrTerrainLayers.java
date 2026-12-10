@@ -18,14 +18,14 @@ import org.jetbrains.annotations.NotNull;
  * building placement, terrain replacement and saved games write: the tile IDs ({@link TerrainLayerKey#TILE}), the terrain bits of the tile
  * flags ({@link #TILE_FLAGS}), the creep ({@link #CREEP}) and the buildability ({@link TerrainLayerKey#BUILDABILITY}), and over the walk cells
  * the ground passability ({@link TerrainLayerKey#ofPassability} of {@link MovementLayer#GROUND}) and the elevation
- * ({@link TerrainLayerKey#ELEVATION}) that the native terrain predicates give ({@link ScrTerrainGrid#isWalkable},
+ * ({@link TerrainLayerKey#ELEVATION}) that the terrain predicates give ({@link ScrTerrainGrid#isWalkable},
  * {@link ScrTerrainGrid#getElevation}). The engine terrain reads them at every query, so it never goes stale, and the game reports every write of
  * its own that changes them ({@link #reportChanges}).
  * <p>
  * The tiles and tile flags are SC:R state that the game hashes itself and writes into its saved games, so the engine terrain leaves every layer
  * out of its state hash and snapshot. The temporary creep bit of the tile flags ({@link MapTileFlags#TEMPORARY_CREEP}) and the creep graphics
  * follow the local view, so they can differ between peers and the game's hash leaves them out. The elevation follows the tiles. The ground
- * passability follows the tile flags and, on a partially walkable tile, the creep graphics, as the native predicate reads them: there the
+ * passability follows the tile flags and, on a partially walkable tile, the creep graphics, as the predicate reads them: there the
  * passability and its change reports can differ between peers, and no state hash covers them. The passability and the elevation take no writes.
  */
 public final class ScrTerrainLayers {
@@ -44,11 +44,11 @@ public final class ScrTerrainLayers {
      */
     private static final @NotNull TerrainLayerKey GROUND_PASSABILITY = TerrainLayerKey.ofPassability(MovementLayer.GROUND);
     /**
-     * The tile flags whose change changes the native walkability of a tile's walk cells: the creep and the walkability bits it reads.
+     * The tile flags whose change changes the walkability of a tile's walk cells: the creep and the walkability bits it reads.
      */
     private static final int WALKABILITY_FLAGS = MapTileFlags.HAS_CREEP | MapTileFlags.WALKABLE | MapTileFlags.PARTIALLY_WALKABLE;
     /**
-     * The tile flags that make the native walkability of a tile's walk cells read the creep graphics: a partially walkable tile without creep.
+     * The tile flags that make the walkability of a tile's walk cells read the creep graphics: a partially walkable tile without creep.
      */
     private static final int GRAPHICS_WALKABILITY_FLAGS = MapTileFlags.HAS_CREEP | MapTileFlags.PARTIALLY_WALKABLE;
 
@@ -89,8 +89,10 @@ public final class ScrTerrainLayers {
 
         /**
          * Returns whether the storage belongs to the game's own state, which the game hashes and snapshots itself.
+         * <p>
+         * The default returns {@code false}.
          *
-         * @return {@code true}: the game hashes and saves its tiles
+         * @return {@code true}
          */
         @Override
         public boolean isGameState() {
@@ -149,8 +151,10 @@ public final class ScrTerrainLayers {
 
         /**
          * Returns whether the storage belongs to the game's own state, which the game hashes and snapshots itself.
+         * <p>
+         * The default returns {@code false}.
          *
-         * @return {@code true}: the game hashes and saves its tile flags
+         * @return {@code true}
          */
         @Override
         public boolean isGameState() {
@@ -159,7 +163,7 @@ public final class ScrTerrainLayers {
     }
 
     /**
-     * Reads a value of the native terrain of a game's map at each walk cell as the cells of a terrain layer: a cell is a walk cell, its
+     * Reads a value of the terrain of a game's map at each walk cell as the cells of a terrain layer: a cell is a walk cell, its
      * row-major index on the walk grid. The values follow the map, so the storage takes no writes.
      */
     private abstract static class WalkCellStorage implements TerrainStorage {
@@ -199,8 +203,10 @@ public final class ScrTerrainLayers {
 
         /**
          * Returns whether the storage belongs to the game's own state, which the game hashes and snapshots itself.
+         * <p>
+         * The default returns {@code false}.
          *
-         * @return {@code true}: the terrain leaves the layer out of its state hash and snapshot, as the values follow the map; the game hashes the tiles and tile flags they follow, but not the local creep graphics that the walkability of a partially walkable tile follows
+         * @return {@code true}
          */
         @Override
         public boolean isGameState() {
@@ -220,7 +226,7 @@ public final class ScrTerrainLayers {
     }
 
     /**
-     * Reads the native ground walkability of a game's map ({@link ScrTerrainGrid#isWalkable}): {@code 1} at a walkable walk cell. On a partially
+     * Reads the ground walkability of a game's map ({@link ScrTerrainGrid#isWalkable}): {@code 1} at a walkable walk cell. On a partially
      * walkable tile it follows the creep graphics of the local view, which can differ between peers.
      */
     private static final class WalkabilityStorage extends WalkCellStorage {
@@ -244,7 +250,7 @@ public final class ScrTerrainLayers {
     }
 
     /**
-     * Reads the native elevation of a game's map ({@link ScrTerrainGrid#getElevation}).
+     * Reads the elevation of a game's map ({@link ScrTerrainGrid#getElevation}).
      */
     private static final class ElevationStorage extends WalkCellStorage {
         private ElevationStorage(@NotNull Game game, int columnCount) {
@@ -270,7 +276,7 @@ public final class ScrTerrainLayers {
     /**
      * Registers the layers in the tiles and tile flags on a game definition: the tiles and the buildability as the map's layers, the terrain bits
      * and the creep as layers of SC:R's own, each in a storage over the tiles or tile flags of the game's map, and the ground passability and the
-     * elevation as the map's layers in storages over the native terrain predicates.
+     * elevation as the map's layers in storages over the terrain predicates.
      *
      * @param definition the open definition builder
      * @return the definition builder
@@ -347,6 +353,11 @@ public final class ScrTerrainLayers {
 
     /**
      * Reports a change of a layer over the walk cells in the walk cells of one tile.
+     *
+     * @param terrain the engine terrain
+     * @param key     the layer over the walk cells
+     * @param column  the column of the tile
+     * @param row     the row of the tile
      */
     private static void reportWalkCells(@NotNull GameTerrain terrain, @NotNull TerrainLayerKey key, int column, int row) {
         int firstColumn = column * TerrainTileset.MINI_TILES_PER_ROW;

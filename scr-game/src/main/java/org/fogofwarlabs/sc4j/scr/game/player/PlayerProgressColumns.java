@@ -13,15 +13,14 @@ import org.jetbrains.annotations.NotNull;
  * ({@link org.fogofwarlabs.sc4j.engine.content.table.PlayerTable}): the game-context values the engine per-player properties do not hold.
  * Every column is indexed player-major ({@code player * typeCount + typeIndex}).
  * <p>
- * The engine properties hold the upgrade levels and maximum levels, and the native unit counts and completed unit counts
- * ({@link PlayerProperties#UNIT_COUNT}, {@link PlayerProperties#COMPLETED_UNIT_COUNT}): SC:R games keep no lifecycle counts
- * ({@code GameDefinition.Builder#setCountingUnits}), as native accounting keeps negative counts and EUD writes them. The native availability and
- * researched bytes keep any byte value (map settings and EUD write and read them as bytes), so their bytes are SC:R properties and the engine
- * booleans ({@link PlayerProperties#UNIT_AVAILABLE}, {@link PlayerProperties#TECH_AVAILABLE}, {@link PlayerProperties#TECH_RESEARCHED}) hold
- * whether each byte is nonzero; {@link PlayerTechnology} and {@link PlayerUnitAvailability} write both in one store. The upgrading and
- * researching bit sets and their legacy rows have no engine concept: each byte of a player's bit set is the entry
- * {@code player * typeCount + byteIndex} of its column. The death and kill tables are trigger memory of the SC:R mod (Deaths, Kill, Set Deaths
- * and the EUD variables they hold), not a generic progress value. A byte column holds the unsigned byte.
+ * The engine properties hold the upgrade levels and maximum levels, and the unit counts and completed unit counts
+ * ({@link PlayerProperties#UNIT_COUNT}, {@link PlayerProperties#COMPLETED_UNIT_COUNT}); SC:R games keep no lifecycle counts
+ * ({@code GameDefinition.Builder#setCountingUnits}). The availability and researched bytes keep any byte value as SC:R properties, and the
+ * engine booleans ({@link PlayerProperties#UNIT_AVAILABLE}, {@link PlayerProperties#TECH_AVAILABLE}, {@link PlayerProperties#TECH_RESEARCHED})
+ * hold whether each byte is nonzero; {@link PlayerTechnology} and {@link PlayerUnitAvailability} write both in one store.
+ * <p>
+ * Each byte of a player's upgrading or researching bit set, and of their legacy rows, is the entry {@code player * typeCount + byteIndex} of
+ * its column. The death and kill columns are trigger memory of the SC:R mod. A byte column holds the unsigned byte.
  */
 public final class PlayerProgressColumns {
     /**
@@ -74,8 +73,10 @@ public final class PlayerProgressColumns {
         content.addPlayerProperty(UnitType.KIND, UNIT_AVAILABLE);
         content.addPlayerProperty(UnitType.KIND, DEATHS);
         content.addPlayerProperty(UnitType.KIND, KILLS);
+
         content.addPlayerProperty(UpgradeType.KIND, UPGRADING);
         content.addPlayerProperty(UpgradeType.KIND, LEGACY_UPGRADING);
+
         content.addPlayerProperty(TechType.KIND, TECH_AVAILABLE);
         content.addPlayerProperty(TechType.KIND, TECH_RESEARCHED);
         content.addPlayerProperty(TechType.KIND, RESEARCHING);

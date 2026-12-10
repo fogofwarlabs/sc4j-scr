@@ -26,6 +26,7 @@ final class LanGameResolutionTest {
     private static final int JOINER_TEAM = 2;
     private static final @NotNull String HOST_NAME = "B";
     private static final @NotNull String JOINER_NAME = "A";
+
     /**
      * The seeds of the two captured games.
      */

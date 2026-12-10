@@ -16,6 +16,7 @@ import java.nio.ByteBuffer;
  */
 final class MapTriggerTest {
     private static final int FRAME_DURATION = GameSpeed.FASTEST_DURATION;
+
     /**
      * The replay mode argument while replaying.
      */
@@ -325,6 +326,7 @@ final class MapTriggerTest {
 
         Player[] players = createPlayers(types, new int[PlayerTable.PLAYABLE_PLAYER_SLOTS]);
         ScrTriggerContext context = createContext(players, PlayerProgressTestUtils.createUnitAccounting(), types, records);
+
         UnsupportedOperationException failure = Assertions.assertThrows(UnsupportedOperationException.class, () -> runFirstPass(context));
 
         Assertions.assertTrue(failure.getMessage().endsWith("+Vi1"), failure.getMessage());

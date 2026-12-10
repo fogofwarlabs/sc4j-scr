@@ -123,6 +123,7 @@ public final class SaveGameDescription {
         return banner.length;
     }
 
+
     private final @NotNull String clientVersion;
     private final boolean multiplayer;
 

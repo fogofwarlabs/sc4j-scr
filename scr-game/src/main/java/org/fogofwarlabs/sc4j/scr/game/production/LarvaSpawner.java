@@ -506,8 +506,7 @@ public final class LarvaSpawner {
      */
     public void updateHatchery(@NotNull Unit unit, int ownerPlayerType, int instructionLimit) {
         int unitType = unit.getUnitId();
-        boolean hatchery = unitType == ScrUnitIds.ZERG_HATCHERY || unitType == ScrUnitIds.ZERG_LAIR ||
-                           unitType == ScrUnitIds.ZERG_HIVE;
+        boolean hatchery = unitType == ScrUnitIds.ZERG_HATCHERY || unitType == ScrUnitIds.ZERG_LAIR || unitType == ScrUnitIds.ZERG_HIVE;
 
         if (hatchery) {
             this.updateIdleHatchery(unit, ownerPlayerType, instructionLimit);

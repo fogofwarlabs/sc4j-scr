@@ -11,10 +11,12 @@ import org.junit.jupiter.api.Test;
  */
 final class PlayerSlotsTest {
     private static final int RECORDS = PlayerTable.PLAYABLE_PLAYER_SLOTS + PlayerTable.OBSERVER_SLOTS;
+
     private static final int HOST_PLAYER = 0;
     private static final int JOINER_PLAYER = 1;
     private static final int ABSENT_PLAYER = 2;
     private static final int OBSERVER_PLAYER = PlayerTable.FIRST_OBSERVER_SLOT + 1;
+
     private static final int HOST_SLOT = 0;
     private static final int RELEASED_SLOT = 1;
     private static final int JOINER_SLOT = 2;
@@ -23,13 +25,14 @@ final class PlayerSlotsTest {
      */
     private static final int OBSERVER_SLOT = 9;
     private static final int FIRST_GAME_RECORD_AFTER_PLAYERS = PlayerTable.PLAYABLE_PLAYER_SLOTS;
-    private static final @NotNull String HOST_NAME = "host";
-    private static final @NotNull String JOINER_NAME = "joiner";
-    private static final @NotNull String OBSERVER_NAME = "observer";
     /**
      * The slot of a player id that no record holds.
      */
     private static final int NO_SLOT = -1;
+
+    private static final @NotNull String HOST_NAME = "host";
+    private static final @NotNull String JOINER_NAME = "joiner";
+    private static final @NotNull String OBSERVER_NAME = "observer";
 
     /**
      * Creates the game records of a lobby whose only player is the host in its slot.
@@ -47,6 +50,7 @@ final class PlayerSlotsTest {
 
         return records;
     }
+
 
     @Test
     void update_should_map_a_player_who_joined_again_to_the_slot_it_holds_and_not_the_released_one() {

@@ -238,11 +238,11 @@ public final class CreepField {
      * The edge masks the neighbor masks reduce to: every combination of the edge bits up to {@link #EDGE_OPPOSITE_CORNERS}.
      */
     private static final int EDGE_MASKS = EDGE_OPPOSITE_CORNERS << 1;
-
     /**
      * The edge IDs of the neighbor masks of the eight neighbors.
      */
     private static final byte @NotNull [] EDGE_IDS = new byte[1 << NEIGHBOR_STEPS];
+
     /**
      * The masks that read a stored BYTE and a graphics-cache WORD unsigned.
      */
@@ -1077,9 +1077,10 @@ public final class CreepField {
                 }
             }
 
-            this.edges[neighborIndex]                                             = EDGE_IDS[neighborMask & BYTE_MASK];
+            this.edges[neighborIndex] = EDGE_IDS[neighborMask & BYTE_MASK];
             this.graphicsCache[neighborIndex] |= GRAPHICS_REFRESH_FLAG;
-                                                 this.graphicsInvalidationPending = true;
+
+            this.graphicsInvalidationPending = true;
         }
     }
 
@@ -1155,6 +1156,9 @@ public final class CreepField {
 
     /**
      * Writes a graphics-cache WORD and lets the listener hear a change of its megatile.
+     *
+     * @param tileIndex the row-major cache position
+     * @param value     the graphics-cache WORD
      */
     private void writeGraphicsCache(int tileIndex, int value) {
         int previousValue = this.graphicsCache[tileIndex];
@@ -1204,8 +1208,7 @@ public final class CreepField {
         ScrUnitTypeView units = game.requireGameData().getUnitTypes();
         int centerX = horizontal * TerrainTileset.TILE_SIZE + HALF_TILE;
         int centerY = vertical * TerrainTileset.TILE_SIZE + HALF_TILE;
-        // The box around the tile; a negative left or top is clamped to zero and only otherwise the right or bottom to the
-        // map. The finder query tests the buildings found.
+        // The query box around the tile: a negative left or top is clamped to zero, otherwise the right or bottom to the map.
         int left = horizontal * TerrainTileset.TILE_SIZE - SUSTAIN_QUERY_LEFT;
         int top = vertical * TerrainTileset.TILE_SIZE - SUSTAIN_QUERY_TOP;
         int right = horizontal * TerrainTileset.TILE_SIZE + SUSTAIN_QUERY_RIGHT;

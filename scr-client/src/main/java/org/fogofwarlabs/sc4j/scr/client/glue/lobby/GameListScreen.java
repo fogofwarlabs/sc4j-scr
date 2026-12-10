@@ -30,6 +30,7 @@ public final class GameListScreen extends GlueScreen {
      * The inline code that right aligns the rest of a row ({@code 0x12}).
      */
     static final char RIGHT_ALIGN = 0x12;
+
     /**
      * The network text of a failed join.
      */
@@ -50,20 +51,25 @@ public final class GameListScreen extends GlueScreen {
     private static final int CREATE = 16;
     private static final int PORTS = 17;
     private static final int @NotNull [] VALUES = {NAME, TYPE, SUBTYPE, MAP, SIZE, SPEED};
+
     /**
      * Panel IDs and directions for the game-list transitions.
      */
     private static final int @NotNull [] SWISH = {1, 0, 2, 2, 3, 3, 4, 2};
     private static final int SWISH_DELAY_MILLISECONDS = 0;
+
     private static final int FIRST_ROW = 0;
+
     private static final int REFRESH_MILLISECONDS = 1000;
     /**
-     * The time of the last refresh before the first one, so that the first update refreshes.
+     * The time of the last refresh before the first one; the first update refreshes.
      */
     private static final long INITIAL_REFRESH_TIME = Long.MIN_VALUE / 2;
+
     private static final int DISCOVERY_PORT = 5353;
+
     /**
-     * Developer path: join from another local UDP port ({@code -Dsc4j.lanJoinPort=<port>}, two clients on one PC).
+     * The system property of another local UDP port for a join ({@code -Dsc4j.lanJoinPort=<port>}, two clients on one PC).
      */
     private static final @NotNull String JOIN_PORT_PROPERTY = "sc4j.lanJoinPort";
 
@@ -108,8 +114,8 @@ public final class GameListScreen extends GlueScreen {
     }
 
     /**
-     * Returns whether a joining client's lobby can be shown: the lobby screen lays its slot rows out for the lobby's groups, so it opens once
-     * the first slot record arrived ({@link ScrGameRoom.State#LOBBY}).
+     * Returns whether a joining client's lobby can be shown: once the first slot record arrived ({@link ScrGameRoom.State#LOBBY}), which
+     * the lobby screen's slot rows need.
      *
      * @param client the joining client
      * @return {@code true} if the client is in a lobby whose first slot record arrived, {@code false} otherwise
@@ -427,7 +433,7 @@ public final class GameListScreen extends GlueScreen {
     private void followJoin(@NotNull ScrRoomClient client) {
         GlueContext glueContext = this.getContext();
 
-        // The join stays pending while the screen slides away, so that no second join starts.
+        // The join stays pending while the screen slides away; no second join starts.
         if (isLobbyReady(client)) {
             this.leave(() -> glueContext.getNavigator().show(GlueNavigator.Destination.GAME_LOBBY));
         } else if (client.getState() == ScrRoomClient.State.FAILED) {

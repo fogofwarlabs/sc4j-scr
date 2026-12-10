@@ -18,6 +18,7 @@ public final class GlueResume {
      * The campaign mission of a continuation that is not a campaign mission.
      */
     private static final int NO_CAMPAIGN_MISSION = -1;
+
     /**
      * The saver of a continuation without a score screen: it writes nothing.
      */
@@ -135,9 +136,9 @@ public final class GlueResume {
         }
 
         GlueNavigator.Destination returnDestination = request.getReturnDestination();
-        GlueNavigator.Destination destination = request.getKind() != GlueGameRequest.Kind.NETWORK ? GlueNavigator.Destination.MAIN_MENU
-                                                                                                  : returnDestination != null ? returnDestination
-                                                                                                                              : GlueNavigator.Destination.GAME_LIST;
+        GlueNavigator.Destination destination = request.getKind() != GlueGameRequest.Kind.NETWORK
+                                                ? GlueNavigator.Destination.MAIN_MENU
+                                                : returnDestination != null ? returnDestination : GlueNavigator.Destination.GAME_LIST;
 
         return new GlueResume(destination, request.getPlayerName(), request.isExpansion(), NO_CAMPAIGN_MISSION, false, null);
     }
@@ -309,8 +310,8 @@ public final class GlueResume {
     }
 
     /**
-     * Opens the ready room of a campaign mission chosen in the game instead of the screen the game returns to; the played game raises no
-     * campaign progress.
+     * Sets the campaign mission chosen in the game, whose ready room the glue opens instead of the screen the game returns to; the played game
+     * raises no campaign progress.
      *
      * @param mission the chosen mission entry, or {@code null} for none
      * @return this instance for chaining
@@ -322,7 +323,7 @@ public final class GlueResume {
     }
 
     /**
-     * Shows the score screen first ({@link GlueScoreScreen}).
+     * Sets the score data shown first ({@link GlueScoreScreen}) and the saver of its Save Replay.
      *
      * @param scoreScreen the score data
      * @param saver       saves the game's replay for Save Replay

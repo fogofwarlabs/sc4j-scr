@@ -53,7 +53,6 @@ final class GameViewportTest {
         Assertions.assertEquals(bottom, clip.getBottom(), tolerance);
     }
 
-
     @Test
     void native_aspect_ratios_keep_native_geometry_without_view_extension() {
         int[][] sizes = {{1280, 800}, {1920, 1080}, {1280, 960}, {2560, 1080}};
@@ -66,7 +65,7 @@ final class GameViewportTest {
                 Assertions.assertEquals(0, viewport.getViewExtension(), label);
                 // 480 game rows in the window height.
                 Assertions.assertEquals(size[1] / NATIVE_ROWS, viewport.getNativeZoom(), SCALE_TOLERANCE, label);
-                // The play view ends 383 interface rows down, as viewH = 383 * height / 480.
+                // The play view ends 383 interface rows down: 383 * height / 480.
                 Assertions.assertEquals(PLAY_VIEW_ROWS * size[1] / NATIVE_ROWS, viewport.getPlayRows(), FINE_TOLERANCE, label);
                 // The edge rows equal the interface rows.
                 Assertions.assertEquals(0, viewport.toEdgeInterfaceY(0), FINE_TOLERANCE, label);

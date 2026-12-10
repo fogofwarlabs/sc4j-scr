@@ -30,10 +30,9 @@ import java.util.List;
  * The orders are the slots of an engine order pool ({@link Order#KIND}, {@link OrderPoolLayout}): the game's pool, or a pool of its own outside an
  * engine game. Its slot policy keeps the native free list in the pool's links ({@link OrderSlotPolicy}), and the queue of each unit lives in the
  * links of its allocated orders. The game establishes the pool with its order limit ({@link GameSetup#ORDER_LIMIT}). Allocation commits the
- * free-list head; a freed order is inserted after the head, so the free list is not in index order. The pool is created before its slots, because
- * its orders name it: it is bound to the allocator of its slots ({@link #bind}) and then grows to its capacity ({@link #establishCapacity}). The
- * engine pool snapshots the orders and their links; the native capacity and the units of the orders are the pool's snapshot side
- * ({@link #writeSnapshot}).
+ * free-list head; a freed order is inserted after the head, so the free list is not in index order. The pool is created before its slots: it is
+ * bound to the allocator of its slots ({@link #bind}) and then grows to its capacity ({@link #establishCapacity}). The engine pool snapshots the
+ * orders and their links; the native capacity and the units of the orders are the pool's snapshot side ({@link #writeSnapshot}).
  */
 public final class OrderPool {
     /**
@@ -334,7 +333,7 @@ public final class OrderPool {
          * Reads the order BYTE, the target unit type and the target point; the order type follows the order BYTE.
          *
          * @param reader the reader of the snapshot
-         * @throws IOException if the snapshot ends early
+         * @throws IOException if the snapshot ends early or its values do not fit this part
          */
         @Override
         public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {

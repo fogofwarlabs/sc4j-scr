@@ -16,6 +16,7 @@ public final class UnitGroupFlags {
      * The Protoss race bit.
      */
     public static final int PROTOSS = 4;
+
     /**
      * The men group bit.
      */

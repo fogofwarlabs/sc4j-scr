@@ -15,8 +15,9 @@ import java.util.Map;
 
 /**
  * Creates the client's options from command line arguments as a client run does: the runtime's {@code --replay <file>} becomes the replay of
- * the launch request and its {@code --input-script <file>} the launch request's input script, the other arguments are read against the launch options schema and its aliases ({@link ScrLaunchOptions#SCHEMA},
- * {@link ScrLaunchOptions#ALIASES}). The run's options come from a store of saved option values.
+ * the launch request and its {@code --input-script <file>} the launch request's input script, the other arguments are read against the launch
+ * options schema and its aliases ({@link ScrLaunchOptions#SCHEMA}, {@link ScrLaunchOptions#ALIASES}). The run's options come from a store of
+ * saved option values.
  */
 public final class ClientLaunchScenario {
     private static final @NotNull String REPLAY_OPTION = "--replay";

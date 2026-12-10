@@ -10,10 +10,12 @@ import java.io.IOException;
 
 /**
  * Names the portrait that a mod ships in its jar ({@link ScrModFiles}) for an added unit type: the clips the console's portrait player plays, in
- * the format of the installed clips ({@code .webm}). As an installed portrait has two folders in {@code portdata.tbl}, the portrait has two clip
- * prefixes per quality, the idle clips and the talking clips; clip {@code n} is the prefix, {@code n} and {@code .webm}, and a missing clip number
- * plays the next lower one, as for installed clips. The idle clips are chosen by their chances in percent, as {@code portdata.dat} gives them.
- * The SD prefixes are required; a quality the mod does not give plays the SD clips.
+ * the format of the installed clips ({@code .webm}).
+ * <p>
+ * The portrait has two clip prefixes per quality, the idle clips and the talking clips, like the two folders of an installed portrait in
+ * {@code portdata.tbl}. Clip {@code n} is the prefix, {@code n} and {@code .webm}; a missing clip number plays the next lower one. The idle
+ * clips are chosen by their chances in percent, like the chances of {@code portdata.dat}. The SD prefixes are required; a quality the mod does
+ * not give plays the SD clips.
  */
 public final class ScrModPortrait {
     /**

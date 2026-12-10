@@ -290,6 +290,7 @@ public final class UnitsSampleDefinition extends SampleDefinition<UnitsSample> {
     public @NotNull Sampler<UnitsSample> createSampler(@NotNull CaptureContext context) {
         byte[] metadataStorage = new byte[UNIT_POOL_METADATA_BYTES];
         ByteBuffer metadata = ByteBuffer.wrap(metadataStorage).order(ByteOrder.LITTLE_ENDIAN);
+
         byte[] storage = new byte[StarCraftLayout.MAXIMUM_UNITS * StarCraftLayout.UNIT_STRIDE];
         ByteBuffer memory = ByteBuffer.wrap(storage).order(ByteOrder.LITTLE_ENDIAN);
 
@@ -297,6 +298,7 @@ public final class UnitsSampleDefinition extends SampleDefinition<UnitsSample> {
             MemoryReader reader = context.getMemory();
 
             reader.read(context.getModuleBase() + StarCraftLayout.UNIT_POOL_POINTER, metadataStorage, 0, metadataStorage.length);
+
             long poolAddress = metadata.getLong(0);
             long declaredSlots = metadata.getLong(Long.BYTES);
 

@@ -23,7 +23,6 @@ import org.fogofwarlabs.sc4j.scr.game.production.*;
 import org.fogofwarlabs.sc4j.scr.game.resource.UnitHarvesting;
 import org.fogofwarlabs.sc4j.scr.game.sprite.Sprite;
 import org.fogofwarlabs.sc4j.scr.game.sprite.SpriteEffect;
-import org.fogofwarlabs.sc4j.scr.game.state.GameLoader;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -33,10 +32,10 @@ import java.util.List;
 import java.util.stream.Stream;
 
 /**
- * Tracks bounded unit storage, successful allocation and finalized recycling.
+ * Holds the unit slots of a game: their allocation, the native unit lists and their recycling.
  * <p>
- * Callers provide capacity and coordinate storage initialization, sprite and selection effects, death timing and final
- * recycling. Pool storage is independent of {@link GameLoader}'s provisional unit list.
+ * The callers set the capacity and handle the storage initialization, the sprite and selection effects, the death timing and the final
+ * recycling.
  * <p>
  * The slots, their allocation flags, generations and the free list are the engine unit pool of the game
  * ({@link org.fogofwarlabs.sc4j.engine.entity.Unit#KIND}, laid out by {@link UnitPoolLayout}), or outside a game an {@link EntityPool} of its own,
@@ -63,7 +62,7 @@ import java.util.stream.Stream;
  * {@link UnitInitializer#prepareStandIn} zeroes it.
  * <p>
  * In a game with game data the units also live in the engine unit lifecycle ({@link #setLifecycle}): a committed unit whose type WORD has a
- * content type, a units.dat entry or a unit type added after them, is announced with that type and the player of its owner BYTE
+ * content type, a {@code units.dat} entry or a unit type added after them, is announced with that type and the player of its owner BYTE
  * ({@link org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycle#announceSpawn}) and completed or put under construction by its completed status;
  * it follows its owner, type and completed status changes ({@link Unit#setOwnerIndex}, {@link Unit#setUnitId}, {@link Unit#setStatus}); when it
  * joins the dead list it is removed until released and its slot is retired, and recycling releases it. A unit the lifecycle does not hold stays
@@ -533,6 +532,7 @@ public final class UnitPool {
         return COLUMNS;
     }
 
+
     /**
      * The slots of the engine pool ({@link #bind}); a native capacity below it leaves the slots above the native capacity outside the free list.
      */
@@ -601,7 +601,7 @@ public final class UnitPool {
      * The initial free traversal is {@code 1, capacity, capacity - 1, ..., 2}; slot {@code 2} is the tail when it exists.
      * The supported capacity keeps indices within the thirteen-bit handle field.
      *
-     * @param capacity the explicitly established runtime capacity
+     * @param capacity the runtime capacity
      * @throws IllegalArgumentException if capacity is outside the supported {@code 0..8191} range
      */
     public UnitPool(int capacity) {
@@ -742,7 +742,7 @@ public final class UnitPool {
     }
 
     /**
-     * @return the configured pool capacity
+     * @return the native pool capacity
      */
     public int getCapacity() {
         return this.capacity;
@@ -882,10 +882,10 @@ public final class UnitPool {
     }
 
     /**
-     * Returns persistent native storage, including free slots with retained fields.
+     * Returns the unit of a slot, also of a free slot, which keeps its fields.
      *
      * @param poolIndex the one-based pool index
-     * @return the retained unit storage
+     * @return the unit of the slot
      * @throws IndexOutOfBoundsException if the index does not identify a pool slot
      */
     public @NotNull Unit getUnit(int poolIndex) {
@@ -970,7 +970,7 @@ public final class UnitPool {
 
     /**
      * @param grounded whether to select the active list initially populated by grounded units
-     * @return the retained tail of the selected creation list, or {@code 0}
+     * @return the tail of the selected creation list, or {@code 0}
      */
     public int getLastCreatedIndex(boolean grounded) {
         return grounded ? this.lastGroundedIndex : this.lastHiddenIndex;
@@ -2141,7 +2141,7 @@ public final class UnitPool {
 
     /**
      * @param poolIndex the one-based pool index
-     * @return the retained WORD metadata the constructor recorded
+     * @return the WORD the unit storage constructor recorded
      * @throws ArrayIndexOutOfBoundsException if the pool index is outside the owned creation-tag storage
      */
     public int getCreationTag(int poolIndex) {
@@ -2165,10 +2165,10 @@ public final class UnitPool {
     }
 
     /**
-     * Returns a slot's generation, including its retained value after recycling.
+     * Returns the generation of a slot, which recycling keeps.
      *
      * @param poolIndex the one-based pool index
-     * @return the retained unsigned generation BYTE
+     * @return the unsigned generation BYTE
      * @throws IndexOutOfBoundsException if the index does not identify a pool slot
      */
     public int getGeneration(int poolIndex) {
@@ -2191,7 +2191,7 @@ public final class UnitPool {
     }
 
     /**
-     * Returns whether successful allocation has not yet been finalized for recycling.
+     * Tests whether a slot is allocated: committed and not yet recycled, retired slots included.
      *
      * @param poolIndex the one-based pool index
      * @return {@code true} if the slot remains allocated, {@code false} otherwise
@@ -2206,9 +2206,9 @@ public final class UnitPool {
     }
 
     /**
-     * Encodes a pool slot without asserting that the native handle lookup would accept it.
+     * Encodes the handle of a pool slot without checking that the slot is live.
      * <p>
-     * Encoding does not check liveness. Freed slots retain their generation until the next successful initialization.
+     * A freed slot keeps its generation until it is initialized again.
      *
      * @param poolIndex the one-based pool index
      * @return the encoded handle DWORD
@@ -2225,7 +2225,7 @@ public final class UnitPool {
     }
 
     /**
-     * @return the first dying unit, whose allocation is retained through its death animation
+     * @return the first dying unit, which stays allocated through its death animation
      */
     public int getFirstDeadIndex() {
         return this.firstDeadIndex;
@@ -2252,13 +2252,13 @@ public final class UnitPool {
 
 
     /**
-     * Resolves a handle using retained sprite, death-order and full generation checks, without testing allocation commitment.
+     * Resolves a handle: the unit must have a sprite, must not be destroyed and must have the handle's generation; the allocation is not tested.
      * <p>
      * The index field is not bounded by the capacity: an index of zero or past the capacity addresses storage outside this
      * pool, which holds no unit, so such a handle resolves to no unit.
      *
      * @param handle the complete encoded handle DWORD
-     * @return the retained unit, or {@code null} for a null, dead or stale handle, or for an index outside this pool
+     * @return the unit, or {@code null} for a null, dead or stale handle, or for an index outside this pool
      */
     public @Nullable Unit resolveHandle(int handle) {
         if (handle == 0) {
@@ -2283,10 +2283,10 @@ public final class UnitPool {
     }
 
     /**
-     * Advances the available slot's generation at the successful inner-initialization boundary. A later construction
-     * failure keeps this generation while leaving the allocation uncommitted.
+     * Advances the generation of the free head after a successful {@link UnitInitializer#initialize}. A later creation failure keeps the
+     * generation and leaves the slot uncommitted.
      *
-     * @param unit the owning pool's available free-head unit
+     * @param unit the unit of the free head
      * @throws IllegalStateException if the unit is not this pool's available head
      */
     public void advanceGeneration(@NotNull Unit unit) {
@@ -2303,12 +2303,12 @@ public final class UnitPool {
 
     /**
      * Removes the free head after storage initialization succeeds, relinking both neighbors and clearing the slot's links, then announces the
-     * unit to the engine unit lifecycle when its type WORD has a content type (a units.dat entry or an added type), with that type and the player
-     * of its owner BYTE (none for a BYTE without a player): complete with the completed status, otherwise under construction.
+     * unit to the engine unit lifecycle when its type WORD has a content type (a {@code units.dat} entry or an added type), with that type and
+     * the player of its owner BYTE (none for a BYTE without a player): complete with the completed status, otherwise under construction.
      * <p>
-     * This operation does not advance generation: the construction pipeline already advanced this pool generation before its later effects.
+     * The generation is not advanced here; {@link #advanceGeneration} advances it before.
      *
-     * @param unit the successfully initialized free-head storage
+     * @param unit the initialized unit of the free head
      * @throws IllegalStateException if the unit is not this pool's available head
      */
     public void commitInitializedUnit(@NotNull Unit unit) {
@@ -2365,11 +2365,11 @@ public final class UnitPool {
     }
 
     /**
-     * Prepends storage to the original owner list before global creation accounting.
+     * Prepends a unit to its owner list before the global creation accounting and resets its edge indices.
      * <p>
-     * Storage initialization performs this insertion before free-list removal; links store pool indices.
+     * Unit storage creation calls it before the slot leaves the free list; the links hold pool indices.
      *
-     * @param unit  the storage being initialized
+     * @param unit  the unit being initialized
      * @param owner the normalized owner supplied to the native constructor
      * @throws IllegalArgumentException if the unit or owner is outside this pool
      */
@@ -2442,9 +2442,9 @@ public final class UnitPool {
     }
 
     /**
-     * Inserts a successfully created primary unit into its creation list.
+     * Inserts a created primary unit into its creation list.
      * <p>
-     * Insertion retains the head and inserts subsequent storage immediately after it. Subunits bypass this insertion.
+     * The head stays; every later unit goes right after it. Subunits do not join a creation list.
      *
      * @param unit the allocated primary unit
      * @throws IllegalStateException if the unit does not identify allocated storage here
@@ -2598,7 +2598,7 @@ public final class UnitPool {
     }
 
     /**
-     * Transfers a visible unit to the hidden list while retaining allocation and owner membership.
+     * Moves a visible unit to the hidden list; the unit stays allocated and in its owner list.
      *
      * @param unit the allocated visible unit
      * @throws IllegalStateException if the unit does not identify allocated storage here
@@ -3045,16 +3045,14 @@ public final class UnitPool {
     }
 
     /**
-     * Returns an allocated slot at the finalized recycle boundary.
+     * Returns an allocated slot to the free list after its death cleanup and unlinking.
      * <p>
-     * Callers finish death cleanup and unlinking before recycling. This operation decrements the allocation count,
-     * clears allocation and returns the slot to the free list. Insertion preserves the first free slot and inserts
-     * immediately after it in the next-pointer traversal, the slot becoming the tail when the head was the tail; into an
-     * empty list the slot becomes head and tail with its links unchanged. Recycling does not change the generation byte.
+     * The slot goes right after the first free slot, becoming the tail when the head was the tail; into an empty list it becomes head and tail
+     * with its links unchanged. The generation is not changed.
      * <p>
      * In the engine unit lifecycle a dying unit is released; a unit still in the game (recycled without dying) is removed without dying time.
      *
-     * @param poolIndex the one-based index of the slot ready for finalized recycling
+     * @param poolIndex the one-based index of the slot
      * @throws IndexOutOfBoundsException if the index does not identify a pool slot
      * @throws IllegalStateException     if the slot is already free
      */
@@ -3083,9 +3081,11 @@ public final class UnitPool {
     }
 
     /**
-     * Announces a committed unit to the engine unit lifecycle when the pool has one and the unit's type WORD has a content type (a units.dat entry
-     * or an added unit type): with that type and the player of its owner BYTE, or without owner for a BYTE the game has no player for, then
-     * completes it with the completed status or begins its construction.
+     * Announces a committed unit to the engine unit lifecycle when the pool has one and the unit's type WORD has a content type (a
+     * {@code units.dat} entry or an added unit type): with that type and the player of its owner BYTE, or without owner for a BYTE the game has
+     * no player for, then completes it with the completed status or begins its construction.
+     *
+     * @param unit the committed unit
      */
     private void announceSpawn(@NotNull Unit unit) {
         org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycle units = this.lifecycle;
@@ -3107,6 +3107,8 @@ public final class UnitPool {
     /**
      * Removes a unit that joined the dead list from the engine unit lifecycle until its release and retires its slot; a unit the lifecycle does
      * not hold stays allocated.
+     *
+     * @param unit the unit on the dead list
      */
     private void retire(@NotNull Unit unit) {
         if (!unit.isInGame()) {

@@ -78,8 +78,7 @@ public final class PlayerRelations {
     private static final int HASH_MULTIPLIER = 31;
 
     /**
-     * Tests whether the game options allow alliances: the allies option is {@value #ALLIES_ALLOWED} and the tournament option is clear. SC4J has no
-     * battle.net matchmaking session, so no matchmaking condition refuses alliances.
+     * Tests whether the game options allow alliances: the allies option is {@value #ALLIES_ALLOWED} and the tournament option is clear.
      *
      * @param alliesOption     the allies option byte
      * @param tournamentOption the tournament option byte
@@ -108,6 +107,7 @@ public final class PlayerRelations {
     public static boolean hasAllianceOffset(int contextOffset) {
         return contextOffset >= ALLIANCE_OFFSET && contextOffset < ALLIANCE_END;
     }
+
 
     private final byte @NotNull [] @NotNull [] alliances;
     private final int @NotNull [] sharedVision;
@@ -375,8 +375,7 @@ public final class PlayerRelations {
     }
 
     /**
-     * Reads the values written by {@link #writeSnapshot} back, replacing the current values. The engine game's relations are its own part of the
-     * snapshot, so nothing is mirrored.
+     * Reads the values written by {@link #writeSnapshot} back, replacing the current values, without writing them into the engine relations.
      *
      * @param reader the reader of the snapshot
      * @throws IOException if the snapshot ends early or holds tables of another size

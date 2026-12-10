@@ -145,6 +145,7 @@ public final class SaveGameFile {
         throw Exceptions.newIOException("The file has no saved game banner.");
     }
 
+
     private final byte @NotNull [] data;
 
     private final @NotNull SaveGameDescription description;

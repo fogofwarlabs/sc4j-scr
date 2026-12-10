@@ -36,6 +36,7 @@ public final class TerrainTileset {
      * The mask of a mini-tile column (or row) within its tile.
      */
     public static final int MINI_TILE_COLUMN_MASK = MINI_TILES_PER_ROW - 1;
+
     /**
      * The walkable bit of a mini-tile flag WORD.
      */
@@ -48,6 +49,7 @@ public final class TerrainTileset {
      * The high-ground bit of a mini-tile flag WORD.
      */
     public static final int MINI_TILE_HIGH = 4;
+
     /**
      * The ground height of a high-ground mini-tile ({@link #getTerrainHeight}); low ground is {@code 0}.
      */
@@ -56,6 +58,7 @@ public final class TerrainTileset {
      * The ground height of a middle-ground mini-tile ({@link #getTerrainHeight}).
      */
     public static final int MIDDLE_GROUND_HEIGHT = 1;
+
     /**
      * The size of one CV5 record (tile group) in bytes.
      */
@@ -68,6 +71,7 @@ public final class TerrainTileset {
      * The first tile WORD of the creep CV5 group: group {@code 1}, tile {@code 0}.
      */
     public static final int CREEP_TILE = 0x10;
+
     /**
      * The number of tilesets: the tileset indices run from {@code 0} through {@code 7}.
      */
@@ -290,11 +294,11 @@ public final class TerrainTileset {
     }
 
     /**
-     * Checks whether a tile WORD names a tile of this tileset: its CV5 group is one of the records and its megatile one of the VF4 records, the
-     * tiles a map's terrain expands ({@link #expandTileFlags}) without failing.
+     * Checks whether a tile WORD names a tile of this tileset: its CV5 group is one of the records and its megatile one of the VF4
+     * records. {@link #expandTileFlags} accepts these tiles.
      *
      * @param tileId the tile WORD
-     * @return {@code true} if the tile WORD is from {@code 0} through {@code 0xFFFF} with an installed group and megatile, {@code false} otherwise
+     * @return {@code true} if the tile WORD is in {@code 0}-{@code 0xFFFF} with an installed group and megatile, {@code false} otherwise
      */
     public boolean hasTile(int tileId) {
         return tileId >= 0 && tileId <= MAXIMUM_TILE_ID && getGroupIndex(tileId) < this.getGroupCount() &&
@@ -393,8 +397,8 @@ public final class TerrainTileset {
     /**
      * Expands normalized MTXM words into the initially zeroed DWORD flag array.
      * <p>
-     * Call the tileset-aware CHK accessor first to preserve normalization between repeated payloads. Only initial terrain flags
-     * are produced; dynamic low-word state must not be regenerated through this method.
+     * The tile words must be normalized by the tileset-aware CHK accessor. Only the initial terrain flags are produced; the
+     * dynamic low-word state is not.
      *
      * @param tileIds the normalized map tile words in row-major order
      * @return the expanded flags with initial low words equal to {@code 0}

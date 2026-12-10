@@ -32,7 +32,6 @@ import org.junit.jupiter.api.io.TempDir;
 import java.io.IOException;
 import java.nio.file.Path;
 
-
 /**
  * Checks that the glue shows the campaign-link error over the campaign screen it opens when a next scenario cannot be loaded.
  */

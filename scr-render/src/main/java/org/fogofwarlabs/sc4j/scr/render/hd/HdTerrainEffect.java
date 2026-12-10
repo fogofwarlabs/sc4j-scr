@@ -37,6 +37,7 @@ final class HdTerrainEffect implements AutoCloseable {
      * The heat-distortion map-coordinate scale.
      */
     private static final float HEAT_SCALE = 2;
+
     /**
      * The largest time step in milliseconds added per update.
      */
@@ -45,6 +46,8 @@ final class HdTerrainEffect implements AutoCloseable {
      * The foliage frames of one effect frame.
      */
     private static final long FOLIAGE_FRAMES_PER_EFFECT_FRAME = 2L;
+    private static final float MILLISECONDS_PER_SECOND = 1000.0f;
+
     /**
      * The width and height of clip space.
      */
@@ -54,7 +57,7 @@ final class HdTerrainEffect implements AutoCloseable {
      * The renderer name of the shader failure messages.
      */
     private static final @NotNull String SHADER_PROGRAM_NAME = "Terrain effect";
-    private static final float MILLISECONDS_PER_SECOND = 1000.0f;
+
     /**
      * The texture units of the samplers: the source, then the normal and detail arrays or the noise texture.
      */
@@ -62,6 +65,7 @@ final class HdTerrainEffect implements AutoCloseable {
     private static final int NORMAL_UNIT = 1;
     private static final int DETAIL_UNIT = 2;
     private static final int NOISE_UNIT = 1;
+
     /**
      * The vertex attributes: position, texture coordinates and the two map coordinates, two floats each.
      */
@@ -271,6 +275,7 @@ final class HdTerrainEffect implements AutoCloseable {
         return uploaded;
     }
 
+
     private final @NotNull GraphicsDevice device;
     private final boolean heat;
 
@@ -326,6 +331,7 @@ final class HdTerrainEffect implements AutoCloseable {
             int[] components = new int[VERTEX_ATTRIBUTES];
 
             Arrays.fill(components, VECTOR_COMPONENTS);
+
             this.vertexBuffer = device.createVertexBuffer(VertexLayout.of(components), VertexBufferUsage.STREAM);
             this.vertices     = ByteBuffer.allocateDirect(GraphicsDevice.QUAD_VERTICES * VERTEX_FLOATS * Float.BYTES)
                                           .order(ByteOrder.nativeOrder())

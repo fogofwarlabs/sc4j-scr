@@ -175,7 +175,7 @@ public final class UnitSounds implements SoundEffects {
      * Returns the entity a held sound plays at.
      *
      * @param index the index of the sound, {@code 0} up to {@link #getCount()} minus one
-     * @return the entity: the {@link Unit} of a unit sound, the entity that raised any other sound, or {@code null} for a sound without a source
+     * @return the entity, or {@code null} for a sound without a source
      * @throws IndexOutOfBoundsException if no sound has the index
      */
     @Override
@@ -187,7 +187,7 @@ public final class UnitSounds implements SoundEffects {
      * Returns the sound type of a held sound.
      *
      * @param index the index of the sound, {@code 0} up to {@link #getCount()} minus one
-     * @return the sound type: the type of its sound table entry, or the game's own type of a game plugin's sound past the table
+     * @return the sound type
      * @throws IndexOutOfBoundsException if no sound has the index
      */
     @Override
@@ -196,11 +196,10 @@ public final class UnitSounds implements SoundEffects {
     }
 
     /**
-     * Returns the world x of a held sound in world units: the position its source had, or the position the game played a sound without a
-     * source at, {@code 0} for a source without position.
+     * Returns the world x of a held sound in world units, {@code 0} for a source without position.
      *
      * @param index the index of the sound, {@code 0} up to {@link #getCount()} minus one
-     * @return the world x: the sprite's of a unit sound, the given one of a sound at a position, {@code 0} for a sound without position
+     * @return the world x
      * @throws IndexOutOfBoundsException if no sound has the index
      */
     @Override
@@ -209,11 +208,10 @@ public final class UnitSounds implements SoundEffects {
     }
 
     /**
-     * Returns the world y of a held sound in world units: the position its source had, or the position the game played a sound without a
-     * source at, {@code 0} for a source without position.
+     * Returns the world y of a held sound in world units, {@code 0} for a source without position.
      *
      * @param index the index of the sound, {@code 0} up to {@link #getCount()} minus one
-     * @return the world y: the sprite's of a unit sound, the given one of a sound at a position, {@code 0} for a sound without position
+     * @return the world y
      * @throws IndexOutOfBoundsException if no sound has the index
      */
     @Override
@@ -222,11 +220,12 @@ public final class UnitSounds implements SoundEffects {
     }
 
     /**
-     * Returns the values the game took when it raised a held sound, such as a voice or a volume choice that depends on the state of that tick.
-     * The sound player gets them with the sound ({@link SoundEffect#findValues}).
+     * Returns the values the game took in the tick that raised a held sound ({@link SoundEffect#findValues}).
+     * <p>
+     * The values hold the sound ID and the voice.
      *
      * @param index the index of the sound, {@code 0} up to {@link #getCount()} minus one
-     * @return the native values: the sound id and the voice
+     * @return the values, or {@code null} for a sound without values
      * @throws IndexOutOfBoundsException if no sound has the index
      */
     @Override
@@ -302,9 +301,6 @@ public final class UnitSounds implements SoundEffects {
 
     /**
      * Plays a sound at an animated entity.
-     * <p>
-     * Plays the sound table entry of the sound type by the rule of the entity: at a unit as {@link #play} does, at a sprite or at the sprite of an
-     * image as {@link #playAt} does at the sprite's position.
      *
      * @param animated the animated entity
      * @param sound    the sound type

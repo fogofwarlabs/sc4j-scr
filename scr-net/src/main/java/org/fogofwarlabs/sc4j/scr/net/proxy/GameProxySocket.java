@@ -38,12 +38,14 @@ public final class GameProxySocket implements ProviderSession.Transport, AutoClo
     private static final @NotNull Logger LOGGER = Logger.of(GameProxySocket.class);
 
     /**
-     * The probe count of a destination after which datagrams are no longer probes; the count starts at {@code 0}.
+     * The highest probe count of a destination at which a datagram is still sent as a probe; the count starts at {@code 0}.
      */
     private static final int PROBE_LIMIT = 3;
     private static final long PROBE_WINDOW_MILLISECONDS = 5000;
+
     private static final int MAXIMUM_DATAGRAM = 2048;
     private static final int IPV4_ADDRESS_SIZE = 4;
+
     private static final long MICROSECONDS_PER_SECOND = 1_000_000L;
     private static final int NANOSECONDS_PER_MICROSECOND = 1000;
 
@@ -164,7 +166,7 @@ public final class GameProxySocket implements ProviderSession.Transport, AutoClo
      * @param address the destination
      * @param packet  the packet
      * @implSpec Wraps the packet in a datagram, with probe fields while the destination's probe state permits them. The address information
-     *         of a probe names only the destination: this socket keeps no relay connection, so the sender's address and port are left out.
+     *         of a probe names only the destination, without the sender's address and port.
      */
     @Override
     public void send(@NotNull InetSocketAddress address, @NotNull ProviderPacket packet) {

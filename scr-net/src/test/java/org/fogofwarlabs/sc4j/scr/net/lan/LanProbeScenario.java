@@ -48,6 +48,7 @@ import java.util.concurrent.ConcurrentLinkedQueue;
  */
 public final class LanProbeScenario {
     private static final int BYTE_MASK = 0xFF;
+
     /**
      * The positions of the command-line arguments: the mode, the toon, the game name and the local port.
      */
@@ -55,21 +56,25 @@ public final class LanProbeScenario {
     private static final int TOON_ARGUMENT = 1;
     private static final int GAME_NAME_ARGUMENT = 2;
     private static final int PORT_ARGUMENT = 3;
+
     private static final long CAPTURED_MAP_CHECKSUM = LanTestResources.CAPTURED_MAP_CHECKSUM;
     private static final @NotNull String CAPTURED_MAP_MD5 = "725EAA6B3C05137A2ECAF973F1441CA0";
     private static final long CAPTURED_MAP_SIZE = LanTestResources.CAPTURED_MAP_FILE_SIZE;
-    /**
-     * The installation folder, relative to the working directory, that the probe reads while {@code sc4j.data} is not set.
-     */
-    private static final @NotNull String DEFAULT_INSTALLATION_FOLDER = "StarCraft";
     /**
      * The recorded Top vs Bottom game options.
      */
     private static final byte @NotNull [] CAPTURED_GAME_DATA = HexFormat.of().parseHex("0f00010001000000" +
                                                                                        "010101020200010100010000000000320000000000000000");
+
+    /**
+     * The installation folder, relative to the working directory, that the probe reads while {@code sc4j.data} is not set.
+     */
+    private static final @NotNull String DEFAULT_INSTALLATION_FOLDER = "StarCraft";
+
     private static final int JOIN_SECONDS = 180;
     private static final long MILLISECONDS_PER_SECOND = 1000L;
     private static final int GUID_SIZE = 16;
+
     /**
      * The advertised game: subtype, human players, maximum players and map.
      */
@@ -79,6 +84,7 @@ public final class LanProbeScenario {
     private static final @NotNull String ADVERTISED_MAP_NAME = "Bottleneck";
     private static final int ADVERTISED_TILESET = 1;
     private static final int ADVERTISED_MAP_SIZE = 128;
+
     /**
      * The provider packet header: sequence, acknowledgement, class, subtype, sender and flags.
      */
@@ -92,13 +98,16 @@ public final class LanProbeScenario {
      * The payload bytes a trace line shows at most.
      */
     private static final int TRACED_PAYLOAD = 40;
+
     private static final long BROWSE_INTERVAL_MILLISECONDS = 1000;
     private static final long JOIN_POLL_MILLISECONDS = 250;
     private static final long PUMP_INTERVAL_MILLISECONDS = 10;
     private static final int LEAVE_PUMPS = 50;
     private static final long NANOSECONDS_PER_MILLISECOND = 1_000_000L;
+
     private static final char FIRST_PRINTABLE = 0x20;
     private static final char DELETE = 0x7F;
+
     /**
      * The words of a console command with a value: the command and the value.
      */
@@ -106,6 +115,7 @@ public final class LanProbeScenario {
     private static final int COMMAND_WORD = 0;
     private static final int VALUE_WORD = 1;
     private static final @NotNull String SAY_PREFIX = "say ";
+
     private static final @NotNull ConcurrentLinkedQueue<String> INPUT = new ConcurrentLinkedQueue<>();
 
     private static ScrGameRoom.@NotNull State lastState = ScrGameRoom.State.LOBBY;
@@ -446,7 +456,7 @@ public final class LanProbeScenario {
     }
 
     /**
-     * Prints every packet except ordinary turns (too frequent); bare acknowledgements and resend requests included.
+     * Prints every packet except unflagged turns, bare acknowledgements and resend requests included.
      *
      * @param direction the direction, {@code SEND} or {@code RECV}
      * @param packet    the provider packet

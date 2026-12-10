@@ -44,6 +44,7 @@ final class IscriptSoundTest {
      * The seed of the game random generator.
      */
     private static final int RANDOM_SEED = 1;
+
     /**
      * The capacity of the image pool.
      */
@@ -61,6 +62,11 @@ final class IscriptSoundTest {
      */
     private static final int IMAGE_TYPE = 17;
     /**
+     * The sprite type of the sounding sprite, which the sound event does not depend on.
+     */
+    private static final int SPRITE_TYPE = 0;
+
+    /**
      * The script offset of a {@code playsnd} instruction.
      */
     private static final int PLAY_SOUND_OFFSET = 15664;
@@ -72,6 +78,7 @@ final class IscriptSoundTest {
      * The instruction limit of the interrupted sprite execution.
      */
     private static final int INSTRUCTION_LIMIT = 1;
+
     /**
      * The byte size of a RIFF header: the {@code RIFF} tag, the chunk size and the {@code WAVE} tag.
      */
@@ -88,6 +95,7 @@ final class IscriptSoundTest {
      * The byte length of a RIFF tag.
      */
     private static final int TAG_LENGTH = 4;
+
     /**
      * The frame after the first frame.
      */
@@ -100,10 +108,6 @@ final class IscriptSoundTest {
      * The index of the first sound event.
      */
     private static final int FIRST_EVENT = 0;
-    /**
-     * The sprite type of the sounding sprite, which the sound event does not depend on.
-     */
-    private static final int SPRITE_TYPE = 0;
 
     private static @Nullable GameData gameData;
 
@@ -167,7 +171,7 @@ final class IscriptSoundTest {
         Assertions.assertEquals("RIFF", new String(wave, RIFF_TAG_OFFSET, TAG_LENGTH, StandardCharsets.US_ASCII));
         Assertions.assertEquals("WAVE", new String(wave, WAVE_TAG_OFFSET, TAG_LENGTH, StandardCharsets.US_ASCII));
 
-        // The frame increment keeps the sounds: commands raise sounds before it within the same loop iteration.
+        // The frame increment keeps the sounds.
         game.setCurrentFrame(NEXT_FRAME);
 
         Assertions.assertEquals(EMITTED_EVENT_COUNT, sounds.getCount());

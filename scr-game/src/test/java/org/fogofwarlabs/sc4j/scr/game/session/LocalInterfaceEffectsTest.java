@@ -35,13 +35,14 @@ import java.nio.file.Path;
 import java.util.stream.Stream;
 
 /**
- * Checks the local interface effects: attack-alert area marks with their shared finder query state, attack-alert mark decay, and the single-player
- * critter easter egg that kills the critter outside the command stream while the game keeps running and the recorded command stream stays empty.
+ * Checks the local interface effects: attack-alert area marks and their decay, and the single-player critter kill outside the command stream.
  */
 final class LocalInterfaceEffectsTest {
     private static final int MAP_TILE_DIMENSION = 8;
     private static final int MAP_TILE_COUNT = MAP_TILE_DIMENSION * MAP_TILE_DIMENSION;
     private static final int UNIT_POOL_CAPACITY = 5;
+
+    private static final int ATTACK_ALERT_MARK = 100;
     private static final int OVERFLOWING_ALERT_MARK = 0x1FF;
     private static final int FULL_ALERT_MARK = 255;
     /**
@@ -51,10 +52,18 @@ final class LocalInterfaceEffectsTest {
 
     private static final @NotNull String MELEE_MAP_EXTENSION = ".scm";
     private static final @NotNull String SCENARIO_FILE = "staredit\\scenario.chk";
+
     private static final @NotNull String PLAYER_NAME = "tester";
     private static final int GAME_SEED = 777;
     private static final int CRITTER_STARTUP_FRAMES = 5;
     private static final int FINAL_EFFECT_FRAME = 120;
+    /**
+     * The order of a dying unit.
+     */
+    private static final int DIE_ORDER = 0;
+
+    private static final int WORLD_TILE_DIMENSION = 64;
+    private static final int WORLD_TILE_COUNT = WORLD_TILE_DIMENSION * WORLD_TILE_DIMENSION;
 
     private static final int EXTENT_DIMENSION_COUNT = 4;
     private static final int UNIT_RECORD_SIZE = Integer.BYTES + EXTENT_DIMENSION_COUNT * Short.BYTES;
@@ -62,17 +71,9 @@ final class LocalInterfaceEffectsTest {
     private static final int NORMAL_UNIT_EXTENT = 16;
     private static final int WIDE_UNIT_TYPE = 2;
     private static final int WIDE_UNIT_EXTENT = 600;
-    private static final int ATTACK_ALERT_MARK = 100;
-
-    private static final int WORLD_TILE_DIMENSION = 64;
-    private static final int WORLD_TILE_COUNT = WORLD_TILE_DIMENSION * WORLD_TILE_DIMENSION;
-    /**
-     * The order of a dying unit.
-     */
-    private static final int DIE_ORDER = 0;
 
     /**
-     * Tests whether the scenario contains a native critter type.
+     * Checks whether the scenario places a critter.
      *
      * @param map the parsed scenario
      * @return {@code true} if a critter placement is present, {@code false} otherwise
@@ -88,9 +89,9 @@ final class LocalInterfaceEffectsTest {
     }
 
     /**
-     * Tests whether a unit type is one of the native critter types.
+     * Checks whether a unit type is one of the critter types.
      *
-     * @param unitType the unit type ID
+     * @param unitType the unit type id
      * @return {@code true} if the type is a critter, {@code false} otherwise
      */
     private static boolean isCritter(int unitType) {
@@ -99,7 +100,7 @@ final class LocalInterfaceEffectsTest {
     }
 
     /**
-     * Creates a {@link Game} instance with six allocated units and fixture unit extents.
+     * Creates a {@link Game} instance with one allocated unit per position and fixture unit extents.
      *
      * @param positions the sprite positions
      * @param types     the fixture unit types: {@code 0} has 16-pixel extents, {@code 1} has none, and {@code 2} has 600-pixel extents

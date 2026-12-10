@@ -39,12 +39,14 @@ public final class EstablishingShotScreen extends GlueScreen {
      */
     private static final @NotNull String SCRIPT_FOLDER = "rez/";
     private static final @NotNull String SCRIPT_EXTENSION = ".txt";
+    private static final @NotNull String HD_SUFFIX = "_hd";
 
     private static final int VIDEO_CONTROL = 7;
     private static final int TEXT_BOX = 8;
     private static final int BACKGROUND_CONTROL = 9;
     private static final int LOWER_LEFT = 6;
     private static final int DIALOG_WIDTH = 640;
+
     /**
      * The text formats of locations one through six.
      */
@@ -54,6 +56,7 @@ public final class EstablishingShotScreen extends GlueScreen {
             GlueCanvas.FORMAT_MIDDLE | GlueCanvas.FORMAT_CENTER, GlueCanvas.FORMAT_BOTTOM | GlueCanvas.FORMAT_LEFT
     };
     private static final int TEXT_BOX_FORMAT = GlueCanvas.FORMAT_TOP | GlueCanvas.FORMAT_LEFT;
+
     private static final int TEXT_FADE_MILLISECONDS = 500;
     private static final int SCROLL_DELAY_MILLISECONDS = 3000;
     private static final int SCROLL_STEP_MILLISECONDS = 125;
@@ -65,6 +68,7 @@ public final class EstablishingShotScreen extends GlueScreen {
      * The timer that marks the text-box fade interval.
      */
     private static final int FADE_TIMER = 2;
+
     /**
      * The text box takes a quarter of the extra width on its left and three quarters on its right.
      */
@@ -77,9 +81,10 @@ public final class EstablishingShotScreen extends GlueScreen {
      */
     private static final int LOWER_LEFT_RIGHT_MARGIN_DIVISOR = 4;
     private static final int CENTER_DIVISOR = 2;
+
     private static final int OPAQUE_WHITE = 0xFFFFFFFF;
     private static final int ALPHA_MASK = 0xFF;
-    private static final @NotNull String HD_SUFFIX = "_hd";
+
     /**
      * The font color path separators: backslashes become slashes before the palette folder is taken.
      */
@@ -115,7 +120,7 @@ public final class EstablishingShotScreen extends GlueScreen {
      * Creates a {@link EstablishingShotScreen} instance.
      *
      * @param scriptName the script name, for example {@code EstP01} ({@link EstablishingShot#getName})
-     * @param finished   what follows the shot
+     * @param finished   the action run when the shot ends
      */
     public EstablishingShotScreen(@NotNull String scriptName, @NotNull Runnable finished) {
         this(scriptName, null, finished);
@@ -125,8 +130,8 @@ public final class EstablishingShotScreen extends GlueScreen {
      * Creates a {@link EstablishingShotScreen} instance that plays a script with an optional music track.
      *
      * @param scriptName the script name, for example {@code epilog}
-     * @param music      the glue music track, or {@code null} to end the music
-     * @param finished   what follows the script
+     * @param music      the glue music track, or {@code null} to stop the music
+     * @param finished   the action run when the script ends
      */
     public EstablishingShotScreen(@NotNull String scriptName, @Nullable String music, @NotNull Runnable finished) {
         super(DIALOG, PALETTE_FOLDER, null);
@@ -228,7 +233,7 @@ public final class EstablishingShotScreen extends GlueScreen {
 
         this.deadline = page.getDisplayTime() == 0 ? 0 : now + page.getDisplayTime();
 
-        // The text box timers on the client's timer list: the fade from now, the scroll after its delay.
+        // Arm the text box fade from now and the text box scroll after its delay.
         InterfaceTimers timers = this.getContext().getTimers();
 
         this.scrollSteps = 0;
@@ -275,8 +280,7 @@ public final class EstablishingShotScreen extends GlueScreen {
     /**
      * Called by {@link #update} for screen-specific timers.
      * <p>
-     * Updates the page video, closes a clip whose frames cannot be decoded as one that cannot be opened, and advances when its clip or its
-     * display deadline completes.
+     * Updates the page video, closes a clip whose frames cannot be decoded, and advances when the page's clip or display time ends.
      *
      * @param time the time in milliseconds
      * @throws IllegalStateException if no establishing shot is loaded
@@ -401,7 +405,7 @@ public final class EstablishingShotScreen extends GlueScreen {
         float height = control.getHeight();
 
         if (location == TEXT_BOX) {
-            // Draw the text box with the medium font while its fade timer is armed.
+            // The text box uses the normal font and fades in while its fade timer is armed.
             slot = GlueCanvas.NORMAL_FONT;
 
             InterfaceTimers timers = this.getContext().getTimers();

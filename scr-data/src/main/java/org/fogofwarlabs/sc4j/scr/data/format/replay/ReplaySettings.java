@@ -10,15 +10,15 @@ public final class ReplaySettings extends GameSettings {
     private final long subtypeValue;
 
     /**
-     * The standard unit stats option byte, kept with the recorded game options although replay setup does not read it.
+     * The standard unit stats option byte of the recorded game options.
      */
     private final int useStandardUnitStats;
     /**
-     * The fog of war option byte, kept with the recorded game options although replay setup does not read it.
+     * The fog of war option byte of the recorded game options.
      */
     private final int fogOfWarEnabled;
     /**
-     * The fixed positions option byte, kept with the recorded game options although replay setup does not read it.
+     * The fixed positions option byte of the recorded game options.
      */
     private final int useFixedPositions;
     private final int restrictionFlags;
@@ -28,7 +28,7 @@ public final class ReplaySettings extends GameSettings {
     private final int cheatsEnabled;
 
     /**
-     * The victory condition value DWORD, kept with the recorded game options although replay setup does not read it.
+     * The victory condition value DWORD of the recorded game options.
      */
     private final long victoryConditionValue;
 

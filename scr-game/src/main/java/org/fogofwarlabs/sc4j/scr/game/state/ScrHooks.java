@@ -37,8 +37,7 @@ import org.jetbrains.annotations.NotNull;
  * ({@link TransportUpgradeHook}), the Larva and gathering branches of the movement blocking rule ({@link LarvaAndGatheringBlockingHook}) and
  * the producer branch of the placement blocking rule ({@link ProducerAirPlacementHook}); the collision rules over the last two points are
  * {@link #getCollisionRules}. A mod adds further hooks after them. The SC:R points ({@link ScrHookPoints}, the native unit lifecycle among them)
- * are fired through this class; an instance resolves the lists of the points once, when the SC:R game attaches, so a call is an indexed loop
- * without lookup.
+ * are fired through this class; an instance resolves the lists of the points once, when the SC:R game attaches.
  * <p>
  * Determinism contract: the hooks of a point run in registration order inside the simulation frame, at the caller's point; with no hook a
  * notification does nothing, a transport pickup test answers {@code false}, a transport capacity stays the space the type provides, two

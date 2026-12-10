@@ -9,8 +9,7 @@ import org.junit.jupiter.api.function.Executable;
 
 /**
  * A simulation extension of the tests, named by the service file of the tests, whose plugin changes nothing and has no snapshot form: while a
- * thread runs with it ({@link #run}) every game the thread creates has the plugin and cannot snapshot. Otherwise it creates no plugin, so the
- * other tests run without one.
+ * thread runs with it ({@link #run}) every game the thread creates has the plugin and cannot snapshot. Otherwise it creates no plugin.
  */
 public final class SnapshotlessSimulationExtension implements ScrSimulationExtension {
     /**

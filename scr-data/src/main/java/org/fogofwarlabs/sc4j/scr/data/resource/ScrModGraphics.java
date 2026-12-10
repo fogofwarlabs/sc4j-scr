@@ -12,15 +12,13 @@ import java.io.IOException;
 
 /**
  * Names the frame files of an image a mod ships in its jar ({@link ScrModFiles}): the SD frames as a GRP file, and optionally the HD and HD2
- * frames as single-entry ANIM files. The files use the formats the installed data uses, so the simulation (frame count and frame rectangles), the
- * SD renderer (palette indices, team color indices {@code 8..15}) and the HD renderers (block-compressed {@code diffuse} and {@code teamcolor}
- * layers) read them with their existing readers.
+ * frames as single-entry ANIM files. The files use the installed data formats: the GRP gives the frame count, frame rectangles, palette indices
+ * and team color indices {@code 8..15}; the ANIM files give block-compressed {@code diffuse} and {@code teamcolor} layers.
  * <p>
  * An image with turns holds {@code 17} directions per frame set, north through south clockwise; the renderer mirrors directions {@code 17..31}
  * as for an installed image. A shadow is a separate image with the shadow draw function, created by the script of the main image.
  * <p>
- * The SD frames are read once and kept ({@link #loadFrames()}, {@link #loadSheet()}): the game data and the renderers of every game share them, and
- * a client loads them before its first game, so no game reads or decodes them when an image is created or first drawn.
+ * The SD frames are read and decoded by the first call and kept ({@link #loadFrames()}, {@link #loadSheet()}); every game shares them.
  */
 public final class ScrModGraphics {
     /**

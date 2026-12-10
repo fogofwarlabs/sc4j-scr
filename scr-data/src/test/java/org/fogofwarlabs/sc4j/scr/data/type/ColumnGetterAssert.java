@@ -18,8 +18,8 @@ import java.util.function.IntSupplier;
 import java.util.function.Supplier;
 
 /**
- * Asserts that every single-id getter of a typed table returns the same value (width, sign and table quirks) or exception as the {@link DatTable}
- * read of the same column and id, for every id of every column and the ids just outside it.
+ * Asserts that every single-id getter of a typed table returns the same value or exception as the {@link DatTable} read of the same column and
+ * id, inside every column and just outside it.
  */
 final class ColumnGetterAssert {
     private static final @NotNull String UNUSED_PREFIX = "UNUSED";
@@ -28,6 +28,7 @@ final class ColumnGetterAssert {
      * The unit getter of the build-time lookup, which reads the requirement index column from type {@code 228} on.
      */
     private static final @NotNull String BUILD_TIME_LOOKUP = "getBuildTime";
+
     private static final int PROBE_LENGTH = 2048;
     /**
      * The value of every element of a probe trait column, which no DAT probe column holds.
@@ -40,6 +41,7 @@ final class ColumnGetterAssert {
     private static final int PROBE_ID = 200;
     private static final int PROBE_SHIFT = 16;
     private static final int PROBE_MASK = 0xFFFF;
+
     private static final int OUTSIDE_IDS = 3;
     /**
      * The seeds of the generated contents; the zero seed stands for a zero-filled content.
@@ -165,10 +167,8 @@ final class ColumnGetterAssert {
             return new ArrayDatColumn(values);
         };
 
-        // The tables with requirement index columns also take the loader's column names (strings) after the columns, the
-        // tables with a game memory layout an overrun reader, which the probe ids inside the columns never reach, and the
-        // unit table its trait columns, which hold NO_DAT_COLUMN here: a trait getter reads no DAT column. The table's shortest constructor is used,
-        // since the order of getConstructors is not specified.
+        // The tables with requirement index columns also take the loader's column names after the columns, the tables with a game memory layout an
+        // overrun reader that the probe never calls, and the unit table its trait columns, which hold NO_DAT_COLUMN.
         Constructor<?> constructor = Arrays.stream(typeTableClass.getConstructors())
                                            .min(Comparator.comparingInt(Constructor::getParameterCount))
                                            .orElseThrow();
@@ -273,7 +273,7 @@ final class ColumnGetterAssert {
         try {
             return read.getAsInt();
         } catch (RuntimeException exception) {
-            // HotSpot may throw a preallocated exception without message (OmitStackTraceInFastThrow), so only the class is compared.
+            // Only the class: a preallocated exception has no message.
             return exception.getClass().getName();
         }
     }

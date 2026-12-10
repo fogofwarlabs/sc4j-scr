@@ -11,6 +11,7 @@ final class SpriteImageTest {
      * The image type of the fixture image, which the field widths do not depend on.
      */
     private static final int IMAGE_TYPE = 0;
+
     /**
      * An int with every bit set, which a signed byte field also reads back.
      */
@@ -39,6 +40,7 @@ final class SpriteImageTest {
      * A value past the byte range whose low byte is {@code 1}.
      */
     private static final int BYTE_OVERFLOW = 257;
+
     /**
      * The largest unsigned word.
      */
@@ -55,6 +57,7 @@ final class SpriteImageTest {
      * The frame index of the largest unsigned word base plus offset {@code 1}, which wraps to a word.
      */
     private static final int WRAPPED_FRAME_INDEX = 0;
+
     /**
      * The largest wait byte.
      */

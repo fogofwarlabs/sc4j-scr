@@ -29,13 +29,17 @@ import java.io.IOException;
 final class CloakingCommandTest {
     private static final int UNIT_POSITION_X = 3640;
     private static final int UNIT_POSITION_Y = 2280;
+
     private static final int ENERGY_FRACTION_BITS = 8;
     private static final int INITIAL_ENERGY = 200 << ENERGY_FRACTION_BITS;
+
     private static final int RETAINED_SECONDARY_STATE = 7;
     private static final int RETAINED_SECONDARY_POSITION = 0x028E0141;
+
     private static final int FIRST_SELECTION_POSITION = 0;
     private static final int SECOND_SELECTION_POSITION = 1;
     private static final int HANDLE_WIDTH_BYTES = 2;
+
     private static final int CLOAK_ORDER = 109;
     private static final int DECLOAK_ORDER = 110;
 
@@ -56,6 +60,7 @@ final class CloakingCommandTest {
 
         gameData = null;
     }
+
 
     private static @NotNull Unit selectUnit(@NotNull Game game, int type, int owner) {
         Unit unit = RunningGameScenario.createUnit(game, type, UNIT_POSITION_X, UNIT_POSITION_Y, owner);
@@ -90,6 +95,7 @@ final class CloakingCommandTest {
     void closeGame() {
         this.runtime = null;
     }
+
 
     @Test
     void cloak_should_charge_infested_kerrigan_once_and_keep_energy_when_decloaking() {

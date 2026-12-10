@@ -28,7 +28,9 @@ final class SelectionBoxDrag implements PointerDrag {
 
 
     /**
-     * Does nothing: the map view moves the box's corner with the pointer.
+     * Follows a pointer move while the drag runs.
+     * <p>
+     * Does nothing.
      *
      * @param x the pointer column
      * @param y the pointer row
@@ -38,10 +40,12 @@ final class SelectionBoxDrag implements PointerDrag {
     }
 
     /**
-     * Selects with the box at a left release.
+     * Takes a button release while the drag runs and runs the drag's release action if the release ends the drag.
+     * <p>
+     * A left release ends the drag and selects with the box.
      *
      * @param event the button release
-     * @return {@code true} for a left release, {@code false} otherwise
+     * @return {@code true} if the release ended the drag, {@code false} if the drag goes on
      */
     @Override
     public boolean release(@NotNull InputEvent event) {
@@ -55,7 +59,7 @@ final class SelectionBoxDrag implements PointerDrag {
     }
 
     /**
-     * Closes the box without a selection.
+     * Drops the drag without its release action.
      */
     @Override
     public void cancel() {

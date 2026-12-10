@@ -34,8 +34,8 @@ import java.nio.ByteOrder;
 import java.nio.ReadOnlyBufferException;
 
 /**
- * Checks scheduler counters, region strength, independent state snapshots, and the computer saved-format bytes, owned buffer ranges and
- * retained prefix after a typed restoration fails, and the computer orders, unit status and random state of a recorded Terran-versus-computer replay.
+ * Checks the scheduler counters, regional strength and state snapshots of the computer-player phase, the computer save sections, and the orders,
+ * unit status and random state of a recorded Terran-versus-computer replay.
  */
 final class ComputerPlayerPhaseTest {
     /**
@@ -213,6 +213,9 @@ final class ComputerPlayerPhaseTest {
 
     private static @Nullable GameData saveGameData;
 
+    private @Nullable ComputerPlayerPhase phase;
+    private @Nullable SaveReferences references;
+
     private enum ComputerSaveRange {
         MILITARY,
         GUARDS,
@@ -267,6 +270,7 @@ final class ComputerPlayerPhaseTest {
         }
     }
 
+
     /**
      * Returns the installed game data of the computer save tests, which the first call loads.
      *
@@ -317,9 +321,6 @@ final class ComputerPlayerPhaseTest {
             Assertions.assertEquals(SENTINEL, actual.get(index), "Trailing byte " + index);
         }
     }
-
-    private @Nullable ComputerPlayerPhase phase;
-    private @Nullable SaveReferences references;
 
     /**
      * Creates the computer-player phase and the save references that the computer save tests write and read, on the installed game data.

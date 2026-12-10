@@ -27,8 +27,8 @@ import org.junit.jupiter.api.*;
 import java.io.IOException;
 
 /**
- * Verifies Nuclear Silo storage, the {@link ScrOrderIds#NUKE_LAUNCH} arrival timing gate ({@link GameRulesVersion#detonatesOnArrival}) in a running
- * game and the automatic cloaking of computer units approaching a nuclear strike target.
+ * Verifies Nuclear Silo storage, the {@link ScrOrderIds#NUKE_LAUNCH} arrival timing and the automatic cloaking of computer units casting a nuclear
+ * strike.
  */
 @RequiresInstallation
 final class UnitNuclearTest {

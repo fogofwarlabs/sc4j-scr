@@ -10,6 +10,7 @@ import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
+import org.fogofwarlabs.sc4j.scr.game.terrain.MapTileFlags;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -65,7 +66,7 @@ public final class ScrSightSystem implements GameSystem, StateHashContributor, S
     /**
      * Resolves what this system uses from the game. Called once, after every system exists.
      * <p>
-     * The sight system uses nothing from the engine game: world initialization installs its coverage.
+     * Does nothing.
      *
      * @param game the game
      */
@@ -77,6 +78,7 @@ public final class ScrSightSystem implements GameSystem, StateHashContributor, S
      * Mixes this part of the simulation state into the hash.
      * <p>
      * Mixes whether the sight coverage is installed, then the shared vision mask of every player slot and the records of every sight radius.
+     * The cached tile flags of a record leave out the temporary creep bit ({@link MapTileFlags#TEMPORARY_CREEP}).
      *
      * @param hash the hash being computed
      */
@@ -101,7 +103,9 @@ public final class ScrSightSystem implements GameSystem, StateHashContributor, S
 
             for (int recordIndex = 0; recordIndex < count; recordIndex++) {
                 for (int fieldIndex = 0; fieldIndex < SightCoverage.RECORD_FIELD_COUNT; fieldIndex++) {
-                    hash.mix(sightCoverage.getRecordField(radiusIndex, recordIndex, fieldIndex));
+                    int value = sightCoverage.getRecordField(radiusIndex, recordIndex, fieldIndex);
+
+                    hash.mix(fieldIndex == SightCoverage.RECORD_FIELD_CACHED_FLAGS ? value & ~MapTileFlags.TEMPORARY_CREEP : value);
                 }
             }
         }
@@ -124,11 +128,10 @@ public final class ScrSightSystem implements GameSystem, StateHashContributor, S
     }
 
     /**
-     * Reads this part of the simulation state back, replacing the current values: the state of an installed sight coverage
-     * ({@link SightCoverage#readSnapshot}).
+     * Reads this part of the simulation state back, replacing the current values.
      *
      * @param reader the reader of the snapshot
-     * @throws IOException if the snapshot ends early, its sight coverage is installed where this system's is not or the other way round, or it holds another number of sight records
+     * @throws IOException if the snapshot ends early or its values do not fit this part
      */
     @Override
     public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {

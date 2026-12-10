@@ -84,7 +84,7 @@ final class UnitCompletionTest {
 
     private static final int BUILDING_ABILITY_FLAG = 1;
     /**
-     * The unit types of the first phase capture that it skips.
+     * The first and last unit type that the first phase capture skips.
      */
     private static final int FIRST_SKIPPED_TYPE = 203;
     private static final int LAST_SKIPPED_TYPE = 213;
@@ -261,8 +261,7 @@ final class UnitCompletionTest {
 
             Assertions.assertNotNull(unit);
 
-            game.getUnitCompletion().initializeBeforePlacement(new UnitCreationContext(false, false, false, true, OWNER), unit,
-                                                               INSTRUCTION_LIMIT);
+            game.getUnitCompletion().initializeBeforePlacement(new UnitCreationContext(false, false, false, true, OWNER), unit, INSTRUCTION_LIMIT);
 
             Assertions.assertNotNull(gameData);
             Assertions.assertEquals(gameData.getUnits().get("Hit Points", unitType), unit.getHitPoints());

@@ -10,11 +10,9 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Writes the image files a mod ships for its added images ({@link org.fogofwarlabs.sc4j.scr.data.resource.ScrModGraphics}) in the formats the
- * readers of this package read: SD frames as a GRP file ({@link GrpFile}), block-compressed DXT5 textures ({@link DdsFile}) and single-entry
- * HD frame files ({@link AnimFile}), and interface sheets of DDS frames ({@link DdsGrpFile}) for its command icons and wireframes. A mod's
- * build-time art converter writes its frame files with them, a mod may encode SD frames that it
- * quantizes when it loads, and the tests that check added images generate their frames with them; nothing here reads or copies an installed file.
+ * Writes the image files of a mod's added images ({@link org.fogofwarlabs.sc4j.scr.data.resource.ScrModGraphics}) in the formats the readers of
+ * this package read: SD frames as a GRP file ({@link GrpFile}), block-compressed DXT5 textures ({@link DdsFile}), single-entry HD frame files
+ * ({@link AnimFile}) and interface sheets of DDS frames ({@link DdsGrpFile}).
  */
 public final class ImageFileWriterUtils {
     /**
@@ -39,12 +37,13 @@ public final class ImageFileWriterUtils {
      */
     public static final int ANIM_FRAME_CANVAS_PLACED = 1;
     /**
-     * The version word of a {@code .dds.grp} sheet whose texture scale is in its low four bits, as the installed interface sheets have it
-     * ({@code 0x1001} SD, {@code 0x1002} HD2, {@code 0x1004} HD).
+     * The version word of a {@code .dds.grp} sheet whose low four bits hold the texture scale ({@code 0x1001} SD, {@code 0x1002} HD2,
+     * {@code 0x1004} HD).
      */
     public static final int DDS_GRP_SCALED_VERSION = 0x1000;
 
     private static final int BYTE_MASK = 0xFF;
+
     private static final int GRP_HEADER_SIZE = 6;
     private static final int GRP_FRAME_HEADER_SIZE = 8;
     private static final int GRP_TRANSPARENT_PACKET = 0x80;
@@ -61,13 +60,18 @@ public final class ImageFileWriterUtils {
     private static final int DDS_RESERVED_WORDS = 11;
     private static final int DDS_PIXEL_FORMAT_TAIL_WORDS = 5;
     private static final int DDS_TAIL_WORDS = 4;
+    private static final int DDS_HEIGHT_OFFSET = 12;
+    private static final int DDS_WIDTH_OFFSET = 16;
+
     private static final int BLOCK_SIZE = 4;
     private static final int BLOCK_PIXELS = BLOCK_SIZE * BLOCK_SIZE;
     private static final int DXT5_BLOCK_BYTES = 16;
+
     private static final int ALPHA_INDEX_BITS = 3;
     private static final int ALPHA_STEPS = 7;
     private static final int COLOR_INDEX_BITS = 2;
     private static final int COLOR_STEPS = 3;
+
     private static final int RED_BITS = 5;
     private static final int GREEN_BITS = 6;
     private static final int GREEN_SHIFT = 5;
@@ -89,8 +93,6 @@ public final class ImageFileWriterUtils {
 
     private static final int DDS_GRP_HEADER_SIZE = 8;
     private static final int DDS_GRP_FRAME_HEADER_SIZE = 12;
-    private static final int DDS_HEIGHT_OFFSET = 12;
-    private static final int DDS_WIDTH_OFFSET = 16;
 
     /**
      * Encodes SD frames as a GRP file: each frame's opaque rectangle (palette index {@code 0} is transparent) with transparent and literal runs.
@@ -159,9 +161,10 @@ public final class ImageFileWriterUtils {
 
     /**
      * Encodes an RGBA image as a DDS file of one DXT5 level: per 4 by 4 block the alpha between the block's lowest and highest alpha in eight
-     * steps and the color between the block's lowest and highest channels in four steps. When alpha is coverage, the color range of a block
-     * covers its visible pixels only (all pixels if none is visible), so the transparent pixels around a sprite take no color steps from it; a
-     * layer whose alpha holds other data (a normal or depth value) keeps the range of all pixels.
+     * steps and the color between the block's lowest and highest channels in four steps.
+     * <p>
+     * With coverage alpha the color range of a block covers its visible pixels only, or all pixels if none is visible; otherwise it covers all
+     * pixels.
      *
      * @param width         the width, a multiple of {@code 4}
      * @param height        the height, a multiple of {@code 4}
@@ -353,6 +356,7 @@ public final class ImageFileWriterUtils {
         int top = rectangle[1];
         int frameWidth = rectangle[2];
         int frameHeight = rectangle[3];
+
         ByteArrayOutputStream lines = new ByteArrayOutputStream();
         int[] lineOffsets = new int[frameHeight];
 

@@ -197,6 +197,7 @@ public final class PlayerTechnology implements ContextDwordTable, GameContextByt
         return playerIndex >= 0 && playerIndex < PlayerTable.PLAYER_SLOTS && technology < TechdataDat.TECH_COUNT;
     }
 
+
     /**
      * The expansion BYTE of the game context, shared with {@link PlayerUpgrades}.
      */
@@ -323,7 +324,7 @@ public final class PlayerTechnology implements ContextDwordTable, GameContextByt
      * @param playerIndex the original player DWORD, without truncation
      * @param technology  the original technology WORD
      * @param researched  whether the research is complete
-     * @throws UnsupportedOperationException if the expansion gate keeps the write and the addressed byte lies past the game context, or outside the technology tables without a game context
+     * @throws UnsupportedOperationException if a kept write addresses a byte past the game context, or outside the tables without a game context
      */
     public void setResearched(int playerIndex, int technology, boolean researched) {
         this.storeResearched(playerIndex, technology, researched ? RESEARCHED : 0);
@@ -409,10 +410,13 @@ public final class PlayerTechnology implements ContextDwordTable, GameContextByt
     }
 
     /**
-     * Reads a byte of the technology tables by its game-context offset, as an EUD read of the game-data block does.
+     * Reads one byte of the game context.
+     * <p>
+     * The offset lies in the technology tables ({@link #hasContextOffset(int)}).
      *
-     * @param contextOffset a game-context offset accepted by {@link #hasContextOffset(int)}
+     * @param contextOffset a game-context offset this instance serves
      * @return the unsigned byte
+     * @throws IllegalArgumentException if the offset lies outside the technology tables
      */
     @Override
     public int readContextByte(int contextOffset) {
@@ -430,11 +434,13 @@ public final class PlayerTechnology implements ContextDwordTable, GameContextByt
     }
 
     /**
-     * Writes a byte of the technology tables by its game-context offset, as an EUD write of the game-data block does: the byte is stored unchanged,
-     * without the setters' write gates.
+     * Writes one byte of the game context.
+     * <p>
+     * The offset lies in the technology tables ({@link #hasContextOffset(int)}); the byte is stored unchanged, without the setters' write gates.
      *
-     * @param contextOffset a game-context offset accepted by {@link #hasContextOffset(int)}
-     * @param value         the byte value
+     * @param contextOffset a game-context offset this instance serves
+     * @param value         the byte in the low eight bits
+     * @throws IllegalArgumentException if the offset lies outside the technology tables
      */
     @Override
     public void writeContextByte(int contextOffset, int value) {
@@ -496,7 +502,7 @@ public final class PlayerTechnology implements ContextDwordTable, GameContextByt
      * @param playerIndex the original player DWORD, without truncation
      * @param technology  the original technology WORD
      * @param value       the researched byte
-     * @throws UnsupportedOperationException if the expansion gate keeps the write and the addressed byte lies past the game context, or outside the technology tables without a game context
+     * @throws UnsupportedOperationException if a kept write addresses a byte past the game context, or outside the tables without a game context
      */
     private void storeResearched(int playerIndex, int technology, int value) {
         technology &= WORD_MASK;

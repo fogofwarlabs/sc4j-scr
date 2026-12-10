@@ -25,10 +25,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Executes the normal starting-unit dispatcher.
+ * Creates the starting units of a game: the start depots, the Zerg Overlords and the start workers.
  * <p>
- * The caller supplies the established player records, game RNG at this phase, and the sixteen start position WORDs of the game context. This does not
- * infer a seed from the replay header or complete the surrounding world loader.
+ * The caller supplies the player records, the game random generator in its initialization scope and the sixteen start position WORDs of the game.
  */
 public final class StartingUnitLoader {
     /**
@@ -65,7 +64,7 @@ public final class StartingUnitLoader {
     private static final int WORD_MASK = 0xFFFF;
 
     /**
-     * Retains one actual starting constructor request and its completed placement and random-state record.
+     * Retains one starting unit request with its placement and random state outcome.
      */
     public static final class Creation {
         private final int unitType;
@@ -320,7 +319,7 @@ public final class StartingUnitLoader {
 
         /**
          * Counts the slots of a force with a race: the team's slots {@code (force - 1) * size} to {@code (force - 1) * size + size - 1} of the slot
-         * races; a slot past the eighth reads the force's first slot instead, as the native bounds branch does.
+         * races; a slot past the eighth reads the force's first slot instead.
          *
          * @param force the force {@code 1} to {@code 4}
          * @param race  the race BYTE compared with the slot races
@@ -345,10 +344,10 @@ public final class StartingUnitLoader {
     }
 
     /**
-     * Creates depots and workers in the original descending player order.
+     * Creates depots and workers in descending player order.
      *
      * @param creation         the unit creation inputs
-     * @param game             the initialized native creation and completion contexts
+     * @param game             the initialized game
      * @param settings         the established starting-unit mode and per-player overrides
      * @param startPositions   the eight horizontal/vertical WORD coordinate pairs
      * @param teamStart        the team game's input (a team game), or {@code null}
@@ -373,8 +372,6 @@ public final class StartingUnitLoader {
 
         UnitAccounting accounting = game.getPlayerTable().getUnitAccounting();
 
-        // The world creation (ReplayLoaderUtils, GameLoader.initializeMapObjects) sets the accounting and populates the foliage
-        // grid before the starting units.
         if (accounting == null) {
             throw Exceptions.newIllegalStateException("The unit accounting is initialized with the game, before the starting units.");
         }

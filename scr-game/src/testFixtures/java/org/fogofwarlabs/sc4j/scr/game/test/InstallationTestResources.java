@@ -132,7 +132,7 @@ public final class InstallationTestResources implements AutoCloseable, Closeable
             entry.getValue().release();
         }
 
-        // The start counts show whether the tests of this JVM simulated each shared replay once.
+        // Writes the start count of each shared replay run.
         if (!this.replayRuns.isEmpty()) {
             IgnoreException.execute(
                     () -> Files.writeString(TestResultUtils.getResultPath(SHARED_RUNS_FILE), starts, StandardCharsets.UTF_8)

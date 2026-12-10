@@ -32,7 +32,7 @@ import org.jetbrains.annotations.Nullable;
  */
 public final class UnitLifecycle {
     /**
-     * The sight descriptor index of a retained dying sprite.
+     * The sight descriptor index of the sprite of a dying unit.
      */
     private static final int DEAD_UNIT_SIGHT_RADIUS_INDEX = 1;
 
@@ -564,7 +564,6 @@ public final class UnitLifecycle {
 
         ScrUnitTypeView units = this.game.requireGameData().getUnitTypes();
 
-        // The worker test reads no state that the references change, so it is made only for a unit that holds one.
         if ((unit.getTargetResourceUnit() == target || unit.isGatheringResource() && unit.getGatherTarget() == target) &&
             (units.getFlags(unit.getUnitId()) & UnitTypeFlags.WORKER) != 0) {
             if (unit.getTargetResourceUnit() == target) {

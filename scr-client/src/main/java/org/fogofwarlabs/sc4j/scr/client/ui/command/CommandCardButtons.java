@@ -62,7 +62,7 @@ public final class CommandCardButtons {
         }
 
         /**
-         * @return {@code false} always: the press runs at once, and a targeting button starts the card's own targeting mode
+         * @return {@code false}
          */
         @Override
         public boolean isTargeted() {
@@ -70,12 +70,13 @@ public final class CommandCardButtons {
         }
 
         /**
-         * Submits the action's commands: presses the slot through the command input ({@link CommandInput#pressSlot}).
+         * Submits the action's commands. A targeted action stays the pending action of the issuer's {@link org.fogofwarlabs.sc4j.engine.client.command.TargetingMode} while it is issued; if it
+         * refuses the target, it keeps waiting for another.
          *
-         * @param issuer the issuer: the local player, the selection and the command sink
+         * @param issuer the issuer with the local player, the selection and the command sink
          * @param target the target the player pointed at, or {@code null} for an action without a target
-         * @param queued whether the commands queue after the units' current orders (Shift held)
-         * @return {@code true} always: the action takes no target
+         * @param queued whether the commands queue after the units' current orders
+         * @return {@code true}
          */
         @Override
         public boolean issue(@NotNull CommandIssuer issuer, @Nullable CommandTarget target, boolean queued) {
@@ -120,6 +121,7 @@ public final class CommandCardButtons {
     private static int getSlot(@NotNull CommandButton button) {
         return button.getRow() * CommandCard.COLUMNS + button.getColumn();
     }
+
 
     private final @NotNull ConsoleModel console;
     private final @NotNull CommandIssuer issuer;

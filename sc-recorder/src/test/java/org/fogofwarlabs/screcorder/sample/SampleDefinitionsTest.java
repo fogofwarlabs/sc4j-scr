@@ -34,14 +34,15 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Checks that the players, units, random, frame and trigger samplers read their memory and that their samples round-trip, keep canonical keys and
- * wire widths and validate their payloads.
+ * Checks that the players, units, random, frame and trigger samplers read their memory and that their samples round-trip,
+ * keep canonical keys and wire widths and validate their payloads.
  */
 final class SampleDefinitionsTest {
     private static final int PLAYER_CONTEXT_BYTES = 0x31F4;
     private static final int PLAYER_ROW_BYTES = 53;
     private static final int PLAYER_GAS_OFFSET = 0x30;
     private static final int PLAYER_PROTOSS_SUPPLY_CAP_OFFSET = 0x31D4;
+
     private static final int UNIT_ACTIVE_OFFSET = 0x18;
     private static final int UNIT_GENERATION_OFFSET = 0xE9;
     private static final int UNIT_TYPE_OFFSET = 0x8C;
@@ -51,9 +52,11 @@ final class SampleDefinitionsTest {
     private static final int UNIT_TARGET_POINTER_OFFSET = 0x80;
     private static final int UNIT_TARGET_X_OFFSET = 0x78;
     private static final int UNIT_STATUS_OFFSET = 0x140;
+
     private static final int RANDOM_BLOCK_BYTES = 16;
     private static final int RANDOM_TOTAL_OFFSET = 8;
     private static final int RANDOM_GATE_OFFSET = 12;
+
     private static final long MODULE_BASE = 0x140000000L;
     private static final long CONTEXT_ADDRESS = 0x200000000L;
     private static final long POOL_ADDRESS = 0x300000000L;
@@ -66,16 +69,20 @@ final class SampleDefinitionsTest {
     private static final long SIMULATION_COUNTER_OFFSET = 0xE77FC0;
     private static final long GAME_CLOCK_OFFSET = 0xE608;
     private static final long UNIT_CAPACITY_OFFSET = 0xE7E024;
+
     private static final long TRIGGER_CYCLE_OFFSET = 0x10B0D30;
     private static final long TRIGGER_WAIT_OFFSET = 0x10B0E10;
     private static final long LOCAL_PLAYER_OFFSET = 0xDD5B5C;
     private static final long MULTIPLAYER_FLAG_OFFSET = 0x10908DC;
     private static final long REPLAY_FLAG_OFFSET = 0x1095864;
+
     private static final long REGION_MODULE_BASE = 0x100000;
     private static final long REGION_CONTEXT_ADDRESS = 0x200000;
+
     private static final int PLAYER_COUNT = 8;
     private static final int LOCAL_PLAYER_BLOCK_BYTES = 3 * Integer.BYTES;
     private static final int STORM_PLAYER_OFFSET = 2 * Integer.BYTES;
+
     private static final int FRAME_PAYLOAD_BYTES = 28;
     private static final int TRIGGERS_PAYLOAD_BYTES = 52;
 

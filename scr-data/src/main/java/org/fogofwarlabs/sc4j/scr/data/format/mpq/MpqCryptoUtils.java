@@ -21,9 +21,11 @@ public final class MpqCryptoUtils {
     private static final int HASH_SEED_2 = 0xEEEEEEEE;
     private static final int SEED_2_SHIFT = 5;
     private static final int SEED_2_INCREMENT = 3;
+
     private static final int KEY_SHIFT_LEFT = 0x15;
     private static final int KEY_INCREMENT = 0x11111111;
     private static final int KEY_SHIFT_RIGHT = 0x0B;
+
     private static final int BYTE_MASK = 0xFF;
     private static final int MAXIMUM_NAME_BYTE = 0xFF;
 

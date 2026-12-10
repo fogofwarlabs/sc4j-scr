@@ -20,6 +20,7 @@ final class TilesSampleTest {
     private static final long MODULE_BASE = 0x140000000L;
     private static final long CONTEXT_ADDRESS = 0x200000000L;
     private static final long TILES_ADDRESS = 0x300000000L;
+
     private static final int CONTEXT_BYTES = 0x100;
     private static final int MAP_WIDTH_OFFSET = 0xE4;
     private static final int MAP_HEIGHT_OFFSET = 0xE6;

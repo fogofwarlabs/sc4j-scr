@@ -14,8 +14,7 @@ public final class GameMapScenario {
     private static final int FIRST_TERRAIN_TILE_ID = 32;
 
     /**
-     * Finds an installed tile with the requested height at the given miniature position using the existing raw height API. Raw height megatiles
-     * outside VF4 are omitted; no match returns {@code -1}, which the behavior test must reject.
+     * Finds an installed tile with the requested height at the given miniature position. Raw height megatiles outside VF4 are skipped.
      *
      * @param terrain   the borrowed terrain resources
      * @param positionX the horizontal pixel position
@@ -51,7 +50,7 @@ public final class GameMapScenario {
     }
 
     /**
-     * Sets every overlay ID after validating their extent and range; the overlays are initialized first when the map has none.
+     * Sets every overlay ID after validating their extent and range. A map without overlays has them initialized first.
      *
      * @param map     the map receiving the IDs
      * @param tileIds the overlay IDs

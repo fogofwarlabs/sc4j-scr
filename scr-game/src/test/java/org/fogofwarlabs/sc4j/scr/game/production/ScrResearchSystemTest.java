@@ -26,10 +26,7 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 
 /**
- * Checks that the SC:R research system runs the native Tech, Upgrade, Cancel Tech and Cancel Upgrade commands through the player actions: the
- * requirements and the cost of a start, Cancel Tech only a tech and Cancel Upgrade only an upgrade of a completed building, with a full refund, a
- * producer of another player refused, a preview that gets the verdict of the execution and changes nothing, and a request without command that
- * cancels whichever research runs.
+ * Checks the native Tech, Upgrade, Cancel Tech and Cancel Upgrade commands that the SC:R research system runs through the player actions.
  */
 @RequiresInstallation
 final class ScrResearchSystemTest {
@@ -37,10 +34,12 @@ final class ScrResearchSystemTest {
      * The instruction limit of the running frame.
      */
     private static final int INSTRUCTION_LIMIT = 10000;
+
     /**
      * The minerals and gas of a player who pays a research or an upgrade.
      */
     private static final int AMPLE_RESOURCES = 1000;
+
     /**
      * The maximum level of the upgrade of the upgrade checks.
      */
@@ -104,6 +103,7 @@ final class ScrResearchSystemTest {
         Assertions.assertSame(expected.getRequirement(), actual.getRequirement());
         Assertions.assertSame(expected.getResourceKind(), actual.getResourceKind());
     }
+
 
     @Test
     void start_research_should_give_the_preview_of_the_tech_command_the_verdict_of_its_execution() throws IOException {

@@ -788,7 +788,7 @@ public final class ScrOrders {
     }
 
     /**
-     * Returns the identity of a orders.dat entry.
+     * Returns the identity of an orders.dat entry.
      *
      * @param nativeId the orders.dat entry, from {@code 0} to {@code COUNT - 1}
      * @return the identity

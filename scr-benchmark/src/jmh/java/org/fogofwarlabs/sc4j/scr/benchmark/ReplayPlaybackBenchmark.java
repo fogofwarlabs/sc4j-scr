@@ -17,11 +17,11 @@ import java.nio.file.Path;
 import java.util.concurrent.TimeUnit;
 
 /**
- * Measures the simulation speed: plays a replay headless in replay mode and reports milliseconds per {@value #FRAMES_PER_OPERATION} frames.
+ * Measures the headless replay simulation in milliseconds per {@value #FRAMES_PER_OPERATION} frames.
  * <p>
- * One operation steps {@value #FRAMES_PER_OPERATION} frames. Replay parsing and game creation run in the setup and are not measured; when fewer than
- * {@value #FRAMES_PER_OPERATION} frames of the replay remain, the setup restarts the replay. The installation comes from the system property
- * {@value #DATA_PROPERTY}; the {@code replay} parameter names the replay files.
+ * One operation steps {@value #FRAMES_PER_OPERATION} frames. Replay parsing and game creation run in the setup and are not measured.
+ * The setup restarts the replay when fewer than {@value #FRAMES_PER_OPERATION} frames remain.
+ * The installation comes from the system property {@value #DATA_PROPERTY}; the {@code replay} parameter names the replay files.
  */
 @State(Scope.Benchmark)
 @BenchmarkMode(Mode.AverageTime)
@@ -36,13 +36,14 @@ public class ReplayPlaybackBenchmark {
     public static final @NotNull String DATA_PROPERTY = "sc4j.data";
 
     private static final int FRAMES_PER_OPERATION = 1000;
+    private static final int MAXIMUM_STALLED_STEPS = 10_000;
+
     private static final int VIEWPORT_WIDTH = 640;
     private static final int VIEWPORT_HEIGHT = 480;
     private static final int INSTRUCTION_LIMIT = 100_000;
-    private static final int MAXIMUM_STALLED_STEPS = 10_000;
 
     /**
-     * The replay file to play; set by JMH from the {@code replay} parameter.
+     * The replay file to play, set by JMH from the {@code replay} parameter.
      */
     @Param("")
     public @Nullable String replay;
@@ -105,8 +106,8 @@ public class ReplayPlaybackBenchmark {
     }
 
     /**
-     * Starts the replay from its first frame when fewer than {@value #FRAMES_PER_OPERATION} frames remain; the replay started before closes
-     * ({@link ReplayRuntime#close()}).
+     * Starts the replay from its first frame when fewer than {@value #FRAMES_PER_OPERATION} frames remain.
+     * The previously started replay is closed with {@link ReplayRuntime#close()}.
      *
      * @throws IOException           if a required installed resource cannot be loaded
      * @throws IllegalStateException if the inputs are not loaded or the replay starts no replay session

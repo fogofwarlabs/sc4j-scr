@@ -26,12 +26,15 @@ import java.io.IOException;
 final class UnitSlidingTest {
     private static final int MAP_DIMENSION = 16;
     private static final int MAP_TILE_COUNT = MAP_DIMENSION * MAP_DIMENSION;
+
     private static final int UNIT_POSITION = 100;
     private static final int DESTINATION_X = 200;
     private static final int FIXED_POSITION_SHIFT = 8;
+
     private static final int ESCAPE_SPEED = 700;
     private static final int INSTRUCTION_LIMIT = 100;
     private static final int SATURATED_PATH_COUNTDOWN = 255;
+
     /**
      * The path ages below and at the age from which a zero-speed slide no longer continues on its path.
      */
@@ -154,7 +157,6 @@ final class UnitSlidingTest {
                 PathPool pathPool = game.getPathSystem().getPathPool();
 
                 Assertions.assertNotNull(pathPool);
-
                 Assertions.assertEquals(pathIndex, pathPool.getFirstFreeIndex());
             }
         }

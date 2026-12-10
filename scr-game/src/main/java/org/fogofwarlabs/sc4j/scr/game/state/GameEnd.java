@@ -13,13 +13,12 @@ public enum GameEnd {
     EUD_FAILURE,
     /**
      * A Restart Game command ran outside a network session ({@link Game#end(GameEnd)}): the commands and the turn step of its game
-     * loop complete, and the frame does not run. A replay's restart then reloads its scenario from the replay file, which
-     * fails, so replay playback ends at that frame and the menus show the scenario load error.
+     * loop complete, and the frame does not run. Replay playback ends at that frame.
      */
     RESTART,
     /**
-     * The local participant is no longer in the network session of the game (its own leave, or a drop by the others): the turn step whose
-     * receive found the departure runs no command, and the game takes no further frame.
+     * The local participant left the network session of the game (its own leave, or a drop by the others): the turn step whose receive
+     * found the departure runs no command, and the game takes no further frame.
      */
     LEFT_NETWORK
 }

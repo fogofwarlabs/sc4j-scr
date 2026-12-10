@@ -441,6 +441,7 @@ public final class GameTestResources {
     private static final @NotNull String SAVES_FOLDER = "saves/";
     private static final @NotNull String REPLAY_SUFFIX = ".rep";
     private static final char EXTENSION_SEPARATOR = '.';
+
     /**
      * The name suffix of a compressed native capture.
      */

@@ -28,14 +28,13 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * The drawing surface of the glue screens: the interface space of {@code 480} lines ({@code 640} wide in SD, the window's aspect in HD)
- * mapped to the framebuffer, the images of the current asset set ({@code SD/}, {@code HD2/} or the bare HD path, with the
- * locale folder first), the four glue fonts and text in the colors of the current glue palette.
+ * Draws the glue screens: the interface space of {@code 480} lines ({@code 640} wide in SD, the window's aspect in HD) mapped to the
+ * framebuffer, the images of the current asset set ({@code SD/}, {@code HD2/} or the bare HD path, with the locale folder first), the four
+ * glue fonts and text in the colors of the current glue palette.
  * <p>
- * The glue canvas is an engine {@link Canvas} whose drawing coordinates are interface pixels: every {@link Canvas} operation
- * (textures, rectangles, outlines, lines, the clip) is scaled and offset onto the interface renderer, so the glue painters and the
- * dialog controls draw through the engine canvas API. Images of the glue's texture caches keep their texture names
- * ({@link #drawImage}, {@link #drawTexture(Texture, float, float, float, float, int)}): the documented fast path of the GL canvas.
+ * The glue canvas is an engine {@link Canvas} whose drawing coordinates are interface pixels: every {@link Canvas} operation (textures,
+ * rectangles, outlines, lines, the clip) is scaled and offset onto the interface renderer. Images of the glue's texture caches keep their
+ * texture names ({@link #drawImage}, {@link #drawTexture(Texture, float, float, float, float, int)}).
  */
 public final class GlueCanvas implements AutoCloseable, Canvas, InterfaceTransform, DialogPainter {
     /**
@@ -128,6 +127,7 @@ public final class GlueCanvas implements AutoCloseable, Canvas, InterfaceTransfo
     private static final int TINT_CHANNELS = 3;
     private static final int CHANNEL_MAXIMUM = DialogPainter.BYTE_MASK;
     private static final int BORDER_SIDES = 2;
+
     /**
      * The rows of a bar frame's rounded end kept at their size at its top and at its bottom when the bar is stretched to another height
      * ({@link #drawBar(String, int, float, float, float, float, int)}); the rows between are its straight sides.
@@ -135,13 +135,16 @@ public final class GlueCanvas implements AutoCloseable, Canvas, InterfaceTransfo
     private static final float BAR_CORNER = 4;
     private static final int BAR_SLICE_COUNT = 3;
     private static final int OVERLAY_FACTOR = 2;
+
     private static final int RECTANGLE_LEFT_INDEX = 0;
     private static final int RECTANGLE_TOP_INDEX = 1;
     private static final int RECTANGLE_WIDTH_INDEX = 2;
     private static final int RECTANGLE_HEIGHT_INDEX = 3;
+
     private static final int ALPHA_SHIFT = Byte.SIZE * TINT_CHANNELS;
     private static final int GLUE_TILESET = 0;
     private static final int DYNAMIC_TEXTURE_SCALE = 1;
+
     private static final @NotNull String LEGACY_IMAGE_EXTENSION = ".pcx";
     private static final @NotNull String TEXTURE_EXTENSION = ".DDS";
     private static final @NotNull String KEY_SEPARATOR = "#";
@@ -150,6 +153,7 @@ public final class GlueCanvas implements AutoCloseable, Canvas, InterfaceTransfo
      * The folder of the web pages' images ({@link #getWebImage}), also the images' cache key prefix.
      */
     private static final @NotNull String WEB_IMAGE_PREFIX = "webui/dist/lib/images/";
+
     /**
      * The glue popup panel art: the whole {@code 360x200} panel is the frame region, a {@code 40x40} sample at {@code (20, 20)} its inside.
      */
@@ -481,7 +485,7 @@ public final class GlueCanvas implements AutoCloseable, Canvas, InterfaceTransfo
     }
 
     /**
-     * @return the width of the drawing coordinates of the current drawing: the interface width in interface pixels
+     * @return the width of the drawing coordinates of the current drawing
      */
     @Override
     public int getWidth() {
@@ -489,7 +493,7 @@ public final class GlueCanvas implements AutoCloseable, Canvas, InterfaceTransfo
     }
 
     /**
-     * @return the height of the drawing coordinates of the current drawing: {@link #INTERFACE_HEIGHT} interface pixels
+     * @return {@link #INTERFACE_HEIGHT}
      */
     @Override
     public int getHeight() {
@@ -822,12 +826,12 @@ public final class GlueCanvas implements AutoCloseable, Canvas, InterfaceTransfo
     }
 
     /**
-     * Sets the rectangle the following drawing is limited to, or lifts the limit, in interface pixels
-     * ({@link #setClip(float, float, float, float)}).
+     * Sets the rectangle the following drawing is limited to, or lifts the limit. Within a drawing begun with a clip of its own
+     * ({@link #begin(org.fogofwarlabs.sc4j.engine.client.render.RenderTarget, int, int, int, int, int, int)}) the rectangle is limited to that clip, and lifting the limit returns to it.
      *
      * @param x      the left coordinate
      * @param y      the top coordinate
-     * @param width  the width, or a negative value to draw over the whole target again
+     * @param width  the width, or a negative value to lift the limit
      * @param height the height
      */
     @Override
@@ -879,9 +883,7 @@ public final class GlueCanvas implements AutoCloseable, Canvas, InterfaceTransfo
     }
 
     /**
-     * Begins drawing over the whole window, in window pixel coordinates: the interface renderer begins over the framebuffer, and the
-     * glue maps its interface pixels onto it ({@link #setViewport}). Over a game the glue begins on its own target instead
-     * ({@link GlueInterface}).
+     * Begins drawing over the whole window, in window pixel coordinates.
      *
      * @param width  the window framebuffer width in pixels
      * @param height the window framebuffer height in pixels
@@ -1142,7 +1144,7 @@ public final class GlueCanvas implements AutoCloseable, Canvas, InterfaceTransfo
     }
 
     /**
-     * Draws a rectangle outline inside the rectangle, in interface pixels; a one-pixel outline has {@link #OUTLINE_THICKNESS}.
+     * Draws a rectangle outline inside the rectangle.
      *
      * @param x         the left coordinate
      * @param y         the top coordinate
@@ -1157,7 +1159,7 @@ public final class GlueCanvas implements AutoCloseable, Canvas, InterfaceTransfo
     }
 
     /**
-     * Draws a straight line of the given thickness, in interface pixels.
+     * Draws a straight line of the given thickness.
      *
      * @param sourceX      the start x
      * @param sourceY      the start y
@@ -1175,11 +1177,11 @@ public final class GlueCanvas implements AutoCloseable, Canvas, InterfaceTransfo
     }
 
     /**
-     * Uploads an image as a texture of this canvas: a texture of the interface renderer, drawn in interface pixels.
+     * Uploads an image as an {@link org.fogofwarlabs.sc4j.engine.client.render.TextureFormat#RGBA8} texture of the canvas's device, sampled as {@link org.fogofwarlabs.sc4j.engine.client.render.TextureSampling#PICTURE}.
      *
      * @param width  the image width in pixels
      * @param height the image height in pixels
-     * @param colors the row-major pixels, top row first, packed {@code 0xAARRGGBB} with straight alpha as the resource model stores them
+     * @param colors the row-major pixels, top row first, packed {@code 0xAARRGGBB} with straight alpha
      * @return the created {@link Texture} instance, closed by the caller
      * @throws IllegalArgumentException if a dimension is not positive or the pixels do not match the dimensions
      */
@@ -1189,9 +1191,9 @@ public final class GlueCanvas implements AutoCloseable, Canvas, InterfaceTransfo
     }
 
     /**
-     * Draws a whole texture into a rectangle, in interface pixels.
+     * Draws a whole texture into a rectangle.
      *
-     * @param texture the texture of this canvas
+     * @param texture the texture, of the canvas's device
      * @param x       the left coordinate
      * @param y       the top coordinate
      * @param width   the drawn width
@@ -1204,9 +1206,9 @@ public final class GlueCanvas implements AutoCloseable, Canvas, InterfaceTransfo
     }
 
     /**
-     * Draws part of a texture into a rectangle, in interface pixels.
+     * Draws part of a texture into a rectangle.
      *
-     * @param texture the texture of this canvas
+     * @param texture the texture, of the canvas's device
      * @param x       the left coordinate
      * @param y       the top coordinate
      * @param width   the drawn width
@@ -1229,13 +1231,13 @@ public final class GlueCanvas implements AutoCloseable, Canvas, InterfaceTransfo
     }
 
     /**
-     * Fills an interface rectangle with a color.
+     * Fills a rectangle.
      *
-     * @param positionX the interface left
-     * @param positionY the interface top
-     * @param width     the interface width
-     * @param height    the interface height
-     * @param color     the packed {@code 0xRRGGBBAA} color
+     * @param positionX the left coordinate
+     * @param positionY the top coordinate
+     * @param width     the width
+     * @param height    the height
+     * @param color     the packed colour
      */
     @Override
     public void fillRectangle(float positionX, float positionY, float width, float height, int color) {
@@ -1476,9 +1478,8 @@ public final class GlueCanvas implements AutoCloseable, Canvas, InterfaceTransfo
     }
 
     /**
-     * Covers the framebuffer outside the interface area with black: the bars of a window wider than {@code 16:9} (or of the original aspect ratio),
-     * where the game's viewport ends. Art that reaches past the interface edges, such as the right-anchored {@code glue\campaign\pBotL}
-     * ({@code 565} interface pixels wide in HD for a {@code 436} wide control), is cut there as by the viewport.
+     * Covers the framebuffer outside the interface area with black: the bars of a window wider than {@code 16:9} or of the original aspect
+     * ratio. Art that reaches past the interface edges is cut there.
      *
      * @param framebufferWidth  the framebuffer width
      * @param framebufferHeight the framebuffer height
@@ -1505,7 +1506,7 @@ public final class GlueCanvas implements AutoCloseable, Canvas, InterfaceTransfo
     }
 
     /**
-     * Submits the pending drawing of the interface renderer.
+     * Submits the pending drawing.
      */
     @Override
     public void end() {

@@ -104,6 +104,7 @@ final class GlueVideoTest {
                     boolean projector = ScrDialogControlUtils.getContent(element).toLowerCase(Locale.ROOT).endsWith(PROJECTOR_VIDEO_SUFFIX);
 
                     Assertions.assertEquals(!projector, video.isLooping(), ScrDialogControlUtils.getContent(element));
+
                     playOnceCount += projector ? 1 : 0;
                 }
             }

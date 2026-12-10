@@ -126,7 +126,7 @@ public final class ScrCameraDriver implements CameraDriver {
     }
 
     /**
-     * @return the camera it moves: the engine camera of the shown game's {@link ClientCamera}
+     * @return the camera it moves
      */
     @Override
     public @NotNull Camera getCamera() {
@@ -158,7 +158,7 @@ public final class ScrCameraDriver implements CameraDriver {
 
 
     /**
-     * Uses no key event: the scroll reads the held keys from the host at every interface tick.
+     * Handles a key event of the screen's input route.
      *
      * @param event the event
      * @return {@code false}
@@ -169,15 +169,14 @@ public final class ScrCameraDriver implements CameraDriver {
     }
 
     /**
-     * Moves the camera one step of the scroll that runs: a Center View scroll moves the whole view one step toward its target unless the host
-     * holds it, while the edge direction clears. Otherwise the native scroll moves it by the held scroll keys, else toward the edge zone the
-     * screen's pointer rests in while the camera can still move that way; while the host pauses the scroll, the edge direction clears and the
-     * camera stays. A key scroll that the host blocks takes no key, and an edge scroll that it blocks takes no edge and clears the edge
-     * direction.
+     * Moves the camera for one interface tick. The screen calls it once for each due interface tick before {@link #update}. The default moves
+     * nothing.
+     * <p>
+     * The edge scroll runs on during a drag.
      *
-     * @param pointerX the window column of the screen's pointer, {@link #NO_POINTER} without pointer in the window
-     * @param pointerY the window row of the screen's pointer
-     * @param dragging whether a drag runs; the native scroll runs on during a drag
+     * @param pointerX the logical column of the pointer, negative without pointer
+     * @param pointerY the logical row of the pointer
+     * @param dragging whether a drag runs
      */
     @Override
     public void updateTick(float pointerX, float pointerY, boolean dragging) {
@@ -221,22 +220,21 @@ public final class ScrCameraDriver implements CameraDriver {
     }
 
     /**
-     * Moves nothing: the native scroll moves at the interface ticks ({@link #updateTick}).
+     * Moves the camera for the time since the last frame.
+     * <p>
+     * Does nothing.
      *
-     * @param milliseconds the time since the last frame
-     * @param pointerX     the window column of the pointer, negative without pointer in the window
-     * @param pointerY     the window row of the pointer
-     * @param dragging     whether a drag runs
+     * @param milliseconds the time since the last frame in milliseconds
+     * @param pointerX     the logical column of the pointer, negative without pointer
+     * @param pointerY     the logical row of the pointer
+     * @param dragging     whether a drag runs, which pauses the edge scroll
      */
     @Override
     public void update(long milliseconds, float pointerX, float pointerY, boolean dragging) {
     }
 
     /**
-     * Registers the camera's slash commands in a registry: the engine camera commands of the shown game's camera and the native scroll
-     * ({@code /camera}, {@code /zoom}, {@code /edgescroll}, {@code /keyscroll}), then SC:R's own {@code /zoom}, which replaces the engine's, and
-     * {@code /pan} ({@link CameraCommands}). The edge and key scroll commands turn the native scroll on and off; its speeds stay those of the
-     * options.
+     * Registers the camera's slash commands in a registry.
      *
      * @param registry the registry of the client's commands
      */

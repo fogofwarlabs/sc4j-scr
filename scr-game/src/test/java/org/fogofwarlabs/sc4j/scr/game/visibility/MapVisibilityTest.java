@@ -77,6 +77,7 @@ final class MapVisibilityTest {
      * The VF4 flags of every minitile of the synthetic tileset.
      */
     private static final short MINITILE_FLAGS = 1;
+
     /**
      * The number of cases of each test.
      */
@@ -117,6 +118,7 @@ final class MapVisibilityTest {
      * The step of the tile flags from one tile to the next.
      */
     private static final int FLAGS_TILE_STEP = 0x1020317;
+
     /**
      * The number of shared mode byte values the visibility reset cases cycle through.
      */
@@ -143,6 +145,10 @@ final class MapVisibilityTest {
      */
     private static final int CONTROL_COUNT = 5;
     /**
+     * The index of the visibility override in the control snapshot.
+     */
+    private static final int VISIBILITY_OVERRIDE_INDEX = 0;
+    /**
      * The index of the graphics refresh control in the control snapshot.
      */
     private static final int GRAPHICS_DIRTY_INDEX = 3;
@@ -150,6 +156,7 @@ final class MapVisibilityTest {
      * The index of the display refresh control in the control snapshot.
      */
     private static final int DISPLAY_DIRTY_INDEX = 4;
+
     /**
      * The number of values each graphics cache case writes after the tiles.
      */
@@ -162,6 +169,7 @@ final class MapVisibilityTest {
      * The size in bytes of the output of one graphics cache case: the cache, edge and flags of every tile and the trailing values.
      */
     private static final int CACHE_CASE_SIZE = TILE_COUNT * (Short.BYTES + Byte.BYTES + Integer.BYTES) + TRAILING_VALUE_COUNT * Integer.BYTES;
+
     /**
      * The step of an overlay tile ID from one tile to the next.
      */
@@ -218,6 +226,7 @@ final class MapVisibilityTest {
      * The C runtime random state of the creep field.
      */
     private static final int RUNTIME_RANDOM_STATE = 0;
+
     /**
      * The SHA-256 digest of the created graphics caches of every case.
      */
@@ -435,14 +444,15 @@ final class MapVisibilityTest {
     }
 
     @Test
-    void compute_state_hash_should_leave_out_the_graphics_and_display_refresh_flags() throws IOException {
+    void compute_state_hash_should_leave_out_the_visibility_override_and_the_refresh_flags() throws IOException {
         TerrainTileset terrain = createTerrain(GROUP_FLAGS_STEP);
-        int[] refreshControls = new int[CONTROL_COUNT];
+        int[] localControls = new int[CONTROL_COUNT];
 
-        refreshControls[GRAPHICS_DIRTY_INDEX] = GRAPHICS_DIRTY_CONTROL;
-        refreshControls[DISPLAY_DIRTY_INDEX]  = DISPLAY_DIRTY_CONTROL;
+        localControls[VISIBILITY_OVERRIDE_INDEX] = 1;
+        localControls[GRAPHICS_DIRTY_INDEX]      = GRAPHICS_DIRTY_CONTROL;
+        localControls[DISPLAY_DIRTY_INDEX]       = DISPLAY_DIRTY_CONTROL;
 
         Assertions.assertEquals(new MapVisibility(terrain, new int[CONTROL_COUNT]).computeStateHash(0),
-                                new MapVisibility(terrain, refreshControls).computeStateHash(0));
+                                new MapVisibility(terrain, localControls).computeStateHash(0));
     }
 }

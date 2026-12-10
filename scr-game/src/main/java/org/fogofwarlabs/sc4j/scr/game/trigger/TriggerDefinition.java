@@ -91,8 +91,7 @@ public final class TriggerDefinition implements TriggerRecords {
         }
 
         /**
-         * @return {@code true} if the extension WORD holds the marker {@code 'S','C'} that makes an extended Deaths read masked by the location
-         *         DWORD, {@code false} otherwise
+         * @return {@code true} if the extension WORD holds the marker {@code 'S','C'} that makes an extended Deaths read masked by the location DWORD, {@code false} otherwise
          */
         boolean isMasked() {
             return this.extension == TriggerRecordCodec.MASK_MARKER;
@@ -105,7 +104,7 @@ public final class TriggerDefinition implements TriggerRecords {
          * condition registry over the condition's fields; a type past the registry does not hold. The condition count of the records ends before
          * the first enabled No Condition ({@link TriggerDefinition#getConditionCount()}).
          *
-         * @param context the context of the evaluation, the SC:R trigger context
+         * @param context the context of the evaluation
          * @return {@code true} if the condition holds, {@code false} otherwise
          * @throws IllegalArgumentException if the context is not the SC:R trigger context
          */
@@ -263,8 +262,7 @@ public final class TriggerDefinition implements TriggerRecords {
         }
 
         /**
-         * @return {@code true} if the mask marker WORD holds the marker {@code 'S','C'} that makes an extended Set Deaths write masked by the
-         *         location DWORD, {@code false} otherwise
+         * @return {@code true} if the mask marker WORD holds the marker {@code 'S','C'} that makes an extended Set Deaths write masked by the location DWORD, {@code false} otherwise
          */
         public boolean isMasked() {
             return this.marker == TriggerRecordCodec.MASK_MARKER;
@@ -278,8 +276,8 @@ public final class TriggerDefinition implements TriggerRecords {
          * action registry on the running trigger and the action's fields; a type past the registry finishes at once. The action count of the
          * records ends before the first enabled No Action ({@link TriggerDefinition#getActionCount()}).
          *
-         * @param context the context of the evaluation, the SC:R trigger context
-         * @param trigger the running trigger, an SC:R running trigger
+         * @param context the context of the evaluation
+         * @param trigger the running trigger
          * @return {@code true} if the action finished and the next action runs, {@code false} if the trigger waits at this action
          * @throws IllegalArgumentException if the context is not the SC:R trigger context or the trigger not an SC:R running trigger
          */
@@ -319,7 +317,7 @@ public final class TriggerDefinition implements TriggerRecords {
     }
 
     /**
-     * @return the number of conditions the trigger walk reads: those before the first enabled No Condition, all {@code 16} without one
+     * @return the number of conditions
      */
     @Override
     public int getConditionCount() {
@@ -339,7 +337,7 @@ public final class TriggerDefinition implements TriggerRecords {
      * <p>
      * Serves each of the {@code 16} conditions of the record, also those from the count on.
      *
-     * @param index the condition index, {@code 0} up to {@code 15}
+     * @param index the condition index, {@code 0} up to the count minus one
      * @return the condition
      * @throws IndexOutOfBoundsException if the index is out of range
      */
@@ -349,7 +347,7 @@ public final class TriggerDefinition implements TriggerRecords {
     }
 
     /**
-     * @return the number of actions the trigger walk reads: those before the first enabled No Action, all {@code 64} without one
+     * @return the number of actions
      */
     @Override
     public int getActionCount() {
@@ -369,7 +367,7 @@ public final class TriggerDefinition implements TriggerRecords {
      * <p>
      * Serves each of the {@code 64} actions of the record, also those from the count on.
      *
-     * @param index the action index, {@code 0} up to {@code 63}
+     * @param index the action index, {@code 0} up to the count minus one
      * @return the action
      * @throws IndexOutOfBoundsException if the index is out of range
      */

@@ -31,10 +31,10 @@ public final class AnimTextureUtils {
     public static final int UNIT_SCALE = 4;
 
     /**
-     * Creates the texture sheet of the one entry of an HD anim.
+     * Creates a {@link TextureSheet} instance of the one entry of an HD anim.
      *
      * @param file the HD anim
-     * @return the texture sheet
+     * @return the created {@link TextureSheet} instance
      * @throws IOException if the anim is not a single-entry anim of a scale dividing {@value #UNIT_SCALE}, or a layer is not a block-compressed DDS texture
      */
     public static @NotNull TextureSheet createSheet(@NotNull AnimFile file) throws IOException {

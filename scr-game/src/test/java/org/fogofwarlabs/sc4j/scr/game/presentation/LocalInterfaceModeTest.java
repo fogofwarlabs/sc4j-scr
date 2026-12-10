@@ -20,14 +20,14 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Checks that the game ends the local interface's cursor modes as it changes: a dying unit leaves an emptied local selection and rechecks the local
- * player's placement, the unit phase leaves the modes of a selection without an enabled unit, and an SCV starting a building rechecks the placement.
+ * Checks that unit deaths, the unit phase and construction starts leave or recheck the cursor modes of the local interface.
  */
 @RequiresInstallation
 final class LocalInterfaceModeTest {
     private static final int UNIT_X = 3200;
     private static final int UNIT_Y = 2600;
     private static final int SECOND_UNIT_X = 3240;
+
     private static final int LOCKDOWN_FRAMES = 200;
 
     private static final int SITE_TILE = 10;
@@ -35,6 +35,9 @@ final class LocalInterfaceModeTest {
     private static final int DEPOT_HALF_HEIGHT = 32;
     private static final int DEPOT_X = SITE_TILE * TerrainTileset.TILE_SIZE + DEPOT_HALF_WIDTH;
     private static final int DEPOT_Y = SITE_TILE * TerrainTileset.TILE_SIZE + DEPOT_HALF_HEIGHT;
+
+    private static @Nullable GameData gameData;
+    private static @Nullable ReplayRuntime runtime;
 
     /**
      * The calls of the local interface's cursor modes.
@@ -70,9 +73,6 @@ final class LocalInterfaceModeTest {
             this.calls.add(Call.LEAVE_MODES);
         }
     }
-
-    private static @Nullable GameData gameData;
-    private static @Nullable ReplayRuntime runtime;
 
     @BeforeAll
     static void startGame() throws IOException {

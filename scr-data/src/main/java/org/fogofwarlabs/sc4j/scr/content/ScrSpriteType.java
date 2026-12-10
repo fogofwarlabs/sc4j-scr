@@ -26,7 +26,7 @@ public final class ScrSpriteType extends ContentType {
 
 
     /**
-     * @return the kind of the SC:R sprite types, {@link #KIND}
+     * @return {@link #KIND}
      */
     @Override
     public @NotNull ContentKind<ScrSpriteType> getKind() {

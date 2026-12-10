@@ -18,28 +18,32 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * Checks that list navigation pages by the rows the painter shows and the initial color of each row, message history rows included; the
- * navigation rules are the engine list model's.
+ * Verifies that list navigation pages by the rows the painter shows and the initial color of each row, message history rows included.
  */
 final class ListBoxTest {
     private static final int LIST_ID = 1;
     private static final int LIST_WIDTH = 200;
+
     /**
      * Three rows of {@code 16} pixels.
      */
     private static final int LIST_HEIGHT = 50;
     private static final int VISIBLE_ROWS = 3;
     private static final int ITEMS = 10;
+
     private static final int RED = 0xF40404FF;
     private static final int BLUE = 0x0C48CCFF;
+
     private static final int LOCAL_PLAYER = 0;
     private static final int OTHER_PLAYER = 1;
+
     /**
      * The message lines a game's first three messages write: line {@code 10}, then the rotation wraps to {@code 0} and {@code 1}.
      */
     private static final int FIRST_MESSAGE_LINE = 10;
     private static final int SECOND_MESSAGE_LINE = 0;
     private static final int THIRD_MESSAGE_LINE = 1;
+
     /**
      * The list control of the message history dialog.
      */
@@ -47,10 +51,12 @@ final class ListBoxTest {
     private static final int HISTORY_LIST_TOP = 40;
     private static final int HISTORY_LIST_WIDTH = 370;
     private static final int HISTORY_LIST_HEIGHT = 220;
+
     /**
      * The row width of the message history list: its right edge {@code 16 + 370 - 1} less {@code 50}.
      */
     private static final float HISTORY_ROW_WIDTH = 335;
+
     /**
      * The short lines that make the message history list scroll.
      */

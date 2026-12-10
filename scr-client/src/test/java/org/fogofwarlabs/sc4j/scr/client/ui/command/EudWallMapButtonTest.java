@@ -33,11 +33,8 @@ import java.io.IOException;
 import java.nio.file.Path;
 
 /**
- * Presses the enhancement button the EUD map "Wall and block a million zerglings 3" gives the Marine, through the client's command card and
- * command input: the button sends Carrier Stop, the map's triggers see the unit's Carrier order and replace it with the unit of the next level
- * (the Marine's attempt always succeeds, a Ghost's attempt costs minerals and may fail).
- * <p>
- * The map is a user map: it is read from the client's maps folder ({@link ExternalInput#MAPS}) under its original name.
+ * Verifies that the enhancement button of the EUD map "Wall and block a million zerglings 3", pressed through the client's command card, sends
+ * Carrier Stop and lets the map's triggers replace the unit with the unit of the next level.
  */
 @CorpusTest({ExternalInput.INSTALLATION, ExternalInput.MAPS})
 final class EudWallMapButtonTest {

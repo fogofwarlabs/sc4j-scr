@@ -24,6 +24,14 @@ final class ObserverConsoleUtilsTest {
     private static final int INTERFACE_WIDTH = 853;
     private static final int MINIMAP_AREA_CONTROL = 1;
 
+    private static int getWidth(InterfaceAssets.@NotNull ScaledImage image) {
+        return image.getImage().getWidth() / image.getScale();
+    }
+
+    private static int getHeight(InterfaceAssets.@NotNull ScaledImage image) {
+        return image.getImage().getHeight() / image.getScale();
+    }
+
     @Test
     void minimap_frame_follows_the_timer() {
         Assertions.assertEquals(ObserverConsoleUtils.SQUARE_RIGHT, ObserverConsoleUtils.getMinimapFrame(true));
@@ -31,8 +39,8 @@ final class ObserverConsoleUtilsTest {
     }
 
     /**
-     * The minimap dialog is placed by the frame with the timer band, so the minimap keeps its place and lies inside the drawn frame with and without
-     * the game time.
+     * The minimap dialog is placed by the frame with the timer band; the minimap keeps its place and lies inside the drawn frame with and
+     * without the game time.
      */
     @RequiresInstallation
     @Test
@@ -58,17 +66,10 @@ final class ObserverConsoleUtilsTest {
                     String message = assetSet + (timer ? " with" : " without") + " the timer";
 
                     Assertions.assertTrue(area.getY() >= frameTop, message + ": the minimap starts above its frame");
-                    Assertions.assertTrue(area.getY() + area.getHeight() <= ConsoleLayout.INTERFACE_HEIGHT, message + ": the minimap ends below the screen");
+                    Assertions.assertTrue(area.getY() + area.getHeight() <= ConsoleLayout.INTERFACE_HEIGHT,
+                                          message + ": the minimap ends below the screen");
                 }
             }
         }
-    }
-
-    private static int getWidth(InterfaceAssets.@NotNull ScaledImage image) {
-        return image.getImage().getWidth() / image.getScale();
-    }
-
-    private static int getHeight(InterfaceAssets.@NotNull ScaledImage image) {
-        return image.getImage().getHeight() / image.getScale();
     }
 }

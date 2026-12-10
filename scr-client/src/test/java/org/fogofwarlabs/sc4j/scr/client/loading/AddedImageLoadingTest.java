@@ -52,9 +52,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Checks that the loading screen's tasks prepare the images a mod adds before a game, as they prepare the installed images: the client data loads
- * their SD frames and the HD image set uploads them and counts them in its progress, so that the game creates and first draws an added unit with no
- * frame file read and no texture upload, in the HD and the classic graphics.
+ * Checks that the loading screen's tasks prepare the images a mod adds before a game, as they prepare the installed images: the client data
+ * loads their SD frames and the HD image set uploads them and counts them in its progress; the game then creates and first draws an added unit
+ * with no frame file read and no texture upload, in the HD and the classic graphics.
  */
 @RequiresInstallation
 final class AddedImageLoadingTest {
@@ -121,8 +121,7 @@ final class AddedImageLoadingTest {
             HostWindow window = host.createWindow(WindowSettings.builder(AddedImageLoadingTest.class.getSimpleName(), FRAME_SIZE, FRAME_SIZE)
                                                                 .build());
 
-            // As in a mod run: a mod's content extension registers the images it adds when the installation is opened, so the game data and its
-            // added images are complete before the client opens.
+            // Registers the added images as a mod's content extension does when the installation opens, before the client opens.
             GameData gameData = installation.getGameData();
             AddedGraphicsScenario added = AddedGraphicsScenario.register(gameData);
             ScrAddedGraphics graphics = gameData.getAddedGraphics();
@@ -200,6 +199,7 @@ final class AddedImageLoadingTest {
                                                 "The game creates the added images without reading their frames.");
 
                         checkFirstFrame(world, skin.prepareHdScene(true, false, SCENE_TIME_MILLISECONDS), game, added, "HD2");
+
                         Assertions.assertEquals(textureBytes, images.getTextureBytes(), "HD2: the first frame uploads no image.");
 
                         world.setRenderScaleLimit(1);

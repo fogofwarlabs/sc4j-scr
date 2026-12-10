@@ -80,7 +80,6 @@ public final class ClassicCodeConstantRegion implements ClassicRegion {
     @Override
     public void writeByte(int offset, int value) {
         int shift = offset * Byte.SIZE;
-
         int previous = this.written ? this.storedValue : this.constants.getValue(this.base);
 
         this.storedValue = LittleEndianUtils.replaceByte(previous, shift, value);
@@ -152,7 +151,7 @@ public final class ClassicCodeConstantRegion implements ClassicRegion {
      * Reads this part of the simulation state back, replacing the current values.
      *
      * @param reader the reader of the snapshot
-     * @throws IOException if the snapshot ends early
+     * @throws IOException if the snapshot ends early or its values do not fit this part
      */
     @Override
     public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {

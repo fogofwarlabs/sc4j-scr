@@ -97,8 +97,8 @@ public final class MapSettingsLoaderUtils {
      * <p>
      * Unit settings replace hit points, shields, armor, build time, costs and the map string of every type without its use-default byte, and the
      * damage and bonus of the ground and air weapons of the type or of its turret subunit, as read before the settings. Upgrade settings replace
-     * the six cost and time fields, technology settings the four cost, time and energy fields. {@code THG2} units are created before these handlers;
-     * a {@code THG2} unit whose type changes is rejected until the intermediate tables are represented. Nothing is written if the map is rejected.
+     * the six cost and time fields, technology settings the four cost, time and energy fields. {@code THG2} units are created before the
+     * settings, so the map is rejected if the settings change the type of a {@code THG2} unit. Nothing is written if the map is rejected.
      *
      * @param gameData the game's own data ({@link GameData#createGameCopy}), whose tables are written
      * @param mapFile  the map
@@ -303,18 +303,13 @@ public final class MapSettingsLoaderUtils {
                     continue;
                 }
 
-                unitColumns.get(UnitsDat.HIT_POINTS)[unitType]       = LittleEndianUtils.readInt32(payload,
-                                                                                                   hitPointsOffset + unitType * Integer.BYTES);
-                unitColumns.get(UnitsDat.SHIELD_AMOUNT)[unitType]    = LittleEndianUtils.readUnsigned16(payload,
-                                                                                                        shieldsOffset + unitType * Short.BYTES);
+                unitColumns.get(UnitsDat.HIT_POINTS)[unitType]       = LittleEndianUtils.readInt32(payload, hitPointsOffset + unitType * Integer.BYTES);
+                unitColumns.get(UnitsDat.SHIELD_AMOUNT)[unitType]    = LittleEndianUtils.readUnsigned16(payload, shieldsOffset + unitType * Short.BYTES);
                 unitColumns.get(UnitsDat.ARMOR)[unitType]            = Byte.toUnsignedInt(payload[armorOffset + unitType]);
-                unitColumns.get(UnitsDat.BUILD_TIME)[unitType]       = LittleEndianUtils.readUnsigned16(payload,
-                                                                                                        buildTimeOffset + unitType * Short.BYTES);
-                unitColumns.get(UnitsDat.MINERAL_COST)[unitType]     = LittleEndianUtils.readUnsigned16(payload,
-                                                                                                        mineralOffset + unitType * Short.BYTES);
+                unitColumns.get(UnitsDat.BUILD_TIME)[unitType]       = LittleEndianUtils.readUnsigned16(payload, buildTimeOffset + unitType * Short.BYTES);
+                unitColumns.get(UnitsDat.MINERAL_COST)[unitType]     = LittleEndianUtils.readUnsigned16(payload, mineralOffset + unitType * Short.BYTES);
                 unitColumns.get(UnitsDat.GAS_COST)[unitType]         = LittleEndianUtils.readUnsigned16(payload, gasOffset + unitType * Short.BYTES);
-                unitColumns.get(UnitsDat.MAP_STRING_INDEX)[unitType] = LittleEndianUtils.readUnsigned16(payload,
-                                                                                                        stringOffset + unitType * Short.BYTES);
+                unitColumns.get(UnitsDat.MAP_STRING_INDEX)[unitType] = LittleEndianUtils.readUnsigned16(payload, stringOffset + unitType * Short.BYTES);
 
                 int turret = unitTypes.getFirstSubunit(unitType);
                 int attackingType = turret < UnitsDat.UNIT_COUNT ? turret : unitType;
@@ -324,10 +319,8 @@ public final class MapSettingsLoaderUtils {
                         continue;
                     }
 
-                    weaponColumns.get(WeaponsDat.DAMAGE_AMOUNT)[weapon] = LittleEndianUtils.readUnsigned16(payload,
-                                                                                                           damageOffset + weapon * Short.BYTES);
-                    weaponColumns.get(WeaponsDat.DAMAGE_BONUS)[weapon]  = LittleEndianUtils.readUnsigned16(payload,
-                                                                                                           bonusOffset + weapon * Short.BYTES);
+                    weaponColumns.get(WeaponsDat.DAMAGE_AMOUNT)[weapon] = LittleEndianUtils.readUnsigned16(payload, damageOffset + weapon * Short.BYTES);
+                    weaponColumns.get(WeaponsDat.DAMAGE_BONUS)[weapon]  = LittleEndianUtils.readUnsigned16(payload, bonusOffset + weapon * Short.BYTES);
                 }
             }
         }

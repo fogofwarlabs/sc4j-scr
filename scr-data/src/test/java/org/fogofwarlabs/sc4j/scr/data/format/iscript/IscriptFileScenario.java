@@ -21,6 +21,7 @@ final class IscriptFileScenario {
      * The size of the ID table: the script entry and the terminator entry.
      */
     static final int TABLE_SIZE = 8;
+
     static final int HEADER_OFFSET = 16;
     static final int HEADER_TYPE_POSITION = 20;
     /**
@@ -45,9 +46,11 @@ final class IscriptFileScenario {
         ByteBuffer data = ByteBuffer.allocate(tableOffset + TABLE_SIZE).order(ByteOrder.LITTLE_ENDIAN);
 
         data.putInt(0, tableOffset);
+
         data.putInt(HEADER_OFFSET, MAGIC_SCPE);
         data.putShort(HEADER_TYPE_POSITION, (short) 1);
         data.putShort(ANIMATION_TABLE_POSITION, (short) INIT_BLOCK_OFFSET);
+
         data.putShort(tableOffset, (short) SCRIPT_ID);
         data.putShort(tableOffset + Short.BYTES, (short) HEADER_OFFSET);
         data.putShort(tableOffset + 2 * Short.BYTES, (short) TABLE_TERMINATOR_ID);

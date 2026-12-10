@@ -77,13 +77,14 @@ final class MapTriggerUnitActionTest {
      */
     private static final int COMMAND_CENTER_TEXT_ID = 107;
     /**
-     * The half extent of the Create Unit location around the anchor unit of the hangar test.
-     */
-    private static final int ANCHOR_HALF_EXTENT = 48;
-    /**
      * The fixture host clock in milliseconds.
      */
     private static final int HOST_CLOCK_MILLISECONDS = 1000;
+
+    /**
+     * The half extent of the Create Unit location around the anchor unit of the hangar test.
+     */
+    private static final int ANCHOR_HALF_EXTENT = 48;
     /**
      * The Interceptors of a Carrier without the capacity upgrade.
      */
@@ -175,7 +176,8 @@ final class MapTriggerUnitActionTest {
             Unit unit = pool.getUnit(index);
 
             if ((unit.getStatus() & UnitStatusFlags.CAN_MOVE) != 0 &&
-                (unit.getStatus() & UnitStatusFlags.GROUNDED_BUILDING) == 0 && (unit.getStatus() & UnitStatusFlags.COMPLETED) != 0 &&
+                (unit.getStatus() & UnitStatusFlags.GROUNDED_BUILDING) == 0 &&
+                (unit.getStatus() & UnitStatusFlags.COMPLETED) != 0 &&
                 unit.getSpriteOrNull() != null) {
                 Sprite visibleSprite = unit.getSpriteOrNull();
 
@@ -282,7 +284,7 @@ final class MapTriggerUnitActionTest {
             byte[] records = new byte[TriggerRecordCodec.RECORD_SIZE];
             ByteBuffer record = createRecord(records, owner);
 
-            // Create Unit: one Carrier (72) at location 0; Modify Hanger Count: all Carriers there (count 0 = 0xFFFF), 10 fighters.
+            // Create Unit: one Carrier (72) at location 0; Modify Hangar Count: all Carriers there (count 0 = 0xFFFF), 10 fighters.
             writeAction(record, 0, TriggerActionIds.CREATE_UNIT, 0, ScrUnitIds.PROTOSS_CARRIER, 1);
             writeAction(record, 1, TriggerActionIds.MODIFY_UNIT_HANGAR_COUNT, 10, ScrUnitIds.PROTOSS_CARRIER, 0);
             context.loadRecords(records);

@@ -28,9 +28,8 @@ import java.io.IOException;
 import java.nio.file.Files;
 
 /**
- * Checks that replay startup allocates the starting units without initializing the world, which options start the melee scripts, and runs original
- * replays of the game modes: their startup gives the preplaced units, the team alliances, the map tables, triggers and shared vision of the mode, and
- * the replays run to their end.
+ * Verifies the replay startup of the game modes (starting units, preplaced units, team alliances, map tables, triggers, shared vision and the
+ * melee-script options) and that their replays run to the end.
  */
 final class ReplayStartupTest {
     /**
@@ -74,6 +73,7 @@ final class ReplayStartupTest {
     private static final int PLAYER_0 = 0;
     private static final int PLAYER_1 = 1;
     private static final int PLAYER_2 = 2;
+
     /**
      * A player of the top versus bottom replay and a player of the other team.
      */
@@ -88,6 +88,7 @@ final class ReplayStartupTest {
      */
     private static final int ENEMY_ALLIANCE = 0;
     private static final int ALLIED_VICTORY_ALLIANCE = 2;
+
     /**
      * The final frames of the top versus bottom, Lost Temple, Baekdudaegan, Defiler Perversion and Team Fighting Spirit replays.
      */

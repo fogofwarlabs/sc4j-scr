@@ -61,7 +61,7 @@ public final class BeaconLinkGlueScenario implements AutoCloseable {
      */
     public static final @NotNull String MOD_VERSION = "0.1.0";
     /**
-     * The running SC4J version of a scenario's run, fixed so that a run does not depend on the built version.
+     * The running SC4J version of a scenario's run, independent of the built version.
      */
     public static final @NotNull SemanticVersion RUNNING_VERSION = Objects.requireNonNull(SemanticVersion.parse("0.1.0"));
     /**
@@ -289,7 +289,7 @@ public final class BeaconLinkGlueScenario implements AutoCloseable {
                                              layout, this.installation, locale,
                                              new UiLayerStack(), () -> null,
                                              FixedVolume.createFullAudio(this.mixer, platform.getSoundDecoder()),
-                                             new BeaconLinkAccess(this.beaconLink), ScrTextPresenter.UNCHANGED,
+                                             new BeaconLinkAccess(this.beaconLink, null), ScrTextPresenter.UNCHANGED,
                                              releaseStatus);
         } catch (IOException | RuntimeException exception) {
             this.mixer.close();
@@ -364,7 +364,6 @@ public final class BeaconLinkGlueScenario implements AutoCloseable {
     public @NotNull ScrDialog getScreenDialog() {
         return (ScrDialog) this.client.getLayers().getLayers().getLast();
     }
-
 
     /**
      * Shows a screen and draws it until it settled.
@@ -523,7 +522,6 @@ public final class BeaconLinkGlueScenario implements AutoCloseable {
 
         return pending;
     }
-
 
     /**
      * Closes the glue, the client resources, the audio mixer, the installation, the render target and the host.

@@ -38,27 +38,44 @@ public final class ComboBox extends ScrControl {
      * The frame distance of the small font variants ({@code 53} against {@code 77}).
      */
     private static final int SMALL_FONT_OFFSET = 24;
+
     private static final int TEXT_INDENT = 4;
     private static final int ARROW_MARGIN = 4;
     private static final int LINE_GAP = 3;
+
     /**
      * An item drawn in the color code of its state.
      */
     private static final int NO_COLOR = 0;
+
     /**
-     * The web drop-down's border, padding and arrow ({@code .selectedOption}, {@code .icon}).
+     * The web drop-down's border ({@code .selectedOption}).
      */
     private static final float WEB_BORDER = 1;
+    /**
+     * The web drop-down's side padding ({@code .selectedOption}).
+     */
     private static final float WEB_PADDING_X = 2;
+    /**
+     * The size of the web drop-down's arrow ({@code .icon}).
+     */
     private static final float WEB_ARROW = 11;
     private static final @NotNull String WEB_ARROW_IMAGE = "down_arrow_yellow_32.png";
     private static final @NotNull String WEB_ACTIVE_ARROW_IMAGE = "down_arrow_white_32.png";
+
     /**
-     * The web list's rows ({@code .selectableOption}: the {@code 9} px line), its padding and the rows' side padding.
+     * The height of a web list row ({@code .selectableOption}: the {@code 9} px line).
      */
     private static final float WEB_ROW = 9;
+    /**
+     * The padding of the web list.
+     */
     private static final float WEB_LIST_PADDING = 1;
+    /**
+     * The side padding of a web list row.
+     */
     private static final float WEB_ROW_PADDING_X = 2;
+
     private static final @NotNull String ELLIPSIS = "\u2026";
 
     /**
@@ -119,6 +136,7 @@ public final class ComboBox extends ScrControl {
     public static int getSmallTextBarTile(@NotNull DialogPainter canvas, @NotNull String sheet) throws IOException {
         return canvas.getMetricWidth(sheet, TILE - SMALL_FONT_OFFSET);
     }
+
 
     private final @NotNull String sheetPath;
     private final @NotNull ComboBoxModel<Item> model;
@@ -495,7 +513,7 @@ public final class ComboBox extends ScrControl {
         int format = ControlPainterUtils.ROW_TEXT_FORMAT;
 
         if (selection == NO_SELECTION) {
-            // Without a selection the placeholder shows grayed (the web dropdown's "grayed" option, such as Select Race).
+            // Without a selection the placeholder shows grayed.
             if (!this.placeholder.isEmpty()) {
                 canvas.drawCodeText(canvas.getControlFontSlot(this.getDefinition()),
                                     this.placeholder,

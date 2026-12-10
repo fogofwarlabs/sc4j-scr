@@ -34,6 +34,7 @@ final class UndetectedReferenceRemovalTest {
      * The seed of the game random generator.
      */
     private static final int RANDOM_SEED = 0;
+
     /**
      * The capacity of the unit pool, which holds the cloaked and the neutral unit.
      */
@@ -50,6 +51,7 @@ final class UndetectedReferenceRemovalTest {
      * The owner of the cloaked unit.
      */
     private static final int CLOAKED_OWNER = 0;
+
     /**
      * The detection bits from {@code 12} up, which select no owner list.
      */

@@ -4,7 +4,9 @@ import org.fogofwarlabs.sc4j.engine.client.host.AspectRange;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Maps interface coordinates to screen pixels with a uniform scale and an offset. The game console and menu screens use different vertical anchors.
+ * Maps interface coordinates to screen pixels with a uniform scale and an offset.
+ * <p>
+ * The game console and menu screens use different vertical anchors.
  */
 public interface InterfaceTransform {
     /**
@@ -15,6 +17,7 @@ public interface InterfaceTransform {
      * The original game width: the interface width with the original aspect ratio or the classic graphics.
      */
     int ORIGINAL_WIDTH = 640;
+
     /**
      * The narrowest aspect ratio of the widescreen interface ({@code 4:3}).
      */

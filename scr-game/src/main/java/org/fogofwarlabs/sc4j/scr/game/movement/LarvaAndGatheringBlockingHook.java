@@ -32,8 +32,6 @@ public final class LarvaAndGatheringBlockingHook implements BlockingHook, GameSy
 
     /**
      * Resolves what this system uses from the game. Called once, after every system exists.
-     * <p>
-     * Binds the SC:R game system of the game.
      *
      * @param game the game
      */
@@ -43,7 +41,7 @@ public final class LarvaAndGatheringBlockingHook implements BlockingHook, GameSy
     }
 
     /**
-     * Answers whether another unit blocks the movement of a unit. The rule asks after it found that both units collide at all.
+     * Answers whether another unit blocks the movement of a unit. Called only for units that collide.
      *
      * @param unit      the moving unit
      * @param otherUnit the unit in the way

@@ -29,7 +29,10 @@ final class PlayerColorModeTest {
     private static final int GAMES = 2;
 
     /**
-     * Returns the slot of the computer player.
+     * Finds the slot of the computer player.
+     *
+     * @param players the player table
+     * @return the slot of the first computer player
      */
     private static int findComputer(@NotNull PlayerTable players) {
         for (int slot = 0; slot < PlayerTable.PLAYABLE_PLAYER_SLOTS; slot++) {

@@ -24,8 +24,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Checks that an Infested Command Center lifts off when the creep recession records are exhausted, and that a non-building unit that finishes
- * lifting off gets its modified top speed back.
+ * Verifies building liftoff without free creep recession records and the top speed of a non-building that finishes lifting off.
  */
 @RequiresInstallation
 final class UnitBuildingFlightTest {

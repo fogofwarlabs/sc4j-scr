@@ -17,8 +17,7 @@ public final class UnitCreationBoundsUtils {
     /**
      * Tests the four coordinate bounds with signed unit extents.
      * <p>
-     * Passing this check does not establish allocation, collision resolution or completion success.
-     * The lower checks preserve the sign flag of subtraction, including integer overflow.
+     * The lower checks test the sign of the subtraction, including integer overflow.
      *
      * @param unitTypes the unit type table
      * @param map       the simulation map
@@ -27,7 +26,8 @@ public final class UnitCreationBoundsUtils {
      * @param positionY the vertical creation coordinate in pixels
      * @return {@code true} if all four coordinate checks pass, {@code false} otherwise
      */
-    public static boolean isWithinCreationBounds(@NotNull ScrUnitTypeView unitTypes, @NotNull GameMap map, int unitType, int positionX, int positionY) {
+    public static boolean isWithinCreationBounds(@NotNull ScrUnitTypeView unitTypes, @NotNull GameMap map,
+                                                 int unitType, int positionX, int positionY) {
         int leftExtent = (short) unitTypes.getDimensionLeft(unitType);
         int upperExtent = (short) unitTypes.getDimensionUp(unitType);
         int rightExtent = (short) unitTypes.getDimensionRight(unitType);

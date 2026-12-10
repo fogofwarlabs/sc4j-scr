@@ -59,8 +59,7 @@ public final class ShownChatText {
     }
 
     /**
-     * @return the text as it shows: the presenter's shown text once it came ({@link #update}), the original text before and while the
-     *         presenter shows the original texts
+     * @return the presenter's shown text once it came ({@link #update}) and the presenter does not show the original texts, else the original text
      */
     public @NotNull String getText() {
         String shown = this.shownText;
@@ -76,8 +75,7 @@ public final class ShownChatText {
     }
 
     /**
-     * @return {@code true} if the text shows the presenter's shown text in place of an original text that differs from it, {@code false}
-     *         before the shown text came, for a text that shows as it is and while the presenter shows the original texts
+     * @return {@code true} if the text shows a presenter's shown text that differs from the original text, {@code false} otherwise
      */
     public boolean isPresented() {
         String shown = this.shownText;
@@ -96,7 +94,7 @@ public final class ShownChatText {
     /**
      * Takes the presenter's shown text once it came: it shows in place of the original text from then on.
      *
-     * @return {@code true} if the shown text came on this call, so a surface lays the text out again, {@code false} otherwise
+     * @return {@code true} if the shown text came on this call, {@code false} otherwise
      */
     public boolean update() {
         ScrShownText waiting = this.pending;

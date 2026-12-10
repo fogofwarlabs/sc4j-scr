@@ -20,6 +20,7 @@ final class NativeUnitUnionTest {
     private static final int RESOURCE_AMOUNT_OFFSET = 0xD0;
     private static final int LINK_OFFSET = 0xD4;
     private static final int RESOURCE_AREA_OFFSET = 0xD8;
+
     private static final int RESOURCE_AMOUNT = 1234;
     private static final int RESOURCE_ANIMATION = 5;
     private static final int RESOURCE_BUSY_BYTE = 7;

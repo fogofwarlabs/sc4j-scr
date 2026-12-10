@@ -7,8 +7,8 @@ import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 
 /**
- * Gives the units of the tests a computer unit record: a record of the record pools of a game, taken out of the free list so that it is in no
- * list and names no unit, or a record of test pools outside a game.
+ * Gives the units of the tests a computer unit record: a record taken out of the free list of the record pools of a game, or a record of test
+ * pools outside a game.
  */
 public final class ComputerUnitRecordScenario {
     /**

@@ -13,42 +13,49 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * Checks combo box presentation: selection by value, the grayed placeholder, the item colors and the list opening upward near
- * the screen bottom.
+ * Verifies that a combo box selects by value, grays its placeholder, draws the item colors and opens its list upward near the screen bottom.
  */
 final class ComboBoxTest {
     private static final int COMBO_BOX_ID = 1;
     private static final int COMBO_BOX_WIDTH = 80;
     private static final int COMBO_BOX_HEIGHT = 14;
+
     private static final int ZERG_VALUE = 0;
     private static final int TERRAN_VALUE = 1;
     private static final int RED_VALUE = 2;
     private static final int RED_COLOR = 0xF40404FF;
     private static final int UNKNOWN_VALUE = 7;
+
     /**
      * The pointer's offset from the control left inside the list.
      */
     private static final float POINTER_X = 10;
+
     /**
      * Ample room in interface pixels on one side of the control.
      */
     private static final float WIDE_ROOM = 400;
+
     /**
      * Room in interface pixels too small for the three-row list.
      */
     private static final float NARROW_ROOM = 60;
+
     /**
      * Room in interface pixels smaller than {@link #NARROW_ROOM}.
      */
     private static final float SMALL_ROOM = 10;
+
     /**
      * The list rows above the control top when it opens upward.
      */
     private static final int UPWARD_ROWS = 3;
+
     /**
      * The color code of disabled text.
      */
     private static final int DISABLED_CODE = 5;
+
     private static final int NO_ITEM = -1;
 
     /**

@@ -12,7 +12,7 @@ import java.util.Locale;
  */
 public final class EstablishingShot {
     /**
-     * No location tag on the page: no text.
+     * The location of a page without a location tag, which shows no text.
      */
     public static final int NO_LOCATION = 0;
 
@@ -177,7 +177,7 @@ public final class EstablishingShot {
      * Returns the finale script played after a mission is won.
      *
      * @param mission the campaign mission index
-     * @return the script name, or {@code null} when the mission has none
+     * @return the script name, or {@code null} if the mission has none
      */
     public static @Nullable String getFinaleName(int mission) {
         return mission == FINALE_MISSION ? FINALE_NAME : null;

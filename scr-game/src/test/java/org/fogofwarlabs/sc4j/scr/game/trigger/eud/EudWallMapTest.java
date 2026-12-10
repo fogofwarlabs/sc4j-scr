@@ -14,6 +14,7 @@ import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
 import org.fogofwarlabs.sc4j.scr.game.presentation.HostButtonSets;
+import org.fogofwarlabs.sc4j.scr.game.presentation.HostButtonSets.Button;
 import org.fogofwarlabs.sc4j.scr.game.production.PlacementResult;
 import org.fogofwarlabs.sc4j.scr.game.replay.ReplayRuntime;
 import org.fogofwarlabs.sc4j.scr.game.session.LiveGame;
@@ -34,11 +35,7 @@ import java.nio.ByteOrder;
 import java.nio.file.Path;
 
 /**
- * Plays the EUD map "Wall and block a million zerglings 3" headless: its triggers rewrite the requirement scripts, the button sets and the DAT
- * tables at the start, so the SCV warps in Supply Depots as walls (PlaceProtossBuilding), the Engineering Bay upgrades without research time and
- * the SCV trains in the map's build time.
- * <p>
- * The map is a user map: it is read from the client's maps folder ({@link ExternalInput#MAPS}) under its original name.
+ * Verifies the requirement script, button set and DAT table rewrites of an EUD wall map in a headless live game.
  */
 @CorpusTest({ExternalInput.INSTALLATION, ExternalInput.MAPS})
 final class EudWallMapTest {
@@ -104,12 +101,8 @@ final class EudWallMapTest {
             this.game    = this.runtime.getGame();
 
             this.player = this.live.getLocalPlayer();
-            this.runTo(START_FRAME);
-        }
 
-        @Override
-        public void close() {
-            this.gameData.close();
+            this.runTo(START_FRAME);
         }
 
         private void runTo(int frame) {
@@ -214,17 +207,23 @@ final class EudWallMapTest {
 
             return Assertions.fail("No free site for type " + unitType + " lies near the SCV.");
         }
+
+
+        @Override
+        public void close() {
+            this.gameData.close();
+        }
     }
 
     private static boolean hasButtonAction(@NotNull HostButtonSets sets, long action, int actionValue) {
         for (int set = 0; set < HostButtonSets.SET_COUNT; set++) {
-            HostButtonSets.Button[] buttons = sets.getButtons(set);
+            Button[] buttons = sets.getButtons(set);
 
             if (buttons == null) {
                 continue;
             }
 
-            for (HostButtonSets.Button button : buttons) {
+            for (Button button : buttons) {
                 if (button.getAction() == action && button.getActionValue() == actionValue) {
                     return true;
                 }
@@ -233,6 +232,7 @@ final class EudWallMapTest {
 
         return false;
     }
+
 
     @Test
     void scv_warps_in_a_supply_depot_wall() throws IOException {

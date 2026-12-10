@@ -930,7 +930,7 @@ public final class ComputerPlayerPhase implements ComputerUnitRecordPools {
      */
     public void initializeScripts(boolean meleeScripts) throws IOException {
         this.resources = this.game.getComputerResources();
-        // Use the established strength tables rather than recomputing values from patched scenario unit settings.
+        // The value tables are the game's established unit strength tables.
         this.values = this.game.getUnitStrengthTable();
 
         if (this.values == null) {
@@ -1009,7 +1009,7 @@ public final class ComputerPlayerPhase implements ComputerUnitRecordPools {
 
     /**
      * Starts a script for a trigger action, after the caller applied the owner check. An absent ID or an
-     * exhausted pool starts nothing, as in the original.
+     * exhausted pool starts nothing.
      *
      * @param id       the four-character script ID
      * @param owner    the trigger owner
@@ -1656,8 +1656,7 @@ public final class ComputerPlayerPhase implements ComputerUnitRecordPools {
 
                 Unit worker = record.unit;
                 int type = UnitQueries.getQueueSlotType(worker, 0);
-                // The cost test runs with the error display on; an empty queue entry (228) reads the zero padding after
-                // the cost and supply tables, so it passes with zero costs. The budgets lose the tested costs.
+                // The cost test runs with the error display on; an empty queue entry (228) passes with zero costs.
                 CostTests costs = this.game.getCostTests();
 
                 if (!costs.testUnit(this.game, owner, type, true, true)) {
@@ -2875,8 +2874,7 @@ public final class ComputerPlayerPhase implements ComputerUnitRecordPools {
         }
 
         if (this.getPlayer(owner).isCampaign()) {
-            // Both required strengths become six times the strength scale before the transition to the under-attack
-            // state; the cooldown is the same as below.
+            // Both required strengths become six times the strength scale before the transition to the under-attack state.
             int required = this.getPlayer(owner).getRegionStrengthScale() * CAMPAIGN_DEPOT_STRENGTH_FACTOR & WORD_MASK;
 
             this.regions.setRequiredGroundStrength(index, required);

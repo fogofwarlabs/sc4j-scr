@@ -18,6 +18,7 @@ final class FrameTextureCache {
      */
     private static final int CAPACITY_GROWTH = 2;
     private static final int LOAD_DIVISOR = 2;
+
     /**
      * The shift that folds the upper half of a key hash into its lower half, as {@link java.util.HashMap} spreads its hashes.
      */
@@ -28,6 +29,7 @@ final class FrameTextureCache {
 
         return hash ^ (hash >>> HASH_SPREAD_SHIFT);
     }
+
 
     private long @NotNull [] keys;
     private @Nullable Texture @NotNull [] textures;

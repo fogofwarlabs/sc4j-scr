@@ -45,8 +45,7 @@ import java.io.IOException;
  * The engine pool snapshots the slots with their columns; the references the images do not write, their sprites and graphics, are the pool's
  * snapshot side ({@link #writeSnapshot}), which the sprite system writes after every pool.
  * <p>
- * Capacity must be supplied from established runtime state. This pool does not initialize the original graphics tables, viewport, sprite pool or
- * world schedule.
+ * The caller supplies the capacity. The pool holds image storage only; it does not create graphics tables, sprites or the viewport.
  */
 public final class SpriteImagePool {
     /**

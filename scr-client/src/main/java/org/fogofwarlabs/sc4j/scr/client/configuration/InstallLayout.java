@@ -15,27 +15,24 @@ import java.util.List;
  */
 public final class InstallLayout {
     /**
-     * Default data directory name.
+     * The default data directory name.
      */
     public static final @NotNull String DATA_FOLDER = "data";
-
     /**
      * The folder of the desync dumps a network game writes at its first sync mismatch.
      */
     public static final @NotNull String DESYNC_FOLDER = "desyncs";
-
     /**
-     * Single player ID folder name.
+     * The folder of the single player IDs.
      */
     public static final @NotNull String CHARACTER_FOLDER = "characters";
-
     /**
      * The file of the maps this client hosted last.
      */
     public static final @NotNull String RECENT_MAPS_FILE = "recent-maps.txt";
 
     /**
-     * JVM property naming the data directory for development runs and tests.
+     * The JVM property that names the data directory for development runs and tests.
      */
     public static final @NotNull String DATA_PROPERTY = "sc4j.data";
 

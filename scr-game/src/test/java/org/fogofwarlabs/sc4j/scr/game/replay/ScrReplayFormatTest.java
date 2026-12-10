@@ -18,12 +18,11 @@ import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 
 /**
- * Tests the SC:R mod's replay format: a {@code .rep} file is recognized and summarized from its header, content of another kind, an engine
- * replay's start included, is not taken for one, a format without the installed data plays nothing back, and a replay whose speed override
- * lies outside the override table is no readable replay for playback.
+ * Verifies how {@link ScrReplayFormat} recognizes, summarizes and opens {@code .rep} files for playback.
  */
 final class ScrReplayFormatTest {
     private static final int TRUNCATED_LENGTH = 10;
+
     /**
      * The speed override selector one past the override table.
      */
@@ -34,6 +33,7 @@ final class ScrReplayFormatTest {
     ScrReplayFormatTest() {
         this.format = new ScrReplayFormat(null);
     }
+
 
     @Test
     void read_summary_should_return_the_map_length_and_named_players_of_the_header() throws IOException {

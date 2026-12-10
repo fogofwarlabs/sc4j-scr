@@ -456,7 +456,7 @@ public final class UnitTurret {
     }
 
     /**
-     * Runs the sieged tank's attack order while its turret fires: stop watching a target that cannot be attacked, or one out of sight or range,
+     * Runs the sieged tank's attack order while its turret fires: stops watching a target that cannot be attacked, or one out of sight or range,
      * returning to idle at the target position.
      *
      * @param unit             the sieged tank

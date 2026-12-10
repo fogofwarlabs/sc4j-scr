@@ -56,6 +56,7 @@ public final class ReplaySurveyCheck {
      * The most selections and orders of a defeated player that form no signal.
      */
     public static final int AFTER_DEFEAT_EVENTS = 20;
+
     /**
      * The end values of the run that the report records after the survey columns ({@link ReplayRunScenario#putValues}).
      */
@@ -121,7 +122,7 @@ public final class ReplaySurveyCheck {
         EUD_FAILURE,
         /**
          * The game ended before its last frame at a Restart Game command outside a network session; the native game ends the replay session at the
-         * same frame (its scenario reload from the replay file fails).
+         * same frame.
          */
         RESTART,
         /**
@@ -246,7 +247,7 @@ public final class ReplaySurveyCheck {
      * Creates a {@link ReplaySurveyCheck} instance that classifies the end values and the command counts of a run.
      *
      * @param headerFrames       the frame count of the replay header
-     * @param endValues          the end values of the run ({@link ReplayRunScenario#putValues}); only {@code failure} if the runtime could not be constructed
+     * @param endValues          the end values of the run ({@link ReplayRunScenario#putValues}); only {@code failure} without a runtime
      * @param validity           the command counts of the run
      * @param elapsedNanoseconds the nanoseconds the run took
      */
@@ -416,7 +417,7 @@ public final class ReplaySurveyCheck {
     /**
      * Describes the per-window counts of every player that sent commands.
      *
-     * @return one {@code p<slot>=<counts>|<counts>|...} group per player with one entry per window, the counts in {@link Counter} order separated by {@code /}
+     * @return one {@code p<slot>=<counts>|...} group per player with one entry per window, the counts in {@link Counter} order separated by {@code /}
      */
     public @NotNull String describeWindows() {
         StringBuilder description = new StringBuilder();

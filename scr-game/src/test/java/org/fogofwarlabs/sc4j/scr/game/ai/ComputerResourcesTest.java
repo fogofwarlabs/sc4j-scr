@@ -82,6 +82,7 @@ final class ComputerResourcesTest {
         gameData = null;
     }
 
+
     private static int getTileIndex(int tileX, int tileY) {
         return tileY * MineralSearchScenario.MAP_SIZE + tileX;
     }

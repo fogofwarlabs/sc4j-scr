@@ -44,11 +44,9 @@ public final class EncodedCommandSink implements CommandSink {
 
     /**
      * Submits one command of a player.
-     * <p>
-     * Encodes the command with its type's codec and hands it to the output.
      *
      * @param <C>     the command class
-     * @param player  the issuing player, whose slot is the submitting player
+     * @param player  the issuing player
      * @param type    the command type
      * @param command the command
      */

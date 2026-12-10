@@ -37,11 +37,8 @@ import java.nio.file.Path;
 import java.util.*;
 
 /**
- * Verifies the {@link LanLobby} of a host and its joiners connected in memory: the color request {@code 0x67}, the
- * host's check and answer {@code 0x68}, the colors of the lobby data {@code 0x69} for a joiner, the lobby timeout, the
- * force changes of Use Map Settings ({@code 0x43}), the host's placement of joining players with the new net player
- * commands ({@code 0x3f}) and slot tables ({@code 0x5e}) of a join, and the slot changes ({@code 0x3e}) and download
- * percents ({@code 0x3d}) every client takes, and the speed override every client's game and replay take from the game name.
+ * Verifies the {@link LanLobby} of a host and its joiners connected in memory: color requests, the ready room, the lobby timeout,
+ * departures, force, race and slot changes, the placement of joining players, download percents and the game name's speed override.
  */
 final class LanLobbyInMemoryTest {
     private static final @NotNull InetSocketAddress HOST = new InetSocketAddress("192.168.0.88", GameProxySocket.GAME_PORT);
@@ -1067,7 +1064,7 @@ final class LanLobbyInMemoryTest {
 
         network.silence(JOINER_CLIENT);
 
-        Assertions.assertTrue(network.sessions[HOST_CLIENT].dropPlayer(JOINER_PLAYER, LanLobby.DROP_REASON));
+        Assertions.assertTrue(network.sessions[HOST_CLIENT].dropPlayer(JOINER_PLAYER, LiveGame.DROP_REASON.getCode()));
 
         network.run(SETTLE_MILLISECONDS);
 

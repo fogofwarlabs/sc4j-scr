@@ -11,8 +11,7 @@ import org.jetbrains.annotations.NotNull;
  */
 public final class OrderPoolScenario {
     /**
-     * Creates a {@link OrderPool} instance of a new game without game data, established with a capacity ({@link Game#initializeOrderPool}),
-     * and binds the order links of a unit pool to it ({@link UnitPoolScenario#bindOrders}), so the units of that pool can queue its orders.
+     * Creates a {@link OrderPool} instance in a new game without game data and binds the order links of a unit pool to it.
      *
      * @param units    the unit pool whose order links name the orders of the created pool
      * @param capacity the positive capacity of the created pool

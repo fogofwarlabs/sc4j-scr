@@ -31,6 +31,7 @@ import java.io.IOException;
 final class UnitTechnologyTest {
     private static final int GHOST_POSITION_X = 3640;
     private static final int GHOST_POSITION_Y = 2280;
+
     /**
      * The Cloak and Decloak orders.
      */
@@ -75,6 +76,7 @@ final class UnitTechnologyTest {
         gameData = null;
     }
 
+
     /**
      * Creates a {@link Game} instance on a small installed-tileset map with one completed unit of the given type, owned and selected by the first
      * player ({@link SelectedUnitScenario#createGame}).
@@ -110,7 +112,6 @@ final class UnitTechnologyTest {
             game.getUnitTechnology().cloakUnit(ghost);
 
             Assertions.assertEquals(CLOAK_ORDER, ghost.getSecondaryOrder());
-
             Assertions.assertNotNull(gameData);
 
             int cost = gameData.getTechdata().get("Energy", ScrTechIds.PERSONNEL_CLOAKING) << ENERGY_FRACTION_BITS;

@@ -7,7 +7,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.List;
 
 /**
- * The tooltip of a glue screen or popup ({@link GlueScreen#getTooltip}): a plain text tooltip of the web pages ({@link WebTooltip}) that the
+ * Draws the tooltip of a glue screen or popup ({@link GlueScreen#getTooltip}): a plain text tooltip of the web pages ({@link WebTooltip}) that the
  * screen's controls ask for while they draw, drawn over them once they are drawn. A tooltip shows only in the frame that asked for it, and
  * only while the screen takes the pointer: it takes input, no popup or open combo box is over it and the pointer is over the window.
  * <p>

@@ -71,9 +71,10 @@ public final class HdAnimations {
         return this.skin.getRelations();
     }
 
+
     /**
-     * Returns the image whose anim an image shares: {@link #loadTextureSheet(int)} reads the same file for both, so their textures and frame
-     * placement are the same. An added image without an anim of its own in the quality shares the anim of its base image.
+     * Returns the image whose anim an image shares; {@link #loadTextureSheet(int)} reads the same file for both.
+     * An added image without an anim of its own in the quality shares the anim of its base image.
      *
      * @param image the image ID
      * @return the lowest image drawn by the same anim, {@code image} itself when no lower image shares it

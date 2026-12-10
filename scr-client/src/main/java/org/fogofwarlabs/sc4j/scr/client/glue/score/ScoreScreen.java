@@ -60,11 +60,11 @@ public final class ScoreScreen {
      */
     private static final int FILL_TIMER = 0x22;
     /**
-     * A counter moves by an eighth of its remaining distance ...
+     * The divisor of the remaining distance a counter moves per tick.
      */
     private static final int FILL_DIVISOR = 8;
     /**
-     * ... and at least by this many scaled units.
+     * The smallest step of a counter in scaled units.
      */
     private static final int FILL_MINIMUM_STEP = 4;
     /**
@@ -89,6 +89,7 @@ public final class ScoreScreen {
      */
     private static final long MILLISECONDS_PER_MINUTE = 60000;
     private static final int PLAYER_ID_COUNT = 256;
+
     private static final int MAXIMUM_RACE = 2;
 
     private static final @NotNull String SCORE_FOLDER_PREFIX = "glue/score";
@@ -477,8 +478,8 @@ public final class ScoreScreen {
                     {unitScore, structureScore, gas + minerals, unitScore + structureScore + gas + minerals},
                     {accounting.getProducedUnitCount(player), scores.getUnitsKilled(player), scores.getUnitsLost(player), unitScore},
                     {accounting.getProducedBuildingCount(player), scores.getBuildingsRazed(player), scores.getBuildingsLost(player), structureScore},
-                    {gas, minerals, spent, gas + minerals},
-                    };
+                    {gas, minerals, spent, gas + minerals}
+            };
 
             // Use the supplied force name only for valid one-based force indices.
             int force = record.getTeam();
@@ -809,7 +810,7 @@ public final class ScoreScreen {
 
 
     /**
-     * Selects a new tab, sorts rows and starts counting; selecting the active tab again has no effect.
+     * Selects a tab, sorts the rows and starts counting; selecting the active tab again has no effect.
      *
      * @param selected        the tab
      * @param nowMilliseconds the current time in milliseconds

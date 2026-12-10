@@ -9,8 +9,10 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 
 /**
- * Retains the sequence words, acknowledgement timing and packet queues of one peer and packet class. Consumed turn history is maintained separately
- * from the received and outgoing queues. Tick arithmetic uses wrapping 32-bit values and unsigned comparisons; access requires one owning thread.
+ * Retains the sequence words, acknowledgement timing and packet queues of one peer and packet class.
+ * <p>
+ * Consumed turn history is kept separately from the received and outgoing queues. Tick arithmetic uses wrapping 32-bit values and unsigned
+ * comparisons; access requires one owning thread.
  */
 public final class ProviderChannel {
     /**
@@ -36,7 +38,7 @@ public final class ProviderChannel {
     private static final byte @NotNull [] EMPTY_COMMAND = {ReplayCommandIds.KEEP_ALIVE};
 
     /**
-     * Describes the established receive outcomes after acknowledgement processing.
+     * Describes the outcomes of receiving a packet after acknowledgement processing.
      */
     public enum ReceiveResult {
         /**
@@ -123,13 +125,15 @@ public final class ProviderChannel {
     }
 
     /**
-     * Calculates a shared turn acknowledgement without consuming packets or storing state. It advances while every included participant
-     * contains the candidate and at least one is included. {@code null} channels are excluded; late participants are skipped while the candidate is
-     * numerically below their expected sequence. Channels require exclusive access during the calculation.
+     * Calculates a shared turn acknowledgement without consuming packets or storing state.
+     * <p>
+     * The acknowledgement advances while every included participant contains the candidate and at least one is included. {@code null} channels
+     * are excluded; late participants are skipped while the candidate is numerically below their expected sequence. Channels require exclusive
+     * access during the calculation.
      *
-     * @param receivingChannel        the resolved participant whose new turn triggered the calculation
-     * @param previousAcknowledgement its established unsigned 16-bit acknowledgement before this calculation
-     * @param participantChannels     all resolved participant channels, with established ID exclusions set to {@code null}
+     * @param receivingChannel        the participant channel whose new turn triggered the calculation
+     * @param previousAcknowledgement the unsigned 16-bit acknowledgement before this calculation
+     * @param participantChannels     all participant channels, with excluded IDs set to {@code null}
      * @param participantFlags        the participant state flags corresponding to each slot
      * @return the calculated unsigned 16-bit shared acknowledgement
      * @throws IllegalArgumentException if the previous acknowledgement is out of range or the arrays differ in size
@@ -226,7 +230,7 @@ public final class ProviderChannel {
     }
 
     /**
-     * Sets the next outgoing sequence; the joiner's game-info handler copies the host's turn.
+     * Sets the next outgoing sequence.
      *
      * @param sequence the unsigned 16-bit sequence
      */
@@ -242,7 +246,7 @@ public final class ProviderChannel {
     }
 
     /**
-     * Sets the next sequence to consume alone, as the turn consumption does for the local record.
+     * Sets the next sequence to consume without changing the acknowledgement.
      *
      * @param sequence the unsigned 16-bit sequence
      */
@@ -268,7 +272,7 @@ public final class ProviderChannel {
     }
 
     /**
-     * Sets the acknowledgement as the shared acknowledgement store of class {@code 2} does.
+     * Sets the acknowledgement.
      *
      * @param acknowledgement the unsigned 16-bit acknowledgement
      */
@@ -333,18 +337,17 @@ public final class ProviderChannel {
     /**
      * Creates a {@link ProviderPacket} instance for the next outgoing turn and retains it, advancing its sequence modulo {@code 65536}.
      * <p>
-     * An empty command buffer becomes opcode {@code 05}, before packet encoding. No issuer byte is prepended. The caller remains responsible
-     * for provider submission and local turn insertion.
+     * An empty command buffer becomes the keep-alive command {@link ReplayCommandIds#KEEP_ALIVE}. No issuer byte is prepended. The caller
+     * submits the packet to the provider and inserts the local turn.
      *
-     * @param acknowledgement the already-established shared unsigned 16-bit acknowledgement
+     * @param acknowledgement the shared unsigned 16-bit acknowledgement
      * @param senderId        the local unsigned 8-bit provider sender ID
      * @param commands        the complete command buffer without a replay issuer prefix
      * @return the created {@link ProviderPacket} instance
      * @throws IllegalArgumentException if the fields or command length exceed the codec's bounds
      */
     public @NotNull ProviderPacket createOutgoingTurn(int acknowledgement, int senderId, byte @NotNull [] commands) {
-        ProviderPacket packet = ProviderPacket.createTurn(this.nextOutgoingSequence, acknowledgement,
-                                                          senderId,
+        ProviderPacket packet = ProviderPacket.createTurn(this.nextOutgoingSequence, acknowledgement, senderId,
                                                           commands.length == 0 ? EMPTY_COMMAND : commands);
 
         this.outgoingPackets.addLast(new Outgoing(packet, 0));
@@ -354,12 +357,13 @@ public final class ProviderChannel {
     }
 
     /**
-     * Applies the established acknowledgement and ordering rules to an already-resolved packet.
+     * Applies the acknowledgement and ordering rules to a packet of this channel.
      * <p>
-     * The sender field is not used to resolve a peer. Flag {@code 04} suppresses acknowledgement processing; flag
-     * {@code 01} consumes only the acknowledgement. Subtype values and higher flag bits are preserved. Retransmission
-     * requests without flag {@code 01} belong to {@link ProviderSession} and fail here before state changes. Stale and
-     * duplicate packets still apply their acknowledgement. The acknowledgement and timers of {@link ProviderSession} are not updated.
+     * The sender field is not used to resolve a peer. {@link ProviderPacket#FLAG_RELAYED} suppresses acknowledgement processing;
+     * {@link ProviderPacket#FLAG_ACKNOWLEDGEMENT} consumes only the acknowledgement. Subtype values and higher flag bits are preserved.
+     * Resend requests without {@link ProviderPacket#FLAG_ACKNOWLEDGEMENT} are handled by {@link ProviderSession} and fail here before any
+     * state change. Stale and duplicate packets still apply their acknowledgement. The acknowledgement and timers of {@link ProviderSession}
+     * are not updated.
      *
      * @param packet the immutable envelope already checked by {@link ProviderPacket#parse(byte[])}
      * @return the resulting receive disposition
@@ -434,8 +438,7 @@ public final class ProviderChannel {
     }
 
     /**
-     * Resets every sequence word of the class to {@code sequence} and empties both queues, as the join handshake does for
-     * class {@code 0} and the join and player-info handlers do for class {@code 2}.
+     * Resets every sequence word of the class to {@code sequence} and empties the outgoing and received queues.
      *
      * @param sequence the unsigned 16-bit sequence
      */
@@ -478,8 +481,8 @@ public final class ProviderChannel {
     }
 
     /**
-     * Forces the acknowledgement to be sent again: the stale-packet path sets the last sent value to the acknowledgement
-     * minus one and the due time to {@code now}.
+     * Forces the acknowledgement to be sent again by setting the last sent value to the acknowledgement minus one and the due time
+     * to {@code now}.
      *
      * @param now the current tick
      */
@@ -489,7 +492,7 @@ public final class ProviderChannel {
     }
 
     /**
-     * Records that a packet carrying {@code acknowledgement} was sent: the acknowledgement is no longer due.
+     * Records that a packet carrying {@code acknowledgement} was sent and clears the due time.
      *
      * @param acknowledgement the unsigned 16-bit acknowledgement the packet carried
      */
@@ -529,8 +532,9 @@ public final class ProviderChannel {
     }
 
     /**
-     * Removes the outgoing packets the peer acknowledged: every head packet whose sequence precedes {@code acknowledgement} in the unsigned half
-     * range. When anything was removed, the new head's resend time restarts at {@code now} unless it lies in the future.
+     * Removes every head outgoing packet whose sequence precedes {@code acknowledgement} in the unsigned half range.
+     * <p>
+     * When anything was removed, the new head's resend time restarts at {@code now} unless it lies in the future.
      *
      * @param acknowledgement the received unsigned 16-bit acknowledgement
      * @param now             the current tick
@@ -593,7 +597,7 @@ public final class ProviderChannel {
     }
 
     /**
-     * Appends a packet the local player sent to itself: the local record's received list, without ordering or acknowledgement.
+     * Appends a packet the local player sent to itself to the received list, without ordering or acknowledgement.
      *
      * @param packet      the packet
      * @param arrivalTime the current tick
@@ -603,8 +607,8 @@ public final class ProviderChannel {
     }
 
     /**
-     * Advances the acknowledgement of a class other than {@code 2} over the contiguous received packets: it restarts at the
-     * next sequence to consume and moves past every queued packet in order.
+     * Advances the acknowledgement of a class other than {@link ProviderPacket#TURN} over the contiguous received packets, starting at the
+     * next sequence to consume.
      *
      * @return {@code true} if the acknowledgement changed, {@code false} otherwise
      */

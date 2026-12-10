@@ -38,9 +38,8 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 
 /**
- * Checks how the order, right-click, rally, stop, return cargo, hold position, siege and building commands change the orders and rally targets
- * of the selected units, including a selected enemy turret of a Siege Tank, and that a Right Click Action move that starts a computer transport
- * pickup keeps the start state.
+ * Checks how the order, right-click, rally, stop, return cargo, hold position, siege and build commands change the orders and rally targets of
+ * the selected units.
  */
 @RequiresInstallation
 final class UnitCommandsTest {
@@ -163,6 +162,7 @@ final class UnitCommandsTest {
      * The unit type id that names no unit type.
      */
     private static final int NO_UNIT_TYPE = 228;
+
     /**
      * The user action flag of a commanded unit.
      */
@@ -171,6 +171,7 @@ final class UnitCommandsTest {
      * The carrying flags of a worker that carries a powerup.
      */
     private static final int CARRIED_POWERUP_FLAGS = 0x4;
+
     /**
      * The first tile of a free Supply Depot site that the human player of the running game explored, and the first column of a site whose
      * footprint leaves the map.
@@ -186,6 +187,7 @@ final class UnitCommandsTest {
      * The divisor of a placement box size that gives the distance from the box's center to its first edge.
      */
     private static final int CENTER_DIVISOR = 2;
+
     /**
      * The slot of the first player, who owns and selects the unit of the selected-unit game.
      */
@@ -208,6 +210,7 @@ final class UnitCommandsTest {
             gameData.close();
         }
     }
+
 
     private static @NotNull Game createState(int workerType) {
         Assertions.assertNotNull(gameData);

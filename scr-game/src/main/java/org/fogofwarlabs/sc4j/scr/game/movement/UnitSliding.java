@@ -24,10 +24,12 @@ public final class UnitSliding {
      * The divisor of the saved speed of a flingy-controlled unit that prepares its slide at {@link #SLIDE_HALVING_SPEED} or faster.
      */
     private static final int SLIDE_SPEED_DIVISOR = 2;
+
     /**
      * A slide that ends free within this many frames of the path creation continues on the path.
      */
     private static final int SLIDE_PATH_AGE = 150;
+
     /**
      * The slide direction of a terrain collision without a slide.
      */

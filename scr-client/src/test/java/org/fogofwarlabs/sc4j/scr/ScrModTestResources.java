@@ -28,6 +28,9 @@ public final class ScrModTestResources {
         }
     }
 
+    /**
+     * Creates a {@link ScrModTestResources} instance.
+     */
     private ScrModTestResources() {
     }
 }

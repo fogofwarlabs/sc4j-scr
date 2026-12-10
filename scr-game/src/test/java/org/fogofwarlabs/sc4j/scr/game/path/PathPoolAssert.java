@@ -35,7 +35,6 @@ public final class PathPoolAssert {
      * The number of saved path records.
      */
     private static final int RECORD_COUNT = PathPool.SAVED_SIZE / PathPool.SAVED_RECORD_SIZE;
-
     /**
      * The offset of the region count BYTE in a saved record.
      */

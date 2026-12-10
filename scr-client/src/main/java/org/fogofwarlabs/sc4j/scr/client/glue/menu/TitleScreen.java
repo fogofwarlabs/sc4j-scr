@@ -19,13 +19,16 @@ public final class TitleScreen extends GlueScreen {
     private static final @NotNull String DIALOG = "titledlg";
     private static final @NotNull String PALETTE_FOLDER = "glue/title";
     private static final @NotNull String BACKGROUND = "glue/title/title.DDS";
+    private static final @NotNull String TITLE_MUSIC = "title";
+
     private static final int LOADING_TEXT = 1;
     private static final int COPYRIGHT_TEXT = 12;
+
     private static final long BLINK_MILLISECONDS = 500;
     private static final long MINIMUM_MILLISECONDS = 2000;
+
     private static final @NotNull String CURRENT_YEAR_KEY = "{CurrentYear}";
     private static final @NotNull String CURRENT_YEAR = "2020";
-    private static final @NotNull String TITLE_MUSIC = "title";
 
     private boolean loadingTextShown;
     private boolean loadingFinished;
@@ -56,9 +59,9 @@ public final class TitleScreen extends GlueScreen {
     }
 
     /**
-     * Sets whether the blinking loading string is shown (hidden while the client's loading panel shows the loading instead).
+     * Sets whether the blinking loading string is shown.
      *
-     * @param shown whether the string blinks
+     * @param shown whether the string is shown
      */
     public void setLoadingTextShown(boolean shown) {
         this.loadingTextShown = shown;

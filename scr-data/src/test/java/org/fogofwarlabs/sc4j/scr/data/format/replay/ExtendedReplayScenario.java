@@ -26,9 +26,10 @@ final class ExtendedReplayScenario {
     private static final @NotNull String EXTENDED_REPLAY_ID = "seRS";
     private static final int HEADER_SIZE = 0x279;
     /**
-     * The size of the player names written as body padding; it differs from the name section size, so the parser skips it.
+     * The size of the player names written as body padding, other than the name section size the parser reads.
      */
     private static final int PADDING_NAMES_SIZE = 0x300;
+
     private static final long CHECKSUM_COMPLEMENT = 0xFFFFFFFFL;
     private static final int SECTION_PREFIX_SIZE = 2 * Integer.BYTES;
 
@@ -92,10 +93,10 @@ final class ExtendedReplayScenario {
 
         checksum.update(decodedData);
 
+        int storedChecksum = (int) (checksum.getValue() ^ CHECKSUM_COMPLEMENT);
         ByteArrayOutputStream result = new ByteArrayOutputStream();
 
-        result.write(ByteBuffer.allocate(SECTION_PREFIX_SIZE).order(ByteOrder.LITTLE_ENDIAN).putInt((int) (checksum.getValue() ^ CHECKSUM_COMPLEMENT))
-                               .putInt(chunks.length).array());
+        result.write(ByteBuffer.allocate(SECTION_PREFIX_SIZE).order(ByteOrder.LITTLE_ENDIAN).putInt(storedChecksum).putInt(chunks.length).array());
 
         for (byte[] chunk : chunks) {
             result.write(ByteBuffer.allocate(Integer.BYTES).order(ByteOrder.LITTLE_ENDIAN).putInt(chunk.length).array());

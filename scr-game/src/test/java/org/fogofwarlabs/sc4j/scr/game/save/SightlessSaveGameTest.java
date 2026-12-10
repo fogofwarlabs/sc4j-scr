@@ -18,6 +18,7 @@ import org.junit.jupiter.api.Test;
 @RequiresInstallation
 final class SightlessSaveGameTest {
     private static final int SAVE_FRAME = 500;
+
     /**
      * The unit type the content extension marks sightless.
      */

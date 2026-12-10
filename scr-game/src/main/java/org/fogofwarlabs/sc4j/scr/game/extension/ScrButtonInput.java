@@ -189,7 +189,10 @@ public final class ScrButtonInput {
      * @return the created {@link ScrButtonInput} instance
      */
     public @NotNull ScrButtonInput createTargeted(int mapX, int mapY, @Nullable Unit target, boolean queued) {
-        return new ScrButtonInput(this.set, this.index, this.position, this.icon, this.condition, this.conditionValue, this.action,
-                                  this.actionValue, queued, this.hotkey, true, mapX, mapY, target);
+        return new ScrButtonInput(this.set, this.index, this.position, this.icon,
+                                  this.condition, this.conditionValue,
+                                  this.action, this.actionValue,
+                                  queued, this.hotkey,
+                                  true, mapX, mapY, target);
     }
 }

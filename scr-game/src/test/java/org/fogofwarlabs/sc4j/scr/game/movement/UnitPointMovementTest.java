@@ -35,6 +35,7 @@ final class UnitPointMovementTest {
     private static final int MAP_TILE_COUNT = MAP_DIMENSION * MAP_DIMENSION;
     private static final int UNIT_COUNT = 2;
     private static final int ORDER_CAPACITY = 16;
+
     private static final int UNIT_POSITION = 100;
     private static final int TOP_POSITION_Y = 10;
     private static final int FIXED_POSITION_SHIFT = 8;
@@ -42,6 +43,7 @@ final class UnitPointMovementTest {
      * Half a pixel, with eight fraction bits.
      */
     private static final int HALF_PIXEL = 128;
+
     private static final int NEXT_SPEED = 1024;
     private static final int ACCELERATION = 128;
     private static final int INSTRUCTION_LIMIT = 1000;
@@ -119,7 +121,6 @@ final class UnitPointMovementTest {
 
         Assertions.assertEquals(1, unit.getPrimaryOrderState());
         Assertions.assertNotNull(gameData);
-
         Assertions.assertEquals(255 - gameData.getUnits().get("Unit Size Right", ScrUnitIds.TERRAN_MARINE), unit.getMovementDestinationX());
         Assertions.assertEquals(223 - gameData.getUnits().get("Unit Size Down", ScrUnitIds.TERRAN_MARINE), unit.getMovementDestinationY());
         Assertions.assertEquals(EDGE_TARGET_X, unit.getDirectionTargetX());
@@ -259,7 +260,6 @@ final class UnitPointMovementTest {
         game.getUnitPointMovement().stop(unit);
 
         Assertions.assertNotNull(gameData);
-
         Assertions.assertEquals(gameData.getUnits().get("Unit Size Up", ScrUnitIds.TERRAN_MARINE), unit.getMovementDestinationY());
         Assertions.assertEquals(unit.getMovementDestinationY(), unit.getMovementWaypointY());
         Assertions.assertEquals(6, unit.getMovementFlags());

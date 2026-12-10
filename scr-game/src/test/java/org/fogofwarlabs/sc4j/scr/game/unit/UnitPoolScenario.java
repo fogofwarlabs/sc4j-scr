@@ -10,13 +10,12 @@ import org.fogofwarlabs.sc4j.scr.game.test.UnitTestUtils;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Commits unit pool slots and sets free slot generations through the construction lifecycle, for tests that isolate later game operations from
- * full construction, creates unit pools outside a game's unit pool whose links name the sprites, sprite effects and orders of a game, and binds
- * the computer records of unit pools to record pools.
+ * Commits unit pool slots, sets free slot generations, and creates and binds unit pools to the sprites, sprite effects, orders and computer
+ * records of a game.
  */
 public final class UnitPoolScenario {
     /**
-     * The largest five-bit generation; {@link #allocate} advances once more, a full wrap.
+     * The largest five-bit generation.
      */
     private static final int MAXIMUM_GENERATION = 31;
 
@@ -42,7 +41,7 @@ public final class UnitPoolScenario {
     }
 
     /**
-     * Commits the initialized units of the pool slots {@code 1} through a last slot, in slot order, so that they enter the game with their owners.
+     * Commits the initialized units of the pool slots {@code 1} through a last slot in slot order.
      *
      * @param pool          the unit pool
      * @param lastPoolIndex the last committed pool index
@@ -79,7 +78,7 @@ public final class UnitPoolScenario {
 
             Unit first = pool.getUnit(firstIndex);
 
-            // A full wrap preserves unrelated slots' generations while they are held aside.
+            // These advances and the one in allocate wrap the generation of the held slot back to its value.
             for (int advance = 0; advance < MAXIMUM_GENERATION; advance++) {
                 pool.advanceGeneration(first);
             }
@@ -100,8 +99,7 @@ public final class UnitPoolScenario {
 
 
     /**
-     * Creates a {@link Unit} instance in a new pool whose last slot it is, as {@link UnitTestUtils#createUnit(int)} creates it, whose links to
-     * sprites, sprite effects and orders name the objects of a game ({@link #createPool}).
+     * Creates a {@link Unit} instance, as {@link UnitTestUtils#createUnit(int)} does, in the last slot of a pool from {@link #createPool}.
      *
      * @param game  the game whose sprites, sprite effects and orders the unit names
      * @param index the positive slot index of the unit
@@ -117,8 +115,8 @@ public final class UnitPoolScenario {
     }
 
     /**
-     * Creates a {@link UnitPool} instance outside the game's unit pool whose links to sprites, sprite effects and orders name the objects of the
-     * game ({@link UnitPool#bindSprites}, {@link UnitPool#bindSpriteEffects}, {@link UnitPool#bindOrders}).
+     * Creates a {@link UnitPool} instance outside the game's unit pool with its sprite, sprite effect and order links bound to the pools of the
+     * game.
      *
      * @param game     the game whose sprites, sprite effects and orders the units of the pool name
      * @param capacity the capacity of the pool
@@ -136,8 +134,7 @@ public final class UnitPoolScenario {
     }
 
     /**
-     * Binds the sprite links of a unit pool to the sprite pool of a game ({@link UnitPool#bindSprites}), so the units of the pool can name its
-     * sprites.
+     * Binds the sprite links of a unit pool to the sprite pool of a game.
      *
      * @param units the unit pool
      * @param game  the game whose sprites the units name
@@ -148,8 +145,7 @@ public final class UnitPoolScenario {
     }
 
     /**
-     * Binds the order links of a unit pool to the order pool of a game ({@link UnitPool#bindOrders}), so the units of the pool can queue its
-     * orders.
+     * Binds the order links of a unit pool to the order pool of a game.
      *
      * @param units the unit pool
      * @param game  the game whose orders the units queue
@@ -160,8 +156,7 @@ public final class UnitPoolScenario {
     }
 
     /**
-     * Binds the computer records of a unit pool to record pools ({@link UnitPool#bindComputerRecords}), so the units of the pool can take their
-     * records.
+     * Binds the computer records of a unit pool to record pools.
      *
      * @param units the unit pool
      * @param pools the record pools the units take their records from

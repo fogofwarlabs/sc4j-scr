@@ -54,6 +54,7 @@ public final class GlueScoreScreen extends GlueScreen {
      * The right margin of the last tab's cover with HD graphics.
      */
     private static final int LAST_TAB_COVER_RIGHT_MARGIN = 5;
+
     /**
      * The row portrait position relative to its name control.
      */
@@ -61,18 +62,22 @@ public final class GlueScoreScreen extends GlueScreen {
     private static final int ICON_OFFSET_Y = 20;
     private static final int NAME_CLIP_RIGHT = 156;
     private static final int FORCE_NAME_OFFSET_X = 40;
+
     private static final int ACTIONS_PER_MINUTE_LEFT = 158;
     private static final int ACTIONS_PER_MINUTE_RIGHT = 186;
     private static final int ACTIONS_PER_MINUTE_OFFSET_Y = 4;
+
     /**
      * Offsets of value and score text within their controls.
      */
     private static final int VALUE_TEXT_OFFSET_Y = 2;
     private static final int SCORE_TEXT_OFFSET_X = 4;
+
     /**
      * {@code iScore} frames: race portraits from {@code 3}, then six frames per player color from {@code 6}.
      */
     private static final int RACE_ICON_FRAME = 3;
+    private static final int MAXIMUM_RACE_ICON = 2;
     private static final int BAR_SOLID_FRAME = 6;
     private static final int BAR_OUTLINE_FRAME = 9;
     private static final int FRAMES_PER_COLOR = 6;
@@ -88,12 +93,12 @@ public final class GlueScoreScreen extends GlueScreen {
      * The dialog frame providing the center tile width of score bars.
      */
     private static final int BAR_TILE_FRAME = 133;
+
     /**
      * The number of player colors read from the minimap color image.
      */
     private static final int MINIMAP_COLORS = 12;
     private static final int OPAQUE_WHITE = 0xFFFFFFFF;
-    private static final int MAXIMUM_RACE_ICON = 2;
 
     /**
      * The images of the palette and score folders.
@@ -191,7 +196,9 @@ public final class GlueScoreScreen extends GlueScreen {
         this.rowControls      = this.bindControls(FIRST_ROW_BOX, ROW_CONTROLS * ScoreScreen.MAXIMUM_ROWS);
 
         this.setSwish(SWISH, SWISH_DELAY_MILLISECONDS);
+
         glueContext.getAudio().playMusic(this.score.getMusicTrack());
+
         this.score.setTimers(glueContext.getTimers());
         this.score.setFillListener(new ScoreScreen.FillListener() {
             /**
@@ -329,7 +336,6 @@ public final class GlueScoreScreen extends GlueScreen {
             // Complete the transition before invoking the recorded-game watcher.
             this.leaveTo(this.getContext(), this.replayWatcher);
         } else if (control == ScoreScreen.SAVE_REPLAY_CONTROL && this.score.isEnabled(control)) {
-            // Open the replay-saving popup over the score screen.
             this.showPopup(new GlueSavePopup(this.getPaletteFolder(),
                                              GluePopup.NO_CONSOLE_RACE,
                                              this.replaySaver,

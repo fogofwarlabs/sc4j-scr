@@ -30,8 +30,7 @@ import java.io.IOException;
 /**
  * Initializes a unit slot for {@link UnitStorageConstructor#create}: typed motion, role, order and path state, the sprite and its script.
  * <p>
- * The caller supplies the free unit slot. Success here does not commit the allocation, complete the unit creation, place the unit, or initialize a
- * replay world.
+ * The caller supplies a free unit slot; allocation, completion and placement are separate steps.
  */
 public final class UnitInitializer implements UnitEnergyLimits {
     /**
@@ -258,7 +257,7 @@ public final class UnitInitializer implements UnitEnergyLimits {
      * @param positionY        the input WORD y coordinate
      * @param owner            the owner byte
      * @param instructionLimit the checked interpreter instruction limit
-     * @return {@code true} if the unit sprite was created and every initialization effect was applied, {@code false} otherwise
+     * @return {@code true} if the unit sprite was created, {@code false} otherwise
      * @throws UnsupportedOperationException if the unit type is past {@link ScrUnitIds#NONE} or the sprite pool is not initialized
      * @throws IllegalStateException         if the immediate iscript update removed the sprite or the main image, upgrades or damage overlays are missing
      * @throws NullPointerException          if the world was built without game data
@@ -318,6 +317,7 @@ public final class UnitInitializer implements UnitEnergyLimits {
         int currentType = unit.getUnitId();
 
         unit.setShieldPoints(units.getShieldAmount(currentType) << FIXED_POINT_SHIFT);
+
         int initialEnergy = units.getInitialEnergy(unitType);
 
         unit.setEnergy(initialEnergy != ScrUnitTypeView.DEFAULT_INITIAL_ENERGY

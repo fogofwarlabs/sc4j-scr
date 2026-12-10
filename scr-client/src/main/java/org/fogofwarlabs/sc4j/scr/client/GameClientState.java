@@ -43,9 +43,9 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Routes window input through the running game, replay or loading interface. The client owns the session and interface resources used by this state.
- * The steps the native order puts before the dialogs run as a client-wide input handler ({@link #handleLeadingInput}), the console dialogs act on
- * the dialog the layer stack hands an event ({@link #handleDialogInput}), and the game screen's route takes the rest ({@link #createInputRoute}).
+ * Routes window input through the running game, replay or loading interface. The client owns the session and interface resources used by
+ * this state. The steps before the dialogs run as a client-wide input handler ({@link #handleLeadingInput}), the console dialogs act on the
+ * dialog the layer stack hands an event ({@link #handleDialogInput}), and the game screen's route takes the rest ({@link #createInputRoute}).
  * The drags of the interface run on the pointer capture of the client's layers.
  */
 final class GameClientState implements ClientState {
@@ -55,22 +55,18 @@ final class GameClientState implements ClientState {
      * The menu button of the console dialog {@code stat_f10}.
      */
     private static final int CONSOLE_MENU_BUTTON = 1;
-
     /**
      * The last cargo slot of the selection panel {@code statdata} ({@code 18..32}); the group grid follows ({@code 33..44}).
      */
     private static final int LAST_CARGO_CONTROL = 32;
-
     /**
      * The minimap terrain button (minimap control {@code 2}).
      */
     private static final int MINIMAP_TERRAIN_BUTTON = 2;
-
     /**
      * The minimap Diplomacy button of a network game (minimap control {@code 4}), which opens the alliance dialog.
      */
     private static final int MINIMAP_DIPLOMACY_BUTTON = 4;
-
     /**
      * The minimap Message button of a network game (control {@code 3}).
      */
@@ -474,9 +470,7 @@ final class GameClientState implements ClientState {
     }
 
     /**
-     * Handles one input event no layer takes through the game screen while it is built, else through the input route without a screen
-     * ({@link #getInputRoute}): a key event goes to {@link #onKeyEvent}, a typed character to {@link #onCharacterTyped}, and a pointer movement,
-     * a button event and a wheel movement to the console and map steps.
+     * Handles one input event.
      *
      * @param event the event
      */
@@ -620,8 +614,7 @@ final class GameClientState implements ClientState {
             return false;
         }
 
-        // Open chat editing takes text-input edit operations before chat accelerators, so matching keys edit the
-        // line instead of centering on a unit or exiting.
+        // Open chat editing takes text-input edit operations before the accelerators.
         TextEditOperation operation = TextEditOperation.ofKey(key, modifiers);
 
         if (this.chatPrompt.isOpen() && operation != null) {
@@ -1777,7 +1770,8 @@ final class GameClientState implements ClientState {
 
         long end = this.main.requireSession().getReplay().getHeader().getFrames();
         int width = right - bar.getX();
-        long frame = width > 0 ? Math.min(end, (long) (end * (interfaceX - bar.getX()) / width)) : this.main.requireSession().getLastCompletedFrame();
+        long frame = width > 0 ? Math.min(end, (long) (end * (interfaceX - bar.getX()) / width))
+                               : this.main.requireSession().getLastCompletedFrame();
         // The bar consumes the click even when the seek command is not sent.
         boolean sent = this.main.playback.canSendReplaySeek(frame, this.main.requireSession().getLastCompletedFrame(), end,
                                                             this.main.requireSession().getReplay().getHeader().getSpeed());
@@ -1799,8 +1793,8 @@ final class GameClientState implements ClientState {
      * @return {@code true} if the key was the bar's, {@code false} otherwise
      */
     private boolean pressSideBarKey(@NotNull Key key, int modifiers) {
-        if (this.main.consoleView == null || this.main.session == null || this.main.requireSession().isLive() || !this.main.consoleReplayControls ||
-            !this.main.isConsoleShown()) {
+        if (this.main.consoleView == null || this.main.session == null || this.main.requireSession().isLive() ||
+            !this.main.consoleReplayControls || !this.main.isConsoleShown()) {
             return false;
         }
 

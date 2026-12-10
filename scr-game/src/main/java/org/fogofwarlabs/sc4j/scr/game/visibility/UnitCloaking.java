@@ -59,7 +59,6 @@ public final class UnitCloaking {
      */
     private static final int DETECTION_PLAYER_BITS = 0xFFF;
 
-
     /**
      * The fade step and delay bytes of the cloak modifier data.
      */
@@ -274,6 +273,7 @@ public final class UnitCloaking {
     public void updateCloakNearbyUnits(@NotNull Unit unit) {
         int range = this.game.getUnitTargeting().getWeaponMaximumRange(unit, this.game.getUnitTargeting().getAirWeapon(unit));
         Sprite sprite = unit.requireSprite();
+
         // Build and clamp the box in signed WORDs; the range test compares unsigned.
         int left = (short) (sprite.getX() - range);
         int upper = (short) (sprite.getY() - range);

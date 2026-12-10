@@ -30,9 +30,8 @@ import java.util.HexFormat;
 import java.util.List;
 
 /**
- * Checks resolved lobby records and header bytes against recorded replays, the command slots of a saved team game, the single-player Use Map
- * Settings slots with and without computers in human slots, the refusal of a melee game without a computer, and the lobby race resolution
- * with its global-generator gate.
+ * Checks the lobby records and header bytes of melee game setups: recorded replays, saved team games, single-player Use Map Settings human
+ * slots, games without a computer and the lobby race resolution.
  */
 final class MeleeGameSetupTest {
     private static final int TEMPLATE_OPTIONS_START = 0x40;
@@ -149,6 +148,7 @@ final class MeleeGameSetupTest {
         }
     }
 
+
     @Test
     void written_header_matches_recorded_random_computer_race_game() throws IOException {
         checkRecording(GameTestResources.REPLAY_TERRAN_VS_COMPUTER, ScrRaceIds.TERRAN, new int[]{ScrRaceIds.RANDOM});
@@ -169,7 +169,6 @@ final class MeleeGameSetupTest {
     @Test
     void header_templates_equal_installed_melee_and_use_map_settings_templates() throws IOException {
         Path mapPath = ExternalInput.INSTALLATION.resolveFile(ExternalInput.MAPS_FOLDER, MAP_NAME);
-
         byte[] mapData = MpqArchive.open(mapPath).readFile(SCENARIO_FILE);
 
         try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath())) {
@@ -180,10 +179,7 @@ final class MeleeGameSetupTest {
                 byte[] template = storage.readFile(TEMPLATE_DIRECTORY + templates[index]);
                 MeleeGameSetup setup = useMapSettings[index]
                                        ? MeleeGameSetup.createUseMapSettings(mapData, PLAYER_NAME, ScrRaceIds.TERRAN, 0, GameSpeed.FASTEST)
-                                       : new MeleeGameSetup(mapData,
-                                                            PLAYER_NAME, ScrRaceIds.TERRAN, 0,
-                                                            new int[]{ScrRaceIds.ZERG},
-                                                            GameSpeed.FASTEST);
+                                       : new MeleeGameSetup(mapData, PLAYER_NAME, ScrRaceIds.TERRAN, 0, new int[]{ScrRaceIds.ZERG}, GameSpeed.FASTEST);
                 byte[] header = ReplayFile.readHeaderSection(new LiveGame(setup, 1).writeReplay(0, 0));
 
                 for (int offset = TEMPLATE_OPTIONS_START; offset < TEMPLATE_OPTIONS_END; offset++) {
@@ -252,11 +248,8 @@ final class MeleeGameSetupTest {
 
             Assertions.assertNotNull(mapData);
 
-            MeleeGameSetup setup = MeleeGameSetup.createSaved(mapData, ReplayFile.readHeaderSection(file),
-                                                              true,
-                                                              new byte[PlayerTable.PLAYER_SLOTS], new byte[PlayerTable.PLAYER_SLOTS],
-                                                              false,
-                                                              null);
+            MeleeGameSetup setup = MeleeGameSetup.createSaved(mapData, ReplayFile.readHeaderSection(file), true,
+                                                              new byte[PlayerTable.PLAYER_SLOTS], new byte[PlayerTable.PLAYER_SLOTS], false, null);
             LiveGame game = new LiveGame(setup, SEED, replay.getHeader().getPlayers().get(TEAMMATE_SLOT).getId());
             int[] commandSlots = setup.getResolvedCommandSlots();
 
@@ -269,8 +262,7 @@ final class MeleeGameSetupTest {
     }
 
     /**
-     * Checks that a melee game without a computer opponent is refused, as the single-player create game screen refuses one whose other slots
-     * are all closed; a blank computer text names no computer.
+     * Checks that a melee game without a computer opponent is refused and that a blank computer text names no computer.
      */
     @Test
     void load_should_refuse_a_melee_game_without_a_computer_opponent() {

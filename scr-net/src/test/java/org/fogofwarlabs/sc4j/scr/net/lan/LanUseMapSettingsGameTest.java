@@ -40,22 +40,26 @@ import java.util.HexFormat;
 import java.util.List;
 
 /**
- * Tests a Use Map Settings LAN game between two sc4j clients in memory, from the lobby to the played game, in which every
+ * Verifies a Use Map Settings LAN game between two sc4j clients in memory, from the lobby to the played game, in which every
  * Sync command matches the receiver's own record and both simulations hash alike every frame.
  */
 @RequiresInstallation
 final class LanUseMapSettingsGameTest {
     private static final @NotNull InetSocketAddress HOST = new InetSocketAddress("192.168.0.88", GameProxySocket.GAME_PORT);
     private static final @NotNull InetSocketAddress JOINER = new InetSocketAddress("192.168.0.2", GameProxySocket.GAME_PORT);
+
     /**
      * The options of a Use Map Settings LAN game.
      */
     private static final @NotNull String OPTIONS = "0a00010000000000000000020001030100010000000000000000000000000000";
     private static final int FRAMES = 600;
     private static final int ZERGLING = ScrUnitIds.ZERG_ZERGLING;
+
     private static final int CLOCK_BASE = 10_000_000;
+
     private static final int HOST_PLAYER = 0;
     private static final int JOINER_PLAYER = 1;
+
     private static final int JOIN_STEPS = 3000;
     private static final int COUNTDOWN_LIMIT = 10_000;
     private static final int BRIEFING_LIMIT = 5000;
@@ -65,12 +69,14 @@ final class LanUseMapSettingsGameTest {
      * The turns between the room's end and the turn frame {@code 0} executes: the game start step's and frame {@code 0}'s.
      */
     private static final int ROOM_END_TO_FIRST_FRAME = 2;
+
     private static final int ITERATION_LIMIT = 200_000;
     private static final int TURNS_IN_TRANSIT = 3;
     private static final int FRAME_MILLISECONDS = 42;
     private static final int VIEWPORT_WIDTH = 640;
     private static final int VIEWPORT_HEIGHT = 480;
     private static final int INSTRUCTION_LIMIT = 100_000;
+
     /**
      * The most units of one selection.
      */
@@ -83,6 +89,7 @@ final class LanUseMapSettingsGameTest {
      * The select command's unit count byte, ahead of the units' handles.
      */
     private static final int SELECT_COUNT_SIZE = 1;
+
     private static final int HOST_MOVE_FRAME = 40;
     private static final int JOINER_MOVE_FRAME = 41;
     private static final int HOST_SECOND_MOVE_FRAME = 200;
@@ -95,6 +102,7 @@ final class LanUseMapSettingsGameTest {
     private static final int JOINER_MOVE_Y = 1200;
     private static final int HOST_SECOND_MOVE_X = 700;
     private static final int HOST_SECOND_MOVE_Y = 700;
+
     /**
      * The select and order commands of the three moves, and those of the host's two moves.
      */
@@ -153,7 +161,7 @@ final class LanUseMapSettingsGameTest {
     }
 
     /**
-     * One client's game: the live game, its simulation and its own zerglings.
+     * One client's game: the live game and its simulation.
      */
     private static final class Client {
         private final @NotNull LiveGame live;
@@ -285,7 +293,9 @@ final class LanUseMapSettingsGameTest {
         Assertions.assertEquals(JOINER_PLAYER, joiner.getRecord(JOINER_PLAYER).getPlayerId(), "the joiner takes slot 1 of force 1");
         Assertions.assertTrue(host.startGame());
 
-        for (int step = 0; step < COUNTDOWN_LIMIT && (host.getState() != ScrGameRoom.State.GAME || joiner.getState() != ScrGameRoom.State.GAME); step++) {
+        for (int step = 0;
+             step < COUNTDOWN_LIMIT && (host.getState() != ScrGameRoom.State.GAME || joiner.getState() != ScrGameRoom.State.GAME);
+             step++) {
             network.now++;
             network.deliver();
             host.update();
@@ -332,8 +342,8 @@ final class LanUseMapSettingsGameTest {
             Client joinerClient = startGame(data, network, joiner, network.joinerSession, scenario, mapData, mapPath, mapFile);
             Client[] clients = {hostClient, joinerClient};
 
-            for (int iteration = 0; iteration < ITERATION_LIMIT && (hostClient.game.getCurrentFrame() < FRAMES ||
-                                                                    joinerClient.game.getCurrentFrame() < FRAMES);
+            for (int iteration = 0;
+                 iteration < ITERATION_LIMIT && (hostClient.game.getCurrentFrame() < FRAMES || joinerClient.game.getCurrentFrame() < FRAMES);
                  iteration++) {
                 network.now++;
 

@@ -46,6 +46,10 @@ public final class InterfaceText {
      */
     public static final int BOTTOM = 0x40;
     /**
+     * Format {@code 0x80}: no TrueType baseline tweak in the vertical pass (also set by the layout for multi-line texts).
+     */
+    public static final int NO_BASELINE_TWEAK = 0x80;
+    /**
      * Disables one-pixel kerning.
      */
     public static final int NO_KERNING = 0x10000;
@@ -53,10 +57,7 @@ public final class InterfaceText {
      * Selects character wrapping instead of word wrapping.
      */
     public static final int CHARACTER_WRAP = 0x20000;
-    /**
-     * Format {@code 0x80}: no TrueType baseline tweak in the vertical pass (also set by the layout for multi-line texts).
-     */
-    public static final int NO_BASELINE_TWEAK = 0x80;
+
     /**
      * The line step beyond the text height ({@code line height = text height + 3}).
      */
@@ -70,6 +71,7 @@ public final class InterfaceText {
      * The formats that run the measuring pass.
      */
     private static final int MEASURED_FORMATS = CENTER_ONE_LINE | MIDDLE | BOTTOM;
+
     /**
      * Inline code {@code 0x12}: the rest of the line is right aligned.
      */
@@ -82,6 +84,7 @@ public final class InterfaceText {
      * Inline code {@code 0x04} before the hotkey letter of a hotkey string ({@link #isHotkeyString}).
      */
     private static final char HOTKEY_COLOR_CODE = 0x04;
+
     /**
      * The layout control characters: tab, line feed, form feed, carriage return, substitute and space.
      */
@@ -91,6 +94,7 @@ public final class InterfaceText {
     private static final char CARRIAGE_RETURN = 0x0D;
     private static final char SUBSTITUTE = 0x1A;
     private static final char SPACE = ' ';
+
     /**
      * The edit caret glyph ({@code U+00A6}).
      */
@@ -99,6 +103,7 @@ public final class InterfaceText {
      * The caret as the edit control inserts it: code {@code 0x04} followed by {@link #CARET_GLYPH}.
      */
     private static final @NotNull String CARET_MARK = "\u0004" + CARET_GLYPH;
+
     /**
      * The growth of the bounds words at the end of a layout call ({@link #measureBounds}).
      */
@@ -125,7 +130,7 @@ public final class InterfaceText {
     }
 
     /**
-     * Receives every laid-out text (diagnostics, for the text-position harness).
+     * Receives every laid-out text (diagnostics).
      */
     public interface Probe {
         /**
@@ -383,14 +388,9 @@ public final class InterfaceText {
         boolean kerning = (format & NO_KERNING) == 0;
         TextStyle style = createStyle(transform, codeColors, kerning);
         float right = left + width - 1;
+        WrapMode wrapMode = (format & CHARACTER_WRAP) != 0 ? WrapMode.CHARACTER : WrapMode.WORD;
         // The wrap limit is the clip width right - left (the wrap breaks when floor(pen) passes the right edge).
-        List<String> lines = truncateLines(text,
-                                           wrap(font,
-                                                text,
-                                                width > 0 ? right - left : 0,
-                                                kerning,
-                                                (format & CHARACTER_WRAP) != 0 ? WrapMode.CHARACTER : WrapMode.WORD),
-                                           height > 0 ? (int) height : 0);
+        List<String> lines = truncateLines(text, wrap(font, text, width > 0 ? right - left : 0, kerning, wrapMode), height > 0 ? (int) height : 0);
         float bottom = top + height - 1;
 
         if (height > 0) {
@@ -495,8 +495,8 @@ public final class InterfaceText {
     }
 
     /**
-     * Returns lines as they are drawn: each line starts with the color codes of the lines before it, so that the pen color of the end of a line
-     * is the color of the start of the next one and code {@code 1} switches back across line breaks.
+     * Returns lines as they are drawn: each line starts with the color codes of the lines before it. The pen color at the end of a line is the
+     * color at the start of the next one, and code {@code 1} switches back across line breaks.
      *
      * @param lines the laid-out lines
      * @return the lines with the color codes of the lines before them
@@ -520,7 +520,7 @@ public final class InterfaceText {
 
     /**
      * Creates the engine text style of a layout: the code table as an {@link InterfaceCodeColors} hook, the kerning switch and the transform's screen
-     * pixels per interface pixel as the scale, so that each segment is drawn through the engine {@link Font} with its pen in screen pixels.
+     * pixels per interface pixel as the scale.
      *
      * @param transform  the interface-to-screen transform
      * @param codeColors the packed colors by code

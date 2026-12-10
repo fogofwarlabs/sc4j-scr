@@ -27,9 +27,10 @@ import java.util.List;
 import java.util.function.Supplier;
 
 /**
- * Creates the per-player storage views for tests that need them outside a game: every view serves the per-player tables of an engine content,
- * so each call creates an engine content of its own with the SC:R shape (twelve players, every DAT entry of zeroed DAT tables and the SC:R
- * per-player properties).
+ * Creates per-player storage views for tests that run outside a game.
+ * <p>
+ * Each call creates its own engine content of the SC:R shape: twelve players, every DAT entry of zeroed DAT tables and the SC:R per-player
+ * properties.
  */
 public final class PlayerProgressTestUtils {
     /**
@@ -42,6 +43,7 @@ public final class PlayerProgressTestUtils {
      * An {@code images.tbl} without strings: its string count only.
      */
     private static final byte @NotNull [] EMPTY_IMAGE_NAMES = new byte[Short.BYTES];
+
     /**
      * The definition of the per-player tables, built once from zeroed DAT tables.
      */
@@ -57,8 +59,9 @@ public final class PlayerProgressTestUtils {
     }
 
     /**
-     * Creates a {@link PlayerUpgrades} instance over the per-player tables of a new content with its own expansion BYTE and no game context: an
-     * access that addresses a byte outside the upgrade tables stops.
+     * Creates a {@link PlayerUpgrades} instance over the per-player tables of a new content with its own expansion BYTE and no game context.
+     * <p>
+     * An access that addresses a byte outside the upgrade tables stops.
      *
      * @param expansionEnabled whether the expansion BYTE of the game context is nonzero
      * @return the created {@link PlayerUpgrades} instance
@@ -80,7 +83,9 @@ public final class PlayerProgressTestUtils {
 
     /**
      * Creates a {@link PlayerTechnology} instance over the per-player tables of a new content with the normal game defaults, its own expansion
-     * BYTE and no game context: an access that addresses a byte outside the technology tables stops.
+     * BYTE and no game context.
+     * <p>
+     * An access that addresses a byte outside the technology tables stops.
      *
      * @param expansionEnabled whether the expansion BYTE of the game context is nonzero
      * @return the created {@link PlayerTechnology} instance

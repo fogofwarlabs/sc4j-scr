@@ -46,8 +46,8 @@ import java.io.IOException;
 import java.util.Map;
 
 /**
- * Tests the command card in replay and live game states: the game's button set table, a chosen button set, the active
- * order highlight, a Drone build submenu kept through colony construction and the production buttons of added unit types with their texts.
+ * Verifies that the command card follows the game's button set table, a chosen button set, the active order highlight, a Drone build submenu
+ * kept through colony construction and the production buttons of added unit types with their texts.
  */
 @RequiresInstallation
 final class CommandCardTest {
@@ -56,6 +56,10 @@ final class CommandCardTest {
     private static final int FASTEST_SPEED = 6;
     private static final int GAME_SPEED_SETTING = 4;
     private static final int REPLAY_SPEED = 1;
+    private static final int SETTLE_FRAMES = 60;
+    private static final int COMMAND_FRAMES = 3;
+    private static final int BUILD_FRAMES = 3000;
+
     private static final int NO_CONNECTED_SET = 0xFFFF;
     private static final int STOP_POSITION = 1;
     private static final int STOP_ICON = 229;
@@ -68,14 +72,12 @@ final class CommandCardTest {
      * The state of a button that the player can press.
      */
     private static final int ENABLED_STATE = 1;
+
     /**
      * A button set the test chooses through the card's Change Buttons action.
      */
     private static final int CHOSEN_SET = 238;
     private static final int HIGHLIGHT_ID_MASK = 0xFFFF;
-    private static final int SETTLE_FRAMES = 60;
-    private static final int COMMAND_FRAMES = 3;
-    private static final int BUILD_FRAMES = 3000;
     private static final int SUNKEN_COLONY_ICON = 146;
     private static final int BASIC_STRUCTURES_SET = 238;
     /**
@@ -83,9 +85,11 @@ final class CommandCardTest {
      */
     private static final int NO_SET = 228;
     private static final int CREEP_COLONY_SET = 143;
+
     private static final int TILE_SIZE = 32;
     private static final int MINIMUM_PLACEMENT_DISTANCE = 6;
     private static final int MAXIMUM_PLACEMENT_DISTANCE = 12;
+
     /**
      * The building morph button of an added unit type on the Hatchery card, at a position the Hatchery's own buttons leave free.
      */
@@ -93,6 +97,7 @@ final class CommandCardTest {
     private static final char MORPH_BUTTON_HOTKEY = 'u';
     private static final @NotNull String MORPH_RESULT_NAME = "Test Titan";
     private static final @NotNull String MORPH_BUTTON_TEXT = "Mutate into " + MORPH_RESULT_NAME;
+
     /**
      * A second building morph button whose requirement script asks for an Ultralisk Cavern, which the player does not have, with its texts in
      * English and Korean.
@@ -104,6 +109,7 @@ final class CommandCardTest {
     private static final @NotNull String LOCKED_BUTTON_DISABLED_TEXT = LOCKED_RESULT_NAME + " Requires:\n   Ultralisk Cavern";
     private static final @NotNull String KOREAN_LOCKED_BUTTON_TEXT = "잠긴 타이탄으로 변이";
     private static final @NotNull String KOREAN_LOCKED_BUTTON_DISABLED_TEXT = "잠긴 타이탄 요구 사항:\n   울트라리스크 캐번";
+
     private static final @NotNull String ENGLISH_LOCALE = "enUS";
     private static final @NotNull String KOREAN_LOCALE = "koKR";
 
@@ -228,6 +234,21 @@ final class CommandCardTest {
         }
 
         return false;
+    }
+
+    private static @NotNull ButtonTooltip buildTooltip(@NotNull ScrGameView view, @NotNull StatText text, @NotNull CommandCard card, int slot,
+                                                       @NotNull Unit active) {
+        ButtonDefinition button = card.getButton(slot);
+
+        Assertions.assertNotNull(button);
+
+        ButtonTooltip tooltip = ButtonTooltip.build(view, text, new HotkeyProfile(text, HotkeyProfile.DEVICE, Map.of()), button,
+                                                    card.getState(slot) == CommandCard.DISABLED, card.getDisabledString(slot), active,
+                                                    active.getOwnerIndex(), ScrRaceIds.ZERG);
+
+        Assertions.assertNotNull(tooltip);
+
+        return tooltip;
     }
 
     @Test
@@ -430,6 +451,7 @@ final class CommandCardTest {
 
             Assertions.assertNotNull(drone);
             Assertions.assertNotNull(hatchery);
+
             console.update(player, CommandCard.Perspective.PLAYER, true, GAME_SPEED_SETTING, REPLAY_SPEED);
             world.getCommandInput().select(drone);
             stepFrames(session, COMMAND_FRAMES);
@@ -661,20 +683,5 @@ final class CommandCardTest {
             Assertions.assertEquals(MORPH_BUTTON_TEXT, enabled.getText());
             Assertions.assertEquals(game.requireGameData().getUnitTypes().getMineralCost(openType), enabled.getCosts().getFirst().getAmount());
         }
-    }
-
-    private static @NotNull ButtonTooltip buildTooltip(@NotNull ScrGameView view, @NotNull StatText text, @NotNull CommandCard card, int slot,
-                                                       @NotNull Unit active) {
-        ButtonDefinition button = card.getButton(slot);
-
-        Assertions.assertNotNull(button);
-
-        ButtonTooltip tooltip = ButtonTooltip.build(view, text, new HotkeyProfile(text, HotkeyProfile.DEVICE, Map.of()), button,
-                                                    card.getState(slot) == CommandCard.DISABLED, card.getDisabledString(slot), active,
-                                                    active.getOwnerIndex(), ScrRaceIds.ZERG);
-
-        Assertions.assertNotNull(tooltip);
-
-        return tooltip;
     }
 }

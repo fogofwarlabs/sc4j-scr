@@ -357,8 +357,6 @@ public final class CreepRecession {
 
         this.ensureTileRecords(map);
 
-        // The free head leaves the free list, takes the tile and joins its neighbor list and the front of its tile hash
-        // bucket.
         int record = this.freeHead;
 
         this.unlinkFree(record);
@@ -651,6 +649,7 @@ public final class CreepRecession {
             }
 
             this.tileRecords = new int[map.getTileCount()];
+
             Arrays.fill(this.tileRecords, -1);
         }
     }
@@ -692,6 +691,8 @@ public final class CreepRecession {
 
     /**
      * Pushes a record onto the free list; it keeps its tile column and row.
+     *
+     * @param record the record index
      */
     private void release(int record) {
         int head = this.freeHead;
@@ -711,6 +712,8 @@ public final class CreepRecession {
 
     /**
      * Takes a record off the free list.
+     *
+     * @param record the record index
      */
     private void unlinkFree(int record) {
         int next = this.nextRecords[record];

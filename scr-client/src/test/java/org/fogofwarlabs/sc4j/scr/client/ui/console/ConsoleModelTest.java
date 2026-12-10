@@ -214,7 +214,8 @@ final class ConsoleModelTest {
 
                 Unit unit = unitPool.getUnit(index);
 
-                if (unit.getOwnerIndex() == SECOND_PLAYER && unit.getUnitId() == COMMAND_CENTER && (unit.getStatus() & UnitStatusFlags.COMPLETED) != 0) {
+                if (unit.getOwnerIndex() == SECOND_PLAYER && unit.getUnitId() == COMMAND_CENTER &&
+                    (unit.getStatus() & UnitStatusFlags.COMPLETED) != 0) {
                     commandCenter = unit;
 
                     break;

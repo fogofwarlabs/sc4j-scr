@@ -98,33 +98,14 @@ public final class SightDescriptors {
         }
     }
 
-    private final int mapWidth;
-
-    private final @NotNull Descriptor @NotNull [] descriptors;
-
     /**
-     * Creates a {@link SightDescriptors} instance with one descriptor per sight radius, from {@code 1} up to the descriptor count.
+     * Builds the descriptor of one sight radius: the midpoint-circle mask, then its records in spiral order with their predecessors.
      *
-     * @param mapWidth        the map width in tiles, which the tile offsets of the records use
-     * @param descriptorCount the number of descriptors, the largest sight radius in tiles
-     * @throws IllegalArgumentException if the map width or the descriptor count is not positive
-     * @throws IllegalStateException    if the traversal references a record that is not initialized
+     * @param radius   the sight radius in tiles
+     * @param mapWidth the map width in tiles, which the tile offsets of the records use
+     * @return the descriptor
+     * @throws IllegalStateException if the traversal references a record that is not initialized
      */
-    public SightDescriptors(int mapWidth, int descriptorCount) {
-        if (mapWidth <= 0 || descriptorCount <= 0) {
-            throw Exceptions.newIllegalArgumentException("Sight descriptors require a positive map width and descriptor count: {0}, {1}",
-                                                         mapWidth, descriptorCount);
-        }
-
-        this.mapWidth = mapWidth;
-
-        this.descriptors = new Descriptor[descriptorCount];
-
-        for (int radiusIndex = 0; radiusIndex < this.descriptors.length; radiusIndex++) {
-            this.descriptors[radiusIndex] = createDescriptor(radiusIndex + 1, mapWidth);
-        }
-    }
-
     private static @NotNull Descriptor createDescriptor(int radius, int mapWidth) {
         int width = radius * CIRCLE_DIAMETER_FACTOR + 1;
         boolean[] mask = new boolean[width * width];
@@ -260,6 +241,34 @@ public final class SightDescriptors {
         }
 
         return descriptor;
+    }
+
+
+    private final int mapWidth;
+
+    private final @NotNull Descriptor @NotNull [] descriptors;
+
+    /**
+     * Creates a {@link SightDescriptors} instance with one descriptor per sight radius, from {@code 1} up to the descriptor count.
+     *
+     * @param mapWidth        the map width in tiles, which the tile offsets of the records use
+     * @param descriptorCount the number of descriptors, the largest sight radius in tiles
+     * @throws IllegalArgumentException if the map width or the descriptor count is not positive
+     * @throws IllegalStateException    if the traversal references a record that is not initialized
+     */
+    public SightDescriptors(int mapWidth, int descriptorCount) {
+        if (mapWidth <= 0 || descriptorCount <= 0) {
+            throw Exceptions.newIllegalArgumentException("Sight descriptors require a positive map width and descriptor count: {0}, {1}",
+                                                         mapWidth, descriptorCount);
+        }
+
+        this.mapWidth = mapWidth;
+
+        this.descriptors = new Descriptor[descriptorCount];
+
+        for (int radiusIndex = 0; radiusIndex < this.descriptors.length; radiusIndex++) {
+            this.descriptors[radiusIndex] = createDescriptor(radiusIndex + 1, mapWidth);
+        }
     }
 
     /**

@@ -34,40 +34,50 @@ import java.nio.file.Files;
 final class UnitCreationTest {
     private static final int MAP_DIMENSION = 64;
     private static final int MAP_TILE_COUNT = MAP_DIMENSION * MAP_DIMENSION;
+
     private static final int IMAGE_CAPACITY = 2;
     private static final int MINERAL_IMAGE_CAPACITY = 4;
+
     private static final int INSTRUCTION_LIMIT = 512;
+
     private static final int CREATION_X = 321;
     private static final int CREATION_Y = 654;
     private static final int OWNER = 3;
     private static final int CREATION_TAG = 0x12345678;
     /**
-     * The creation tag WORD that the slot keeps from {@link #CREATION_TAG}.
+     * The creation tag word that the slot keeps from {@link #CREATION_TAG}.
      */
     private static final int STORED_CREATION_TAG = 0x5678;
-    private static final int LARVA_SIDE_COUNT = 4;
-    private static final int OWNER_COUNTER_OFFSET = 0x3234;
-    private static final int CONSTRUCTION_START_DIVISOR = 10;
-    private static final int PRIMARY_ORDER_OFFSET = 0x69;
-    private static final int SECONDARY_ORDER_OFFSET = 0xEA;
-    private static final int DETECTION_FLAGS_OFFSET = 0x148;
-    private static final int NOTHING_ORDER = 23;
-    private static final int DIE_ORDER = 0;
-    private static final int SPRITE_HIDDEN_FLAG = 0x20;
-    private static final int CREATION_RANDOM_SOURCE = 14;
-    private static final int STORAGE_RANDOM_SOURCE = 15;
-    private static final int STORAGE_RANDOM_DRAWS = 2;
+    private static final int MARINE_CREATION_TAG = 123;
     /**
      * The owner that an invalid owner of {@code -1} becomes.
      */
     private static final int NORMALIZED_OWNER = 11;
-    private static final int MARINE_CREATION_TAG = 123;
+
+    private static final int LARVA_SIDE_COUNT = 4;
+    private static final int CONSTRUCTION_START_DIVISOR = 10;
+
+    private static final int OWNER_COUNTER_OFFSET = 0x3234;
+    private static final int PRIMARY_ORDER_OFFSET = 0x69;
+    private static final int SECONDARY_ORDER_OFFSET = 0xEA;
+    private static final int STATUS_OFFSET = 0x140;
+    private static final int DETECTION_FLAGS_OFFSET = 0x148;
+
+    private static final int NOTHING_ORDER = 23;
+    private static final int DIE_ORDER = 0;
+
+    private static final int SPRITE_HIDDEN_FLAG = 0x20;
+
+    private static final int CREATION_RANDOM_SOURCE = 14;
+    private static final int STORAGE_RANDOM_SOURCE = 15;
+    private static final int STORAGE_RANDOM_DRAWS = 2;
 
     private static final int MINERAL_X = 320;
     private static final int MINERAL_Y = 640;
+
     private static final int EDGES_PER_UNIT = 2;
-    private static final int STATUS_OFFSET = 0x140;
     private static final int MINERAL_STATUS_FLAGS = 0x40002;
+
     /**
      * The two tiles under a mineral field at {@link #MINERAL_X} and {@link #MINERAL_Y}.
      */
@@ -79,7 +89,7 @@ final class UnitCreationTest {
     private static final int TURRET_FAILURE_X = 3600;
     private static final int TURRET_FAILURE_Y = 2400;
     /**
-     * The creation tag of the human player's units: the player in both BYTEs.
+     * The creation tag of the human player's units: the player index in both bytes.
      */
     private static final int HUMAN_CREATION_TAG = RunningGameScenario.HUMAN | RunningGameScenario.HUMAN << Byte.SIZE;
 

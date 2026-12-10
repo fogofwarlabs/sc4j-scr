@@ -29,6 +29,7 @@ public final class SpriteScenario {
      * The image capacity created for a game that has no image pool yet.
      */
     private static final int GAME_IMAGE_POOL_CAPACITY = 512;
+
     /**
      * The owner player of the created sprites.
      */
@@ -45,6 +46,7 @@ public final class SpriteScenario {
      * The draw function of the created images: the normal one.
      */
     private static final int NORMAL_MODIFIER = 0;
+
     /**
      * The first script content offset that {@link #findSequence} searches.
      */
@@ -147,8 +149,8 @@ public final class SpriteScenario {
     }
 
     /**
-     * Creates a {@link Sprite} instance in the game's sprite pool ({@link #allocateSprite(Game)}) without attaching it to a row: the sprite a test
-     * gives a unit of the game, whose sprite links name the sprites of that pool.
+     * Creates a {@link Sprite} instance for a unit of the game in the game's sprite pool ({@link #allocateSprite(Game)}) without attaching it to a
+     * row.
      *
      * @param game               the game
      * @param type               the sprite type ID
@@ -201,8 +203,8 @@ public final class SpriteScenario {
     }
 
     /**
-     * Creates the {@link SpritePool} instance of a new game without game data, with a capacity ({@link SpriteSystem#initializeSpritePool}), and
-     * binds the sprite links of a unit pool to it ({@link UnitPoolScenario#bindSprites}), so the units of that pool can name its sprites.
+     * Creates the {@link SpritePool} instance of a new game without game data ({@link SpriteSystem#initializeSpritePool}) and binds the sprite
+     * links of a unit pool to it ({@link UnitPoolScenario#bindSprites}).
      *
      * @param units    the unit pool whose sprite links name the sprites of the created pool
      * @param capacity the positive capacity of the created pool
@@ -219,8 +221,8 @@ public final class SpriteScenario {
     }
 
     /**
-     * Creates a {@link Unit} instance in a new unit pool whose last slot it is, as {@link UnitTestUtils#createUnit(int)} creates it, whose sprite
-     * is a new sprite in a one-slot pool bound to that unit pool ({@link #createBoundPool}).
+     * Creates a {@link Unit} instance in the last slot of a new unit pool, as {@link UnitTestUtils#createUnit(int)} does, with a new sprite in a
+     * one-slot pool bound to that unit pool ({@link #createBoundPool}).
      *
      * @param unitIndex          the positive slot index of the unit
      * @param type               the sprite type ID
@@ -310,6 +312,7 @@ public final class SpriteScenario {
 
         throw Exceptions.newAssertionError("The installed script does not contain the required opcode byte fixture.");
     }
+
 
     private SpriteScenario() {
     }

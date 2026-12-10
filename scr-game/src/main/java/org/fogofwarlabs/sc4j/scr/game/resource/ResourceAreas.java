@@ -280,7 +280,7 @@ public final class ResourceAreas {
      * Applies start-location registration, resource assignment and clustering using area identities {@code 1} through {@code 249}.
      *
      * @param startPositions the start-location coordinate WORDs, two per playable slot
-     * @param playerTypes    the explicitly decoded player-record type BYTEs of the playable slots
+     * @param playerTypes    the player type BYTEs of the playable slots
      * @throws IllegalArgumentException      if an array does not cover the playable slots
      * @throws UnsupportedOperationException if the unit pool or the unit spatial index is not initialized, or a resource has no sprite
      * @throws NullPointerException          if the world was built without game data
@@ -365,7 +365,7 @@ public final class ResourceAreas {
      * terrain component of the building and lies within the occupying pixel distance and route tiles. A building that marks an area ends its area
      * loop, so later buildings take the next unoccupied areas.
      * <p>
-     * Imported area identities outside the area capacity fail at their first array access; they cannot alias the diagnostic count or timer footer.
+     * A unit area identity outside the area capacity fails at its first array access.
      *
      * @throws NullPointerException          if the world was built without game data
      * @throws UnsupportedOperationException if the unit pool is not initialized
@@ -636,7 +636,7 @@ public final class ResourceAreas {
             Unit center = this.game.getUnitSystem().requireUnitPool().getUnit(units[unitIndex]);
             int horizontal = (short) center.requireSprite().getX();
             int vertical = (short) center.requireSprite().getY();
-            // The unexpanded finder query around the candidate.
+            // Queries the unit finder around the candidate without expanding the box.
             UnitSpatialIndex finder = this.game.getUnitSystem().requireUnitSpatialIndex();
             int score = 1;
             int found = finder.collectPlacementCandidates(horizontal - CLUSTER_RADIUS, vertical - CLUSTER_RADIUS,
@@ -732,10 +732,11 @@ public final class ResourceAreas {
 
                 this.addResource(area, unit, classifications[unitIndex] == MINERAL_CLASS);
                 classifications[unitIndex] += ASSIGNED_CLASS_OFFSET;
-                                              minimumHorizontal = Math.min(minimumHorizontal, (short) unit.requireSprite().getX());
-                                              maximumHorizontal = Math.max(maximumHorizontal, (short) unit.requireSprite().getX());
-                                              minimumVertical   = Math.min(minimumVertical, (short) unit.requireSprite().getY());
-                                              maximumVertical   = Math.max(maximumVertical, (short) unit.requireSprite().getY());
+
+                minimumHorizontal = Math.min(minimumHorizontal, (short) unit.requireSprite().getX());
+                maximumHorizontal = Math.max(maximumHorizontal, (short) unit.requireSprite().getX());
+                minimumVertical   = Math.min(minimumVertical, (short) unit.requireSprite().getY());
+                maximumVertical   = Math.max(maximumVertical, (short) unit.requireSprite().getY());
             }
 
             this.horizontalPositions[area] = (short) ((minimumHorizontal + maximumHorizontal) / AREA_CENTER_DIVISOR);

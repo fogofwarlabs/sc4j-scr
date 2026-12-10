@@ -38,6 +38,7 @@ final class UnitFollowMovementTest {
      * The player who owns the followed Command Center.
      */
     private static final int ENEMY_PLAYER = 1;
+
     /**
      * Half a hit point, with eight fraction bits.
      */
@@ -47,7 +48,12 @@ final class UnitFollowMovementTest {
      */
     private static final int HIT_POINT = 0x100;
     /**
-     * Cooldown timers whose order timer is zero, so the Follow update runs.
+     * The divisor that halves the Command Center hit points.
+     */
+    private static final int HALF_DIVISOR = 2;
+
+    /**
+     * Cooldown timers whose order timer byte is zero.
      */
     private static final int ORDER_TIMER_ELAPSED = 0x120000;
     /**
@@ -63,10 +69,6 @@ final class UnitFollowMovementTest {
      */
     private static final int PLAYER_ZERO_VISIBILITY = 1;
     /**
-     * The divisor that halves the Command Center hit points.
-     */
-    private static final int HALF_DIVISOR = 2;
-    /**
      * The order and script instruction budget of the queued Move issues and the follow updates.
      */
     private static final int INSTRUCTION_LIMIT = 1000;
@@ -75,6 +77,7 @@ final class UnitFollowMovementTest {
     private static final int MAP_TILE_COUNT = MAP_DIMENSION * MAP_DIMENSION;
     private static final int UNIT_COUNT = 2;
     private static final int ORDER_CAPACITY = 16;
+
     private static final int UNIT_POSITION = 100;
     private static final int FIXED_POSITION_SHIFT = 8;
     private static final int PRIMARY_ORDER_COUNTDOWN = 8;

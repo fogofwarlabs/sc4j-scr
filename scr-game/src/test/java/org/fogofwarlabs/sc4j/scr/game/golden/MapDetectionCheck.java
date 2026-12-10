@@ -73,8 +73,7 @@ final class MapDetectionCheck {
         try {
             MeleeGameSetup setup = useMapSettings
                                    ? MeleeGameSetup.createUseMapSettings(scenario, HUMAN_NAME, ScrRaceIds.TERRAN, 0, GameSpeed.FASTEST)
-                                   : new MeleeGameSetup(scenario, HUMAN_NAME, ScrRaceIds.TERRAN, 0,
-                                                        new int[]{ScrRaceIds.ZERG}, GameSpeed.FASTEST);
+                                   : new MeleeGameSetup(scenario, HUMAN_NAME, ScrRaceIds.TERRAN, 0, new int[]{ScrRaceIds.ZERG}, GameSpeed.FASTEST);
 
             game    = new LiveGame(setup, INITIALIZATION_SEED);
             runtime = ReplayRuntime.createLiveGame(game.getReplay(), chk, resources.getGameData(),

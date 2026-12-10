@@ -6,11 +6,10 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Holds the payload codec of every dispatched command type, one codec per type byte: the dispatcher reads its commands with it, the
- * client encodes the commands it submits with it and the replay tools decode recorded commands with it, so a payload layout exists once.
+ * Holds the payload codec of every dispatched command type, one codec per type byte.
  * <p>
  * Command types without a payload or with the same layout share one codec object ({@link ReplayRawCommand#CODEC},
- * {@link ReplayValueCommand#BYTE} and the like); the target and selection types have their own, which know their type byte.
+ * {@link ReplayValueCommand#BYTE} and the like). The target and selection types have their own codecs, which know their type byte.
  */
 public final class ReplayCommandCodecs {
     /**

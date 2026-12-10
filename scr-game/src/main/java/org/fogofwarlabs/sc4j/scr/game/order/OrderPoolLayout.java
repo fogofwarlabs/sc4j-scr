@@ -13,10 +13,10 @@ import org.jetbrains.annotations.NotNull;
 
 /**
  * Lays out the engine order pool of each SC:R game ({@link Order#KIND}): its slots are the game's orders, zero-based as the native order table, and
- * its slot policy keeps the native free list and the unit queues in the pool's links ({@link OrderSlotPolicy}). The order storage of the game
- * ({@link OrderPool}) is created with the pool's factory, because every order names it, and is bound to the created pool. The pool starts empty and
- * grows only when asked: to the order limit when the game's order storage is established ({@link Game#initializeOrderPool}), and by the entries the
- * EUD emulation adds to the free list. When the setup has its limits, the storage is established at once.
+ * its slot policy keeps the native free list and the unit queues in the pool's links ({@link OrderSlotPolicy}). The pool's factory creates the
+ * order storage of the game ({@link OrderPool}), which is then bound to the created pool. The pool starts empty and grows on request: to the order
+ * limit when the game's order storage is established ({@link Game#initializeOrderPool}), and by the entries the EUD emulation adds to the free
+ * list. When the setup has its limits, the storage is established at once.
  */
 public final class OrderPoolLayout implements PoolLayout<Order> {
     /**
@@ -29,8 +29,10 @@ public final class OrderPoolLayout implements PoolLayout<Order> {
 
     /**
      * Returns the index of the first slot's entity of the pool: the entity indices run from it up to it plus the capacity minus one.
+     * <p>
+     * The default returns {@code 1}: a one-based pool.
      *
-     * @return {@code 0}, the native index of the first order
+     * @return {@code 0}
      */
     @Override
     public int getIndexBase() {
@@ -38,10 +40,10 @@ public final class OrderPoolLayout implements PoolLayout<Order> {
     }
 
     /**
-     * Creates the entity factory of the pool of one game: the factory of the game's order storage, which this call creates.
+     * Creates the entity factory of the pool of one game.
      *
      * @param context the setup, the map and the systems of the new game
-     * @return the factory of the order of each slot
+     * @return the created factory
      * @throws IllegalStateException if the game has no SC:R game system or its order storage already exists
      */
     @Override
@@ -54,11 +56,10 @@ public final class OrderPoolLayout implements PoolLayout<Order> {
     }
 
     /**
-     * Creates the slot policy of the pool of one game: the policy of the order storage that {@link #createFactory} created, which the game calls
-     * first.
+     * Creates the slot policy of the pool of one game.
      *
      * @param context the setup, the map and the systems of the new game
-     * @return the native order policy of the game's order storage, used by this game's pool only
+     * @return the created policy, used by this game's pool only
      * @throws IllegalStateException if the game has no SC:R game system or no order storage yet
      */
     @Override
@@ -67,11 +68,13 @@ public final class OrderPoolLayout implements PoolLayout<Order> {
     }
 
     /**
-     * Creates how the pool of one game grows while the game runs; the pool capacity of the setup or the definition is the capacity the pool starts
-     * with.
+     * Creates how the pool of one game grows while the game runs, from the pool capacity of the setup or the definition. The growth may read the
+     * state of a system of that game when the pool grows.
+     * <p>
+     * The default returns {@link PoolGrowth#FIXED}: the pool never grows.
      *
      * @param context the setup, the map and the systems of the new game
-     * @return {@link PoolGrowth#ON_REQUEST}: the order storage grows the pool to its capacity and by the entries of the free-list commits
+     * @return {@link PoolGrowth#ON_REQUEST}
      */
     @Override
     public @NotNull PoolGrowth createGrowth(@NotNull SystemContext context) {
@@ -79,8 +82,11 @@ public final class OrderPoolLayout implements PoolLayout<Order> {
     }
 
     /**
-     * Called when the pool of one game is created, before any system is attached: binds the game's order storage to the allocator and establishes
-     * it with the setup's order limit when the setup has limits.
+     * Called when the pool of one game is created, before any system is attached. The layout may hand the allocator to the part of its game that
+     * restores or writes the slot state; the owner of the kind claims the same allocator
+     * ({@link org.fogofwarlabs.sc4j.engine.game.Game#claimAllocator}).
+     * <p>
+     * The default does nothing.
      *
      * @param context   the setup, the map and the systems of the new game
      * @param allocator the allocator of the created pool

@@ -25,16 +25,12 @@ import java.util.List;
 import java.util.function.Consumer;
 
 /**
- * Checks the active-player walk of the trigger context and the classic trigger lists it fills in walk order, and the game-context memory after the
- * all-units type counts of the trigger count cache, which unit type 228 addresses.
+ * Checks the active-player walk, the classic trigger lists, the count-cache memory, the engine trigger terms, the location load and the state
+ * hash of {@link ScrTriggerContext}.
  * <p>
- * The layout of that memory is the contract: it is EUD-visible game-context state, where the count-cache state packs the preparation flag and the
- * prepared location ({@code flag | location << 8}), so the tests set and read those fields directly. The list heads are EUD-visible as well, so the
- * tests read their link DWORDs.
- * <p>
- * Also checks the context as the engine trigger context: the engine timer terms on the native countdown and the CHK conditions as engine
- * conditions, the load of the location records from an {@code MRGN} payload, and the state hash, which covers the shared trigger state and
- * leaves out the state of the local player.
+ * The count-cache memory after the all-units type counts (unit type {@code 228}) and the classic list heads are EUD-visible, so their layout
+ * is the contract: the count-cache state packs the preparation flag and the prepared location ({@code flag | location << 8}), and the list
+ * heads hold link DWORDs.
  */
 final class ScrTriggerContextTest {
     private static final int EMPTY_TYPE = ScrUnitIds.NONE;
@@ -109,6 +105,7 @@ final class ScrTriggerContextTest {
     private static final int FAILURE_ADDRESS = 0x500000;
     private static final int INITIALLY_ACTIVE_RESULT_PLAYER = 48;
     private static final int OTHER_LOCAL_PLAYER = 3;
+
 
     private static @NotNull Player @NotNull [] createHumans() {
         int[] types = new int[PlayerTable.PLAYABLE_PLAYER_SLOTS];
@@ -260,7 +257,7 @@ final class ScrTriggerContextTest {
         TriggerContext other = new TriggerContext() {
             /**
              * @return the game whose triggers run
-             * @throws UnsupportedOperationException if called, since this context has no game
+             * @throws UnsupportedOperationException if called
              */
             @Override
             public @NotNull Game getGame() {
@@ -297,6 +294,7 @@ final class ScrTriggerContextTest {
                .putInt(MapLocations.LOCATION_BOTTOM_OFFSET, LOCATION_BOTTOM)
                .putShort(MapLocations.LOCATION_STRING_OFFSET, (short) LOCATION_STRING)
                .putShort(MapLocations.LOCATION_ELEVATION_OFFSET, (short) LOCATION_ELEVATION);
+
         context.loadLocations(section.array());
 
         TriggerLocation location = context.getLocation(0);
@@ -348,11 +346,12 @@ final class ScrTriggerContextTest {
 
         int initial = context.computeStateHash(0);
 
-        context.localPlayer       = OTHER_LOCAL_PLAYER;
-        context.replayObservation = true;
-        context.victoryCountdown  = ScrTriggerContext.VICTORY_COUNTDOWN_RELOAD;
-        context.outcomeDisplay    = ScrTriggerContext.OUTCOME_DEFEAT_SCREEN;
-        context.centerViewPending = true;
+        context.localPlayer        = OTHER_LOCAL_PLAYER;
+        context.replayObservation  = true;
+        context.multiplayerSession = 1;
+        context.victoryCountdown   = ScrTriggerContext.VICTORY_COUNTDOWN_RELOAD;
+        context.outcomeDisplay     = ScrTriggerContext.OUTCOME_DEFEAT_SCREEN;
+        context.centerViewPending  = true;
 
         Assertions.assertEquals(initial, context.computeStateHash(0), "Peers and replays with other local players hash equal trigger states.");
     }

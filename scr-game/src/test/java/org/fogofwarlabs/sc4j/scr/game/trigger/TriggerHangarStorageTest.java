@@ -28,6 +28,7 @@ final class TriggerHangarStorageTest {
     private static final int CREATION_TAG = 0xABCD;
     private static final int ADDED_COUNT = 2;
 
+
     @ParameterizedTest
     @ValueSource(ints = {ScrUnitIds.PROTOSS_CARRIER, ScrUnitIds.HERO_GANTRITHOR, ScrUnitIds.PROTOSS_REAVER, ScrUnitIds.HERO_WARBRINGER})
     void modify_hangar_should_keep_completed_hidden_children_and_tags(int parentType) throws IOException {

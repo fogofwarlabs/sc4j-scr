@@ -8,7 +8,7 @@ import org.jetbrains.annotations.NotNull;
 import java.io.IOException;
 
 /**
- * Tracks construction and sequential frame execution without executable protection state.
+ * Tracks whether initial construction, a frame phase or recorded-command dispatch of a game is active.
  */
 public final class GameExecutionScope {
     private boolean initializationActive;

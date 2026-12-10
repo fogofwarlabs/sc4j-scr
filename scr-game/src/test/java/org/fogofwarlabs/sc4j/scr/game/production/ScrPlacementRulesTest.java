@@ -33,10 +33,7 @@ import java.io.IOException;
 import java.nio.file.Path;
 
 /**
- * Checks the SC:R placement rules: how they map the native placement codes to engine verdicts and snap a site's center to the tile grid, on
- * Bottleneck the native placement box and tile grid, and the site and cell verdicts beside and on the starting Command Center, and on an empty map
- * the builder rules: a builder is not in the way of its own site, and an add-on site is checked with its builder's footprint, the attached
- * footprint.
+ * Checks the verdict mapping, footprint snapping, Command Center site verdicts and builder and add-on site rules of the SC:R placement rules.
  */
 final class ScrPlacementRulesTest {
     /**
@@ -54,6 +51,7 @@ final class ScrPlacementRulesTest {
     private static final @NotNull String MAP = "(2)Bottleneck.scm";
     private static final int GAME_SEED = 0x1234;
     private static final int FRAMES = 2;
+
     private static final int CENTER_DIVISOR = 2;
     private static final int BARRACKS_WIDTH = 128;
     private static final int BARRACKS_HEIGHT = 96;
@@ -128,6 +126,7 @@ final class ScrPlacementRulesTest {
 
         throw Exceptions.newAssertionError("No unit of type {0}", type);
     }
+
 
     @Test
     void to_verdict_should_give_blocked_for_the_blocked_codes_and_not_buildable_off_the_map() {

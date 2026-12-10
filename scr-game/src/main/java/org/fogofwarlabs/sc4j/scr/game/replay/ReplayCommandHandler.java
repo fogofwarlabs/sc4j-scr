@@ -19,9 +19,10 @@ public interface ReplayCommandHandler {
     void execute(@NotNull Game game, @NotNull ReplayCommand command);
 
     /**
-     * Executes a command of a received turn as its sender's player record. A recorded command whose issuer matches no record
-     * is not dispatched; a received turn runs whatever record its sender's network id names. This handler runs the command as
-     * a recorded one.
+     * Executes a command of a received turn as its sender's player record.
+     * <p>
+     * A received turn runs whatever record its sender's network id names. The default implementation executes the command as a
+     * recorded one.
      *
      * @param game       the simulation state
      * @param senderSlot the sender's player record, {@link PlayerTable#PLAYABLE_PLAYER_SLOTS} for a sender without one

@@ -84,7 +84,7 @@ public final class ClientContext implements AutoCloseable {
      * @param installation  the opened StarCraft: Remastered installation, which stays open until its opener closes it
      * @param locale        the text locale, for example {@code koKR}
      * @param layers        the client's layer stack, which holds the open dialogs
-     * @param surface       supplies the client's surface of the last frame, or {@code null} before the first frame, whose logical units the layer stack routes the pointer in
+     * @param surface       supplies the client's surface of the last frame, or {@code null} before the first frame
      * @param audio         the client audio, or {@code null} to play no sound
      * @param beaconLink    the Beacon.Link sessions of the multiplayer screens
      * @param textPresenter how the client shows map texts and the texts of other players
@@ -402,14 +402,14 @@ public final class ClientContext implements AutoCloseable {
     }
 
     /**
-     * @return the client's layer stack: the open menu and in-game dialogs ({@link ScrDialog}) and the engine client's own layers, in the order and modality that route the pointer to them
+     * @return the client's layer stack of the open menu and in-game dialogs ({@link ScrDialog}) and the engine client's own layers
      */
     public @NotNull UiLayerStack getLayers() {
         return this.layers;
     }
 
     /**
-     * @return the space of the dialogs the glue's screens open, in the glue's interface pixels where the glue's canvas shows them ({@link #placeGlueDialogs})
+     * @return the space of the dialogs the glue's screens open, in the glue's interface pixels ({@link #placeGlueDialogs})
      */
     public @NotNull ScaledUiSpace getGlueSpace() {
         return this.glueSpace;
@@ -610,8 +610,7 @@ public final class ClientContext implements AutoCloseable {
 
 
     /**
-     * Returns the localized text tables of the client locale. A session started before the startup task ran loads them here once, so no game
-     * starts without them.
+     * Returns the localized text tables of a locale, loading them on the first call and when the locale changes.
      *
      * @param locale the locale such as {@code koKR}
      * @return the tables
@@ -638,8 +637,7 @@ public final class ClientContext implements AutoCloseable {
     }
 
     /**
-     * Returns the sound names of {@code rez/sfx.json}, loaded at the client start (here as a fallback when a game starts before the
-     * startup task ran).
+     * Returns the sound names of {@code rez/sfx.json}, loading them on the first call.
      *
      * @return the table
      * @throws IOException if {@code rez/sfx.json} cannot be read
@@ -656,7 +654,7 @@ public final class ClientContext implements AutoCloseable {
     }
 
     /**
-     * Returns the portrait tables shared by every portrait player, loaded at the client start (here as a fallback).
+     * Returns the portrait tables shared by every portrait player, loading them on the first call.
      *
      * @return the tables
      * @throws IOException if a portrait table is missing or malformed
@@ -673,7 +671,7 @@ public final class ClientContext implements AutoCloseable {
     }
 
     /**
-     * Returns the icon tables of the replay production panel, loaded at the client start (here as a fallback).
+     * Returns the icon tables of the replay production panel, loading them on the first call.
      *
      * @return the tables
      * @throws IOException if the panel script cannot be read
@@ -748,9 +746,8 @@ public final class ClientContext implements AutoCloseable {
     }
 
     /**
-     * Loads one step of the client's locale-independent game data ({@link org.fogofwarlabs.sc4j.scr.client.loading.ClientDataLoadTask} at the
-     * client start); a loaded step is kept. The steps are {@code 0} the sound table, {@code 1} the portrait tables, {@code 2} the production
-     * panel, then the SD frames of the added images in id order ({@link #getClientDataStepCount()}).
+     * Loads one step of the client's locale-independent game data; a loaded step is kept. The steps are {@code 0} the sound table, {@code 1}
+     * the portrait tables, {@code 2} the production panel, then the SD frames of the added images in id order ({@link #getClientDataStepCount()}).
      *
      * @param step the step
      * @throws IOException              if the table or the frames are missing or malformed
@@ -766,9 +763,12 @@ public final class ClientContext implements AutoCloseable {
     }
 
     /**
-     * Loads the SD frames of an added image, so that no game reads or decodes them when it creates or first draws the image: the frames the games
-     * read when they create it ({@link GameData#getGrpFile}) and the sprite sheet the renderers draw ({@link ScrModGraphics#loadSheet()}). Its HD
-     * frames load with the HD image set.
+     * Loads the SD frames of an added image: the frames the games read when they create it ({@link GameData#getGrpFile}) and the sprite sheet
+     * the renderers draw ({@link ScrModGraphics#loadSheet()}). The HD frames load with the HD image set.
+     *
+     * @param step the step, {@link #TABLE_STEP_COUNT} for the first added image
+     * @throws IOException              if the frames are missing or malformed
+     * @throws IllegalArgumentException if the step names no added image
      */
     private void loadAddedImage(int step) throws IOException {
         GameData data = this.getGameData();
@@ -834,8 +834,8 @@ public final class ClientContext implements AutoCloseable {
      *         <p>
      *         However, implementers of this interface are strongly encouraged
      *         to make their {@code close} methods idempotent.
-     * @implSpec Closes the music, image set, cursor, fonts and renderer in their existing order; the installation and the audio's mixer stay
-     *         their owners'. Earlier close failures propagate and prevent subsequent cleanup.
+     * @implSpec Closes the music, image set, cursor, fonts and renderer in this order; the installation and the audio's mixer stay their
+     *         owners'. A close failure propagates and skips the remaining steps.
      */
     @Override
     public void close() {

@@ -63,8 +63,7 @@ public final class ScrComputerPlayerSystem implements ComputerPlayerSystem, Stat
     /**
      * Finds the controller of a player.
      * <p>
-     * A playable slot whose player record is currently a computer player has the controller of the computer-player phase; before world
-     * initialization installs that phase no player has one.
+     * A player of a playable slot that is a computer player has a controller once world initialization installed the computer-player phase.
      *
      * @param player the player
      * @return the controller that plays the player, or {@code null} if no computer plays it
@@ -86,8 +85,6 @@ public final class ScrComputerPlayerSystem implements ComputerPlayerSystem, Stat
 
     /**
      * Resolves what this system uses from the game. Called once, after every system exists.
-     * <p>
-     * Binds the SC:R game system of the game.
      *
      * @param game the game
      */
@@ -151,7 +148,7 @@ public final class ScrComputerPlayerSystem implements ComputerPlayerSystem, Stat
      * Reads this part of the simulation state back, replacing the current values.
      *
      * @param reader the reader of the snapshot
-     * @throws IOException           if the snapshot ends early, the game and the snapshot differ in whether the computer-player phase exists, or the values do not fit the phase
+     * @throws IOException           if the snapshot ends early or its values do not fit this part
      * @throws IllegalStateException if the system is not attached
      */
     @Override

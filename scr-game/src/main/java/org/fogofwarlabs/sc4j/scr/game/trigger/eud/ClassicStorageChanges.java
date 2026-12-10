@@ -105,7 +105,7 @@ public final class ClassicStorageChanges implements SnapshotContributor {
      * Storage written as a digest gets the bytes it was created with back.
      *
      * @param reader the reader of the snapshot
-     * @throws IOException if the snapshot ends early, holds storage of another size or the digest of other created bytes
+     * @throws IOException if the snapshot ends early or its values do not fit this part
      */
     @Override
     public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {

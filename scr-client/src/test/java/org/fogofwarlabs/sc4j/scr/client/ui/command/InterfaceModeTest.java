@@ -21,17 +21,18 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Checks that the interface mode waits in the engine targeting mode: the engine translator issues a targeting or placement mode at a left
- * press through the target handler, a refused target keeps the mode, a right press cancels it, and an invalid mode stays normal; a placement
- * carries the construction order of its action.
+ * Verifies that the interface mode waits in the engine targeting mode, which the engine translator issues, keeps and cancels, and that a
+ * placement carries the construction order of its action.
  */
 final class InterfaceModeTest {
     private static final int UNIT_ORDER = 10;
     private static final int GROUND_ORDER = 6;
     private static final int ALTERNATE_ORDER = 7;
     private static final int BUILDING_TYPE = 109;
+
     private static final int PRESS_X = 40;
     private static final int PRESS_Y = 30;
+
     /**
      * The construction orders of the placement actions.
      */

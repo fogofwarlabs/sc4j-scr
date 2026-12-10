@@ -283,8 +283,6 @@ public final class UnitShieldBattery {
 
     /**
      * Advances the battery working animation according to its recharging target.
-     * <p>
-     * Working-state updates finish without dispatching an animation. Animation paths store the final secondary state only after dispatch returns.
      *
      * @param battery          the Shield Battery
      * @param instructionLimit the animation budget

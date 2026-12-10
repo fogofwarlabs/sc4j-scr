@@ -219,15 +219,19 @@ public final class UnitListsSampleDefinition extends SampleDefinition<UnitListsS
     public @NotNull Sampler<UnitListsSample> createSampler(@NotNull CaptureContext context) {
         byte[] metadataStorage = new byte[POOL_METADATA_BYTES];
         ByteBuffer metadata = ByteBuffer.wrap(metadataStorage).order(ByteOrder.LITTLE_ENDIAN);
+
         byte[] headStorage = new byte[HEAD_BYTES];
         ByteBuffer heads = ByteBuffer.wrap(headStorage).order(ByteOrder.LITTLE_ENDIAN);
+
         byte[] poolStorage = new byte[StarCraftLayout.MAXIMUM_UNITS * StarCraftLayout.UNIT_STRIDE];
         ByteBuffer pool = ByteBuffer.wrap(poolStorage).order(ByteOrder.LITTLE_ENDIAN);
+
         int[] ids = new int[StarCraftLayout.MAXIMUM_UNITS];
         long[] visited = new long[VISITED_WORDS];
 
         return () -> {
             context.getMemory().read(context.getModuleBase() + StarCraftLayout.UNIT_POOL_POINTER, metadataStorage, 0, metadataStorage.length);
+
             long poolAddress = metadata.getLong(0);
             long declaredSlots = metadata.getLong(Long.BYTES);
 

@@ -21,8 +21,7 @@ public final class ComputerRegionScenario {
     private static final int SAVED_GROUND_TARGET = 0x20;
 
     /**
-     * Sets the ground target of one owner's region record. The owner's records are rewritten through their saved region
-     * section, so every other record field stays as it was.
+     * Sets the ground target of one owner's region record through the saved region section and keeps every other record field.
      *
      * @param game   the game whose computer-player phase holds the records
      * @param owner  the owner in {@code 0..7}
@@ -44,8 +43,7 @@ public final class ComputerRegionScenario {
     }
 
     /**
-     * Gives every neighbor region of the region of a unit a ground target in the records of the unit's owner, so that no route out of the region
-     * is safe for the owner.
+     * Gives every neighbor region of the region of a unit a ground target in the records of the unit's owner.
      *
      * @param game   the game whose computer-player phase holds the records
      * @param unit   the unit

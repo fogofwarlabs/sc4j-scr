@@ -4,7 +4,7 @@ import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Reads the energy limit of a unit: what the status panel and the energy bars show. The unit initialization is {@link UnitInitializer}'s.
+ * Reads the maximum energy of a unit, which the status panel and the energy bars show.
  */
 public interface UnitEnergyLimits {
     /**

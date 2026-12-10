@@ -15,12 +15,13 @@ import java.util.Set;
 import java.util.function.Function;
 
 /**
- * Checks how a control shows a mod text: the text the control strings give for its key in place of its content, with a hotkey only when the
- * text marks one, while a native {@code WS_HOTKEY} control keeps its native hotkey.
+ * Verifies that a control shows the text of its mod text key in place of its content, with a hotkey only when the text marks one, while a
+ * native {@code WS_HOTKEY} control keeps its native hotkey.
  */
 final class ScrControlModTextTest {
     private static final @NotNull String MOD_TEXT_KEY = "mod.leave";
     private static final @NotNull String NATIVE_KEY = "quit2mnu-1";
+
     private static final @NotNull Set<String> HOTKEY_FLAGS = Set.of("WS_VISIBLE", "WS_HOTKEY");
     private static final int CONTROL_ID = 3;
     private static final int CONTROL_WIDTH = 224;

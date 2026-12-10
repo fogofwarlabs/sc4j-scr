@@ -163,6 +163,7 @@ public final class WorldRenderer implements AutoCloseable {
      * The first player palette row ({@link SceneRenderer#PLAYER_COLOR}{@code + player} selects it).
      */
     private static final int PLAYER_PALETTE_ROW = RenderAssets.PALETTE_ROWS;
+
     /**
      * The packed {@code 0xRRGGBBAA} opaque white.
      */
@@ -190,6 +191,7 @@ public final class WorldRenderer implements AutoCloseable {
      */
     private static final int PALETTE_COLOR_GREEN_SHIFT = 8;
     private static final int PALETTE_COLOR_BLUE_SHIFT = 16;
+
     /**
      * The mask of an unsigned byte.
      */
@@ -211,6 +213,7 @@ public final class WorldRenderer implements AutoCloseable {
      * The {@code dark.pcx} row that darkens the destination below a shadow.
      */
     private static final int SHADOW_LIGHTING_ROW = 18;
+
     /**
      * The number of terrain tile IDs, the unsigned WORD range.
      */
@@ -225,6 +228,7 @@ public final class WorldRenderer implements AutoCloseable {
     private static final int KEY_FRAME_SHIFT = 10;
     private static final int KEY_TEXTURE_FRAME_SHIFT = 26;
     private static final int KEY_FLIP_SHIFT = 42;
+
     /**
      * The frame slots of a newly cached image.
      */
@@ -238,6 +242,7 @@ public final class WorldRenderer implements AutoCloseable {
      * The factor by which a full frame or held quad array grows.
      */
     private static final int CAPACITY_GROWTH = 2;
+
     /**
      * The view pixels right of the nonzero pixels that a distortion reads per render scale unit: the largest palette index.
      */
@@ -273,6 +278,7 @@ public final class WorldRenderer implements AutoCloseable {
      * The vertices that the streamed vertex buffer holds.
      */
     private static final int MAXIMUM_VERTICES = 24576;
+
     /**
      * The log2 of the side of a view cell whose destination index copy is tracked as current or changed.
      */
@@ -295,6 +301,7 @@ public final class WorldRenderer implements AutoCloseable {
     private static final int LEVEL_EPOCH_SHIFT = 16;
     private static final int LEVEL_EPOCH_MASK = 0xFFFF0000;
     private static final int LEVEL_MASK = 0xFFFF;
+
     /**
      * The held quads a frame starts with room for.
      */
@@ -311,6 +318,7 @@ public final class WorldRenderer implements AutoCloseable {
     private static final int READ_LAST_COLUMN = 5;
     private static final int READ_FIRST_ROW = 6;
     private static final int READ_LAST_ROW = 7;
+
     /**
      * The texture slot of no texture ({@link #textureSlots}).
      */
@@ -323,6 +331,7 @@ public final class WorldRenderer implements AutoCloseable {
      * The sampling of the warp textures.
      */
     private static final @NotNull TextureSampling WARP_SAMPLING = TextureSampling.of(TextureFilter.NEAREST, TextureFilter.NEAREST, TextureWrap.REPEAT);
+
     private static final @NotNull String VERTEX_SHADER = """
                                                          #version 330 core
                                                          layout(location = 0) in vec2 position;
@@ -748,8 +757,8 @@ public final class WorldRenderer implements AutoCloseable {
     private final @NotNull FloatUniform distortionScaleUniform;
 
     /**
-     * The textures the program samples on its image unit, by slot ({@link #NO_TEXTURE} names none): atlas entries, batches and held quads name
-     * their texture by its slot, so that quads batch and sort by an int. A closed texture frees its slot.
+     * The textures the program samples on its image unit, by slot ({@link #NO_TEXTURE} names none). Atlas entries, batches and held quads name
+     * their texture by its slot. A closed texture frees its slot.
      */
     private final @NotNull List<@Nullable Texture> textureSlots;
     private final @NotNull Deque<Integer> freeTextureSlots;
@@ -813,7 +822,7 @@ public final class WorldRenderer implements AutoCloseable {
     private int batchIndexed;
 
     /**
-     * The values last given to the effect uniforms ({@code -1} before the first), so that equal draws share a batch.
+     * The values last given to the effect uniforms, {@code -1} before the first.
      */
     private int lightingRowValue;
     private int lightingRowsValue;
@@ -823,8 +832,7 @@ public final class WorldRenderer implements AutoCloseable {
     /**
      * Per {@link #INDEX_TILE_SHIFT} view tile, the stamp ({@link #indexStamp}) of the last draw that may have changed the world index target there. A
      * tile differs from the destination index copy when this stamp or {@link #allIndicesChangedStamp} is newer than its {@link #copiedIndexTiles}
-     * stamp: a draw that reads the destination copies again only when its rectangle meets such a tile, so reads of unchanged regions share one copy
-     * and one batch. Copies cover whole tiles, so marking a copy costs one entry per tile, not per cell.
+     * stamp; a draw that reads the destination copies again only when its rectangle meets such a tile. Copies cover whole tiles.
      */
     private int @NotNull [] changedIndexTiles;
     /**
@@ -848,8 +856,8 @@ public final class WorldRenderer implements AutoCloseable {
 
     /**
      * The image quads of {@link #drawImage} held back until the next submit ({@link #drawHeldImages}). Each has a draw level: one more than the
-     * levels of the earlier held quads that wrote where it reads or writes, and at least the levels of those that read where it writes. Drawn level
-     * by level, every pixel still sees its draws in their order, while all draws of a level that read the destination share one destination copy.
+     * levels of the earlier held quads that wrote where it reads or writes, and at least the levels of those that read where it writes. The held
+     * quads are drawn level by level; the draws of a level that read the destination share one destination copy.
      */
     private int heldCount;
     private int @NotNull [] heldTextures;
@@ -872,7 +880,7 @@ public final class WorldRenderer implements AutoCloseable {
     private int @NotNull [] writtenLevels;
     private int @NotNull [] readLevels;
     /**
-     * The epoch of the current held quads, so that the level arrays need no clearing.
+     * The epoch of the current held quads; level entries of other epochs count as empty.
      */
     private int levelEpoch;
 
@@ -961,7 +969,7 @@ public final class WorldRenderer implements AutoCloseable {
      */
     private @Nullable RenderTarget drawTarget;
     /**
-     * The open pass of a flush, or {@code null}: a flush ends its pass, so the device is free between the renderer's calls.
+     * The open pass of a flush, or {@code null}; a flush ends its pass.
      */
     private @Nullable RenderPass pass;
     /**
@@ -1362,7 +1370,7 @@ public final class WorldRenderer implements AutoCloseable {
     }
 
     /**
-     * @return {@code true} if an SD frame waits for its interface before the present ({@link #beginSdInterface}, {@link #presentSd}), {@code false} otherwise
+     * @return {@code true} if an SD frame's present waits for its interface ({@link #beginSdInterface}, {@link #presentSd}), {@code false} otherwise
      */
     public boolean isSdPresentPending() {
         return this.sdPresentPending;
@@ -1674,8 +1682,7 @@ public final class WorldRenderer implements AutoCloseable {
 
         this.beginIndexTracking(targetViewWidth, targetViewHeight);
 
-        // Snap the camera to whole target pixels: a fractional offset (for example the centered camera of an odd view height) puts nearest-sampled
-        // tile and frame edges on texel boundaries, which repeats neighboring atlas rows.
+        // Snaps the camera to whole target pixels, keeping nearest-sampled tile and frame edges off texel boundaries.
         this.cameraX = Math.round(cameraX * renderScale) / renderScale;
         this.cameraY = Math.round(cameraY * renderScale) / renderScale;
         this.scale   = renderScale;

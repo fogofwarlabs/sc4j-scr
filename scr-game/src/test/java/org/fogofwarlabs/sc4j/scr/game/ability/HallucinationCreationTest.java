@@ -28,8 +28,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Verifies created hallucinations' accounting, constructor metadata, subunits, secondary order, drawing, headings and counted hangar copies, and the
- * preplaced conversion.
+ * Verifies the units, hangar copies and accounting that the Hallucination cast and the preplaced conversion create.
  */
 @RequiresInstallation
 final class HallucinationCreationTest {
@@ -38,18 +37,20 @@ final class HallucinationCreationTest {
     private static final int CASTER_DISTANCE = 96;
     private static final int MAXIMUM_CASTER_ENERGY = 200;
     private static final int FIXED_POINT_FRACTION_BITS = 8;
+
     private static final int COPY_COUNT = 2;
-    private static final int SOURCE_LIST_LENGTH = 2;
     private static final int CREATION_RANDOM_SOURCE = 14;
     private static final int HEADING_RANDOM_SOURCE = 30;
-    private static final int WORD_MASK = 0xFFFF;
 
+    private static final int SOURCE_LIST_LENGTH = 2;
     private static final int MAXIMUM_BYTE_COUNT = 255;
     private static final int INSIDE_TAG_BASE = 0x1100;
     private static final int OUTSIDE_TAG_BASE = 0x2200;
     private static final int WIDTH_TAG_BASE = 0x3300;
+    private static final int WORD_MASK = 0xFFFF;
     private static final int PARTIAL_FREE_SLOTS = 3;
     private static final int PARTIAL_CREATION_ATTEMPTS = 5;
+
     private static final int HALLUCINATION_REMOVAL_TIMER = 1350;
     private static final int ORDINARY_MODIFIER = 0;
     private static final int HALLUCINATION_MODIFIER = 16;

@@ -1,6 +1,8 @@
 package org.fogofwarlabs.sc4j.scr.game.replay;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.game.TickRate;
+import org.fogofwarlabs.sc4j.engine.game.tick.GameClock;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
@@ -11,6 +13,7 @@ import org.fogofwarlabs.sc4j.scr.game.frame.GameExecutionScope;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameFrame;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
 import org.fogofwarlabs.sc4j.scr.game.presentation.InterfaceLink;
+import org.fogofwarlabs.sc4j.scr.game.presentation.MessageLines;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerContext;
 import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerSystem;
@@ -38,6 +41,10 @@ public final class ReplayFrameRunner implements SnapshotContributor {
     private final @NotNull ScrTriggerContext triggerContext;
 
     private final @NotNull GameSpeed timing;
+    /**
+     * The speed of the game's lobby, which the replay header records.
+     */
+    private final int lobbySpeed;
     private final int recordedFrameDuration;
 
     private final boolean foliageEnabled;
@@ -90,6 +97,7 @@ public final class ReplayFrameRunner implements SnapshotContributor {
         this.triggerContext = triggerContext;
 
         this.timing                = timing;
+        this.lobbySpeed            = recordedSpeed;
         this.recordedFrameDuration = GameSpeed.getBaseDuration(recordedSpeed);
 
         this.foliageEnabled = foliageEnabled;
@@ -168,7 +176,8 @@ public final class ReplayFrameRunner implements SnapshotContributor {
 
 
     /**
-     * Checks the established contexts before any pending command is consumed.
+     * Checks the established contexts before any pending command is consumed, then sets the host clock that the message lines read during the
+     * tick ({@link MessageLines#prepareTickClock}).
      *
      * @throws IllegalStateException         if an earlier frame stopped part way and no restore ended the engine tick runner's failure since
      * @throws UnsupportedOperationException if the world, selection, execution scope, production statistics or foliage state is not established
@@ -184,14 +193,18 @@ public final class ReplayFrameRunner implements SnapshotContributor {
             (this.foliageEnabled && this.game.getFoliage() == null)) {
             throw Exceptions.newUnsupportedOperationException("Native replay execution requires established world, selection and accounting state.");
         }
+
+        this.game.getInterfaceLink().getMessageLines().prepareTickClock();
     }
 
     /**
      * Prepares the frame of the current tick at its command point, after the commands: the frame runs in the established order of its
-     * steps, the engine tick paused while the trigger phase gate is set, with this caller's controls. A failed partial frame fails the engine
-     * tick runner and cannot be retried as though it had completed: no frame runs until a restore of a snapshot at or before the failed tick
-     * ({@link Simulation#restore}) ends the failure. The restore brings back the partial frame's game state that the snapshot holds (the frame
-     * phases, the execution scope, the random generator); the frame state of this caller is set again at the next tick's command point.
+     * steps, the engine tick paused while the trigger phase gate is set, with this caller's controls. The engine clock takes the tick rate of
+     * the live game loop ({@link GameSpeed#getLiveTickRate}) of the requested speed and the lobby speed, the same in a live game and its
+     * replay. A failed partial frame fails the engine tick runner and cannot be retried as though it had completed: no frame runs until a
+     * restore of a snapshot at or before the failed tick ({@link Simulation#restore}) ends the failure. The restore brings back the partial
+     * frame's game state that the snapshot holds (the frame phases, the execution scope, the random generator); the frame state of this caller
+     * is set again at the next tick's command point.
      *
      * @param elapsedHostTicks the measured DWORD difference supplied to the unit phase
      * @throws IllegalStateException         if an earlier frame stopped part way and no restore ended the engine tick runner's failure since
@@ -204,7 +217,15 @@ public final class ReplayFrameRunner implements SnapshotContributor {
         this.phaseGate         = this.triggerContext.getPhaseGate() | this.triggerPhaseGate;
         this.enabledWhileGated = this.triggerContext.getTriggersEnabledWhileGated() | this.triggersEnabledWhileGated;
 
-        this.game.getEngineGame().getClock().setPaused(this.triggerContext.getPhaseGate() != 0);
+        GameClock clock = this.game.getEngineGame().getClock();
+        TickRate tickRate = this.timing.getLiveTickRate(this.game.getRequestedGameSpeed(), this.lobbySpeed);
+
+        clock.setPaused(this.triggerContext.getPhaseGate() != 0);
+
+        if (!clock.getTickRate().equals(tickRate)) {
+            clock.setTickRate(tickRate);
+        }
+
         this.frame.prepare(elapsedHostTicks, this.viewport, this.instructionLimit);
     }
 
@@ -283,7 +304,9 @@ public final class ReplayFrameRunner implements SnapshotContributor {
 
     /**
      * Runs the display clock step, also while paused: refreshes the local interface's display state when the second of the display clock changes
-     * ({@link InterfaceLink#requestDisplayRefresh}). A tick without a frame ({@link #skipFrame}) runs no display clock step.
+     * ({@link InterfaceLink#requestDisplayRefresh}), then expires the message lines on the host clock of the tick when the frame completed
+     * ({@link #isFrameCompleted()}, {@link MessageLines#expireByHostClock}). A tick without a frame ({@link #skipFrame}) runs no display clock
+     * step.
      *
      * @throws UnsupportedOperationException if the local interface refuses the display refresh
      */
@@ -298,14 +321,17 @@ public final class ReplayFrameRunner implements SnapshotContributor {
             this.displaySeconds = seconds;
             this.game.getInterfaceLink().requestDisplayRefresh();
         }
+
+        if (this.isFrameCompleted()) {
+            this.game.getInterfaceLink().getMessageLines().expireByHostClock();
+        }
     }
 
     /**
      * Writes this part of the simulation state.
      * <p>
      * Writes the game's speed configuration ({@link GameSpeed#writeSnapshot}), whether the replay rules apply and the game speed option that
-     * replay trigger timers count with. The frame state of a tick is set at its command point before any step reads it, and the display clock is
-     * the local interface's, so neither is written.
+     * replay trigger timers count with.
      *
      * @param writer the writer of the snapshot
      */
@@ -321,7 +347,7 @@ public final class ReplayFrameRunner implements SnapshotContributor {
      * Reads this part of the simulation state back, replacing the current values.
      *
      * @param reader the reader of the snapshot
-     * @throws IOException if the snapshot ends early, the speed configuration does not fit or the speed option is neither {@code -1} nor a speed setting
+     * @throws IOException if the snapshot ends early or its values do not fit this part
      */
     @Override
     public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {

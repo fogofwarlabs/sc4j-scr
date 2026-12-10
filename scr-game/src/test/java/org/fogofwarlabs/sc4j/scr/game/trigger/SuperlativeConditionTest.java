@@ -24,6 +24,7 @@ final class SuperlativeConditionTest {
      */
     private static final int REPLAY_OBSERVER = 8;
 
+
     /**
      * Creates a superlative condition followed by a resource reward action.
      *

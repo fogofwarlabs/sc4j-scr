@@ -8,6 +8,7 @@ import org.fogofwarlabs.sc4j.engine.game.system.SystemKey;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.LocalSnapshotContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
@@ -36,9 +37,10 @@ import java.io.IOException;
  * <p>
  * The SC:R game creates its unit system with itself, and the engine game registers that instance under {@link #KEY}, so the engine state hash
  * mixes the unit state through this system and the engine state snapshot writes and reads it. The slots of the unit pool and their columns are the
- * engine unit pool, which the engine game hashes and writes itself.
+ * engine unit pool, which the engine game hashes and writes itself. The unit finder's query markers and search counter, which follow the queries
+ * this machine ran, are in the local section of the snapshot ({@link #writeLocalSnapshot}).
  */
-public final class UnitSystem implements GameSystem, StateHashContributor, SnapshotContributor {
+public final class UnitSystem implements GameSystem, StateHashContributor, SnapshotContributor, LocalSnapshotContributor {
     /**
      * The key of the unit system of an SC:R game.
      */
@@ -104,7 +106,7 @@ public final class UnitSystem implements GameSystem, StateHashContributor, Snaps
     }
 
     /**
-     * @return the explicitly initialized unit pool, or {@code null} before initialization
+     * @return the unit pool, or {@code null} before initialization
      */
     public @Nullable UnitPool getUnitPool() {
         return this.unitPool;
@@ -170,7 +172,7 @@ public final class UnitSystem implements GameSystem, StateHashContributor, Snaps
     }
 
     /**
-     * @return the established unit-creation inputs for the current phase, or {@code null} if unknown
+     * @return the unit-creation inputs of the current phase, or {@code null} if none are set
      */
     public @Nullable UnitCreationContext getUnitCreationContext() {
         return this.unitCreationContext;
@@ -195,7 +197,7 @@ public final class UnitSystem implements GameSystem, StateHashContributor, Snaps
     /**
      * Sets the unit-creation inputs of the current phase.
      *
-     * @param context the explicitly established creation inputs for the current phase, or {@code null} if unknown
+     * @param context the creation inputs of the current phase, or {@code null} for none
      */
     public void setUnitCreationContext(@Nullable UnitCreationContext context) {
         this.unitCreationContext = context;
@@ -204,12 +206,6 @@ public final class UnitSystem implements GameSystem, StateHashContributor, Snaps
 
     /**
      * Resolves what this system uses from the game. Called once, after every system exists.
-     * <p>
-     * Hands the players of the engine game to this system and its unit pool, the engine owners of the native owner BYTEs ({@link #setPlayers}),
-     * binds the object links of the unit pool over the engine unit pool to the game's sprite, sprite effect and order pools
-     * ({@link UnitPool#bindSprites}, {@link UnitPool#bindSpriteEffects}, {@link UnitPool#bindOrders}) and its computer records to the record pools
-     * of the SC:R game's computer-player phase ({@link UnitPool#bindComputerRecords}), which world initialization installs later; the game holds
-     * no records until then.
      *
      * @param game the game
      */
@@ -261,11 +257,11 @@ public final class UnitSystem implements GameSystem, StateHashContributor, Snaps
     }
 
     /**
-     * Initializes persistent native unit storage with an established capacity and the players of the game: in an engine game the native
-     * capacity of the unit pool over its engine unit pool ({@link UnitPool#establishCapacity}), at most the slots of that pool; outside one a
-     * unit pool of its own.
+     * Initializes the unit pool with its native capacity and the players of the game: in an engine game it establishes the native capacity of
+     * the unit pool over the engine unit pool ({@link UnitPool#establishCapacity}), at most the slots of that pool; outside one it creates a unit
+     * pool of its own.
      *
-     * @param capacity the established runtime unit capacity
+     * @param capacity the runtime unit capacity
      * @throws IllegalStateException    if unit storage is already initialized
      * @throws IllegalArgumentException if the capacity exceeds the slots of the engine unit pool
      */
@@ -329,9 +325,9 @@ public final class UnitSystem implements GameSystem, StateHashContributor, Snaps
     }
 
     /**
-     * Resets native edge storage after establishing unit capacity.
+     * Creates the unit finder over the initialized unit pool and initializes its query bounds.
      *
-     * @param units the unit type table (query bounds)
+     * @param units the unit type table that gives the query bounds
      * @throws IllegalStateException if unit storage is absent or the index is already initialized
      */
     public void initializeUnitSpatialIndex(@NotNull ScrUnitTypeView units) {
@@ -368,9 +364,11 @@ public final class UnitSystem implements GameSystem, StateHashContributor, Snaps
     }
 
     /**
-     * Writes this part of the simulation state: whether the unit finder is created and its state ({@link UnitSpatialIndex#writeSnapshot}), whether
-     * the unit pool is initialized and its lists and creation tags ({@link UnitPool#writeSnapshot}), then whether the creation inputs of the
-     * current phase are established and their values ({@link UnitCreationContext#writeSnapshot}).
+     * Writes this part of the simulation state.
+     * <p>
+     * Writes whether the unit finder is created and its state ({@link UnitSpatialIndex#writeSnapshot}), whether the unit pool is initialized
+     * and its lists and creation tags ({@link UnitPool#writeSnapshot}), then whether the creation inputs of the current phase are established
+     * and their values ({@link UnitCreationContext#writeSnapshot}).
      *
      * @param writer the writer of the snapshot
      */
@@ -396,11 +394,10 @@ public final class UnitSystem implements GameSystem, StateHashContributor, Snaps
     }
 
     /**
-     * Reads this part of the simulation state back, replacing the current values: the state of the unit finder and of the unit pool, which the game
-     * must have as the snapshot does, and the creation inputs of the current phase, which the snapshot decides.
+     * Reads this part of the simulation state back, replacing the current values.
      *
      * @param reader the reader of the snapshot
-     * @throws IOException if the snapshot ends early or its values do not fit this part (another size, an unknown reference or a part one side lacks)
+     * @throws IOException if the snapshot ends early or its values do not fit this part
      */
     @Override
     public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
@@ -417,6 +414,37 @@ public final class UnitSystem implements GameSystem, StateHashContributor, Snaps
         }
 
         this.unitCreationContext = reader.readBoolean() ? UnitCreationContext.readSnapshot(reader) : null;
+    }
+
+    /**
+     * Writes the local values of this part into the local section of a state snapshot.
+     * <p>
+     * Writes whether the unit finder is created and its query markers and search counter value ({@link UnitSpatialIndex#writeLocalSnapshot}).
+     *
+     * @param writer the writer of the snapshot
+     */
+    @Override
+    public void writeLocalSnapshot(@NotNull StateSnapshotWriter writer) {
+        UnitSpatialIndex spatialIndex = this.unitSpatialIndex;
+
+        if (writer.writePresence(spatialIndex)) {
+            spatialIndex.writeLocalSnapshot(writer);
+        }
+    }
+
+    /**
+     * Reads the local values of this part back from the local section of a state snapshot, replacing the current values.
+     *
+     * @param reader the reader of the snapshot
+     * @throws IOException if the local section ends early or its values do not fit this part
+     */
+    @Override
+    public void readLocalSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+        UnitSpatialIndex spatialIndex = this.unitSpatialIndex;
+
+        if (reader.readPresence(spatialIndex, "unit finder")) {
+            spatialIndex.readLocalSnapshot(reader);
+        }
     }
 
     private void contributeSpatialIndexHash(@NotNull StateHash hash) {

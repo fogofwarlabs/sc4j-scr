@@ -142,6 +142,7 @@ public final class PlayerColorRows {
         return color;
     }
 
+
     private final byte @NotNull [] bytes;
     /**
      * The map color of each playable slot, as the {@code COLR} section set it ({@code 0} where it left the slot's color).

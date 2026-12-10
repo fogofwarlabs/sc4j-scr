@@ -115,6 +115,7 @@ final class DynamicTurnRate {
      */
     private static final int MINIMUM_COMMAND_TURN_RATE = 4;
     private static final int MAXIMUM_COMMAND_TURN_RATE = 24;
+
     /**
      * The turn rate beyond which the scan table's required rate stays the same.
      */
@@ -123,11 +124,13 @@ final class DynamicTurnRate {
      * The latency settings of the scan table, Low through Extra High.
      */
     private static final int LATENCY_COUNT = 3;
+
     /**
      * The Dynamic Turn Rate command's sub-command bytes.
      */
     private static final int SCAN_START = 0;
     private static final int SCAN_RESULT = 1;
+
     /**
      * The silent Low latency the scan start sets.
      */
@@ -232,6 +235,7 @@ final class DynamicTurnRate {
 
         return table;
     }
+
 
     private final @NotNull Session session;
     private final @NotNull LongSupplier clock;

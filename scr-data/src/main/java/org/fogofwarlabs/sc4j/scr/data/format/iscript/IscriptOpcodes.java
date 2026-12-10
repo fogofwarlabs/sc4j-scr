@@ -393,11 +393,6 @@ public final class IscriptOpcodes {
         register(DOGRDDAMAGE, "dogrddamage", new int[]{});
     }
 
-    private static void register(int opcode, @NotNull String name, int @NotNull [] layout) {
-        NAMES[opcode]   = name;
-        LAYOUTS[opcode] = layout;
-    }
-
     /**
      * Returns the name of the given opcode.
      *
@@ -600,6 +595,11 @@ public final class IscriptOpcodes {
                 }
             }
         }
+    }
+
+    private static void register(int opcode, @NotNull String name, int @NotNull [] layout) {
+        NAMES[opcode]   = name;
+        LAYOUTS[opcode] = layout;
     }
 
     private static void checkOperand(int opcode, int value, int minimum, int maximum) {

@@ -236,10 +236,9 @@ public final class UnitStrengthTable {
     }
 
     /**
-     * Creates a {@link UnitStrengthTable} instance and computes the strength of every native unit type from one table and of every added unit
-     * type of a game's data: a game computes the native strengths from the installed tables and the added ones from its own, the only tables
-     * that hold them and the weapons added for them. An added type's strength comes from its own values with the per-type rules of its base type
-     * ({@link GameData#getBaseType(int)}).
+     * Creates a {@link UnitStrengthTable} instance and computes the strength of every native unit type from the native tables and of every
+     * added unit type from the tables of the game data. An added type's strength comes from its own values with the per-type rules of its base
+     * type ({@link GameData#getBaseType(int)}).
      *
      * @param units    the initialized unit type table of the native types
      * @param weapons  the initialized weapon type table of the native weapons

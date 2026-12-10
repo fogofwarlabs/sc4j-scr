@@ -47,9 +47,10 @@ final class IscriptSpriteEffectCreationTest {
      */
     private static final @NotNull String DIGEST_ALGORITHM = "SHA-256";
     /**
-     * The life of an allocated effect before its sprite is attached.
+     * The byte capacity of one case vector.
      */
-    private static final int INITIAL_LIFE = 1;
+    private static final int VECTOR_CAPACITY = 256;
+
     /**
      * The capacity of the sprite effect and sprite pools of the update test.
      */
@@ -83,6 +84,11 @@ final class IscriptSpriteEffectCreationTest {
      */
     private static final int THIRD_UPDATE_WAIT = 121;
     /**
+     * The frame of the update phase.
+     */
+    private static final int UPDATE_FRAME = 0;
+
+    /**
      * The iscript whose Death animation reaches {@code end}.
      */
     private static final int END_SCRIPT = 33;
@@ -98,14 +104,11 @@ final class IscriptSpriteEffectCreationTest {
      * The Death animation.
      */
     private static final int DEATH_ANIMATION = 1;
+
     /**
      * The sprite types the traversal cases rotate through, the last one outside {@code sprites.dat}.
      */
     private static final int @NotNull [] TRAVERSAL_SPRITE_TYPES = {16, 129, 130, 385, 386, 480, 481, 65535};
-    /**
-     * The byte capacity of one case vector.
-     */
-    private static final int VECTOR_CAPACITY = 256;
     /**
      * The number of sprite type rotations of the traversal cases.
      */
@@ -134,6 +137,7 @@ final class IscriptSpriteEffectCreationTest {
      * The vision of player {@code 0}.
      */
     private static final int FIRST_PLAYER_VISION = 1;
+
     /**
      * The number of effects that every traversal case allocates.
      */
@@ -170,6 +174,7 @@ final class IscriptSpriteEffectCreationTest {
      * The slot the traversal cases leave unallocated.
      */
     private static final int UNALLOCATED_SLOT = 1;
+
     /**
      * The DWORD fields before the slots of a traversal record.
      */
@@ -182,6 +187,7 @@ final class IscriptSpriteEffectCreationTest {
      * The DWORD fields after the slots of a traversal record.
      */
     private static final int TRAVERSAL_TAIL_WORDS = 0;
+
     /**
      * The owner of the traversal sprites.
      */
@@ -206,6 +212,7 @@ final class IscriptSpriteEffectCreationTest {
      * The row index of a sprite outside the sprite rows.
      */
     private static final int NO_ROW = -1;
+
     /**
      * The width and height of the decoration map in tiles.
      */
@@ -230,6 +237,7 @@ final class IscriptSpriteEffectCreationTest {
      * The instruction limit of the decoration test.
      */
     private static final int DECORATION_INSTRUCTION_LIMIT = 128;
+
     /**
      * The cursor marker sprite type, the sprite of the startup effect.
      */
@@ -278,6 +286,11 @@ final class IscriptSpriteEffectCreationTest {
      * The number of snapshots of every decoration effect, with an execution between consecutive snapshots.
      */
     private static final int SNAPSHOT_COUNT = 8;
+
+    /**
+     * The life of an allocated effect before its sprite is attached.
+     */
+    private static final int INITIAL_LIFE = 1;
     /**
      * The capacity of the effect and sprite pools of the failed creation test.
      */
@@ -306,6 +319,7 @@ final class IscriptSpriteEffectCreationTest {
      * The third effect slot.
      */
     private static final int THIRD_SLOT = 2;
+
     /**
      * The width and height of the map of the update and failed creation tests in tiles.
      */
@@ -322,10 +336,6 @@ final class IscriptSpriteEffectCreationTest {
      * The seed of the game random generator outside the decoration test.
      */
     private static final int RANDOM_SEED = 0;
-    /**
-     * The frame of the update phase.
-     */
-    private static final int UPDATE_FRAME = 0;
 
     private static @Nullable GameData gameData;
 

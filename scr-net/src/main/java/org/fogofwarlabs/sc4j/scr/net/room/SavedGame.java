@@ -23,9 +23,8 @@ import java.util.Locale;
  * A multiplayer saved game that a game room loads: the file, its identity ({@link SaveGameInformation}) and the lobby the saved game started
  * from, resolved again with its seed.
  * <p>
- * The host creates the room from its file (the save ID of the chosen file opens it, the game information, the records and the game structure
- * are pre-loaded and turned into the room); a joiner finds its own file by the advertised save ID ({@link #find}) and brings its identity to the
- * joined-game command. Every machine then starts the game from its own file.
+ * The host creates the room from its file; a joiner finds its own file by the advertised save ID ({@link #find}). Every machine starts the game
+ * from its own file.
  */
 public final class SavedGame {
     private static final @NotNull Logger LOGGER = Logger.of(SavedGame.class);
@@ -53,8 +52,7 @@ public final class SavedGame {
     }
 
     /**
-     * Finds the saved game of a save ID among a folder's files of a save format (the files of its file name extension, each header
-     * read and its save ID compared), in name order.
+     * Finds the saved game of a save ID among a folder's files of a save format ({@link #list}), in name order. Unreadable files are skipped.
      *
      * @param directory  the saved game folder
      * @param format     the multiplayer save format of the client's product ({@code mlx} or {@code mlt} files)

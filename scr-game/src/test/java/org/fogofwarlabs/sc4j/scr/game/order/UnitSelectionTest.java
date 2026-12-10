@@ -30,8 +30,7 @@ import java.io.IOException;
 import java.util.Arrays;
 
 /**
- * Checks how a selection command and the hotkey command resolve the unit handles they carry, which units join a multiple selection and the state
- * snapshot of the selections.
+ * Checks the handle resolution of the selection and hotkey commands, the multiple-selection rules and the selection snapshot.
  * <p>
  * The hotkey test of type {@code 228} depends on the {@code units.dat} memory layout, which is the contract: the game reads the flags of the empty
  * type {@code 228} from the bytes that follow the flags array, the Target Acquisition Range bytes of the first types.
@@ -45,12 +44,16 @@ final class UnitSelectionTest {
     private static final int MAP_TILESET = 0;
     private static final int RANDOM_SEED = 1;
     private static final int UNIT_POSITION = 100;
+
     private static final int PLAYER = 0;
+    private static final int OTHER_PLAYER = 1;
+
     private static final int EMPTY_TYPE = ScrUnitIds.NONE;
     /**
      * The unit type whose Target Acquisition Range byte is the first flags byte of the empty type {@code 228}.
      */
     private static final int ALIASED_FLAGS_TYPE = ScrUnitIds.TERRAN_MARINE;
+
     /**
      * The hotkey operation that stores the selection in a record.
      */
@@ -63,20 +66,21 @@ final class UnitSelectionTest {
      * The control group record of the hotkey test.
      */
     private static final int CONTROL_GROUP = 1;
+
     /**
-     * The pool indices of the first and the second created unit.
+     * The pool indices of the created units.
      */
     private static final int FIRST_POOL_INDEX = 1;
     private static final int SECOND_POOL_INDEX = 2;
     private static final int THIRD_POOL_INDEX = 3;
     private static final int FOURTH_POOL_INDEX = 4;
-    private static final int OTHER_PLAYER = 1;
+
     /**
      * The selection-history records of a player.
      */
     private static final int HISTORY_RECORDS = 8;
     /**
-     * The players of a team in the snapshot tests, so that the command identities decide the selection.
+     * The players of a team in the snapshot tests.
      */
     private static final int TEAM_SIZE = 2;
     /**

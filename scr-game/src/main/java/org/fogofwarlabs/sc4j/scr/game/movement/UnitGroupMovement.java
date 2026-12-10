@@ -33,6 +33,7 @@ public final class UnitGroupMovement {
      * The pixels a unit of a group around the target stays within the target on each axis.
      */
     private static final int TARGET_INSIDE_SPREAD = 32;
+
     /**
      * The walk from the position toward the destination takes steps of a quarter of the distance at most.
      */
@@ -49,6 +50,7 @@ public final class UnitGroupMovement {
      * The smallest distance to the target that divides the walk toward the destination.
      */
     private static final int MINIMUM_DISTANCE = 1;
+
     /**
      * A group keeps a formation only with at least this many units.
      */
@@ -57,6 +59,7 @@ public final class UnitGroupMovement {
      * A group of this many units moves its target off unwalkable terrain by the dimensions of that unit.
      */
     private static final int SINGLE_UNIT_COUNT = 1;
+
     /**
      * The formation square of a group with colliding units has the area of this many times the total unit area.
      */
@@ -65,6 +68,7 @@ public final class UnitGroupMovement {
      * The formation square extends its side divided by this to the left of and above the target.
      */
     private static final int FORMATION_CENTER_DIVISOR = 2;
+
     /**
      * The mask of the unsigned horizontal WORD of a packed position.
      */

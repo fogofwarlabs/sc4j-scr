@@ -42,6 +42,7 @@ final class UnitSpeedTest {
     private static final int UNIT_TYPE_OFFSET = 0x8C;
     private static final int SPEED_INCREASE_OFFSET = 0x1A1;
     private static final int SPEED_DECREASE_OFFSET = 0x1A2;
+
     /**
      * The largest speed increase or decrease byte.
      */
@@ -53,11 +54,13 @@ final class UnitSpeedTest {
     private static final int SPEED_RECORD_SIZE = Integer.BYTES + Short.BYTES + Byte.BYTES;
     private static final int RECORD_ACCELERATION_OFFSET = Integer.BYTES;
     private static final int RECORD_TURN_RATE_OFFSET = Integer.BYTES + Short.BYTES;
+
     /**
      * Speed values that the recalculation must keep.
      */
     private static final int RETAINED_CURRENT_SPEED = 0x12345678;
     private static final int RETAINED_NEXT_SPEED = 0x76543210;
+
     /**
      * The protected context value that decodes to zero with a zero integrity key.
      */
@@ -147,9 +150,7 @@ final class UnitSpeedTest {
         byte[] before = UnitMemoryScenario.of(unit).exportMemoryBytes().clone();
 
         Assertions.assertThrows(UnsupportedOperationException.class, () -> game.getUnitSpeed().recalculate(unit, INSTRUCTION_LIMIT));
-
         Assertions.assertArrayEquals(before, UnitMemoryScenario.of(unit).exportMemoryBytes());
-
         Assertions.assertNull(game.getExecutionScope());
 
         game.initializeExecutionScope();
@@ -165,9 +166,7 @@ final class UnitSpeedTest {
         executionScope.finishInitialization();
 
         Assertions.assertFalse(executionScope.isInitializationActive());
-
         Assertions.assertThrows(UnsupportedOperationException.class, () -> game.getUnitSpeed().recalculate(unit, INSTRUCTION_LIMIT));
-
         Assertions.assertArrayEquals(before, UnitMemoryScenario.of(unit).exportMemoryBytes());
         Assertions.assertTrue(ExecutableIntegrityCheck.matches(0, ENCODED_ZERO_CONTEXT_VALUE, 0));
 

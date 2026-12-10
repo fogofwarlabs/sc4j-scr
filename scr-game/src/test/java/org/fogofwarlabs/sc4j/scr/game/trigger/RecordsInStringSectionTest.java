@@ -19,6 +19,7 @@ import java.nio.ByteOrder;
  */
 final class RecordsInStringSectionTest {
     private static final int FRAME_DURATION = GameSpeed.FASTEST_DURATION;
+
     /**
      * The replay mode argument while replaying.
      */
@@ -57,7 +58,7 @@ final class RecordsInStringSectionTest {
     }
 
     /**
-     * Sets the Set Deaths operands of an action so that they address the supplied memory word.
+     * Writes a Set Deaths action whose operands address the supplied memory word.
      *
      * @param record   the record view
      * @param index    the action index

@@ -30,10 +30,10 @@ import java.util.List;
 /**
  * Retains unit, building, production and supply counters.
  * <p>
- * Each counter has one semantic owner; saved snapshots are decoded outside the game runtime. The type counts and the completed type counts are the
- * unit counts of the engine unit type player table, the kill and death tables its SC:R per-player properties ({@link PlayerScores}); the other
- * counters are SC:R state of this class. The type counts, the completed type counts, the kill table and the death table lie back to back in the
- * game context, so a type count past its table (unit type {@code 228}) is a counter of the next table ({@link PlayerUnitCounts}).
+ * The type counts and the completed type counts are the unit counts of the engine unit type player table, the kill and death tables its SC:R
+ * per-player properties ({@link PlayerScores}); the other counters are SC:R state of this class. The type counts, the completed type counts, the
+ * kill table and the death table lie back to back in the game context: a type count past its table (unit type {@code 228}) is a counter of the
+ * next table ({@link PlayerUnitCounts}).
  */
 public final class UnitAccounting {
     /**
@@ -185,8 +185,7 @@ public final class UnitAccounting {
         /**
          * The cached completed type counts, one per player and unit type.
          */
-        private static final @NotNull ColumnKey<IntColumn> COMPLETED_TYPE_COUNTS = ColumnKey.ofInt("scr.triggerCompletedTypeCounts", 0,
-                                                                                                   ColumnReset.KEEP);
+        private static final @NotNull ColumnKey<IntColumn> COMPLETED_TYPE_COUNTS = ColumnKey.ofInt("scr.triggerCompletedTypeCounts", 0, ColumnReset.KEEP);
 
         private final int @NotNull [] unitCounts;
         private final int @NotNull [] completedUnitCounts;
@@ -564,6 +563,7 @@ public final class UnitAccounting {
 
         return race * PlayerTable.PLAYER_SLOTS + player;
     }
+
 
     private final int @NotNull [] unitCounts;
     private final int @NotNull [] completedUnitCounts;
@@ -1055,7 +1055,7 @@ public final class UnitAccounting {
      * @param change          the signed DWORD increment
      * @param countProduction whether the production counters and scores of a non-neutral owner change as well
      * @param statistics      the established sample context, required only when a produced unit is recorded
-     * @throws UnsupportedOperationException if the unit type lies past {@link ScrUnitIds#NONE}, the owner lies past the player slots, or a produced unit is recorded without statistics
+     * @throws UnsupportedOperationException if the unit type or the owner is out of range, or a produced unit is recorded without statistics
      */
     public void updateCompleted(@NotNull Unit unit,
                                 @NotNull ScrUnitTypeView units,
@@ -1152,7 +1152,7 @@ public final class UnitAccounting {
      * @param units                      the unit type table
      * @param change                     the signed DWORD increment
      * @param preserveNegativeTypeCounts whether a negative type count is kept instead of being reset to zero
-     * @throws UnsupportedOperationException if the unit type or its queued unit type lies past {@link ScrUnitIds#NONE} or the owner lies past the player slots
+     * @throws UnsupportedOperationException if the unit type, its queued unit type or the owner is out of range
      */
     public void update(@NotNull Unit unit, @NotNull ScrUnitTypeView units, int change, boolean preserveNegativeTypeCounts) {
         int status = unit.getStatus();

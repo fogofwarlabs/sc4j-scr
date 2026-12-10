@@ -79,6 +79,7 @@ final class ScrMapModelUtilsTest {
         buffer.position(start + ChkUnit.ENTRY_SIZE);
     }
 
+
     @Test
     void create_should_name_the_neutral_slot_and_the_resource_amounts_of_the_records() throws IOException {
         try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {

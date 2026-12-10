@@ -48,7 +48,7 @@ public final class ScrRunningTrigger implements RunningTrigger {
      */
     private final class ExecutionRecords implements TriggerRecords {
         /**
-         * @return the number of conditions the trigger walk reads ({@link TriggerDefinition#getConditionCount()})
+         * @return the number of conditions
          */
         @Override
         public int getConditionCount() {
@@ -70,7 +70,7 @@ public final class ScrRunningTrigger implements RunningTrigger {
         }
 
         /**
-         * @return the number of actions the trigger walk reads ({@link TriggerDefinition#getActionCount()})
+         * @return the number of actions
          */
         @Override
         public int getActionCount() {
@@ -206,9 +206,6 @@ public final class ScrRunningTrigger implements RunningTrigger {
     }
 
     /**
-     * Returns the engine trigger of the execution: a trigger of the player the execution runs for, whose records are the conditions and actions
-     * of the execution's current definition. It is the same trigger until the execution is bound to another player.
-     *
      * @return the trigger
      * @throws IllegalStateException if the execution is bound to no trigger context
      */
@@ -227,7 +224,7 @@ public final class ScrRunningTrigger implements RunningTrigger {
     }
 
     /**
-     * @return the player the execution runs for: the owner of the trigger list that holds it, or the player whose trigger walk ran it last
+     * @return the player the trigger runs for
      * @throws IllegalStateException if the execution is bound to no trigger context or the game has no such player
      */
     @Override
@@ -242,7 +239,7 @@ public final class ScrRunningTrigger implements RunningTrigger {
     }
 
     /**
-     * @return {@code true} if the execution flags hold {@link TriggerFlags#EXECUTION_ACTIONS_RUNNING}, so the next run resumes the actions at the action cursor without testing the conditions, {@code false} if the next run tests the conditions first
+     * @return {@code true} if the actions run and the next run resumes at the action index, {@code false} if the next run tests the conditions
      */
     @Override
     public boolean isRunningActions() {
@@ -250,7 +247,7 @@ public final class ScrRunningTrigger implements RunningTrigger {
     }
 
     /**
-     * Sets or clears {@link TriggerFlags#EXECUTION_ACTIONS_RUNNING} in the execution flags.
+     * Sets whether the conditions of the trigger held and its actions run until the last one finished.
      *
      * @param runningActions whether the actions run
      */
@@ -261,7 +258,7 @@ public final class ScrRunningTrigger implements RunningTrigger {
     }
 
     /**
-     * @return the action cursor: the index of the action the next run resumes at while the actions of the execution run ({@link TriggerFlags#EXECUTION_ACTIONS_RUNNING}); while they do not, the next run tests the conditions first and starts the actions at {@code 0}
+     * @return the index of the action the next run resumes at, {@code 0} while the actions do not run
      */
     @Override
     public int getActionIndex() {
@@ -269,9 +266,9 @@ public final class ScrRunningTrigger implements RunningTrigger {
     }
 
     /**
-     * Sets the action cursor, truncated to its BYTE.
+     * Sets the index of the action the next run resumes at.
      *
-     * @param actionIndex the action index: while the actions of the execution run ({@link TriggerFlags#EXECUTION_ACTIONS_RUNNING}), the next run resumes the actions there, at {@code 0} too; the conditions are tested first only while the actions do not run
+     * @param actionIndex the action index, {@code 0} while the actions do not run
      */
     @Override
     public void setActionIndex(int actionIndex) {
@@ -279,7 +276,7 @@ public final class ScrRunningTrigger implements RunningTrigger {
     }
 
     /**
-     * @return {@code true} if the started bit of the action at the cursor is set, {@code false} otherwise
+     * @return {@code true} if a wait action of the trigger started a wait and waits for it to end, {@code false} otherwise
      */
     @Override
     public boolean isWaiting() {
@@ -289,7 +286,7 @@ public final class ScrRunningTrigger implements RunningTrigger {
     }
 
     /**
-     * Sets or clears the started bit of the action at the cursor; a cursor past the actions has none.
+     * Sets whether a wait action of the trigger started a wait and waits for it to end.
      *
      * @param waiting whether the wait action waits
      */
@@ -303,9 +300,8 @@ public final class ScrRunningTrigger implements RunningTrigger {
     }
 
     /**
-     * Returns the wait the wait actions of the trigger start and wait for: the wait of the player the execution runs for in the trigger globals
-     * ({@link ScrTriggerContext#getWait(int)}), which every execution of the player shares, in milliseconds of game time. It is the same wait
-     * until the execution is bound to another player.
+     * Returns the wait the wait actions of the trigger start and wait for: the trigger's own or one shared by a wider owner. The same wait is
+     * returned on every call.
      *
      * @return the wait
      * @throws IllegalStateException if the execution is bound to no trigger context
@@ -316,7 +312,7 @@ public final class ScrRunningTrigger implements RunningTrigger {
     }
 
     /**
-     * @return {@code true} if the execution flags hold {@link TriggerFlags#EXECUTION_PRESERVE}, {@code false} otherwise
+     * @return {@code true} if the trigger runs again each time its conditions hold, {@code false} if it is done after one run
      */
     @Override
     public boolean isRepeating() {
@@ -324,7 +320,7 @@ public final class ScrRunningTrigger implements RunningTrigger {
     }
 
     /**
-     * Sets or clears {@link TriggerFlags#EXECUTION_PRESERVE} in the execution flags.
+     * Sets whether the trigger runs again each time its conditions hold.
      *
      * @param repeating whether the trigger repeats
      */
@@ -335,7 +331,7 @@ public final class ScrRunningTrigger implements RunningTrigger {
     }
 
     /**
-     * @return {@code true} if the execution flags hold {@link TriggerFlags#EXECUTION_DISABLED}, so the trigger walk skips the record, {@code false} otherwise
+     * @return {@code true} if the trigger ran and does not repeat, {@code false} otherwise
      */
     @Override
     public boolean isDone() {
@@ -343,7 +339,7 @@ public final class ScrRunningTrigger implements RunningTrigger {
     }
 
     /**
-     * Sets or clears {@link TriggerFlags#EXECUTION_DISABLED} in the execution flags.
+     * Sets whether the trigger is done.
      *
      * @param done whether the trigger is done
      */
@@ -436,16 +432,14 @@ public final class ScrRunningTrigger implements RunningTrigger {
 
         if (offset < TriggerRecordCodec.ACTIONS_OFFSET) {
             int index = offset / TriggerRecordCodec.CONDITION_SIZE;
+            int position = index * TriggerRecordCodec.CONDITION_SIZE;
 
-            this.definition = this.definition.withCondition(index,
-                                                            TriggerRecordCodec.decodeCondition(bytes, index * TriggerRecordCodec.CONDITION_SIZE));
+            this.definition = this.definition.withCondition(index, TriggerRecordCodec.decodeCondition(bytes, position));
         } else if (offset < TriggerRecordCodec.FLAGS_OFFSET) {
             int index = (offset - TriggerRecordCodec.ACTIONS_OFFSET) / TriggerRecordCodec.ACTION_SIZE;
+            int position = TriggerRecordCodec.ACTIONS_OFFSET + index * TriggerRecordCodec.ACTION_SIZE;
 
-            this.definition = this.definition.withAction(index,
-                                                         TriggerRecordCodec.decodeAction(bytes,
-                                                                                         TriggerRecordCodec.ACTIONS_OFFSET +
-                                                                                         index * TriggerRecordCodec.ACTION_SIZE));
+            this.definition = this.definition.withAction(index, TriggerRecordCodec.decodeAction(bytes, position));
 
             if (isActionFlagsByte(offset)) {
                 this.startedActions = updateStartedAction(this.startedActions, index, value);
@@ -502,18 +496,16 @@ public final class ScrRunningTrigger implements RunningTrigger {
 
         for (int changed = changedConditions; changed != 0; changed &= changed - 1) {
             int index = Integer.numberOfTrailingZeros(changed);
+            int position = index * TriggerRecordCodec.CONDITION_SIZE;
 
-            this.definition = this.definition.withCondition(index,
-                                                            TriggerRecordCodec.decodeCondition(bytes, index * TriggerRecordCodec.CONDITION_SIZE));
+            this.definition = this.definition.withCondition(index, TriggerRecordCodec.decodeCondition(bytes, position));
         }
 
         for (long changed = changedActions; changed != 0; changed &= changed - 1) {
             int index = Long.numberOfTrailingZeros(changed);
+            int position = TriggerRecordCodec.ACTIONS_OFFSET + index * TriggerRecordCodec.ACTION_SIZE;
 
-            this.definition = this.definition.withAction(index,
-                                                         TriggerRecordCodec.decodeAction(bytes,
-                                                                                         TriggerRecordCodec.ACTIONS_OFFSET +
-                                                                                         index * TriggerRecordCodec.ACTION_SIZE));
+            this.definition = this.definition.withAction(index, TriggerRecordCodec.decodeAction(bytes, position));
         }
     }
 

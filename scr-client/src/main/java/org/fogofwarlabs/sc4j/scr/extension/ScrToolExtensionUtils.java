@@ -8,7 +8,7 @@ import java.util.ServiceLoader;
 
 /**
  * Registers the tools of the {@link ScrToolExtension} implementations that the jar of the running mod names. They are found once per class
- * loader, with the class loader of {@link ScrToolExtension}, so a mod jar in its own class loader finds its own implementations.
+ * loader, with the class loader of {@link ScrToolExtension}: a mod jar in its own class loader finds its own implementations.
  */
 public final class ScrToolExtensionUtils {
     private static final @NotNull List<@NotNull ScrToolExtension> EXTENSIONS = ServiceLoader.load(ScrToolExtension.class, ScrToolExtension.class.getClassLoader())

@@ -41,7 +41,7 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * Tests recorded command dispatch, selection history, playback controls and rejection boundaries.
+ * Verifies how {@link ReplayCommandExecutor} dispatches recorded commands, keeps the selection history, drives the playback and rejects commands.
  */
 @RequiresInstallation
 final class ReplayCommandExecutorTest {
@@ -51,6 +51,7 @@ final class ReplayCommandExecutorTest {
     private static final int REPLAY_SEEK_PAYLOAD_SIZE = Integer.BYTES;
     private static final int TURN_RATE_PAYLOAD_SIZE = 1;
     private static final int DYNAMIC_TURN_RATE_PAYLOAD_SIZE = 3;
+
     /**
      * The replay frame count of the Replay Seek cases, and Replay Seek targets past it, below it and past it as unsigned DWORDs.
      */
@@ -128,14 +129,17 @@ final class ReplayCommandExecutorTest {
      * The raw bits of the selection scope's float total after one replay frame of the startup selection case.
      */
     private static final int STARTUP_SCOPE_FLOAT_TOTAL_BITS = 0x3F7FC2DD;
-    /**
-     * The frame of the chat commands.
-     */
-    private static final int CHAT_FRAME = 12;
+
     /**
      * The sprite flag of the first team selection circle, which marks a teammate's selection.
      */
     private static final int FIRST_TEAM_SELECTION_CIRCLE_FLAG = 0x02;
+
+    /**
+     * The frame of the chat commands.
+     */
+    private static final int CHAT_FRAME = 12;
+
     /**
      * The pauses a player has at the start of a game.
      */
@@ -164,11 +168,11 @@ final class ReplayCommandExecutorTest {
     }
 
     /**
-     * Encodes ordered selection handles using the tested packet width.
+     * Creates a selection command of the fixture's issuer with the handles in the handle width of the opcode.
      *
      * @param opcode  the command opcode
-     * @param handles the ordered native handles
-     * @return the command containing the ordered encoded handles
+     * @param handles the unit handles in packet order
+     * @return the created command
      */
     private static @NotNull ReplayCommand createSelectionCommand(int opcode, int @NotNull ... handles) {
         int width = opcode < ReplayCommandIds.SELECT_121 ? Short.BYTES : Integer.BYTES;
@@ -188,13 +192,13 @@ final class ReplayCommandExecutorTest {
     }
 
     /**
-     * Supplies a persistent unit slot with the fixture memory, generation and sprite.
+     * Prepares the unit of a pool slot with the fixture memory, generation and sprite.
      *
-     * @param state     the fixture world
-     * @param poolIndex the persistent unit slot
+     * @param state     the fixture game
+     * @param poolIndex the unit pool slot
      * @param unitType  the unit type index
      * @param owner     the unit owner
-     * @return the supplied persistent unit slot
+     * @return the prepared unit
      */
     private static @NotNull Unit prepareUnit(@NotNull Game state, int poolIndex, int unitType, int owner) {
         UnitPool unitPool = state.getUnitSystem().getUnitPool();
@@ -222,7 +226,7 @@ final class ReplayCommandExecutorTest {
      * Creates a Replay Seek command of the fixture's issuer.
      *
      * @param frame the frame DWORD to seek to
-     * @return the command
+     * @return the created command
      */
     private static @NotNull ReplayCommand createReplaySeekCommand(int frame) {
         return new ReplayCommand(0, ISSUER, ReplayCommandIds.REPLAY_SEEK,
@@ -259,6 +263,7 @@ final class ReplayCommandExecutorTest {
                                           byte @NotNull [] payload) throws IOException {
         sink.submit(player, type, type.read(new CommandInput(payload)));
     }
+
 
     @Test
     void execute_should_select_unit_with_fresh_replay_startup_context() throws IOException {
@@ -1107,7 +1112,7 @@ final class ReplayCommandExecutorTest {
         Assertions.assertEquals(1, triggers.getPhaseGate());
         Assertions.assertTrue(playbackPaused[0]);
 
-        List<PauseNotice> notices = executor.takePauseNotices();
+        List<PauseNotice> notices = state.getInterfaceLink().getPauseNotices().take();
 
         Assertions.assertEquals(1, notices.size());
         Assertions.assertTrue(notices.getFirst().isPaused());
@@ -1124,7 +1129,7 @@ final class ReplayCommandExecutorTest {
         Assertions.assertEquals(0, triggers.getPhaseGate());
         Assertions.assertFalse(playbackPaused[0]);
 
-        notices = executor.takePauseNotices();
+        notices = state.getInterfaceLink().getPauseNotices().take();
 
         Assertions.assertEquals(1, notices.size(), "the repeated pause makes no notice");
         Assertions.assertFalse(notices.getFirst().isPaused());

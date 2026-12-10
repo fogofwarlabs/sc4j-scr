@@ -59,6 +59,7 @@ public final class TargetValidation {
      * The race sound of the target errors (key {@code SND_Z_CANT_ATTACK} + race).
      */
     public static final @NotNull String CANT_ATTACK_SOUND = "SND_Z_CANT_ATTACK";
+
     /**
      * stat_txt {@code 864} + race "Not enough energy."
      */
@@ -103,6 +104,7 @@ public final class TargetValidation {
      * stat_txt {@code 1330} "Must target units with energy." (Feedback).
      */
     public static final int MUST_TARGET_ENERGY = 1330;
+
     /**
      * The energy error sound (race key insufficientEnergy, default SND_Z_NEED_MANA) + race.
      */
@@ -116,30 +118,36 @@ public final class TargetValidation {
 
     private static final int FIRST_TERRAN_BUILDING = 0x6A;
     private static final int LAST_TERRAN_BUILDING = 0x7F;
+
     /**
-     * units.dat special ability flags: building, invincible, mechanical.
+     * The units.dat special ability flag of a building.
      */
     private static final int BUILDING_ABILITY = UnitTypeFlags.BUILDING;
+    /**
+     * The units.dat special ability flag of an invincible type.
+     */
     private static final int UNTARGETABLE_TYPE = UnitTypeFlags.INVINCIBLE;
+    /**
+     * The units.dat special ability flag of a mechanical type.
+     */
     private static final int MECHANICAL_ABILITY = UnitTypeFlags.MECHANICAL;
     /**
      * weapons.dat target flag {@code 0x40}: the weapon can target the ground.
      */
     private static final int GROUND_TARGET_FLAG = WeaponTargetFlags.TERRAIN;
+
     /**
-     * The The Gathering cheat bit.
+     * The cheat bit of The Gathering.
      */
     private static final int UNLIMITED_ENERGY_CHEAT = GameCheats.THE_GATHERING;
     private static final int ENERGY_FRACTION_BITS = 8;
 
-    /**
-     * The right-click actions of units.dat.
-     */
     private static final int ACTION_NONE = ScrUnitTypeView.RIGHT_CLICK_NONE;
     private static final int ACTION_NORMAL = ScrUnitTypeView.RIGHT_CLICK_MOVE_AND_ATTACK;
     private static final int ACTION_ATTACK_ONLY = ScrUnitTypeView.RIGHT_CLICK_ATTACK_NO_MOVE;
     private static final int ACTION_HARVEST = ScrUnitTypeView.RIGHT_CLICK_HARVEST;
     private static final int ACTION_HARVEST_REPAIR = ScrUnitTypeView.RIGHT_CLICK_HARVEST_AND_REPAIR;
+
     /**
      * The inherited right-click target exclusion mask; its raw value is the POWERUP ability bit.
      */
@@ -617,6 +625,7 @@ public final class TargetValidation {
     private static boolean isInvincibleType(@NotNull ScrGameView view, @NotNull Unit target) {
         return (view.getUnitQueries().getSpecialAbilityFlags(target.getUnitId()) & INVINCIBLE_ABILITY) != 0;
     }
+
 
     private TargetValidation() {
     }

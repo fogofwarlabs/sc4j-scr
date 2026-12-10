@@ -36,8 +36,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Checks the hotkey bindings' table order, their reading rules and custom command-card strings and keys, which in a live game reach the training
- * command.
+ * Verifies the hotkey bindings' table order, their reading rules, and the custom command card strings and keys that train a unit in a live game.
  */
 final class HotkeyBindingsUtilsTest {
     private static final int RESEARCH_STIM = 324;

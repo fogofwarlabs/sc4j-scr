@@ -24,6 +24,7 @@ public final class ClassicSceneRenderer implements SceneRenderer, AutoCloseable 
      * The opacity of the building placement ghost.
      */
     private static final float PLACEMENT_GHOST_OPACITY = 0.5f;
+
     /**
      * The weights of the hallucination tint's luminance: {@code (77, 151, 28) / 255}.
      */
@@ -36,6 +37,7 @@ public final class ClassicSceneRenderer implements SceneRenderer, AutoCloseable 
     private static final float HALLUCINATION_RED = 0.75f;
     private static final float HALLUCINATION_GREEN = 1.125f;
     private static final float HALLUCINATION_BLUE = 2.65f;
+
     /**
      * The positions of the left edge, the top edge, the width and the height in {@link SceneRenderer#getFrameRectangle}'s result.
      */
@@ -47,6 +49,7 @@ public final class ClassicSceneRenderer implements SceneRenderer, AutoCloseable 
      * The top and bottom outline rows, which the vertical outline sides leave out.
      */
     private static final int OUTLINE_ROWS = 2;
+
     /**
      * The mask of the warp texture frame WORD in the modifier data of draw function {@code 12}.
      */
@@ -55,6 +58,7 @@ public final class ClassicSceneRenderer implements SceneRenderer, AutoCloseable 
      * The mask of an unsigned color channel byte.
      */
     private static final int BYTE_MASK = 0xFF;
+
     /**
      * The positions of the frame, the relation and the flip in {@link #createTextureKey}.
      */
@@ -533,8 +537,7 @@ public final class ClassicSceneRenderer implements SceneRenderer, AutoCloseable 
             this.relationTextures.putTexture(key, texture);
         }
 
-        // The image's palette index is recorded as for any classic image (draw function 13 draws it in the sprite's image
-        // list): remaps, shadows and cloak refraction drawn over it later start from it, not the terrain below.
+        // Records the image's palette index like any classic image; remaps, shadows and cloak refraction drawn over it later read it.
         float left = worldX - (flipped ? width - width / RenderAssets.HALF_DIVISOR : width / RenderAssets.HALF_DIVISOR);
         float top = worldY - height / RenderAssets.HALF_DIVISOR;
 
@@ -577,7 +580,7 @@ public final class ClassicSceneRenderer implements SceneRenderer, AutoCloseable 
      * @param tileFlags     the current tile flag DWORD for each row-major tile index (low byte: not visible per player, second byte: not explored per player)
      * @param visionMask    the eight-bit mask of players whose vision is shown
      * @param visibleLevel  the fog level of visible tiles, the game's visible level BYTE (default {@code 31})
-     * @param exploredLevel the fog level of explored tiles that are not visible, a BYTE (natively {@link OverlayPass#getNativeExploredLevel})
+     * @param exploredLevel the fog level of explored tiles that are not visible, a BYTE (by default {@link OverlayPass#getNativeExploredLevel})
      * @param observer      whether the local human is an observer slot ({@code 0x80..0x83})
      */
     @Override

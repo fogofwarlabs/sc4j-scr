@@ -44,11 +44,14 @@ import java.nio.file.Path;
 final class LanAddedUnitGameTest {
     private static final int PLAYERS = 2;
     private static final int HOST_CLIENT = 0;
+
     private static final int LATENCY = 2;
     private static final int TURNS_IN_TRANSIT = 3;
     private static final int FRAME_MILLISECONDS = 42;
+
     private static final int VIEWPORT_WIDTH = 640;
     private static final int VIEWPORT_HEIGHT = 480;
+
     private static final int INSTRUCTION_LIMIT = 100_000;
     private static final int ITERATION_LIMIT = 400_000;
 
@@ -66,13 +69,15 @@ final class LanAddedUnitGameTest {
     private static final int TITAN_MINERAL_COST = 0;
     private static final int TITAN_GAS_COST = 0;
     private static final int TITAN_BUILD_TIME = 120;
+
     /**
-     * The frame each client sends a Drone to build an Extractor, which keeps the player from being defeated once its Hatchery is a unit, the frame
-     * each client morphs its Hatchery, and the frames the game runs.
+     * The frame each client sends a Drone to build an Extractor (the building the player keeps after the morph), the frame each client morphs
+     * its Hatchery, and the frames the game runs.
      */
     private static final int EXTRACTOR_FRAME = 5;
     private static final int MORPH_FRAME = 300;
     private static final int FRAMES = 700;
+
     /**
      * The selection command of one unit: the unit count, then the handle.
      */

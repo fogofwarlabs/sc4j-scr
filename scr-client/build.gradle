@@ -26,6 +26,8 @@ dependencies {
     // resources, read as files from their source directory.
     testImplementation testFixtures(project(':scr-game'))
     testRuntimeOnly files('../scr-game/src/test/resources')
+    // The native LAN game of the network tests (LanReferenceGame), the reference of the session games.
+    testImplementation testFixtures(project(':scr-net'))
     // The engine's Beacon.Link session and community part played by hand (RecordingBeaconLink, RecordingCommunitySession) of the
     // community screen tests.
     testImplementation testFixtures("org.fogofwarlabs.sc4j:sc4j-beaconlink-api:$sc4jVersion")

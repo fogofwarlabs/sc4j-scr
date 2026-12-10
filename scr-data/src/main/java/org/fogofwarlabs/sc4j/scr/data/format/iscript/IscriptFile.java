@@ -20,7 +20,11 @@ public final class IscriptFile {
      */
     public static final int MAXIMUM_OPCODE = 0x44;
 
-    private static final int MAGIC_SCPE = 0x45504353;
+    /**
+     * The mask that keeps the unsigned value of an opcode byte.
+     */
+    private static final int BYTE_MASK = 0xFF;
+
     private static final int TABLE_TERMINATOR_ID = 65535;
     /**
      * The size of the ID table offset DWORD at the start of the file.
@@ -31,6 +35,8 @@ public final class IscriptFile {
      */
     private static final int TABLE_ENTRY_SIZE = 4;
     private static final int TABLE_ENTRY_HEADER_OFFSET = 2;
+
+    private static final int MAGIC_SCPE = 0x45504353;
     private static final int HEADER_TYPE_OFFSET = 4;
     /**
      * The offset of the animation offset table inside a header, after the magic and the type.
@@ -38,10 +44,7 @@ public final class IscriptFile {
     private static final int HEADER_ANIMATIONS_OFFSET = 8;
     private static final int ANIMATION_ENTRY_SIZE = 2;
     private static final int MAXIMUM_ANIMATION_INDEX = 0xFF;
-    /**
-     * The mask that keeps the unsigned value of an opcode byte.
-     */
-    private static final int BYTE_MASK = 0xFF;
+
     /**
      * The bytes shown in the message of a block that fails to decode.
      */
@@ -86,7 +89,7 @@ public final class IscriptFile {
             entryOffset += TABLE_ENTRY_SIZE;
         }
 
-        // First pass: validate all headers and collect every animation offset for boundaries.
+        // Validates the headers and collects every animation offset as a block boundary.
         for (int[] rawEntry : rawEntries) {
             int id = rawEntry[0];
             int headerOffset = rawEntry[1];
@@ -117,7 +120,6 @@ public final class IscriptFile {
             }
         }
 
-        // Second pass: decode the animation blocks.
         List<IscriptHeader> headers = new ArrayList<>(rawEntries.size());
 
         for (int[] rawEntry : rawEntries) {
@@ -220,10 +222,10 @@ public final class IscriptFile {
 
 
     private final @NotNull List<IscriptHeader> headers;
+
     private final byte @NotNull [] data;
     /**
-     * The instructions {@link #decodeInstruction} decoded so far, by offset. The file bytes never change, so a decoded instruction stays valid;
-     * interpreters decode the same offsets every frame.
+     * The instructions {@link #decodeInstruction} decoded so far, by offset.
      */
     private final @Nullable IscriptInstruction @NotNull [] decodedInstructions;
 
@@ -234,7 +236,8 @@ public final class IscriptFile {
      * @param data    the raw iscript.bin content
      */
     private IscriptFile(@NotNull List<IscriptHeader> headers, byte @NotNull [] data) {
-        this.headers             = headers;
+        this.headers = headers;
+
         this.data                = data;
         this.decodedInstructions = new IscriptInstruction[data.length];
     }
@@ -256,7 +259,7 @@ public final class IscriptFile {
     }
 
     /**
-     * Reads an unsigned animation entry directly from the file's byte-indexed table. The declared inspection-table size does not bound this lookup.
+     * Reads the unsigned animation entry of a script from the file's ID table, without the bound of the header's declared type.
      *
      * @param scriptId       the complete script ID compared with unsigned table words
      * @param animationIndex the unsigned animation byte
@@ -342,7 +345,7 @@ public final class IscriptFile {
     }
 
     /**
-     * Finds the header at a file offset, as a saved image keeps its script by the header offset.
+     * Finds the header at a file offset.
      *
      * @param offset the file offset of the header
      * @return the matching header, or {@code null} if no header starts there

@@ -68,8 +68,7 @@ public final class ScrScreenSelection implements ScreenSelection {
         }
 
         /**
-         * Returns how often the selection changed, for a part that notices a change by comparing it with an earlier count (the command card, the
-         * screen's selection notice); a change that left the units as they were may count as well.
+         * Returns how often the selection changed. A change that left the units as they were may count as well.
          *
          * @return the number of changes since the selection was created
          */
@@ -135,11 +134,13 @@ public final class ScrScreenSelection implements ScreenSelection {
      */
     private final class ScreenPicker implements TargetPicker {
         /**
-         * Picks the target at a framebuffer position: the map pixel under the position and the unit the native picker finds there.
+         * Picks the target at a framebuffer position.
+         * <p>
+         * Every position gives a target: the map pixel under the position, with the unit the native picker finds there.
          *
          * @param x the framebuffer column
          * @param y the framebuffer row
-         * @return the target at the map pixel under the position, with the unit picked there, if any
+         * @return the target
          */
         @Override
         public @NotNull CommandTarget pick(float x, float y) {
@@ -242,7 +243,7 @@ public final class ScrScreenSelection implements ScreenSelection {
     }
 
     /**
-     * @return the native selection box, during which the native scroll runs on
+     * @return the selection drag, during which the edge scroll runs on
      */
     @Override
     public @NotNull SelectionDrag getDrag() {
@@ -251,7 +252,9 @@ public final class ScrScreenSelection implements ScreenSelection {
 
 
     /**
-     * Uses no input event: the client's button steps run the native selection presses and the selection box.
+     * Handles an input event of the screen's input route.
+     * <p>
+     * Uses no event.
      *
      * @param event the event
      * @return {@code false}
@@ -262,7 +265,7 @@ public final class ScrScreenSelection implements ScreenSelection {
     }
 
     /**
-     * Ends the running selection press or drag without selecting, for example when an issued action took the press.
+     * Ends the running selection press or drag without selecting.
      */
     @Override
     public void cancelDrag() {
@@ -270,7 +273,9 @@ public final class ScrScreenSelection implements ScreenSelection {
     }
 
     /**
-     * Updates nothing: the console updates the native selection at each frame.
+     * Updates the selection at a frame.
+     * <p>
+     * Does nothing.
      */
     @Override
     public void update() {

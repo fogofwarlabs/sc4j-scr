@@ -102,7 +102,6 @@ final class ResourceBarTest {
         return new ResourceBar().update(new ScrGameView(game), ResourceGameScenario.PLAYER, TERRAN);
     }
 
-
     @Test
     void update_should_count_minerals_from_zero_after_the_bar_is_created() {
         Game game = ResourceGameScenario.createGame(PlayerProgressTestUtils.createUnitAccounting(), TERRAN, MINERALS, 0);
@@ -136,7 +135,8 @@ final class ResourceBarTest {
 
     @Test
     void tick_should_show_resources_with_the_sign_bit_as_negative_counts() {
-        Game game = ResourceGameScenario.createGame(PlayerProgressTestUtils.createUnitAccounting(), TERRAN, MINERALS_WITH_ALL_BITS, GAS_WITH_SIGN_BIT);
+        Game game = ResourceGameScenario.createGame(PlayerProgressTestUtils.createUnitAccounting(), TERRAN, MINERALS_WITH_ALL_BITS,
+                                                    GAS_WITH_SIGN_BIT);
         ResourceBar bar = new ResourceBar();
 
         bar.update(new ScrGameView(game), ResourceGameScenario.PLAYER, TERRAN);

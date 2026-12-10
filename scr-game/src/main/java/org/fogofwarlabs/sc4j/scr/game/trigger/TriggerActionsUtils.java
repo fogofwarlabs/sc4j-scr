@@ -1389,8 +1389,8 @@ final class TriggerActionsUtils {
     }
 
     /**
-     * Applies the pausing half of Pause Game: the game-paused state and the trigger pause set, so that the triggers keep running while no frame
-     * runs, and the game pause event is raised; menus and screen state are presentation.
+     * Applies the pausing half of Pause Game: the game-paused state and the trigger pause set, which keeps the triggers running while no
+     * frame runs, and the game pause event is raised; menus and screen state are presentation.
      */
     private static void pauseGame(@NotNull ScrTriggerContext context) {
         context.phaseGate                 = 1;

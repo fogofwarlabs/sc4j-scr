@@ -148,7 +148,7 @@ public final class MulticastDnsMessage {
     private static final int MESSAGE_CAPACITY = 512;
 
     /**
-     * One question of a message.
+     * Holds one question of a message.
      */
     public static final class Question {
         private final @NotNull String name;
@@ -184,7 +184,7 @@ public final class MulticastDnsMessage {
     }
 
     /**
-     * One resource record of a message: an answer, an authority or an additional record.
+     * Holds one resource record of a message: an answer, an authority or an additional record.
      */
     public static final class Record {
         /**
@@ -632,6 +632,11 @@ public final class MulticastDnsMessage {
     /**
      * Writes a name, or its longest suffix already in the message as a compression pointer; the offsets are keyed by the
      * encoded labels, so only byte-identical names compress.
+     *
+     * @param output  the output the name is written to
+     * @param offsets the message offsets of the written name suffixes, keyed by their encoded labels
+     * @param name    the name
+     * @param base    the message offset of the output's start
      */
     private static void writeName(@NotNull ByteArrayOutputStream output, @NotNull Map<String, Integer> offsets, @NotNull String name, int base) {
         byte[] labels = encodeLabels(name);

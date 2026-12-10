@@ -57,6 +57,7 @@ public final class RoomListScreen extends GlueScreen {
     private static final int CHAT_PAGE = 8;
     private static final int JOIN = 9;
     private static final int CANCEL = 10;
+
     /**
      * The synthesized controls of the pages, ids the dialog does not use.
      */
@@ -78,14 +79,17 @@ public final class RoomListScreen extends GlueScreen {
     private static final int LATENCY_LABEL = 105;
     private static final int PLAYERS_LABEL = 106;
     private static final int PLAYERS_VALUE = 107;
+
     private static final int @NotNull [] LIST_CONTROLS = {SEARCH, FILTER, CREATE, REFRESH};
     private static final int @NotNull [] FILTER_CONTROLS = {RESET, SAVE, TYPE_CHOICE, LATENCY_SLIDER, PLAYERS_SLIDER, VERSIONS_CHECK, TYPE_LABEL,
                                                             LATENCY_LABEL, PLAYERS_LABEL, PLAYERS_VALUE};
+
     /**
      * Slides the list and the chat in from the left, the details and Ok from the right and Cancel from below, with no delay.
      */
     private static final int @NotNull [] SWISH = {1, 0, 5, 0, 2, 2, 4, 2, 3, 3};
     private static final int SWISH_DELAY_MILLISECONDS = 0;
+
     private static final int REFRESH_MILLISECONDS = 1000;
     private static final long INITIAL_REFRESH_TIME = Long.MIN_VALUE / 2;
 
@@ -98,24 +102,30 @@ public final class RoomListScreen extends GlueScreen {
      * with a frame) in the columns' shares of the width ({@code .col_0} to {@code .col_4}). The page's text is {@code eurostile-reg}.
      */
     private static final float INSET = 4;
+
     private static final float PAGE_TEXT_SIZE = 8;
     private static final int PAGE_TEXT = WebPanelStyleUtils.getFontSlot(TrueTypeText.WEB_REGULAR_FAMILY, PAGE_TEXT_SIZE,
                                                                         WebPanelStyleUtils.NORMAL_LINE_HEIGHT);
+
     private static final int SEARCH_ROW_TOP = PAGE_CONTENT_TOP;
     private static final int SEARCH_ROW_HEIGHT = FRAMED_CONTROL_HEIGHT;
+
     private static final float NAV_BUTTON_SHARE = 0.2f;
     /**
      * The room a framed button's label keeps on each side: the frame's corner.
      */
     private static final float NAV_BUTTON_PADDING = 6;
     private static final float REFRESH_ICON_INSET = 3;
+
     private static final @NotNull String SEARCH_ICON = "magnifying_glass_32.png";
     private static final @NotNull String REFRESH_ICON = "refresh_normal_64.png";
+
     private static final float LIST_LEFT = 8;
     private static final float HEADER_TOP = SEARCH_ROW_TOP + SEARCH_ROW_HEIGHT + INSET;
     private static final float HEADER_HEIGHT = 12;
     private static final float HEADER_LEFT_PADDING = 4;
     private static final float HEADER_RIGHT_PADDING = 14;
+
     private static final float ROWS_TOP = HEADER_TOP + HEADER_HEIGHT;
     private static final float ROW_HEIGHT = 17;
     /**
@@ -123,9 +133,11 @@ public final class RoomListScreen extends GlueScreen {
      * {@code 4} above it), as the local network game list shows whole rows only; the scroll bar takes the rest.
      */
     private static final float ROWS_HEIGHT = (float) Math.floor((CreateGameScreen.PANEL_FRAME_BOTTOM - INSET - ROWS_TOP) / ROW_HEIGHT) * ROW_HEIGHT;
+
     private static final float @NotNull [] COLUMN_SHARES = {0.12f, 0.40f, 0.24f, 0.16f, 0.08f};
     private static final int LATENCY_COLUMN = 4;
     private static final int ROW_TEXT_COLOR = 0xDDDDDDFF;
+
     private static final @NotNull String GROUP_FORMAT = "%s (%d)";
     private static final @NotNull String PLAYERS_FORMAT = "%d/%d";
     private static final @NotNull String SIZE_FORMAT = "%dx%d";
@@ -145,6 +157,7 @@ public final class RoomListScreen extends GlueScreen {
     private static final float FILTER_PANEL_RADIUS = 2;
     private static final int FILTER_PANEL_FILL = 0x00000099;
     private static final int FILTER_PANEL_INSET = 9;
+
     private static final int FILTER_COLUMN_PADDING = 4;
     private static final int CHOICE_LABEL_HEIGHT = 14;
     private static final int CHOICE_LABEL_GAP = 4;
@@ -153,14 +166,17 @@ public final class RoomListScreen extends GlueScreen {
     private static final int CHECK_HEIGHT = 14;
     private static final int SLIDER_HEIGHT = 12;
     private static final int SLIDER_VALUE_GAP = 2;
+
     private static final int TYPE_ROW_TOP = CHOICE_LABEL_HEIGHT + CHOICE_LABEL_GAP;
     private static final int CHECK_ROW_TOP = TYPE_ROW_TOP + CHOICE_HEIGHT + CHOICE_ROW_GAP;
     private static final int LATENCY_LABEL_TOP = CHECK_ROW_TOP + CHECK_HEIGHT + CHOICE_ROW_GAP;
     private static final int SLIDER_ROW_HEIGHT = CHOICE_LABEL_HEIGHT + CHOICE_LABEL_GAP + SLIDER_HEIGHT + SLIDER_VALUE_GAP + CHOICE_LABEL_HEIGHT +
                                                  CHOICE_ROW_GAP;
     private static final int PLAYERS_LABEL_TOP = LATENCY_LABEL_TOP + SLIDER_ROW_HEIGHT;
+
     private static final float FILTER_BUTTON_SHARE = 0.49f;
     private static final @NotNull String HORIZONTAL_SLIDER_FLAG = "SBS_HORZ";
+
     /**
      * The latency slider's steps from the left: good only, fair or better, any latency ({@code null}).
      */
@@ -176,11 +192,14 @@ public final class RoomListScreen extends GlueScreen {
     private static final float VALUE_SIZE = 9;
     private static final int VALUE_HEIGHT = 10;
     private static final int VALUE_TEXT = WebPanelStyleUtils.getFontSlot(TrueTypeText.WEB_EXTENDED_FAMILY, VALUE_SIZE, VALUE_HEIGHT);
+
     private static final float CENTER_GAP = 4;
     private static final float SUMMARY_GAP = 8;
     private static final float SUMMARY_LABEL_GAP = 5;
     private static final float SUMMARY_ROW_GAP = 2;
+
     private static final int VALUE_COLOR = 0xFFFFFFFF;
+
     /**
      * The map preview's place ({@code .mapImage}: {@code 105} px square, centered, the install's default map picture and its note while
      * the room's map is not local), {@code 4} above the labels.
@@ -188,6 +207,7 @@ public final class RoomListScreen extends GlueScreen {
     private static final float PREVIEW_SIZE = 105;
     private static final float PREVIEW_TEXT_INSET = 6;
     private static final @NotNull String PREVIEW_IMAGE = "map_default.jpg";
+
     private static final int SIDE_COUNT = 2;
     private static final int CENTER_DIVISOR = 2;
 
@@ -201,10 +221,12 @@ public final class RoomListScreen extends GlueScreen {
     private static final @NotNull String NETWORK_ERROR_KEY = "gameNETWORKERROR";
     private static final @NotNull String PASSWORD_KEY = "bnet118_legacyFlow_password";
     private static final @NotNull String WRONG_PASSWORD_KEY = "bnet_joinGame_error_invalidPassword";
+
     /**
      * The password a private room's join asks for, at most as long as the create game page's.
      */
     private static final int PASSWORD_LENGTH = 32;
+
     /**
      * A private room's lock before its name ({@code lock_32.png} of the install's page images), as high as the row's text and {@code 2} before
      * the name.
@@ -245,6 +267,9 @@ public final class RoomListScreen extends GlueScreen {
     /**
      * Returns the width of a page button: a fifth of the row at least, wide enough for its label (in the buttons' text) and its padding.
      *
+     * @param canvas   the glue canvas
+     * @param label    the button's label, its hotkey character first
+     * @param rowWidth the width of the search row
      * @return the width
      */
     private static float getNavButtonWidth(@NotNull GlueCanvas canvas, @NotNull String label, float rowWidth) {
@@ -554,6 +579,7 @@ public final class RoomListScreen extends GlueScreen {
     }
 
     /**
+     * @param room a found room
      * @return the tagged name of a room's host, or an empty string if the network has no presence of it
      */
     private @NotNull String findHostName(@NotNull FoundRoom<?> room) {
@@ -569,7 +595,8 @@ public final class RoomListScreen extends GlueScreen {
     }
 
     /**
-     * @return the mod of a room: the host's mod ID and version, which the room's advertisement carries, with a note for a room of another version
+     * @param entry a listed room
+     * @return the mod of a room: the host's mod ID and version from the room's advertisement, with a note for a room of another version
      */
     private @NotNull String describeMod(RoomFilter.@NotNull Entry entry) {
         Locale locale = this.getContext().getTextLocale();
@@ -789,12 +816,13 @@ public final class RoomListScreen extends GlueScreen {
     private void followJoin(@NotNull ScrRoomClient client) {
         GlueContext glueContext = this.getContext();
 
-        // The join stays pending while the screen slides away, so that no second join starts.
+        // The join stays pending while the screen slides away; no second join starts.
         if (GameListScreen.isLobbyReady(client)) {
             this.leave(() -> glueContext.getNavigator().show(GlueNavigator.Destination.GAME_LOBBY));
         } else if (client.getState() == ScrRoomClient.State.FAILED) {
             this.joining = false;
             this.updateJoin();
+
             boolean wrongPassword = client.getNetwork().getJoinRefusal() == JoinRefusal.WRONG_PASSWORD;
 
             this.showError(wrongPassword ? glueContext.getGluText().get(WRONG_PASSWORD_KEY)
@@ -984,6 +1012,10 @@ public final class RoomListScreen extends GlueScreen {
      * Draws the list page: the header and the rooms; the network's failure or a note that no room is listed when there is none. The title,
      * the search field and the page buttons draw as controls.
      *
+     * @param canvas the glue canvas
+     * @param page   the list page
+     * @param left   the page's left edge in interface pixels
+     * @param top    the page's top edge in interface pixels
      * @throws IOException if an image cannot be read
      */
     private void drawListPage(@NotNull GlueCanvas canvas, @NotNull ControlDefinition page, float left, float top) throws IOException {
@@ -1024,6 +1056,14 @@ public final class RoomListScreen extends GlueScreen {
      * Draws one cell text per column of a row or the header, cut to its column, from the row's left padding to its right padding; a private
      * room's name follows its lock.
      *
+     * @param canvas the glue canvas
+     * @param cells  the cell texts, one per column
+     * @param color  the packed color of the texts
+     * @param left   the row's left edge in interface pixels
+     * @param top    the row's top edge in interface pixels
+     * @param width  the row's width
+     * @param height the row's height
+     * @param locked whether a lock precedes the name
      * @throws IOException if the lock image cannot be read
      */
     private void drawColumns(@NotNull GlueCanvas canvas, @NotNull String @NotNull [] cells, int color,
@@ -1061,6 +1101,12 @@ public final class RoomListScreen extends GlueScreen {
      * Draws a room row (players, name with a lock before it for a private room, game type, map and latency bars; a line above it; the
      * selected one framed and highlighted, the closed rooms grey), or the label of the closed rooms.
      *
+     * @param canvas   the glue canvas
+     * @param row      the row index
+     * @param selected whether the row is the selected one
+     * @param left     the row's left edge in interface pixels
+     * @param top      the row's top edge in interface pixels
+     * @param width    the row's width
      * @throws IOException if an image cannot be read
      */
     private void drawRoom(@NotNull GlueCanvas canvas, int row, boolean selected, float left, float top, float width) throws IOException {
@@ -1115,6 +1161,10 @@ public final class RoomListScreen extends GlueScreen {
      * Draws the filter settings in the list page's place: the settings' frame and the latency slider's value under it (its bars); the title,
      * the labels, the drop-down, the check box, the sliders, the player count and the buttons draw as controls.
      *
+     * @param canvas the glue canvas
+     * @param page   the list page
+     * @param left   the page's left edge in interface pixels
+     * @param top    the page's top edge in interface pixels
      * @throws IOException if a bar image cannot be read
      */
     private void drawFilterPage(@NotNull GlueCanvas canvas, @NotNull ControlDefinition page, float left, float top) throws IOException {
@@ -1147,6 +1197,10 @@ public final class RoomListScreen extends GlueScreen {
      * Draws the selected room: the map preview's place (the room's map is not local: the install's default picture and its note), the name,
      * the map and the game type centered under their labels, then the players, the host, the map size, the speed and the mod.
      *
+     * @param canvas the glue canvas
+     * @param page   the info page
+     * @param left   the page's left edge in interface pixels
+     * @param top    the page's top edge in interface pixels
      * @throws IOException if the preview image cannot be read
      */
     private void drawInfoPage(@NotNull GlueCanvas canvas, @NotNull ControlDefinition page, float left, float top) throws IOException {

@@ -28,9 +28,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Checks that a game plugin that observes every EUD write and reads the memory around it leaves the simulation unchanged: an EUD map runs to the
- * same state hash after every frame with and without it, and without counting no game gets a plugin. A plugin that writes its state with the game
- * snapshot gets it back with a seek back and with a restore into a new game, and a plugin without a snapshot form keeps its game from snapshots.
+ * Checks that a game plugin that observes EUD writes leaves the simulation unchanged and takes part in the snapshots of its game as its snapshot
+ * form says.
  */
 @RequiresInstallation
 @ExtendWith(GameResourcesExtension.class)
@@ -38,6 +37,7 @@ final class ScrGameExtensionTest {
     private static final @NotNull String HUMAN_NAME = "tester";
     private static final int SEED = 0x6AB9B92E;
     private static final int FRAMES = 480;
+
     /**
      * The frames of the worm EUD replay a seek back starts from and goes to, after the first timeline snapshot past the start
      * ({@link ReplayPlayer#DEFAULT_SNAPSHOT_INTERVAL}), and the most updates a seek runs.
@@ -45,6 +45,7 @@ final class ScrGameExtensionTest {
     private static final int SEEK_FROM_FRAME = 1800;
     private static final int SEEK_TO_FRAME = 1300;
     private static final int MAXIMUM_SEEK_LOOPS = 1000;
+
     /**
      * The tick a forward-only playback seeks back from and to.
      */
@@ -147,9 +148,8 @@ final class ScrGameExtensionTest {
     }
 
     /**
-     * A seek back restores the state a plugin writes with the game snapshot, so the plugin reaches the state and the game the state hash of a
-     * straight playback: from a snapshot with the game's EUD address space, and from the snapshot of the player's start, before the map wrote
-     * EUD memory.
+     * A seek back restores the state a plugin writes with the game snapshot to that of a straight playback, from a snapshot with the game's EUD
+     * address space and from the snapshot of the player's start, before the map wrote EUD memory.
      */
     @Test
     void seek_back_restores_the_state_a_game_plugin_writes_with_the_snapshot(@NotNull InstallationTestResources resources) throws Throwable {

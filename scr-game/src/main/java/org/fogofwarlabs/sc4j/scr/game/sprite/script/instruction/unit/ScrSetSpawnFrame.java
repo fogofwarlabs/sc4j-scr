@@ -30,12 +30,11 @@ public final class ScrSetSpawnFrame extends ScrInstruction {
 
     /**
      * Runs this instruction for the animated object of the context.
-     * <p>
-     * Fails with an {@link IllegalStateException} without a unit context.
      *
      * @param context the running animation of one object
      * @return how the program continues
      * @throws UnsupportedOperationException if a bounded update without a unit context meets the instruction
+     * @throws IllegalStateException         if the context has no unit
      */
     @Override
     public @NotNull AnimationStep execute(@NotNull AnimationContext context) {

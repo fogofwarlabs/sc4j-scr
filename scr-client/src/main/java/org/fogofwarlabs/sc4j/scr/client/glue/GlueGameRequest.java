@@ -11,7 +11,7 @@ import org.jetbrains.annotations.Nullable;
 import java.nio.file.Path;
 
 /**
- * A game the glue asks the window to start, and the glue screen to return to after it.
+ * Describes a game the glue asks the window to start, and the glue screen to return to after it.
  */
 public final class GlueGameRequest {
     /**
@@ -292,7 +292,7 @@ public final class GlueGameRequest {
     }
 
     /**
-     * @return the screen to continue at after a watched replay ({@link #createReplayWithReturnDestination}), or {@code null} for the screen of the request's kind
+     * @return the screen to continue at after the game, or {@code null} for the screen of the request's kind
      */
     public GlueNavigator.@Nullable Destination getReturnDestination() {
         return this.returnDestination;

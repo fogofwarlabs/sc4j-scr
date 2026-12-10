@@ -24,6 +24,7 @@ final class TerminatedStringUtilsTest {
      * The size of a player record's name buffer, terminator included.
      */
     private static final int RECORD_NAME_SIZE = 0x19;
+
     /**
      * A character of three UTF-8 bytes.
      */
@@ -40,6 +41,7 @@ final class TerminatedStringUtilsTest {
      * The character a {@link String} read from the bytes holds for a split character.
      */
     private static final char REPLACEMENT = '\ufffd';
+
     /**
      * A byte the tests fill buffers with, which a put leaves outside the text and its terminator.
      */

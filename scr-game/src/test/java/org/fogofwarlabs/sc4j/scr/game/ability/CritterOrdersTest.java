@@ -25,16 +25,19 @@ final class CritterOrdersTest {
      * The tileset of the test maps.
      */
     private static final int TILESET = 0;
-
     private static final int RANDOM_SEED = 0x2468ACE;
     private static final int MAP_SIZE = 64;
     private static final int TILE_COUNT = MAP_SIZE * MAP_SIZE;
     private static final int CRITTER_POSITION = 1024;
-    private static final int VECTOR_Y_SHIFT = 32;
+    /**
+     * The unit pool index of the critter.
+     */
+    private static final int CRITTER_POOL_INDEX = 1;
 
     private static final int STATE_WANDER = 0;
     private static final int STATE_MOVING = 1;
     private static final int STATE_PAUSING = 2;
+
     private static final int WANDER_RANDOM_SOURCE = 48;
     private static final int PAUSE_RANDOM_SOURCE = 47;
     private static final int LAST_DIRECTION = 255;
@@ -43,17 +46,13 @@ final class CritterOrdersTest {
     private static final int KAKARU_MAXIMUM_DISTANCE = 640;
     private static final int MAXIMUM_PAUSE = 75;
     private static final int SHORT_PAUSE_LIMIT = 15;
-
     /**
      * The wandering random calls of one wander step: the direction, and for the Kakaru also the distance.
      */
     private static final int WANDER_RANDOM_CALLS = 1;
     private static final int KAKARU_WANDER_RANDOM_CALLS = 2;
-    /**
-     * The unit pool index of the critter.
-     */
-    private static final int CRITTER_POOL_INDEX = 1;
 
+    private static final int VECTOR_Y_SHIFT = 32;
 
     @Test
     void update_should_wander_critters_with_the_original_random_sources() throws IOException {

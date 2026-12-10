@@ -304,8 +304,8 @@ public final class UnitTransport implements TransportCargo {
     }
 
     /**
-     * Runs the transport pickup order. A passenger with a computer record must be waiting for the pickup ({@link ScrOrderIds#PICKUP4}), and a transport
-     * with a computer record waits in its order instead of continuing with {@link ScrOrderIds#PICKUP_IDLE}.
+     * Runs the transport pickup order. A passenger with a computer record must be waiting for the pickup ({@link ScrOrderIds#PICKUP4}), and a
+     * transport with a computer record waits in its order instead of continuing with {@link ScrOrderIds#PICKUP_IDLE}.
      *
      * @param unit             the transport
      * @param instructionLimit the order and script budget
@@ -688,8 +688,8 @@ public final class UnitTransport implements TransportCargo {
     }
 
     /**
-     * Places a loaded unit next to its container and returns it to its idle order (a unit with a computer record to {@link ScrOrderIds#COMPUTER_AI}); a
-     * transport then waits, and the unloaded unit waits to attack.
+     * Places a loaded unit next to its container and returns it to its idle order (a unit with a computer record to
+     * {@link ScrOrderIds#COMPUTER_AI}); a transport then waits, and the unloaded unit waits to attack.
      *
      * @param unit             the loaded unit
      * @param instructionLimit the order and script budget
@@ -844,8 +844,8 @@ public final class UnitTransport implements TransportCargo {
     }
 
     /**
-     * Runs {@link ScrOrderIds#BUNKER_GUARD}: a Marine, Firebat or Ghost, including supported hero variants, attacks its target or periodically acquires
-     * a random one.
+     * Runs {@link ScrOrderIds#BUNKER_GUARD}: a Marine, Firebat or Ghost, including supported hero variants, attacks its target or periodically
+     * acquires a random one.
      *
      * @param unit             the unit in a Bunker
      * @param instructionLimit the attack animation and sprite initialization budget

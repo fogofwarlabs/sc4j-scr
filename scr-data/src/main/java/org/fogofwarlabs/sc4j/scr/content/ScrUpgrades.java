@@ -276,7 +276,7 @@ public final class ScrUpgrades {
     }
 
     /**
-     * Returns the identity of a upgrades.dat entry.
+     * Returns the identity of an upgrades.dat entry.
      *
      * @param nativeId the upgrades.dat entry, from {@code 0} to {@code COUNT - 1}
      * @return the identity

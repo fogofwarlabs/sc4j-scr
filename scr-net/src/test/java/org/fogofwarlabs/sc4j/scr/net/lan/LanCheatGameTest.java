@@ -30,16 +30,12 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * Exercises opt-in local cheats in a solo LAN game, multiplayer rejection and recorded cheat playback.
+ * Verifies that a local cheat applies on every client of a solo LAN game and in its replay, and that another human keeps it refused.
  */
 @RequiresInstallation
 final class LanCheatGameTest {
     private static final int FRAMES = 200;
     private static final int CHEAT_FRAME = 60;
-    /**
-     * The Unix time of a typed line.
-     */
-    private static final int TYPED_TIME = 0x6543210F;
     private static final int NOT_APPLIED = -1;
     private static final int FRAME_MILLISECONDS = 42;
 
@@ -48,6 +44,10 @@ final class LanCheatGameTest {
 
     private static final @NotNull String CHEAT_CODE = "show me the money";
     private static final int CHEAT_MINERALS = 10_000;
+    /**
+     * The Unix time of a typed line.
+     */
+    private static final int TYPED_TIME = 0x6543210F;
 
     private static final int SOLO_PLAYERS = 1;
     private static final int TWO_PLAYERS = 2;

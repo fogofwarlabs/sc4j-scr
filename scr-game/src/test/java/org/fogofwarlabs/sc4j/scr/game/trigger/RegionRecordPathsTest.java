@@ -43,12 +43,12 @@ final class RegionRecordPathsTest {
     private static final int UNMAPPED_PLAYER_OPERAND = 0x7FFF0000;
 
     /**
-     * The last player slot, whose death-table DWORD ends right before a record in the proof boundaries.
+     * The last player slot of the death table.
      */
     private static final int LAST_SLOT = PlayerTable.PLAYER_SLOTS - 1;
 
     /**
-     * One run: a trigger context in EUD mode whose address space holds a copy of the string section and the deaths.
+     * A trigger context in EUD mode whose address space holds a copy of the string section and the deaths.
      */
     private static final class Run {
         private final @NotNull UnitAccounting accounting;
@@ -80,6 +80,7 @@ final class RegionRecordPathsTest {
             triggerRecord.put(TriggerRecordCodec.OWNERS_OFFSET, (byte) 1);
 
             this.context = new ScrTriggerContext();
+
             this.context.initializeClassicPlayerRecords(players);
             this.context.loadRecords(records);
             this.context.initializeEvaluation(this.accounting, new PlayerRelations(types, false, false, false), new int[]{0, 0, 0, 0, 0});
@@ -223,15 +224,15 @@ final class RegionRecordPathsTest {
             case 3 -> new int[]{random.nextInt(PlayerTable.PLAYER_SLOTS), TriggerUnitGroups.ANY_UNIT + random.nextInt(4)};
             case 4 -> {
                 int offset = RESULTS_OFFSET + Integer.BYTES * random.nextInt(RESULT_DWORD_COUNT);
+                int player = (ClassicDynamicRegionsUtils.STRING_SECTION_BASE + offset - ClassicAddressSpace.DEATH_TABLE_ADDRESS) / Integer.BYTES;
 
-                yield new int[]{(ClassicDynamicRegionsUtils.STRING_SECTION_BASE + offset - ClassicAddressSpace.DEATH_TABLE_ADDRESS) / Integer.BYTES,
-                                0};
+                yield new int[]{player, 0};
             }
             case 5 -> {
                 int offset = RECORD_OFFSET + random.nextInt(TriggerRecordCodec.RECORD_SIZE / Integer.BYTES) * Integer.BYTES;
+                int player = (ClassicDynamicRegionsUtils.STRING_SECTION_BASE + offset - ClassicAddressSpace.DEATH_TABLE_ADDRESS) / Integer.BYTES;
 
-                yield new int[]{(ClassicDynamicRegionsUtils.STRING_SECTION_BASE + offset - ClassicAddressSpace.DEATH_TABLE_ADDRESS) / Integer.BYTES,
-                                0};
+                yield new int[]{player, 0};
             }
             default -> new int[]{UNMAPPED_PLAYER_OPERAND, 0};
         };
@@ -307,8 +308,10 @@ final class RegionRecordPathsTest {
         Assertions.assertTrue(ExtendedDeathsUtils.mayWriteRecord(lastSlot + Integer.BYTES, TriggerPlayerSelectors.CURRENT_PLAYER, unitType));
         Assertions.assertFalse(ExtendedDeathsUtils.mayWriteRecord(lastSlot + 2 * Integer.BYTES, TriggerPlayerSelectors.ALL_PLAYERS, unitType));
         Assertions.assertFalse(ExtendedDeathsUtils.mayWriteRecord(lastSlot + Integer.BYTES, 0, unitType));
+
         // The loss-counter unit groups never write memory.
         Assertions.assertFalse(ExtendedDeathsUtils.mayWriteRecord(row, 0, TriggerUnitGroups.FACTORIES));
+
         // Ranges wrap around the 32-bit address space.
         Assertions.assertTrue(ClassicAddressSpace.canWriteDeathsRange(0xFFFFFFF0, 0x20, 0x00000004, 1));
         Assertions.assertTrue(ClassicAddressSpace.canWriteDeathsRange(0x00000000, 0x20, 0xFFFFFFFE, 1), "An unaligned write spans 0xFFFFFFFC..0x3.");

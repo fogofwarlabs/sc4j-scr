@@ -57,11 +57,13 @@ public final class GameLobbyScreen extends GlueScreen {
     private static final int CENTER_DIVISOR = 2;
     private static final int CHAT_INPUT_RESERVE = 2;
     private static final int TOP_VS_BOTTOM_TEAMS = 2;
+
     /**
      * The team ids of Top vs Bottom's top and bottom slots.
      */
     private static final int TOP_TEAM = 1;
     private static final int BOTTOM_TEAM = 2;
+
     private static final int MINIMUM_START_PLAYERS = 2;
     private static final int COMPLETE_PERCENT = 100;
 
@@ -71,15 +73,18 @@ public final class GameLobbyScreen extends GlueScreen {
     private static final int START = 9;
     private static final int CANCEL = 10;
     private static final int CHAT_INPUT = 90;
+
     /**
      * The synthesized id of the chat log's scroll bar ({@link WebScrollBar#createDefinition}).
      */
     private static final int CHAT_SCROLL = 91;
+
     /**
      * The race of a slot whose player has not selected a race yet ({@link ScrRaceIds#INACTIVE}); the race list shows its Select Race placeholder
      * for it.
      */
     private static final int UNSELECTED_RACE = ScrRaceIds.INACTIVE;
+
     private static final int COUNTDOWN_SECONDS = 5;
     private static final int COUNTDOWN_STEP_MILLISECONDS = 1000;
 
@@ -87,6 +92,7 @@ public final class GameLobbyScreen extends GlueScreen {
      * The Start button's frame ({@code pOk} of {@code glue/PalNl}), hidden with Start for a player who does not host.
      */
     private static final int START_FRAME = 11;
+
     /**
      * The player grid column shares for percent, name, race, color and latency.
      */
@@ -95,10 +101,12 @@ public final class GameLobbyScreen extends GlueScreen {
     private static final float RACE_BEFORE_SHARE = 0.02f;
     private static final float LIST_SHARE = 0.20f;
     private static final float LIST_GAP_SHARE = 0.01f;
+
     /**
      * The team header share at the left edge of the panel.
      */
     private static final float HEADER_SHARE = 0.46f;
+
     /**
      * A header: border {@code 1}, padding {@code 1}, the {@code 9} px line, padding {@code 1}, border {@code 1}.
      */
@@ -111,6 +119,7 @@ public final class GameLobbyScreen extends GlueScreen {
      * {@code margin-bottom: 2px} of the headers and rows.
      */
     private static final int ROW_MARGIN = 2;
+
     /**
      * The observers ({@code .observerDropdownWidgetHolder}): two per line, each {@code 49} % with {@code 1} % after the first; inside one, the
      * percent {@code 12} %, the list {@code 68} % and {@code 2} %, the latency {@code 18} %.
@@ -121,6 +130,7 @@ public final class GameLobbyScreen extends GlueScreen {
     private static final float OBSERVER_LIST_SHARE = 0.68f;
     private static final float OBSERVER_LIST_GAP_SHARE = 0.02f;
     private static final int OBSERVER_ROWS = 2;
+
     /**
      * The observer header ({@code .observerSelector}): border {@code 1} and padding {@code 2} at the left, padding {@code 1vh} ({@code 1} % of the
      * page height) and border {@code 1} at the right.
@@ -128,15 +138,18 @@ public final class GameLobbyScreen extends GlueScreen {
     private static final float OBSERVER_HEADER_LEFT = 3;
     private static final float OBSERVER_HEADER_RIGHT_SHARE = 0.01f;
     private static final int OBSERVER_HEADER_BORDER = 1;
+
     /**
      * The line kinds of the panel.
      */
     private static final int LINE_HEADER = 1;
     private static final int LINE_SLOT = 2;
+
     /**
      * The percent column ({@code .percentageBar}): {@code #4cc428}, the row's {@code 8} px text.
      */
     private static final int PERCENT_COLOR = 0x4CC428FF;
+
     /**
      * The player-row actions for opening, closing, assigning a computer, banning and swapping slots.
      */
@@ -150,6 +163,7 @@ public final class GameLobbyScreen extends GlueScreen {
      */
     private static final int ACTION_MAKE_PUBLIC = 5;
     private static final int ACTION_SWAP = 100;
+
     private static final int TEAM_LINES = 12;
     private static final int FIRST_HEADER = 100;
     private static final int FIRST_NAME = FIRST_HEADER + TEAM_LINES;
@@ -157,6 +171,7 @@ public final class GameLobbyScreen extends GlueScreen {
     private static final int FIRST_COLOR = FIRST_RACE + TEAM_LINES;
     private static final int OBSERVER_HEADER = FIRST_COLOR + TEAM_LINES;
     private static final int FIRST_OBSERVER = OBSERVER_HEADER + 1;
+
     /**
      * Slides the Cancel, Ok and map-information panels in from the right and the slot-list and chat panels from the left, with no delay.
      */
@@ -169,6 +184,7 @@ public final class GameLobbyScreen extends GlueScreen {
     private static final int CHAT_HISTORY = 50;
 
     private static final @NotNull String TAB_STOP_FLAG = "WS_TABSTOP";
+
     private static final @NotNull String OBSERVERS_KEY = "lobbyScreen_observers";
     private static final @NotNull String MOVE_TO_KEY = "lobbyScreen_moveTo";
     private static final @NotNull String SWITCH_WITH_KEY = "lobbyScreen_switchWith";
@@ -181,10 +197,12 @@ public final class GameLobbyScreen extends GlueScreen {
      * The start refusal while a player has not completed the map transfer.
      */
     private static final @NotNull String FILE_TRANSFERRING_KEY = "chatFILETRANSFERRING";
+
     /**
      * The start refusal while a pair of players has no Beacon.Link channel yet; SC4J's own text, the screen has no native one.
      */
     private static final @NotNull String NETWORK_CONNECTING = "Waiting until every player is connected to every other player.";
+
     /**
      * The player name placeholder of the boot confirmation and the join, departure and drop notices.
      */
@@ -193,6 +211,7 @@ public final class GameLobbyScreen extends GlueScreen {
      * The separator between an action or team text and its target.
      */
     private static final @NotNull String SPACE = " ";
+
     /**
      * The record indexes of the observer slots.
      */
@@ -203,6 +222,7 @@ public final class GameLobbyScreen extends GlueScreen {
     private static final int @NotNull [] RACES = {ScrRaceIds.ZERG, ScrRaceIds.TERRAN, ScrRaceIds.PROTOSS, ScrRaceIds.RANDOM};
     private static final @NotNull String @NotNull [] RACE_KEYS = {"lobbyScreen_zerg", "lobbyScreen_terran", "lobbyScreen_protoss",
                                                                   "lobbyScreen_random"};
+
     /**
      * The selectable color IDs, with Random first.
      */
@@ -275,7 +295,8 @@ public final class GameLobbyScreen extends GlueScreen {
      * @return the created {@link ShownChatText} instance
      */
     static @NotNull ShownChatText presentChat(@NotNull String text, boolean local, @NotNull ScrTextPresenter presenter, @NotNull Locale target) {
-        return local ? ShownChatText.of(text) : ShownChatText.present(presenter, new ScrChatText(text, 0, ScrChatKind.SAY, ScrChatSurface.ROOM, target));
+        return local ? ShownChatText.of(text)
+                     : ShownChatText.present(presenter, new ScrChatText(text, 0, ScrChatKind.SAY, ScrChatSurface.ROOM, target));
     }
 
     /**
@@ -672,8 +693,7 @@ public final class GameLobbyScreen extends GlueScreen {
      *
      * @param glueContext the shared services, which take the client
      * @param launch      the launched game
-     * @return the create game error the create game screen shows for the failure ({@code gameNETWORKERROR} if the network cannot be opened, the
-     *         error of {@link LanLaunch#host} otherwise), or {@code null} if the game is hosted
+     * @return the create game error the create game screen shows ({@code gameNETWORKERROR} if the network cannot be opened, the error of {@link LanLaunch#host} otherwise), or {@code null} if the game is hosted
      */
     private static @Nullable String hostLaunch(@NotNull GlueContext glueContext, @NotNull LanLaunch launch) {
         GluText text = glueContext.getGluText();
@@ -771,7 +791,9 @@ public final class GameLobbyScreen extends GlueScreen {
             GlueContext glueContext = this.getContext();
 
             this.chatLog.add(playerName + ": ",
-                             presentChat(chat.getText(), lobby.isLocalPlayer(chat.getPlayer()), glueContext.getTextPresenter(), glueContext.getTextLocale()));
+                             presentChat(chat.getText(),
+                                         lobby.isLocalPlayer(chat.getPlayer()),
+                                         glueContext.getTextPresenter(), glueContext.getTextLocale()));
         }
 
         for (ScrGameRoom.Notice notice = lobby.pollNotice(); notice != null; notice = lobby.pollNotice()) {
@@ -1449,7 +1471,8 @@ public final class GameLobbyScreen extends GlueScreen {
         } else if (control >= FIRST_RACE && control < FIRST_RACE + this.lineCount && this.lineSlots[control - FIRST_RACE] >= 0) {
             lobby.changeRace(this.lineSlots[control - FIRST_RACE], this.races.get(control - FIRST_RACE).getSelectedValue(ScrRaceIds.RANDOM));
         } else if (control >= FIRST_COLOR && control < FIRST_COLOR + this.lineCount && this.lineSlots[control - FIRST_COLOR] >= 0) {
-            lobby.changeColor(this.lineSlots[control - FIRST_COLOR], this.colors.get(control - FIRST_COLOR).getSelectedValue(LobbyTable.COLOR_DEFAULT));
+            lobby.changeColor(this.lineSlots[control - FIRST_COLOR],
+                              this.colors.get(control - FIRST_COLOR).getSelectedValue(LobbyTable.COLOR_DEFAULT));
         }
     }
 
@@ -1773,7 +1796,8 @@ public final class GameLobbyScreen extends GlueScreen {
         MapInformationPanel.drawLobby(canvas,
                                       glueContext.getGluText(),
                                       this.preview,
-                                      game.getName(), mapName, originalMapName, GameTemplates.getTypeName(glueContext.getGluText(), game.getGameType()),
+                                      game.getName(), mapName, originalMapName,
+                                      GameTemplates.getTypeName(glueContext.getGluText(), game.getGameType()),
                                       rows,
                                       countdown,
                                       left, top,

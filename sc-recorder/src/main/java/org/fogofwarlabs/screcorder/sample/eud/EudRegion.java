@@ -1,7 +1,7 @@
 package org.fogofwarlabs.screcorder.sample.eud;
 
 /**
- * Contains one emulator region descriptor, including native process addresses.
+ * Contains one emulator region descriptor with normalized pointers.
  */
 public final class EudRegion {
     private final long key;

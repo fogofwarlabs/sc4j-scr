@@ -23,8 +23,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Checks the multiplayer create flags read from the client's options, and that the Beacon.Link create page's controls end inside its panel art's
- * frame with its rows from the page's content top and that its private radio button shows the password field (GPU, hidden context).
+ * Verifies the multiplayer create flags read from the client's options, and that the Beacon.Link create page's controls lie inside its panel
+ * art's frame and its private radio button shows the password field.
  */
 final class CreateGameScreenTest {
     /**
@@ -35,7 +35,9 @@ final class CreateGameScreenTest {
 
     private static final @NotNull String RENDER_SMOKE_PROPERTY = "sc4j.render.smoke";
     private static final @NotNull String RENDER_SMOKE_MESSAGE = "Pass -Psc4j.render.smoke=true to run the GPU check.";
+
     private static final int SELF_KEY = 1;
+
     /**
      * The create page and the map browser of the Beacon.Link create dialog, and their controls: the create page's controls (the game name, the
      * radio buttons, the password, the map drop-down and its folder button, the type and subtype drop-downs, the sliders, the title, the
@@ -53,12 +55,14 @@ final class CreateGameScreenTest {
     private static final int @NotNull [] FORM_CONTROLS = {GAME_NAME, MAP_CHOICE, FOLDER_BUTTON, 94, 95, 96, 97, 100, PRIVACY_PRIVATE, PASSWORD, 103,
                                                           16, 17, 18, FORM_TITLE, 111, 112, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 123,
                                                           124, 125, 126};
+
     /**
      * The frame lines of the create page's panel art ({@code glue\create\pListMap4}) in page pixels: left, right and bottom.
      */
     private static final int FRAME_LEFT = 2;
     private static final int FRAME_RIGHT = 329;
     private static final int FRAME_BOTTOM = 249;
+
     /**
      * The local network game list's list starts this far under the top of its title ({@code gluJoin}: the title at {@code 60}, the list at
      * {@code 92}).

@@ -20,7 +20,7 @@ public final class RegionPathSearch {
      * @param secondHorizontal the second horizontal coordinate
      * @param firstVertical    the first vertical coordinate
      * @param secondVertical   the second vertical coordinate
-     * @return the original distance DWORD
+     * @return the distance DWORD
      */
     public static int calculateDistance(int firstHorizontal, int secondHorizontal, int firstVertical, int secondVertical) {
         return IntegerMathUtils.getApproximateDistance(firstHorizontal, firstVertical, secondHorizontal, secondVertical);
@@ -31,7 +31,7 @@ public final class RegionPathSearch {
     /**
      * Creates a {@link RegionPathSearch} instance with reusable region-graph search storage.
      *
-     * @param regions the original region records and ordered neighbor lists
+     * @param regions the region records and ordered neighbor lists
      */
     public RegionPathSearch(@NotNull TerrainRegions regions) {
         this.search = new RegionRouteSearch(regions);
@@ -57,28 +57,28 @@ public final class RegionPathSearch {
     }
 
     /**
-     * @return the original path count clamped to the route capacity {@code 50}
+     * @return the path count clamped to the route capacity {@code 50}
      */
     public int getRouteCount() {
         return this.search.getRouteCount();
     }
 
     /**
-     * @return the full predecessor count before the original BYTE truncation
+     * @return the full predecessor count before the BYTE truncation
      */
     public int getFullRouteCount() {
         return this.search.getFullRouteCount();
     }
 
     /**
-     * @return the original allocated-node WORD
+     * @return the allocated-node WORD
      */
     public int getNodeCount() {
         return this.search.getNodeCount();
     }
 
     /**
-     * @return the original maximum heap-size WORD
+     * @return the maximum heap-size WORD
      */
     public int getMaximumHeapCount() {
         return this.search.getMaximumHeapCount();
@@ -93,8 +93,8 @@ public final class RegionPathSearch {
 
 
     /**
-     * Searches a route between the regions of two positions, including reverse search and reachable-component fallback. The original heap tie order,
-     * {@code 125}-entry stop and {@code 350}-node stop are retained.
+     * Searches a route between the regions of two positions, including reverse search and reachable-component fallback, with the native heap tie
+     * order, {@code 125}-entry stop and {@code 350}-node stop.
      *
      * @param sourceHorizontal      the source signed pixel WORD
      * @param sourceVertical        the source signed pixel WORD
@@ -109,8 +109,7 @@ public final class RegionPathSearch {
     /**
      * Searches a route between explicit source and destination regions, the request's region WORDs.
      * <p>
-     * Callers such as the computer choke search store region centers as positions while supplying the regions themselves, which need not contain
-     * their own centers.
+     * The regions need not contain the given positions.
      *
      * @param source                the source region WORD
      * @param sourceHorizontal      the source signed pixel WORD

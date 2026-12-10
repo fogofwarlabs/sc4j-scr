@@ -101,39 +101,29 @@ public final class GameInformation {
 
     private final int gameType;
     private final int subtype;
-
     private final int gameSpeed;
     private final int networkTurnRate;
 
     private final int playersCurrent;
     private final int playersMaximum;
     private final int playersComputer;
-
     private final int observersCurrent;
     private final int observersMaximum;
-
     private final int closedSlots;
 
     private final int rank;
-
     private final int flags;
     private final int sdkFlags;
-
     private final boolean proxy;
     private final boolean replay;
-
     private final long saveGameId;
 
     private final @NotNull String mapName;
     private final @NotNull String mapFileName;
-
     private final long mapFileSize;
     private final long mapCrc;
-
     private final @NotNull String mapMd5;
-
     private final int mapTileSet;
-
     private final int mapWidth;
     private final int mapHeight;
 
@@ -168,60 +158,41 @@ public final class GameInformation {
      * @param mapHeight        the map height in tiles
      */
     public GameInformation(@NotNull String name, @NotNull String hostName,
-                           int gameType, int subtype,
-                           int gameSpeed, int networkTurnRate,
-                           int playersCurrent, int playersMaximum, int playersComputer,
-                           int observersCurrent, int observersMaximum,
-                           int closedSlots,
-                           int rank,
-                           int flags, int sdkFlags,
-                           boolean proxy, boolean replay,
-                           long saveGameId,
-                           @NotNull String mapName, @NotNull String mapFileName,
-                           long mapFileSize, long mapCrc,
-                           @NotNull String mapMd5,
-                           int mapTileSet,
-                           int mapWidth, int mapHeight) {
+                           int gameType, int subtype, int gameSpeed, int networkTurnRate,
+                           int playersCurrent, int playersMaximum, int playersComputer, int observersCurrent, int observersMaximum, int closedSlots,
+                           int rank, int flags, int sdkFlags, boolean proxy, boolean replay, long saveGameId,
+                           @NotNull String mapName, @NotNull String mapFileName, long mapFileSize, long mapCrc, @NotNull String mapMd5,
+                           int mapTileSet, int mapWidth, int mapHeight) {
         this.name     = name;
         this.hostName = hostName;
 
-        this.gameType = gameType;
-        this.subtype  = subtype;
-
+        this.gameType        = gameType;
+        this.subtype         = subtype;
         this.gameSpeed       = gameSpeed;
         this.networkTurnRate = networkTurnRate;
 
-        this.playersCurrent  = playersCurrent;
-        this.playersMaximum  = playersMaximum;
-        this.playersComputer = playersComputer;
-
+        this.playersCurrent   = playersCurrent;
+        this.playersMaximum   = playersMaximum;
+        this.playersComputer  = playersComputer;
         this.observersCurrent = observersCurrent;
         this.observersMaximum = observersMaximum;
+        this.closedSlots      = closedSlots;
 
-        this.closedSlots = closedSlots;
-
-        this.rank = rank;
-
-        this.flags    = flags;
-        this.sdkFlags = sdkFlags;
-
-        this.proxy  = proxy;
-        this.replay = replay;
-
+        this.rank       = rank;
+        this.flags      = flags;
+        this.sdkFlags   = sdkFlags;
+        this.proxy      = proxy;
+        this.replay     = replay;
         this.saveGameId = saveGameId;
 
         this.mapName     = mapName;
         this.mapFileName = mapFileName;
-
         this.mapFileSize = mapFileSize;
         this.mapCrc      = mapCrc;
-
-        this.mapMd5 = mapMd5;
-
-        this.mapTileSet = mapTileSet;
-
-        this.mapWidth  = mapWidth;
-        this.mapHeight = mapHeight;
+        this.mapMd5      = mapMd5;
+        this.mapTileSet  = mapTileSet;
+        this.mapWidth    = mapWidth;
+        this.mapHeight   = mapHeight;
     }
 
     /**

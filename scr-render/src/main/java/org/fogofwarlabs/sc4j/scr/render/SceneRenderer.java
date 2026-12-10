@@ -54,6 +54,7 @@ public interface SceneRenderer {
      * The color of a rectangle of draw function {@code 15}: {@code (0.0627, 0.988, 0.094, 1)}.
      */
     int UPDATE_RECTANGLE_COLOR = 0x10FC18;
+
     /**
      * The mask of the image modifier data byte.
      */
@@ -174,8 +175,7 @@ public interface SceneRenderer {
 
     /**
      * Returns the brighten alpha of a warp flash of draw function {@code 17}: {@code 1 - sqrt(1 - (63 - data) / 15)}, with the image's modifier data
-     * byte, which starts at {@code 48} (alpha {@code 1}) and counts up to {@code 63} (alpha {@code 0}). Other data gives a negative alpha (above
-     * {@code 63}) or the square root of a negative number (below {@code 48}); the render target's saturation draws both as nothing, so they return
+     * byte, which starts at {@code 48} (alpha {@code 1}) and counts up to {@code 63} (alpha {@code 0}). Data outside {@code 48..63} returns
      * {@code 0}.
      *
      * @param modifierData the image modifier data byte
@@ -414,7 +414,7 @@ public interface SceneRenderer {
 
     /**
      * Draws a building placement ghost: one image frame with RGB {@code (1, 1, 1)} at alpha {@code 0.5}, colored with the local player's team color,
-     * without a shadow. The default draws the image opaque; both backends override it with the blend at alpha {@code 0.5}.
+     * without a shadow. The default draws the image opaque.
      *
      * @param imageIndex  the unit's image ID
      * @param frameIndex  the image frame
@@ -504,7 +504,7 @@ public interface SceneRenderer {
      * @param tileFlags     the current tile flag DWORD for each row-major tile index (low byte: not visible per player, second byte: not explored per player)
      * @param visionMask    the eight-bit mask of players whose vision is shown
      * @param visibleLevel  the fog level of visible tiles, the game's visible level BYTE (default {@code 31})
-     * @param exploredLevel the fog level of explored tiles that are not visible, a BYTE (natively {@link OverlayPass#getNativeExploredLevel})
+     * @param exploredLevel the fog level of explored tiles that are not visible, a BYTE (by default {@link OverlayPass#getNativeExploredLevel})
      * @param observer      whether the local human is an observer slot ({@code 0x80..0x83})
      */
     void drawFog(@NotNull IntUnaryOperator tileFlags, int visionMask, int visibleLevel, int exploredLevel, boolean observer);

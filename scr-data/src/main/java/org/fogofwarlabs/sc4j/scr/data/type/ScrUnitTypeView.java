@@ -632,8 +632,7 @@ public final class ScrUnitTypeView {
 
     /**
      * Returns the native unit type whose per-type rules apply to a type: the base type of an added unit type, the type itself for every other
-     * id. A per-type rule (a comparison with a native type, a switch over the native types) reads this type, so an added unit behaves as a
-     * unit of its base type; the values of the table stay the type's own.
+     * id. The values of the table stay the type's own.
      *
      * @param unitTypeId a unit type id or any other value
      * @return the native unit type of the per-type rules

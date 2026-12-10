@@ -10,11 +10,11 @@ import org.junit.jupiter.api.Test;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
- * Tests the lockable camera of the camera jumps: no move while the lock holds and the moves once it opens, and the camera jumps storing positions
- * but not moving the camera while the lock holds.
+ * Verifies that the lockable camera control keeps the camera and the view jumps from moving while the lock holds and lets them move once it opens.
  */
 final class LockableCameraControlTest {
     private static final int MAP_SIZE = 128 * 32;
+
     private static final int WINDOW_WIDTH = 1280;
     private static final int WINDOW_HEIGHT = 960;
 

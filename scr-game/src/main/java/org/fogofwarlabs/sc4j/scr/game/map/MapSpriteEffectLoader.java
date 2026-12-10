@@ -66,7 +66,7 @@ public final class MapSpriteEffectLoader {
         }
 
         /**
-         * @return the absolute original CHK record offset
+         * @return the absolute offset of the record in the CHK data
          */
         public int getSourceOffset() {
             return this.record.getSourceOffset();
@@ -139,15 +139,14 @@ public final class MapSpriteEffectLoader {
     /**
      * Executes one complete {@code THG2} occurrence in record order with established creation contexts.
      * <p>
-     * A failed standalone allocation does not stop the original section handler. Unit construction and its conditional post-effect retain their
-     * existing unsupported boundaries explicitly.
+     * A failed sprite effect allocation does not stop the section. Exceptions of the unit creation and its post-creation effect pass through.
      *
      * @param creation         the unit creation inputs
-     * @param game             the initialized native state, including mandatory startup thingy creation
-     * @param section          the original {@code THG2} descriptor
+     * @param game             the initialized game, with the startup sprite effect created
+     * @param section          the {@code THG2} section
      * @param records          the decoded records belonging only to this occurrence
      * @param settings         the established game settings
-     * @param expansionEnabled the native expansion flag
+     * @param expansionEnabled whether the expansion is enabled
      * @param instructionLimit the iscript execution bound
      * @return immutable outcomes for every record, including filtered and failed requests
      * @throws IllegalArgumentException      if the section is not a complete {@code THG2} section or the records are not the complete records of this section occurrence

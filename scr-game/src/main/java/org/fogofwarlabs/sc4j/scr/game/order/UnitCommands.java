@@ -761,11 +761,11 @@ public final class UnitCommands {
     }
 
     /**
-     * Issues movement, gathering and attack orders using the selected units and actual target identity.
+     * Issues the default movement, gathering and attack orders of the right click to the selected units of a player, by each unit's right-click
+     * action and the target.
      * <p>
-     * Fog target lookup and unrepresented default actions remain explicit boundaries. Rally points and subunit attack orders are applied before the
-     * owner is tested through the order check, so a selected enemy turret's subunit link receives the attack order. A position order goes to the
-     * group destination and requests the command position.
+     * Rally points and subunit attack orders are applied before the owner is tested through the order check, so the subunit of a selected unit of
+     * another player also takes the attack order. A position order goes to the group destination and requests the command position.
      *
      * @param owner            the command player
      * @param positionX        the unsigned input horizontal coordinate

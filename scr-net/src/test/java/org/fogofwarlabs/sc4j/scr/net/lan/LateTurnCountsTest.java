@@ -8,9 +8,11 @@ import org.junit.jupiter.api.Test;
  */
 final class LateTurnCountsTest {
     private static final int ID_COUNT = 0x100;
+
     private static final int FIRST_PLAYER = 0;
     private static final int SECOND_PLAYER = 1;
     private static final int OBSERVER = 0x80;
+
     private static final int FIRST_TURN = 0xFFFF;
     private static final int SECOND_TURN = 0;
     private static final int RECEIVES_PER_TURN = 3;

@@ -365,10 +365,13 @@ public final class AiSampleDefinition extends SampleDefinition<AiSample> {
             for (int owner = 0; owner < OWNER_COUNT; owner++) {
                 memory.read(moduleBase + ROUTE_CLOCK_OFFSET + (long) owner * Integer.BYTES, scalarStorage, 0, Integer.BYTES);
                 long routeClock = Integer.toUnsignedLong(scalars.getInt(0));
+
                 memory.read(moduleBase + ROUTE_SOURCE_OFFSET + (long) owner * Integer.BYTES, scalarStorage, 0, Integer.BYTES);
                 int routeSource = scalars.getInt(0);
+
                 memory.read(moduleBase + ROUTE_MARKS_OFFSET + (long) owner * routeMarks.length, routeMarks, 0, routeMarks.length);
                 memory.read(moduleBase + PLAYER_RECORD_OFFSET + (long) owner * PLAYER_RECORD_STRIDE, playerMemory, 0, playerMemory.length);
+
                 memory.read(moduleBase + REGION_TABLE_OFFSET + (long) owner * Long.BYTES, scalarStorage, 0, Long.BYTES);
                 long regionAddress = scalars.getLong(0);
 

@@ -27,14 +27,16 @@ import java.io.IOException;
 @RequiresInstallation
 final class QueuedOrderCapacityTest {
     /**
-     * The highlighted Move orders that a test unit queues, the capacity of the highlighted queue.
+     * The number of highlighted Move orders a test unit queues, equal to the highlighted queue capacity.
      */
     private static final int QUEUED_ORDER_COUNT = 8;
     private static final int ORDER_CAPACITY = 100;
+
     /**
      * The target position of the replacing order.
      */
     private static final int TARGET_POSITION = 10;
+
     /**
      * The build number of the old replay of kind {@code 5}.
      */
@@ -54,6 +56,7 @@ final class QueuedOrderCapacityTest {
             gameData.close();
         }
     }
+
 
     private static @NotNull Game createGame(@NotNull GameRulesVersion rules) {
         Game game = Game.create(gameData, new GameMap(1, 1, 0, new int[1]), 0);

@@ -177,7 +177,7 @@ public final class GameAccelerators {
     private static final int UNDO_OPERATION_OFFSET = 4;
 
     /**
-     * The virtual keys of the tables; the virtual key of a digit or a letter is its upper-case ASCII code.
+     * The virtual key of the digit {@code 1}; the virtual key of a digit or a letter is its upper-case ASCII code.
      */
     private static final int DIGIT_1 = '1';
     private static final int KEY_A = 'A';
@@ -198,6 +198,7 @@ public final class GameAccelerators {
     private static final int KEY_F5 = VirtualKeys.F5;
     private static final int KEY_F6 = VirtualKeys.F6;
     private static final int KEY_F11 = VirtualKeys.F11;
+
     /**
      * The shift of the modifier bits in a table key ({@code modifiers << 8 | key}).
      */
@@ -206,6 +207,7 @@ public final class GameAccelerators {
     private static final @NotNull Map<Integer, Entry> PLAY_TABLE;
     private static final @NotNull Map<Integer, Entry> CHAT_TABLE;
     private static final @NotNull Map<Integer, Entry> POPUP_TABLE;
+
     private static final @NotNull KeyBindingTable<Entry> PLAY_BINDINGS;
     private static final @NotNull KeyBindingTable<Entry> CHAT_BINDINGS;
     private static final @NotNull KeyBindingTable<Entry> POPUP_BINDINGS;
@@ -454,6 +456,7 @@ public final class GameAccelerators {
                id >= VIEW_STORE && id < VIEW_RECALL + VIEW_SLOTS ||
                id == CENTER_ON_UNIT || id == INCREASE_SPEED || id == DECREASE_SPEED;
     }
+
 
     private GameAccelerators() {
     }

@@ -21,8 +21,8 @@ import org.jetbrains.annotations.NotNull;
 import java.nio.charset.StandardCharsets;
 
 /**
- * Places and moves units: the free-position search for a unit being placed, relocation with its movement destination,
- * the terrain walkability tests of a placement, and the building footprint occupancy of the map tiles.
+ * Places and moves units: the free-position search for a unit being placed, relocation with its movement destination, the terrain walkability
+ * tests of a placement, and the building footprint occupancy of the map tiles.
  * <p>
  * These are the generic placement mechanics; the building placement rules are {@link org.fogofwarlabs.sc4j.scr.game.production.UnitPlacement}.
  */
@@ -110,8 +110,8 @@ public final class UnitPositioning {
      */
     private static final int FOOTPRINT_CENTER_DIVISOR = 2;
     /**
-     * The factor from a search step to the size of its search rectangle; a rectangle wider than this factor times the
-     * unit width starts its bottom walk one unit width in.
+     * The factor from a search step to the size of its search rectangle; a rectangle wider than this factor times the unit width starts its
+     * bottom walk one unit width in.
      */
     private static final int SEARCH_SIZE_FACTOR = 2;
     /**
@@ -160,8 +160,8 @@ public final class UnitPositioning {
     }
 
     /**
-     * Tests whether a unit's destination shares its ground component. A unit without the ground-elevation path flag
-     * accepts the destination without reading its sprite or terrain contours.
+     * Tests whether a unit's destination shares its ground component. A unit without the ground-elevation path flag accepts the destination
+     * without reading its sprite or terrain contours.
      *
      * @param unit      the moving unit
      * @param positionX the destination horizontal WORD
@@ -184,10 +184,8 @@ public final class UnitPositioning {
     }
 
     /**
-     * Returns straight distance for a unit without the ground-elevation path flag, otherwise straight distance inside
-     * one region or for a short route, or the sum of consecutive region-center distances along a longer route.
-     * <p>
-     * The unit's position and orders are not changed by this query.
+     * Returns the straight distance for a unit without the ground-elevation path flag, otherwise the straight distance inside one region or for a
+     * short route, or the sum of consecutive region-center distances along a longer route. The unit's position and orders do not change.
      *
      * @param unit      the moving unit
      * @param positionX the destination horizontal WORD
@@ -275,8 +273,8 @@ public final class UnitPositioning {
     }
 
     /**
-     * Tests whether the terrain accepts a unit footprint: the footprint lies inside the map, the center point
-     * is walkable and the terrain contours leave the footprint clear.
+     * Tests whether the terrain accepts a unit footprint: the footprint lies inside the map, the center point is walkable and the terrain contours
+     * leave the footprint clear.
      *
      * @param unitType  the unit type WORD
      * @param positionX the horizontal WORD coordinate
@@ -309,9 +307,9 @@ public final class UnitPositioning {
     }
 
     /**
-     * Tests whether a terrain point is walkable: creep is walkable, a fully walkable or unwalkable tile decides by its
-     * flag, and a partially walkable tile decides by the walkable bit of the mini-tile under the point: the walk cell of the point in the game's
-     * terrain grid ({@link ScrTerrainGrid#isWalkable}), with both WORDs read as signed values and divided with truncation toward zero.
+     * Tests whether a terrain point is walkable: creep is walkable, a fully walkable or unwalkable tile decides by its flag, and a partially
+     * walkable tile decides by the walkable bit of the mini-tile under the point. The point's walk cell in the game's terrain grid
+     * ({@link ScrTerrainGrid#isWalkable}) comes from both WORDs read as signed values and divided with truncation toward zero.
      *
      * @param positionX the horizontal WORD coordinate
      * @param positionY the vertical WORD coordinate
@@ -321,15 +319,16 @@ public final class UnitPositioning {
      * @throws NullPointerException          if the world was built without game data
      */
     public boolean isTerrainPointWalkable(int positionX, int positionY) {
-        return this.game.getTerrain().isWalkable((short) positionX / TerrainTileset.MINI_TILE_SIZE, (short) positionY / TerrainTileset.MINI_TILE_SIZE);
+        return this.game.getTerrain().isWalkable((short) positionX / TerrainTileset.MINI_TILE_SIZE,
+                                                 (short) positionY / TerrainTileset.MINI_TILE_SIZE);
     }
 
     /**
      * Sets a unit's movement destination, clamped to the map, and invalidates its path.
      * <p>
-     * A unit already heading for the position is left alone; a unit with a computer record that the computer controller
-     * picks up by transport keeps its destination. Otherwise the destination, waypoint and movement flags are updated,
-     * the destination countdown restarts, the unit becomes movable and the lifted flag follows the first order.
+     * A unit already heading for the position is left alone; a unit with a computer record that the computer controller picks up by transport
+     * keeps its destination. Otherwise the destination, waypoint and movement flags are updated, the destination countdown restarts, the unit
+     * becomes movable and the lifted flag follows the first order.
      *
      * @param unit      the unit
      * @param positionX the signed DWORD destination coordinate
@@ -710,9 +709,8 @@ public final class UnitPositioning {
     }
 
     /**
-     * Moves a unit to a position clamped to the map: updates its fixed and pixel positions and its sprite, sets the
-     * movement destination of a unit that is not dying, moves its finder edges and notifies collisions of a visible
-     * unit. Subunits stop after the destination.
+     * Moves a unit to a position clamped to the map: updates its fixed and pixel positions and its sprite, sets the movement destination of a
+     * unit that is not dying, moves its finder edges and notifies collisions of a visible unit. Subunits stop after the destination.
      *
      * @param unit      the unit being moved
      * @param positionX the horizontal WORD coordinate
@@ -776,9 +774,8 @@ public final class UnitPositioning {
     }
 
     /**
-     * Walks the perimeter of one search rectangle on the search grid, side by side, and takes the first position that
-     * no unit blocks, that shares the terrain component of the origin (ground units, if asked) and whose terrain accepts the unit;
-     * a blocker makes the walk jump past it.
+     * Walks the perimeter of one search rectangle on the search grid, side by side, and takes the first position that no unit blocks, that shares
+     * the terrain component of the origin (ground units, if asked) and whose terrain accepts the unit; a blocker makes the walk jump past it.
      *
      * @param unit              the incoming unit
      * @param horizontal        the rectangle's left edge before grid alignment

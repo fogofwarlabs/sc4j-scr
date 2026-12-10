@@ -58,17 +58,20 @@ final class DialogSpaceUtilsTest {
     private static final int FULL_HD_WIDTH = 1920;
     private static final int FULL_HD_HEIGHT = 1080;
     private static final float THREE_HALVES_SCALE = 1.5f;
+
     /**
      * A {@code 1280x960} window at the display scale {@code 2}: twice the interface space.
      */
     private static final int DOUBLE_WIDTH = 1280;
     private static final int DOUBLE_HEIGHT = 960;
     private static final float DOUBLE_SCALE = 2;
+
     /**
      * A {@code 1600x480} window at one pixel per logical unit: the interface centred horizontally.
      */
     private static final int WIDE_WIDTH = 1600;
     private static final int WIDE_HEIGHT = 480;
+
     /**
      * The user's interface scale of every window.
      */

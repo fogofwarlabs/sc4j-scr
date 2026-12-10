@@ -17,8 +17,7 @@ public final class WebPanelStyleUtils {
      */
     public static final @NotNull String FLAG = "SC4J_WEB_PANEL";
     /**
-     * The pages' text color {@code #a2b1f5} (headings and labels): fixed in every graphics mode, where the glue palette's code {@code 2} is lighter
-     * in the remastered palette.
+     * The pages' text color {@code #a2b1f5} (headings and labels) in every graphics mode.
      */
     public static final int TEXT = 0xA2B1F5FF;
     /**
@@ -80,41 +79,62 @@ public final class WebPanelStyleUtils {
 
     private static final int PANEL_FRAME_INSET = 1;
     private static final int CONTENT_INSET = 2;
+
     private static final int RGB_MASK = 0xFFFFFF00;
     private static final int ALPHA_MASK = 0xFF;
+
     private static final float BUTTON_MINIMUM_WIDTH = 120;
     private static final float BUTTON_PADDING = 5;
     private static final float BUTTON_RADIUS = 2;
     private static final float BUTTON_GROUP_BORDER = 1.5f;
     private static final float BUTTON_GROUP_RADIUS = 4;
+
     /**
      * The width of a slider's border ({@code 1} px).
      */
     private static final float FIELD_BORDER = 1;
+
     /**
-     * {@code .dialogBox}: {@code border-radius: 6px}, its inner {@code #6c0000} frame {@code 1} px inside with {@code 4} px corners.
+     * The corner radius of a {@code .dialogBox} ({@code border-radius: 6px}).
      */
     private static final float DIALOG_RADIUS = 6;
+    /**
+     * The corner radius of the inner {@code #6c0000} frame of a {@code .dialogBox}.
+     */
     private static final float DIALOG_INNER_RADIUS = 4;
+
     private static final int DOT = 0xFCFC4CFF;
     private static final int DISABLED_DOT = 0x808080FF;
+
     private static final float CORNER_RADIUS = 3;
+
     private static final float RADIO_SIZE = 10;
     private static final float RADIO_LABEL_GAP = 5;
+
     /**
-     * The dot's solid radius and the radius its fade ends at, as fractions of the circle's size.
+     * The dot's solid radius, as a fraction of the circle's size.
      */
     private static final float DOT_SOLID = 0.3f;
+    /**
+     * The radius the dot's fade ends at, as a fraction of the circle's size.
+     */
     private static final float DOT_EDGE = 0.5f;
     private static final int DOT_BANDS = 3;
+
     /**
-     * A page slider ({@code .sliderHolder}): the track's fill ({@code #141834}), a stop's size ({@code .rangeLabels li}: {@code 6} px) and
-     * the thumb's size ({@code 12} px); stops and thumb have a {@code 1} px ring of the field's border.
+     * The fill of a page slider's track ({@code .sliderHolder}: {@code #141834}).
      */
     private static final int SLIDER_TRACK = 0x141834FF;
+    /**
+     * The size of a page slider's stop ({@code .rangeLabels li}: {@code 6} px).
+     */
     private static final float SLIDER_STOP_SIZE = 6;
+    /**
+     * The size of a page slider's thumb ({@code 12} px).
+     */
     private static final float SLIDER_THUMB_SIZE = 12;
     private static final float SLIDER_TRACK_HEIGHT = 3;
+
     /**
      * The row height of the shapes' scan lines in interface pixels.
      */
@@ -598,6 +618,7 @@ public final class WebPanelStyleUtils {
                 true, true,
                 true, true);
     }
+
 
     private WebPanelStyleUtils() {
     }

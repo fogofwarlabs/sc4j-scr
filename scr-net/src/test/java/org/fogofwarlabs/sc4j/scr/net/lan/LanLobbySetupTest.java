@@ -20,7 +20,7 @@ import java.nio.file.Path;
 import java.util.HexFormat;
 
 /**
- * Compares installed-map lobby setup with recorded settings and exercises game-type slot and force tables.
+ * Verifies the lobby setup of an installed map against the recorded settings and the slot, force and color tables of the game types.
  */
 @RequiresInstallation
 final class LanLobbySetupTest {
@@ -46,6 +46,7 @@ final class LanLobbySetupTest {
     private static final int CRGB_PLAYER_CHOICE = 1;
     private static final int CRGB_MAP_COLOR = 2;
     private static final int CRGB_COLOR_INDEX = 3;
+
     /**
      * The slots of the generated {@code CRGB} section: the map's own color, a color index, a random color and the player's choice.
      */
@@ -53,6 +54,7 @@ final class LanLobbySetupTest {
     private static final int COLOR_INDEX_SLOT = 1;
     private static final int RANDOM_COLOR_SLOT = 2;
     private static final int CHOSEN_COLOR_SLOT = 3;
+
     private static final int MAP_ORANGE = 0xFF8000;
     private static final int PINK_COLOR_ID = 15;
     private static final int MAP_SPECIFIED_COLOR = 0x17;

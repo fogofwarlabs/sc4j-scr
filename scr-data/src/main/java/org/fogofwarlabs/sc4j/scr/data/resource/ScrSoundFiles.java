@@ -23,6 +23,7 @@ public final class ScrSoundFiles {
     private static final @NotNull String SOUND_FOLDER = "sound/";
 
     private final @NotNull ResourceProvider resources;
+
     private @Nullable SoundPathResolver paths;
 
     /**
@@ -32,7 +33,8 @@ public final class ScrSoundFiles {
      */
     public ScrSoundFiles(@NotNull ResourceProvider resources) {
         this.resources = resources;
-        this.paths     = null;
+
+        this.paths = null;
     }
 
     /**

@@ -19,12 +19,15 @@ import java.util.List;
  */
 final class AddFriendPopup extends BeaconLinkPopup {
     private static final @NotNull String DIALOG = "gluBattlenetAddFriendPopup";
+
     private static final int OK = 92;
     private static final int CANCEL = 93;
+
     /**
      * The most characters of a typed tagged name.
      */
     private static final int NAME_LENGTH = 48;
+
     /**
      * The install's texts: the page's title, the suggested friends' group, the word between the list and the input, Ok and Cancel.
      */
@@ -144,6 +147,7 @@ final class AddFriendPopup extends BeaconLinkPopup {
     int getRowCount() {
         return this.expanded ? this.getSuggested().size() + 1 : 1;
     }
+
 
     /**
      * Draws a list row.

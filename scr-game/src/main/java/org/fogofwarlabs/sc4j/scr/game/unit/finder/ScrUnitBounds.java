@@ -110,8 +110,10 @@ final class ScrUnitBounds {
     }
 
     /**
+     * Checks whether a unit is placed. A search around a placed unit starts at its own edges, around a hidden one at its sprite position.
+     *
      * @param unit the unit
-     * @return {@code true} if the unit's sprite is not hidden, so a search around it starts at its own edges, {@code false} if it is hidden and a search around it starts at its sprite position
+     * @return {@code true} if the unit's sprite is not hidden, {@code false} otherwise
      * @throws IllegalStateException if the unit has no sprite
      */
     public boolean isPlaced(@NotNull Unit unit) {

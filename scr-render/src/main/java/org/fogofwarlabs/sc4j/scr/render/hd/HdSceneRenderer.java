@@ -61,17 +61,17 @@ public final class HdSceneRenderer implements SceneRenderer {
      */
     private static final int VERTEX_FLOATS = 13;
     /**
-     * The scene color outside the map: black. Its alpha is the tile mask that the terrain pass writes and the water/heat effect reads
-     * ({@link HdTerrainEffect}), so it is {@code 0}: no water beyond the map.
+     * The scene color outside the map: black, with the tile mask {@code 0} in alpha that the terrain effect ({@link HdTerrainEffect}) reads.
      */
     private static final float @NotNull [] CLEAR_COLOR = {0, 0, 0, 0};
     private static final float @NotNull [] CLEAR_EFFECT = {0, 0, 0, 0};
+
     private static final int MAXIMUM_VERTICES = 24576;
     /**
-     * The vertex ring size in batches: each flush writes behind the previous one and the buffer is orphaned only when it wraps, so a flush never
-     * overwrites vertices the GPU may still read (an implicit synchronization per draw call).
+     * The vertex ring size in batches: each flush writes behind the previous one and the buffer is orphaned only when it wraps.
      */
     private static final int VERTEX_RING_BATCHES = 16;
+
     private static final int ARRAY_LAYERS = 512;
     /**
      * The position of the texture array in a megatile slot ({@code array << 16 | layer}).
@@ -81,6 +81,7 @@ public final class HdSceneRenderer implements SceneRenderer {
      * The mask of the texture array layer in a megatile slot.
      */
     private static final int SLOT_LAYER_MASK = (1 << SLOT_ARRAY_SHIFT) - 1;
+
     /**
      * The value of a cleared lighting target.
      */
@@ -140,13 +141,14 @@ public final class HdSceneRenderer implements SceneRenderer {
     private static final int MODE_TILE_LAND = 17;
     /**
      * A creep edge before the terrain effect: the color and effect targets blended by the edge alpha, and the water mask in the effect alpha scaled
-     * by one minus the edge alpha, so the water or heat pass leaves the creep still, like the creep tiles drawn after it.
+     * by one minus the edge alpha.
      */
     private static final int MODE_EDGE_EFFECT = 18;
     /**
      * The number of shader modes, for the per-mode draw-call statistics.
      */
     private static final int MODE_COUNT = MODE_EDGE_EFFECT + 1;
+
     private static final int TILES_ALL = 0;
     private static final int TILES_UNMASKED = 1;
     private static final int TILES_MASKED = 2;
@@ -156,6 +158,7 @@ public final class HdSceneRenderer implements SceneRenderer {
      * The solid-color alpha of stacked shadows.
      */
     private static final float STACKED_SHADOW_ALPHA = 0.5f;
+
     /**
      * The palette selections of an override sheet's textures: the static player colors and the live player color rows.
      */
@@ -164,6 +167,7 @@ public final class HdSceneRenderer implements SceneRenderer {
      * The number of override sheet frames whose textures are kept; the frame drawn least recently releases its textures for the next one.
      */
     private static final int MAXIMUM_SHEET_FRAMES = 256;
+
     /**
      * The multiply-color alpha of visible cloaked images.
      */
@@ -172,6 +176,7 @@ public final class HdSceneRenderer implements SceneRenderer {
      * The divisor of the modifier data that gives the brightness threshold of the cloaking and decloaking pass.
      */
     private static final float CLOAK_THRESHOLD_DIVISOR = 8.0f;
+
     /**
      * The default lighting layers of a frame without lighting data ({@code 1x1} textures): emissive transparent black, normal {@code 0x80000080}
      * (flat: x and y {@code 0.5}), specular {@code 0xFF000000} (black) and AO/depth {@code 0x00FFFFFF} (AO {@code 1}, depth {@code 0}), as RGBA8
@@ -215,6 +220,7 @@ public final class HdSceneRenderer implements SceneRenderer {
      * The values of one foliage texture size: width, then height.
      */
     private static final int FOLIAGE_SIZE_VALUES = 2;
+
     /**
      * The values of one resource footprint of {@link #drawFoliage}: column, row, columns, rows.
      */
@@ -231,6 +237,7 @@ public final class HdSceneRenderer implements SceneRenderer {
     private static final int RECTANGLE_TOP = 1;
     private static final int RECTANGLE_WIDTH = 2;
     private static final int RECTANGLE_HEIGHT = 3;
+
     /**
      * The outline width of an update rectangle in game pixels.
      */
@@ -258,12 +265,14 @@ public final class HdSceneRenderer implements SceneRenderer {
     private static final int BYTE_MASK = 0xFF;
     private static final int WORD_MASK = 0xFFFF;
     private static final long DWORD_MASK = 0xFFFFFFFFL;
+
     /**
      * The shifts of the alpha, red and green bytes in a packed {@code 0xAARRGGBB} color.
      */
     private static final int COLOR_ALPHA_SHIFT = 24;
     private static final int COLOR_RED_SHIFT = 16;
     private static final int COLOR_GREEN_SHIFT = 8;
+
     /**
      * The shift of the vertical offset in a packed offset pair (the horizontal offset in the low {@code short}).
      */
@@ -272,6 +281,7 @@ public final class HdSceneRenderer implements SceneRenderer {
      * The shift of the left edge in a packed frame rectangle origin (the top edge in the low {@code int}).
      */
     private static final int ORIGIN_LEFT_SHIFT = 32;
+
     /**
      * The result of {@link #findPlacementOffset} without an override sheet frame.
      */
@@ -697,8 +707,8 @@ public final class HdSceneRenderer implements SceneRenderer {
     }
 
     /**
-     * Creates an {@link HdSceneRenderer} instance on the world renderer's graphics device that draws the images of a shared image set; closing the renderer
-     * leaves the set open.
+     * Creates an {@link HdSceneRenderer} instance on the world renderer's graphics device that draws the images of a shared image set; closing
+     * the renderer leaves the set open.
      *
      * @param world    the world renderer whose frame receives the resolved scene
      * @param assets   the loaded HD assets of the map's tileset
@@ -827,7 +837,9 @@ public final class HdSceneRenderer implements SceneRenderer {
             }
 
             this.megatileSlots = new int[assets.getMegatiles().getFrameCount()];
+
             Arrays.fill(this.megatileSlots, -1);
+
             this.megatileArrays     = new TextureArray[Math.ceilDiv(this.megatileSlots.length, ARRAY_LAYERS)];
             this.megatileArrayCount = 0;
 
@@ -1018,9 +1030,9 @@ public final class HdSceneRenderer implements SceneRenderer {
             throw Exceptions.newIllegalStateException("The lighting path cannot change during a scene.");
         }
 
-        // The deferred path needs the lighting layers of every image: the set releases its images, and a loaded set loads
-        // them again (isPreloading() until continuePreload completes it).
+        // The deferred path needs the lighting layers of every image: the set releases its images and a loaded set loads them again.
         this.imageSet.setLighting(enabled);
+
         this.lightingEnabled = enabled;
 
         if (this.imageSet.isLoading()) {
@@ -1035,8 +1047,8 @@ public final class HdSceneRenderer implements SceneRenderer {
 
     /**
      * Sets the lighting debug view of the deferred path (no effect on the forward path): {@code off}, {@code lights} (the scene with each point
-     * light's radius ring and center), {@code lighting} (the light a white surface receives: directional, shadows and point lights), {@code albedo},
-     * {@code normals}, {@code ao}, {@code emissive} and {@code amount} (the per-pixel lighting amount).
+     * light's radius ring and center), {@code lighting} (the light a white surface receives: directional, shadows and point lights),
+     * {@code albedo}, {@code normals}, {@code ao}, {@code emissive} and {@code amount} (the per-pixel lighting amount).
      *
      * @param view an index into {@link #LIGHTING_DEBUG_VIEWS}
      * @throws IllegalArgumentException if the view index is out of range
@@ -1054,8 +1066,8 @@ public final class HdSceneRenderer implements SceneRenderer {
     }
 
     /**
-     * Sets whether new HD images use background preparation and a bounded upload time per frame. An image is skipped until ready; disabling streaming
-     * makes its first draw wait for preparation.
+     * Sets whether new HD images use background preparation and a bounded upload time per frame. An image is skipped until ready; disabling
+     * streaming makes its first draw wait for preparation.
      *
      * @param streaming {@code true} to stream, {@code false} to wait
      */
@@ -1065,8 +1077,8 @@ public final class HdSceneRenderer implements SceneRenderer {
 
 
     /**
-     * Starts loading the image set (nothing when the shared set is already loaded) and the megatiles of the map's current tiles. The load is advanced
-     * by {@link #continuePreload(long)}; afterwards the images stay resident, so no image appears late. Changing the lighting path
+     * Starts loading the image set (nothing when the shared set is already loaded) and the megatiles of the map's current tiles. The load is
+     * advanced by {@link #continuePreload(long)}; afterwards the images stay resident. Changing the lighting path
      * ({@link #setLightingEnabled(boolean)}) starts the image load again.
      *
      * @param tileIds the row-major tile ID for each tile index of the loaded map extent
@@ -1102,13 +1114,14 @@ public final class HdSceneRenderer implements SceneRenderer {
         }
 
         this.imageSet.startLoad();
+
         this.preloading      = true;
         this.preloadMegatile = 0;
     }
 
     /**
-     * Advances the preload started by {@link #startPreload(IntUnaryOperator)}: images are prepared on the loader threads and uploaded here, in image
-     * order, until the time budget is spent. Call it outside a scene.
+     * Advances the preload started by {@link #startPreload(IntUnaryOperator)}: images are prepared on the loader threads and uploaded here, in
+     * image order, until the time budget is spent. Call it outside a scene.
      *
      * @param budgetNanoseconds the upload time after which the call returns
      * @return the preload progress from {@code 0} to {@code 1} ({@code 1} when complete or when no preload was started)
@@ -1208,8 +1221,8 @@ public final class HdSceneRenderer implements SceneRenderer {
         int firstRow = Math.max(0, (int) Math.floor(this.cameraY / TerrainTileset.TILE_SIZE));
         int lastColumn = Math.min(mapWidth, (int) Math.ceil((this.cameraX + this.world.getViewWidth() / this.scale) / TerrainTileset.TILE_SIZE));
         int lastRow = Math.min(mapHeight, (int) Math.ceil((this.cameraY + this.world.getViewHeight() / this.scale) / TerrainTileset.TILE_SIZE));
-        // Tiles do not overlap, so they are drawn grouped by megatile texture array: one draw call per array instead of a
-        // flush whenever neighboring tiles live in different arrays (about one draw call per tile).
+
+        // Tiles do not overlap, so they are drawn grouped by megatile texture array.
         int visibleColumns = Math.max(0, lastColumn - firstColumn);
         int visibleTiles = visibleColumns * Math.max(0, lastRow - firstRow);
 
@@ -1394,6 +1407,7 @@ public final class HdSceneRenderer implements SceneRenderer {
                 float top = (row * TerrainTileset.TILE_SIZE - this.cameraY) * this.scale;
 
                 this.copyTeamColor(0);
+
                 this.vertexFlip     = 1;
                 this.vertexLighting = 0;
 
@@ -1497,6 +1511,7 @@ public final class HdSceneRenderer implements SceneRenderer {
 
         this.megatileTextures.put(megatile, texture);
         this.megatilePictures.put(megatile, source);
+
         this.batchTexture = null;
 
         return texture;
@@ -1511,6 +1526,7 @@ public final class HdSceneRenderer implements SceneRenderer {
 
         this.megatileTextures.clear();
         this.megatilePictures.clear();
+
         this.batchTexture = null;
     }
 
@@ -1608,6 +1624,7 @@ public final class HdSceneRenderer implements SceneRenderer {
         if (!foliage.isPlaced() || this.foliageMap != map || this.foliageSeed != gameSeed ||
             foliage.getWidth() != mapWidth || foliage.getHeight() != mapHeight) {
             foliage.place(gameSeed, mapWidth, mapHeight, tile -> this.assets.getCv5Megatile(tileIds.applyAsInt(tile)));
+
             this.foliageMap  = map;
             this.foliageSeed = gameSeed;
         }
@@ -1750,6 +1767,7 @@ public final class HdSceneRenderer implements SceneRenderer {
 
             // The upload rebinds textures and resets the batch texture: draw the pending terrain batch first.
             this.flush();
+
             texture                                     = this.uploadTexture(diffuse);
             textures[entryIndex]                        = texture;
             sizes[entryIndex * FOLIAGE_SIZE_VALUES]     = diffuse.getWidth();
@@ -1777,8 +1795,7 @@ public final class HdSceneRenderer implements SceneRenderer {
         this.beginScene();
 
         if (this.fogRequested) {
-            // Drawn after the fog (the classic backend draws into the fogged world directly): kept for the pass after the
-            // fog overlay so that click markers stay bright over fogged ground.
+            // Kept for the pass after the fog overlay, which draws the image over the fogged world.
             this.postFogImages.add(new int[]{imageIndex, frameIndex, modifier, modifierData, playerColor, worldX, worldY, flipped ? 1 : 0});
 
             return;
@@ -1938,6 +1955,7 @@ public final class HdSceneRenderer implements SceneRenderer {
         boolean litSprite = this.lightingEnabled && (mode == MODE_SPRITE || mode == MODE_TRANSLUCENT);
 
         this.copyTeamColor(playerColor);
+
         this.vertexFlip     = flipped ? -1 : 1;
         this.vertexLighting = litSprite ? 1 : 0;
 
@@ -1970,6 +1988,7 @@ public final class HdSceneRenderer implements SceneRenderer {
             }
 
             textures = new Texture[SHEET_PALETTE_SELECTIONS];
+
             this.sheetTextures.put(sheet, textures);
         } else {
             this.sheetTextures.putLast(sheet, textures);
@@ -2011,6 +2030,7 @@ public final class HdSceneRenderer implements SceneRenderer {
         Texture texture = this.device.createTexture(frame.getWidth(), frame.getHeight(), TextureFormat.RGBA8, TextureSampling.NEAREST);
 
         texture.write(0, 0, frame.getWidth(), frame.getHeight(), upload);
+
         textures[slot] = texture;
 
         this.batchTexture = null;
@@ -2024,6 +2044,7 @@ public final class HdSceneRenderer implements SceneRenderer {
         }
 
         this.sheetTextures.clear();
+
         this.batchTexture = null;
     }
 
@@ -2135,8 +2156,7 @@ public final class HdSceneRenderer implements SceneRenderer {
         float multiplyAlpha = 1;
 
         if (primaryWarpFrame >= 0) {
-            // The builder loads the Warp Texture anim for its frame count; a streamed set may still be reading it, and the
-            // shadow then draws undimmed for that frame.
+            // A streamed set may still be reading the Warp Texture anim; the shadow then draws undimmed for that frame.
             HdImageTextures warp = this.acquireImage(WARP_TEXTURE_IMAGE);
 
             multiplyAlpha = SceneRenderer.getShadowWarpAlpha(this.imageSet.getAnimations().getRelations().getType(imageIndex),
@@ -2325,6 +2345,7 @@ public final class HdSceneRenderer implements SceneRenderer {
     @Override
     public void drawFog(@NotNull IntUnaryOperator tileFlags, int visionMask, int visibleLevel, int exploredLevel, boolean observer) {
         this.beginScene();
+
         this.fogTileFlags     = tileFlags;
         this.fogVisionMask    = visionMask;
         this.fogVisibleLevel  = visibleLevel;
@@ -2335,6 +2356,7 @@ public final class HdSceneRenderer implements SceneRenderer {
 
     private void drawFrame(int imageIndex, int frameIndex, int mode, float parameter, int worldX, int worldY, boolean flipped, int warpFrame) throws IOException {
         HdImageTextures animation = this.animationTextures;
+
         // Draw function 14 (the placement ghost) is a pass 0 draw that samples the diffuse layer (HdImageSet.acquireDiffuse).
         HdImageTextures textures = animation != null ? animation
                                                      : mode == MODE_GHOST
@@ -2625,6 +2647,7 @@ public final class HdSceneRenderer implements SceneRenderer {
         pass.setTexture(SPRITE_UNIT, sceneColor);
         pass.draw(this.vertexBuffer, firstVertex, GraphicsDevice.QUAD_VERTICES);
         pass.end();
+
         this.vertices.clear();
         this.finishFog();
     }
@@ -2640,6 +2663,7 @@ public final class HdSceneRenderer implements SceneRenderer {
                                  this.fogExploredLevel,
                                  this.fogObserver);
             this.overlay.end(true);
+
             this.fogTileFlags = null;
         }
 
@@ -2684,7 +2708,9 @@ public final class HdSceneRenderer implements SceneRenderer {
             this.flush();
         } finally {
             this.lightingEnabled = lit;
+
             this.postFogImages.clear();
+
             this.postFog    = false;
             this.drawTarget = this.sceneTarget;
         }
@@ -2700,10 +2726,14 @@ public final class HdSceneRenderer implements SceneRenderer {
         }
 
         this.world.beginExternalWorldPass();
+
         this.sceneActive = true;
         this.frameCounter++;
+
         this.imageSet.beginFrame();
+
         this.fogRequested = false;
+
         this.postFogImages.clear();
 
         this.cameraX = this.world.getCameraX();
@@ -2801,6 +2831,7 @@ public final class HdSceneRenderer implements SceneRenderer {
 
     private void beforeImageUpload() {
         this.flush();
+
         this.batchTexture = null;
     }
 
@@ -2824,7 +2855,9 @@ public final class HdSceneRenderer implements SceneRenderer {
         }
 
         if (arrayIndex == this.megatileArrayCount) {
-            arrays[arrayIndex] = this.device.createTextureArray(texture.getWidth(), texture.getHeight(), ARRAY_LAYERS, format, TextureSampling.LINEAR);
+            arrays[arrayIndex] = this.device.createTextureArray(texture.getWidth(), texture.getHeight(), ARRAY_LAYERS, format,
+                                                                TextureSampling.LINEAR);
+
             this.megatileArrayCount++;
         }
 
@@ -2839,6 +2872,7 @@ public final class HdSceneRenderer implements SceneRenderer {
         slot                         = arrayIndex << SLOT_ARRAY_SHIFT | layer;
         this.megatileSlots[megatile] = slot;
         this.megatileCount++;
+
         this.batchTexture = null;
 
         return slot;
@@ -2869,6 +2903,7 @@ public final class HdSceneRenderer implements SceneRenderer {
         Texture uploaded = this.device.createTexture(texture.getWidth(), texture.getHeight(), format, TextureSampling.LINEAR);
 
         uploaded.write(0, 0, texture.getWidth(), texture.getHeight(), this.readLevel(texture, format));
+
         this.batchTexture = null;
 
         return uploaded;
@@ -2880,6 +2915,7 @@ public final class HdSceneRenderer implements SceneRenderer {
         }
 
         this.flush();
+
         this.batchMode          = mode;
         this.batchTexture       = texture;
         this.batchSecondTexture = secondTexture;
@@ -2989,8 +3025,10 @@ public final class HdSceneRenderer implements SceneRenderer {
 
         this.drawCalls++;
         this.modeDrawCalls[mode]++;
+
         pass.draw(this.vertexBuffer, firstVertex, vertexCount);
         pass.end();
+
         this.vertices.clear();
     }
 
@@ -3005,6 +3043,7 @@ public final class HdSceneRenderer implements SceneRenderer {
 
         if (this.vertexRingOffset + vertexCount > ringVertices) {
             this.vertexBuffer.allocate(ringVertices);
+
             this.vertexRingOffset = 0;
         }
 

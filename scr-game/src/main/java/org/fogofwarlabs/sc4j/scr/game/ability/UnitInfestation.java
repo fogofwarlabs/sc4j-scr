@@ -26,7 +26,7 @@ import org.jetbrains.annotations.NotNull;
  */
 public final class UnitInfestation {
     /**
-     * The {@code stat_txt} id of the text of a target that cannot be infested.
+     * The {@code stat_txt} ID of the text of a target that cannot be infested.
      */
     static final int TEXT_CANNOT_INFEST = 0x366;
 

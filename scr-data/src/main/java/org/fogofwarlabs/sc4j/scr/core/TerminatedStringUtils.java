@@ -50,6 +50,7 @@ public final class TerminatedStringUtils {
      * The first byte above the lead bytes of four-byte sequences.
      */
     private static final int FIRST_INVALID_LEAD_BYTE = 0xF5;
+
     /**
      * The mask and value of a lead byte of a two-byte sequence.
      */
@@ -72,7 +73,7 @@ public final class TerminatedStringUtils {
      * @param text   the bytes
      * @param offset the offset of the string
      * @param limit  the most bytes searched for the terminator, terminator included
-     * @return the length with the terminator, or {@code 0} if a control byte ({@code 0x01}-{@code 0x1f}) comes before the terminator or no terminator comes within the limit and the array
+     * @return the length with the terminator, or {@code 0} if a control byte ({@code 0x01}-{@code 0x1f}) or the limit comes first
      */
     public static int getTerminatedLength(byte @NotNull [] text, int offset, int limit) {
         int available = Math.min(text.length - offset, limit);

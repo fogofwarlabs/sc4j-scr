@@ -45,10 +45,12 @@ final class BriefingSessionTest {
      */
     private static final class RecordBuilder {
         private final byte @NotNull [] bytes;
+
         private int actionCount;
 
         private RecordBuilder(int conditionType, int @NotNull ... owners) {
-            this.bytes       = new byte[TriggerRecordCodec.RECORD_SIZE];
+            this.bytes = new byte[TriggerRecordCodec.RECORD_SIZE];
+
             this.actionCount = 0;
 
             this.bytes[TriggerRecordCodec.CONDITION_TYPE_FIELD] = (byte) conditionType;
@@ -71,6 +73,7 @@ final class BriefingSessionTest {
             writeInteger(this.bytes, position + TriggerRecordCodec.ACTION_DURATION_FIELD, duration);
             writeInteger(this.bytes, position + TriggerRecordCodec.ACTION_PLAYER_FIELD, slot);
             writeInteger(this.bytes, position + TriggerRecordCodec.ACTION_SECONDARY_FIELD, secondary);
+
             this.bytes[position + TriggerRecordCodec.ACTION_UNIT_FIELD]     = (byte) unitType;
             this.bytes[position + TriggerRecordCodec.ACTION_UNIT_FIELD + 1] = (byte) (unitType >>> Byte.SIZE);
             this.bytes[position + TriggerRecordCodec.ACTION_TYPE_FIELD]     = (byte) type;
@@ -565,7 +568,6 @@ final class BriefingSessionTest {
             public int getBoxHeight() {
                 return 40;
             }
-
 
             /**
              * Measures the text height used by scroll timing.

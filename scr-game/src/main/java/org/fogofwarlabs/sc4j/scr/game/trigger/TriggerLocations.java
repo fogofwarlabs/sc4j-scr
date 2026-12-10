@@ -46,6 +46,7 @@ public final class TriggerLocations implements TriggerRegions {
      * The location elevation flag of an air unit over height {@code 0}; heights {@code 1} and {@code 2} follow.
      */
     static final int AIR_ELEVATION_FLAG = 0x8;
+
     private static final int WORD_MASK = 0xFFFF;
 
     /**
@@ -119,11 +120,11 @@ public final class TriggerLocations implements TriggerRegions {
     }
 
     /**
-     * Returns a location as the game has it now: a location of the game's map resolves to the game's location of its index, any other region to
-     * itself.
+     * Returns a region with its current bounds: a view that reads them on every query for a region the game moves, the region itself
+     * otherwise.
      *
      * @param region the region as the map names it
-     * @return the game's location of the region's index, or the region itself
+     * @return the region with its current bounds
      */
     @Override
     public @NotNull WorldRegion resolve(@NotNull WorldRegion region) {
@@ -133,10 +134,10 @@ public final class TriggerLocations implements TriggerRegions {
     }
 
     /**
-     * Checks whether the game moves a region: it moves every location of its map while it has its trigger state.
+     * Checks whether the game moves a region.
      *
      * @param region the region as the map names it
-     * @return {@code true} if the region is a location of the game's map and the game has its trigger state, {@code false} otherwise
+     * @return {@code true} if {@link #move} moves the region, {@code false} otherwise
      */
     @Override
     public boolean isMovable(@NotNull WorldRegion region) {
@@ -144,12 +145,14 @@ public final class TriggerLocations implements TriggerRegions {
     }
 
     /**
-     * Moves a location so that its centre lies at a point, with the clamp of Move Location ({@link #moveLocation}).
+     * Moves a region so that its centre lies at a point, keeping its shape and extent, and tells the listeners if its bounds changed.
+     * <p>
+     * The location is clamped as Move Location clamps it ({@link #moveLocation}).
      *
-     * @param region  the location as the map names it
+     * @param region  the region as the map names it
      * @param centerX the x coordinate of the new centre
      * @param centerY the y coordinate of the new centre
-     * @throws IllegalArgumentException if the region is not a location of the game's map ({@link #isMovable})
+     * @throws IllegalArgumentException if the game does not move the region
      */
     @Override
     public void move(@NotNull WorldRegion region, int centerX, int centerY) {
@@ -163,7 +166,7 @@ public final class TriggerLocations implements TriggerRegions {
     }
 
     /**
-     * Adds a receiver of the location changes; it hears each change after the receivers added before it.
+     * Adds a receiver of the moves, called after the receivers added before it.
      *
      * @param listener the receiver
      */
@@ -173,7 +176,7 @@ public final class TriggerLocations implements TriggerRegions {
     }
 
     /**
-     * Removes a receiver of the location changes; a receiver that was not added is ignored.
+     * Removes a receiver of the moves; a receiver that was not added is ignored.
      *
      * @param listener the receiver
      */
@@ -275,8 +278,7 @@ public final class TriggerLocations implements TriggerRegions {
      * Finds the game's location of a region.
      *
      * @param region the region as the map names it
-     * @return the game's location of the region's index, or {@code null} if the region is no location of the game's map or the game has no
-     *         trigger state
+     * @return the game's location of the region's index, or {@code null} if the region is no location of the game's map or the game has no trigger state
      */
     private @Nullable TriggerLocation findLocation(@NotNull WorldRegion region) {
         ScrTriggerContext context = this.game.getTriggerContext();

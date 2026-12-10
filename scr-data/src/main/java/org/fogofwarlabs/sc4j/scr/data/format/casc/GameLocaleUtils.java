@@ -32,6 +32,7 @@ public final class GameLocaleUtils {
     private static final int LANGUAGE_LENGTH = 2;
 
     private static final @NotNull Logger LOGGER = Logger.of(GameLocaleUtils.class);
+
     private static final @NotNull Pattern TEXT_TAG = Pattern.compile("([a-zA-Z]{4}) text\\?");
     private static final @NotNull Pattern LOCALE_FILE = Pattern.compile("(?i)^locales/([a-z]{4})/assets/rez/stat_txt\\.json$");
 

@@ -342,8 +342,7 @@ public final class UnitPsi implements SnapshotContributor {
     /**
      * Writes this part of the simulation state.
      * <p>
-     * Writes the first provider ({@link ScrSnapshotUtils#writeUnit}) and whether the coverage mask was sampled. Writing changes no state: the
-     * providers keep their links and psi field sprites.
+     * Writes the first provider ({@link ScrSnapshotUtils#writeUnit}) and whether the coverage mask was sampled.
      *
      * @param writer the writer of the snapshot
      */
@@ -359,7 +358,7 @@ public final class UnitPsi implements SnapshotContributor {
      * A sampled coverage mask is sampled again from the installed graphics if this game has none yet; a mask the snapshot does not hold is dropped.
      *
      * @param reader the reader of the snapshot
-     * @throws IOException if the snapshot ends early, names a provider the game lacks or a provider without a mask, or the mask cannot be sampled
+     * @throws IOException if the snapshot ends early or its values do not fit this part
      */
     @Override
     public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {

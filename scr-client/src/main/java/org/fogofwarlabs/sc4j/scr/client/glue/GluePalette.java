@@ -23,6 +23,7 @@ public final class GluePalette {
     private static final int ENTRY_SIZE = 8;
     private static final int ENTRY_COUNT = 6;
     private static final int ENTRY_SAMPLE_OFFSET = 1;
+
     private static final @NotNull String TEXT_FONT_FILE = "/tfont.pcx";
 
     /**
@@ -33,12 +34,14 @@ public final class GluePalette {
         private static final int PALETTE_SIZE = 768;
         private static final int PALETTE_MARKER = 0x0C;
         private static final int RUN_FLAG = 0xC0;
+
         private static final int BITS_PER_PIXEL_OFFSET = 3;
         private static final int MINIMUM_X_OFFSET = 4;
         private static final int MINIMUM_Y_OFFSET = 6;
         private static final int MAXIMUM_X_OFFSET = 8;
         private static final int MAXIMUM_Y_OFFSET = 10;
         private static final int LINE_BYTES_OFFSET = 66;
+
         private static final int RGB_SIZE = 3;
         private static final int GREEN_OFFSET = 1;
         private static final int BLUE_OFFSET = 2;
@@ -166,8 +169,7 @@ public final class GluePalette {
 
 
     /**
-     * Creates a {@link GluePalette} instance with other text colors: the game's dialogs draw their text in the color
-     * codes of {@code tfontgam} while the glue palette stays loaded.
+     * Creates a {@link GluePalette} instance with other text colors.
      *
      * @param codeColors the packed colors of codes {@code 0..31}, for example {@link InterfaceText#GAME_CODE_COLORS}
      * @return the created {@link GluePalette} instance

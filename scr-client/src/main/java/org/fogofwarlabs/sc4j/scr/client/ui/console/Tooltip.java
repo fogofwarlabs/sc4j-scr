@@ -202,8 +202,7 @@ public final class Tooltip {
         float boxHeight = (bottom - top + 2 * FILL_GROWTH) * scale;
 
         if (this.rounded) {
-            // HD: the rounded fill covers the rectangle grown by 2 and the border lies outside it, the scale rounded up of
-            // output pixels wide.
+            // The border lies outside the rounded fill and is the scale, rounded up, in output pixels wide.
             float border = (float) Math.ceil(scale);
 
             this.fillRoundedRectangle(x - border, y - border,
@@ -217,7 +216,7 @@ public final class Tooltip {
 
         this.renderer.fillRectangle(x, y, boxWidth, boxHeight, this.fillColor);
 
-        // The grown rectangle puts the outline outside the fill, matching the outer HD border.
+        // The grown rectangle puts the outline outside the fill.
         float outline = OUTLINE_GROWTH + 1;
 
         this.renderer.drawRectangle(console.toScreenX(left - outline), console.toScreenY(top - outline),
@@ -296,7 +295,7 @@ public final class Tooltip {
 
         this.drawBackground(console, left, top, right, bottom);
 
-        // Draws within the same clip words as the measure, relative to the rectangle's origin.
+        // The text uses the measured clip, relative to the rectangle's origin.
         InterfaceText.drawUnwrapped(this.renderer,
                                     console,
                                     boxFont,

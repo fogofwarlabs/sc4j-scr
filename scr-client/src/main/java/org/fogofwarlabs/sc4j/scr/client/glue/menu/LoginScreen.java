@@ -40,12 +40,14 @@ public final class LoginScreen extends GlueScreen {
     private static final int NEW_ID = 6;
     private static final int DELETE = 7;
     private static final int LIST = 8;
+
     /**
      * The slide-in panels: the list panel {@code 1} from the left, the Cancel panel {@code 2} from below and the Ok panel {@code 3} from the
-     * right, no delay.
+     * right.
      */
     private static final int @NotNull [] SWISH = {1, 0, 2, 3, 3, 2};
     private static final int SWISH_DELAY_MILLISECONDS = 0;
+
     /**
      * The time after the screen opened at which an empty list opens New ID.
      */

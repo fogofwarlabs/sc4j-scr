@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.scr.game.combat;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.combat.CombatSystem;
 import org.fogofwarlabs.sc4j.engine.content.type.WeaponType;
+import org.fogofwarlabs.sc4j.engine.rules.combat.DamageLayer;
 import org.fogofwarlabs.sc4j.scr.content.ScrNativeIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrWeaponIds;
 import org.fogofwarlabs.sc4j.scr.game.movement.FlingyMovementFlags;
@@ -18,7 +19,7 @@ import org.jetbrains.annotations.Nullable;
  * damage after armor and shields ({@link UnitDamage#dealUnitDamage}). The view holds no state and is no state hash contributor.
  * <p>
  * The weapon mounts of a unit are its {@code units.dat} ground weapon and air weapon, in that order, each present only if the unit has it; a
- * flying target takes the air weapon, any other target the ground weapon. The hit points are the unit's native hit points DWORD. The engine
+ * flying target takes the air weapon, any other target the ground weapon. The hit points are the unit's hit points DWORD. The engine
  * operations without an instruction limit run the SC:R routines with the limit of the current frame.
  * <p>
  * A weapon hit (armor, shields, the hit count and the facing of the attacker) stays inside the SC:R weapon rules of {@link UnitDamage}.
@@ -49,8 +50,6 @@ public final class ScrCombatSystem implements CombatSystem {
 
     /**
      * Resolves what this system uses from the game. Called once, after every system exists.
-     * <p>
-     * Binds the SC:R game system of the game.
      *
      * @param game the game
      */
@@ -60,10 +59,11 @@ public final class ScrCombatSystem implements CombatSystem {
     }
 
     /**
-     * Returns the hit points of a unit, which this system keeps per unit.
+     * Returns the hit points of a unit. The standard combat system keeps
+     * {@link org.fogofwarlabs.sc4j.engine.math.FixedPointUtils#FRACTION_BITS} fraction bits.
      *
      * @param unit the unit
-     * @return the hit points in this system's fixed-point unit; the SC:R hit points DWORD has eight fraction bits
+     * @return the hit points in this system's fixed-point unit
      * @throws IllegalArgumentException if the unit is not an SC:R unit
      */
     @Override
@@ -73,8 +73,6 @@ public final class ScrCombatSystem implements CombatSystem {
 
     /**
      * Returns the hit points of a unit at full health: those of its type after its owner's modifiers.
-     * <p>
-     * The SC:R full hit points are the {@code units.dat} hit points of the unit's type.
      *
      * @param unit the unit
      * @return the full hit points in this system's fixed-point unit, {@code 0} for a unit without type or owner
@@ -92,7 +90,7 @@ public final class ScrCombatSystem implements CombatSystem {
     }
 
     /**
-     * Sets the hit points of a unit, for a unit that is placed, built or healed; damage goes through {@link #dealDamage}.
+     * Sets the hit points of a unit. Damage goes through {@link #dealDamage}.
      *
      * @param unit      the unit
      * @param hitPoints the hit points in this system's fixed-point unit
@@ -104,7 +102,7 @@ public final class ScrCombatSystem implements CombatSystem {
     }
 
     /**
-     * Returns how many units a unit killed since it was made.
+     * Returns how many units a unit killed since it was spawned.
      *
      * @param unit the unit
      * @return the kill count
@@ -166,8 +164,6 @@ public final class ScrCombatSystem implements CombatSystem {
 
     /**
      * Finds the target a unit acquires on its own, for example a guarding unit or a unit that moves attacking.
-     * <p>
-     * The SC:R target acquisition ({@link UnitTargeting#findAcquireTarget}).
      *
      * @param unit the searching unit
      * @return the target, or {@code null} if the unit acquires none
@@ -218,8 +214,6 @@ public final class ScrCombatSystem implements CombatSystem {
 
     /**
      * Returns how many ticks a mount of a unit still needs before it is ready.
-     * <p>
-     * The cooldown byte of the mount's weapon slot (ground or air) in the unit's cooldown timers.
      *
      * @param unit       the unit
      * @param mountIndex the mount index
@@ -242,8 +236,7 @@ public final class ScrCombatSystem implements CombatSystem {
      * Fires the mount a unit attacks a target with if the mount is ready and the target can be attacked and is in range; the mount then waits
      * for its weapon's cooldown.
      * <p>
-     * The SC:R weapon fire aims at the order target: a target that is not the unit's order target is not fired at. The fire is the native fire
-     * of the order target ({@link UnitAttack#fireWeapon}), which starts the attack animation and both weapon cooldowns.
+     * Fires only at the unit's order target ({@link UnitAttack#fireWeapon}). The fire starts the attack animation and both weapon cooldowns.
      *
      * @param unit       the attacking unit
      * @param targetUnit the target unit
@@ -271,7 +264,7 @@ public final class ScrCombatSystem implements CombatSystem {
 
     /**
      * Fires one mount of a unit at a target if the mount is ready, its weapon selects the target, the target can be attacked and is within the
-     * range of that weapon; the mount then waits for its weapon's cooldown. An animation program that names its mount fires this way.
+     * range of that weapon; the mount then waits for its weapon's cooldown.
      * <p>
      * The mount must be the one the target kind takes ({@link #getTargetMount}); the fire is then the fire of the order target.
      *
@@ -294,11 +287,12 @@ public final class ScrCombatSystem implements CombatSystem {
     }
 
     /**
-     * Keeps a unit after the target of its attack: it moves towards the target until the target is in range.
+     * Keeps a unit after the target of its attack: it moves towards the target until the target is in range. The pursuit ends when the unit
+     * arrives without reaching the target or another system takes the unit over.
      *
      * @param unit       the attacking unit
      * @param targetUnit the target unit
-     * @return {@code true} if the pursuit goes on, {@code false} if it ended: the unit arrived without reaching the target, or another system took the unit over
+     * @return {@code true} if the pursuit goes on, {@code false} if it ended
      * @throws IllegalArgumentException      if a unit is not an SC:R unit
      * @throws IllegalStateException         if the system is not attached
      * @throws UnsupportedOperationException if no frame runs
@@ -311,7 +305,7 @@ public final class ScrCombatSystem implements CombatSystem {
     }
 
     /**
-     * Deals damage to a unit that armor and damage layers no longer reduce; a unit whose hit points run out dies.
+     * Deals damage to a unit without armor or damage layers; a unit whose hit points run out dies.
      *
      * @param targetUnit   the damaged unit
      * @param amount       the damage, in the implementation's fixed-point unit
@@ -331,10 +325,9 @@ public final class ScrCombatSystem implements CombatSystem {
 
     /**
      * Deals the damage of one hit of a weapon to a unit: the weapon's damage after the attacker's modifiers, reduced by the unit's damage layers
-     * ({@link org.fogofwarlabs.sc4j.engine.rules.combat.DamageLayer}) and armor by the rules of the implementation, then {@link #dealDamage}. A
-     * projectile system calls it when a projectile arrives.
+     * ({@link org.fogofwarlabs.sc4j.engine.rules.combat.DamageLayer}) and armor by the rules of the implementation, then {@link #dealDamage}.
      * <p>
-     * An SC:R weapon hit needs its attacking unit, whose owner and facing the native rules read.
+     * The attacking unit must not be {@code null}.
      *
      * @param weapon       the weapon
      * @param attackerUnit the attacking unit, or {@code null} if it no longer lives

@@ -15,9 +15,8 @@ import java.util.stream.Stream;
  * Resolves test resources of the repository by their path relative to the class path root, such as
  * {@code replays/focused/stardata/STARDATA_00000001.rep}.
  * <p>
- * The resources must be files in a class path directory, not entries of a jar: games receive the absolute map path, so
- * a resource keeps one stable location. Modules that use the replays, maps and saves of {@code scr-game} put its
- * resource directory on their test runtime class path.
+ * The resources must be files in a class path directory, not entries of a jar. Modules that use the replays, maps and
+ * saves of {@code scr-game} put its resource directory on their test runtime class path.
  */
 public final class TestResourceUtils {
     private static final @NotNull String FILE_PROTOCOL = "file";

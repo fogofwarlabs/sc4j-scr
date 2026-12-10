@@ -18,9 +18,8 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.concurrent.*;
 
-
 /**
- * Reads and prepares HD image textures on background threads so that the render thread only uploads them.
+ * Reads and prepares HD image textures on background threads for upload on the render thread.
  * <p>
  * Preparing an image reads its {@code .anim} from CASC, parses it and copies the level-{@code 0} data of the diffuse, team-color and (for the lit
  * path) emissive, normal, specular and AO/depth layers into native buffers in their upload format (compressed blocks when the driver supports S3TC,
@@ -37,6 +36,7 @@ final class HdImageLoader implements AutoCloseable {
     static final int LIGHTING_NORMAL = 1;
     static final int LIGHTING_SPECULAR = 2;
     static final int LIGHTING_AO_DEPTH = 3;
+
     /**
      * The sprite layer: the diffuse layer, or in the lit path the bright layer where the anim has one.
      */
@@ -54,6 +54,7 @@ final class HdImageLoader implements AutoCloseable {
      * frame has lighting data.
      */
     static final int UNLIT_LAYER = FIRST_LIGHTING_LAYER + LIGHTING_LAYERS.length;
+
     /**
      * The anim frame flag of frames without lighting data.
      */
@@ -69,6 +70,7 @@ final class HdImageLoader implements AutoCloseable {
     private static final @NotNull String DIFFUSE_LAYER_NAME = "diffuse";
     private static final @NotNull String BRIGHT_LAYER_NAME = "bright";
     private static final @NotNull String TEAM_COLOR_LAYER_NAME = "teamcolor";
+
     /**
      * The logical processors per worker thread and the bounds of the worker thread count.
      */
@@ -81,6 +83,7 @@ final class HdImageLoader implements AutoCloseable {
     private static final int WORKER_COUNT = Math.clamp(Runtime.getRuntime().availableProcessors() / PROCESSORS_PER_WORKER,
                                                        MINIMUM_WORKER_COUNT,
                                                        MAXIMUM_WORKER_COUNT);
+
     /**
      * The native upload buffers a load sequence keeps prepared ahead of the uploads before it waits for them.
      */
@@ -140,7 +143,7 @@ final class HdImageLoader implements AutoCloseable {
         }
 
         /**
-         * @return {@code true} if layer {@code 0} is the anim's bright layer (the lit path of an anim that has one) instead of diffuse, {@code false} otherwise
+         * @return {@code true} if layer {@code 0} is the anim's bright layer instead of the diffuse layer, {@code false} otherwise
          */
         boolean isBright() {
             return this.bright;
@@ -311,6 +314,7 @@ final class HdImageLoader implements AutoCloseable {
         }
     }
 
+
     private final @NotNull HdAnimations animations;
     private final boolean compressedTextures;
 
@@ -393,7 +397,7 @@ final class HdImageLoader implements AutoCloseable {
                 prepared = this.prepare(image, lighting);
 
                 if (requested != this.generation) {
-                    // Dropped by clear() while it was being prepared: nobody will take it.
+                    // A preparation dropped by clear() is never taken.
                     prepared.free();
                 }
 
@@ -407,9 +411,8 @@ final class HdImageLoader implements AutoCloseable {
     }
 
     /**
-     * Starts preparing images in order on the worker threads, independent of the render thread: the workers keep up to
-     * {@link #SEQUENCE_PREPARED_BYTES} of buffers prepared ahead of the images taken, so a load keeps reading while the render thread is busy
-     * elsewhere (the map of a game start). Replaces a previous sequence.
+     * Starts preparing images in order on the worker threads, independent of the render thread. The workers keep up to
+     * {@link #SEQUENCE_PREPARED_BYTES} of buffers prepared ahead of the images taken. Replaces a previous sequence.
      *
      * @param images   the images in the order they will be taken
      * @param lighting whether the lighting layers are prepared

@@ -45,17 +45,14 @@ public final class CommandCard {
      * The slot state of an empty slot.
      */
     public static final int HIDDEN = 0;
-
     /**
      * The slot state of an enabled button.
      */
     public static final int ENABLED = 1;
-
     /**
      * The slot state of a disabled button.
      */
     public static final int DISABLED = 2;
-
     /**
      * The slot state of a button whose condition reached state without an established domain meaning.
      */
@@ -79,6 +76,7 @@ public final class CommandCard {
     private static final int WORKER_SET = ButtonSetIds.MIXED_WORKERS;
     private static final int CLOAK_SET = ButtonSetIds.MIXED_CLOAKABLE_UNITS;
     private static final int BURROW_SET = ButtonSetIds.MIXED_BURROWABLE_UNITS;
+
     /**
      * The Stop icon: a main order highlighting it gives way to the subunit's order highlight.
      */
@@ -124,6 +122,7 @@ public final class CommandCard {
 
         return count == converted.length ? converted : Arrays.copyOf(converted, count);
     }
+
 
     private final @NotNull ScrGameView view;
     private final @NotNull ButtonConditionEvaluator conditions;
@@ -269,7 +268,7 @@ public final class CommandCard {
      * Entries with no host array share the empty array. Rows whose condition or action cannot be resolved are skipped.
      *
      * @param set the button set from {@code 0} through {@code 249}
-     * @return the buttons; entries without buttons share one empty array, as their null pointers compare equal
+     * @return the buttons; entries without buttons share one empty array
      */
     private @NotNull ButtonDefinition @NotNull [] getButtons(int set) {
         HostButtonSets host = this.view.getGameContext().getHostButtonSets();
@@ -365,7 +364,7 @@ public final class CommandCard {
             int unitType = added.getId(type.getType());
             int index = 0;
 
-            // The button goes after every button up to its position, so the set's own buttons of the position stay ahead of it.
+            // The button goes after every button up to its position, the set's own buttons of the position included.
             while (index < merged.size() && merged.get(index).getPosition() <= button.getPosition()) {
                 index++;
             }
@@ -436,7 +435,7 @@ public final class CommandCard {
                 this.interfaceSet = ButtonSetTable.NO_SET;
             }
 
-            // A changed selection recomputes the card, which resets the shown set to 0xE4.
+            // A changed selection resets the shown set.
             this.displayedSet = ButtonSetTable.NO_SET;
         }
 
@@ -446,8 +445,7 @@ public final class CommandCard {
             this.changeButtons(requestedSet);
         }
 
-        // Entering placement sets button set 230 and targeting sets 229 whatever card was shown, including a
-        // Build submenu; leaving either mode returns to the unit's own set (228 = none chosen, 0xe4).
+        // Placement and targeting show their cancel sets over any card; leaving either mode clears the interface set.
         if (!replay && (placementMode || targetingMode) && selection.getCount() != 0) {
             this.interfaceSet = placementMode ? PLACEMENT_SET : TARGETING_SET;
         } else if (this.interfaceSet == PLACEMENT_SET || this.interfaceSet == TARGETING_SET) {

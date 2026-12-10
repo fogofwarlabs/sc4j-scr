@@ -9,7 +9,7 @@ import org.jetbrains.annotations.Nullable;
 /**
  * Finds the cursor context of the SC:R game screen's pointer by the native rules: the arrow while a trigger pauses the game, the edge scroll
  * while the camera scrolls toward an edge, the world interface's cursor over the map view, its minimap cursor over the minimap and the arrow
- * elsewhere on the console. The native cursor pictures of the contexts are {@link ScrCursorUtils}'.
+ * elsewhere on the console. {@link ScrCursorUtils} names the native cursor pictures of the contexts.
  */
 public final class ScrCursorResolver implements CursorResolver {
     /**

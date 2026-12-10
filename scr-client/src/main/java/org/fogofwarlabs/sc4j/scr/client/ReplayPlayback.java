@@ -186,9 +186,8 @@ public final class ReplayPlayback {
     /**
      * Runs the game frames of replay playback due at the current speed after some client time through the pacer: its tick duration is the
      * game's frame duration times the speed's slowdown, its speed multiplier the speed's. The frame stops the pass when it cannot run (the budget
-     * is spent, the game stopped), and the pacer drops the time a pass could not use down to one frame, so a slow host lags behind the requested
-     * speed instead of building an unbounded backlog. The unlimited speed is not paced ({@link #runUnpacedFrames}). Without a pacer (the game
-     * did not start) one frame runs, which reports why.
+     * is spent, the game stopped), and the pacer drops the time a pass could not use down to one frame. The unlimited speed is not paced
+     * ({@link #runUnpacedFrames}). Without a pacer (the game did not start) one frame runs.
      *
      * @param elapsedMilliseconds       the client time since the previous call
      * @param frameDurationMilliseconds the game's frame duration
@@ -246,8 +245,8 @@ public final class ReplayPlayback {
      * Runs the frames of a live game due by its native frame schedule through the pacer: the owed time is carried across passes until the lag
      * exceeds the lag limit, then the schedule restarts with one frame due ({@link OwedTimePolicy#withinLagLimit}). A pass runs at most
      * {@value #MAXIMUM_LIVE_FRAMES_PER_PASS} frames, and the time of further owed frames stays for the next passes. A frame that does not run, for
-     * example because a player's turn is missing, keeps its time, so a turn wait delays the schedule without discarding the owed time. A frame
-     * without duration is due {@value #UNTIMED_LIVE_FRAMES_PER_PASS} per pass. Without a pacer one frame runs.
+     * example for a missing turn, keeps its time. A frame without duration is due {@value #UNTIMED_LIVE_FRAMES_PER_PASS} per pass. Without a
+     * pacer one frame runs.
      *
      * @param elapsedMilliseconds       the client time since the previous pass
      * @param frameDurationMilliseconds the game frame duration
@@ -306,7 +305,7 @@ public final class ReplayPlayback {
     }
 
     /**
-     * Discards partially elapsed frame time, used when playback pauses or restarts: the pacer goes on without owed time.
+     * Discards the partially elapsed frame time: the pacer goes on without owed time.
      */
     void resetClock() {
         if (this.pacer != null) {

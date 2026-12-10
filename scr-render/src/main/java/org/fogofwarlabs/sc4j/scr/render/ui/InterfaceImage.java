@@ -16,6 +16,7 @@ public final class InterfaceImage {
      * The alpha of an opaque packed {@code 0xRRGGBBAA} color.
      */
     static final int OPAQUE = 0xFF;
+
     /**
      * The channel shifts of a packed {@code 0xRRGGBBAA} color.
      */

@@ -8,16 +8,17 @@ import java.io.IOException;
 import java.util.Arrays;
 
 /**
- * Tests target payload decoding independently of unit identity and order execution.
+ * Checks the target payload decoding of {@link ReplayTargetCommand}.
  */
 final class ReplayTargetCommandTest {
     private static final int RIGHT_CLICK = 0x14;
     private static final int TARGETED_ORDER = 0x15;
     private static final int RIGHT_CLICK_121 = 0x60;
     private static final int TARGETED_ORDER_121 = 0x61;
+    private static final int @NotNull [] TARGET_TYPES = {RIGHT_CLICK, TARGETED_ORDER, RIGHT_CLICK_121, TARGETED_ORDER_121};
+
     private static final int LEGACY_HANDLE_WIDTH = 2;
     private static final int HANDLE_WIDTH_121 = 4;
-    private static final int @NotNull [] TARGET_TYPES = {RIGHT_CLICK, TARGETED_ORDER, RIGHT_CLICK_121, TARGETED_ORDER_121};
     /**
      * The payload bytes besides the handle of a right click: x, y and unit type WORDs and the queue byte.
      */
@@ -26,6 +27,7 @@ final class ReplayTargetCommandTest {
      * The payload bytes besides the handle of a targeted order: the right-click fields and the order byte.
      */
     private static final int TARGETED_ORDER_FIELDS_SIZE = 8;
+
     private static final int UNIT_TYPE_NONE = 228;
 
     @Test
@@ -149,6 +151,7 @@ final class ReplayTargetCommandTest {
         ReplayTargetCommand target = ReplayTargetCommand.parse(new ReplayCommand(0, 0, TARGETED_ORDER, payload));
 
         Assertions.assertArrayEquals(original, payload);
+
         Arrays.fill(payload, (byte) 0);
 
         Assertions.assertEquals(0x1234, target.getX());

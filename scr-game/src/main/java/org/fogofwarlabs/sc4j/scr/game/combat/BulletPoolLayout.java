@@ -44,7 +44,11 @@ public final class BulletPoolLayout implements PoolLayout<Projectile> {
     }
 
     /**
-     * @return the index of the first slot's entity: {@code 0}, the native bullet index
+     * Returns the index of the first slot's entity of the pool: the entity indices run from it up to it plus the capacity minus one.
+     * <p>
+     * The default returns {@code 1}: a one-based pool.
+     *
+     * @return {@code 0}
      */
     @Override
     public int getIndexBase() {
@@ -55,7 +59,7 @@ public final class BulletPoolLayout implements PoolLayout<Projectile> {
      * Creates the entity factory of the pool of one game.
      *
      * @param context the setup, the map and the systems of the new game
-     * @return the factory of the bullet of each slot
+     * @return the created factory
      */
     @Override
     public @NotNull EntityFactory<? extends Projectile> createFactory(@NotNull SystemContext context) {
@@ -66,7 +70,7 @@ public final class BulletPoolLayout implements PoolLayout<Projectile> {
      * Creates the slot policy of the pool of one game.
      *
      * @param context the setup, the map and the systems of the new game
-     * @return a new native bullet list policy, used by this game's pool only
+     * @return the created policy, used by this game's pool only
      */
     @Override
     public @NotNull SlotPolicy createPolicy(@NotNull SystemContext context) {
@@ -74,10 +78,13 @@ public final class BulletPoolLayout implements PoolLayout<Projectile> {
     }
 
     /**
-     * Creates the growth of the pool of one game.
+     * Creates how the pool of one game grows while the game runs, from the pool capacity of the setup or the definition. The growth may read the
+     * state of a system of that game when the pool grows.
+     * <p>
+     * The default returns {@link PoolGrowth#FIXED}: the pool never grows.
      *
      * @param context the setup, the map and the systems of the new game
-     * @return {@link PoolGrowth#ON_REQUEST}: the projectile storage grows the pool to the counts it computes
+     * @return {@link PoolGrowth#ON_REQUEST}
      */
     @Override
     public @NotNull PoolGrowth createGrowth(@NotNull SystemContext context) {
@@ -85,7 +92,10 @@ public final class BulletPoolLayout implements PoolLayout<Projectile> {
     }
 
     /**
-     * Called when the pool of one game is created, before any system is attached: hands the allocator to the game.
+     * Called when the pool of one game is created, before any system is attached. The layout may hand the allocator to the part of its game that
+     * restores or writes the slot state; the owner of the kind claims the same allocator ({@link org.fogofwarlabs.sc4j.engine.game.Game#claimAllocator}).
+     * <p>
+     * The default does nothing.
      *
      * @param context   the setup, the map and the systems of the new game
      * @param allocator the allocator of the created pool

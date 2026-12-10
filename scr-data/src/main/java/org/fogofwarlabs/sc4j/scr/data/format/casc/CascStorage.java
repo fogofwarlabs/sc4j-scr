@@ -31,6 +31,7 @@ public final class CascStorage implements AutoCloseable {
      */
     private static final @NotNull String DATA_FILE_NAME_FORMAT = "data.%03d";
     private static final @NotNull String READ_ONLY_MODE = "r";
+
     /**
      * The build configuration key of the encoding file.
      */
@@ -39,6 +40,7 @@ public final class CascStorage implements AutoCloseable {
      * The build configuration key of the root file.
      */
     private static final @NotNull String ROOT_CONFIGURATION_KEY = "root";
+
     private static final int LOCAL_HEADER_SIZE = 30;
 
     /**
@@ -298,7 +300,7 @@ public final class CascStorage implements AutoCloseable {
     }
 
     private @NotNull RandomAccessFile openDataFile(int dataFileIndex) throws IOException {
-        // The HD image loader threads read concurrently; each data file handle serializes its own seek and read.
+        // Each data file handle serializes its own seek and read.
         synchronized (this.dataFiles) {
             RandomAccessFile dataFile = this.dataFiles.get(dataFileIndex);
 
@@ -363,8 +365,7 @@ public final class CascStorage implements AutoCloseable {
      *         However, implementers of this interface are strongly encouraged
      *         to make their {@code close} methods idempotent.
      * @implSpec Closes the storage: releases the parsed files, the root and encoding tables, the data file handles and the index, in
-     *         the reverse order of their acquisition. A closed storage reads no file, so an object that keeps a reference to it
-     *         after closing does not keep its tables alive.
+     *         the reverse order of their acquisition. A closed storage reads no file.
      */
     @Override
     public void close() {

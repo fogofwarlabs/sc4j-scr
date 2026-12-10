@@ -68,7 +68,7 @@ public final class CheckBoxUtils {
                             boolean hovered) throws IOException {
         boolean radio = ScrDialogControlUtils.getType(control) == ScrControlType.RADIOBUTTON;
         float size = getBoxSize(canvas, sheetPath, radio);
-        // The check-box initialization grows a lower control to the box size (the tips page's 12-pixel box), so its text has room.
+        // A check box is at least as tall as its box.
         float height = radio ? control.getHeight() : Math.max(control.getHeight(), size);
         int boxY = (int) (height - size) / 2;
         int frame;

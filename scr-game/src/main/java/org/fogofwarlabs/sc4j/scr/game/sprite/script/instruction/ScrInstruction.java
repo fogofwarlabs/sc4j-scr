@@ -29,8 +29,8 @@ public abstract class ScrInstruction extends AnimationInstruction {
     }
 
     /**
-     * Returns the number of instructions a part of the game that this instruction calls may run, as the interpreter passes it on: what the budget of
-     * a bounded update still allows, or no bound.
+     * Returns the number of instructions that a routine called by this instruction may run: the rest of the budget of a bounded
+     * update, or no bound.
      *
      * @param context the running animation of the image
      * @return the remaining budget, {@link Integer#MAX_VALUE} for an unbounded update

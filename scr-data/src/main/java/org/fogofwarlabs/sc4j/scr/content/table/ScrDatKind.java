@@ -101,6 +101,39 @@ public enum ScrDatKind {
      */
     private static final @NotNull String PROPERTY_NAME_PREFIX = "scr.";
 
+    /**
+     * Creates the name of the SC:R property of a DAT field: {@link #PROPERTY_NAME_PREFIX} and the ASCII letters and digits of the field name in
+     * lower camel case.
+     *
+     * @param fieldName the field name
+     * @return the property name
+     */
+    private static @NotNull String createPropertyName(@NotNull String fieldName) {
+        StringBuilder name = new StringBuilder(PROPERTY_NAME_PREFIX);
+        boolean wordStart = false;
+
+        for (int index = 0; index < fieldName.length(); index++) {
+            char character = fieldName.charAt(index);
+
+            if (character > Byte.MAX_VALUE || !Character.isLetterOrDigit(character)) {
+                wordStart = name.length() > PROPERTY_NAME_PREFIX.length();
+
+                continue;
+            }
+
+            if (name.length() == PROPERTY_NAME_PREFIX.length()) {
+                name.append(Character.toLowerCase(character));
+            } else {
+                name.append(wordStart ? Character.toUpperCase(character) : character);
+            }
+
+            wordStart = false;
+        }
+
+        return name.toString();
+    }
+
+
     private final @NotNull ContentKind<?> contentKind;
 
     private final @NotNull List<@NotNull String> fields;
@@ -135,38 +168,6 @@ public enum ScrDatKind {
         this.firstTypes = firstTypes;
 
         this.properties = properties;
-    }
-
-    /**
-     * Creates the name of the SC:R property of a DAT field: {@link #PROPERTY_NAME_PREFIX} and the ASCII letters and digits of the field name in
-     * lower camel case.
-     *
-     * @param fieldName the field name
-     * @return the property name
-     */
-    private static @NotNull String createPropertyName(@NotNull String fieldName) {
-        StringBuilder name = new StringBuilder(PROPERTY_NAME_PREFIX);
-        boolean wordStart = false;
-
-        for (int index = 0; index < fieldName.length(); index++) {
-            char character = fieldName.charAt(index);
-
-            if (character > Byte.MAX_VALUE || !Character.isLetterOrDigit(character)) {
-                wordStart = name.length() > PROPERTY_NAME_PREFIX.length();
-
-                continue;
-            }
-
-            if (name.length() == PROPERTY_NAME_PREFIX.length()) {
-                name.append(Character.toLowerCase(character));
-            } else {
-                name.append(wordStart ? Character.toUpperCase(character) : character);
-            }
-
-            wordStart = false;
-        }
-
-        return name.toString();
     }
 
     /**

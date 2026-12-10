@@ -343,6 +343,7 @@ public final class ComputerDefense {
         }
 
         regions.setFlags(unitIndex, regions.getFlags(unitIndex) | ComputerRegionStates.FLAG_HIT);
+
         this.respond(phase, unit, attacker, direct, limit);
     }
 
@@ -496,9 +497,8 @@ public final class ComputerDefense {
     }
 
     /**
-     * Exposes a disabled unit, or an immobile unit that cannot attack, to the computer units around it. The order
-     * dispatcher runs it for such a unit (a disabled unit then does nothing else); each time the main order timer
-     * expires (every {@code 15} frames) a locked-down, maelstrommed or unarmed unit runs the first pass of {@link #alertAround}.
+     * Exposes a disabled unit, or an immobile unit that cannot attack, to the computer units around it: each time the main
+     * order timer expires (every {@code 15} frames), a locked-down, maelstrommed or unarmed unit runs the first exposure pass.
      *
      * @param unit the exposed unit
      */

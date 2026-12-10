@@ -17,45 +17,9 @@ final class LobbyResolutionTeamTest {
     private static final int COMPUTER_SLOT = 4;
     private static final int SEED = 12345;
 
-    @Test
-    void resolve_should_make_teammates_command_their_leader_slot() {
-        LobbyResolution.Result result = LobbyResolution.resolve(createTable(), createOptions(), SEED);
-        int leader = findPlayerSlot(result, 0);
-        int follower = findPlayerSlot(result, 1);
-
-        Assertions.assertTrue(leader >= 0 && follower >= 0, "both humans keep a record");
-        Assertions.assertEquals(leader, result.getCommandSlots()[leader], "the leader commands itself");
-        Assertions.assertEquals(leader, result.getCommandSlots()[follower], "the teammate commands the leader's slot");
-    }
-
-    @Test
-    void resolve_should_keep_the_network_colors_in_the_slots_when_teams_are_placed() {
-        LobbyResolution.Table table = createTable();
-
-        for (int slot = 0; slot < PlayerTable.PLAYABLE_PLAYER_SLOTS; slot++) {
-            table.lobbyColor[slot] = slot;
-        }
-
-        LobbyResolution.Result result = LobbyResolution.resolve(table, createOptions(), SEED);
-        int computer = -1;
-
-        for (int slot = 0; slot < PlayerTable.PLAYABLE_PLAYER_SLOTS; slot++) {
-            if (result.getRecords()[slot].getType() == PlayerTypes.COMPUTER) {
-                computer = slot;
-            }
-        }
-
-        Assertions.assertTrue(computer >= 0 && computer != COMPUTER_SLOT, "the computer leader leaves its lobby slot");
-
-        for (int slot = 0; slot < PlayerTable.PLAYABLE_PLAYER_SLOTS; slot++) {
-            Assertions.assertEquals(slot, result.getColorIds()[slot], "slot " + slot + " keeps its network color");
-            Assertions.assertEquals(LobbyResolution.getColorRgb(slot), result.getCustomColors()[slot], "slot " + slot + " keeps its custom color");
-        }
-    }
-
     /**
-     * Creates a lobby with four open start slots: two humans (ids 0 and 1) in slots 0 and 1 form team 1, a computer in slot
-     * 4 forms team 2, and the other slots are open.
+     * Creates a lobby with four open start slots: two humans (ids 0 and 1) in slots 0 and 1 form team 1, a computer in slot 4 forms team 2,
+     * and the other slots are open.
      *
      * @return the lobby table
      */
@@ -96,5 +60,42 @@ final class LobbyResolutionTeamTest {
         }
 
         return -1;
+    }
+
+
+    @Test
+    void resolve_should_make_teammates_command_their_leader_slot() {
+        LobbyResolution.Result result = LobbyResolution.resolve(createTable(), createOptions(), SEED);
+        int leader = findPlayerSlot(result, 0);
+        int follower = findPlayerSlot(result, 1);
+
+        Assertions.assertTrue(leader >= 0 && follower >= 0, "both humans keep a record");
+        Assertions.assertEquals(leader, result.getCommandSlots()[leader], "the leader commands itself");
+        Assertions.assertEquals(leader, result.getCommandSlots()[follower], "the teammate commands the leader's slot");
+    }
+
+    @Test
+    void resolve_should_keep_the_network_colors_in_the_slots_when_teams_are_placed() {
+        LobbyResolution.Table table = createTable();
+
+        for (int slot = 0; slot < PlayerTable.PLAYABLE_PLAYER_SLOTS; slot++) {
+            table.lobbyColor[slot] = slot;
+        }
+
+        LobbyResolution.Result result = LobbyResolution.resolve(table, createOptions(), SEED);
+        int computer = -1;
+
+        for (int slot = 0; slot < PlayerTable.PLAYABLE_PLAYER_SLOTS; slot++) {
+            if (result.getRecords()[slot].getType() == PlayerTypes.COMPUTER) {
+                computer = slot;
+            }
+        }
+
+        Assertions.assertTrue(computer >= 0 && computer != COMPUTER_SLOT, "the computer leader leaves its lobby slot");
+
+        for (int slot = 0; slot < PlayerTable.PLAYABLE_PLAYER_SLOTS; slot++) {
+            Assertions.assertEquals(slot, result.getColorIds()[slot], "slot " + slot + " keeps its network color");
+            Assertions.assertEquals(LobbyResolution.getColorRgb(slot), result.getCustomColors()[slot], "slot " + slot + " keeps its custom color");
+        }
     }
 }

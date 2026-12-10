@@ -76,8 +76,6 @@ public final class ScrProductionSystem implements ProductionSystem {
 
     /**
      * Resolves what this system uses from the game. Called once, after every system exists.
-     * <p>
-     * Binds the SC:R game system of the game.
      *
      * @param game the game
      */
@@ -90,7 +88,7 @@ public final class ScrProductionSystem implements ProductionSystem {
      * Returns how many entries a producer's queue holds at most.
      *
      * @param producer the producing unit
-     * @return the queue capacity, {@code 0} for a unit that trains nothing; every SC:R unit has the native queue of {@link Unit#BUILD_QUEUE_SLOTS}
+     * @return the queue capacity, {@code 0} for a unit that trains nothing
      */
     @Override
     public int getQueueCapacity(org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit producer) {
@@ -173,7 +171,7 @@ public final class ScrProductionSystem implements ProductionSystem {
     }
 
     /**
-     * Returns the ticks the front entry of a producer's queue takes in all, so that its progress is the share of this time that has passed.
+     * Returns the total ticks of the front entry of a producer's queue.
      *
      * @param producer the producing unit
      * @return the ticks of the front entry, {@code 0} for an empty queue
@@ -216,7 +214,7 @@ public final class ScrProductionSystem implements ProductionSystem {
      * Returns what training a unit type costs.
      *
      * @param type the unit type
-     * @return the cost: the {@code units.dat} minerals and gas
+     * @return the cost
      * @throws IllegalStateException if the system is not attached
      * @throws NullPointerException  if the world was built without game data
      */
@@ -234,7 +232,7 @@ public final class ScrProductionSystem implements ProductionSystem {
      * Returns the capacity of each kind a trained unit of a type uses.
      *
      * @param type the unit type
-     * @return the capacity amounts, of the kinds the type uses any of: the supply the native supply test counts ({@link SupplyCheck#getRequiredSupply})
+     * @return the capacity amounts, of the kinds the type uses any of
      * @throws IllegalStateException if the system is not attached
      * @throws NullPointerException  if the world was built without game data
      */
@@ -247,8 +245,7 @@ public final class ScrProductionSystem implements ProductionSystem {
 
 
     /**
-     * Checks whether a producer may queue a unit type now, by the rules {@link #enqueueUnit} applies. The owner of the producer is the player
-     * the check is for.
+     * Checks whether a producer may queue a unit type for its owner, by the rules {@link #enqueueUnit} applies.
      *
      * @param producer the producing unit
      * @param type     the unit type to make
@@ -263,8 +260,7 @@ public final class ScrProductionSystem implements ProductionSystem {
     }
 
     /**
-     * Checks whether an accepted entry of a unit type would wait for its owner's capacity when it comes to the front, for a warning before the
-     * player queues it.
+     * Checks whether an accepted entry of a unit type would wait for its owner's capacity when it comes to the front.
      *
      * @param producer the producing unit
      * @param type     the unit type to make
@@ -278,9 +274,7 @@ public final class ScrProductionSystem implements ProductionSystem {
     }
 
     /**
-     * Adds a unit to train, build or morph at the end of a producer's queue after checking it ({@link #checkTraining}); the cost is spent now.
-     * <p>
-     * The entry is the native queue push ({@link UnitProduction#pushBuildQueue}), which tests and spends the cost itself.
+     * Adds a unit to train, build or morph at the end of a producer's queue after checking it ({@link #checkTraining}); its cost is spent at once.
      *
      * @param producer the producing unit
      * @param type     the unit type to make
@@ -299,27 +293,17 @@ public final class ScrProductionSystem implements ProductionSystem {
     }
 
     /**
-     * Adds a unit to train, build or morph at the end of a producer's queue for the request of an action: the training of the player actions
-     * ({@link org.fogofwarlabs.sc4j.engine.action.PlayerActions#train}), which checked before that the request's player owns the producer. A
-     * preview request ({@link ActionRequest#isPreview()}) is only checked and changes nothing; the player actions check a training with it. A game
-     * whose production rules depend on the command that carries the request, such as its own command checks, overrides this form.
+     * Adds a unit to train, build or morph at the end of a producer's queue for the request of an action
+     * ({@link org.fogofwarlabs.sc4j.engine.action.PlayerActions#train}), which has checked that the request's player owns the producer. A preview
+     * request ({@link ActionRequest#isPreview()}) is only checked and changes nothing. A game whose production rules depend on the command that
+     * carries the request overrides this method.
      * <p>
-     * A request of the native Train, Unit Morph or Building Morph command gets the form of the command; an executing one pushes the type
-     * ({@link UnitProduction#pushBuildQueue}), whose refusal shows the text of its failed cost test, and a preview checks the queue entry in its
-     * place ({@link #checkTraining}):
-     * <ul>
-     *     <li>Train: the production requirements of the producer's owner ({@link ScrRequirementSystem#checkBuild}) and whether the type is a
-     *     queue type, then the queue push and the Train secondary order.</li>
-     *     <li>Unit Morph: a Hydralisk morphs into a Lurker after the Lurker Aspect technology-use test
-     *     ({@link ScrRequirementSystem#checkTechnologyUse}), a Larva or Mutalisk after the production requirements; then a unit that does not
-     *     morph already pushes the type and takes the Zerg Unit Morph order, with the instruction limit of the current frame.</li>
-     *     <li>Building Morph: a native type from the Infested Command Center through the Cerebrate Daggoth or an added type that a Zerg building
-     *     morphs into ({@link ScrUnitTypeView#isBuildingMorphType}), at a unit of a native type in that range, after the production requirements;
-     *     then the building pushes the type and takes the Zerg Building Morph order unless it has it already, with the instruction limit of the
-     *     current frame. The building's cost is spent when the morph starts ({@link UnitConstruction#startZergBuildingMorph}).</li>
-     * </ul>
-     * A request without native command is checked ({@link #checkTraining}) for a preview and adds the entry
-     * ({@link #enqueueUnit(org.fogofwarlabs.sc4j.engine.entity.Unit, UnitType)}) otherwise.
+     * The default checks a preview ({@link #checkTraining}) and adds the entry of an executing request ({@link #enqueueUnit(org.fogofwarlabs.sc4j.engine.entity.Unit, UnitType)}).
+     * <p>
+     * A request of the native Train, Unit Morph or Building Morph command is checked by the rules of the command; an executing one pushes the
+     * type ({@link UnitProduction#pushBuildQueue}) and gives the producer the order of the command, and a refused push shows the text of its
+     * failed cost test. The cost of a Building Morph is spent when the morph starts ({@link UnitConstruction#startZergBuildingMorph}). A request
+     * without a native command is handled as the default does.
      *
      * @param request  the request of the action: the issuing player, the command that carries it and whether it is a preview
      * @param producer the producing unit
@@ -343,8 +327,6 @@ public final class ScrProductionSystem implements ProductionSystem {
 
     /**
      * Cancels one entry of a producer's queue; the later entries move up.
-     * <p>
-     * The native cancellation of a queue entry ({@link UnitLifecycle#cancelBuildQueueEntry}) with the instruction limit of the current frame.
      *
      * @param producer the producing unit
      * @param slot     the queue slot
@@ -370,19 +352,18 @@ public final class ScrProductionSystem implements ProductionSystem {
     }
 
     /**
-     * Cancels one entry of a producer's queue for the request of an action: the cancel of the player actions
-     * ({@link org.fogofwarlabs.sc4j.engine.action.PlayerActions#cancel}) for a producer that is not under construction, which checked before that
-     * the request's player owns the producer; the later entries move up. A preview request ({@link ActionRequest#isPreview()}) is only checked and
-     * changes nothing. A game whose production rules depend on the command that carries the request overrides this form.
+     * Cancels one entry of a producer's queue for the request of an action ({@link org.fogofwarlabs.sc4j.engine.action.PlayerActions#cancel}
+     * for a producer that is not under construction), which has checked that the request's player owns the producer; the later entries move up.
+     * A preview request ({@link ActionRequest#isPreview()}) is only checked and changes nothing. A game whose production rules depend on the
+     * command that carries the request overrides this method.
      * <p>
-     * A request of the native Cancel Train command cancels in the form of the command: a unit without the completed status and a Larva,
-     * Mutalisk, Hydralisk, Hatchery, Lair, Spire or Creep Colony cancel nothing; the slot is the command's WORD, where {@code 254} names the last
-     * occupied entry, and a slot outside the queue, such as {@code 255}, or an empty one cancels nothing; an executing request cancels the entry by
-     * the native cancellation ({@link UnitLifecycle#cancelBuildQueueEntry}) with the instruction limit of the current frame. Cancel Build and Cancel
-     * Morph go to the construction system's cancel of the request
-     * ({@link ConstructionSystem#cancelConstruction(ActionRequest, org.fogofwarlabs.sc4j.engine.entity.Unit)}). A request without native command
-     * is answered by whether the slot holds an entry for a preview and cancels the entry otherwise
+     * The default answers a preview by whether the slot holds an entry ({@link #getQueueLength}) and cancels the entry of an executing request
      * ({@link #cancel(org.fogofwarlabs.sc4j.engine.entity.Unit, int)}).
+     * <p>
+     * A request of the native Cancel Train command is checked by the rules of the command, whose slot {@code 254} names the last occupied entry;
+     * a slot outside the queue or an empty one cancels nothing. Cancel Build and Cancel Morph go to the construction system
+     * ({@link ConstructionSystem#cancelConstruction(ActionRequest, org.fogofwarlabs.sc4j.engine.entity.Unit)}). A request without a native command is
+     * handled as the default does.
      *
      * @param request  the request of the action: the issuing player, the command that carries it and whether it is a preview
      * @param producer the producing unit

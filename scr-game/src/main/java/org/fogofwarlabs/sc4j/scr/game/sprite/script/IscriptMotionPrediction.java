@@ -51,8 +51,9 @@ public final class IscriptMotionPrediction {
     }
 
     /**
-     * Predicts the positions of a moving unit: switches a copy of its main image script to the Walking animation, then turns the unit toward its
-     * movement waypoint and moves it frame by frame with the speed the mode-one script yields, sampling the position every {@code frameCount} frames.
+     * Predicts the positions of a moving unit: switches a copy of its main image script to the Walking animation, then turns the
+     * unit toward its movement waypoint and moves it frame by frame with the speed the mode-one script yields, sampling the
+     * position every {@code frameCount} frames.
      *
      * @param game             the game, whose random generator the script draws
      * @param unit             the moving unit

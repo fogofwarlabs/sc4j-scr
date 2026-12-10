@@ -22,10 +22,12 @@ import java.util.Arrays;
 final class UnitsDatTest {
     private static final int MARINE = ScrUnitIds.TERRAN_MARINE;
     private static final int HYDRALISK = ScrUnitIds.ZERG_HYDRALISK;
+
     /**
      * The number of unit types, the length of the target acquisition range column.
      */
     private static final int UNIT_COUNT = 228;
+
     /**
      * The file offset of the interleaved placement box block.
      */
@@ -38,6 +40,7 @@ final class UnitsDatTest {
      * The file offset of the interleaved unit dimension block.
      */
     private static final int DIMENSION_BLOCK_OFFSET = 12580;
+
     /**
      * The size of one slot of two interleaved WORDs.
      */
@@ -199,7 +202,6 @@ final class UnitsDatTest {
 
         Assertions.assertNotNull(activeUnitsTable);
 
-        // The native units.dat descriptor and its consumers establish these blocks.
         for (int unitIndex = 0; unitIndex < UnitsDat.UNIT_COUNT; unitIndex++) {
             int placementOffset = PLACEMENT_BLOCK_OFFSET + unitIndex * WORD_PAIR_SIZE;
             int width = Short.toUnsignedInt(data.getShort(placementOffset));
@@ -233,7 +235,7 @@ final class UnitsDatTest {
 
         Assertions.assertNotNull(activeUnitsTable);
 
-        // The native add-on placement reads index adjacent WORDs with (unitType - 106) * 4.
+        // Each add-on slot holds two adjacent WORDs, indexed by the unit type minus 106.
         for (int addonIndex = 0; addonIndex < UnitsDat.INFESTATION_UNIT_COUNT; addonIndex++) {
             int addonOffset = ADDON_BLOCK_OFFSET + addonIndex * WORD_PAIR_SIZE;
             int horizontal = Short.toUnsignedInt(data.getShort(addonOffset));

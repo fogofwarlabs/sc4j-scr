@@ -16,9 +16,10 @@ import java.io.IOException;
 
 /**
  * A game extension of the tests, named by the service file of the tests, that creates a plugin only while a thread counts with it
- * ({@link #count}): the plugin observes every write of the EUD address space and reads the memory around each written DWORD. It counts the writes
- * it heard and writes its count with the game snapshot, unless the counting gives it no snapshot form, which keeps its game from snapshots.
- * Without counting it creates no plugin, so the other tests run without one.
+ * ({@link #count}).
+ * <p>
+ * The plugin observes every write of the EUD address space, reads the memory around each written DWORD, counts the writes it heard and writes its
+ * count with the game snapshot unless the counting gives it no snapshot form.
  */
 public final class MemoryReadingPluginSource implements ScrGameExtension {
     /**
@@ -104,7 +105,9 @@ public final class MemoryReadingPluginSource implements ScrGameExtension {
         }
 
         /**
-         * Tests whether this part can write and read its state in its game: as the counting says.
+         * Tests whether this part can write and read its state in its game. If any part returns {@code false}, the game takes no snapshot
+         * ({@link org.fogofwarlabs.sc4j.engine.game.Game#canSnapshot()}). A part made of other contributors answers for them too. The answer does not
+         * change once the game's systems are attached.
          *
          * @return {@code true} if this part can write and read its state, {@code false} otherwise
          */
@@ -114,7 +117,7 @@ public final class MemoryReadingPluginSource implements ScrGameExtension {
         }
 
         /**
-         * Writes this part of the simulation state: the writes the plugin heard.
+         * Writes this part of the simulation state.
          *
          * @param writer the writer of the snapshot
          * @throws IllegalStateException if the counting gives the plugin no snapshot form
@@ -132,7 +135,7 @@ public final class MemoryReadingPluginSource implements ScrGameExtension {
          * Reads this part of the simulation state back, replacing the current values.
          *
          * @param reader the reader of the snapshot
-         * @throws IOException           if the snapshot ends early
+         * @throws IOException           if the snapshot ends early or its values do not fit this part
          * @throws IllegalStateException if the counting gives the plugin no snapshot form
          */
         @Override

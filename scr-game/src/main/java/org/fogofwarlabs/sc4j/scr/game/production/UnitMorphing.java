@@ -342,8 +342,7 @@ public final class UnitMorphing {
 
         int previousBaseType = this.game.getBaseType(unit.getPreviousUnitType());
 
-        if (!paired && previousBaseType != ScrUnitIds.ZERG_COCOON &&
-            units.getUnknownByte(unit.getUnitId()) == UnitSpells.HOVERING_UNKNOWN_BYTE) {
+        if (!paired && previousBaseType != ScrUnitIds.ZERG_COCOON && units.getUnknownByte(unit.getUnitId()) == UnitSpells.HOVERING_UNKNOWN_BYTE) {
             positionY -= HOVERING_BIRTH_LIFT;
         } else if (!paired && previousBaseType != ScrUnitIds.ZERG_COCOON && (unit.getStatus() & UnitStatusFlags.FLYING) != 0) {
             positionY -= FLYING_BIRTH_LIFT;
@@ -431,7 +430,7 @@ public final class UnitMorphing {
             retainedCloakData = mainImage.getModifierData1();
         }
 
-        // Leave spatial state alone while the sprite is hidden, for example a removed refinery restored to a geyser inside order Die.
+        // Removes the spatial state only while the sprite is not hidden.
         if ((sprite.getFlags() & Sprite.FLAG_HIDDEN) == 0) {
             spatialIndex.remove(unit);
 

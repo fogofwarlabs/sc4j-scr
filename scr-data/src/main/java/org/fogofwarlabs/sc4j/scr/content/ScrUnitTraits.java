@@ -11,9 +11,8 @@ import java.util.function.Function;
 
 /**
  * Derives the unit trait columns of the SC:R content ({@link ScrUnitTypeView.TraitColumn}): the per-type values of the SC:R rules that no
- * {@code units.dat} field holds. The content importer registers them as SC:R properties of the unit types, so every game reads its own
- * columns through its {@link ScrUnitTypeView}; a unit type table parsed outside a game reads the same values from {@link #createColumns()}.
- * The simulation reads the traits only through a type view.
+ * {@code units.dat} field holds. The content importer registers them as unit type properties ({@link #getProperty}); a unit type table
+ * parsed outside a game reads the same values from {@link #createColumns()}.
  */
 public final class ScrUnitTraits {
     /**
@@ -41,6 +40,7 @@ public final class ScrUnitTraits {
      * The base hangar capacity of a Reaver type.
      */
     private static final int REAVER_CAPACITY = 5;
+
     /**
      * The unit types {@code ZERG_LAIR + bit} that a Zerg building morphs into: Lair, Hive, Greater Spire, Spore Colony and Sunken Colony.
      */
@@ -49,12 +49,13 @@ public final class ScrUnitTraits {
      * The highest bit of {@link #BUILDING_MORPH_TYPES}, the offset of the Sunken Colony from the Lair.
      */
     private static final int BUILDING_MORPH_LAST_OFFSET = 14;
+
     /**
      * The first unit type of the rally producer bit mask.
      */
     private static final int RALLY_PRODUCER_BASE = 0x6A;
     /**
-     * The last bit index of that mask.
+     * The highest bit of {@link #RALLY_PRODUCER_MASK}.
      */
     private static final int RALLY_PRODUCER_LAST_BIT = 0x3D;
     /**
@@ -62,6 +63,7 @@ public final class ScrUnitTraits {
      * Command Center, Hatchery, Lair, Hive, Nexus, Robotics Facility, Gateway and Stargate.
      */
     private static final long RALLY_PRODUCER_MASK = 0x204300000F0001A1L;
+
     /**
      * The unit types {@code ZERG_LARVA + bit} of the Larva and the eggs: Larva, Egg, Cocoon and Lurker Egg.
      */

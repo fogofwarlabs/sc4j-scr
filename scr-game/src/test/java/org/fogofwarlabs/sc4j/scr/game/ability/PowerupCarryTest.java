@@ -32,21 +32,21 @@ import java.nio.file.Files;
 final class PowerupCarryTest {
     private static final int STEP_HOST_TICKS = 42;
     private static final int START_FRAME = 100;
+    private static final int FLAG_CREATION_FRAMES = 20;
+    private static final int PICKUP_FRAMES = 10;
+    private static final int RETURN_FRAMES = 3;
+
     private static final int TRIGGER_CLOCK_TICKS = 600;
     /**
      * The game-context offset of the elapsed game-clock DWORD in the EUD game-data block.
      */
     private static final int ELAPSED_CLOCK_OFFSET = 0xE608;
-    private static final int FLAG_CREATION_FRAMES = 20;
-    private static final int PICKUP_FRAMES = 10;
-    private static final int RETURN_FRAMES = 3;
 
     private static final int POWERUP_CARRYING_FLAG = 0x4;
     private static final int NOTHING_ORDER = 23;
     private static final int POWERUP_IDLE_ORDER = 97;
     private static final int RETURNED_FLAG_ORDER = 17;
     private static final int CARRIED_FLAG_IMAGE = 392;
-
 
     @Test
     void enemy_worker_picks_up_flag_and_drops_it_when_killed() throws Exception {
@@ -114,7 +114,7 @@ final class PowerupCarryTest {
             Assertions.assertNotNull(flag, "A beacon created a Flag.");
             Assertions.assertNotNull(worker, "An enemy worker exists.");
 
-            // The map's own triggers remove the Flags; they are not part of this test.
+            // Clears the map's own triggers, which remove the Flags.
             ScrTriggerContext playerTriggers = game.getTriggerContext();
 
             Assertions.assertNotNull(playerTriggers);
@@ -147,7 +147,6 @@ final class PowerupCarryTest {
             Sprite hiddenFlagSprite = flag.getSpriteOrNull();
 
             Assertions.assertNotNull(hiddenFlagSprite);
-
             Assertions.assertNotEquals(0, hiddenFlagSprite.getFlags() & Sprite.FLAG_HIDDEN, "Picking up the Flag hides it.");
             Assertions.assertEquals(NOTHING_ORDER, flag.getPrimaryOrder());
 
@@ -183,7 +182,6 @@ final class PowerupCarryTest {
             Sprite flagSprite = flag.getSpriteOrNull();
 
             Assertions.assertNotNull(flagSprite);
-
             Assertions.assertEquals(0, flagSprite.getFlags() & Sprite.FLAG_HIDDEN, "The hidden PowerupIdle shows the Flag again.");
         }
     }

@@ -60,11 +60,7 @@ import java.io.IOException;
 import java.util.*;
 
 /**
- * Tests the SC:R game as the game system of an engine game: the random generator of the setup seed, the frame counter, the tick rate, the frame
- * sequence, the pool sizes, the scenario, map archive and replay sections of the setup, the replay sections, save gate and snapshot gate of the
- * game, the views of the SC:R systems under the engine system keys, the data-owning systems, the state hash, the state snapshot of the game
- * system's own part, a capture of the snapshot that changes nothing, the rebuild of the local state and the round trip of the whole game through
- * the engine state snapshot.
+ * Checks the SC:R game as the game system of an engine game: its setup, systems, state hash, state snapshot and local state rebuild.
  */
 final class GameTest {
     private static final int FRAME = 5;
@@ -147,8 +143,7 @@ final class GameTest {
     }
 
     /**
-     * Rebuilds the local state of a game as a restore does once it read the game from a snapshot: with the state hash of the read game, which
-     * every rebuild must keep.
+     * Rebuilds the local state of a game as a restore does, with the current state hash of the game.
      *
      * @param game the game
      */
@@ -277,9 +272,8 @@ final class GameTest {
     }
 
     /**
-     * Plays a replay as the replay viewer does with a player that seeks back, whose timeline captures the whole game through the engine state
-     * snapshot, restores the newest snapshot before the ticks it ran on and checks that the restored game is at the captured tick with the hash
-     * and the local state ({@link #describeLocalState}) the game had there and runs the same ticks again up to where it was.
+     * Plays a replay with a player that seeks back, restores the newest timeline snapshot before the played ticks and checks that the restored
+     * game has the captured tick, state hash and local state ({@link #describeLocalState}) and reruns the played ticks with the same state hashes.
      *
      * @param gameData the installed game data, which must stay open while the runtime is used
      * @param replay   the replay resource

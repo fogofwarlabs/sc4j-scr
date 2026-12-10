@@ -8,8 +8,7 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 /**
- * Tests the names of the SC:R resource keys: file and asset keys, the paths they hold as hexadecimal digits, the files of the image names and
- * the palette files of the tilesets.
+ * Checks the file, asset, image and tileset palette key names of {@link ScrResourceKeys}.
  */
 final class ScrResourceKeysTest {
     private static final @NotNull String CURSOR = "cursor/arrow.dds.grp";

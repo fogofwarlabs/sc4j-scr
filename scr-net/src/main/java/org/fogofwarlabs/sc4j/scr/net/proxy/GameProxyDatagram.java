@@ -17,8 +17,8 @@ import java.util.Arrays;
  * <p>
  * Parsing retains the original bytes, including duplicate fields, and merges every occurrence of the nested {@code AddressInfo}
  * message into its seven fields; malformed address information stays in the retained bytes but cannot be used for routing.
- * Groups and malformed outer fields are rejected by this bounded decoder. This codec builds probe answers, but it does not
- * authenticate a datagram, select its route or establish a network session.
+ * Groups and malformed outer fields are rejected. The codec builds probe answers; it does not authenticate a datagram, select
+ * its route or establish a network session.
  */
 public final class GameProxyDatagram {
     /**
@@ -122,6 +122,7 @@ public final class GameProxyDatagram {
         long[] values = new long[FIELD_SLOTS];
 
         output.writeBytes(payload);
+
         values[TYPE_FIELD]           = TYPE_DATA;
         values[ALTERNATE_TYPE_FIELD] = TYPE_DATA;
 
@@ -160,6 +161,7 @@ public final class GameProxyDatagram {
         int presentFields = 1 << TYPE_FIELD;
 
         output.writeBytes(payload);
+
         values[TYPE_FIELD]           = TYPE_DATA;
         values[ALTERNATE_TYPE_FIELD] = TYPE_DATA;
 

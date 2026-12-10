@@ -16,8 +16,7 @@ public interface ScrImageSheet {
     int getFrameCount();
 
     /**
-     * Returns one frame as a one-frame indexed sheet. The same instance is returned while the frame's pixels are unchanged, so what a renderer
-     * makes of a frame can be kept under that instance.
+     * Returns one frame as a one-frame indexed sheet. The same instance is returned while the frame's pixels are unchanged.
      *
      * @param frameIndex the frame index, {@code 0} up to {@link #getFrameCount()} minus one
      * @return the one-frame sheet

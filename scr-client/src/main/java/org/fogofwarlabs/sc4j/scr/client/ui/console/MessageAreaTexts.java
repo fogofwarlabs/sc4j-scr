@@ -29,10 +29,8 @@ import java.util.Locale;
  * While the presenter presents map texts ({@link ScrTextPresenter#presentsMapTexts}), a rotating line or the system line whose bytes a memory
  * write changed is presented by itself once its bytes stayed the same for {@value #SETTLED_LINE_MILLISECONDS} milliseconds, and shows its
  * shown text only while its bytes stay the same; changed bytes whose shown text the presenter already has
- * ({@link ScrTextPresenter#findPresentedMapText}), such as a row whose numbers changed, show it at once. A text the game writes to the system
- * line shows its bytes, and the system line stays watched, so a map that has the game write the line and then writes its own bytes over it
- * in each frame shows the shown text of its bytes. A rotating line or the system line that already shows a text when this instance is
- * created, such as a text a map wrote in the first frames before the console existed, is watched the same way.
+ * ({@link ScrTextPresenter#findPresentedMapText}) show it at once. A text the game writes to the system line shows its bytes, and the system
+ * line stays watched. A rotating line or the system line that already shows a text when this instance is created is watched the same way.
  * <p>
  * While the presenter shows the original texts ({@link ScrTextPresenter#showsOriginalTexts}), every line shows its bytes, and the shown texts
  * show again after.
@@ -106,7 +104,9 @@ final class MessageAreaTexts implements MessageLines.TextListener {
                 int start = 0;
 
                 for (int end : layout.breakLines(bytes)) {
-                    wrapped.add(new MessageSubstitute(LegacyTextUtils.decode(bytes, start, Math.min(end - start, LINE_TEXT_LIMIT)), pieceStyle, pieceColor));
+                    String piece = LegacyTextUtils.decode(bytes, start, Math.min(end - start, LINE_TEXT_LIMIT));
+
+                    wrapped.add(new MessageSubstitute(piece, pieceStyle, pieceColor));
 
                     int nextStyle = MessageLines.findNextPieceStyle(bytes, start, end, pieceStyle);
 
@@ -185,7 +185,8 @@ final class MessageAreaTexts implements MessageLines.TextListener {
      * @param target    the text language of the client
      * @param chatTexts the shown texts of the game's chat lines
      */
-    MessageAreaTexts(@NotNull MessageLines lines, MessageLines.@NotNull TextLayout layout, @NotNull ScrTextPresenter presenter, @NotNull Locale target,
+    MessageAreaTexts(@NotNull MessageLines lines, MessageLines.@NotNull TextLayout layout,
+                     @NotNull ScrTextPresenter presenter, @NotNull Locale target,
                      @NotNull GameChatTexts chatTexts) {
         this.lines     = lines;
         this.layout    = layout;
@@ -197,11 +198,34 @@ final class MessageAreaTexts implements MessageLines.TextListener {
         this.memoryLines    = new MemoryLine[MessageLines.LINE_COUNT];
         this.systemLineText = new byte[0];
 
-        if (presenter.presentsMapTexts()) {
-            for (int line = 0; line < MessageLines.LINE_COUNT; line++) {
-                if ((line < MessageLines.ROTATING_LINES || line == MessageLines.SYSTEM_LINE) && lines.getLine(line).length > 0) {
-                    this.memoryLines[line] = new MemoryLine();
-                }
+        this.watchShownLines();
+    }
+
+    /**
+     * Draws the lines again from the line memory of the message lines, as a new instance does, after the lines changed without notifying this
+     * listener, such as by a restore of the game or a seek: forgets every presented line and, while the presenter presents map texts, watches
+     * the lines that show a text.
+     */
+    void redraw() {
+        Arrays.fill(this.shownLines, null);
+        Arrays.fill(this.memoryLines, null);
+
+        this.systemLineText = new byte[0];
+
+        this.watchShownLines();
+    }
+
+    /**
+     * Watches each rotating line and the system line that shows a text while the presenter presents map texts.
+     */
+    private void watchShownLines() {
+        if (!this.presenter.presentsMapTexts()) {
+            return;
+        }
+
+        for (int line = 0; line < MessageLines.LINE_COUNT; line++) {
+            if ((line < MessageLines.ROTATING_LINES || line == MessageLines.SYSTEM_LINE) && this.lines.getLine(line).length > 0) {
+                this.memoryLines[line] = new MemoryLine();
             }
         }
     }
@@ -294,8 +318,9 @@ final class MessageAreaTexts implements MessageLines.TextListener {
      *         feed.
      */
     @Override
-    public void onTextWritten(MessageLines.@NotNull TextSource source, int sender, byte @NotNull [] line, int textStart, int firstLine,
-                              int lineCount) {
+    public void onTextWritten(MessageLines.@NotNull TextSource source, int sender,
+                              byte @NotNull [] line, int textStart,
+                              int firstLine, int lineCount) {
         boolean triggerText = source == MessageLines.TextSource.TRIGGER_TEXT;
         ShownChatText chat = triggerText ? null : this.chatTexts.takeLine(line);
 
@@ -335,8 +360,7 @@ final class MessageAreaTexts implements MessageLines.TextListener {
             }
 
             if (piece >= firstShownPiece) {
-                this.showParagraph(line, textStart, paragraphStart, end, firstLine, paragraphPiece, Math.max(paragraphPiece, firstShownPiece),
-                                   piece + 1);
+                this.showParagraph(line, textStart, paragraphStart, end, firstLine, paragraphPiece, Math.max(paragraphPiece, firstShownPiece), piece + 1);
             }
 
             paragraphStart = end;
@@ -357,8 +381,8 @@ final class MessageAreaTexts implements MessageLines.TextListener {
      * @param shownPiece     the index of the paragraph's first piece that is still shown
      * @param endPiece       the index after the paragraph's last piece
      */
-    private void showParagraph(byte @NotNull [] line, int textStart, int start, int end, int firstLine, int paragraphPiece, int shownPiece,
-                               int endPiece) {
+    private void showParagraph(byte @NotNull [] line, int textStart, int start, int end,
+                               int firstLine, int paragraphPiece, int shownPiece, int endPiece) {
         int paragraphTextStart = Math.max(start, Math.min(end, textStart));
 
         if (paragraphTextStart >= end) {
@@ -390,8 +414,8 @@ final class MessageAreaTexts implements MessageLines.TextListener {
      * @param shownPiece the index of the unit's first piece that is still shown
      * @param endPiece   the index after the unit's last piece
      */
-    private void showUnit(@NotNull ScrShownText shown, byte @NotNull [] line, int start, int textStart, int firstLine, int unitPiece, int shownPiece,
-                          int endPiece) {
+    private void showUnit(@NotNull ScrShownText shown, byte @NotNull [] line, int start, int textStart,
+                          int firstLine, int unitPiece, int shownPiece, int endPiece) {
         int firstShownLine = (firstLine + shownPiece) % MessageLines.ROTATING_LINES;
         String prefix = LegacyTextUtils.decode(line, start, textStart - start);
         Unit unit = new Unit(prefix, shown, this.lines.getStyle(firstShownLine), this.lines.getColor(firstShownLine));

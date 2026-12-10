@@ -11,8 +11,7 @@ import java.io.IOException;
 /**
  * Names one frame of an interface sheet that a mod ships in its jar ({@link ScrModFiles}) for an added unit type, such as its command icon or
  * its wireframe strip: per quality a {@code .dds.grp} file in the format of the installed sheet ({@link DdsGrpFile}) whose first frame is the
- * picture, so the console reads and draws it as an installed frame. The SD file is required; a quality the mod does not give takes the SD file,
- * whose scale keeps the picture at its interface size.
+ * picture. The SD file is required; a quality the mod does not give uses the SD file.
  */
 public final class ScrModSheetFrame {
     /**

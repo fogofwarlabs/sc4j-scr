@@ -10,6 +10,7 @@ import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTypes;
 import org.fogofwarlabs.sc4j.scr.game.save.SaveGameKind;
 import org.fogofwarlabs.sc4j.scr.game.save.ScrSaveFormat;
+import org.fogofwarlabs.sc4j.scr.game.session.LiveGame;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.MeleeGameSetup;
 import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerSystem;
 import org.fogofwarlabs.sc4j.scr.net.discovery.LanPresenceInformation;
@@ -193,7 +194,7 @@ public final class LanClient implements ScrRoomClient {
      * @param scenario the map
      * @return {@code true} if a {@code TRIG} section has a record that passes the EUD scan, {@code false} otherwise
      */
-    private static boolean hasEudTriggers(@NotNull ChkFile scenario) {
+    public static boolean hasEudTriggers(@NotNull ChkFile scenario) {
         for (ChkSection section : scenario.getSections(ChkFile.TRIGGER_SECTION)) {
             if (ScrTriggerSystem.usesExtendedDeaths(section.getPayload())) {
                 return true;
@@ -406,6 +407,8 @@ public final class LanClient implements ScrRoomClient {
     }
 
     /**
+     * Adds {@link #DYNAMIC_TURN_RATE_FLAG} to the game flags of a hosted game when the chosen turn rate is {@link #DYNAMIC_TURN_RATE}.
+     *
      * @param flags the game flags of a hosted game
      * @return the flags with {@link #DYNAMIC_TURN_RATE_FLAG} when the chosen turn rate is {@link #DYNAMIC_TURN_RATE}
      */
@@ -1090,8 +1093,7 @@ public final class LanClient implements ScrRoomClient {
 
     /**
      * Drops the lobby's player at an address whose connection the network saw end ({@link ProviderSession#dropPlayer}), unless the player
-     * left already: the lobby frees the player's slot at its next step instead of after its timeout. The game's turn transport handles a
-     * missing player on its own.
+     * left already: the lobby frees the player's slot at its next step. The game's turn transport handles a missing player on its own.
      *
      * @param current the session
      * @param address the player's address in the game
@@ -1107,7 +1109,7 @@ public final class LanClient implements ScrRoomClient {
             if (address.equals(peer.getAddress()) && peer.getId() != ProviderPeer.UNKNOWN_ID &&
                 (peer.getFlags() & ProviderPeer.FLAG_DEPARTED) == 0) {
                 LOGGER.info("LAN LOBBY DROP: player " + peer.getId() + " at " + address + " lost its connection");
-                current.dropPlayer(peer.getId(), LanLobby.DROP_REASON);
+                current.dropPlayer(peer.getId(), LiveGame.DROP_REASON.getCode());
 
                 return;
             }

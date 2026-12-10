@@ -27,10 +27,14 @@ final class FogCellGridTest {
      */
     private static final int MAXIMUM_CHANGE_SIZE = 7;
     /**
-     * One step in this many changes the vision mask, the visible and explored levels or the table; one in {@link #NO_CHANGE_STEP} changes nothing.
+     * One step in this many changes the vision mask, the visible and explored levels or the table.
      */
     private static final int SETTING_CHANGE_STEP = 9;
+    /**
+     * One step in this many changes nothing.
+     */
     private static final int NO_CHANGE_STEP = 5;
+
     /**
      * The tile flag word of all players: the low byte not visible, the next byte not explored.
      */
@@ -40,6 +44,7 @@ final class FogCellGridTest {
      */
     private static final int EXPLORED_FLAGS = 0xFF;
     private static final int PLAYER_MASK = 0xFF;
+
     private static final int VISIBLE_LEVEL_COUNT = 256;
     private static final int DEFAULT_VISIBLE_LEVEL = 31;
     private static final int NATIVE_EXPLORED_LEVEL = DEFAULT_VISIBLE_LEVEL / 2;
@@ -214,15 +219,17 @@ final class FogCellGridTest {
     @Test
     void an_update_without_a_level_change_rebuilds_nothing() {
         FogCellGrid grid = new FogCellGrid();
-        int[] flags = new int[MAP_SIZES[0][0] * MAP_SIZES[0][1]];
+        int width = MAP_SIZES[0][0];
+        int height = MAP_SIZES[0][1];
+        int[] flags = new int[width * height];
 
         Arrays.fill(flags, FLAG_MASK);
 
-        Assertions.assertTrue(grid.update(index -> flags[index], MAP_SIZES[0][0], MAP_SIZES[0][1], 1, DEFAULT_VISIBLE_LEVEL, NATIVE_EXPLORED_LEVEL, false));
-        Assertions.assertFalse(grid.update(index -> flags[index], MAP_SIZES[0][0], MAP_SIZES[0][1], 1, DEFAULT_VISIBLE_LEVEL, NATIVE_EXPLORED_LEVEL, false));
+        Assertions.assertTrue(grid.update(index -> flags[index], width, height, 1, DEFAULT_VISIBLE_LEVEL, NATIVE_EXPLORED_LEVEL, false));
+        Assertions.assertFalse(grid.update(index -> flags[index], width, height, 1, DEFAULT_VISIBLE_LEVEL, NATIVE_EXPLORED_LEVEL, false));
 
         flags[0] = 0;
 
-        Assertions.assertTrue(grid.update(index -> flags[index], MAP_SIZES[0][0], MAP_SIZES[0][1], 1, DEFAULT_VISIBLE_LEVEL, NATIVE_EXPLORED_LEVEL, false));
+        Assertions.assertTrue(grid.update(index -> flags[index], width, height, 1, DEFAULT_VISIBLE_LEVEL, NATIVE_EXPLORED_LEVEL, false));
     }
 }

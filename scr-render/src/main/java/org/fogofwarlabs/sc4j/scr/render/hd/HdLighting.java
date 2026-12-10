@@ -40,6 +40,7 @@ final class HdLighting implements AutoCloseable {
      * The renderer name of the shader failure messages.
      */
     private static final @NotNull String SHADER_PROGRAM_NAME = "HD lighting";
+
     /**
      * The G-buffer targets that only the deferred path has, from {@link #EMISSIVE_ATTACHMENT} on.
      */
@@ -51,11 +52,13 @@ final class HdLighting implements AutoCloseable {
     private static final int GBUFFER_SPECULAR = SPECULAR_ATTACHMENT - EMISSIVE_ATTACHMENT;
     private static final int GBUFFER_NORMAL = NORMAL_ATTACHMENT - EMISSIVE_ATTACHMENT;
     private static final int GBUFFER_AO_DEPTH = AO_DEPTH_ATTACHMENT - EMISSIVE_ATTACHMENT;
+
     /**
      * The color targets of the resolve: the lit scene and its bright part.
      */
     private static final int LIT_TARGET = 0;
     private static final int BRIGHT_TARGET = 1;
+
     /**
      * The floats of one light: position x, y, z and radius; color r, g, b and intensity (two RGBA32F buffer texels).
      */
@@ -68,6 +71,7 @@ final class HdLighting implements AutoCloseable {
     private static final int LIGHT_GREEN = 5;
     private static final int LIGHT_BLUE = 6;
     private static final int LIGHT_INTENSITY = 7;
+
     /**
      * The initial light capacity of a frame; the light array doubles when it is full.
      */
@@ -76,6 +80,7 @@ final class HdLighting implements AutoCloseable {
      * The factor by which the light array and the light lists of the tiles grow.
      */
     private static final int CAPACITY_GROWTH = 2;
+
     /**
      * The floats of one RGBA32F texel of the light buffer.
      */
@@ -84,6 +89,7 @@ final class HdLighting implements AutoCloseable {
      * The texture unit of {@code lightBuffer}.
      */
     private static final int LIGHT_BUFFER_UNIT = 6;
+
     /**
      * The mask of an unsigned color channel byte.
      */
@@ -346,6 +352,7 @@ final class HdLighting implements AutoCloseable {
         }
     }
 
+
     private final @NotNull GraphicsDevice device;
 
     private final @NotNull ShaderProgram blitProgram;
@@ -394,7 +401,7 @@ final class HdLighting implements AutoCloseable {
      * @param device the graphics device
      */
     HdLighting(@NotNull GraphicsDevice device) {
-        // The target table comes first: a failing step closes the lighting, which releases what the steps before it created and reads the table.
+        // The target table is assigned first: a failing step closes the lighting, which reads the table.
         this.device          = device;
         this.gbufferTextures = new Texture[GBUFFER_TARGETS];
 
@@ -601,8 +608,8 @@ final class HdLighting implements AutoCloseable {
         int columns = (this.width + TILE_SIZE - 1) / TILE_SIZE;
         int rows = (this.height + TILE_SIZE - 1) / TILE_SIZE;
         int tileCount = columns * rows;
-        // Each light visits only the tiles of its bounding square; the exact test is the one each tile made for every light, and the per-tile lists
-        // keep the lights in ascending order, so the buffer is the same.
+
+        // Each light visits the tiles of its bounding square; the per-tile lists keep the lights in ascending order.
         int[] counts = new int[tileCount + 1];
 
         for (int pass = 0; pass < LIGHT_TILE_PASSES; pass++) {

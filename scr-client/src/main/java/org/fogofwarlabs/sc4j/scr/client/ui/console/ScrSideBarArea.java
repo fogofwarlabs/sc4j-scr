@@ -76,12 +76,12 @@ public final class ScrSideBarArea implements HudPart, HudPressHandler {
 
 
     /**
-     * Called when a left press goes to the area: presses the bar's icon under the pointer, none between the icons.
+     * Called when a left press goes to the area.
      *
      * @param area the pressed area
      * @param x    the x relative to the area's left edge
      * @param y    the y relative to the area's top edge
-     * @return {@code false} always: the release runs the icon's action
+     * @return {@code false}
      */
     @Override
     public boolean onPressed(@NotNull HudArea area, float x, float y) {
@@ -91,15 +91,15 @@ public final class ScrSideBarArea implements HudPart, HudPressHandler {
     }
 
     /**
-     * Called when the press of the area is released, on the area or elsewhere; the area no longer holds the press. A release on the bar ends the
-     * bar's press and runs the action the bar gives for the icon under the pointer, nothing off the pressed icon; a release elsewhere ends the
-     * bar's press and runs nothing.
+     * Called when the press of the area is released, on the area or elsewhere. Only a release on the area can activate it.
+     * <p>
+     * A release on the area runs the action of the icon under the pointer.
      *
      * @param area   the released area
      * @param x      the x relative to the area's left edge
      * @param y      the y relative to the area's top edge
-     * @param inside {@code true} if the release lies on the area (a press there would go to it), {@code false} if it lies elsewhere
-     * @return {@code false} always: the part runs the action itself
+     * @param inside {@code true} if the release lies on the area, {@code false} otherwise
+     * @return {@code false}
      */
     @Override
     public boolean onReleased(@NotNull HudArea area, float x, float y, boolean inside) {
@@ -117,9 +117,8 @@ public final class ScrSideBarArea implements HudPart, HudPressHandler {
     }
 
     /**
-     * Called when the layer drops the press of the area without a release: a new press of the HUD, the area hidden or leaving the HUD, the HUD
-     * closing, a modal layer opening over the game screen. The area no longer holds the press, and nothing activates: the bar's press ends
-     * without its action.
+     * Called when the layer drops the press of the area without a release, for example when the area is hidden or the HUD closes. Nothing
+     * activates.
      *
      * @param area the area whose press ended
      */

@@ -64,8 +64,6 @@ public final class ScrResearchSystem implements ResearchSystem {
 
     /**
      * Resolves what this system uses from the game. Called once, after every system exists.
-     * <p>
-     * Binds the SC:R game system of the game.
      *
      * @param game the game
      */
@@ -125,7 +123,7 @@ public final class ScrResearchSystem implements ResearchSystem {
     }
 
     /**
-     * Returns the ticks a producer's research takes in all, so that its progress is the share of this time that has passed.
+     * Returns the total ticks of a producer's research.
      *
      * @param producer the producing unit
      * @return the ticks of the research, {@code 0} without research
@@ -156,7 +154,7 @@ public final class ScrResearchSystem implements ResearchSystem {
      * Returns what researching a tech costs.
      *
      * @param tech the tech
-     * @return the cost: the {@code techdata.dat} minerals and gas
+     * @return the cost
      * @throws IllegalStateException if the system is not attached
      * @throws NullPointerException  if the world was built without game data
      */
@@ -173,7 +171,7 @@ public final class ScrResearchSystem implements ResearchSystem {
      *
      * @param upgrade the upgrade
      * @param level   the level, at least {@code 1}
-     * @return the cost: the {@code upgrades.dat} base minerals and gas plus the factors times the levels before it
+     * @return the cost
      * @throws IllegalStateException if the system is not attached
      * @throws NullPointerException  if the world was built without game data
      */
@@ -189,8 +187,7 @@ public final class ScrResearchSystem implements ResearchSystem {
 
 
     /**
-     * Checks whether a producer may start researching a tech now, by the rules {@link #startResearch} applies. The owner of the producer is the
-     * player the check is for.
+     * Checks whether a producer may start researching a tech for its owner, by the rules {@link #startResearch} applies.
      *
      * @param producer the producing unit
      * @param tech     the tech
@@ -217,8 +214,7 @@ public final class ScrResearchSystem implements ResearchSystem {
     }
 
     /**
-     * Checks whether a producer may start the next level of an upgrade now, by the rules {@link #startUpgrade} applies. The owner of the producer
-     * is the player the check is for.
+     * Checks whether a producer may start the next level of an upgrade for its owner, by the rules {@link #startUpgrade} applies.
      *
      * @param producer the producing unit
      * @param upgrade  the upgrade
@@ -250,8 +246,6 @@ public final class ScrResearchSystem implements ResearchSystem {
 
     /**
      * Starts researching a tech at a producer after checking it ({@link #checkResearch}) and spending its cost.
-     * <p>
-     * The native start ({@link UnitResearch#startResearch}) with the instruction limit of the current frame.
      *
      * @param producer the producing unit
      * @param tech     the tech
@@ -276,17 +270,16 @@ public final class ScrResearchSystem implements ResearchSystem {
     }
 
     /**
-     * Starts researching a tech at a producer for the request of an action: the research of the player actions
-     * ({@link org.fogofwarlabs.sc4j.engine.action.PlayerActions#research}), which checked before that the request's player owns the producer. A
-     * preview request ({@link ActionRequest#isPreview()}) is only checked and changes nothing; the player actions check a research with it. A game
-     * whose research rules depend on the command that carries the request, such as its own command checks, overrides this form.
+     * Starts researching a tech at a producer for the request of an action ({@link org.fogofwarlabs.sc4j.engine.action.PlayerActions#research}),
+     * which has checked that the request's player owns the producer. A preview request ({@link ActionRequest#isPreview()}) is only checked and
+     * changes nothing. A game whose research rules depend on the command that carries the request overrides this method.
      * <p>
-     * A request of the native Tech command starts the research in the form of the command: the research requirements of the producer's owner
-     * ({@link ScrRequirementSystem#checkResearch}), then for an executing request the native start ({@link UnitResearch#startResearch}), which
-     * tests and spends the cost and shows the text of a failed test, and the Research Tech order, with the instruction limit of the current
-     * frame; a preview tests the owner's minerals and gas in place of the start. A request without native command is checked
-     * ({@link #checkResearch}) for a preview and starts the research otherwise
-     * ({@link #startResearch(org.fogofwarlabs.sc4j.engine.entity.Unit, TechType)}).
+     * The default checks a preview ({@link #checkResearch}) and starts the research of an executing request ({@link #startResearch(org.fogofwarlabs.sc4j.engine.entity.Unit, TechType)}).
+     * <p>
+     * A request of the native Tech command is checked by the research requirements of the producer's owner
+     * ({@link ScrRequirementSystem#checkResearch}); a preview then tests the owner's minerals and gas, and an executing one starts the research
+     * ({@link UnitResearch#startResearch}) and gives the producer the Research Tech order. A refused start shows the text of the failed test. A
+     * request without a native command is handled as the default does.
      *
      * @param request  the request of the action: the issuing player, the command that carries it and whether it is a preview
      * @param producer the producing unit
@@ -330,8 +323,6 @@ public final class ScrResearchSystem implements ResearchSystem {
 
     /**
      * Starts the next level of an upgrade at a producer after checking it ({@link #checkUpgrade}) and spending its cost.
-     * <p>
-     * The native start ({@link UnitResearch#startUpgrade}) with the instruction limit of the current frame.
      *
      * @param producer the producing unit
      * @param upgrade  the upgrade
@@ -356,17 +347,17 @@ public final class ScrResearchSystem implements ResearchSystem {
     }
 
     /**
-     * Starts the next level of an upgrade at a producer for the request of an action: the upgrade of the player actions
-     * ({@link org.fogofwarlabs.sc4j.engine.action.PlayerActions#upgrade}), which checked before that the request's player owns the producer. A
-     * preview request ({@link ActionRequest#isPreview()}) is only checked and changes nothing; the player actions check an upgrade with it. A game
-     * whose research rules depend on the command that carries the request, such as its own command checks, overrides this form.
+     * Starts the next level of an upgrade at a producer for the request of an action
+     * ({@link org.fogofwarlabs.sc4j.engine.action.PlayerActions#upgrade}), which has checked that the request's player owns the producer. A preview
+     * request ({@link ActionRequest#isPreview()}) is only checked and changes nothing. A game whose research rules depend on the command that
+     * carries the request overrides this method.
      * <p>
-     * A request of the native Upgrade command starts the upgrade in the form of the command: the upgrade requirements of the producer's owner
-     * ({@link ScrRequirementSystem#checkUpgrade}), then for an executing request the native start ({@link UnitResearch#startUpgrade}), which tests
-     * and spends the cost and shows the text of a failed test, and the Upgrade order, with the instruction limit of the current frame; a preview
-     * tests the owner's minerals and gas for the next level in place of the start. A request without native command is checked
-     * ({@link #checkUpgrade}) for a preview and starts the upgrade otherwise
-     * ({@link #startUpgrade(org.fogofwarlabs.sc4j.engine.entity.Unit, UpgradeType)}).
+     * The default checks a preview ({@link #checkUpgrade}) and starts the upgrade of an executing request ({@link #startUpgrade(org.fogofwarlabs.sc4j.engine.entity.Unit, UpgradeType)}).
+     * <p>
+     * A request of the native Upgrade command is checked by the upgrade requirements of the producer's owner
+     * ({@link ScrRequirementSystem#checkUpgrade}); a preview then tests the owner's minerals and gas for the next level, and an executing one
+     * starts the upgrade ({@link UnitResearch#startUpgrade}) and gives the producer the Upgrade order. A refused start shows the text of the
+     * failed test. A request without a native command is handled as the default does.
      *
      * @param request  the request of the action: the issuing player, the command that carries it and whether it is a preview
      * @param producer the producing unit
@@ -413,8 +404,7 @@ public final class ScrResearchSystem implements ResearchSystem {
     /**
      * Cancels the research of a producer.
      * <p>
-     * The native cancellation with a full refund ({@link UnitResearch#cancelResearch(Unit, boolean, int)} or
-     * {@link UnitResearch#cancelUpgrade(Unit, boolean, int)}) with the instruction limit of the current frame.
+     * The cost is refunded in full.
      *
      * @param producer the producing unit
      * @return {@code true} if a research was cancelled, {@code false} if the producer researches nothing
@@ -444,16 +434,16 @@ public final class ScrResearchSystem implements ResearchSystem {
     }
 
     /**
-     * Cancels the research of a producer, a tech or an upgrade, for the request of an action: the research cancel of the player actions
-     * ({@link org.fogofwarlabs.sc4j.engine.action.PlayerActions#cancelResearch}), which checked before that the request's player owns the
-     * producer. A preview request ({@link ActionRequest#isPreview()}) is only checked and changes nothing. A game whose research rules depend on
-     * the command that carries the request, such as separate commands for a tech and an upgrade, overrides this form.
+     * Cancels the research of a producer, a tech or an upgrade, for the request of an action
+     * ({@link org.fogofwarlabs.sc4j.engine.action.PlayerActions#cancelResearch}), which has checked that the request's player owns the producer. A
+     * preview request ({@link ActionRequest#isPreview()}) is only checked and changes nothing. A game whose research rules depend on the command
+     * that carries the request overrides this method.
      * <p>
-     * A request of the native Cancel Tech or Cancel Upgrade command cancels in the form of the command: only a completed building cancels, the
-     * tech it researches for Cancel Tech ({@link UnitResearch#cancelResearch(Unit, boolean, int)}) and the upgrade for Cancel Upgrade
-     * ({@link UnitResearch#cancelUpgrade(Unit, boolean, int)}), with a full refund and the instruction limit of the current frame for an
-     * executing request. A request without native command is answered by whether the producer researches ({@link #isResearching}) for a preview
-     * and cancels whichever runs otherwise ({@link #cancelResearch(org.fogofwarlabs.sc4j.engine.entity.Unit)}).
+     * The default answers a preview by whether the producer researches ({@link #isResearching}) and cancels the research of an executing request
+     * ({@link #cancelResearch(org.fogofwarlabs.sc4j.engine.entity.Unit)}).
+     * <p>
+     * A request of the native Cancel Tech or Cancel Upgrade command cancels only at a completed building: the tech for Cancel Tech, the
+     * upgrade for Cancel Upgrade, with a full refund. A request without a native command is handled as the default does.
      *
      * @param request  the request of the action: the issuing player, the command that carries it and whether it is a preview
      * @param producer the producing unit

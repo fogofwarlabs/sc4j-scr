@@ -21,7 +21,6 @@ final class UseMapSettingsMeleeUnitsTest {
     @Test
     void user_selectable_slots_get_melee_units_in_the_replay_header() throws IOException {
         Path map = GameTestResources.getPath(GameTestResources.MAP_EUD_COMPUTER);
-
         MeleeGameSetup setup = MeleeGameSetup.loadUseMapSettings(map, "asd", "zerg", 0, GameSpeed.FASTEST);
 
         Assertions.assertArrayEquals(new boolean[]{true, true, true, false, false, false, false, false}, setup.getUseMapSettingsMeleeUnitPlayers());
@@ -35,7 +34,6 @@ final class UseMapSettingsMeleeUnitsTest {
     @Test
     void melee_game_marks_every_user_selectable_slot_in_the_replay_header() throws IOException {
         Path map = GameTestResources.getPath(GameTestResources.MAP_EUD_COMPUTER);
-
         MeleeGameSetup setup = MeleeGameSetup.load(map, "asd", "zerg", "terran", 0, GameSpeed.FASTEST);
         byte[] header = ReplayFile.readHeaderSection(new LiveGame(setup, 1).writeReplay(0, 0));
 

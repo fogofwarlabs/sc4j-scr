@@ -40,6 +40,7 @@ final class PlayerColorRowsTest {
      * The bit position of player {@code 0}'s minimap color in its aligned DWORD.
      */
     private static final int MINIMAP_COLOR_SHIFT = 16;
+
     /**
      * The unit color that the EUD write stores.
      */
@@ -56,10 +57,7 @@ final class PlayerColorRowsTest {
      * The minimap color that the named setter stores.
      */
     private static final int SET_MINIMAP_COLOR = 0x88;
-    /**
-     * The elapsed host ticks of the replay runtime start.
-     */
-    private static final int START_ELAPSED_HOST_TICKS = 0;
+
     /**
      * The number of remapped unit colors in a player color table, before its minimap color.
      */
@@ -68,6 +66,11 @@ final class PlayerColorRowsTest {
      * The index of the minimap color in a player color table, after the unit colors.
      */
     private static final int MINIMAP_COLOR_INDEX = 8;
+
+    /**
+     * The elapsed host ticks of the replay runtime start.
+     */
+    private static final int START_ELAPSED_HOST_TICKS = 0;
     /**
      * The player whose first unit color and minimap color the EUD writes replace.
      */
@@ -107,7 +110,7 @@ final class PlayerColorRowsTest {
             Assertions.assertNotNull(mapColors);
 
             for (int player = 0; player < PlayerTable.PLAYABLE_PLAYER_SLOTS; player++) {
-                // The map's COLR section names the slot whose row, as the players' colors filled it, the player takes.
+                // The map's COLR section names the slot whose row the player takes.
                 int named = Byte.toUnsignedInt(mapColors[player]);
                 Player activePlayer = game.getPlayerTable().getPlayer(named < PlayerTable.PLAYER_SLOTS ? named : player);
 
@@ -134,7 +137,6 @@ final class PlayerColorRowsTest {
             PlayerColorRows updatedRows = game.getPlayerTable().getPlayerColorRows();
 
             Assertions.assertNotNull(updatedRows);
-
             Assertions.assertEquals(WRITTEN_UNIT_COLOR, updatedRows.getUnitColor(FIRST_PLAYER, FIRST_UNIT_COLOR));
 
             space.writeDword(minimapAligned,

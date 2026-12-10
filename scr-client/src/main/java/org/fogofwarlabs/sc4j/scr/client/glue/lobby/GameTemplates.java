@@ -35,6 +35,7 @@ public final class GameTemplates {
      */
     private static final @NotNull String LOCALE = "enUS";
     private static final @NotNull String LINE_BREAK_PATTERN = "\r?\n";
+
     /**
      * The offsets of the type name, the subtype label and the game options in a template file.
      */
@@ -45,6 +46,7 @@ public final class GameTemplates {
      * The maximum length of a template file's text.
      */
     private static final int TEXT_SIZE = 32;
+
     /**
      * The {@code gluAll} key prefix of the game type names; the SDK type of the game type follows it.
      */

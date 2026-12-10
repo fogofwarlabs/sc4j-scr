@@ -29,6 +29,7 @@ final class LanTestResources {
      * The replay of the second captured Top vs Bottom game on Bottleneck, with a random race ({@code 118} frames).
      */
     static final @NotNull String REPLAY_TOP_VS_BOTTOM_RANDOM_RACE = "replays/lan/INTERNAL_00000002.rep";
+
     /**
      * The recorded game's map: {@code (2)Bottleneck.scm} of the installed game, its file size and its checksum.
      */
@@ -50,6 +51,7 @@ final class LanTestResources {
      */
     private static final int CAPTURED_TILESET = 1;
     private static final int CAPTURED_MAP_DIMENSION = 128;
+
     /**
      * The recorded lobby's slots of the host and the joiner and their Top vs Bottom forces.
      */
@@ -58,6 +60,7 @@ final class LanTestResources {
     private static final int TOP_FORCE = 1;
     private static final int BOTTOM_FORCE = 2;
     private static final int NO_PLAYER = -1;
+
     /**
      * The bytes of the host's block that are {@code 1}.
      */

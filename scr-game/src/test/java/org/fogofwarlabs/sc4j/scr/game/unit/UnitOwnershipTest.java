@@ -16,9 +16,7 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 
 /**
- * Checks that a unit given to a player from {@code 8} keeps its sprite owner, that an owner change sets the sprite owner
- * of the unit and its turret even when the unit already has the new owner, and that a given Carrier keeps its fighter
- * training state and the Interceptor it was building after its queue reset.
+ * Checks the sprite owners a give keeps and an owner change sets, and the fighter training state a given Carrier keeps.
  */
 @RequiresInstallation
 final class UnitOwnershipTest {
@@ -27,28 +25,34 @@ final class UnitOwnershipTest {
      */
     private static final int TANK_X = 3560;
     private static final int TANK_Y = 2160;
+
     /**
      * The position of the Carrier in the running game.
      */
     private static final int CARRIER_X = 3400;
     private static final int CARRIER_Y = 2300;
+
     /**
      * The minerals of the Carrier's owner, enough to queue an Interceptor.
      */
     private static final int CARRIER_OWNER_MINERALS = 10000;
+
     /**
      * The fighter training states of a Carrier: starting its queued fighter, and building it.
      */
     private static final int TRAINING_STATE_START = 0;
     private static final int TRAINING_STATE_BUILDING = 2;
+
     /**
      * The owner of a neutral unit.
      */
     private static final int NEUTRAL_PLAYER = 11;
+
     /**
      * The queued type of an empty build queue, the type ID {@code None}.
      */
     private static final int NO_UNIT_TYPE = 228;
+
     /**
      * The orders of a dying unit and of a Carrier that trains its fighters.
      */
@@ -62,10 +66,7 @@ final class UnitOwnershipTest {
 
             RunningGameScenario.runInCommandDispatch(runtime, () -> {
                 Game game = runtime.getGame();
-                Unit tank = RunningGameScenario.createUnit(game,
-                                                           ScrUnitIds.TERRAN_SIEGE_TANK_TANK_MODE,
-                                                           TANK_X, TANK_Y,
-                                                           RunningGameScenario.COMPUTER);
+                Unit tank = RunningGameScenario.createUnit(game, ScrUnitIds.TERRAN_SIEGE_TANK_TANK_MODE, TANK_X, TANK_Y, RunningGameScenario.COMPUTER);
                 Unit turret = tank.getSubunit();
 
                 Assertions.assertNotNull(turret);

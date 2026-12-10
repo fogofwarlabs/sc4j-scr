@@ -79,6 +79,7 @@ public final class SaveGameSession {
         }
     }
 
+
     private final @NotNull MeleeGameSetup setup;
     private final int seed;
     private final int localPlayerId;

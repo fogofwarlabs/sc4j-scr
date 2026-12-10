@@ -20,7 +20,7 @@ final class ImageSlotPolicy extends NativeFreeListPolicy {
     }
 
     /**
-     * Unlinks the first free slot when an allocation commits it: the head becomes the slot's next link, which is cleared.
+     * Unlinks the first free slot when an allocation commits it. By default the slot is removed from the list and its neighbors are linked.
      *
      * @param freeSlots the free list
      * @param index     the first free slot
@@ -32,7 +32,9 @@ final class ImageSlotPolicy extends NativeFreeListPolicy {
     }
 
     /**
-     * Links a freed slot into the free list: right after the head; into an empty list the slot becomes the head with its link unchanged.
+     * Links a freed slot into the free list.
+     * <p>
+     * Links the slot right after the head; into an empty list the slot becomes the head with its link unchanged.
      *
      * @param freeSlots the free list
      * @param index     the freed slot, not linked

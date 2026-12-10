@@ -142,6 +142,7 @@ public final class Recorder implements RecordingProducer {
         return this.droppedFrameCount;
     }
 
+
     /**
      * Records a session using an owned Windows observation timer.
      *
@@ -409,10 +410,9 @@ public final class Recorder implements RecordingProducer {
     }
 
     /**
-     * Waits until the frame's processing has reached its trigger pass. The game increments the frame counter before it
-     * runs the frame, and its trigger pass decrements the trigger cycle WORD every frame, so the state is complete only
-     * once the cycle WORD changed after the counter did. Without a known previous cycle (the previous frame was not
-     * observed) the wait is bounded.
+     * Waits until the trigger cycle WORD differs from the cycle of the previous frame, which marks the end of the trigger
+     * pass of {@code frameNumber}. Returns at once if the previous cycle is unknown or the cycle already changed; otherwise
+     * the wait is bounded.
      *
      * @param session         the capture session
      * @param frameNumber     the observed frame number

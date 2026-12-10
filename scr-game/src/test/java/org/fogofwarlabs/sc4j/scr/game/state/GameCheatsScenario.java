@@ -29,10 +29,12 @@ final class GameCheatsScenario {
     private static final int SPRITE_EFFECT_CAPACITY = 1;
 
     /**
-     * Creates a {@link GameFrame} instance of a game with initial unit phase timers, a stationary movement context, an empty projectile phase, the
-     * game's secondary sprite effect pool, which it initializes with one slot, and the map visibility of an empty fixture tileset.
+     * Creates a {@link GameFrame} instance with initial unit phase timers, a stationary movement context, an empty projectile phase, the game's
+     * secondary sprite effect pool and the map visibility of an empty fixture tileset.
+     * <p>
+     * The secondary sprite effect pool is initialized with one slot.
      *
-     * @param game           the game, whose secondary sprite effect pool is not initialized yet
+     * @param game           the game with an uninitialized secondary sprite effect pool
      * @param visibilityMode the visibility-override mode of the map visibility
      * @return the created {@link GameFrame} instance
      * @throws IOException if the fixture terrain records cannot be parsed

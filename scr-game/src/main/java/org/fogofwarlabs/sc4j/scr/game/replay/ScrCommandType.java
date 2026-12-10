@@ -192,7 +192,7 @@ public final class ScrCommandType<C> implements CommandType<C> {
     }
 
     /**
-     * @return the command type byte
+     * @return the id of the type in the mod's command stream, {@code 0} or more
      */
     @Override
     public int getId() {
@@ -211,7 +211,7 @@ public final class ScrCommandType<C> implements CommandType<C> {
      *
      * @param input the payload of one command, positioned at its first byte
      * @return the command
-     * @throws IOException if the payload is not a command of this type
+     * @throws IOException if the payload is not a well-formed command of this type
      */
     @Override
     public @NotNull C read(@NotNull CommandInput input) throws IOException {
@@ -230,10 +230,10 @@ public final class ScrCommandType<C> implements CommandType<C> {
     }
 
     /**
-     * Applies a command of a player to the game: the dispatcher case of the type, for the player's record and its command player DWORD.
+     * Applies a command of a player to the game.
      *
      * @param game    the game
-     * @param player  the issuing player, the record the issuer resolved to
+     * @param player  the issuing player
      * @param command the command
      * @throws IllegalArgumentException if the game has no SC:R game system
      * @throws IllegalStateException    if the player has no record

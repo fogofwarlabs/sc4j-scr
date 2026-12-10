@@ -28,16 +28,20 @@ public final class WebScrollBar extends ScrControl {
      */
     public static final float WIDTH = 8;
     private static final float BUTTON_HEIGHT = 10;
+
     private static final int TRACK_BORDER = 0x6C0000FF;
     private static final int THUMB_BORDER = 0xD60E00FF;
     private static final float THUMB_RADIUS = 1;
+
     private static final float LINE_STEP = 18;
     private static final float WHEEL_STEP = 44;
     private static final float PAGE_SHARE = 0.875f;
+
     private static final @NotNull String UP_IMAGE = "up_arrow_nofill_32.png";
     private static final @NotNull String UP_PRESSED_IMAGE = "up_arrow_filled_32.png";
     private static final @NotNull String DOWN_IMAGE = "down_arrow_nofill_32.png";
     private static final @NotNull String DOWN_PRESSED_IMAGE = "down_arrow_filled_32.png";
+
     private static final int NONE = 0;
     private static final int UP = 1;
     private static final int DOWN = 2;
@@ -66,11 +70,20 @@ public final class WebScrollBar extends ScrControl {
     private final @NotNull ViewScrollModel model;
 
     /**
-     * The bar's last drawn rectangle, for the input.
+     * The left edge of the last drawn bar.
      */
     private float left;
+    /**
+     * The top edge of the last drawn bar.
+     */
     private float top;
+    /**
+     * The height of the last drawn bar.
+     */
     private float height;
+    /**
+     * Whether the last draw showed the bar.
+     */
     private boolean shown;
 
     private int pressed;

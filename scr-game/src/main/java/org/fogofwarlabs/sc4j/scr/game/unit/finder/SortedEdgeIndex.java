@@ -5,6 +5,7 @@ import org.fogofwarlabs.sc4j.engine.math.IntegerMathUtils;
 import org.fogofwarlabs.sc4j.engine.spatial.SpatialIndex;
 import org.fogofwarlabs.sc4j.engine.spatial.UnitFilter;
 import org.fogofwarlabs.sc4j.engine.spatial.UnitList;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.LocalSnapshotContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
@@ -33,10 +34,13 @@ import java.util.function.Predicate;
  * <p>
  * Determinism contract: every query returns units in a documented edge order, draws no random value and allocates nothing; the unexpanded query
  * advances the {@link SearchCounter}. A query that collects into the shared results is replaced by the next such query of the index.
+ * <p>
+ * The query markers and the search counter follow the queries this machine ran, the local interface's attack-alert query among them, so they
+ * are part of the local section of the state snapshot ({@link #writeLocalSnapshot}) and not of its shared part.
  *
  * @param <U> the unit class of the indexed pool
  */
-public final class SortedEdgeIndex<U extends Unit> implements SnapshotContributor {
+public final class SortedEdgeIndex<U extends Unit> implements SnapshotContributor, LocalSnapshotContributor {
     /**
      * The number of edges of an indexed unit on each axis: the minimum and the maximum edge.
      */
@@ -132,7 +136,7 @@ public final class SortedEdgeIndex<U extends Unit> implements SnapshotContributo
     private final int @NotNull [] queryMarkers;
     private final int @NotNull [] queryResults;
     /**
-     * The candidates of {@link #findInRectangle}, apart from the shared results so that its filter may run other queries.
+     * The candidates of {@link #findInRectangle}, kept apart from the shared results: its filter may run other queries.
      */
     private final int @NotNull [] filteredResults;
 
@@ -1092,9 +1096,11 @@ public final class SortedEdgeIndex<U extends Unit> implements SnapshotContributo
     }
 
     /**
-     * Writes this part of the simulation state: the edge count, both axes' slot indices and coordinates (every entry, also those past the
-     * count), the query markers, the search counter, the minimum query dimensions and whether they are set. The edge indices on the units are
-     * written with the units.
+     * Writes this part of the simulation state.
+     * <p>
+     * Writes the edge count, both axes' slot indices and coordinates (every entry, also those past the count), the minimum query dimensions and
+     * whether they are set. The edge indices on the units are written with the units; the query markers and the search counter are in the local
+     * section ({@link #writeLocalSnapshot}).
      *
      * @param writer the writer of the snapshot
      */
@@ -1105,19 +1111,18 @@ public final class SortedEdgeIndex<U extends Unit> implements SnapshotContributo
         writer.writeInts(this.horizontalCoordinates);
         writer.writeInts(this.verticalUnitIndices);
         writer.writeInts(this.verticalCoordinates);
-        writer.writeInts(this.queryMarkers);
-        writer.writeInt(this.searchCounter.getValue());
         writer.writeInt(this.minimumQueryWidth);
         writer.writeInt(this.minimumQueryHeight);
         writer.writeBoolean(this.queryBoundsInitialized);
     }
 
     /**
-     * Reads this part of the simulation state back, replacing the current values: the edges, the query markers, the search counter value and
-     * the query dimensions.
+     * Reads this part of the simulation state back, replacing the current values.
+     * <p>
+     * Reads the edges and the query dimensions; the query markers and the search counter keep their values.
      *
      * @param reader the reader of the snapshot
-     * @throws IOException if the snapshot ends early, holds another capacity or an edge count outside it
+     * @throws IOException if the snapshot ends early or its values do not fit this part
      */
     @Override
     public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
@@ -1133,11 +1138,36 @@ public final class SortedEdgeIndex<U extends Unit> implements SnapshotContributo
         reader.readInts(this.horizontalCoordinates);
         reader.readInts(this.verticalUnitIndices);
         reader.readInts(this.verticalCoordinates);
-        reader.readInts(this.queryMarkers);
-        this.searchCounter.setValue(reader.readInt());
 
         this.minimumQueryWidth      = reader.readInt();
         this.minimumQueryHeight     = reader.readInt();
         this.queryBoundsInitialized = reader.readBoolean();
+    }
+
+    /**
+     * Writes the local values of this part into the local section of a state snapshot.
+     * <p>
+     * Writes the query markers and the search counter value.
+     *
+     * @param writer the writer of the snapshot
+     */
+    @Override
+    public void writeLocalSnapshot(@NotNull StateSnapshotWriter writer) {
+        writer.writeInts(this.queryMarkers);
+        writer.writeInt(this.searchCounter.getValue());
+    }
+
+    /**
+     * Reads the local values of this part back from the local section of a state snapshot, replacing the current values.
+     * <p>
+     * Reads the query markers and the search counter value.
+     *
+     * @param reader the reader of the snapshot
+     * @throws IOException if the local section ends early or its values do not fit this part
+     */
+    @Override
+    public void readLocalSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+        reader.readInts(this.queryMarkers);
+        this.searchCounter.setValue(reader.readInt());
     }
 }

@@ -17,9 +17,12 @@ import java.util.HexFormat;
  */
 final class LocalPathSearchTest {
     /**
-     * The number of captured visited rectangle cases and the rectangles each case inserts.
+     * The number of captured visited rectangle cases.
      */
     private static final int CASE_COUNT = 1024;
+    /**
+     * The rectangles each case inserts.
+     */
     private static final int OPERATIONS_PER_CASE = 64;
     /**
      * The size of the visited area of every case.
@@ -29,6 +32,9 @@ final class LocalPathSearchTest {
      * The positions around the corner of each inserted rectangle whose directions a case filters.
      */
     private static final int PROBE_COUNT = 8;
+    /**
+     * The probe positions in one row around the corner.
+     */
     private static final int PROBE_ROW_LENGTH = 4;
     /**
      * The direction mask with every direction set.
@@ -39,16 +45,25 @@ final class LocalPathSearchTest {
      */
     private static final int CASE_RECORD_SIZE = 12;
     /**
-     * The ranges of the generated rectangle origins and of the generated rectangle extents.
+     * The range of the generated rectangle origins.
      */
     private static final int RECTANGLE_ORIGIN_RANGE = 240;
+    /**
+     * The range of the generated rectangle extents.
+     */
     private static final int RECTANGLE_EXTENT_RANGE = 17;
 
     /**
-     * The shifts of the top, right and bottom WORDs of a packed rectangle.
+     * The shift of the top WORD of a packed rectangle.
      */
     private static final int RECTANGLE_TOP_SHIFT = 16;
+    /**
+     * The shift of the right WORD of a packed rectangle.
+     */
     private static final int RECTANGLE_RIGHT_SHIFT = 32;
+    /**
+     * The shift of the bottom WORD of a packed rectangle.
+     */
     private static final int RECTANGLE_BOTTOM_SHIFT = 48;
     /**
      * The shift of the vertical WORD in a packed position.
@@ -56,31 +71,50 @@ final class LocalPathSearchTest {
     private static final int POSITION_VERTICAL_SHIFT = 16;
 
     /**
-     * The classic addresses of the visited band count, the visited records, the band boundaries and the band records.
+     * The classic address of the visited band count.
      */
     private static final int VISITED_BAND_COUNT_ADDRESS = 0x6CAF98;
+    /**
+     * The classic address of the visited records.
+     */
     private static final int VISITED_RECORDS_ADDRESS = 0x6CAFA0;
+    /**
+     * The classic address of the band boundaries.
+     */
     private static final int VISITED_BOUNDARIES_ADDRESS = 0x6CD9A0;
+    /**
+     * The classic address of the band records.
+     */
     private static final int VISITED_BAND_RECORDS_ADDRESS = 0x6CDBA8;
     /**
      * The size of a visited record.
      */
     private static final int VISITED_RECORD_SIZE = 0x54;
     /**
-     * The number of band boundary entries the split leaves: the three bands and the closing boundary.
-     */
-    private static final int VISITED_BAND_COUNT = 4;
-    /**
-     * The left, top, right and bottom edges of the rectangle that splits the visited area into three bands.
-     */
-    private static final long SPLIT_LEFT = 10L;
-    private static final long SPLIT_TOP = 0L;
-    private static final long SPLIT_RIGHT = 20L;
-    private static final long SPLIT_BOTTOM = 5L;
-    /**
      * The offset of the third DWORD of a visited record.
      */
     private static final int RECORD_THIRD_DWORD_OFFSET = 2 * Integer.BYTES;
+
+    /**
+     * The left edge of the rectangle that splits the visited area into three bands.
+     */
+    private static final long SPLIT_LEFT = 10L;
+    /**
+     * The top edge of the split rectangle.
+     */
+    private static final long SPLIT_TOP = 0L;
+    /**
+     * The right edge of the split rectangle.
+     */
+    private static final long SPLIT_RIGHT = 20L;
+    /**
+     * The bottom edge of the split rectangle.
+     */
+    private static final long SPLIT_BOTTOM = 5L;
+    /**
+     * The number of band boundary entries the split leaves: the three bands and the closing boundary.
+     */
+    private static final int VISITED_BAND_COUNT = 4;
     /**
      * The record that the part after the right edge of the split rectangle takes.
      */

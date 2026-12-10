@@ -33,11 +33,12 @@ import java.util.*;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
- * Registers a test unit with added graphics generated here, not read from any art file: a copy of the Terran Marine whose flingy entry, sprite,
- * image, shadow image and script are added entries ({@link ScrAddedGraphics}), with synthetic SD frames (a GRP of {@link #SET_COUNT} frame sets of
- * {@link #DIRECTIONS} directions, team color indices in every frame) and synthetic HD and HD2 frames (ANIM files of DXT5 layers) in in-memory mod
- * files. Its script plays the idle, walk, attack and death frame sets with the native iscript instructions, and the Command Center shows its train
- * button. The scenario also writes a replay that trains the unit and plays it back.
+ * Registers a test unit with generated added graphics: a copy of the Terran Marine whose flingy entry, sprite, image, shadow image and script are
+ * added entries ({@link ScrAddedGraphics}), with synthetic SD frames (a GRP of {@link #SET_COUNT} frame sets of {@link #DIRECTIONS} directions,
+ * team color indices in every frame) and synthetic HD and HD2 frames (ANIM files of DXT5 layers) in in-memory mod files.
+ * <p>
+ * The unit's script plays the idle, walk, attack and death frame sets, and the Command Center shows its train button. The scenario also writes a
+ * replay that trains the unit and plays it back.
  */
 public final class AddedGraphicsScenario {
     /**
@@ -72,6 +73,7 @@ public final class AddedGraphicsScenario {
      * The frames of the main image and of its shadow, which follows the main image's frame.
      */
     public static final int FRAME_COUNT = SET_COUNT * DIRECTIONS;
+
     /**
      * The SD canvas side of the frames.
      */
@@ -96,6 +98,7 @@ public final class AddedGraphicsScenario {
      * The palette index of the shadow.
      */
     public static final int SHADOW_INDEX = 0x01;
+
     /**
      * The name of the test unit and of its added entries.
      */
@@ -112,6 +115,7 @@ public final class AddedGraphicsScenario {
      * The tooltip text of the test unit's train button.
      */
     public static final @NotNull String TRAIN_BUTTON_TEXT = "Train " + NAME;
+
     /**
      * The SD side of the generated command icon ({@link #registerWithInterfaceArt}); the HD2 icon is twice and the HD icon four times as large.
      */
@@ -136,6 +140,7 @@ public final class AddedGraphicsScenario {
      * The number of cells of the generated HD wireframe strip.
      */
     public static final int HD_WIREFRAME_CELL_COUNT = 8;
+
     /**
      * The path prefix of the generated SD idle portrait clips, which HD2 also plays. Each clip file holds its own path in ASCII.
      */
@@ -167,9 +172,11 @@ public final class AddedGraphicsScenario {
     private static final @NotNull String MAIN_HD2 = "graphics/test-walker/main-hd2.anim";
     private static final @NotNull String SHADOW_HD = "graphics/test-walker/shadow-hd.anim";
     private static final @NotNull String SHADOW_HD2 = "graphics/test-walker/shadow-hd2.anim";
+
     private static final int HD_SCALE = 4;
     private static final int HD2_SCALE = 2;
     private static final int HD_FRAMES_PER_ROW = DIRECTIONS;
+
     private static final @NotNull String SD_COMMAND_ICON = "interface/test-walker/cmdicon-sd.dds.grp";
     private static final @NotNull String HD2_COMMAND_ICON = "interface/test-walker/cmdicon-hd2.dds.grp";
     private static final @NotNull String HD_COMMAND_ICON = "interface/test-walker/cmdicon-hd.dds.grp";
@@ -177,8 +184,13 @@ public final class AddedGraphicsScenario {
     private static final @NotNull String HD_WIREFRAME = "interface/test-walker/wirefram-hd.dds.grp";
     private static final @NotNull String GROUP_WIREFRAME = "interface/test-walker/grpwire-sd.dds.grp";
     private static final @NotNull String TRANSPORT_WIREFRAME = "interface/test-walker/tranwire-sd.dds.grp";
+
     private static final int ICON_GRAY = 0x80;
     private static final int OPAQUE = 0xFF;
+    private static final int @NotNull [] HD_BODY_COLOR = {0x40, 0x60, 0xA0, 0xFF};
+    private static final int @NotNull [] HD_MARKER_COLOR = {0xF0, 0xE0, 0x20, 0xFF};
+    private static final int @NotNull [] HD_TEAM_COLOR = {0xFF, 0xFF, 0xFF, 0xFF};
+    private static final int @NotNull [] HD_SHADOW_COLOR = {0, 0, 0, 0xFF};
 
     private static final int ANIMATION_INIT = 0;
     private static final int ANIMATION_DEATH = 1;
@@ -187,18 +199,16 @@ public final class AddedGraphicsScenario {
     private static final int ANIMATION_GROUND_ATTACK_TO_IDLE = 8;
     private static final int ANIMATION_WALKING = 11;
     private static final int ANIMATION_WALKING_TO_IDLE = 12;
+
     private static final int IDLE_WAIT = 125;
     private static final int WALK_STEP = 4;
     private static final int DEATH_WAIT = 3;
 
     private static final int BUILD_TIME = 30;
     private static final int HIT_POINTS = 40 << 8;
+
     private static final int TRAIN_FRAME = 400;
     private static final int UNIT_OFFSET_Y = 96;
-    private static final int @NotNull [] HD_BODY_COLOR = {0x40, 0x60, 0xA0, 0xFF};
-    private static final int @NotNull [] HD_MARKER_COLOR = {0xF0, 0xE0, 0x20, 0xFF};
-    private static final int @NotNull [] HD_TEAM_COLOR = {0xFF, 0xFF, 0xFF, 0xFF};
-    private static final int @NotNull [] HD_SHADOW_COLOR = {0, 0, 0, 0xFF};
 
     /**
      * Registers the test unit and its graphics into an installed data, before its game definition is built. The unit shows the interface art of
@@ -348,6 +358,18 @@ public final class AddedGraphicsScenario {
         }
 
         return null;
+    }
+
+    private static @NotNull Sprite findCommandCenterSprite(@NotNull Game game) {
+        Unit commandCenter = findUnit(game, RunningGameScenario.HUMAN, ScrUnitIds.TERRAN_COMMAND_CENTER);
+
+        Assertions.assertNotNull(commandCenter);
+
+        Sprite sprite = commandCenter.getSpriteOrNull();
+
+        Assertions.assertNotNull(sprite);
+
+        return sprite;
     }
 
     /**
@@ -645,18 +667,6 @@ public final class AddedGraphicsScenario {
      */
     public @NotNull List<Long> playTrainingReplay(int lastFrame, @NotNull List<ReplayRuntime> runtimes) throws IOException {
         return this.play(this.createTrainingReplay(), lastFrame, runtimes);
-    }
-
-    private static @NotNull Sprite findCommandCenterSprite(@NotNull Game game) {
-        Unit commandCenter = findUnit(game, RunningGameScenario.HUMAN, ScrUnitIds.TERRAN_COMMAND_CENTER);
-
-        Assertions.assertNotNull(commandCenter);
-
-        Sprite sprite = commandCenter.getSpriteOrNull();
-
-        Assertions.assertNotNull(sprite);
-
-        return sprite;
     }
 
     private @NotNull List<Long> play(@NotNull ReplayFile replay, int lastFrame, @NotNull List<ReplayRuntime> runtimes) throws IOException {

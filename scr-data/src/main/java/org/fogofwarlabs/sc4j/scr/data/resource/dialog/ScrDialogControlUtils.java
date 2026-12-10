@@ -54,6 +54,7 @@ public final class ScrDialogControlUtils {
                                                                                  Map.entry("FLC_FADED", 0x2),
                                                                                  Map.entry("FLC_LOOP", 0x4),
                                                                                  Map.entry("FLC_MOUSEOVER", 0x8));
+
     private static final @NotNull String CENTER_TEXT_FLAG = "FB_HTEXTCENTER";
     private static final @NotNull String RIGHT_TEXT_FLAG = "FB_HTEXTRIGHT";
 
@@ -74,7 +75,7 @@ public final class ScrDialogControlUtils {
     }
 
     /**
-     * Creates the definition of an SC:R interface control.
+     * Creates a {@link ControlDefinition} instance of an SC:R interface control.
      *
      * @param kind     the SC:R kind of the control's native type ({@link ScrControlKinds#of})
      * @param id       the control id
@@ -85,7 +86,7 @@ public final class ScrDialogControlUtils {
      * @param flags    the flag names
      * @param content  the content: a string key, an image or video path, or an empty string
      * @param children the child elements in drawing order
-     * @return the control definition
+     * @return the created {@link ControlDefinition} instance
      * @throws IllegalArgumentException if a size is negative or the kind does not declare the SC:R control properties
      */
     public static @NotNull ControlDefinition createControl(@NotNull ControlKind kind, int id,
@@ -96,7 +97,7 @@ public final class ScrDialogControlUtils {
     }
 
     /**
-     * Creates the definition of an SC:R interface control that may show a mod text.
+     * Creates a {@link ControlDefinition} instance of an SC:R interface control that may show a mod text.
      *
      * @param kind       the SC:R kind of the control's native type ({@link ScrControlKinds#of})
      * @param id         the control id
@@ -108,7 +109,7 @@ public final class ScrDialogControlUtils {
      * @param content    the content: a string key, an image or video path, or an empty string
      * @param modTextKey the key of the mod text the control shows in place of its content, or {@code null} for none
      * @param children   the child elements in drawing order
-     * @return the control definition
+     * @return the created {@link ControlDefinition} instance
      * @throws IllegalArgumentException if a size is negative or the kind does not declare the SC:R control properties
      */
     public static @NotNull ControlDefinition createControl(@NotNull ControlKind kind, int id,

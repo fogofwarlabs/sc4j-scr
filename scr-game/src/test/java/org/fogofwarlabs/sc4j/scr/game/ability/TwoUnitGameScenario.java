@@ -26,8 +26,7 @@ import org.junit.jupiter.api.Assertions;
 import java.io.IOException;
 
 /**
- * Builds the small two-player Zerg game on an empty {@code 32} by {@code 32} map that the ability tests check one routine in, and initializes
- * completed, visible units of the first player in it.
+ * Builds a two-player Zerg game on an empty {@code 32} by {@code 32} map and initializes completed, visible units of the first player in it.
  */
 public final class TwoUnitGameScenario {
     /**
@@ -55,6 +54,9 @@ public final class TwoUnitGameScenario {
      * The tileset of the test maps.
      */
     private static final int TILESET = 0;
+    private static final int MAP_SIZE = 32;
+    private static final int TILE_COUNT = MAP_SIZE * MAP_SIZE;
+
     /**
      * The team of both test players.
      */
@@ -68,22 +70,20 @@ public final class TwoUnitGameScenario {
      */
     private static final int OTHER_PLAYER_ID = 1;
 
-    private static final int INSTRUCTION_LIMIT = 10000;
-    private static final int MAP_SIZE = 32;
-    private static final int TILE_COUNT = MAP_SIZE * MAP_SIZE;
     private static final int TWO_UNIT_CAPACITY = 2;
     private static final int THREE_UNIT_CAPACITY = 3;
     private static final int SPRITE_CAPACITY = 8;
     private static final int IMAGE_CAPACITY = 64;
     private static final int ORDER_CAPACITY = 100;
+    private static final int INSTRUCTION_LIMIT = 10000;
+
     private static final int CASTER_POSITION_X = 200;
     private static final int TARGET_POSITION_X = 240;
     private static final int THIRD_POSITION_X = 320;
     private static final int UNIT_POSITION_Y = 200;
 
     /**
-     * Creates a {@link Game} instance of the two-player game without units: the map, the pools, the execution scope, the unit spatial index, the
-     * player tables and the unit strength table.
+     * Creates a {@link Game} instance of the two-player game without units.
      *
      * @param gameData the installed game data, which must be loaded
      * @return the created {@link Game} instance

@@ -42,8 +42,9 @@ public final class ScrHudLayer extends HudLayer {
     /**
      * Disposes resources.
      * <p>
-     * Cancels the press a part holds ({@link #cancelPress}) and closes the parts of the roles ({@link HudLayer#close}), then closes the cover of
-     * a game popup and the replay side bar, if any.
+     * Cancels the press a part holds ({@link #cancelPress}), then closes every part the HUD holds.
+     * <p>
+     * Then closes the cover of a game popup and the replay side bar, if any.
      */
     @Override
     public void close() {

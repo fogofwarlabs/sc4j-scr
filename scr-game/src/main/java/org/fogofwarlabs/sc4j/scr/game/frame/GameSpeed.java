@@ -393,6 +393,30 @@ public final class GameSpeed implements SnapshotContributor {
     }
 
     /**
+     * Returns the frame duration of a live game loop: the duration of the requested speed, or of the lobby speed while none is requested, the
+     * override duration when an override is selected ({@link #getDuration}).
+     *
+     * @param requestedSpeed the requested speed {@code 0} through {@code 6}, or a negative value for none
+     * @param lobbySpeed     the lobby speed {@code 0} through {@code 6}
+     * @return the duration in milliseconds
+     */
+    public int getLiveDuration(int requestedSpeed, int lobbySpeed) {
+        return this.getDuration(requestedSpeed >= 0 ? requestedSpeed : lobbySpeed);
+    }
+
+    /**
+     * Returns the tick rate of a live game loop: one tick of its frame duration ({@link #getLiveDuration}), clamped to
+     * {@link #MINIMUM_TICK_DURATION} and {@link #MAXIMUM_TICK_DURATION}.
+     *
+     * @param requestedSpeed the requested speed {@code 0} through {@code 6}, or a negative value for none
+     * @param lobbySpeed     the lobby speed {@code 0} through {@code 6}
+     * @return the tick rate
+     */
+    public @NotNull TickRate getLiveTickRate(int requestedSpeed, int lobbySpeed) {
+        return TickRate.ofMilliseconds(Math.clamp(this.getLiveDuration(requestedSpeed, lobbySpeed), MINIMUM_TICK_DURATION, MAXIMUM_TICK_DURATION));
+    }
+
+    /**
      * @param speedIndex the speed index {@code 0} through {@code 6}
      * @return the configured duration table entry, without the override
      */
@@ -595,7 +619,7 @@ public final class GameSpeed implements SnapshotContributor {
      * Reads this part of the simulation state back, replacing the current values.
      *
      * @param reader the reader of the snapshot
-     * @throws IOException if the snapshot ends early, holds another override or table size, a speed outside the tables or a mode or session outside a BYTE
+     * @throws IOException if the snapshot ends early or its values do not fit this part
      */
     @Override
     public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {

@@ -19,11 +19,6 @@ import java.util.Map;
  */
 public final class ClassicButtonSets {
     /**
-     * The mask of the low WORD.
-     */
-    private static final int WORD_MASK = 0xFFFF;
-
-    /**
      * The classic address of the button set table.
      */
     public static final int TABLE_BASE = 0x5187E8;
@@ -32,22 +27,18 @@ public final class ClassicButtonSets {
      * The size of a classic table entry: the count DWORD, the button array address and the connected set WORD.
      */
     private static final int ENTRY_SIZE = 12;
-
     /**
      * The number of DWORDs of a classic table entry.
      */
     private static final int ENTRY_DWORDS = ENTRY_SIZE / Integer.BYTES;
-
     /**
      * The entry DWORD holding the button array address.
      */
     private static final int ENTRY_ADDRESS = 1;
-
     /**
      * The entry DWORD holding the connected set WORD.
      */
     private static final int ENTRY_CONNECTED = 2;
-
     /**
      * The connected set of an entry without a set.
      */
@@ -57,27 +48,22 @@ public final class ClassicButtonSets {
      * The size of a classic button.
      */
     private static final int CLASSIC_BUTTON_SIZE = 20;
-
     /**
      * The button DWORD holding the position and icon WORDs.
      */
     private static final int BUTTON_POSITION = 0;
-
     /**
      * The button DWORD holding the condition function address.
      */
     private static final int BUTTON_CONDITION = 1;
-
     /**
      * The button DWORD holding the action function address.
      */
     private static final int BUTTON_ACTION = 2;
-
     /**
      * The button DWORD holding the condition value and action value WORDs.
      */
     private static final int BUTTON_VALUES = 3;
-
     /**
      * The button DWORD holding the enabled and disabled string WORDs.
      */
@@ -87,6 +73,15 @@ public final class ClassicButtonSets {
      * The largest array size Java allocates, the limit of a converted button array.
      */
     private static final int MAXIMUM_ARRAY_BYTES = Integer.MAX_VALUE - 8;
+
+    /**
+     * The mask of the low WORD.
+     */
+    private static final int WORD_MASK = 0xFFFF;
+    /**
+     * The multiplier that combines state values into a hash.
+     */
+    private static final int HASH_MULTIPLIER = 31;
 
     /**
      * The number of values of one row of {@link #FUNCTIONS}.
@@ -155,11 +150,6 @@ public final class ClassicButtonSets {
     };
 
     private static final @NotNull Map<Integer, Long> FUNCTION_MAP = new HashMap<>();
-
-    /**
-     * The multiplier that combines state values into a hash.
-     */
-    private static final int HASH_MULTIPLIER = 31;
 
     /**
      * The table region: its 1.16 bytes, a write marks it modified.
@@ -251,7 +241,7 @@ public final class ClassicButtonSets {
          * Reads this part of the simulation state back, replacing the current values.
          *
          * @param reader the reader of the snapshot
-         * @throws IOException if the snapshot ends early or holds a table that does not fit this region
+         * @throws IOException if the snapshot ends early or its values do not fit this part
          */
         @Override
         public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
@@ -347,7 +337,7 @@ public final class ClassicButtonSets {
          * Reads this part of the simulation state back, replacing the current values.
          *
          * @param reader the reader of the snapshot
-         * @throws IOException if the snapshot ends early or holds an array that does not fit this region
+         * @throws IOException if the snapshot ends early or its values do not fit this part
          */
         @Override
         public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
@@ -463,11 +453,11 @@ public final class ClassicButtonSets {
     private final @NotNull HostButtonSets host;
 
     private final @NotNull Table table;
-
     private final @NotNull List<ClassicRegion> regions;
 
     private ClassicButtonSets(@NotNull HostButtonSets host, byte @NotNull [] tableBytes) {
-        this.host    = host;
+        this.host = host;
+
         this.table   = new Table(tableBytes);
         this.regions = new ArrayList<>();
 

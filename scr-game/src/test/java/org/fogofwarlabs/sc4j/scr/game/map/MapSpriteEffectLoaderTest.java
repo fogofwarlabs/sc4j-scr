@@ -48,6 +48,7 @@ final class MapSpriteEffectLoaderTest {
      * The bytes of a CHK section header: the name and the size DWORD.
      */
     private static final int SECTION_HEADER_SIZE = 8;
+
     /**
      * The number of records in each synthetic {@code THG2} section.
      */
@@ -81,7 +82,7 @@ final class MapSpriteEffectLoaderTest {
      */
     private static final int UNIT_EFFECT_RECORD_FLAGS = 0x8000;
     /**
-     * The victory condition ID of the synthetic settings, nonzero so that the setup does not use the map settings.
+     * The victory condition ID of the synthetic settings; a nonzero ID keeps the setup off the map settings.
      */
     private static final int NON_MAP_SETTINGS_VICTORY = 1;
     /**
@@ -91,13 +92,14 @@ final class MapSpriteEffectLoaderTest {
     private static final int SYNTHETIC_SPRITE_CAPACITY = 3;
     private static final int SYNTHETIC_IMAGE_CAPACITY = 8;
     /**
-     * The iscript instruction bound of the replay map test.
-     */
-    private static final int INSTRUCTION_LIMIT = 1024;
-    /**
      * The iscript instruction bound of the synthetic section and post-creation effect tests.
      */
     private static final int SYNTHETIC_INSTRUCTION_LIMIT = 128;
+
+    /**
+     * The iscript instruction bound of the replay map test.
+     */
+    private static final int INSTRUCTION_LIMIT = 1024;
     /**
      * The game random seed of the replay map test.
      */
@@ -126,6 +128,7 @@ final class MapSpriteEffectLoaderTest {
      * The local vision comparison mask of the replay map test: the bit of player {@code 0}.
      */
     private static final int LOCAL_PLAYER_MASK = 1;
+
     /**
      * The unit memory offset of the status flags DWORD.
      */

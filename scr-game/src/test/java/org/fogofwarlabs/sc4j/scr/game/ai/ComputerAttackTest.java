@@ -32,16 +32,17 @@ final class ComputerAttackTest {
      * The region of the computer region record that the missing attack types are counted for.
      */
     private static final int STAGING_REGION = 1;
+    private static final int ATTACK_GATHERING_STATE = 8;
+
+    private static final int COMMAND_CENTER_POSITION_X = 600;
+    private static final int COMMAND_CENTER_POSITION_Y = 600;
+
     private static final int EGG_POSITION_X = 3600;
     private static final int EGG_POSITION_Y = 2600;
     /**
      * The build queue index whose WORD is the energy, the first WORD after the five queue slots.
      */
     private static final int ENERGY_QUEUE_INDEX = 5;
-    private static final int COMMAND_CENTER_POSITION_X = 600;
-    private static final int COMMAND_CENTER_POSITION_Y = 600;
-
-    private static final int ATTACK_GATHERING_STATE = 8;
 
     private static @Nullable GameData gameData;
     private static @Nullable ReplayRuntime runtime;

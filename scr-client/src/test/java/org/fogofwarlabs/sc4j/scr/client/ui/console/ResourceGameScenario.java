@@ -68,7 +68,9 @@ public final class ResourceGameScenario {
         accounting.writeContextDword(SUPPLY_CAPS_OFFSET + raceOffset, cap);
     }
 
-
+    /**
+     * Creates a {@link ResourceGameScenario} instance.
+     */
     private ResourceGameScenario() {
     }
 }

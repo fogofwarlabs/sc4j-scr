@@ -188,7 +188,6 @@ final class GameDataTriggerStateTest {
         int[] scoreCounters = accounting.getScores().getPlayerCounters(UNITS_LOST);
 
         Assertions.assertNotNull(scoreCounters);
-
         Assertions.assertEquals(3, scoreCounters[1], "Score ranges stay with PlayerScores.");
     }
 

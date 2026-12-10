@@ -407,7 +407,8 @@ final class ClientSoundPlaybackTest {
      * @return the created {@link ReplayRuntime} instance
      * @throws IOException if a required installed resource cannot be loaded
      */
-    private static @NotNull ReplayRuntime createReplayRuntime(@NotNull ReplayFile replayFile, @NotNull ChkFile map, @NotNull GameData gameData) throws IOException {
+    private static @NotNull ReplayRuntime createReplayRuntime(@NotNull ReplayFile replayFile, @NotNull ChkFile map,
+                                                              @NotNull GameData gameData) throws IOException {
         return new ReplayRuntime(replayFile,
                                  map,
                                  gameData,
@@ -516,7 +517,7 @@ final class ClientSoundPlaybackTest {
         TraceDevice device = new TraceDevice(new SilentAudioDevice(() -> time[0]), deviceTrace);
         SoundDecoder decoder = new LwjglPlatform(VideoDecoder.NONE).getSoundDecoder();
 
-        // The traces record the gains of the playback itself, so the sound effects bus stays at full gain.
+        // Keeps the sound effects bus at full gain; the traces record the gains of the playback itself.
         try (AudioMixer mixer = new AudioMixer(device);
              ClientSoundPlayback playback = new ClientSoundPlayback(decoder, files, FixedVolume.createFullAudio(mixer, decoder))) {
             TickEffects effects = runtime.getSimulation().getEffects();
@@ -550,7 +551,7 @@ final class ClientSoundPlaybackTest {
                 time[0] = loop * FRAME_DURATION * NANOSECONDS_PER_MILLISECOND;
                 device.setLoop(loop);
 
-                // The camera follows only the sounds of a loop that ran: a step past the replay's end runs none.
+                // Resets the first sound position; a step past the replay's end runs no loop.
                 firstSound[0] = 0;
                 firstSound[1] = 0;
 
@@ -791,7 +792,7 @@ final class ClientSoundPlaybackTest {
 
                 camera.centerOn(x, y);
 
-                // Units are created as a trigger action would: inside a frame phase of the execution scope.
+                // Creates the units inside a frame phase of the execution scope, as a trigger action does.
                 GameExecutionScope creationScope = state.getExecutionScope();
                 int creationFrame = state.getCurrentFrame();
 

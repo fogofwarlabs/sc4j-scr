@@ -110,8 +110,7 @@ final class DecodedRecordCache {
                 for (long changed = this.pendingActions; changed != 0; changed &= changed - 1) {
                     int index = Long.numberOfTrailingZeros(changed);
 
-                    actions[index] = TriggerRecordCodec.decodeAction(this.bytes,
-                                                                     TriggerRecordCodec.ACTIONS_OFFSET + index * TriggerRecordCodec.ACTION_SIZE);
+                    actions[index] = TriggerRecordCodec.decodeAction(this.bytes, TriggerRecordCodec.ACTIONS_OFFSET + index * TriggerRecordCodec.ACTION_SIZE);
                 }
             }
 

@@ -38,14 +38,19 @@ import java.util.List;
 final class CampaignMissionsTest {
     private static final int MAXIMUM_MISSION_FRAMES = 6000;
     private static final int CHEAT_COMMAND_FRAME = 8;
-    /**
-     * The Unix time of a typed line.
-     */
-    private static final int TYPED_TIME = 0x6543210F;
     private static final int FIRST_ATTACK_FRAME = 16;
     private static final int ATTACK_FRAME_INTERVAL = 48;
     private static final int MAXIMUM_CHEAT_FRAMES = 400;
     private static final int ORIGINAL_MISSION_FRAMES = 120;
+
+    /**
+     * The Unix time of a typed line.
+     */
+    private static final int TYPED_TIME = 0x6543210F;
+    /**
+     * The text result of a cheat.
+     */
+    private static final int TEXT_CHEAT = 1;
 
     private static final int OUTCOME_VICTORY = 3;
     private static final int OPPONENT_PLAYER = 0;
@@ -53,10 +58,9 @@ final class CampaignMissionsTest {
      * The victory state of a player who won.
      */
     private static final int WON_VICTORY_STATE = 3;
-    /**
-     * The text result of a cheat.
-     */
-    private static final int TEXT_CHEAT = 1;
+
+    private static final @NotNull String BROOD_WAR_TERRAN_ONE = "bw-terran-1";
+    private static final @NotNull String ORIGINAL_TERRAN_ONE = "terran-1";
     /**
      * The mission indexes of Brood War Terran 1 and of the original Terran 1.
      */
@@ -67,8 +71,6 @@ final class CampaignMissionsTest {
      */
     private static final int ORIGINAL_ENGINE = 0;
 
-    private static final @NotNull String BROOD_WAR_TERRAN_ONE = "bw-terran-1";
-    private static final @NotNull String ORIGINAL_TERRAN_ONE = "terran-1";
     private static final @NotNull String PLAYER_NAME = "tester";
     private static final int GAME_SEED = 1790573170;
 
@@ -142,10 +144,9 @@ final class CampaignMissionsTest {
 
 
     /**
-     * Plays Brood War Terran 1 to victory: with the invincibility cheat (a recorded Cheat command) the human's units are ordered onto player 1's
-     * Command Center until the victory trigger (player 1 commands at most 0 Command Centers) ends the game. The interface inputs a player gives
-     * between frames are supplied as the client does: Center View completes at once and each transmission completes when its duration has passed at
-     * Fastest.
+     * Plays Brood War Terran 1 to victory with the invincibility cheat and attacks on player 1's Command Center.
+     * <p>
+     * Center View completes at once and each transmission completes after its duration at Fastest, as in the client.
      */
     @Test
     void brood_war_terran_one_is_winnable_with_player_commands() throws IOException {
@@ -178,7 +179,6 @@ final class CampaignMissionsTest {
                     GameFrame invincibilityFrame = state.getFrame();
 
                     Assertions.assertNotNull(invincibilityFrame);
-
                     Assertions.assertEquals(TEXT_CHEAT,
                                             game.submitText("power overwhelming", invincibilityFrame.getVisibility().getCheatFlags(),
                                                             state.areCheatsEnabled(), state.getRuntimeRandom(), TYPED_TIME));
@@ -233,9 +233,6 @@ final class CampaignMissionsTest {
         }
     }
 
-    /**
-     * Checks a recorded victory cheat and the different live and replay-observer result paths.
-     */
     @Test
     void cow_level_cheat_wins_the_mission_but_not_for_the_replay_observer() throws IOException {
         try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath()); GameData gameData = GameData.load(storage)) {
@@ -261,7 +258,6 @@ final class CampaignMissionsTest {
                     GameFrame victoryCheatFrame = state.getFrame();
 
                     Assertions.assertNotNull(victoryCheatFrame);
-
                     Assertions.assertEquals(TEXT_CHEAT,
                                             game.submitText("there is no cow level", victoryCheatFrame.getVisibility().getCheatFlags(),
                                                             state.areCheatsEnabled(), state.getRuntimeRandom(), TYPED_TIME));
@@ -277,7 +273,6 @@ final class CampaignMissionsTest {
             Player victoriousPlayer = state.getPlayerTable().getPlayer(game.getLocalPlayer());
 
             Assertions.assertNotNull(victoriousPlayer);
-
             Assertions.assertEquals(WON_VICTORY_STATE, victoriousPlayer.getVictoryState());
 
             ReplayFile saved = ReplayFile.parse(game.writeReplay(state.getCurrentFrame(), 0L));
@@ -302,14 +297,13 @@ final class CampaignMissionsTest {
             Player observerPlayer = playback.getGame().getPlayerTable().getPlayer(game.getLocalPlayer());
 
             Assertions.assertNotNull(observerPlayer);
-
             Assertions.assertEquals(0, observerPlayer.getVictoryState());
         }
     }
 
     /**
-     * Plays the original Terran 1 as StarCraft: the header engine is 0, the expansion technologies and upgrades stay unavailable for writing, and the
-     * saved replay reproduces the live game while no transmission is involved.
+     * Plays the original Terran 1 as StarCraft: header engine 0, expansion technologies and upgrades disabled, and a replay that reproduces the
+     * live game.
      */
     @Test
     void original_terran_one_starts_without_expansion_and_replays_identically() throws IOException {
@@ -336,11 +330,9 @@ final class CampaignMissionsTest {
             Assertions.assertNull(live.getFailure());
 
             Game state = live.getGame();
-
             PlayerUpgrades originalUpgrades = state.getPlayerTable().getPlayerUpgrades();
 
             Assertions.assertNotNull(originalUpgrades);
-
             Assertions.assertFalse(originalUpgrades.isExpansionEnabled());
 
             for (int frame = 0; frame < ORIGINAL_MISSION_FRAMES; frame++) {
@@ -379,7 +371,6 @@ final class CampaignMissionsTest {
             UnitPool replayPool = playback.getGame().getUnitSystem().getUnitPool();
 
             Assertions.assertNotNull(replayPool);
-
             Assertions.assertEquals(liveAllocatedCount, replayPool.getAllocatedCount());
         }
     }

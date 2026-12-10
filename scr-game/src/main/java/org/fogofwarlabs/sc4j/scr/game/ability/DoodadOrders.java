@@ -179,8 +179,7 @@ public final class DoodadOrders {
      * {@code units.dat} elevation, the cloak is removed, {@link ScrOrderIds#REVEAL_TRAP} is ordered and the {@code units.dat} Attack Unit order at the
      * target and {@link ScrOrderIds#HIDE_TRAP} are queued.
      * <p>
-     * The hiding branch returns after its status and optional elevation changes. Other states, disabled or frozen traps and an active countdown
-     * return before target search. The waiting countdown is reloaded before the search, and target selection can consume random values.
+     * Target selection can consume random values.
      *
      * @param unit             the trap
      * @param instructionLimit the order budget
@@ -247,7 +246,7 @@ public final class DoodadOrders {
      * ({@link IscriptExecutor#ANIMATION_SPECIAL_STATE_2}) runs, the action-done order signal is cleared and the trap waits for that signal
      * ({@link #finishTrapAnimation}).
      * <p>
-     * The animating branch waits for its signal; other nonstarting states return. Target search can consume random values.
+     * Target search can consume random values.
      *
      * @param unit             the trap
      * @param instructionLimit the order and script budget
@@ -380,9 +379,7 @@ public final class DoodadOrders {
 
     /**
      * Applies {@link ScrOrderIds#OPEN_DOOR}: after the action-done order signal the door stops colliding, drops to the lowered elevation, becomes
-     * disabled and requests the computer unit-status refresh.
-     * <p>
-     * An absent action-done signal returns before any change. The computer refresh runs only after order completion.
+     * disabled, completes its order and requests the computer unit-status refresh.
      *
      * @param unit             the door
      * @param instructionLimit the order budget
@@ -413,8 +410,6 @@ public final class DoodadOrders {
     /**
      * Applies {@link ScrOrderIds#CLOSE_DOOR}: after the action-done order signal the door collides again, restores its elevation, goes idle and marks
      * the units it overlaps as colliding.
-     * <p>
-     * An absent action-done signal returns before any change.
      *
      * @param unit             the door
      * @param instructionLimit the order budget
@@ -500,8 +495,7 @@ public final class DoodadOrders {
      * beacon's owner is constructed at the beacon with its creation tag, shown and completed, and the beacon switches to
      * {@link ScrOrderIds#CTFCOP_STARTED}.
      * <p>
-     * The clock gate returns before the data lookup. Construction and completion can consume random values. A {@code null} result skips reveal and
-     * completion but still reaches the final order.
+     * Construction and completion can consume random values. A failed construction skips the reveal and the completion.
      *
      * @param unit             the flag beacon
      * @param instructionLimit the creation, completion and order budget
@@ -529,7 +523,9 @@ public final class DoodadOrders {
         Player owner = this.game.getPlayerTable().getPlayer(unit.getOwnerIndex());
 
         if (accounting == null || creation == null || owner == null) {
-            throw Exceptions.newUnsupportedOperationException("Order CTFCOP_INIT requires the unit accounting, the creation context and the owner record.");
+            throw Exceptions.newUnsupportedOperationException(
+                    "Order CTFCOP_INIT requires the unit accounting, the creation context and the owner record."
+            );
         }
 
         Sprite sprite = unit.requireSprite();
@@ -554,8 +550,6 @@ public final class DoodadOrders {
      * Applies {@link ScrOrderIds#CTFCOP_STARTED} to units within the beacon's dimensions. An own unit carrying a Flag releases it; a Flag of another
      * player is destroyed without a visible death. In Capture the Flag, the localized score message is marked as an unrepresented write. The order
      * then waits {@link #FLAG_BEACON_SCAN_DELAY} frames.
-     * <p>
-     * The beacon countdown is written only after all visited units finish.
      *
      * @param unit             the flag beacon
      * @param instructionLimit the order budget
@@ -601,9 +595,7 @@ public final class DoodadOrders {
     /**
      * Applies {@link ScrOrderIds#CTFCOP2}, issued to a flag beacon by the build command during the first {@link #FLAG_BEACON_START_SECONDS} seconds.
      * When the beacon's own type may be placed at the order target, the beacon leaves the unit finder, moves there, is registered again and takes the
-     * empty button set; otherwise only the placement error message is shown (presentation). Either way {@link ScrOrderIds#CTFCOP_INIT} is issued.
-     * <p>
-     * A failed placement emits its error event; both paths reach order issuance.
+     * empty button set; otherwise only the placement error event is raised. Either way {@link ScrOrderIds#CTFCOP_INIT} is issued.
      *
      * @param unit             the flag beacon
      * @param instructionLimit the order budget
@@ -641,10 +633,16 @@ public final class DoodadOrders {
             this.game.getUnitStorageConstructor().registerSpatially(unit, creation.isFoliageEnabled());
             UnitMorphing.writeButtonSet(units, unit, ButtonSetIds.EMPTY);
         } else {
-            // The placement code's text with the invalid-location sound.
             int tileX = (positionX - units.getPlacementWidth(type) / PLACEMENT_HALF_DIVISOR) / TerrainTileset.TILE_SIZE;
             int tileY = (positionY - units.getPlacementHeight(type) / PLACEMENT_HALF_DIVISOR) / TerrainTileset.TILE_SIZE;
-            int code = this.game.getUnitPlacement().evaluateBuilding(unit, unit.getOwnerIndex(), type, tileX, tileY, false, true, false, null).getCode();
+            int code = this.game.getUnitPlacement().evaluateBuilding(unit,
+                                                                     unit.getOwnerIndex(),
+                                                                     type,
+                                                                     tileX, tileY,
+                                                                     false,
+                                                                     true,
+                                                                     false,
+                                                                     null).getCode();
 
             this.game.getInterfaceLink().getCommandErrorEvents().raiseInvalidBuildLocation(this.game, unit, code);
         }

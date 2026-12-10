@@ -22,11 +22,14 @@ final class LocalViewTest {
     private static final int INITIAL_SCREEN_Y = 13 << TerrainTileset.TILE_SHIFT;
     private static final int INITIAL_MOUSE_X = 1234;
     private static final int INITIAL_MOUSE_Y = 5678;
+
     private static final int LOW_DRAWN_BYTE = 0xAB;
     private static final int HIGH_DRAWN_BYTE = 0xCD;
     private static final int WRITTEN_MOUSE_Y = -123;
+
     private static final int UNALIGNED_SCREEN_ADDRESS = LocalView.SCREEN_X_ADDRESS + 1;
     private static final int UNMAPPED_MOUSE_ADDRESS = LocalView.MOUSE_ADDRESS + Long.BYTES;
+
     /**
      * A 640 x 480 screen on a map with room on both axes, a centered point, and the screen it centers: half the width and half
      * the 383-row play view (191) less.
@@ -42,6 +45,7 @@ final class LocalViewTest {
      * The screen that centers the same point in a play view of the whole screen height: half the 480 rows (240) less.
      */
     private static final int FULL_HEIGHT_CENTERED_SCREEN_Y = 760;
+
     /**
      * The single-player Center View scroll target of the same point on a 2000-pixel map: half the width and half the whole
      * 480-row screen (240) less.
@@ -49,6 +53,7 @@ final class LocalViewTest {
     private static final int CENTER_VIEW_MAP_SIZE = 2000;
     private static final int SCROLL_TARGET_X = 680;
     private static final int SCROLL_TARGET_Y = 760;
+
     /**
      * A point near the map end, and the targets one pixel before the last full screen: {@code 2000 - 640 - 1} and
      * {@code 2000 - 480 - 1}.
@@ -56,6 +61,7 @@ final class LocalViewTest {
     private static final int MAP_END_POINT = 1900;
     private static final int MAP_END_TARGET_X = 1359;
     private static final int MAP_END_TARGET_Y = 1519;
+
     /**
      * A 16 x 12 tile map, smaller than the screen on both axes, and its middle point.
      */

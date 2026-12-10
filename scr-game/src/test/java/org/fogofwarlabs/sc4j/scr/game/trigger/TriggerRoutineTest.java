@@ -30,8 +30,7 @@ import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
 
 /**
- * Checks that the public trigger routines give the results of the trigger actions and conditions that call them, each run through a trigger pass
- * of the live game and called directly on the same state.
+ * Checks that the public trigger routines give the same results as the trigger actions and conditions that call them in a live game.
  */
 @RequiresInstallation
 final class TriggerRoutineTest {
@@ -48,6 +47,7 @@ final class TriggerRoutineTest {
      * The switch that the condition records set when their condition holds.
      */
     private static final int RESULT_SWITCH = 255;
+
     /**
      * The size of the short location section.
      */
@@ -56,10 +56,6 @@ final class TriggerRoutineTest {
      * The half extent of the locations around a spot.
      */
     private static final int SPOT_HALF_EXTENT = 48;
-    /**
-     * The distance between the two spots of the unit tests.
-     */
-    private static final int SPOT_DISTANCE = 256;
 
     private static final int DEATHS_AMOUNT = 5;
     private static final int SCORE_AMOUNT = 10;
@@ -78,11 +74,13 @@ final class TriggerRoutineTest {
     private static final int HANGAR_STEP = 2;
     private static final int CARRIER_CAPACITY = 4;
     private static final int HOST_CLOCK_MILLISECONDS = 1000;
+
     /**
      * The shared vision script {@code +Vi0} that a human player may start, and the computer-only script {@code Rscu}.
      */
     private static final int SHARED_VISION_SCRIPT = 0x3069562B;
     private static final int RESCUE_SCRIPT = 0x75637352;
+
 
     private static @NotNull ScrTriggerContext requireContext(@NotNull Game game) {
         ScrTriggerContext context = game.getTriggerContext();
@@ -182,6 +180,7 @@ final class TriggerRoutineTest {
 
         record.put(TriggerRecordCodec.CONDITION_TYPE_FIELD, (byte) TriggerConditionIds.ALWAYS);
         writeAction(record, type, location, stringIndex, soundIndex, duration, selector, secondary, unitType, modifier, flags);
+
         runPass(runtime, records);
     }
 
@@ -223,6 +222,7 @@ final class TriggerRoutineTest {
         buffer.putInt(ScrTriggerContext.LOCATION_RECORD_SIZE + Integer.BYTES, spotY - SPOT_HALF_EXTENT);
         buffer.putInt(ScrTriggerContext.LOCATION_RECORD_SIZE + 2 * Integer.BYTES, spotX + SPOT_HALF_EXTENT);
         buffer.putInt(ScrTriggerContext.LOCATION_RECORD_SIZE + 3 * Integer.BYTES, spotY + SPOT_HALF_EXTENT);
+
         requireContext(game).loadLocations(buffer.array());
     }
 
@@ -669,6 +669,7 @@ final class TriggerRoutineTest {
             Assertions.assertEquals(MINERAL_AMOUNT, field.getResources());
 
             loadLocations(game, field.getPositionX(), field.getPositionY());
+
             // Modify Unit Resource Amount: every resource container of location 1 (count 0).
             runAction(runtime, TriggerActionIds.MODIFY_UNIT_RESOURCE_AMOUNT, 2, 0, 0, 0, TriggerPlayerSelectors.ALL_PLAYERS, OTHER_MINERAL_AMOUNT,
                       0, 0, 0);

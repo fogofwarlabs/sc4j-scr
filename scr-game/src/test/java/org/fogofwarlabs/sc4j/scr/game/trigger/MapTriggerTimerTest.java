@@ -21,6 +21,7 @@ import java.nio.ByteBuffer;
  */
 final class MapTriggerTimerTest {
     private static final int FRAME_DURATION = GameSpeed.FASTEST_DURATION;
+
     /**
      * The replay mode argument while replaying.
      */
@@ -39,8 +40,9 @@ final class MapTriggerTimerTest {
      * The further update calls after the countdown expiry that let the expiry trigger run.
      */
     private static final int SETTLE_CALLS = 40;
+
     /**
-     * The draw result.
+     * The player result stored by the draw action.
      */
     private static final int DRAW_RESULT = 5;
 

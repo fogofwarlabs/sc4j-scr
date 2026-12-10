@@ -10,8 +10,8 @@ import java.nio.charset.StandardCharsets;
 /**
  * Matches typed single-player text against the stored cheat hashes with zero-padded IDEA CBC blocks.
  * <p>
- * A matching hash toggles its cheat flag; the music-only cheat leaves the flags unchanged. The table includes an
- * unconfirmed cheat text that still matches through its hash.
+ * A matching hash toggles its cheat flag; the music-only cheat leaves the flags unchanged. The table includes a cheat
+ * whose text is unknown; it matches through its hash.
  * <p>
  * The cipher key comes from four draws of a C runtime generator seeded with a fixed seed. A check in a game draws them from
  * the game's shared generator ({@link org.fogofwarlabs.sc4j.scr.game.state.Game#getRuntimeRandom}) and then reseeds it with

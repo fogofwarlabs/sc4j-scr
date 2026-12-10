@@ -37,7 +37,9 @@ public final class ScrMessageDisplay implements MessageDisplay {
      */
     private static final class MessageArea extends Widget {
         /**
-         * Draws the widget itself, without its children: nothing, the console draws the lines.
+         * Draws the widget itself, without its children.
+         * <p>
+         * Does nothing.
          *
          * @param canvas the canvas that draws
          * @param theme  the theme
@@ -73,7 +75,7 @@ public final class ScrMessageDisplay implements MessageDisplay {
     }
 
     /**
-     * Shows a game message line, the oldest line making room.
+     * Shows a message line, the oldest line making room.
      *
      * @param message the message
      */
@@ -83,7 +85,7 @@ public final class ScrMessageDisplay implements MessageDisplay {
     }
 
     /**
-     * Sets the status line: the system line shows it for its default duration, and an empty status clears the line.
+     * Sets the status line.
      *
      * @param status the status line, empty for none
      */
@@ -93,7 +95,9 @@ public final class ScrMessageDisplay implements MessageDisplay {
     }
 
     /**
-     * Lets time pass for the lines: nothing, the game's display path expires the lines on the host clock after each frame.
+     * Lets time pass for the lines, for example their fading.
+     * <p>
+     * Does nothing.
      *
      * @param milliseconds the time since the last frame
      */

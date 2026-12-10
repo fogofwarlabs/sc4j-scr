@@ -194,7 +194,7 @@ public final class CommandErrorEvents {
         }
 
         /**
-         * @return the key of a localized Remastered string ({@code strMAXUNITS}, {@code strCANTCREATE}, {@code strEXITBLOCKED}) that replaces the {@code stat_txt} id, or {@code null} for an id text
+         * @return the string key used instead of the text id ({@code strMAXUNITS}, {@code strCANTCREATE}, {@code strEXITBLOCKED}), or {@code null}
          */
         public @Nullable String getTextKey() {
             return this.textKey;
@@ -208,7 +208,7 @@ public final class CommandErrorEvents {
         }
 
         /**
-         * @return the race index of the sound (Zerg {@code 0}, Terran {@code 1}, Protoss {@code 2}, other {@code 4}), {@link #CONSOLE_RACE} or {@link #NO_RACE}
+         * @return the sound race (Zerg {@code 0}, Terran {@code 1}, Protoss {@code 2}, other {@code 4}), {@link #CONSOLE_RACE} or {@link #NO_RACE}
          */
         public int getRace() {
             return this.race;
@@ -221,6 +221,7 @@ public final class CommandErrorEvents {
             return this.poolIndex;
         }
     }
+
 
     private final @NotNull FrameEventBuffer<Event> events;
 

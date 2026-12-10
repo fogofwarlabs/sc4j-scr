@@ -34,6 +34,7 @@ final class FogCellGrid {
      * The highest level the fog tables of {@code 32} entries hold.
      */
     private static final int MAXIMUM_FOG_LEVEL = 31;
+
     /**
      * The shift of a division by {@link #FOG_CELLS_PER_TILE}.
      */
@@ -50,6 +51,7 @@ final class FogCellGrid {
      * The fraction bits of the cell interpolation's fixed-point values.
      */
     private static final int FIXED_POINT_SHIFT = 8;
+
     /**
      * The darkness curve of the fog tables: {@code (sqrt(1 + offset - level / 31) - base) / scale}.
      */
@@ -66,8 +68,8 @@ final class FogCellGrid {
 
 
     /**
-     * Returns the darkness alpha of a fog level with a configurable alpha cap: the player table with cap {@code 255} and the observer table with cap
-     * {@link #OBSERVER_FOG_ALPHA}.
+     * Returns the darkness alpha of a fog level under an alpha cap: {@link #MAXIMUM_FOG_ALPHA} for the player table and
+     * {@link #OBSERVER_FOG_ALPHA} for the observer table.
      *
      * @param level the fog level, {@code 0} (unexplored) to {@code 31} (visible)
      * @param cap   the table's highest alpha
@@ -146,7 +148,7 @@ final class FogCellGrid {
      * @param mapHeight     the map height in tiles, above {@code 0}
      * @param visionMask    the eight-bit mask of players whose vision is shown
      * @param visibleLevel  the level of visible tiles, the game's visible level BYTE (default {@code 31})
-     * @param exploredLevel the level of explored tiles that are not visible, a BYTE (natively half of the visible level)
+     * @param exploredLevel the level of explored tiles that are not visible, a BYTE (by default half of the visible level)
      * @param observer      whether the observer table is used
      * @return {@code true} if a cell was rebuilt, {@code false} otherwise
      */

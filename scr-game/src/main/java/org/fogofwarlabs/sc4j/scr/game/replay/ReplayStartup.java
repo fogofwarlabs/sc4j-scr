@@ -42,6 +42,7 @@ public final class ReplayStartup {
     private static final int INITIAL_PLAYER_UPDATE_COUNTDOWN = 60;
     private static final int INITIAL_UNIT_STATUS_REFRESH_COUNTDOWN = 15;
     private static final int INITIAL_UNIT_STATUS_REFRESH_CYCLE = 6;
+
     /**
      * The two values of the players game option ({@link ReplaySettings#getRestrictionFlags()}) with which the Melee computer scripts start.
      */

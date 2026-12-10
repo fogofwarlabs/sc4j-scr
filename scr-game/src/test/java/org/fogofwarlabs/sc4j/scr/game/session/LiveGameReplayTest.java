@@ -43,8 +43,12 @@ import java.util.List;
 final class LiveGameReplayTest {
     private static final int SIMULATION_HASH_MULTIPLIER = 31;
     private static final long PLAYER_RESOURCE_HASH_MULTIPLIER = 7L;
+
+    private static final int FRAMES = 1500;
     private static final int MAP_SETTINGS_FRAME_COUNT = 600;
     private static final int DETAIL_FRAME_LIMIT = 20;
+    private static final int GRANTED_MINERALS_THRESHOLD = 9000;
+
     private static final int SELECT_WORKERS_FRAME = 10;
     private static final int GAME_SPEED_COMMAND_FRAME = 300;
     private static final int FIRST_CHEAT_FRAME = 30;
@@ -58,9 +62,6 @@ final class LiveGameReplayTest {
     private static final int SECOND_TRAIN_FRAME = 400;
 
     private static final int MATCHED_PROFILE_SPEED = 4;
-
-    private static final int FRAMES = 1500;
-    private static final int GRANTED_MINERALS_THRESHOLD = 9000;
 
     private static final int RIGHT_CLICK_PAYLOAD_SIZE = 11;
     private static final int RIGHT_CLICK_X_OFFSET = 0;
@@ -76,6 +77,7 @@ final class LiveGameReplayTest {
      */
     private static final int TEXT_DISCARDED = 0;
     private static final int TEXT_CHEAT = 1;
+
     /**
      * The game type of a Use Map Settings game.
      */
@@ -126,7 +128,6 @@ final class LiveGameReplayTest {
             GameFrame resourceCheatFrame = state.getFrame();
 
             Assertions.assertNotNull(resourceCheatFrame);
-
             Assertions.assertEquals(TEXT_CHEAT, game.submitText("show me the money", resourceCheatFrame.getVisibility().getCheatFlags(), true,
                                                                 state.getRuntimeRandom(), TYPED_TIME));
         }
@@ -135,7 +136,6 @@ final class LiveGameReplayTest {
             GameFrame discardedTextFrame = state.getFrame();
 
             Assertions.assertNotNull(discardedTextFrame);
-
             Assertions.assertEquals(TEXT_DISCARDED, game.submitText("hello", discardedTextFrame.getVisibility().getCheatFlags(), true,
                                                                     state.getRuntimeRandom(), TYPED_TIME));
         }
@@ -144,14 +144,12 @@ final class LiveGameReplayTest {
             GameFrame speedCheatFrame = state.getFrame();
 
             Assertions.assertNotNull(speedCheatFrame);
-
             Assertions.assertEquals(TEXT_CHEAT, game.submitText("operation cwal", speedCheatFrame.getVisibility().getCheatFlags(), true,
                                                                 state.getRuntimeRandom(), TYPED_TIME));
 
             GameFrame damageCheatFrame = state.getFrame();
 
             Assertions.assertNotNull(damageCheatFrame);
-
             Assertions.assertEquals(TEXT_CHEAT, game.submitText("power overwhelming", damageCheatFrame.getVisibility().getCheatFlags(), true,
                                                                 state.getRuntimeRandom(), TYPED_TIME));
         }
@@ -168,8 +166,10 @@ final class LiveGameReplayTest {
     }
 
     /**
-     * Hashes the synchronized game state: random generator and its source counters, players, triggers, accounting, registry, statistics, projectiles,
-     * tiles and every unit slot. The replay viewer's progress display, which depends on the header frame count, is deliberately excluded.
+     * Hashes the synchronized game state: random generator and its source counters, players, triggers, accounting, statistics, projectiles,
+     * tiles, requested game speed and every unit slot.
+     * <p>
+     * Leaves out the replay viewer's progress display, which depends on the header frame count.
      *
      * @param state the simulation world
      * @return the ordered simulation hash
@@ -458,7 +458,6 @@ final class LiveGameReplayTest {
             Player resourcePlayer = state.getPlayerTable().getPlayer(player);
 
             Assertions.assertNotNull(resourcePlayer);
-
             Assertions.assertTrue(resourcePlayer.getMinerals() > GRANTED_MINERALS_THRESHOLD, "show me the money must have granted resources.");
             Assertions.assertFalse(game.getHistory().isEmpty());
             // Commands queued while frame F is current execute and are recorded at frame F + 1.
@@ -506,7 +505,6 @@ final class LiveGameReplayTest {
     @Test
     void use_map_settings_live_game_replays_identically() throws IOException {
         Path recording = GameTestResources.getPath(GameTestResources.REPLAY_UMS_SURVIVAL);
-
         byte[] mapData = ReplayFile.parse(Files.readAllBytes(recording)).getMapData();
 
         Assertions.assertNotNull(mapData);

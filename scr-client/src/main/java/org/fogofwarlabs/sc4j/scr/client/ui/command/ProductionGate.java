@@ -10,7 +10,7 @@ import org.jetbrains.annotations.Nullable;
 /**
  * Runs the shared unit cost test before interface commands.
  * Supply is checked before minerals and gas, and the test updates the player's stored costs.
- * The interface removes the raised error event and shows it immediately, preventing a duplicate on the next frame.
+ * The interface removes the raised error event and shows it itself.
  */
 public final class ProductionGate {
     /**
@@ -95,7 +95,8 @@ public final class ProductionGate {
         }
 
         CommandErrorEvents.Sound raised = events.get(before).getSound();
-        // The interface shows the error itself at once; the event must not come back with the next frame's errors.
+
+        // Removes the raised event from the frame's errors; the interface shows it itself.
         events.truncate(before);
 
         return switch (raised) {
@@ -106,6 +107,7 @@ public final class ProductionGate {
             default -> throw Exceptions.newIllegalStateException("The cost test raised {0}.", raised);
         };
     }
+
 
     private ProductionGate() {
     }

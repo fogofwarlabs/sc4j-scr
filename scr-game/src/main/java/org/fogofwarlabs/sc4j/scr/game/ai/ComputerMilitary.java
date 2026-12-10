@@ -71,7 +71,7 @@ public final class ComputerMilitary {
     private static final int FIRST_REFILL_DELAY = 5;
     private static final int REFILL_BUILD_TIME_DIVISOR = 15;
     /**
-     * The clock ticks a guard that was refilled before waits after its request.
+     * The clock ticks a guard that has been refilled waits after its request.
      */
     private static final int REFILL_DELAY = 300;
     /**
@@ -709,7 +709,7 @@ public final class ComputerMilitary {
 
     /**
      * Guards a computer unit at its position: reuses the owner's empty guard for the same type and position or takes a
-     * new one.
+     * free one.
      *
      * @param unit the unit
      * @throws IllegalStateException if a computer unit to guard has no sprite

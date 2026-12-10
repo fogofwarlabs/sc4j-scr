@@ -41,6 +41,7 @@ final class UnitOrdersTest {
     private static final int MAP_DIMENSION = 8;
     private static final int MAP_TILE_COUNT = MAP_DIMENSION * MAP_DIMENSION;
     private static final int INSTRUCTION_LIMIT = 10000;
+
     /**
      * The classic upgrades; an upgrade ID from this count on takes effect only with the expansion enabled.
      */
@@ -54,6 +55,7 @@ final class UnitOrdersTest {
      */
     private static final int FENIX_DRAGOON_RANGE_BONUS = 2;
     private static final int HERO_RANGE_BONUS = 3;
+
     /**
      * The capacity and the pool index of the single unit of the acquisition and guard tests.
      */
@@ -87,6 +89,7 @@ final class UnitOrdersTest {
     private static final int NEUTRAL_INDEX = 2;
     private static final int HIDDEN_ENEMY_INDEX = 3;
     private static final int DISTANT_ENEMY_INDEX = 4;
+
     /**
      * The Player Guard order, which a guarding unit keeps without a target.
      */
@@ -575,7 +578,7 @@ final class UnitOrdersTest {
                                 UnitMemoryScenario.of(unit).readMemoryUnsignedByte(PRIMARY_ORDER_OFFSET));
         Assertions.assertEquals(SPREAD_CREEP_ORDER, UnitMemoryScenario.of(unit).readMemoryUnsignedByte(SECONDARY_ORDER_OFFSET));
 
-        // This unclassified diagnostic value is not live secondary-order state.
+        // The update keeps the unclassified value at the secondary order position.
         Assertions.assertEquals(SECONDARY_ORDER_POSITION_MARKER, UnitMemoryScenario.of(unit).readMemoryInteger(SECONDARY_ORDER_POSITION_OFFSET));
         Assertions.assertFalse(unit.hasCurrentBuildUnit());
         Assertions.assertEquals(0, UnitMemoryScenario.of(unit).readMemoryUnsignedByte(SECONDARY_ORDER_STATE_OFFSET));

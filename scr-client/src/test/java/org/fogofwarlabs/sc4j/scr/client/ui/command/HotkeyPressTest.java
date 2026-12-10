@@ -30,8 +30,8 @@ import java.util.Map;
 import java.util.function.IntUnaryOperator;
 
 /**
- * Checks the hotkey release timer, immediate second presses and the cancellation of presses by card refreshes, which in a
- * live game keeps Escape from activating Lift Off when the Cancel slot changes.
+ * Verifies the hotkey release timer, immediate second presses and the cancellation of presses by card refreshes, which keeps Escape from
+ * activating Lift Off in a live game when the Cancel slot changes.
  */
 final class HotkeyPressTest {
     /**
@@ -39,6 +39,7 @@ final class HotkeyPressTest {
      */
     private static final @NotNull IntUnaryOperator NONE = slot -> 0;
     private static final int NO_ACTIVATION = -1;
+
     private static final int TIMED_SLOT = 3;
     private static final long PRESS_TIME = 1000;
     private static final int SECOND_PRESS_SLOT = 2;
@@ -62,16 +63,19 @@ final class HotkeyPressTest {
     private static final int GAME_SPEED_SETTING = 4;
     private static final int REPLAY_SPEED = 1;
     private static final int TRAINING_MINERALS = 1000;
+
     private static final int COMMAND_FRAMES = 3;
     private static final int TRAINING_FRAMES = 2;
     private static final int TRAINING_COMMAND_COUNT = 3;
     private static final int AFTER_ESCAPE_FRAMES = 30;
     private static final int MAXIMUM_LIFT_OFF_FRAMES = 200;
     private static final int SETTLE_FRAMES = 60;
+
     private static final @NotNull Hotkey ESCAPE_HOTKEY = Hotkey.of(Key.ESCAPE);
     private static final @NotNull Hotkey TRAIN_SCV_HOTKEY = Hotkey.of(Key.S);
     private static final @NotNull Hotkey LIFT_OFF_HOTKEY = Hotkey.of(Key.L);
     private static final int ESCAPE_PRESSES = 12;
+
     private static final int SCV_TYPE = 7;
     private static final int COMMAND_CENTER_TYPE = 106;
 

@@ -20,6 +20,7 @@ final class FrameTextureCacheTest {
     private static final int KEY_FRAME_SHIFT = 16;
     private static final int KEY_RELATION_SHIFT = 32;
     private static final int KEY_FLIP_SHIFT = 34;
+
     /**
      * The images, frames and relations of the cached keys: more keys than the initial table holds.
      */
@@ -30,6 +31,7 @@ final class FrameTextureCacheTest {
     private static long createKey(int image, int frame, int relation, boolean flipped) {
         return (long) image | (long) frame << KEY_FRAME_SHIFT | (long) relation << KEY_RELATION_SHIFT | (flipped ? 1L << KEY_FLIP_SHIFT : 0);
     }
+
 
     @Test
     void get_texture_should_return_cached_textures_and_null_for_missing_keys() {

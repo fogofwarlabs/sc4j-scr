@@ -35,9 +35,8 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * Checks multiplayer frame waits, turns in transit, sender IDs, the frames that exchange turns and the drawing values their Sync records take
- * with an in-memory {@link LockstepTransport}, the end of a game the local participant left, and a game of several human peers in one process
- * ({@link LockstepMapGameScenario}).
+ * Checks multiplayer turn exchange over in-memory {@link LockstepTransport} instances: frame waits, turns in transit, sender ids, turn step
+ * frames, Sync record drawing values, the end after a local departure and a game of several human peers in one process.
  */
 @RequiresInstallation
 final class LiveGameNetworkTest {
@@ -48,17 +47,20 @@ final class LiveGameNetworkTest {
      * A Stop, a command type without a dispatcher case and a second Stop, appended to a received turn.
      */
     private static final byte @NotNull [] TURN_TAIL = {ReplayCommandIds.STOP, 0, ReplayCommandIds.JOINED_GAME, ReplayCommandIds.STOP, 0};
+
     /**
      * A network game's turns per second below the provider's 24: at Fastest a turn step every 2976 / 1000 frames.
      */
     private static final int LOW_TURN_RATE = 8;
     private static final int LOOPBACK_TURNS_IN_TRANSIT = 2;
     private static final int SCHEDULED_FRAMES = 10;
+
     /**
      * The selection history record a player's first selection takes.
      */
     private static final int FIRST_HISTORY_RECORD = 7;
     private static final int SELECTED_WORKERS = 2;
+
     /**
      * The camera's top tile row in frame 0; it moves down {@link #CAMERA_ROW_STEP} rows a frame.
      */
@@ -79,6 +81,7 @@ final class LiveGameNetworkTest {
     private static final int SYNC_RECORD_INDEX_BYTE = 1;
     private static final int SYNC_RECORD_INDEX_SHIFT = 4;
     private static final int SYNC_FIRST_ROW_BYTE = 5;
+
     /**
      * The command types of the Keep Alive, Stop and Select commands.
      */
@@ -141,7 +144,9 @@ final class LiveGameNetworkTest {
 
 
         /**
-         * Sends the local player's next turn.
+         * Sends the local participant's next turn. The transport copies the bytes; the caller may reuse the array.
+         * <p>
+         * Keeps the array without copying it.
          *
          * @param turn the turn bytes
          */
@@ -151,7 +156,7 @@ final class LiveGameNetworkTest {
         }
 
         /**
-         * Takes the next turn of every participant once all of them arrived.
+         * Takes the next turn of every participant once all of them arrived. The list and its turns stay valid until the next receive.
          * <p>
          * This fixture takes the oldest local turn not yet received.
          *
@@ -200,7 +205,9 @@ final class LiveGameNetworkTest {
 
 
                 /**
-                 * Sends the local player's next turn.
+                 * Sends the local participant's next turn. The transport copies the bytes; the caller may reuse the array.
+                 * <p>
+                 * Keeps the array without copying it.
                  *
                  * @param turn the turn bytes
                  */
@@ -210,7 +217,7 @@ final class LiveGameNetworkTest {
                 }
 
                 /**
-                 * Takes the next turn of every participant once all of them arrived.
+                 * Takes the next turn of every participant once all of them arrived. The list and its turns stay valid until the next receive.
                  * <p>
                  * This fixture takes both players' next turns, the joiner's first.
                  *
@@ -232,6 +239,7 @@ final class LiveGameNetworkTest {
             };
         }
     }
+
 
     @Test
     void frames_wait_for_every_player_and_record_the_senders_commands() throws IOException {

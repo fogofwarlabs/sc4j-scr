@@ -25,8 +25,7 @@ import java.io.IOException;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
- * Checks cheat enablement, multiplayer gating, resource consumption, the damage gate without a player, the requirement waivers of
- * typed cheats in a running campaign mission and the cheat flags the next game keeps.
+ * Checks the cheat enablement and gating, the cheat effects on resources and requirements and the cheat flags the next game keeps.
  */
 @RequiresInstallation
 final class GameCheatsTest {
@@ -37,11 +36,14 @@ final class GameCheatsTest {
     private static final int FIRST_PLAYER = 0;
     private static final int SECOND_PLAYER = 1;
     private static final int THIRD_PLAYER = 2;
+
     private static final int SINGLE_PLAYER_MODE = 0;
     private static final int MULTIPLAYER_MODE = 1;
+
     private static final int CHEATS_DISABLED = 0;
     private static final int CHEATS_ENABLED = 1;
     private static final int UNSUPPORTED_CHEAT_OPTION = 2;
+
     /**
      * The minerals of a human player after Show Me The Money, and the minerals and gas after Show Me The Money with What's Mine Is Mine
      * and Breathe Deep.
@@ -49,6 +51,7 @@ final class GameCheatsTest {
     private static final int SHOW_ME_THE_MONEY_MINERALS = 10000;
     private static final int COMBINED_CHEAT_MINERALS = 10500;
     private static final int COMBINED_CHEAT_GAS = 10500;
+
     /**
      * The flags of the Operation Cwal and Medieval Man cheats.
      */
@@ -56,16 +59,17 @@ final class GameCheatsTest {
     private static final int MEDIEVAL_MAN_FLAG = 0x1000;
 
     /**
-     * The campaign mission of the requirement waiver test.
+     * The campaign mission of the typed cheats and the turns it runs before, between and after them.
      */
     private static final @NotNull String TERRAN_MISSION = "bw-terran-1";
     private static final int STARTUP_TURNS = 3;
     private static final int CHEAT_TURNS = 2;
+    private static final int FINAL_TURNS = 30;
     /**
      * The Unix time of a typed line.
      */
     private static final int TYPED_TIME = 0x6543210F;
-    private static final int FINAL_TURNS = 30;
+
     /**
      * The cheat flags of the typed Black Sheep Wall, Operation Cwal, Power Overwhelming, Staying Alive, The Gathering, Medieval Man and War Aint What
      * It Used To Be cheats.
@@ -79,6 +83,7 @@ final class GameCheatsTest {
      * The flag of the Show Me The Money cheat, which the game does not keep.
      */
     private static final int SHOW_ME_THE_MONEY_FLAG = 0x10;
+
     /**
      * The flags of the Ophelia and Noglues cheats, which the next game keeps, and of the Power Overwhelming cheat, which it does not.
      */

@@ -237,6 +237,7 @@ public final class WorldSceneExtraction {
 
     private final byte @NotNull [] colorRowBytes;
     private int @NotNull [] foliageResources;
+
     /**
      * Per sprite pool index: {@link #CLOAK_VIEW_NONE}, {@link #CLOAK_VIEW_VISIBLE} or {@link #CLOAK_VIEW_HIDDEN}.
      */
@@ -255,9 +256,10 @@ public final class WorldSceneExtraction {
     public WorldSceneExtraction() {
         this.colorRowBytes    = new byte[PlayerColorRows.UNIT_ROW * SceneRenderer.PLAYER_COLOR_ROWS];
         this.foliageResources = new int[INITIAL_FOLIAGE_CAPACITY];
-        this.cloakViews       = new byte[0];
-        this.cloakRemaps      = new CloakRemaps();
-        this.cloakRemapUnits  = null;
+
+        this.cloakViews      = new byte[0];
+        this.cloakRemaps     = new CloakRemaps();
+        this.cloakRemapUnits = null;
 
         this.drawOrder = new SpriteDrawOrder();
     }

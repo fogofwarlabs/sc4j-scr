@@ -20,8 +20,9 @@ import java.util.Map;
 
 /**
  * Verifies the launch options schema and the rules between launch options, the replay camera, audio set, renderer and seek options, the
- * startup tips and the end of hidden runs, the LAN start of a melee or Use Map Settings game, and file paths under the mod's storage folder; and the run's options with synthetic saved values: the client
- * starts with the values the options hold, applies the options changed later in the run, and launch options override the options for the run.
+ * startup tips and the end of hidden runs, the LAN start of a melee or Use Map Settings game, and file paths under the mod's storage folder;
+ * and the run's options with synthetic saved values: the client starts with the values the options hold, applies the options changed later in
+ * the run, and launch options override the options for the run.
  */
 final class ClientOptionsTest {
     private static final int SMOKE_FRAME_LIMIT = 120;
@@ -254,7 +255,8 @@ final class ClientOptionsTest {
 
         Assertions.assertEquals("--melee without --lan requires --computer.", refusal.getMessage());
         Assertions.assertThrows(IllegalArgumentException.class, () -> ClientLaunchScenario.createOptions("--melee", "a.scm", "--computer", " "));
-        Assertions.assertNotNull(ClientLaunchScenario.createOptions("--melee", "a.scm", "--lan").getMelee(), "a LAN lobby applies its own start checks");
+        Assertions.assertNotNull(ClientLaunchScenario.createOptions("--melee", "a.scm", "--lan").getMelee(),
+                                 "a LAN lobby applies its own start checks");
         Assertions.assertNotNull(ClientLaunchScenario.createOptions("--ums", "b.scx").getMelee());
     }
 

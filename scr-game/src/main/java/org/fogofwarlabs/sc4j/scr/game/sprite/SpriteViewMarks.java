@@ -13,9 +13,11 @@ import java.util.List;
 
 /**
  * Declares the view marks of a sprite as local sprite pool columns ({@link #COLUMNS}) and holds the columns of one pool: the selection flags
- * ({@link SelectionImages#LOCAL_SPRITE_FLAGS}), the flash timer and the selection index, which follow the local player. The pool leaves its local
- * columns out of its state hash and its snapshot, and a read of a snapshot keeps their values. Every column keeps its value when its slot is
- * allocated again ({@link ColumnReset#KEEP}), as a native sprite keeps its fields until it is initialized.
+ * ({@link SelectionImages#LOCAL_SPRITE_FLAGS}), the flash timer and the selection index, which follow the local player. The pool leaves these
+ * columns out of its state hash and the shared part of its snapshot. They are restored local columns ({@link ColumnScope#RESTORED_LOCAL}): the
+ * local section of the snapshot carries them and a restore reads them back, so the ticks that run again read the marks of their first run. Every
+ * column keeps its value when its slot is allocated again ({@link ColumnReset#KEEP}), as a native sprite keeps its fields until it is
+ * initialized.
  * <p>
  * The marks of a pool are created before the pool, because its sprites name them, and are bound to the columns of the pool once it exists
  * ({@link #bind}), before the pool creates its sprites; each sprite keeps the columns and reads and writes them through its accessors
@@ -25,15 +27,18 @@ public final class SpriteViewMarks {
     /**
      * The selection flags of a sprite ({@link SelectionImages#LOCAL_SPRITE_FLAGS}).
      */
-    public static final @NotNull ColumnKey<IntColumn> SELECTION_FLAGS_COLUMN = ColumnKey.ofInt("spriteSelectionFlags", 0, ColumnReset.KEEP).withScope(ColumnScope.LOCAL);
+    public static final @NotNull ColumnKey<IntColumn> SELECTION_FLAGS_COLUMN = ColumnKey.ofInt("spriteSelectionFlags", 0, ColumnReset.KEEP)
+                                                                                        .withScope(ColumnScope.RESTORED_LOCAL);
     /**
      * The flash timer BYTE of a sprite ({@link Sprite#getFlashTimer()}).
      */
-    public static final @NotNull ColumnKey<IntColumn> FLASH_TIMER_COLUMN = ColumnKey.ofInt("spriteFlashTimer", 0, ColumnReset.KEEP).withScope(ColumnScope.LOCAL);
+    public static final @NotNull ColumnKey<IntColumn> FLASH_TIMER_COLUMN = ColumnKey.ofInt("spriteFlashTimer", 0, ColumnReset.KEEP)
+                                                                                    .withScope(ColumnScope.RESTORED_LOCAL);
     /**
      * The selection index BYTE of a sprite ({@link Sprite#getSelectionIndex()}).
      */
-    public static final @NotNull ColumnKey<IntColumn> SELECTION_INDEX_COLUMN = ColumnKey.ofInt("spriteSelectionIndex", 0, ColumnReset.KEEP).withScope(ColumnScope.LOCAL);
+    public static final @NotNull ColumnKey<IntColumn> SELECTION_INDEX_COLUMN = ColumnKey.ofInt("spriteSelectionIndex", 0, ColumnReset.KEEP)
+                                                                                        .withScope(ColumnScope.RESTORED_LOCAL);
     /**
      * The local sprite pool columns of the view marks, in declaration order: the selection flags, the flash timer and the selection index.
      */

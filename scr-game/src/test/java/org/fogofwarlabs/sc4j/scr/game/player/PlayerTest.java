@@ -7,8 +7,7 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 /**
- * Checks the type, race and team bytes a player keeps, which players are out of the game and which take part in it, and where a victory state
- * puts a player in the outcome of the game.
+ * Verifies the bytes a player keeps, the finished and active players and the outcome of each victory state.
  */
 final class PlayerTest {
     /**
@@ -23,6 +22,7 @@ final class PlayerTest {
      * The team of the created players.
      */
     private static final int TEAM = 0;
+
     /**
      * A type, race and team value with bits above the low byte, and the low bytes the player keeps of them.
      */

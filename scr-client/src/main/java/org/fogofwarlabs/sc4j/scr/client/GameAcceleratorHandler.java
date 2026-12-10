@@ -132,7 +132,8 @@ final class GameAcceleratorHandler {
     }
 
     /**
-     * Runs always, menu and in-game actions in their wait and pause order.
+     * Runs a play accelerator: the actions of every mode, then the menu actions unless the network wait dialog is open, then the in-game
+     * actions unless the game is paused.
      *
      * @param id the accelerator ID
      */
@@ -167,8 +168,8 @@ final class GameAcceleratorHandler {
     }
 
     /**
-     * Runs the first switch of both handlers in every state. The frame and turn rate toggles of the tables run before any screen, in the client's key
-     * dispatch ({@link org.fogofwarlabs.sc4j.scr.client.ui.overlay.StatusOverlay#findToggle}).
+     * Runs the accelerators of every mode: the music, sound and graphics toggles, the chat history and the mouse confinement. The frame and
+     * turn rate toggles run earlier, in the client's key dispatch.
      *
      * @param id the accelerator ID
      */
@@ -185,7 +186,7 @@ final class GameAcceleratorHandler {
     }
 
     /**
-     * Runs the second switch of the play handler: dialogs and actions that do not change the game.
+     * Runs the play accelerators of the dialogs and the actions that do not change the game.
      *
      * @param id the accelerator ID
      */
@@ -210,7 +211,7 @@ final class GameAcceleratorHandler {
     }
 
     /**
-     * Runs the third switch of the play handler unless the game is paused.
+     * Runs the play accelerators that act on the game: control groups, stored views, centering and speed changes.
      *
      * @param session     the running session
      * @param id          the accelerator ID

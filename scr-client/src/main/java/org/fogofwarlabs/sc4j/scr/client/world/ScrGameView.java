@@ -120,7 +120,7 @@ public final class ScrGameView implements GameView {
         }
 
         /**
-         * @return the unit, the identity commands name
+         * @return the unit
          */
         @Override
         public org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit getUnit() {
@@ -305,8 +305,7 @@ public final class ScrGameView implements GameView {
         }
 
         /**
-         * @return the visual type the unit shows, from the visual state of the animation system, or {@code null} for none (a unit drawn as its footprint)
-         * @implSpec None: SC:R's world layers draw the unit from its sprite's images and their image scripts.
+         * @return {@code null}
          */
         @Override
         public @Nullable VisualType getVisualType() {
@@ -314,8 +313,7 @@ public final class ScrGameView implements GameView {
         }
 
         /**
-         * @return the frame the unit's visual shows, from the visual state of the animation system; the picture's facing row comes from the heading
-         * @implSpec {@code 0}: SC:R's world layers draw the unit from its sprite's images and their image scripts.
+         * @return {@code 0}
          */
         @Override
         public int getVisualFrame() {
@@ -1137,7 +1135,7 @@ public final class ScrGameView implements GameView {
 
 
     /**
-     * @return the game time: the number of ticks that advanced the game
+     * @return the game time in ticks
      * @implSpec The SC:R frame counter ({@link Game#getCurrentFrame()}).
      */
     @Override
@@ -1215,7 +1213,7 @@ public final class ScrGameView implements GameView {
     }
 
     /**
-     * @return the relations of the players (allies, enemies, shared vision), which the client reads and never changes
+     * @return the relations of the players: allies, enemies and shared vision
      */
     @Override
     public @NotNull PlayerRelations getRelations() {
@@ -1223,7 +1221,7 @@ public final class ScrGameView implements GameView {
     }
 
     /**
-     * Finds the rules of where buildings may stand, which the placement footprint and the placement preview show.
+     * Finds the rules of where buildings may stand. The default returns {@code null}.
      *
      * @return the placement rules
      * @implSpec The native placement test of the game as the placement preview runs it, with the remembered resources of this view
@@ -1235,8 +1233,8 @@ public final class ScrGameView implements GameView {
     }
 
     /**
-     * Returns the terrain of the game, which changes while the game runs: the layers that draw it hear its changes ({@link GameTerrain#addListener}).
-     * Its map terrain is the map's, as loaded ({@link GameTerrain#getMapTerrain()}).
+     * Returns the terrain of the game. It changes while the game runs ({@link GameTerrain#addListener}); its map terrain is the map as loaded
+     * ({@link GameTerrain#getMapTerrain()}).
      *
      * @return the terrain of the game
      * @implSpec The engine game's terrain, whose layers read the game's tiles and tile flags; a game without a map model shows a snapshot of its
@@ -1280,11 +1278,10 @@ public final class ScrGameView implements GameView {
     }
 
     /**
-     * Returns the units of the game in pool order, for the layers that draw them all. A view may refill one list at each call, so the list is
-     * read before the next call.
+     * Returns the units of the game in pool order. A view may refill the same list at the next call.
      *
      * @return the units at the time of the call, a read-only list
-     * @implSpec The active creation list of the SC:R unit pool, in list order; the view refills one list at each call.
+     * @implSpec The active creation list of the SC:R unit pool, in list order.
      */
     @Override
     public @NotNull List<org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit> getUnits() {
@@ -1302,14 +1299,12 @@ public final class ScrGameView implements GameView {
     }
 
     /**
-     * Returns the dying units in the order they died, for the layers that draw their death: units that left the game
-     * ({@link org.fogofwarlabs.sc4j.engine.entity.UnitLifecycleState#DYING}) and keep their owner, type, position and visual until their slot is
-     * freed. They are not among {@link #getUnits()}, and the spatial index no longer holds them, so {@link #findUnits} and {@link #findUnitAt}
-     * never find them: they are never selected or targeted. A view may refill one list at each call, so the list is read before the next call.
+     * Returns the dying units ({@link org.fogofwarlabs.sc4j.engine.entity.UnitLifecycleState#DYING}) in the order they died. They keep their owner,
+     * type, position and visual until their slot is freed, are not among {@link #getUnits()} and are never found by {@link #findUnits} or
+     * {@link #findUnitAt}. A view may refill the same list at the next call.
      *
      * @return the dying units at the time of the call, a read-only list
-     * @implSpec The retired slots of the engine unit pool: the SC:R units on the native dead list until their death animation ends; the view
-     *         refills one list at each call.
+     * @implSpec The retired slots of the engine unit pool: the SC:R units on the native dead list until their death animation ends.
      */
     @Override
     public @NotNull List<org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit> getDyingUnits() {
@@ -1355,11 +1350,9 @@ public final class ScrGameView implements GameView {
     }
 
     /**
-     * Returns the projectiles in flight in pool order, for their pictures. A view may refill one list at each call, so the list is read before the
-     * next call.
+     * Returns the projectiles in flight in pool order. A view may refill the same list at the next call.
      *
-     * @return the projectiles at the time of the call, a read-only list
-     * @implSpec None: SC:R's bullets are its own entities, which its world layers draw from their sprites.
+     * @return an empty list
      */
     @Override
     public @NotNull List<@NotNull ProjectileView> getProjectiles() {
@@ -1388,13 +1381,11 @@ public final class ScrGameView implements GameView {
     }
 
     /**
-     * Finds the unit shown at a world position: of the placed units whose bounds hold the position, the one with the lowest bottom edge
-     * (drawn last), the first in pool order among equals.
+     * Finds the placed unit whose bounds hold a world position and whose bottom edge is lowest, the first in pool order among equals.
      *
      * @param x the world x
      * @param y the world y
      * @return the unit, or {@code null} if no unit holds the position
-     * @implSpec In creation list order. The SC:R client picks by sprite pixels instead; this is the engine view's bounds answer.
      */
     @Override
     public org.fogofwarlabs.sc4j.engine.entity.@Nullable Unit findUnitAt(int x, int y) {
@@ -1474,7 +1465,7 @@ public final class ScrGameView implements GameView {
     }
 
     /**
-     * @return the capacity kinds of the content in content order, the capacities the resource bar shows
+     * @return the capacity kinds the resource bar shows, in content order
      */
     @Override
     public @NotNull List<@NotNull CapacityKind> getCapacityKinds() {
@@ -1482,7 +1473,7 @@ public final class ScrGameView implements GameView {
     }
 
     /**
-     * Returns the capacity of a kind a player's units use, as the game's economy counts it for the player.
+     * Returns the capacity of a kind a player's units use.
      *
      * @param player the player
      * @param kind   the capacity kind
@@ -1495,7 +1486,7 @@ public final class ScrGameView implements GameView {
     }
 
     /**
-     * Returns the capacity of a kind a player's units provide, as the game's economy counts it for the player.
+     * Returns the capacity of a kind a player's units provide.
      *
      * @param player the player
      * @param kind   the capacity kind

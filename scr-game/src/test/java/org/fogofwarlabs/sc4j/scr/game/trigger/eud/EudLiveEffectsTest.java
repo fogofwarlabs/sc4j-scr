@@ -37,8 +37,6 @@ final class EudLiveEffectsTest {
     private static final int CONTEXT_TAIL = 0x58F44C;
 
     private static final int FRAME_DURATION = 42;
-    private static final int BELOW_COMMAND_CENTER = 96;
-
     /**
      * The frame the replay runs to before a test reads or writes the address space.
      */
@@ -47,6 +45,11 @@ final class EudLiveEffectsTest {
      * The frame the context test runs to after its writes.
      */
     private static final int FINAL_FRAME = 20;
+    /**
+     * The animation and order activation budget of the completion tests.
+     */
+    private static final int INSTRUCTION_LIMIT = 10000;
+
     /**
      * The offset of the lobby color DWORD that replay loading clears.
      */
@@ -63,10 +66,13 @@ final class EudLiveEffectsTest {
      * The value the context test writes into the context tail.
      */
     private static final int CONTEXT_TAIL_SAMPLE = 77;
+
     /**
      * The units.dat hit points, in 1/256 units, that the DAT write test writes.
      */
     private static final int WRITTEN_HIT_POINTS = 99 << Byte.SIZE;
+    private static final int BELOW_COMMAND_CENTER = 96;
+
     /**
      * The classic unit table, the size of its entries and the entry offset of the owner byte.
      */
@@ -79,6 +85,8 @@ final class EudLiveEffectsTest {
     private static final int GAME_DATA = 0x57F0F0;
     private static final int CLASSIC_LEVELS = 0xE1C0;
     private static final int CLASSIC_UPGRADES = 46;
+    private static final int BYTE_MASK = 0xFF;
+
     /**
      * The owner byte past the player slots that the upgrade level test writes for an SCV; its classic level row lies outside the upgrade tables.
      */
@@ -87,7 +95,6 @@ final class EudLiveEffectsTest {
      * The level byte the upgrade level test writes into that row.
      */
     private static final int WRITTEN_LEVEL = 9;
-    private static final int BYTE_MASK = 0xFF;
     /**
      * The first owner byte past the player slots, which the research and upgrade completion tests write for a Command Center.
      */
@@ -128,10 +135,6 @@ final class EudLiveEffectsTest {
      * The level the upgrade completion test researches.
      */
     private static final int TARGET_LEVEL = 1;
-    /**
-     * The animation and order activation budget of the completion tests.
-     */
-    private static final int INSTRUCTION_LIMIT = 10000;
 
     /**
      * Creates a {@link ReplayRuntime} instance and starts the replay fixture.
@@ -226,11 +229,9 @@ final class EudLiveEffectsTest {
             Assertions.assertEquals(CONTEXT_TAIL_SAMPLE, space.readDword(CONTEXT_TAIL + CONTEXT_TAIL_SAMPLE_OFFSET));
 
             int engine = space.readDword(EXPANSION) & BYTE_MASK;
-
             PlayerUpgrades initialUpgrades = game.getPlayerTable().getPlayerUpgrades();
 
             Assertions.assertNotNull(initialUpgrades);
-
             Assertions.assertEquals(initialUpgrades.isExpansionEnabled() ? 1 : 0, engine);
 
             space.writeDword(EXPANSION, space.readDword(EXPANSION) & ~BYTE_MASK);
@@ -238,7 +239,6 @@ final class EudLiveEffectsTest {
             PlayerUpgrades writtenUpgrades = game.getPlayerTable().getPlayerUpgrades();
 
             Assertions.assertNotNull(writtenUpgrades);
-
             Assertions.assertFalse(writtenUpgrades.isExpansionEnabled(), "The upgrade and technology gates read the written BYTE.");
 
             runUntilFrame(runtime, FINAL_FRAME);
@@ -249,7 +249,6 @@ final class EudLiveEffectsTest {
     void written_frame_counter_skips_the_loaded_command_block() throws Exception {
         try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
             ReplayRuntime runtime = createReplayRuntime(gameData);
-
             Game game = runtime.getGame();
             ReplaySession session = runtime.getSession();
 
@@ -314,7 +313,6 @@ final class EudLiveEffectsTest {
             Assertions.assertNotNull(unitGameData);
 
             int firebatFlingy = unitGameData.getUnits().get("Graphics", firebat);
-
             int graphics = space.readDword(UNITS_GRAPHICS + marine);
 
             space.writeDword(UNITS_GRAPHICS + marine, graphics & ~BYTE_MASK | firebatFlingy);
@@ -346,7 +344,6 @@ final class EudLiveEffectsTest {
             GameData spriteGameData = game.getGameData();
 
             Assertions.assertNotNull(spriteGameData);
-
             Assertions.assertEquals(spriteGameData.getFlingy().get("Sprite", firebatFlingy), sprite.getSpriteTypeId(),
                                     "The new unit's sprite comes from the written flingy: the creation reads units.dat then.");
             Assertions.assertEquals(WRITTEN_HIT_POINTS, created.getHitPoints(), "The new unit's hit points come from the written units.dat value.");

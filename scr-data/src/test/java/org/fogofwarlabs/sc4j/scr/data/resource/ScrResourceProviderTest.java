@@ -32,9 +32,7 @@ import java.nio.ByteBuffer;
 import java.util.List;
 
 /**
- * Tests the installation's resources as engine model objects: every unit GRP sheet against its decoded frames, the tileset megatiles, the game
- * fonts, every interface file and its dialog import, the files of the storage and the assets of a quality and locale, read and checked without a
- * raw file copy, and the resources the provider tells it has without reading them.
+ * Checks the installed resources {@link ScrResourceProvider} loads and contains: sprite and texture sheets, tilesets, fonts, dialogs and files.
  */
 @RequiresInstallation
 final class ScrResourceProviderTest {
@@ -44,6 +42,10 @@ final class ScrResourceProviderTest {
     private static final @NotNull String @NotNull [] FONTS = {
             "font8", "font10", "font14", "font16", "font16x"
     };
+    private static final @NotNull String @NotNull [] CONSOLE_DIALOGS = {
+            "statbtnt", "statdata", "statres", "statport", "minimap", "stat_f10", "allyfltr", "msgfltr"
+    };
+
     /**
      * The Marine image.
      */
@@ -52,18 +54,62 @@ final class ScrResourceProviderTest {
      * The number of the Marine's HD anim file.
      */
     private static final @NotNull String MARINE_IMAGE_FILE = "239";
+    private static final @NotNull String MARINE_GRP = "unit/terran/marine.grp";
     private static final @NotNull String CARBOT_SKIN = "Carbot";
     private static final @NotNull String UNKNOWN_SKIN = "NoSuchSkin";
-    private static final @NotNull String MARINE_GRP = "unit/terran/marine.grp";
+
     private static final @NotNull String JUNGLE_TILESET = "jungle";
     private static final @NotNull String MISSION_TABLE = "arr/mapdata.tbl";
     private static final @NotNull String IMAGES_DAT = "arr/images.dat";
     private static final @NotNull String ARROW_CURSOR = "cursor/arrow.dds.grp";
+
     private static final @NotNull String ASSET_LOCALE = "enUS";
     private static final @NotNull String KOREAN_LOCALE = "koKR";
-    private static final @NotNull String @NotNull [] CONSOLE_DIALOGS = {
-            "statbtnt", "statdata", "statres", "statport", "minimap", "stat_f10", "allyfltr", "msgfltr"
-    };
+
+    private static void assertSameControls(@NotNull List<ControlDefinition> expected, @NotNull List<ControlDefinition> actual, @NotNull String name) {
+        Assertions.assertEquals(expected.size(), actual.size(), name);
+
+        for (int index = 0; index < expected.size(); index++) {
+            ControlDefinition stored = expected.get(index);
+            ControlDefinition provided = actual.get(index);
+
+            Assertions.assertEquals(stored.getId(), provided.getId(), name);
+            Assertions.assertSame(stored.getKind(), provided.getKind(), name);
+            Assertions.assertEquals(stored.getX(), provided.getX(), name);
+            Assertions.assertEquals(stored.getY(), provided.getY(), name);
+            Assertions.assertEquals(stored.getWidth(), provided.getWidth(), name);
+            Assertions.assertEquals(stored.getHeight(), provided.getHeight(), name);
+            Assertions.assertEquals(stored.getText(), provided.getText(), name);
+            assertSameControls(stored.getChildren(), provided.getChildren(), name);
+        }
+    }
+
+    private static void assertSheet(@NotNull GrpFile file, @NotNull SpriteSheet sheet, @NotNull String path) throws IOException {
+        Assertions.assertEquals(file.getFrameCount(), sheet.getFrameCount(), path);
+        Assertions.assertEquals(file.getWidth(), sheet.getWidth(), path);
+        Assertions.assertEquals(file.getHeight(), sheet.getHeight(), path);
+
+        for (int frameIndex = 0; frameIndex < file.getFrameCount(); frameIndex++) {
+            GrpFile.Frame frame = file.decodeFrame(frameIndex);
+            SpriteFrame stored = sheet.getFrame(frameIndex);
+
+            Assertions.assertEquals(frame.getXOffset(), stored.getX(), path);
+            Assertions.assertEquals(frame.getYOffset(), stored.getY(), path);
+            Assertions.assertEquals(frame.getFrameWidth(), stored.getWidth(), path);
+            Assertions.assertEquals(frame.getFrameHeight(), stored.getHeight(), path);
+
+            for (int pixel = 0; pixel < frame.getPixels().length; pixel++) {
+                int column = pixel % frame.getWidth() - stored.getX();
+                int row = pixel / frame.getWidth() - stored.getY();
+                boolean inside = column >= 0 && row >= 0 && column < stored.getWidth() && row < stored.getHeight();
+                int value = inside ? sheet.getColor().getValue(stored.getPixelOffset() + row * stored.getWidth() + column) : 0;
+
+                Assertions.assertEquals(frame.getPixels()[pixel] & 0xFF, value, path);
+                Assertions.assertEquals(frame.getCoverage()[pixel] != 0, value != 0, path);
+            }
+        }
+    }
+
 
     @Test
     void grp_sheets_match_the_decoded_frames_of_every_unit_grp() throws IOException {
@@ -216,6 +262,7 @@ final class ScrResourceProviderTest {
                     DialogDefinition definition = formats.read(file, name, kinds);
 
                     Assertions.assertNotNull(definition.getName(), path);
+
                     dialogs++;
                 }
             }
@@ -285,50 +332,6 @@ final class ScrResourceProviderTest {
                                                         ScrResourceKeys.ofTexture(AssetResolver.AssetSet.HD, null, ImagesDat.IMAGE_COUNT + 1)));
             Assertions.assertThrows(ResourceNotFoundException.class,
                                     () -> provider.load(ResourceTypes.TEXTURE_SHEET, ScrResourceKeys.ofImage(MARINE_IMAGE)));
-        }
-    }
-
-    private static void assertSameControls(@NotNull List<ControlDefinition> expected, @NotNull List<ControlDefinition> actual, @NotNull String name) {
-        Assertions.assertEquals(expected.size(), actual.size(), name);
-
-        for (int index = 0; index < expected.size(); index++) {
-            ControlDefinition stored = expected.get(index);
-            ControlDefinition provided = actual.get(index);
-
-            Assertions.assertEquals(stored.getId(), provided.getId(), name);
-            Assertions.assertSame(stored.getKind(), provided.getKind(), name);
-            Assertions.assertEquals(stored.getX(), provided.getX(), name);
-            Assertions.assertEquals(stored.getY(), provided.getY(), name);
-            Assertions.assertEquals(stored.getWidth(), provided.getWidth(), name);
-            Assertions.assertEquals(stored.getHeight(), provided.getHeight(), name);
-            Assertions.assertEquals(stored.getText(), provided.getText(), name);
-            assertSameControls(stored.getChildren(), provided.getChildren(), name);
-        }
-    }
-
-    private static void assertSheet(@NotNull GrpFile file, @NotNull SpriteSheet sheet, @NotNull String path) throws IOException {
-        Assertions.assertEquals(file.getFrameCount(), sheet.getFrameCount(), path);
-        Assertions.assertEquals(file.getWidth(), sheet.getWidth(), path);
-        Assertions.assertEquals(file.getHeight(), sheet.getHeight(), path);
-
-        for (int frameIndex = 0; frameIndex < file.getFrameCount(); frameIndex++) {
-            GrpFile.Frame frame = file.decodeFrame(frameIndex);
-            SpriteFrame stored = sheet.getFrame(frameIndex);
-
-            Assertions.assertEquals(frame.getXOffset(), stored.getX(), path);
-            Assertions.assertEquals(frame.getYOffset(), stored.getY(), path);
-            Assertions.assertEquals(frame.getFrameWidth(), stored.getWidth(), path);
-            Assertions.assertEquals(frame.getFrameHeight(), stored.getHeight(), path);
-
-            for (int pixel = 0; pixel < frame.getPixels().length; pixel++) {
-                int column = pixel % frame.getWidth() - stored.getX();
-                int row = pixel / frame.getWidth() - stored.getY();
-                boolean inside = column >= 0 && row >= 0 && column < stored.getWidth() && row < stored.getHeight();
-                int value = inside ? sheet.getColor().getValue(stored.getPixelOffset() + row * stored.getWidth() + column) : 0;
-
-                Assertions.assertEquals(frame.getPixels()[pixel] & 0xFF, value, path);
-                Assertions.assertEquals(frame.getCoverage()[pixel] != 0, value != 0, path);
-            }
         }
     }
 }

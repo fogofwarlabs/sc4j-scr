@@ -13,7 +13,7 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * Checks the web scroll bar as a control: its synthesized definition, its place in the dialog after the attach, and its bounded offset.
+ * Verifies the web scroll bar as a control: its synthesized definition, its place in the dialog after the attach, and its bounded offset.
  */
 final class WebScrollBarTest {
     private static final int PANEL = 1;

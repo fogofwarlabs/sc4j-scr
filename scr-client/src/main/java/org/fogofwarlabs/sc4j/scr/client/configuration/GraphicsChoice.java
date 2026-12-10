@@ -25,20 +25,6 @@ public enum GraphicsChoice {
      */
     HD(HdRenderAssets.Quality.HD, "the remastered graphics at full resolution");
 
-    private final HdRenderAssets.@Nullable Quality quality;
-    private final @NotNull String description;
-
-    /**
-     * Creates a {@link GraphicsChoice} instance.
-     *
-     * @param quality     the asset quality, or {@code null} for classic graphics
-     * @param description the displayed choice description
-     */
-    GraphicsChoice(HdRenderAssets.@Nullable Quality quality, @NotNull String description) {
-        this.quality     = quality;
-        this.description = description;
-    }
-
     /**
      * Returns the choice of an HD quality.
      *
@@ -53,6 +39,20 @@ public enum GraphicsChoice {
         }
 
         throw Exceptions.newIllegalStateException("No graphics choice shows {0}.", quality);
+    }
+
+    private final HdRenderAssets.@Nullable Quality quality;
+    private final @NotNull String description;
+
+    /**
+     * Creates a {@link GraphicsChoice} instance.
+     *
+     * @param quality     the asset quality, or {@code null} for classic graphics
+     * @param description the displayed choice description
+     */
+    GraphicsChoice(HdRenderAssets.@Nullable Quality quality, @NotNull String description) {
+        this.quality     = quality;
+        this.description = description;
     }
 
     /**

@@ -28,9 +28,7 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 
 /**
- * Checks that the order checks of the engine order path apply the refusals of the native explicit order command: target points outside the map,
- * excluded orders, the requirement and technology-use scripts, own unit targets, a nuke launch, units without a right-click action and queueing;
- * and the rules of the native command that carries a request.
+ * Checks that the engine order checks apply the refusals of the explicit order command and the rules of the command that carries a request.
  */
 @RequiresInstallation
 final class ScrOrderValidatorTest {

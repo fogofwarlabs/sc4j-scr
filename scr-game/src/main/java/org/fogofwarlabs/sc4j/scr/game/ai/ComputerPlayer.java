@@ -858,7 +858,7 @@ public final class ComputerPlayer {
     }
 
     /**
-     * Sets the preparation start so that it expires {@code delay} clock ticks ({@link #DEFAULT_ATTACK_DELAY} for zero)
+     * Sets the preparation start to expire {@code delay} clock ticks ({@link #DEFAULT_ATTACK_DELAY} for zero)
      * after the {@link #CAMPAIGN_ATTACK_EXPIRY} limit; a zero delay changes only an unset start.
      *
      * @param delay the delay in clock ticks, or {@code 0}

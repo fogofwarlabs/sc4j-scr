@@ -239,8 +239,7 @@ public final class MinimapImage {
         boolean sameCanvas = previous != null && previous.scale == image.scale && previous.mapWidth == image.mapWidth &&
                              previous.mapHeight == image.mapHeight;
 
-        // The renderer clears its dot layer and refills it on every refresh; the canvas passes to the new image instead of being allocated again (the
-        // previous image is replaced by this one).
+        // The renderer clears its dot layer and refills it on every refresh; the canvas of the previous image passes to the new image.
         if (sameCanvas && previous.dotLayer != null) {
             image.dotLayer    = previous.dotLayer;
             previous.dotLayer = null;
@@ -764,8 +763,7 @@ public final class MinimapImage {
 
         if (previous != null && previous.terrainLayer != null && previous.terrainAssets == assets && previous.scale == this.scale &&
             previous.mapWidth == this.mapWidth && previous.mapHeight == this.mapHeight) {
-            // Only tiles whose own or right neighbor's IDs changed are sampled again. The layer passes to the new image (the previous one is
-            // replaced by it).
+            // Only tiles whose own or right neighbor's IDs changed are sampled again. The layer of the previous image passes to the new image.
             terrain               = previous.terrainLayer;
             previous.terrainLayer = null;
 
@@ -1064,8 +1062,7 @@ public final class MinimapImage {
                         this.blinks.remove(index);
                     }
                 }
-            } else if (owner >= PlayerTable.PLAYABLE_PLAYER_SLOTS &&
-                       (units.isMineralField(type) || type == ScrUnitIds.RESOURCE_VESPENE_GEYSER)) {
+            } else if (owner >= PlayerTable.PLAYABLE_PLAYER_SLOTS && (units.isMineralField(type) || type == ScrUnitIds.RESOURCE_VESPENE_GEYSER)) {
                 // Neutral mineral fields and geysers: nearest RGB(0,255,255), palette index 128.
                 dotColor = this.resourceColor;
             } else {

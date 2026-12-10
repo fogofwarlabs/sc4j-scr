@@ -79,7 +79,8 @@ final class HotkeyEditorTest {
         Assertions.assertEquals('s', editor.getKey(MOVE));
         Assertions.assertEquals(CLEARED_KEY, editor.getKey(STOP));
         Assertions.assertTrue(editor.isUnbound(STOP));
-        // Every unit whose cards hold Stop now has an unbound command: the races are in error and Save is refused.
+
+        // Every unit whose cards hold Stop has an unbound command: the races are in error and Save is refused.
         Assertions.assertTrue(editor.hasErrors());
         Assertions.assertTrue(editor.hasError(HotkeyPanelModelCheck.requireUnitByType(MARINE)));
         Assertions.assertTrue(editor.hasError(HotkeyPanelModelCheck.requireUnitByType(SCV)));

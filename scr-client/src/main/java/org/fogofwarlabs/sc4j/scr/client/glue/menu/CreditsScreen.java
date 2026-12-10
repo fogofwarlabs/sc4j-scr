@@ -24,8 +24,9 @@ public final class CreditsScreen extends GlueScreen {
     private static final @NotNull String DIALOG = "CreditsScreen";
     private static final @NotNull String PALETTE_FOLDER = "glue/Battlenet";
     private static final @NotNull String PAGE_SCRIPT = "webui/dist/CreditsPanel/CreditsPanel.js";
+
     /**
-     * The start of one credits entry of the page script, {@code {name:"...",style:N}} (double or single quotes).
+     * The start of one credits entry of the page script, {@code {name:"...",style:N}} with double or single quotes.
      */
     private static final @NotNull String ENTRY_START = "{name:";
     /**
@@ -33,7 +34,7 @@ public final class CreditsScreen extends GlueScreen {
      */
     private static final @NotNull String ENTRY_STYLE = ",style:";
     /**
-     * The most digits a style number has (an int).
+     * The most digits a style number has.
      */
     private static final int MAXIMUM_STYLE_DIGITS = 9;
     /**
@@ -43,7 +44,7 @@ public final class CreditsScreen extends GlueScreen {
     private static final char DOUBLE_QUOTE = '"';
     private static final char SINGLE_QUOTE = '\'';
     /**
-     * The character that starts an escape sequence inside a quoted name, and the length of the two-character sequence.
+     * The character that starts an escape sequence inside a quoted name.
      */
     private static final char ESCAPE = '\\';
     private static final int ESCAPE_LENGTH = 2;
@@ -65,15 +66,16 @@ public final class CreditsScreen extends GlueScreen {
     private static final int NAME_STYLE = 4;
     private static final int GAP_STYLE = 5;
     private static final int RULE_STYLE = 6;
+
     /**
-     * The client's own credits, before the page's first entry and laid out by the page's styles: a section heading (style {@code 2}, as
-     * {@code SPECIAL THANKS}), its name (style {@code 4}) and two gaps (style {@code 5}) that separate them from the page.
+     * The client's own credit names, placed before the page's entries: a section heading, a name and two gaps.
      */
     private static final @NotNull String @NotNull [] CLIENT_CREDIT_NAMES = {
             "SC4J (Simulation Core for Java) Developer", "박정환 (Park Jeonghwan)",
             "", ""
     };
     private static final int @NotNull [] CLIENT_CREDIT_STYLES = {SECTION_STYLE, NAME_STYLE, GAP_STYLE, GAP_STYLE};
+
     /**
      * The title size and its vertical margin in interface pixels.
      */
@@ -92,7 +94,7 @@ public final class CreditsScreen extends GlueScreen {
     private static final float GAP_LINE = 8;
     private static final float GAP_BOTTOM = 25;
     /**
-     * The rule's holder: one body line ({@code 16} px text) with the {@code 2} px rule in its middle.
+     * The height of the line that holds a rule, with the rule centered in it.
      */
     private static final float RULE_HOLDER = 18;
     private static final float RULE_THICKNESS = 2;
@@ -239,8 +241,8 @@ public final class CreditsScreen extends GlueScreen {
     /**
      * Creates a {@link CreditsScreen} instance.
      *
-     * @param music    the glue music track the screen starts (Show Credits: track {@code 6}, {@code terran2}), or {@code null} to keep the music that plays
-     * @param finished what follows the credits
+     * @param music    the glue music track the screen starts, or {@code null} to keep the current music
+     * @param finished the action run when the credits end
      */
     public CreditsScreen(@Nullable String music, @NotNull Runnable finished) {
         super(DIALOG, PALETTE_FOLDER, null);

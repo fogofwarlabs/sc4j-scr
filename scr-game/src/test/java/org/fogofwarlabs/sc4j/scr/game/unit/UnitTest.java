@@ -24,27 +24,28 @@ import java.io.IOException;
 import java.util.Arrays;
 
 /**
- * Checks the engine fields of a unit, a unit in the game moved to no engine type, the order type of its primary order, unit direction vectors, the
- * rank increase byte, the narrowing, packing and reset ranges of the unit fields and the computer record a unit references in the record pools of
- * its pool.
+ * Verifies the fields of a unit: engine type and owner, order type, direction vectors, the rank increase byte, field narrowing and packing,
+ * reset ranges and computer record references.
+ * <p>
+ * The offsets are the classic unit memory layout that EUD triggers read and write, so the layout is a contract.
  */
 final class UnitTest {
     /**
-     * An owner BYTE past the players of a pool without game players.
+     * An owner byte past the players of a pool without game players.
      */
     private static final int OWNER_WITHOUT_PLAYER = 13;
     /**
-     * A coordinate past the signed WORD range of the native position.
+     * A coordinate past the signed word range of the position.
      */
     private static final int TRUNCATED_POSITION = 0x18000;
     /**
-     * A native unit type WORD past the {@code units.dat} entries, as EUD writes it.
+     * A unit type word past the {@code units.dat} entries.
      */
     private static final int UNIT_ID_OUTSIDE_UNITS_DAT = 0xF000;
 
     private static final int HIGHLIGHTED_ORDER_COUNT_OFFSET = 0xC8;
     /**
-     * The native byte offset of the rank increase, independent of its neighbors.
+     * The unit memory offset of the rank increase byte.
      */
     private static final int RANK_INCREASE_OFFSET = 0xD2;
     private static final int USER_ACTION_FLAGS_OFFSET = 0xD7;
@@ -53,7 +54,7 @@ final class UnitTest {
     private static final int CLOAK_COUNTER_OFFSET = 0xDA;
     private static final int PREVIOUS_VISIBLE_HIT_POINTS_OFFSET = 0xF2;
     /**
-     * The high BYTE of the first loaded unit handle, followed by the low BYTE of the second.
+     * The high byte of the first loaded unit handle, followed by the low byte of the second.
      */
     private static final int LOADED_HANDLE_BOUNDARY_OFFSET = 0xF5;
     private static final int RESOURCE_FIELDS_OFFSET = 0x128;
@@ -84,6 +85,7 @@ final class UnitTest {
     private static final int LOADED_HANDLE_COUNT = 8;
     private static final int RETAINED_HANDLE_INDEX = 3;
     private static final int LAST_LOADED_HANDLE_INDEX = 7;
+
     /**
      * The multiplier and addend of the distinct byte pattern written over the unit memory.
      */
@@ -93,8 +95,8 @@ final class UnitTest {
     private static final int FILL_WORD = 0xA5A5;
 
     /**
-     * The pool index of the military record of the computer record tests, and the reference of a unit to it: the kind in the high WORD and the
-     * one-based index in the low WORD.
+     * The pool index of the military record of the computer record tests, and the reference of a unit to it: the kind in the high word and the
+     * one-based index in the low word.
      */
     private static final int MILITARY_RECORD_INDEX = 5;
     private static final int MILITARY_RECORD_REFERENCE = 0x40006;
@@ -395,6 +397,7 @@ final class UnitTest {
 
         unit.resetResourceAndLinkState();
         unit.resetStatusEffectsAndLoadedUnitExtensions();
+
         Arrays.fill(expected, RESOURCE_FIELDS_OFFSET, RESOURCE_FIELDS_END, (byte) 0);
 
         expected[RESOURCE_AREA_INDEX_OFFSET] = 0;

@@ -13,8 +13,8 @@ import java.nio.file.Path;
 import java.util.List;
 
 /**
- * Tests that the recently hosted map files name each map by its path relative to the map folder, so that the list follows the user data to
- * another install, and list only the names of map files below the map folder, each file once.
+ * Verifies that the recently hosted map files name each map by its path relative to the map folder and list only the names of map files below
+ * the map folder, each file once.
  */
 final class RecentMapFilesTest {
     private static final @NotNull String RECENT_MAPS_FILE = "recent-maps.txt";

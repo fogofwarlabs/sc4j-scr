@@ -22,6 +22,7 @@ final class KnownProblemsAssert {
     private static final @NotNull String NO_SIGNALS = "none";
     private static final @NotNull String COMMENT_PREFIX = "#";
     private static final @NotNull String COLUMN_SEPARATOR = "\t";
+
     private static final int KEY_COLUMN = 0;
     private static final int CLASS_COLUMN = 1;
     private static final int SIGNALS_COLUMN = 2;
@@ -69,7 +70,6 @@ final class KnownProblemsAssert {
 
         return listed == null || listed.length <= SIGNALS_COLUMN ? NO_SIGNALS : listed[SIGNALS_COLUMN];
     }
-
 
     /**
      * Checks that every listed key names a case.

@@ -38,10 +38,10 @@ public final class GrpSheetUtils {
     private static final int SIZE_BITS = 16;
 
     /**
-     * Creates a sprite sheet of every frame of a GRP file.
+     * Creates a {@link SpriteSheet} instance of every frame of a GRP file.
      *
      * @param file the GRP file
-     * @return the sprite sheet
+     * @return the created {@link SpriteSheet} instance
      * @throws IOException if the canvas is empty or a frame cannot be decoded
      */
     public static @NotNull SpriteSheet createSheet(@NotNull GrpFile file) throws IOException {

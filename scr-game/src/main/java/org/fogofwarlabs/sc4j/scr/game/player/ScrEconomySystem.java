@@ -39,8 +39,6 @@ public final class ScrEconomySystem implements EconomySystem {
 
     /**
      * Resolves what this system uses from the game. Called once, after every system exists.
-     * <p>
-     * Binds the SC:R game system of the game.
      *
      * @param game the game
      */
@@ -157,13 +155,14 @@ public final class ScrEconomySystem implements EconomySystem {
     }
 
     /**
-     * Returns the capacity of a kind the units of a player provide: for the supply, the provided half-supply counter of the faction's native
-     * race and player.
+     * Returns the capacity of a kind the units of a player provide.
+     * <p>
+     * Counts only the supply, in the half-supply counter of the faction's race.
      *
      * @param player  the player
      * @param kind    the capacity kind
      * @param faction the faction of a kind that counts per faction; ignored for any other kind
-     * @return the provided capacity, {@code 0} for a kind other than the supply or the supply without a faction
+     * @return the provided capacity, {@code 0} for a kind that counts per faction without a faction
      * @throws IllegalStateException         if the system is not attached
      * @throws UnsupportedOperationException if the unit accounting does not exist yet
      */
@@ -177,13 +176,14 @@ public final class ScrEconomySystem implements EconomySystem {
     }
 
     /**
-     * Returns the capacity of a kind the units of a player use: for the supply, the used half-supply counter of the faction's native race and
-     * player.
+     * Returns the capacity of a kind the units of a player use.
+     * <p>
+     * Counts only the supply, in the half-supply counter of the faction's race.
      *
      * @param player  the player
      * @param kind    the capacity kind
      * @param faction the faction of a kind that counts per faction; ignored for any other kind
-     * @return the used capacity, {@code 0} for a kind other than the supply or the supply without a faction
+     * @return the used capacity, {@code 0} for a kind that counts per faction without a faction
      * @throws IllegalStateException         if the system is not attached
      * @throws UnsupportedOperationException if the unit accounting does not exist yet
      */
@@ -197,8 +197,9 @@ public final class ScrEconomySystem implements EconomySystem {
     }
 
     /**
-     * Changes the capacity of a kind the units of a player provide: for the supply, the provided half-supply counter of the faction's native race
-     * and player.
+     * Changes the capacity of a kind the units of a player provide.
+     * <p>
+     * Changes only the supply, in the half-supply counter of the faction's race.
      *
      * @param player  the player
      * @param kind    the capacity kind
@@ -217,8 +218,9 @@ public final class ScrEconomySystem implements EconomySystem {
     }
 
     /**
-     * Changes the capacity of a kind the units of a player use: for the supply, the used half-supply counter of the faction's native race and
-     * player.
+     * Changes the capacity of a kind the units of a player use.
+     * <p>
+     * Changes only the supply, in the half-supply counter of the faction's race.
      *
      * @param player  the player
      * @param kind    the capacity kind
@@ -237,8 +239,10 @@ public final class ScrEconomySystem implements EconomySystem {
     }
 
     /**
-     * Changes the capacity of every kind a number of units of a type provide to a player: the supply the type provides ({@code units.dat}) in
-     * the counter of its supply race; a type without a supply race changes nothing.
+     * Changes the capacity of every kind a number of units of a type provide to a player ({@code UnitProperties.CAPACITY_PROVIDED}), in the
+     * capacity of the type's faction for a kind that counts per faction.
+     * <p>
+     * Changes only the supply, in the counter of the type's supply race. A type without a supply race changes nothing.
      *
      * @param player the player
      * @param type   the unit type
@@ -260,8 +264,10 @@ public final class ScrEconomySystem implements EconomySystem {
     }
 
     /**
-     * Changes the capacity of every kind a number of units of a type use for a player: the supply the type requires ({@code units.dat}) in the
-     * counter of its supply race; a type without a supply race changes nothing.
+     * Changes the capacity of every kind a number of units of a type use for a player ({@code UnitProperties.CAPACITY_USED}), in the capacity
+     * of the type's faction for a kind that counts per faction.
+     * <p>
+     * Changes only the supply, in the counter of the type's supply race. A type without a supply race changes nothing.
      *
      * @param player the player
      * @param type   the unit type
@@ -283,12 +289,11 @@ public final class ScrEconomySystem implements EconomySystem {
     }
 
     /**
-     * Checks whether a player has the free capacity of every kind one more unit of a type uses: the native supply check of the type
-     * ({@link SupplyCheck#check(int, int)}).
+     * Checks whether a player has the free capacity of every kind one more unit of a type uses.
      *
      * @param player the player
      * @param type   the unit type
-     * @return {@code true} if the used capacity of every kind the type uses stays within the provided capacity with one more unit, {@code false} otherwise
+     * @return {@code true} if one more unit stays within the provided capacity of every kind, {@code false} otherwise
      * @throws IllegalStateException if the system is not attached
      */
     @Override

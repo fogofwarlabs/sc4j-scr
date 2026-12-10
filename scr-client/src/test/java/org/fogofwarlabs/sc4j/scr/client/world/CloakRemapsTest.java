@@ -15,11 +15,14 @@ import java.util.Objects;
  */
 final class CloakRemapsTest {
     private static final int IMAGE_CAPACITY = 8;
+
     private static final int UNIT_INDEX = 5;
     private static final int UNIT_GENERATION = 2;
+
     private static final int OWNER_VIEW_MASK = 0x01;
     private static final int OTHER_VIEW_MASK = 0x02;
     private static final int BOTH_VIEW_MASK = OWNER_VIEW_MASK | OTHER_VIEW_MASK;
+
     private static final int CLOAK_VIEW_VISIBLE = 1;
     private static final int CLOAK_VIEW_HIDDEN = 2;
 

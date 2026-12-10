@@ -371,7 +371,6 @@ public final class UnitQueries {
 
         for (int slot = 0; slot < Unit.BUILD_QUEUE_SLOTS; slot++) {
             int queuedType = unit.getBuildQueueUnitType(slot);
-
             int queuedBaseType = units.getBaseType(queuedType);
 
             if (queuedBaseType == ScrUnitIds.PROTOSS_INTERCEPTOR || queuedBaseType == ScrUnitIds.PROTOSS_SCARAB) {

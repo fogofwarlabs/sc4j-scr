@@ -89,6 +89,24 @@ public interface NetworkProvider extends AutoCloseable {
     }
 
     /**
+     * Tells the state of the connection to a participant of the started game, which the waiting-for-players dialog may show for an awaited
+     * player.
+     *
+     * @param address the participant's address, as the provider session knows its peers
+     * @return the state, {@link ConnectionState#CONNECTED} for a network that cannot tell
+     */
+    default @NotNull ConnectionState getConnectionState(@NotNull InetSocketAddress address) {
+        return ConnectionState.CONNECTED;
+    }
+
+    /**
+     * @return {@code true} if the local machine has lost the network (no other machine of the network answers it), {@code false} while it reaches one or for a network that cannot tell
+     */
+    default boolean isLocalOffline() {
+        return false;
+    }
+
+    /**
      * Sets the password of the games this network hosts from now on and of the game {@link #connect} joins next: a hosted game with a
      * password is private, and a private game's host refuses a joiner without its password. A network without private games ignores it.
      *
@@ -167,23 +185,6 @@ public interface NetworkProvider extends AutoCloseable {
     default void onPlayerDeparted(@NotNull InetSocketAddress address) {
     }
 
-    /**
-     * @return {@code true} if the local machine has lost the network (no other machine of the network answers it), {@code false} while it reaches one or for a network that cannot tell
-     */
-    default boolean isLocalOffline() {
-        return false;
-    }
-
-    /**
-     * Tells the state of the connection to a participant of the started game, which the waiting-for-players dialog may show for an awaited
-     * player.
-     *
-     * @param address the participant's address, as the provider session knows its peers
-     * @return the state, {@link ConnectionState#CONNECTED} for a network that cannot tell
-     */
-    default @NotNull ConnectionState getConnectionState(@NotNull InetSocketAddress address) {
-        return ConnectionState.CONNECTED;
-    }
 
     /**
      * Closes the network: it withdraws what it published and closes its sockets.

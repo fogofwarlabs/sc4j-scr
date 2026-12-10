@@ -10,9 +10,10 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Holds one block of iscript code in the native instruction encoding ({@link IscriptOpcodes}), with named labels inside the block. A block is
- * placed at an offset of the WORD offset space when a file is assembled ({@link #encode(int)}); a {@code goto} to a label then holds the label's
- * offset. Every other branch operand is an absolute offset, so code may also jump into the installed scripts.
+ * Holds one block of iscript code in the native instruction encoding ({@link IscriptOpcodes}), with named labels inside the block.
+ * <p>
+ * {@link #encode(int)} places the block at an offset of the WORD offset space; a {@code goto} to a label then holds the label's offset. Every
+ * other branch operand is an absolute offset.
  */
 public final class IscriptCode {
     private static final int BYTE_MASK = 0xFF;
@@ -111,6 +112,7 @@ public final class IscriptCode {
             return new IscriptCode(this.output.toByteArray(), new HashMap<>(this.labels), fixups, targets);
         }
     }
+
 
     private final byte @NotNull [] bytes;
     private final @NotNull Map<String, Integer> labels;

@@ -19,9 +19,8 @@ import java.util.Set;
  * <p>
  * The values start as a copy of a native base image of the installed data (draw function, color shift, turns, script, overlay files); the mod then
  * changes the values it wants, typically the script ({@link ImagesDat#ISCRIPT}, a native or added script id). The overlay files (attack, damage,
- * special, landing and liftoff dust, shield) stay the base image's, so the frame layout of the image's frames should follow the base image's
- * frame sets where the script uses overlays, unless the image has its own overlay offsets of a table ({@link Builder#setOverlayOffsets}), which
- * the overlay opcodes then read instead of the base image's file. The frames are the mod's own files ({@link ScrModGraphics}); without them the
+ * special, landing and liftoff dust, shield) stay the base image's; the overlay opcodes read them by the image's frame numbers unless the image has
+ * its own offsets of the table ({@link Builder#setOverlayOffsets}). The frames are the mod's own files ({@link ScrModGraphics}); without them the
  * image shows the base image's installed frames.
  */
 public final class ScrAddedImage {
@@ -40,6 +39,7 @@ public final class ScrAddedImage {
      * The values of one overlay position: x and y.
      */
     private static final int POSITION_VALUES = 2;
+
     private static final int WORD_MASK = 0xFFFF;
 
     /**

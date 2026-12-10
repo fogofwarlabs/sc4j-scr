@@ -9,12 +9,11 @@ import java.util.Map;
 import java.util.WeakHashMap;
 
 /**
- * Interprets retained test images through their mapped unit fields and opaque bytes.
+ * Reads and writes the classic memory image of a test unit through its mapped fields, retained references and opaque bytes.
  */
 public final class UnitMemoryScenario {
     /**
-     * The image offsets of the owner BYTE, the primary order BYTE, the unit type WORD, the first build queue WORD and the status flags DWORD in
-     * the native classic unit memory, which the tests write to build their input units.
+     * The image offsets of the owner byte, the primary order byte, the unit type word, the first build queue word and the status flags integer.
      */
     public static final int OWNER_OFFSET = 0x68;
     public static final int PRIMARY_ORDER_OFFSET = 0x69;
@@ -34,13 +33,14 @@ public final class UnitMemoryScenario {
     private static final int CURRENT_BUILD_REFERENCE_OFFSET = 0x158;
     private static final int PATH_REFERENCE_OFFSET = 0x188;
     private static final int TRAILING_CAPTURE_REFERENCE_OFFSET = 0x1C8;
+
     private static final int BYTE_MASK = 0xFF;
     private static final long REFERENCE_BYTE_MASK = 0xFFL;
 
     private static final @NotNull Map<Unit, UnitMemoryScenario> CAPTURES = new WeakHashMap<>();
 
     /**
-     * Returns the independently owned scenario associated with a test unit.
+     * Returns the scenario of a test unit and creates it on first use.
      *
      * @param unit the test unit
      * @return the associated scenario
@@ -147,9 +147,9 @@ public final class UnitMemoryScenario {
     }
 
     /**
-     * Exports modeled scalar values only; opaque input bytes and process addresses are never reinserted.
+     * Exports an image that holds only the mapped scalar field values. For a Vulture, the carried powerup slot holds the spider mine count.
      *
-     * @return the independent image of modeled scalar values
+     * @return the image of the scalar field values
      * @throws IllegalStateException if the scenario's weak target was collected
      */
     public byte @NotNull [] exportMemoryBytes() {
@@ -171,9 +171,9 @@ public final class UnitMemoryScenario {
     }
 
     /**
-     * Exports the scenario's full retained image for codec-only roundtrip tests.
+     * Exports the full image with retained references and opaque bytes.
      *
-     * @return the independent full image
+     * @return the full image
      * @throws IllegalStateException if the scenario's weak target was collected
      */
     public byte @NotNull [] exportCaptureBytes() {
@@ -223,9 +223,9 @@ public final class UnitMemoryScenario {
     }
 
     /**
-     * Requires the target at a reached image operation.
+     * Returns the target unit.
      *
-     * @return the retained target unit
+     * @return the target unit
      * @throws IllegalStateException if the scenario's weak target was collected
      */
     private @NotNull Unit requireUnit() {

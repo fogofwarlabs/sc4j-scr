@@ -60,13 +60,15 @@ public final class ReadyRoomScreen extends GlueScreen {
      * The waiting text shown after Start in a network game.
      */
     private static final int WAITING = -12;
+
     /**
      * The opening panel IDs paired with their slide directions.
      */
     private static final int @NotNull [] SWISH = {5, 3, 6, 0, 7, 3, 9, 0, 10, 0, 11, 2, 12, 2};
     private static final int SWISH_DELAY_MILLISECONDS = 80;
+
     /**
-     * The transmission text scrolls until its last half box of lines is in the box: the box height is divided by this to get that part.
+     * The divisor of the box height that gives the scroll end: the transmission text scrolls until its last half box of lines is in the box.
      */
     private static final int SCROLL_END_BOX_DIVISOR = 2;
 
@@ -88,6 +90,7 @@ public final class ReadyRoomScreen extends GlueScreen {
     private static final @NotNull String ZERG_FRAME_PREFIX = "glue/readyz/z";
     private static final @NotNull String TERRAN_FRAME_PREFIX = "glue/readyt/t";
     private static final @NotNull String PROTOSS_FRAME_PREFIX = "glue/readyp/p";
+
     /**
      * The portrait frame images: {@code <prefix>frame<slot>.pcx}, {@code <prefix>frameh<slot>.pcx} while the slot speaks.
      */
@@ -105,13 +108,16 @@ public final class ReadyRoomScreen extends GlueScreen {
      */
     private static final int PORTRAIT_INSET_WIDTH = 0x77;
     private static final int PORTRAIT_INSET_HEIGHT = 0x6f;
+
     /**
      * The talking animation lasts while the slot speaks; the briefing ends it.
      */
     private static final int TALKING_TIME_DIVISOR = 4;
     private static final long TALKING_UNTIL_STOPPED = Long.MAX_VALUE / TALKING_TIME_DIVISOR;
+
     private static final int CENTER_DIVISOR = 2;
     private static final int OPAQUE_WHITE = 0xFFFFFFFF;
+
     /**
      * The portrait folder inside the asset set's prefix.
      */
@@ -130,6 +136,7 @@ public final class ReadyRoomScreen extends GlueScreen {
     private static final int SELECTABLE_RACE = 5;
     private static final @NotNull String SCENARIO_EXTENSION = ".chk";
     private static final int PLAYER_SLOTS = PlayerTable.PLAYABLE_PLAYER_SLOTS;
+
     /**
      * A custom map briefs as campaign mission {@code 0}, whose sound paths are the map strings themselves.
      */
@@ -174,7 +181,7 @@ public final class ReadyRoomScreen extends GlueScreen {
         ScrGameRoom lobby = roomClient == null ? null : roomClient.getRoom();
 
         if (lobby != null) {
-            // A network game: the local player's lobby record.
+            // A network game takes the race of the local player's lobby record.
             int localSlot = lobby.getLocalPlayerSlot();
 
             if (localSlot >= 0 && localSlot < PLAYER_SLOTS) {
@@ -210,7 +217,7 @@ public final class ReadyRoomScreen extends GlueScreen {
                 localPlayer = slot;
             }
 
-            // The briefing compares the team with Force 1..4 (owners 18..21): the team is the FORC index plus one.
+            // The team is the FORC index plus one (Force 1..4).
             players[slot] = new Player(slot, slot, type, race, force + 1);
         }
 
@@ -440,7 +447,7 @@ public final class ReadyRoomScreen extends GlueScreen {
         int localPlayer = readPlayers(map, players);
         BriefingSession.TextLayout layout = this.createTextLayout(canvas);
 
-        // The briefing's timers live in the client's one timer list, which the glue pumps once per frame.
+        // The briefing arms its timers on the client's timer list.
         BriefingSession session = BriefingSession.create(map,
                                                          units,
                                                          players, localPlayer,
@@ -707,7 +714,7 @@ public final class ReadyRoomScreen extends GlueScreen {
     private void tickPortrait(int slot, int portrait, boolean talking, int hostTimeMilliseconds) {
         PortraitPlayer player = this.getPortraitPlayer(slot);
 
-        // A portrait index beyond the 110 portrait directories (units.dat 65535 for a unit type without one) opens no clip.
+        // A portrait index outside the portrait directories opens no clip.
         if (player == null || portrait < 0 || portrait >= PortdataDat.PORTRAIT_COUNT) {
             return;
         }
@@ -889,7 +896,7 @@ public final class ReadyRoomScreen extends GlueScreen {
                 CampaignEpisodes.Entry mission = this.entry;
 
                 if (mission == null) {
-                    // A custom game has no next scenario before starting, so return to campaign selection.
+                    // A custom game returns to campaign selection.
                     this.leave(() -> glueContext.getNavigator().show(GlueNavigator.Destination.CAMPAIGN));
 
                     return;

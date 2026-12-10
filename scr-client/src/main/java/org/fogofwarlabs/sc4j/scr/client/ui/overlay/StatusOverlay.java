@@ -147,9 +147,8 @@ public final class StatusOverlay {
         return id == GameAccelerators.SHOW_FPS || id == GameAccelerators.SHOW_TURN_RATE ? id : GameAccelerators.NONE;
     }
 
-    private static void drawLine(@NotNull InterfaceRenderer renderer, @NotNull InterfaceTransform transform,
-                                 @NotNull InterfaceFont font, @NotNull String text,
-                                 int top) {
+    private static void drawLine(@NotNull InterfaceRenderer renderer, @NotNull InterfaceTransform transform, @NotNull InterfaceFont font,
+                                 @NotNull String text, int top) {
         InterfaceText.drawColored(renderer,
                                   transform,
                                   font,

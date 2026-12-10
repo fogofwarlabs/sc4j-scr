@@ -33,9 +33,10 @@ import java.util.List;
 
 /**
  * Runs the Terran-versus-computer replay ({@link GameTestResources#REPLAY_TERRAN_VS_COMPUTER}) to an early frame, as a replay or as a live game of
- * its human player, and creates completed units in its running game, inside a command dispatch, for the tests that check one routine on such units.
+ * its human player, and creates completed units in its running game inside a command dispatch.
+ * <p>
  * It also reads a replay of the test resources as an engine playback, gives the players of a running game psi providers, finds the units of a
- * player that a selection can hold, and counts the turn steps of any game as its session does.
+ * player that a selection can hold, and counts the turn steps of a game.
  */
 public final class RunningGameScenario {
     /**
@@ -46,14 +47,13 @@ public final class RunningGameScenario {
      * The human player of the replay.
      */
     public static final int HUMAN = 1;
+
     /**
-     * The instruction limit shared by the game tests: the scenario passes it to the replay runtime and to the created and completed units, and the
-     * tests pass it to their own runtimes and game calls.
+     * The instruction limit shared by the game tests for runtimes, created units and game calls.
      */
     public static final int INSTRUCTION_LIMIT = 100_000;
     /**
-     * The viewport width in pixels shared by the game tests: the scenario passes it to the replay runtime, and the tests pass it to their own
-     * runtimes.
+     * The viewport width in pixels shared by the game tests.
      */
     public static final int VIEWPORT_WIDTH = 640;
     /**
@@ -280,7 +280,6 @@ public final class RunningGameScenario {
         Player completionPlayer = game.getPlayerTable().getPlayer(owner);
 
         Assertions.assertNotNull(completionPlayer);
-
         Assertions.assertTrue(completionConstructor.tryComplete(creation, unit, completionPlayer.getType(), INSTRUCTION_LIMIT));
 
         return unit;
@@ -338,7 +337,7 @@ public final class RunningGameScenario {
     }
 
     /**
-     * Counts turn steps as the session does, which the selection history stamps.
+     * Increments the turn count of a game by a number of turn steps, as the session does.
      *
      * @param game  the game
      * @param turns the number of turn steps

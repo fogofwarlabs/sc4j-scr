@@ -24,6 +24,7 @@ public final class RoomFilter {
      * The game type value that passes every game type.
      */
     static final int ANY_GAME_TYPE = -1;
+
     /**
      * The smallest and largest of the largest player counts to show; the largest passes every room.
      */
@@ -223,8 +224,8 @@ public final class RoomFilter {
             }
 
             /**
-             * Returns the room's texts the search text is also found in besides the room and map names, for example the host's name or the
-             * game type.
+             * Returns the room's texts the search text is also found in besides the room and map names, for example the host's name or the game
+             * type.
              *
              * @param room a found room
              * @return the texts, empty for none

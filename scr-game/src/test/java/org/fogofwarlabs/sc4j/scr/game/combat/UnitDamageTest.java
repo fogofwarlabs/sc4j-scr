@@ -36,6 +36,7 @@ final class UnitDamageTest {
      * The image and order instruction budget of the created units, the primary order updates and the damage.
      */
     private static final int INSTRUCTION_LIMIT = 10000;
+
     /**
      * The first two flee distances of the second unit of the duel world, which flees east from the first unit, and their flee positions.
      */
@@ -54,6 +55,7 @@ final class UnitDamageTest {
      * The heading of the weapon damage that hits the second unit.
      */
     private static final int HIT_HEADING = 64;
+
     /**
      * The fraction bits of the fixed-point hit, shield and damage points.
      */
@@ -101,6 +103,7 @@ final class UnitDamageTest {
      * The divisor of explosive damage against a small target.
      */
     private static final int EXPLOSIVE_SMALL_DIVISOR = 2;
+
     /**
      * The weapon of damage without a weapon, the {@code weapons.dat} damage types of explosive and normal damage, and the damage of the hits
      * without a weapon.
@@ -109,6 +112,7 @@ final class UnitDamageTest {
     private static final int EXPLOSIVE_DAMAGE_TYPE = 1;
     private static final int NORMAL_DAMAGE_TYPE = 3;
     private static final int UNARMED_DAMAGE = 10 << FIXED_POINT_FRACTION_BITS;
+
     /**
      * The order of a fleeing worker and the order of a killed unit.
      */
@@ -129,12 +133,14 @@ final class UnitDamageTest {
     private static final int LURKER_POSITION_X = 200;
     private static final int TARGET_POSITION_X = 240;
     private static final int ENEMY_POSITION_X = 252;
+
     /**
      * The unit, sprite and image capacities of the Subterranean Spines world.
      */
     private static final int SPINES_UNIT_CAPACITY = 4;
     private static final int SPINES_SPRITE_CAPACITY = 8;
     private static final int SPINES_IMAGE_CAPACITY = 64;
+
     /**
      * The pool indices of the lurker, of its own target, of the other own zergling and of the enemy zergling.
      */
@@ -142,6 +148,7 @@ final class UnitDamageTest {
     private static final int TARGET_INDEX = 2;
     private static final int BYSTANDER_INDEX = 3;
     private static final int ENEMY_INDEX = 4;
+
     /**
      * The heading of the Subterranean Spines bullet.
      */
@@ -365,8 +372,7 @@ final class UnitDamageTest {
             Assertions.assertEquals(CombatGameScenario.SECOND_UNIT_Y, worker.getOrderTargetY());
         }
 
-        game = createDuelGame(ScrUnitIds.PROTOSS_PROBE, ScrUnitIds.PROTOSS_ZEALOT);
-
+        game     = createDuelGame(ScrUnitIds.PROTOSS_PROBE, ScrUnitIds.PROTOSS_ZEALOT);
         unitPool = game.getUnitSystem().getUnitPool();
 
         Assertions.assertNotNull(unitPool);

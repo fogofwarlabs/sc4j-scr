@@ -13,18 +13,17 @@ import java.io.IOException;
 import java.nio.file.Files;
 
 /**
- * Starts the two-versus-two Baekdudaegan replay ({@link GameTestResources#REPLAY_TVT_BAEKDUDAEGAN}) and runs it to an early frame, for the
- * tests that read the unit finder's query stamps and search counter in a running game.
+ * Starts the two-versus-two Baekdudaegan replay ({@link GameTestResources#REPLAY_TVT_BAEKDUDAEGAN}) and runs it to an early frame.
  */
 public final class UnitFinderScenario {
     private static final int START_FRAME = 200;
     private static final int STEP_MILLISECONDS = 42;
 
     /**
-     * Starts the captured replay and advances it to its start frame.
+     * Starts the replay and advances it to its start frame.
      *
-     * @param gameData the installed data retained by the replay world
-     * @return the initialized replay world
+     * @param gameData the installed data the replay runs on
+     * @return the game of the started replay
      * @throws IOException if the replay or its map cannot be read or decoded
      */
     public static @NotNull Game start(@NotNull GameData gameData) throws IOException {

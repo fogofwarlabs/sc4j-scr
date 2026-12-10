@@ -286,19 +286,20 @@ final class ComputerScriptsTest {
         Assertions.assertNotEquals(-1, human);
     }
 
+    @AfterAll
+    static void close() {
+        if (gameData != null) {
+            gameData.close();
+        }
+    }
+
+
     private static @NotNull ComputerPlayerPhase requirePhase(@NotNull Game game) {
         ComputerPlayerPhase phase = game.getComputerPlayerPhase();
 
         Assertions.assertNotNull(phase);
 
         return phase;
-    }
-
-    @AfterAll
-    static void close() {
-        if (gameData != null) {
-            gameData.close();
-        }
     }
 
 

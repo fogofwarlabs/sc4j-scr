@@ -24,16 +24,17 @@ import java.nio.file.Path;
 import java.util.HexFormat;
 
 /**
- * Compares Top vs Bottom start slots and initial synchronization records with recorded fixtures.
+ * Verifies the Top vs Bottom start slots and the first Sync records of two recorded native games.
  */
 @RequiresInstallation
 final class LanTopVsBottomStartTest {
     /**
-     * The game options our host advertised (type {@code 0x0f}, four sides).
+     * The advertised game options (type {@code 0x0f}, four sides).
      */
     private static final @NotNull RoomGameOptions TOP_VS_BOTTOM_4 = RoomGameOptions.parse(
             HexFormat.of().parseHex("0f00040004000000010101020200010100010000000000320000000000000000")
     );
+
     private static final @NotNull String MAP_NAME = "(8)The Hunters.scm";
     private static final int MAP_SIZE = 71818;
     private static final int MAP_CHECKSUM = 0xC2ED13D0;
@@ -55,6 +56,7 @@ final class LanTopVsBottomStartTest {
     private static final int FIRST_GAME_SEED = 0x6ABE337B;
     private static final int FIRST_GAME_JOINER_SLOT = 3;
     private static final int FIRST_GAME_HOST_SLOT = 5;
+
     /**
      * The seed of the second recorded game.
      */
@@ -105,7 +107,7 @@ final class LanTopVsBottomStartTest {
      * @param seed       the game seed
      * @param joinerSlot the joiner's expected start slot
      * @param hostSlot   the host's expected start slot
-     * @return the WORDs of the Sync records {@code 1..4} (index {@code 0} unused)
+     * @return the words of the Sync records {@code 1..4} (index {@code 0} unused)
      * @throws Exception if the map or the game data cannot be read
      */
     private int @NotNull [] resolveLobbyAndPlay(int seed, int joinerSlot, int hostSlot) throws Exception {

@@ -22,10 +22,8 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * Checks the SC:R dialog runtime on the engine dialog: activation on release over a pressed button, cancellation after hiding it or a cancelled
- * press, check boxes toggled by their release, the native hit tests (presses skip disabled controls, the hover does not), widgets attached
- * in place of built controls, the procedure painter of the plain controls and the input the layer stack dispatches to the dialog's input
- * procedure with the dialog, the moves of a held press and the composition included while the client's text route takes text.
+ * Verifies the SC:R dialog runtime on the engine dialog: button activation on release, cancelled presses, check box toggles, the native hit
+ * tests, attached widgets, the procedure painter of the plain controls and the input the layer stack hands the dialog's input procedure.
  */
 final class ScrDialogTest {
     private static final int BUTTON = 1;
@@ -45,6 +43,7 @@ final class ScrDialogTest {
      * A dialog-relative coordinate inside the button on both axes.
      */
     private static final float INSIDE_BUTTON = 20;
+
     /**
      * A dialog-relative coordinate outside the button and the dialog on both axes.
      */
@@ -52,6 +51,7 @@ final class ScrDialogTest {
 
     private static final int NO_MODIFIERS = 0;
     private static final @NotNull Path REPLAY = Path.of("game.rep");
+
     /**
      * A Hangul syllable, as a Korean input method composes it.
      */

@@ -94,7 +94,9 @@ public final class WorldInterface implements WorldOverlayState, LocalSelection, 
     private static final long DOUBLE_RECALL_MILLISECONDS = 500;
 
     private static final int MARKER_LIMIT = 8;
+
     private static final int LANDING_ERROR_STRING = 863;
+
     private static final int DEFAULT_VIEW_WIDTH = 640;
     private static final int DEFAULT_VIEW_HEIGHT = 480;
 
@@ -230,7 +232,7 @@ public final class WorldInterface implements WorldOverlayState, LocalSelection, 
      */
     private final class MapClicks implements InterfaceMode.TargetHandler, CommandAction {
         /**
-         * @return {@code true}: the right click is issued at the pointed target
+         * @return {@code true}
          */
         @Override
         public boolean isTargeted() {
@@ -307,6 +309,7 @@ public final class WorldInterface implements WorldOverlayState, LocalSelection, 
         return selections.getControlGroupHandle(player, group, position);
     }
 
+
     private final @NotNull ConsoleModel console;
     private final boolean executesCommands;
     /**
@@ -367,7 +370,8 @@ public final class WorldInterface implements WorldOverlayState, LocalSelection, 
      * @param console          the console whose selection, mode and command card are used
      * @param sink             the engine sink of the submitted commands
      * @param commandTypes     the native command types by type byte
-     * @param executesCommands whether submitted commands are executed; a replay viewer shows clicked units as a local selection instead of sending selection commands
+     * @param executesCommands whether submitted commands are executed; a replay viewer shows clicked units as a local selection instead of
+     *                         sending selection commands
      * @param sceneClock       the scene clock of the client's frames in milliseconds
      */
     public WorldInterface(@NotNull ConsoleModel console,
@@ -654,7 +658,8 @@ public final class WorldInterface implements WorldOverlayState, LocalSelection, 
     }
 
     /**
-     * @return the cursor context over the map view: the drag, an edge scroll ({@link ScrCursorUtils}), a target or a magnifier over the hovered unit's owner, or the arrow
+     * @return the cursor context over the map view: the drag, an edge scroll ({@link ScrCursorUtils}), a target or a magnifier over the
+     *         hovered unit's owner, or the arrow
      */
     public @NotNull CursorContext getCursor() {
         return this.cursor;
@@ -1177,7 +1182,8 @@ public final class WorldInterface implements WorldOverlayState, LocalSelection, 
      * @param alt     whether Alt is held: a single chosen unit first recalls its selection history record
      * @return the effect of the click
      */
-    public @NotNull CommandInput.Result selectFromPanel(@NotNull Unit clicked, @NotNull List<Unit> shown, boolean shift, boolean control, boolean alt) {
+    public @NotNull CommandInput.Result selectFromPanel(@NotNull Unit clicked, @NotNull List<Unit> shown,
+                                                        boolean shift, boolean control, boolean alt) {
         List<Unit> chosen = new ArrayList<>();
 
         if (shift) {
@@ -1947,7 +1953,8 @@ public final class WorldInterface implements WorldOverlayState, LocalSelection, 
     /**
      * Sends a selection command of the local player with the units' handles.
      *
-     * @param opcode the command: {@link ReplayCommandIds#SELECT_121}, {@link ReplayCommandIds#SELECT_ADD_121} or {@link ReplayCommandIds#SELECT_REMOVE_121}
+     * @param opcode the command: {@link ReplayCommandIds#SELECT_121}, {@link ReplayCommandIds#SELECT_ADD_121} or
+     *               {@link ReplayCommandIds#SELECT_REMOVE_121}
      * @param units  the units, at most twelve
      * @param pool   the unit pool that gives the handles
      */

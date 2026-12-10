@@ -17,10 +17,10 @@ import java.nio.ByteOrder;
 import java.util.Arrays;
 
 /**
- * Checks the unit memory scenario and the unit fields that share its storage.
+ * Verifies the unit memory scenario and the unit fields that share its storage.
  * <p>
- * The byte offsets are the native {@code 488}-byte classic unit memory, which EUD triggers read and write; the layout is a
- * contract, so the tests read the exported image by offset.
+ * The byte offsets follow the {@code 488}-byte classic unit memory that EUD triggers read and write. This layout is a contract, so the
+ * tests read the exported image by offset.
  */
 final class UnitStorageTest {
     private static final int CLASSIC_UNIT_IMAGE_SIZE = 488;
@@ -29,11 +29,13 @@ final class UnitStorageTest {
      * The first offset whose DWORD crosses the end of the image.
      */
     private static final int FIRST_CROSSING_INTEGER_OFFSET = CLASSIC_UNIT_IMAGE_SIZE - Integer.BYTES + 1;
+
     private static final int LARVA_SIDE_COUNT = 4;
     private static final int BUILD_QUEUE_SLOT_COUNT = 5;
     private static final int THIRD_BUILD_QUEUE_SLOT = 2;
     private static final int FIRST_ALIASED_QUEUE_INDEX = -110;
     private static final int LAST_ALIASED_QUEUE_INDEX = 133;
+
     private static final int BYTE_PATTERN_MULTIPLIER = 37;
     private static final int PARTIAL_CLEAR_PATTERN_MULTIPLIER = 97;
     private static final int BOUNDS_PATTERN_MULTIPLIER = 53;
@@ -90,9 +92,11 @@ final class UnitStorageTest {
     private static final int SNAPSHOT_POOL_INDEX = 7;
     private static final int POOL_CAPACITY = 1;
     private static final int LINKED_POOL_CAPACITY = TARGET_POOL_INDEX;
+
     private static final int BYTE_MASK = 0xFF;
     private static final int WORD_MASK = 0xFFFF;
     private static final int HIGH_BYTE_SHIFT = Integer.SIZE - Byte.SIZE;
+
     /**
      * A DWORD whose four bytes differ, and a second one for the following DWORD.
      */

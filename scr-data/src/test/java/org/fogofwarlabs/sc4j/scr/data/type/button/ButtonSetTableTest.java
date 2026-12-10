@@ -9,7 +9,7 @@ import java.util.EnumSet;
 import java.util.Set;
 
 /**
- * Checks transcribed button sets, native position order and shared array identities.
+ * Checks the button sets of {@link ButtonSetTable}: their buttons, position order and shared arrays.
  */
 final class ButtonSetTableTest {
     private static final int FIRST_POSITION = 1;
@@ -18,31 +18,35 @@ final class ButtonSetTableTest {
      * The button records of all {@code 250} sets, each shared native array counted for every set that uses it.
      */
     private static final int BUTTON_RECORD_COUNT = 896;
+
     private static final int MARINE_SET = ScrUnitIds.TERRAN_MARINE;
     private static final int MARINE_BUTTON_COUNT = 6;
     private static final int MARINE_STIM_PACKS_BUTTON = 5;
     private static final int STIM_PACKS_POSITION = 7;
     private static final int MOVE_STRING = 664;
+
     private static final int COMMAND_CENTER_SET = ScrUnitIds.TERRAN_COMMAND_CENTER;
     private static final int TRAIN_SCV_BUTTON = 1;
+    private static final int SCV_TYPE = 7;
     private static final int CANCEL_LAST_BUTTON = 8;
     /**
      * The action value of Cancel Last: the last queue slot, {@code 254}.
      */
     private static final int CANCEL_LAST_VALUE = 254;
+
     /**
      * The mixed-selection set of burrowable units, which shares the Zergling's button array.
      */
     private static final int BURROW_SET = 247;
+
     /**
      * An interface set whose last button changes back to the empty set.
      */
     private static final int CHANGE_BUTTONS_SET = 239;
     private static final int CHANGE_BUTTONS_BUTTON = 8;
+    private static final int EMPTY_SET = 228;
     private static final int PLAY_PAUSE_ICON = 386;
     private static final int PLAYING_PLAY_PAUSE_ICON = 387;
-    private static final int SCV_TYPE = 7;
-    private static final int EMPTY_SET = 228;
 
     @Test
     void get_buttons_should_return_all_sets_in_position_order_and_reject_out_of_range() {

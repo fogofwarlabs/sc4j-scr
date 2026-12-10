@@ -37,19 +37,18 @@ import java.util.List;
 
 /**
  * Projects the SC4J simulation state at a frame boundary onto the comparison samples of the native recorder
- * ({@link SampleDefinitions#getComparisonDefinitions()}), so that their digests ({@link SampleDigester}) can be compared with the digests of a native
- * recording.
+ * ({@link SampleDefinitions#getComparisonDefinitions()}), whose digests ({@link SampleDigester}) are compared with the digests of a native recording.
  * <p>
- * The unit rows use the native field layout of {@link RecorderStateUtils}; the class-dependent unit union is decoded by unit type exactly as the
- * recorder does ({@link UnitsSampleDefinition#getUnionKind(int)}). The replay session values of the {@code triggers} sample (the local and storm
- * player DWORDs and the session flags) are fixed per run and supplied by the caller, because a replay simulation does not hold the native client's
- * values.
+ * The unit rows use the native field layout of {@link RecorderStateUtils}; the class-dependent unit union is decoded by unit type as the recorder
+ * does ({@link UnitsSampleDefinition#getUnionKind(int)}). The caller supplies the replay session values of the {@code triggers} sample (the local and
+ * storm player DWORDs and the session flags), which a replay simulation does not hold.
  * <p>
  * Instances are confined to one thread.
  */
 final class GameSampleCheck {
     private static final int PLAYER_COUNT = 8;
     private static final int TRIGGER_WAIT_PLAYERS = 8;
+
     private static final int WORD_MASK = 0xFFFF;
     private static final int UNION_SECOND_WORD_SHIFT = 16;
     private static final int UNION_UPPER_WORDS_SHIFT = 32;

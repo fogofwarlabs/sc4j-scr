@@ -8,8 +8,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Holds the developer text lines of the client frame (the replay load failure, the drop prompt, the loading caption, status lines) and
- * draws them in interface-font text after the world frame, then forgets them: a part of the SC:R HUD frame with its own owner.
+ * Holds the developer text lines of the client frame (the replay load failure, the drop prompt, the loading caption, status lines), draws them
+ * in interface-font text after the world frame and then forgets them.
  */
 final class DeveloperTextLayer {
     /**

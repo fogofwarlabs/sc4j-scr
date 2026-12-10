@@ -50,10 +50,13 @@ final class LanObserverGameTest {
 
     private static final int TURNS_IN_TRANSIT = 3;
     private static final int FRAME_MILLISECONDS = 42;
+
     private static final int VIEWPORT_WIDTH = 640;
     private static final int VIEWPORT_HEIGHT = 480;
+
     private static final int INSTRUCTION_LIMIT = 100_000;
     private static final int ITERATION_LIMIT = 100_000;
+
     private static final int FRAMES = 400;
     private static final int OBSERVER_LEAVE_FRAME = 200;
 
@@ -257,8 +260,8 @@ final class LanObserverGameTest {
     }
 
     /**
-     * Checks that a player who moved from its slot to the observers keeps its player ID ({@code 1}): its departure is recorded as its Leave
-     * Game command, whose issuer matches no player record, so the command is not dispatched and the game goes on.
+     * Checks that a player who moved from its slot to the observers keeps its player ID ({@code 1}) and that its departure, recorded as a Leave
+     * Game command whose issuer matches no player record, is not dispatched and the game goes on.
      */
     @Test
     void player_moved_to_the_observers_leaves_without_stopping_the_game() throws Exception {

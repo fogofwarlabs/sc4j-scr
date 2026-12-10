@@ -18,7 +18,7 @@ import java.util.List;
 
 /**
  * Verifies the graphics option on a fresh install: HD by default, and every F5 press selects the next graphics and keeps them in the run's options
- * at once, under the option the options popup writes ({@code graphics.renderer}), so that the next start reads them from the saved options.
+ * at once, under the option the options popup writes ({@code graphics.renderer}) and the next start reads from the saved options.
  */
 final class GlueStateGraphicsTest {
     private static final @NotNull SettingKey<GraphicsChoice> RENDERER = SettingKey.of("graphics.renderer", GraphicsChoice.class);

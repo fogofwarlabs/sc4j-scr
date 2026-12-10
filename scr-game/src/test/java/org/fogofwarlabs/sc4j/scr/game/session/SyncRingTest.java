@@ -27,7 +27,7 @@ final class SyncRingTest {
     private static final int RECORDS_BEFORE_CAPTURE = 5;
 
     /**
-     * Creates a {@link Game} instance whose tile rows have different flags, so that each record's tile row hash differs.
+     * Creates a {@link Game} instance whose tile rows have different flags and so different tile row hashes.
      *
      * @return the created {@link Game} instance
      */
@@ -40,6 +40,7 @@ final class SyncRingTest {
 
         return Game.create(null, new GameMap(MAP_SIZE, MAP_SIZE, TILESET_INDEX, new int[tileFlags.length], tileFlags), RANDOM_SEED);
     }
+
 
     @Test
     void read_snapshot_should_restore_the_records_and_the_sampled_next_record() throws IOException {

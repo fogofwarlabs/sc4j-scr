@@ -30,9 +30,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 
 /**
- * Checks the player types that removed computer and human players get under every victory condition, the vision a removed player leaves, the shared
- * vision a vision command sets, the alliance rows an alliance command sets, and in recorded replays the relation commands, the neutralized units of
- * a leaving player and the victory of the remaining player.
+ * Verifies player removal, the shared vision and alliance commands and player departures in recorded replays.
  */
 final class PlayerDepartureTest {
     /**
@@ -56,6 +54,19 @@ final class PlayerDepartureTest {
      */
     private static final int RANDOM_SEED = 1;
     /**
+     * The capacity of the unit pool.
+     */
+    private static final int UNIT_CAPACITY = 4;
+    /**
+     * The starting minerals of the game settings.
+     */
+    private static final int STARTING_MINERALS = 50;
+    /**
+     * The instruction limit of a player removal.
+     */
+    private static final int INSTRUCTION_LIMIT = 1000;
+
+    /**
      * The removed player of the vision tests.
      */
     private static final int REMOVED_PLAYER = 1;
@@ -71,10 +82,7 @@ final class PlayerDepartureTest {
      * Every player's vision but the removed player's.
      */
     private static final int REMAINING_VISION = ALL_PLAYERS_VISION & ~REMOVED_PLAYER_VISION;
-    /**
-     * The instruction limit of a player removal.
-     */
-    private static final int INSTRUCTION_LIMIT = 1000;
+
     /**
      * The removed computer player of the player type test.
      */
@@ -107,10 +115,7 @@ final class PlayerDepartureTest {
      * The neutral player.
      */
     private static final int NEUTRAL_PLAYER = 11;
-    /**
-     * The starting minerals of the game settings.
-     */
-    private static final int STARTING_MINERALS = 50;
+
     /**
      * The player that issues the vision and alliance commands.
      */
@@ -156,10 +161,6 @@ final class PlayerDepartureTest {
      */
     private static final int TOURNAMENT_OFF = 0;
     /**
-     * The capacity of the unit pool.
-     */
-    private static final int UNIT_CAPACITY = 4;
-    /**
      * The alliance value of an enemy.
      */
     private static final int ENEMY = 0;
@@ -175,6 +176,7 @@ final class PlayerDepartureTest {
      * A recorded alliance DWORD that allies the issuer with its partner.
      */
     private static final int PARTNER_ALLIANCE = ALLIED << PARTNER * ALLIANCE_BITS;
+
     /**
      * The slot of the player who stays in the game and wins.
      */
@@ -190,6 +192,7 @@ final class PlayerDepartureTest {
     private static final int VICTORY_AFTER_DEPARTURE_FRAME = 15972;
     private static final int AFTER_VICTORY_FRAME = 16040;
     private static final int REPLAY_END_FRAME = 16054;
+
     /**
      * The slot of the player who leaves the game.
      */
@@ -319,13 +322,11 @@ final class PlayerDepartureTest {
                 Player computerAfterDeparture = game.getPlayerTable().getPlayer(COMPUTER_PLAYER);
 
                 Assertions.assertNotNull(computerAfterDeparture);
-
                 Assertions.assertEquals(COMPUTER_LEFT_TYPE, computerAfterDeparture.getType(), "A removed computer player becomes type 11.");
 
                 Player humanAfterDeparture = game.getPlayerTable().getPlayer(HUMAN_PLAYER);
 
                 Assertions.assertNotNull(humanAfterDeparture);
-
                 Assertions.assertEquals(PLAYER_LEFT_TYPE, humanAfterDeparture.getType(), "A removed human player becomes type 10.");
             }
         }

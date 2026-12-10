@@ -125,7 +125,7 @@ public final class PathSystem implements GameSystem, StateHashContributor, Snaps
     }
 
     /**
-     * @return the original persistent path storage, or {@code null} before initialization
+     * @return the persistent path storage, or {@code null} before initialization
      */
     public @Nullable PathPool getPathPool() {
         return this.pathPool;
@@ -148,9 +148,9 @@ public final class PathSystem implements GameSystem, StateHashContributor, Snaps
     }
 
     /**
-     * Sets the original persistent path storage.
+     * Sets the persistent path storage.
      *
-     * @param pathPool the initialized original persistent path storage
+     * @param pathPool the initialized persistent path storage
      */
     public void setPathPool(@NotNull PathPool pathPool) {
         this.pathPool = pathPool;
@@ -241,9 +241,6 @@ public final class PathSystem implements GameSystem, StateHashContributor, Snaps
 
     /**
      * Resolves what this system uses from the game. Called once, after every system exists.
-     * <p>
-     * Binds the SC:R game system of the game, whose unit pool a snapshot read resolves the unit of the unit path workspace in; world
-     * initialization installs the storage.
      *
      * @param game the game
      */
@@ -352,11 +349,10 @@ public final class PathSystem implements GameSystem, StateHashContributor, Snaps
     }
 
     /**
-     * Reads this part of the simulation state back, replacing the current values: the path records, the local search state, the state of the unit
-     * path workspace and the footprint controls of the terrain contours. A snapshot of the start contours brings them back as the current contours.
+     * Reads this part of the simulation state back, replacing the current values.
      *
      * @param reader the reader of the snapshot
-     * @throws IOException if the snapshot ends early, differs in which storage is installed or holds replaced contours while the game holds the start contours
+     * @throws IOException if the snapshot ends early or its values do not fit this part
      */
     @Override
     public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {

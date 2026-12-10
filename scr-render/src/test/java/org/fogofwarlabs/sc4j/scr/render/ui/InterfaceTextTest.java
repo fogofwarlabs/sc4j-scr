@@ -16,6 +16,7 @@ final class InterfaceTextTest {
      */
     private static final char FIRST_PRINTABLE = 0x20;
     private static final int CHARACTER_WIDTH = 10;
+
     /**
      * The message area row: the pen and the inclusive right edge {@code W - 10} of the {@code 640}-wide interface.
      */
@@ -29,6 +30,7 @@ final class InterfaceTextTest {
      * The carriage returns after the line, more than a message line holds in bytes.
      */
     private static final int PADDING_LENGTH = 300;
+
     /**
      * Ten pixels per printable character; control codes advance nothing.
      */
@@ -69,6 +71,7 @@ final class InterfaceTextTest {
 
         return color;
     }
+
 
     @Test
     void compute_alignment_shifts_should_be_empty_without_alignment_codes() {

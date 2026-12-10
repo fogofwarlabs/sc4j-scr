@@ -5,7 +5,7 @@ import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicRegion;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * One DWORD region of the local view ({@link LocalView}): the screen and moved screen positions (4 bytes each) and the
+ * One region of the local view ({@link LocalView}): the screen and moved screen positions (4 bytes each) and the
  * mouse position (8 bytes, X then Y), and the drawn screen tile WORDs (2 bytes each).
  */
 public final class ClassicViewRegion implements ClassicRegion {

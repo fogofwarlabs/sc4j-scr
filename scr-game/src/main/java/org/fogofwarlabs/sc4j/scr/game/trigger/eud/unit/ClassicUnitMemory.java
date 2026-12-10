@@ -156,12 +156,15 @@ public final class ClassicUnitMemory implements ScrTriggerSystem.ExtendedDeathsO
 
 
     /**
-     * Applies the bounded Set To operation requested by the trigger scheduler.
+     * Sets a DWORD selected by already encoded operands using a supported modifier. Earlier action mutations remain
+     * visible if this operation fails.
+     * <p>
+     * Supports {@link TriggerModifiers#SET_TO} only ({@link #setDeaths}).
      *
-     * @param playerOperand the encoded address index after player-selection validation
-     * @param unitOperand   the encoded unit operand
-     * @param modifier      {@link TriggerModifiers#SET_TO} for Set To
-     * @param amount        the DWORD to store
+     * @param playerOperand the encoded address index, not a player selector
+     * @param unitOperand   the unsigned unit WORD
+     * @param modifier      the encoded action modifier
+     * @param amount        the action DWORD
      * @throws IllegalArgumentException      if the modifier is unsupported
      * @throws UnsupportedOperationException if the address does not select a supported DWORD field
      */
@@ -211,11 +214,11 @@ public final class ClassicUnitMemory implements ScrTriggerSystem.ExtendedDeathsO
     }
 
     /**
-     * Reads the supported DWORD selected by a decoded extended Deaths condition.
+     * Reads a DWORD selected by already encoded operands.
      *
-     * @param playerOperand the encoded address index after player-selection validation
-     * @param unitOperand   the encoded unit operand
-     * @return all bits of the authoritative game field
+     * @param playerOperand the encoded address index, not a player selector
+     * @param unitOperand   the unsigned unit WORD
+     * @return all bits of the selected DWORD
      * @throws UnsupportedOperationException if the address does not select a supported DWORD field
      */
     @Override

@@ -173,14 +173,14 @@ public final class MapUnitLoader {
     }
 
     /**
-     * Executes one {@code UNIT} occurrence, preserving its independent zeroed start-location buffer.
+     * Loads one {@code UNIT} section occurrence in record order.
      * <p>
-     * The caller supplies established creation flags, camera state and normal player records. The supplied start-position buffer is replaced only
-     * after the Nydus and add-on link passes return.
+     * The start locations of the section are collected in a zeroed buffer, which replaces the supplied start positions after the Nydus Canals and
+     * add-ons are connected.
      *
      * @param creation               the unit creation inputs
      * @param game                   the initialized game state
-     * @param section                the original section descriptor
+     * @param section                the {@code UNIT} section
      * @param records                the decoded records belonging only to this occurrence
      * @param settings               the established game settings
      * @param startPositions         the sixteen WORD outputs replaced by this occurrence
@@ -188,8 +188,8 @@ public final class MapUnitLoader {
      * @param viewportWidth          the viewport width
      * @param viewportHeight         the viewport height
      * @param replayCamera           whether start locations use the first unset camera coordinate
-     * @param restrictPreplacedUnits the preplaced-unit filter BYTE
-     * @param expansionEnabled       the expansion mode
+     * @param restrictPreplacedUnits whether the preplaced units are restricted to neutral resources and critters
+     * @param expansionEnabled       whether the expansion is enabled
      * @param instructionLimit       the iscript execution bound
      * @return the constructor outcomes in record order
      * @throws IllegalArgumentException      if the section is not a complete {@code UNIT} section, the records are not the complete records of the section or the coordinate arrays have another size
@@ -310,7 +310,7 @@ public final class MapUnitLoader {
      * @param game                   the game state with decoded player records
      * @param record                 the {@code UNIT} record
      * @param settings               the game settings
-     * @param restrictPreplacedUnits the preplaced-unit filter BYTE
+     * @param restrictPreplacedUnits whether the preplaced units are restricted to neutral resources and critters
      * @return {@code true} if the record requests creation, {@code false} otherwise
      * @throws NullPointerException          if the world was built without game data
      * @throws UnsupportedOperationException if a playable owner has no player record

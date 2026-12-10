@@ -11,6 +11,11 @@ import org.junit.jupiter.api.Test;
  */
 final class NativePauseRuleTest {
     private static final int INITIAL_PAUSES = 3;
+    /**
+     * A pause count an EUD write leaves in the shared bytes.
+     */
+    private static final byte WRITTEN_PAUSES = 7;
+
     private static final int HUMAN_SLOT = 0;
     private static final int COMPUTER_SLOT = 1;
     private static final int OBSERVER_SLOT = -1;
@@ -18,10 +23,6 @@ final class NativePauseRuleTest {
      * The slots whose record is a human: slot {@code 0}.
      */
     private static final int HUMAN_SLOTS = 1 << HUMAN_SLOT;
-    /**
-     * A pause count an EUD write leaves in the shared bytes.
-     */
-    private static final byte WRITTEN_PAUSES = 7;
 
     /**
      * Creates a pause view of a game whose slot {@link #HUMAN_SLOT} is a human in the game.
@@ -37,6 +38,7 @@ final class NativePauseRuleTest {
 
         return state;
     }
+
 
     @Test
     void native_rule_lets_every_player_pause_outside_a_network_game_without_taking_a_pause() {

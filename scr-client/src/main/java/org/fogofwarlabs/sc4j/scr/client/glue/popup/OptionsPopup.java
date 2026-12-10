@@ -430,6 +430,7 @@ public final class OptionsPopup extends GluePopup {
                                                          minimum, step, enabledBy,
                                                          List.of((maximum - minimum) / step)));
             this.top += SLIDER_HEIGHT;
+
             this.addTextControl(ScrControlType.LTEXT,
                                 minimumCaption,
                                 this.left, this.top,
@@ -498,7 +499,7 @@ public final class OptionsPopup extends GluePopup {
 
             for (int index = 0; index < items.size(); index++) {
                 String itemLabel = glueContext.getGluText().get(items.get(index));
-                // The button shows its label as the page does: without the hotkey character of a hotkey string (ScrControl.getDrawnString).
+                // Measures the label without the hotkey character of a hotkey string.
                 String text = InterfaceText.isHotkeyString(itemLabel) ? InterfaceText.stripHotkey(itemLabel) : itemLabel;
                 int itemWidth = RADIO_LABEL_LEFT + (int) Math.ceil(glueContext.getCanvas().measure(GlueCanvas.NORMAL_FONT, text));
 
@@ -784,6 +785,7 @@ public final class OptionsPopup extends GluePopup {
         // Keyboard and pointer-edge scroll speeds select rows in the shared scroll step table.
         speed.addSliderControl(PREFIX + "speed_label_keyScroll", ScrOptions.KEY_SCROLL, 1, NO_CONTROL, SLOW, FAST);
         speed.addSliderControl(PREFIX + "speed_label_mouseScroll", ScrOptions.MOUSE_SCROLL, 1, NO_CONTROL, SLOW, FAST);
+
         // The right column controls pointer sensitivity, scaling, hardware rendering and confinement.
         speedRight.addCheckedSlider(PREFIX + "speed_label_mouseSensitivity",
                                     ScrOptions.MOUSE_SENSITIVITY_ENABLED,
@@ -794,6 +796,7 @@ public final class OptionsPopup extends GluePopup {
         speedRight.addCheckBox(PREFIX + "speed_label_mouseScaling", ScrOptions.MOUSE_SCALING);
         speedRight.addCheckBox("optionsPanel_speed_hardwareCursor_label", ScrOptions.HARDWARE_CURSOR);
         speedRight.addCheckBox("optionsPanel_speed_mouseConfine_label", ScrOptions.MOUSE_CONFINE);
+
         this.finishColumn(speed);
         this.finishColumn(speedRight);
 
@@ -807,6 +810,7 @@ public final class OptionsPopup extends GluePopup {
                                ScrOptions.SOUND_EFFECTS_VOLUME,
                                VOLUME_STEP,
                                MINIMUM, MAXIMUM);
+
         soundChecks.addCheckBox(PREFIX + "sound_label_unitSpeech", ScrOptions.UNIT_SPEECH);
         soundChecks.addCheckBox(PREFIX + "sound_label_unitAck", ScrOptions.UNIT_ACKNOWLEDGMENTS);
         soundChecks.addCheckBox(PREFIX + "sound_label_soundPlaysInBackground", ScrOptions.SOUND_IN_BACKGROUND);
@@ -817,6 +821,7 @@ public final class OptionsPopup extends GluePopup {
         soundChecks.addCheckBox(PREFIX + "sound_label_originalCampaignVO", ScrOptions.ORIGINAL_CAMPAIGN);
         // The client's audio set, labeled with the remastered audio string of the text table.
         soundChecks.addCheckBox(PREFIX + "sound_label_remasteredAudio", ScrOptions.AUDIO_SET);
+
         this.finishColumn(sound);
         this.finishColumn(soundChecks);
 
@@ -845,6 +850,7 @@ public final class OptionsPopup extends GluePopup {
                                1,
                                NO_CONTROL,
                                "optionsPanel_video_Sharp_label", "optionsPanel_video_Filtered_label");
+
         videoChecks.addCheckBox(PREFIX + "video_label_vsync", EngineSettings.VSYNC);
         videoChecks.addCheckBox(PREFIX + "video_label_hd", ScrOptions.RENDERER);
         videoChecks.addCheckBox(PREFIX + "video_label_environmentEffects", ScrOptions.ENVIRONMENT_EFFECTS);
@@ -853,6 +859,7 @@ public final class OptionsPopup extends GluePopup {
         videoChecks.addCheckBox(PREFIX + "video_label_shadowStacking", ScrOptions.SHADOW_STACKING);
         // The aspect-ratio option controls pillarboxing.
         videoChecks.addCheckBox(PREFIX + "video_label_aspect_ratio_letterbox", ScrOptions.ORIGINAL_ASPECT_RATIO);
+
         this.finishColumn(video);
         this.finishColumn(videoChecks);
 
@@ -886,8 +893,7 @@ public final class OptionsPopup extends GluePopup {
                            List.of(PREFIX + "game_label_consolePosition_leftCorner", PREFIX + "game_label_consolePosition_standard"),
                            List.of(true, false));
 
-        // The right column: Language, the mod's text language setting of the run, and its description, then Actions Per Minute Tracking (the
-        // console APM and its alert, ApmAlert).
+        // The right column: the text language and its description, then the actions per minute options.
         if (glueContext.getSettings().hasOption(ScrMod.LOCALE_KEY)) {
             List<String> localeNames = new ArrayList<>();
             List<Object> locales = new ArrayList<>();
@@ -931,6 +937,7 @@ public final class OptionsPopup extends GluePopup {
 
         gameRight.addCheckBox(PREFIX + "game_label_colorText", ScrOptions.ACTIONS_PER_MINUTE_ALERT_COLOR, apmAlert, SUB_OPTION_INDENT, 0);
         gameRight.addCheckBox(PREFIX + "game_label_playSound", ScrOptions.ACTIONS_PER_MINUTE_ALERT_SOUND, apmAlert, SUB_OPTION_INDENT, 0);
+
         this.finishColumn(game);
         this.finishColumn(gameRight);
     }
@@ -1190,7 +1197,7 @@ public final class OptionsPopup extends GluePopup {
         if (canvas.hasImage(art)) {
             GlueCanvas.Image panel = canvas.getImage(art);
 
-            // The popup art is translucent; the panel is backed so that the screen below does not show through.
+            // Backs the translucent popup art.
             canvas.fillRectangle(left + PANEL_LEFT + GlueCanvas.POPUP_PANEL_BORDER, top + PANEL_TOP + GlueCanvas.POPUP_PANEL_BORDER,
                                  PANEL_WIDTH - BOX_SIDES * GlueCanvas.POPUP_PANEL_BORDER, PANEL_HEIGHT - BOX_SIDES * GlueCanvas.POPUP_PANEL_BORDER,
                                  PANEL_BACKING_COLOR);
@@ -1199,6 +1206,7 @@ public final class OptionsPopup extends GluePopup {
 
         canvas.fillRectangle(left + PANEL_LEFT + MARGIN, top + RULE_TOP, PANEL_WIDTH - BOX_SIDES * MARGIN, RULE_THICKNESS, PANEL_RULE_COLOR);
         canvas.fillRectangle(left + DIVIDER_LEFT, top + BODY_TOP, RULE_THICKNESS, BODY_BOTTOM - BODY_TOP, PANEL_RULE_COLOR);
+
         super.drawControls(canvas);
     }
 

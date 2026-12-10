@@ -5,8 +5,8 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * The uploaded textures of one HD image: diffuse (bright in the lit path), team color and (for the lit path) emissive, normal, specular and AO/depth,
- * with the frame placement of its anim.
+ * The uploaded textures of one HD image with the frame placement of its anim: diffuse (bright in the lit path), team color and, for the lit
+ * path, emissive, normal, specular and AO/depth.
  */
 final class HdImageTextures {
     /**

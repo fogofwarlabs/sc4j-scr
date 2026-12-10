@@ -82,10 +82,11 @@ public final class UnitTimers {
     }
 
     /**
-     * Advances byte cooldowns, then shield regeneration, periodic status checks and completed-unit maintenance. Shield and
-     * energy values retain eight fractional bits. Byte and WORD counters wrap at their stored widths.
+     * Advances the byte cooldowns, then the shield regeneration, the periodic status checks and the completed-unit maintenance. Shield and
+     * energy values keep eight fractional bits. Byte and WORD counters wrap at their stored widths.
      *
-     * @param unit the unit to update, with its sprite and pool state established
+     * @param unit the unit to update
+     * @throws NullPointerException          if the world was built without game data
      * @throws UnsupportedOperationException if the unit has no sprite
      */
     public void update(@NotNull Unit unit) {

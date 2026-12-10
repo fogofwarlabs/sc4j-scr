@@ -42,6 +42,7 @@ public final class ImageScriptPreview implements AutoCloseable {
         return exception.getMessage() == null ? exception.getClass().getSimpleName() : exception.getMessage();
     }
 
+
     private final @NotNull Game game;
 
     private final @NotNull Sprite sprite;

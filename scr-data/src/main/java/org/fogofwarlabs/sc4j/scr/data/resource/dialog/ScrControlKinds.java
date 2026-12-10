@@ -7,12 +7,11 @@ import org.jetbrains.annotations.NotNull;
 import java.util.Locale;
 
 /**
- * Holds one control kind per native control type of the SC:R interface files ({@link ScrControlType}), named {@code scr:<type>} in lower case
- * (for example {@code scr:pushbutton}), each declaring the SC:R control properties ({@link ScrControlProperties#ALL}) and no widget factory,
- * and the registries of these kinds that the SC:R dialog format resolves them by ({@link ScrDialogFormat}).
+ * Holds one control kind per control type of the SC:R interface files ({@link ScrControlType}), named {@code scr:<type>} in lower case
+ * (for example {@code scr:pushbutton}), and creates the kind registries that {@link ScrDialogFormat} resolves them by.
  * <p>
- * The widgets of the kinds belong to the SC:R client, which binds their factories at start. The native type of a definition follows from
- * its kind's name ({@link #getType}).
+ * Each kind declares the SC:R control properties ({@link ScrControlProperties#ALL}) and no widget factory; the SC:R client binds the
+ * factories. The control type of a definition follows from the name of its kind ({@link #getType}).
  */
 public final class ScrControlKinds {
     /**

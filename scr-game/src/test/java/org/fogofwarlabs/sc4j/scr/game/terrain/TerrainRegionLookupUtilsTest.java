@@ -32,6 +32,7 @@ final class TerrainRegionLookupUtilsTest {
      * The mask of a tile region among the case regions.
      */
     private static final int CASE_REGION_MASK = CASE_REGION_COUNT - 1;
+
     /**
      * The number of coordinates of a destination.
      */
@@ -47,6 +48,7 @@ final class TerrainRegionLookupUtilsTest {
     private static final int DESTINATION_MARGIN = TILE_SIZE;
     private static final int DESTINATION_RANGE_WIDTH = DESTINATION_MARGIN + LOOKUP_PIXEL_WIDTH + DESTINATION_MARGIN;
     private static final int DESTINATION_RANGE_HEIGHT = DESTINATION_MARGIN + LOOKUP_PIXEL_HEIGHT + DESTINATION_MARGIN;
+
     /**
      * The fixed-point shift of a region center.
      */

@@ -26,15 +26,14 @@ import java.nio.file.Path;
 import java.util.*;
 
 /**
- * Plays the recorded native LAN game start as its host: the recorded joiner's provider packets go into the host's {@link ProviderSession}, the
- * host's {@link LanLobby} runs the lobby and its countdown, and the host's {@link LiveGame} runs the first in-game turns over a
- * {@link LanTurnTransport} with the game running offscreen. The host's lobby messages, lobby turns and in-game turns (their Sync commands and
- * the host's command) equal the recorded native host's in order, and so do its control packets but one.
+ * Verifies that the host's {@link ProviderSession}, {@link LanLobby} and {@link LiveGame} over a {@link LanTurnTransport} send the packets of
+ * the recorded native LAN host when the recorded joiner's packets of the game start are fed into them.
  * <p>
- * Not compared: the fields and packets that follow the recording's timing, which the fixture's times (the joiner's clock) do not reproduce on
- * the host: the checksum, the acknowledgement number, the sequence numbers of the control packets, and the acknowledgement and overdue-turn
- * request packets. The one known difference: the native host announced the full game state ({@link ProviderSession#STATE_FULL} with
- * {@link ProviderSession#STATE_ADVERTISED}, control subtype {@code 14}) when the joiner filled the lobby; the host lobby does not send it.
+ * The lobby messages, lobby turns and in-game turns (their Sync commands and the host's command) are compared in order, and so are the control
+ * packets except the native full game state announcement ({@link ProviderSession#STATE_FULL} with {@link ProviderSession#STATE_ADVERTISED},
+ * control subtype {@code 14}), which the host lobby does not send. The fields and packets that follow the recording's timing are not compared:
+ * the checksum, the acknowledgement number, the sequence numbers of the control packets, and the acknowledgement and overdue-turn request
+ * packets.
  */
 @RequiresInstallation
 final class LanGameCaptureTest {
@@ -118,7 +117,7 @@ final class LanGameCaptureTest {
 
     /**
      * Describes a packet without its checksum and, for an unflagged data packet, without its acknowledgement. The BattleTag field of the
-     * player information message is not compared: sc4j has no BattleTag.
+     * player information message is cleared.
      *
      * @param packet the packet
      * @return the description

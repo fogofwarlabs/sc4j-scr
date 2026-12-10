@@ -58,7 +58,7 @@ final class ClientAudioTest {
                     settings.setSoundEffectsVolume(volume);
                     settings.setSoundEffectsEnabled(enabled);
 
-                    // The music takes other values than the sound effects, so a volume that follows an option of the other group fails.
+                    // Sets the music options to other values than the sound effects options.
                     options.set(ScrOptions.MUSIC_VOLUME, musicVolume);
                     options.set(ScrOptions.MUSIC_ENABLED, !enabled);
                     options.set(ScrOptions.SOUND_EFFECTS_VOLUME, volume);

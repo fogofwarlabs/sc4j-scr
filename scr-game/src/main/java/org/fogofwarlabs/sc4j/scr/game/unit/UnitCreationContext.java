@@ -7,7 +7,7 @@ import org.jetbrains.annotations.NotNull;
 import java.io.IOException;
 
 /**
- * Retains the supplied creation and completion inputs for the active phase.
+ * Holds the inputs of unit creation and completion.
  */
 public final class UnitCreationContext {
     /**
@@ -41,10 +41,10 @@ public final class UnitCreationContext {
     private final int localPlayer;
 
     /**
-     * Creates a {@link UnitCreationContext} instance with established phase values.
+     * Creates a {@link UnitCreationContext} instance with the creation inputs.
      *
-     * @param preserveNegativeTypeCounts  the accounting compatibility flag
-     * @param registryPresent             whether the established registry exists
+     * @param preserveNegativeTypeCounts  whether negative accounting type counts are preserved
+     * @param registryPresent             whether the unit registry exists
      * @param foliageEnabled              whether the foliage context is enabled
      * @param completionRefreshSuppressed the completion refresh suppression flag
      * @param localPlayer                 the native local player comparison DWORD
@@ -70,7 +70,7 @@ public final class UnitCreationContext {
     }
 
     /**
-     * @return {@code true} if the established registry exists, {@code false} otherwise
+     * @return {@code true} if the unit registry exists, {@code false} otherwise
      */
     public boolean isRegistryPresent() {
         return this.registryPresent;
@@ -99,22 +99,21 @@ public final class UnitCreationContext {
 
 
     /**
-     * Includes all retained creation inputs in a state hash.
+     * Mixes the creation inputs that are the same on every machine into a state hash; the local player and the completion refresh
+     * suppression flag stay out.
      *
      * @param hash the preceding state hash
-     * @return the hash including all retained creation inputs
+     * @return the hash including the creation inputs
      */
     public int computeStateHash(int hash) {
         hash = HASH_MULTIPLIER * hash + (this.preserveNegativeTypeCounts ? 1 : 0);
         hash = HASH_MULTIPLIER * hash + (this.registryPresent ? 1 : 0);
-        hash = HASH_MULTIPLIER * hash + (this.foliageEnabled ? 1 : 0);
-        hash = HASH_MULTIPLIER * hash + (this.completionRefreshSuppressed ? 1 : 0);
 
-        return HASH_MULTIPLIER * hash + this.localPlayer;
+        return HASH_MULTIPLIER * hash + (this.foliageEnabled ? 1 : 0);
     }
 
     /**
-     * Writes all retained creation inputs to a state snapshot, in the order of the constructor.
+     * Writes all creation inputs to a state snapshot, in the order of the constructor.
      *
      * @param writer the writer of the snapshot
      */

@@ -228,13 +228,13 @@ public final class EudSampleDefinition extends SampleDefinition<EudSample> {
 
             for (EudMemory.Node node : nodes) {
                 byte[] region = node.getRegion();
+                long virtualTable = EudMemory.normalizePointer(LittleEndianUtils.readUnsigned(region, 0, Long.BYTES), moduleBase);
+                long host = EudMemory.normalizePointer(LittleEndianUtils.readUnsigned(region, EudMemory.REGION_HOST_OFFSET, Long.BYTES), moduleBase);
 
                 regions.add(new EudRegion(node.getKey(), LittleEndianUtils.readUnsigned32(region, EudMemory.REGION_BASE_OFFSET),
                                           LittleEndianUtils.readUnsigned32(region, EudMemory.REGION_SIZE_OFFSET),
                                           LittleEndianUtils.readUnsigned32(region, EudMemory.REGION_TYPE_OFFSET),
-                                          EudMemory.normalizePointer(LittleEndianUtils.readUnsigned(region, 0, Long.BYTES), moduleBase),
-                                          EudMemory.normalizePointer(LittleEndianUtils.readUnsigned(region, EudMemory.REGION_HOST_OFFSET, Long.BYTES),
-                                                                     moduleBase),
+                                          virtualTable, host,
                                           LittleEndianUtils.readUnsigned32(region, EudMemory.REGION_BOUND_OFFSET)));
             }
 

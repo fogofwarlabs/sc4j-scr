@@ -252,8 +252,8 @@ public final class BriefingSession {
 
     /**
      * The session's timers in the interface timer list: one owner key object per control (the dialog, the text
-     * control, the four portrait controls), so that the session's timers keep their own identity in a list it shares with
-     * other dialogs, and the callbacks reach {@link #onTimer}.
+     * control, the four portrait controls), which keeps them apart from the timers of other dialogs in a shared list. The
+     * callbacks reach {@link #onTimer}.
      */
     private final class SessionTimers {
         private final @NotNull InterfaceTimers list;

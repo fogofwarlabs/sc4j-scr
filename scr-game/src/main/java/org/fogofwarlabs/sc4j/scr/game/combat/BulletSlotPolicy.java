@@ -11,7 +11,7 @@ import org.jetbrains.annotations.Nullable;
  * allocated bullets: each bullet has one previous and one next link, of the free list while it is free and of the active list while it is
  * allocated. Bullet indices are zero-based; a link is the slot position (index {@code + 1}), {@link SlotList#NONE} for no bullet.
  * <p>
- * Every list write is a raw link write, as natively: the free list has a head and no tail, a commit moves the head to the slot's next link, a
+ * Every list write is a raw link write: the free list has a head and no tail, a commit moves the head to the slot's next link, a
  * freed slot goes right after the head (or becomes the head of an empty list), and added slots replace the free list with the first added slot
  * as head and every further one inserted right after it. The size and the tail of the engine free list are not kept.
  * <p>
@@ -46,7 +46,7 @@ final class BulletSlotPolicy implements SlotPolicy {
 
 
     /**
-     * Links every slot of a new pool into the empty free list, as {@link #append} links added slots.
+     * Links every slot of a new pool into the empty free list.
      *
      * @param freeSlots the empty free list
      * @param capacity  the pool capacity; the slots are {@code 1} up to it
@@ -64,8 +64,9 @@ final class BulletSlotPolicy implements SlotPolicy {
     }
 
     /**
-     * Unlinks the first free slot when an allocation commits it: the head becomes the slot's next link, whose previous link is cleared; the
-     * slot keeps its links until the active list links it.
+     * Unlinks the first free slot when an allocation commits it. By default the slot is removed from the list and its neighbors are linked.
+     * <p>
+     * The slot keeps its links until the active list links it.
      *
      * @param freeSlots the free list
      * @param index     the first free slot
@@ -82,11 +83,12 @@ final class BulletSlotPolicy implements SlotPolicy {
     }
 
     /**
-     * Links a freed slot, which the active list unlinked, into the free list: right after the head; into an empty list the slot becomes the head
-     * without links.
+     * Links a freed slot into the free list.
+     * <p>
+     * Links the slot right after the head, or as the head without links into an empty list.
      *
      * @param freeSlots the free list
-     * @param index     the freed slot
+     * @param index     the freed slot, not linked
      */
     @Override
     public void release(@NotNull SlotList freeSlots, int index) {
@@ -113,13 +115,16 @@ final class BulletSlotPolicy implements SlotPolicy {
     }
 
     /**
-     * Replaces the free list with added slots: the first one becomes the head without links, then every further one is inserted right after the
-     * head, so the list runs from the first added slot to the last one in descending order. The slots of the previous free list stay free and
-     * unlinked from the head.
+     * Links the slots a growth of the pool adds into the free list ({@link org.fogofwarlabs.sc4j.engine.entity.pool.PoolGrowth}). By default
+     * they are linked after the last free slot, in ascending order.
+     * <p>
+     * Replaces the free list with the added slots: the first added slot becomes the head without links, and every further one is linked
+     * right after the head, so the list runs from the first added slot to the last one in descending order. The slots of the previous free
+     * list stay free and unlinked from the head.
      *
      * @param freeSlots  the free list
-     * @param firstIndex the first added slot
-     * @param lastIndex  the last added slot
+     * @param firstIndex the first added slot, the previous capacity plus one
+     * @param lastIndex  the last added slot, the new capacity
      */
     @Override
     public void append(@NotNull SlotList freeSlots, int firstIndex, int lastIndex) {

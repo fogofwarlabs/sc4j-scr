@@ -24,7 +24,7 @@ import java.nio.file.Path;
 
 /**
  * Starts a campaign mission of the installation as a live single-player game at the Fastest speed, exchanges its turns frame by frame and creates
- * completed units in it, for the tests that check a routine in a running mission.
+ * completed units in it.
  */
 public final class CampaignMissionScenario {
     /**
@@ -50,8 +50,9 @@ public final class CampaignMissionScenario {
     }
 
     /**
-     * Starts a campaign mission and runs a test body on it. The mission's live game uses the shared viewport and instruction limit of
-     * {@link RunningGameScenario}; the installed data stay open until the body returns.
+     * Starts a campaign mission and runs a test body on it.
+     * <p>
+     * The live game uses the viewport and instruction limit of {@link RunningGameScenario}. The installed data stay open until the body returns.
      *
      * @param gamePath  the installed game
      * @param mission   the campaign mission name, for example {@code bw-protoss-1}
@@ -149,7 +150,6 @@ public final class CampaignMissionScenario {
         Player completionOwner = state.getPlayerTable().getPlayer(owner);
 
         Assertions.assertNotNull(completionOwner);
-
         Assertions.assertTrue(completion.tryComplete(creation, unit, completionOwner.getType(), RunningGameScenario.INSTRUCTION_LIMIT));
 
         return unit;

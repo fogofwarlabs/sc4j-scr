@@ -134,6 +134,7 @@ public final class RenderAssets {
      * The size of a VR4 record: the palette indices of one mini-tile.
      */
     public static final int VR4_RECORD_SIZE = TerrainTileset.MINI_TILE_SIZE * TerrainTileset.MINI_TILE_SIZE;
+
     /**
      * The packed frame map offset layout: the horizontal offset in the low {@code 16} bits, the vertical offset above it.
      */
@@ -143,6 +144,7 @@ public final class RenderAssets {
      * The divisor that halves a length, such as a width or height to the offset of its center.
      */
     public static final int HALF_DIVISOR = 2;
+
     /**
      * The {@code SD/mainSD.anim} layer of the diffuse texture.
      */
@@ -151,6 +153,7 @@ public final class RenderAssets {
      * The bytes of a warp texture mask pixel: the palette index followed by the coverage byte.
      */
     private static final int WARP_PIXEL_BYTES = 2;
+
     private static final @NotNull String IMAGE_RELATIONS_FILE = "images.rel";
     private static final @NotNull String SD_ANIMATIONS_FILE = "SD/mainSD.anim";
 
@@ -339,11 +342,11 @@ public final class RenderAssets {
 
     /**
      * Finds the base image of every unit type of a content definition: the image of the sprite of its flingy. The result is indexed by the SC:R
-     * unit type id: an added unit type ({@link ScrAddedUnitTypes}) sits {@link ScrAddedUnitTypes#CONTENT_INDEX_SHIFT} after its engine index,
-     * and the ids between the native and the added types have no image.
+     * unit type ID: an added unit type ({@link ScrAddedUnitTypes}) sits {@link ScrAddedUnitTypes#CONTENT_INDEX_SHIFT} after its engine index,
+     * and the IDs between the native and the added types have no image.
      *
      * @param content the content definition
-     * @return the image indices by SC:R unit type id, {@code -1} where a reference is missing or the id names no unit type
+     * @return the image indices by SC:R unit type ID, {@code -1} where a reference is missing or the ID names no unit type
      */
     private static int @NotNull [] findUnitImages(@NotNull ContentDefinition content) {
         TypeRegistry<UnitType> units = content.getTypes(UnitType.KIND);
@@ -365,6 +368,7 @@ public final class RenderAssets {
 
         return result;
     }
+
 
     private final @NotNull ScrResourceProvider resources;
     private final @NotNull String tilesetPrefix;
@@ -442,9 +446,9 @@ public final class RenderAssets {
     /**
      * Returns the base image of a unit type: the image of the sprite of its flingy in the content definition.
      *
-     * @param unitType the SC:R unit type id, as {@code units.dat} and the unit records hold it
+     * @param unitType the SC:R unit type ID, as {@code units.dat} and the unit records hold it
      * @return the image index, {@code -1} if the type has no image
-     * @throws ArrayIndexOutOfBoundsException if the id is negative or after the last unit type
+     * @throws ArrayIndexOutOfBoundsException if the ID is negative or after the last unit type
      */
     public int getUnitImage(int unitType) {
         return this.unitImages[unitType];
@@ -780,7 +784,7 @@ public final class RenderAssets {
     }
 
     /**
-     * Returns whether a GRP frame repeats the frame before it: both use the same line data, so the sheet stores them once
+     * Returns whether a GRP frame repeats the frame before it: both use the same line data, which the sheet stores once
      * ({@link GrpSheetUtils#isPreviousFrameRepeated}).
      *
      * @param imageIndex the image type index
@@ -795,8 +799,7 @@ public final class RenderAssets {
     /**
      * Returns the canvas-center coordinate whose drawn frame rectangle starts at a frozen top coordinate.
      * <p>
-     * Full-canvas drawing places the canvas top at {@code center - height / 2}, so the frame's vertical offset is removed and the integer half height
-     * is added back.
+     * Full-canvas drawing places the canvas top at {@code center - height / 2}.
      *
      * @param imageIndex the image type index
      * @param frameIndex the GRP frame index

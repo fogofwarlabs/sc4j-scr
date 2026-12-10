@@ -22,6 +22,7 @@ abstract class GlueFramedPopup extends GluePopup {
      * The text inset of a text box, the list rows' text indent.
      */
     private static final int FIELD_TEXT_INSET = 2;
+
     /**
      * The interface width the dialogs' rectangles are laid out in.
      */
@@ -30,6 +31,7 @@ abstract class GlueFramedPopup extends GluePopup {
      * Halves the interface width beyond {@link #LAYOUT_WIDTH}, which centers the layout in the interface.
      */
     private static final int CENTER_DIVISOR = 2;
+
     /**
      * The game's dialog sheets by console race (zerg, terran, protoss: {@code game\consoles\<race>\dlg.grp}).
      */
@@ -170,6 +172,7 @@ abstract class GlueFramedPopup extends GluePopup {
         }
 
         this.requireDialogState().setFocused(this.findControl(focused));
+
         canvas.drawPopupFrame(this.getDialogLeft(), this.getDialogTop(), this.getDialog().getWidth(), this.getDialog().getHeight());
         super.drawControls(canvas);
     }

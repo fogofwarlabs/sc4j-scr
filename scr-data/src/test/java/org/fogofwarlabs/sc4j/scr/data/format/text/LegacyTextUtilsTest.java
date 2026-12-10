@@ -9,7 +9,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 
 /**
- * Covers legacy-text decoding: UTF-8 first, then CP949 for Korean, else Windows-1252.
+ * Checks the legacy text decoding of {@link LegacyTextUtils}: UTF-8 first, then CP949 for Korean, else Windows-1252.
  */
 final class LegacyTextUtilsTest {
     private static final @NotNull Charset KOREAN = Charset.forName("x-windows-949");

@@ -42,7 +42,6 @@ import java.util.function.BooleanSupplier;
  */
 @RequiresInstallation
 final class LanSavedGameTest {
-
     private static final long LIMIT_MILLISECONDS = 120_000;
     private static final int JOIN_LIMIT_MILLISECONDS = 3000;
     /**
@@ -151,8 +150,7 @@ final class LanSavedGameTest {
     }
 
     /**
-     * Saves a short LAN-style game of two humans for the in-memory checks: the session is played alone (no transport)
-     * with a network lobby, which is all a saved game's lobby needs.
+     * Writes the saved game of a two-human in-memory LAN game; the session runs alone without a transport.
      *
      * @param mapPath the map file
      * @param folder  the folder of the saved game
@@ -243,10 +241,7 @@ final class LanSavedGameTest {
                                        SaveGameDescription.CUSTOM_GAME_TYPE, "", "", 0);
     }
 
-    private static @Nullable ListedGame discover(@NotNull LanClient host,
-                                                 @NotNull LanClient joiner,
-                                                 @NotNull String name, int port,
-                                                 long deadline) throws InterruptedException {
+    private static @Nullable ListedGame discover(@NotNull LanClient host, @NotNull LanClient joiner, @NotNull String name, int port, long deadline) throws InterruptedException {
         while (System.currentTimeMillis() < deadline) {
             host.update();
 
@@ -279,7 +274,8 @@ final class LanSavedGameTest {
 
         LanLobby lobby = requireLobby(joiner);
 
-        runUntil(host, joiner, deadline, () -> lobby.getState().compareTo(ScrGameRoom.State.LOBBY) >= 0 && lobby.getRecord(SECOND_PLAYER).getPlayerId() >= 0);
+        runUntil(host, joiner, deadline,
+                 () -> lobby.getState().compareTo(ScrGameRoom.State.LOBBY) >= 0 && lobby.getRecord(SECOND_PLAYER).getPlayerId() >= 0);
 
         return lobby;
     }
@@ -322,23 +318,27 @@ final class LanSavedGameTest {
 
         live.setSavedGameHandler(new LiveGame.SavedGameHandler() {
             /**
-             * Writes the running game to a saved game on every machine executing the Save Game command.
+             * Captures the running game as a saved game on every machine executing the Save Game command.
              *
              * @param time the command's time DWORD, {@code time(0)} of the issuing machine
              * @param name the command's name bytes without terminator, as received: the file name without extension
+             * @return the write of the captured saved game
              * @throws UncheckedIOException if the saved game cannot be written
              */
             @Override
-            public void saveGame(int time, byte @NotNull [] name) {
+            public @NotNull Runnable saveGame(int time, byte @NotNull [] name) {
+                byte[] data = SaveGameUtils.write(new SaveGameContext(player.runtime, live), createSavedGameDescription(), time).toByteArray();
+
                 player.savedFrame = player.getFrame();
 
-                try {
-                    Files.createDirectories(saves);
-                    Files.write(saves.resolve(new String(name, StandardCharsets.UTF_8) + SaveGameKind.MULTIPLAYER.getExtension()),
-                                SaveGameUtils.write(new SaveGameContext(player.runtime, live), createSavedGameDescription(), time).toByteArray());
-                } catch (IOException exception) {
-                    throw Exceptions.newUncheckedIOException(exception);
-                }
+                return () -> {
+                    try {
+                        Files.createDirectories(saves);
+                        Files.write(saves.resolve(new String(name, StandardCharsets.UTF_8) + SaveGameKind.MULTIPLAYER.getExtension()), data);
+                    } catch (IOException exception) {
+                        throw Exceptions.newUncheckedIOException(exception);
+                    }
+                };
             }
 
             /**
@@ -468,8 +468,7 @@ final class LanSavedGameTest {
             Assertions.assertTrue(lobbyA.setSlotState(FIRST_COMPUTER_SLOT, LobbyTable.SLOT_COMPUTER));
             Assertions.assertTrue(lobbyA.setSlotState(SECOND_COMPUTER_SLOT, LobbyTable.SLOT_COMPUTER));
 
-            runUntil(clientA, clientB,
-                     deadline,
+            runUntil(clientA, clientB, deadline,
                      () -> lobbyB.getRecord(SECOND_COMPUTER_SLOT).getType() == EITHER_PREFER_COMPUTER_TYPE && lobbyA.isMapTransferComplete());
 
             Assertions.assertTrue(lobbyA.startGame());
@@ -566,7 +565,8 @@ final class LanSavedGameTest {
             Assertions.assertFalse(joinerLobby.isRaceChangeAllowed(SECOND_PLAYER, ScrRaceIds.ZERG, SECOND_PLAYER), "a saved game keeps its races");
             Assertions.assertTrue(hostLobby.startGame());
 
-            runUntil(clientA, clientB, deadline, () -> hostLobby.getState() == ScrGameRoom.State.GAME && joinerLobby.getState() == ScrGameRoom.State.GAME);
+            runUntil(clientA, clientB, deadline,
+                     () -> hostLobby.getState() == ScrGameRoom.State.GAME && joinerLobby.getState() == ScrGameRoom.State.GAME);
 
             Assertions.assertEquals(ScrGameRoom.State.GAME, joinerLobby.getState());
 

@@ -4,9 +4,9 @@ import org.fogofwarlabs.sc4j.engine.lockstep.LockstepTransport;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * The turn rate side of a network game's turn stream ({@link LockstepTransport}): the native turn rate of the room and the network. A live game
- * reads it from its transport when the transport offers it ({@link LiveGame#attachNetwork}); a transport without it names no turn rate
- * ({@link TurnRate#UNSPECIFIED}).
+ * Provides the turn rate side of a network game's turn stream ({@link LockstepTransport}): the native turn rate of the room and the
+ * network. A live game reads it from its transport when the transport offers it ({@link LiveGame#attachNetwork}); a transport without it
+ * names no turn rate ({@link TurnRate#UNSPECIFIED}).
  */
 public interface TurnRateTransport {
     /**

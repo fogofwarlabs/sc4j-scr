@@ -21,8 +21,7 @@ import java.nio.file.Path;
 import java.util.List;
 
 /**
- * Tests the SC:R dialog format: dialog and control rectangles, the kind of each native type and the native flags and content kept in the SC:R
- * control properties; and a mod's overlay of a dialog: its rectangle, its added and replacing controls and their mod texts.
+ * Checks the dialog reading of {@link ScrDialogFormat}: rectangles, control kinds, native flags and content, and the overlay of a mod.
  */
 final class ScrDialogFormatTest {
     private static final byte @NotNull [] DIALOG = """

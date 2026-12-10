@@ -15,8 +15,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 
 /**
- * Verifies the installed sound files of the sound types: a sound type's file is read below the {@code sound} folder without a resolver and
- * through the resolver of the audio set with one, and an ID outside the sound types is refused.
+ * Checks the installed sound files that {@link ScrSoundFiles} reads for the sound types, with and without an audio set resolver.
  */
 @RequiresInstallation
 final class ScrSoundFilesTest {
@@ -38,6 +37,7 @@ final class ScrSoundFilesTest {
     private static @NotNull ScrSoundTypeView readSoundTypes(@NotNull CascStorage storage) throws IOException {
         return SfxdataDat.createTypeTable(SfxdataDat.createSchema().parse(storage.readFile(SOUND_TYPES_FILE)));
     }
+
 
     @Test
     void read_should_read_the_file_of_the_sound_type_through_the_resolver_of_the_audio_set() throws IOException {

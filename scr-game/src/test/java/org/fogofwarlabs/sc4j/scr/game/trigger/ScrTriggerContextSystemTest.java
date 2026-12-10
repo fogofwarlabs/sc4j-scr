@@ -27,9 +27,7 @@ import java.util.*;
 import java.util.function.Function;
 
 /**
- * Checks that the state snapshot of the trigger context system restores the trigger scheduling, the running records and the EUD emulation of a
- * running game to equal ticks, that the state hash follows the EUD emulation the snapshot holds, and that a restore of the game brings back what
- * every EUD region shows apart from the state of the local machine.
+ * Checks that the trigger context system snapshot restores the trigger scheduling, running records and EUD emulation of a running game.
  */
 @RequiresInstallation
 final class ScrTriggerContextSystemTest {
@@ -63,6 +61,7 @@ final class ScrTriggerContextSystemTest {
     private static final int SAMPLED_DWORDS = 8;
     private static final int CAPTURED_MASK = 0x01010101;
     private static final int CHANGED_MASK = 0x02020202;
+
     /**
      * The regions that take writes and show state of the local machine, which stays out of the state snapshot: the key states, the mouse position
      * of the view and the values of the local interface state.
@@ -93,8 +92,9 @@ final class ScrTriggerContextSystemTest {
 
     /**
      * Creates a {@link SnapshotRoundTripScenario.GameStarter} instance that starts the worm EUD replay and discards the running triggers of every
-     * player with a classic trigger list, as a leave does, after it released the list first if asked, as a player result does. Without the
-     * release, the nodes of the lists keep triggers the running triggers no longer hold.
+     * player with a classic trigger list, releasing the list first if asked.
+     * <p>
+     * Without the release, the list nodes keep triggers that no running trigger holds.
      *
      * @param gameData the installed game data, which must stay open while the runtimes are used
      * @param release  whether the classic trigger lists are released before the running triggers are discarded
@@ -456,9 +456,7 @@ final class ScrTriggerContextSystemTest {
     }
 
     /**
-     * Writes sampled DWORDs of every EUD region, captures the game, writes the DWORDs again and restores the capture: the restored game has the
-     * captured state hash and snapshot, and every region shows the bytes of the capture apart from the state of the local machine
-     * ({@link #readSharedRegions}).
+     * Compares every region without the state of the local machine ({@link #readSharedRegions}).
      */
     @Test
     void game_snapshot_restores_what_every_eud_region_reads() throws IOException {

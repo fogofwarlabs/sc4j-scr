@@ -50,7 +50,7 @@ public final class UnitRescue {
      * {@link #RESCUE_RADIUS} pixels of the unit are visited; the first whose owner is a human rescues: a completed resource depot hands every living
      * unit of its owner over, otherwise only this unit, each through the owner change (score counted), and then receives
      * {@link ScrOrderIds#BUNKER_GUARD} inside a Bunker or its {@code units.dat} Human AI Idle order. Then the rescue sound ({@link #playRescueSound})
-     * plays; the interface refresh is presentation.
+     * plays.
      *
      * @param unit             the unit executing {@link ScrOrderIds#RESCUE_PASSIVE}
      * @param instructionLimit the ownership and order budget

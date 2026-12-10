@@ -32,12 +32,7 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 
 /**
- * Checks that the SC:R construction system serves the native build orders: the construction checks of the native build command, an order of a
- * preview request, with or without a requested order, that only checks, the requested order of a request without command, which is checked as
- * the worker's own build order or refused, the add-on order of a building with its add-on and building sites and its target at the building's
- * footprint, the add-on the building then places in a running game, the construction type and building of a worker's build order and of a
- * building's add-on order, the construction time of a building, and the native cancel commands that the player actions route by the completed
- * status of a building, whose previews get the verdicts of their execution and change nothing.
+ * Checks the construction checks, construction orders, construction state and cancel routing of the SC:R construction system.
  */
 @RequiresInstallation
 final class ScrConstructionSystemTest {
@@ -45,6 +40,7 @@ final class ScrConstructionSystemTest {
      * Minerals and gas enough for any building.
      */
     private static final int RICH_AMOUNT = 1000;
+
     /**
      * A coordinate inside the {@code 32} by {@code 32} tile map of the scenario.
      */
@@ -53,10 +49,12 @@ final class ScrConstructionSystemTest {
      * A coordinate past the right and bottom edges of the scenario's map.
      */
     private static final int OUTSIDE_COORDINATE = 2000;
+
     /**
      * The remaining build time of the building under construction.
      */
     private static final int REMAINING_TIME = 100;
+
     /**
      * The first tile, on both axes, of the Factory's footprint in the add-on checks.
      */
@@ -75,6 +73,7 @@ final class ScrConstructionSystemTest {
      * The most frames the running game runs until the Factory places its add-on.
      */
     private static final int PLACEMENT_FRAMES = 30;
+
     /**
      * The recorded slot of the cancel commands.
      */
@@ -112,6 +111,7 @@ final class ScrConstructionSystemTest {
 
         return game;
     }
+
 
     @Test
     void check_construction_should_apply_the_tests_of_the_native_build_command() throws IOException {

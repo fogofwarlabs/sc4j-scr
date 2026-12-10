@@ -45,11 +45,13 @@ public final class CharacterFile {
     public static final int MAXIMUM_COUNT = 250;
 
     private static final @NotNull Logger LOGGER = Logger.of(CharacterFile.class);
+
     private static final int MILLISECONDS_PER_SECOND = 1000;
     private static final @NotNull String FILE_PATTERN = "*" + EXTENSION;
 
     private static final int RECORD_SECTION_INDEX = 0;
     private static final int NAME_SECTION_INDEX = 1;
+
     private static final int RECORD_SIZE = 0x70;
     private static final int MAGIC = 0x00112233;
     private static final int MAGIC_OFFSET = 0x00;
@@ -224,6 +226,9 @@ public final class CharacterFile {
     /**
      * Creates the record of a new single-player ID: the magic number, the creation time and the legacy name field, which holds the name
      * cut to its size followed by a zero byte.
+     *
+     * @param sectionName the name bytes as the name section holds them
+     * @return the record bytes
      */
     private static byte @NotNull [] createRecord(byte @NotNull [] sectionName) {
         byte[] record = new byte[RECORD_SIZE];

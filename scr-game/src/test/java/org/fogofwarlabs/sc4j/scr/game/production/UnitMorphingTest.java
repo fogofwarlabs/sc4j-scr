@@ -52,6 +52,7 @@ final class UnitMorphingTest {
     private static final int SMALL_MAP_TILE_COUNT = SMALL_MAP_DIMENSION * SMALL_MAP_DIMENSION;
     private static final int MAP_DIMENSION = 32;
     private static final int MAP_TILE_COUNT = MAP_DIMENSION * MAP_DIMENSION;
+
     private static final int ORDER_POOL_CAPACITY = 16;
     private static final int IMAGE_POOL_CAPACITY = 16;
     private static final int REFUND_UNIT_CAPACITY = 2;
@@ -60,6 +61,7 @@ final class UnitMorphingTest {
     private static final int LARVA_MORPH_UNIT_CAPACITY = 4;
     private static final int RESOURCE_MORPH_UNIT_CAPACITY = 3;
     private static final int MORPH_SPRITE_CAPACITY = 3;
+
     private static final int INSTRUCTION_LIMIT = 10000;
 
     private static final int PLAYER = 0;
@@ -147,7 +149,7 @@ final class UnitMorphingTest {
      */
     private static final int INDEX_WORD_QUEUE_INDEX = 6;
     /**
-     * The generation of the Larva's pool slot, so that the queue index WORD reads as the queue index alone.
+     * The generation of the Larva's pool slot; with it the queue index WORD equals the queue index.
      */
     private static final int CLEARED_GENERATION = 0;
     /**
@@ -218,6 +220,7 @@ final class UnitMorphingTest {
             gameData.close();
         }
     }
+
 
     static @NotNull IntStream getLarvaMorphTypes() {
         return IntStream.of(ScrUnitIds.ZERG_ZERGLING, ScrUnitIds.ZERG_HYDRALISK, ScrUnitIds.ZERG_ULTRALISK,
@@ -339,6 +342,7 @@ final class UnitMorphingTest {
 
         Assertions.assertTrue(game.getUnitInitializer().initialize(unit, ScrUnitIds.ZERG_LARVA, LARVA_POSITION, LARVA_POSITION, PLAYER,
                                                                    INSTRUCTION_LIMIT));
+
         unit.setStatus(unit.getStatus() | UnitStatusFlags.COMPLETED);
         unit.setPrimaryOrder(ScrOrderIds.ZERG_UNIT_MORPH);
         unit.setBuildQueueIndex(Unit.FIFTH_QUEUE_SLOT);

@@ -59,6 +59,8 @@ public final class RecordingTextPresenter implements ScrTextPresenter {
         }
 
         /**
+         * Sets the text shown in place of the chat text.
+         *
          * @param shownText the text shown in place of the chat text from now on
          */
         public void show(@NotNull String shownText) {
@@ -105,6 +107,8 @@ public final class RecordingTextPresenter implements ScrTextPresenter {
         }
 
         /**
+         * Sets the text shown in place of the map text.
+         *
          * @param shownText the text shown in place of the map text from now on
          */
         public void show(@NotNull String shownText) {
@@ -161,6 +165,8 @@ public final class RecordingTextPresenter implements ScrTextPresenter {
     }
 
     /**
+     * Sets the text a map text shows.
+     *
      * @param text      a map text
      * @param shownText the text the map text shows from now on
      */

@@ -16,7 +16,7 @@ import java.util.Map;
  * the whole console is shown.
  * <p>
  * The classic screen of a dialog's positions stands centered in an interface wider than {@value #CLASSIC_WIDTH} units, or at its left or right
- * edge ({@link #setDialogAnchor}), so that a layout at an edge follows the interface width; the mask and the surfaces stay centered. The minimap
+ * edge ({@link #setDialogAnchor}); a layout at an edge follows the interface width, and the mask and the surfaces stay centered. The minimap
  * area, {@value #MINIMAP_SIZE} units on each side, may be drawn at another size from its top left ({@link #setMinimapSize}); the minimap dialog
  * grows or shrinks with it.
  * <p>
@@ -130,6 +130,7 @@ public final class ScrConsolePlacement {
     private static final class ControlPlace {
         private boolean moved;
         private boolean hidden;
+
         private int left;
         private int top;
 
@@ -139,8 +140,9 @@ public final class ScrConsolePlacement {
         private ControlPlace() {
             this.moved  = false;
             this.hidden = false;
-            this.left   = 0;
-            this.top    = 0;
+
+            this.left = 0;
+            this.top  = 0;
         }
     }
 
@@ -313,7 +315,7 @@ public final class ScrConsolePlacement {
      * <p>
      * The minimap dialog grows or shrinks with the area, by {@code minimapSize - }{@value #MINIMAP_SIZE} in width and height, and its other
      * controls keep their offsets from the dialog's top left. A moved dialog keeps its top left; at its installed place the dialog keeps its
-     * bottom-left corner, so that the area stays inside the console.
+     * bottom-left corner.
      *
      * @param minimapSize the side in interface units
      * @throws IllegalArgumentException if the side is not positive
@@ -409,7 +411,7 @@ public final class ScrConsolePlacement {
     }
 
     /**
-     * Restores a control of a dialog to its place in its dialog: neither moved nor hidden, and no longer placed.
+     * Restores a control of a dialog to its place in its dialog: neither moved nor hidden, and removed from the placed controls.
      *
      * @param dialog  the dialog
      * @param control the control ID
@@ -588,7 +590,7 @@ public final class ScrConsolePlacement {
     /**
      * @param column the screen column
      * @param row    the screen row
-     * @return {@code true} if the console is shown at the pixel: inside the screen, and the console is not masked or the mask shows it
+     * @return {@code true} if the pixel is inside the screen and the console is not masked or the mask shows it, {@code false} otherwise
      */
     public boolean isShown(int column, int row) {
         if (column < 0 || row < 0 || column >= this.width || row >= this.height) {
@@ -605,14 +607,14 @@ public final class ScrConsolePlacement {
         return this.surfaces;
     }
 
+    private @NotNull ControlPlace placeControl(@NotNull Dialog dialog, int control) {
+        return this.controls.computeIfAbsent(dialog, key -> new LinkedHashMap<>()).computeIfAbsent(control, id -> new ControlPlace());
+    }
+
     private void requireMoved(@NotNull Dialog dialog) {
         if (!this.moved[dialog.ordinal()]) {
             throw Exceptions.newIllegalStateException("The dialog {0} is not moved.", dialog);
         }
-    }
-
-    private @NotNull ControlPlace placeControl(@NotNull Dialog dialog, int control) {
-        return this.controls.computeIfAbsent(dialog, key -> new LinkedHashMap<>()).computeIfAbsent(control, id -> new ControlPlace());
     }
 
     private @NotNull ControlPlace requireMoved(@NotNull Dialog dialog, int control) {

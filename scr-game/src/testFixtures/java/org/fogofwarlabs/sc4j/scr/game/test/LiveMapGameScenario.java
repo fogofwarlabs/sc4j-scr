@@ -13,6 +13,8 @@ import org.fogofwarlabs.sc4j.scr.game.session.LiveGame;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.LocalInterfaceState;
+import org.fogofwarlabs.sc4j.scr.game.unit.UnitSystem;
+import org.fogofwarlabs.sc4j.scr.game.unit.finder.SearchCounter;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
@@ -38,6 +40,7 @@ public final class LiveMapGameScenario {
      * The installed status texts that the message lines resolve numbered texts from.
      */
     private static final @NotNull String STATUS_TEXT_PATH = "locales/enUS/Assets/rez/stat_txt.json";
+
     /**
      * The key field of an installed text entry.
      */
@@ -46,6 +49,7 @@ public final class LiveMapGameScenario {
      * The value field of an installed text entry.
      */
     private static final @NotNull String TEXT_VALUE = "Value";
+
     /**
      * The message format of a player who left the game.
      */
@@ -188,6 +192,22 @@ public final class LiveMapGameScenario {
         if (live != null) {
             live.updateOutcome(runtime.getGame());
         }
+    }
+
+    /**
+     * Gives a game its own unit finder search counter at the value of the shared counter.
+     * <p>
+     * The counter belongs to the process ({@link UnitSystem#getUnitFinderSearchCounter()}) and a restore sets it to the value of the game's
+     * snapshot. Games that stand for several machines in one process each need their own counter.
+     *
+     * @param game the game
+     */
+    static void separateSearchCounter(@NotNull Game game) {
+        UnitSystem units = game.getUnitSystem();
+        SearchCounter counter = new SearchCounter();
+
+        counter.setValue(units.getUnitFinderSearchCounter().getValue());
+        units.setUnitFinderSearchCounter(counter);
     }
 
 

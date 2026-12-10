@@ -44,6 +44,7 @@ public abstract class FileBrowserScreen extends GlueScreen {
      * The replay file extension, lower case with the dot: the SC:R mod's replay format ({@link ScrReplayFormat}).
      */
     public static final @NotNull String REPLAY_EXTENSION = "." + ScrReplayFormat.FILE_EXTENSION;
+
     /**
      * The Ok button.
      */
@@ -60,6 +61,7 @@ public abstract class FileBrowserScreen extends GlueScreen {
      * The open folder's label, drawn after the open folder icon.
      */
     protected static final int FOLDER = 6;
+
     /**
      * The map file extensions, lower case with the dot: the native ones, then those the data extensions add
      * ({@link ScrDataExtensionUtils#getExtraMapFileExtensions}).
@@ -72,7 +74,9 @@ public abstract class FileBrowserScreen extends GlueScreen {
      * The map and replay information panel ({@code WEBBROWSER}, {@code MapBrowserInfoPanel}).
      */
     private static final int INFORMATION_PANEL = 41;
+
     private static final @NotNull String UP_ONE_LEVEL = "gameUpOneLevel";
+
     /**
      * The icons of {@code glue\create\iCreate.grp}: folder, file; the next frame is selected.
      */
@@ -87,11 +91,13 @@ public abstract class FileBrowserScreen extends GlueScreen {
      * The label text starts this far right of the open folder icon.
      */
     private static final int LABEL_GAP = 2;
+
     /**
      * The slide-in list for the file browser: panel and direction ({@code 0} left, {@code 2} right, {@code 3} down), no delay.
      */
     private static final int @NotNull [] SWISH = {1, 0, 2, 2, 3, 3, 4, 2, 19, 0, 42, 0};
     private static final int SWISH_DELAY_MILLISECONDS = 0;
+
     private static final int FIRST_ROW = 0;
 
     /**

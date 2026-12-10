@@ -3,9 +3,9 @@ package org.fogofwarlabs.sc4j.scr.content;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 
 /**
- * Holds the native order IDs (orders.dat entries) of the SC:R mod as {@code int} constants: the values the SC:R
- * simulation stores and compares, and the values EUD, CHK sections, replays and saved games hold. {@link ScrOrders} holds the
- * engine identities; {@link ScrNativeIds} maps between the two.
+ * Holds the native order IDs (orders.dat entries) of the SC:R mod as {@code int} constants: the values the SC:R simulation,
+ * EUD, CHK sections, replays and saved games hold. {@link ScrOrders} holds the engine identities; {@link ScrNativeIds} maps
+ * between the two.
  */
 public final class ScrOrderIds {
     /**
@@ -776,18 +776,18 @@ public final class ScrOrderIds {
 
     /**
      * @param id the value to check
-     * @return {@code true} if the value is a order ID, {@code false} otherwise
+     * @return {@code true} if the value is an order ID, {@code false} otherwise
      */
     public static boolean isValid(int id) {
         return id >= 0 && id < VALUE_COUNT;
     }
 
     /**
-     * Checks that a value is a order ID.
+     * Checks that a value is an order ID.
      *
      * @param id the value to check
      * @return the value
-     * @throws IllegalArgumentException if the value is not a order ID
+     * @throws IllegalArgumentException if the value is not an order ID
      */
     public static int requireValid(int id) {
         if (!isValid(id)) {
@@ -798,8 +798,7 @@ public final class ScrOrderIds {
     }
 
     /**
-     * Returns a value, or {@link #NONE} for a value outside the table: a {@code switch} over the result without a
-     * {@code NONE} case keeps its {@code default} branch for values read from replays, triggers or scripts.
+     * Returns a value, or {@link #NONE} for a value outside the table.
      *
      * @param id the value
      * @return the value if it is valid, {@link #NONE} otherwise

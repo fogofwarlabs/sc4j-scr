@@ -171,7 +171,7 @@ public final class HdRenderAssets {
     }
 
     /**
-     * Creates an {@link HdRenderAssets} instance by loading the tileset assets with animation and light overrides from an optional skin descriptor.
+     * Creates an {@link HdRenderAssets} instance by loading the tileset assets with the anim and light overrides of an optional skin.
      *
      * @param resources the resource provider of the installation, kept open while the assets are used
      * @param content   the content definition of the games, whose image types the assets draw
@@ -187,7 +187,7 @@ public final class HdRenderAssets {
     }
 
     /**
-     * Creates an {@link HdRenderAssets} instance by loading the assets of a tileset around already loaded anims (shared with an {@link HdImageSet}).
+     * Creates an {@link HdRenderAssets} instance by loading the assets of a tileset around loaded anims, which an {@link HdImageSet} may share.
      *
      * @param content    the content definition of the games, whose image types the assets draw
      * @param tileset    the map tileset index from {@code 0} through {@code 7}
@@ -283,8 +283,8 @@ public final class HdRenderAssets {
     }
 
     /**
-     * Reads the Bunker attack overlay's first-frame signed offsets, one pair per position: the {@code images.tbl} file the Bunker image's attack
-     * overlay names in the content definition.
+     * Reads the signed frame {@code 0} offsets of the Bunker image's attack overlay, one pair per position, from the {@code images.tbl} file
+     * that the content definition names.
      *
      * @param resources the resource provider of the installation
      * @param content   the content definition of the games
@@ -342,6 +342,7 @@ public final class HdRenderAssets {
 
         return LittleEndianUtils.readUnsigned16(groups, TerrainTileset.getMegatileOffset(tileId));
     }
+
 
     private final @NotNull ScrResourceProvider resources;
     private final @NotNull Quality quality;
@@ -488,6 +489,7 @@ public final class HdRenderAssets {
         return this.overlayAssets;
     }
 
+
     /**
      * Returns the installed Bunker fire overlay offset to subtract from an image position. The frame direction selects an attack-overlay position,
      * mirrored for flipped frames.
@@ -536,8 +538,7 @@ public final class HdRenderAssets {
     }
 
     /**
-     * Resolves a tile ID to its VX4 megatile through the tileset CV5 group without the HD megatile range check, as the foliage placement
-     * does.
+     * Resolves a tile ID to its VX4 megatile through the tileset CV5 group without the HD megatile range check.
      *
      * @param tileId the map tile value
      * @return the megatile index, or {@code -1} when the CV5 group is outside the tileset

@@ -72,13 +72,14 @@ final class MapUnitLoaderTest {
      */
     private static final int INSTRUCTION_LIMIT = 4096;
     /**
+     * The CRT random state before the replay map construction.
+     */
+    private static final int RUNTIME_RANDOM_SEED = 0x5A123456;
+
+    /**
      * The iscript instruction bound of the {@code UNIT} section cases.
      */
     private static final int UNIT_SECTION_INSTRUCTION_LIMIT = 1024;
-    /**
-     * The established CRT random state before the replay map construction.
-     */
-    private static final int RUNTIME_RANDOM_SEED = 0x5A123456;
     /**
      * The size of the square map of the {@code UNIT} section cases.
      */
@@ -135,11 +136,7 @@ final class MapUnitLoaderTest {
      * The vertical camera WORD before each {@code UNIT} section case.
      */
     private static final int PREVIOUS_CAMERA_Y = 19;
-    /**
-     * The bytes of one captured unit record and of its diagnostic header.
-     */
-    private static final int UNIT_CAPTURE_SIZE = 488;
-    private static final int UNIT_SNAPSHOT_HEADER_SIZE = 24;
+
     /**
      * The bytes of the resource area table capture.
      */
@@ -197,6 +194,19 @@ final class MapUnitLoaderTest {
     private static final int COLLISION_POSITION_Y = 314;
     private static final int COLLISION_DIRECTIONS = 255;
     /**
+     * The SHA-256 digest of the native local collision candidates collected in the map unit loading cases.
+     */
+    private static final @NotNull String LOCAL_COLLISION_COLLECTED_HASH = "1b9a2bfebc07715c66f9edc279ebcfef19a45b6c1cde3ae69b3dd8b57164d65e";
+    /**
+     * The SHA-256 digest of the native local collision results after the final update of the map unit loading cases.
+     */
+    private static final @NotNull String LOCAL_COLLISION_FINAL_HASH = "501aba2165541a11172b2fea0a4772fc0835e158b733306974ce6f3a84f5ee56";
+    /**
+     * The digest algorithm of the capture hashes.
+     */
+    private static final @NotNull String DIGEST_ALGORITHM = "SHA-256";
+
+    /**
      * The map units and all units the replay map initialization creates (the map units and the starting units).
      */
     private static final int MAP_UNIT_CREATION_COUNT = 122;
@@ -205,6 +215,12 @@ final class MapUnitLoaderTest {
      * The starting units of the Protoss player: the Nexus and four Probes.
      */
     private static final int PROTOSS_STARTING_UNIT_COUNT = 5;
+
+    /**
+     * The bytes of one captured unit record and of its diagnostic header.
+     */
+    private static final int UNIT_CAPTURE_SIZE = 488;
+    private static final int UNIT_SNAPSHOT_HEADER_SIZE = 24;
     /**
      * The bytes of the initialization snapshot header: the unit count, the random state and count and the creep random state.
      */
@@ -230,6 +246,7 @@ final class MapUnitLoaderTest {
      */
     private static final int FAILURE_UNIT_HEADER_SIZE = 16;
     private static final int UNIT_EXTENT_RECORD_SIZE = 8;
+
     /**
      * The local vision comparison mask of the cases: the bit of player {@code 0}.
      */
@@ -259,22 +276,11 @@ final class MapUnitLoaderTest {
      */
     private static final int LOOP_START_PHASE_INDEX = 3;
     private static final int FINAL_PHASE_INDEX = 9;
+
     /**
      * The map version of an expansion map saved by the remastered editor.
      */
     private static final int REMASTERED_MAP_VERSION = 206;
-    /**
-     * The SHA-256 digest of the native local collision candidates collected in the map unit loading cases.
-     */
-    private static final @NotNull String LOCAL_COLLISION_COLLECTED_HASH = "1b9a2bfebc07715c66f9edc279ebcfef19a45b6c1cde3ae69b3dd8b57164d65e";
-    /**
-     * The SHA-256 digest of the native local collision results after the final update of the map unit loading cases.
-     */
-    private static final @NotNull String LOCAL_COLLISION_FINAL_HASH = "501aba2165541a11172b2fea0a4772fc0835e158b733306974ce6f3a84f5ee56";
-    /**
-     * The digest algorithm of the capture hashes.
-     */
-    private static final @NotNull String DIGEST_ALGORITHM = "SHA-256";
 
     private static @Nullable GameData gameData;
 
@@ -529,7 +535,7 @@ final class MapUnitLoaderTest {
             spriteSnapshot.append("]}");
         }
 
-        // Diagnostic snapshots for the native comparison tools go to the build directory, never into the source tree.
+        // Writes the diagnostic snapshots under the build directory.
         Path snapshotPath = Path.of("build", "test-output", "map-unit-loader", "native-initialization.bin");
 
         Files.createDirectories(snapshotPath.getParent());
@@ -794,7 +800,6 @@ final class MapUnitLoaderTest {
         Assertions.assertTrue(movingUnit.getPathIndex() >= 0);
 
         byte[] initialPath = GameTestResources.readNativeCapture(GameTestResources.CAPTURE_MOVEMENT_PATH);
-
         PathPool initialPaths = game.getPathSystem().getPathPool();
 
         Assertions.assertNotNull(initialPaths);
@@ -804,7 +809,6 @@ final class MapUnitLoaderTest {
         Files.write(snapshotPath.resolveSibling("native-movement-state25-unit.bin"), UnitMemoryScenario.of(movingUnit).exportMemoryBytes());
 
         Path movingOutput = snapshotPath.resolveSibling("native-movement-state25-unit.json");
-
         String movingPrefix = "{\"scope\":\"Java explicit phase fixture before phase2, not original process\",\"poolIndex\":1572,\"pathIndex\":" +
                               movingUnit.getPathIndex() + ",\"spriteX\":";
 
@@ -824,7 +828,6 @@ final class MapUnitLoaderTest {
         Assertions.assertTrue(adjustedUnit.getPathIndex() >= 0);
 
         byte[] adjustedPath = GameTestResources.readNativeCapture(GameTestResources.CAPTURE_ADJUSTED_MOVEMENT_PATH);
-
         PathPool adjustedPaths = game.getPathSystem().getPathPool();
 
         Assertions.assertNotNull(adjustedPaths);
@@ -925,9 +928,7 @@ final class MapUnitLoaderTest {
                 Files.write(snapshotPath.resolveSibling("native-movement-failure-unit.bin"), UnitMemoryScenario.of(larva).exportMemoryBytes());
 
                 Unit target = larva.getMovementTargetUnit();
-
                 Path failedOutput = snapshotPath.resolveSibling("native-movement-failure-unit.json");
-
                 String failedPrefix = "{\"scope\":\"Java explicit phase fixture, not original process\",\"phase\":" + phaseIndex +
                                       ",\"poolIndex\":1572,\"spriteX\":";
 
@@ -951,7 +952,6 @@ final class MapUnitLoaderTest {
     @Test
     void version_206_map_starts_with_add_ons_owned_by_their_buildings_owner() throws IOException {
         Path path = GameTestResources.getPath(GameTestResources.REPLAY_UMS_SURVIVAL);
-
         ReplayFile replay = ReplayFile.parse(Files.readAllBytes(path));
         byte[] mapData = replay.getMapData();
 

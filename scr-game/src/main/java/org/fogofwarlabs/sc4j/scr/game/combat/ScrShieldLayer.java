@@ -47,7 +47,7 @@ public final class ScrShieldLayer implements DamageLayer {
     }
 
     /**
-     * @return the name of the layer that the client shows with its bar
+     * @return the name of the layer
      */
     @Override
     public @NotNull String getName() {
@@ -94,12 +94,11 @@ public final class ScrShieldLayer implements DamageLayer {
     }
 
     /**
-     * Takes the layer's part of a hit: changes the hit's damage by the layer's own rules, such as its armour, and moves the part the layer
-     * absorbs out of the hit's damage ({@link DamageHit#setDamage}). The layer's points do not change yet: the combat system takes the
-     * returned part off them ({@link #setPoints}) when its rules say.
+     * Takes the layer's part of a hit: changes the hit's damage by the layer's own rules, such as its armor, and removes the absorbed part from
+     * the hit's damage ({@link DamageHit#setDamage}). The layer's points are not changed; the combat system takes the returned part off them
+     * ({@link #setPoints}).
      * <p>
-     * The shields of a unit type with shields enabled that hold at least one whole point take the shield armor off the damage unless the hit
-     * ignores armor, leaving half a point of a hit no greater than the shield armor, and absorb what they hold.
+     * Shields that hold at least one whole point take the shield armor off the damage unless the hit ignores armor, and absorb what they hold.
      *
      * @param game the game of the hit
      * @param hit  the hit, whose damage is the part the layers before this one left

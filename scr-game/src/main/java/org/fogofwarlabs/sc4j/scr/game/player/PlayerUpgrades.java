@@ -27,8 +27,7 @@ import java.util.function.Supplier;
  * wrote) or an upgrade past the upgrade table addresses another game-context byte by the same layout, which this storage or its game-context view
  * serves; a write there stores that byte.
  * <p>
- * Initial zeroes follow the fresh context clear. The caller supplies the established context expansion mode and selects the actual CHK handler.
- * Constructing this storage does not establish world readiness.
+ * The constructor clears the tables as the fresh context clear does. The caller supplies the context expansion BYTE and selects the CHK handler.
  */
 public final class PlayerUpgrades implements GameContextBytes {
     /**
@@ -147,6 +146,7 @@ public final class PlayerUpgrades implements GameContextBytes {
         return playerIndex >= 0 && playerIndex < PlayerTable.PLAYER_SLOTS && upgradeId < UpgradesDat.UPGRADE_COUNT;
     }
 
+
     /**
      * The expansion BYTE of the game context, shared with {@link PlayerTechnology}.
      */
@@ -238,7 +238,7 @@ public final class PlayerUpgrades implements GameContextBytes {
      * @param playerIndex the original player DWORD, without truncation
      * @param upgradeId   the original upgrade WORD
      * @param level       the new level, truncated to a byte without clamping
-     * @throws UnsupportedOperationException if the expansion gate keeps the write and the addressed byte lies past the game context, or outside the upgrade tables without a game context
+     * @throws UnsupportedOperationException if a kept write addresses a byte past the game context, or outside the tables without a game context
      */
     public void setLevel(int playerIndex, int upgradeId, int level) {
         upgradeId &= WORD_MASK;
@@ -361,10 +361,7 @@ public final class PlayerUpgrades implements GameContextBytes {
     }
 
     /**
-     * Applies the supplied {@code UPGR} or {@code PUPx} payload through the original descending loops.
-     * <p>
-     * This models handler storage effects after a successful stream read. It does not select a descriptor table or retain the native diagnostic code
-     * on failure.
+     * Applies the supplied {@code UPGR} or {@code PUPx} payload in descending player and upgrade order; a rejected payload changes nothing.
      *
      * @param payload          the complete section payload
      * @param expansionSection whether the selected handler is {@code PUPx} rather than {@code UPGR}
@@ -395,10 +392,13 @@ public final class PlayerUpgrades implements GameContextBytes {
     }
 
     /**
-     * Reads a byte of the upgrade tables by its game-context offset, as an EUD read of the game-data block does.
+     * Reads one byte of the game context.
+     * <p>
+     * The offset lies in the upgrade tables ({@link #hasContextOffset(int)}).
      *
-     * @param contextOffset a game-context offset accepted by {@link #hasContextOffset(int)}
+     * @param contextOffset a game-context offset this instance serves
      * @return the unsigned byte
+     * @throws IllegalArgumentException if the offset lies outside the upgrade tables
      */
     @Override
     public int readContextByte(int contextOffset) {
@@ -436,11 +436,14 @@ public final class PlayerUpgrades implements GameContextBytes {
     }
 
     /**
-     * Writes a byte of the upgrade tables by its game-context offset, as an EUD write of the game-data block does: the byte is stored unchanged,
-     * without the level setter's expansion gate.
+     * Writes one byte of the game context.
+     * <p>
+     * The offset lies in the upgrade tables ({@link #hasContextOffset(int)}); the byte is stored unchanged, without the level setter's expansion
+     * gate.
      *
-     * @param contextOffset a game-context offset accepted by {@link #hasContextOffset(int)}
-     * @param value         the byte value
+     * @param contextOffset a game-context offset this instance serves
+     * @param value         the byte in the low eight bits
+     * @throws IllegalArgumentException if the offset lies outside the upgrade tables
      */
     @Override
     public void writeContextByte(int contextOffset, int value) {

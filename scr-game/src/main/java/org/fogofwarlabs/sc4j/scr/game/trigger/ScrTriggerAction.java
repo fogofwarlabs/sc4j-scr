@@ -3,11 +3,11 @@ package org.fogofwarlabs.sc4j.scr.game.trigger;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Executes one SC:R trigger action type for a running trigger ({@link ScrRunningTrigger}, with its execution flags and action cursor) and one
- * action record ({@link TriggerDefinition.Action}). An action is registered by its type in the action table of a {@link ScrTriggerContext};
- * the engine action of the record runs it ({@link TriggerDefinition.Action#execute}), which the action loop calls for every enabled action of a
- * running trigger, keeping the action cursor when it fails, so that the trigger resumes at that action. One instance may serve several types
- * that share their behavior.
+ * Executes one SC:R trigger action type for a running trigger ({@link ScrRunningTrigger}) and one action record
+ * ({@link TriggerDefinition.Action}). An action is registered by its type in the action table of a {@link ScrTriggerContext} and runs through
+ * {@link TriggerDefinition.Action#execute}, which the action loop calls for every enabled action of a running trigger. When the action is not
+ * done, the action loop keeps the action cursor and the trigger resumes at that action. One instance may serve several types that share their
+ * behavior.
  */
 @FunctionalInterface
 public interface ScrTriggerAction {

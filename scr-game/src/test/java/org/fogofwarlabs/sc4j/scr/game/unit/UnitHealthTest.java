@@ -21,8 +21,10 @@ import org.junit.jupiter.api.Test;
 final class UnitHealthTest {
     private static final int MAP_DIMENSION = 8;
     private static final int MAP_TILE_COUNT = MAP_DIMENSION * MAP_DIMENSION;
+
     private static final int IMAGE_CAPACITY = 64;
     private static final int SPRITE_POSITION = 100;
+
     private static final int INSTRUCTION_LIMIT = 10000;
     private static final int EXCESS_HIT_POINTS = 100;
 

@@ -56,7 +56,8 @@ public final class UnitCompletion {
     }
 
     /**
-     * Initializes completion effects before placement and completed-unit accounting.
+     * Initializes a completed unit before placement: completes it in the unit registry, fills its hit points, shields and button set, and
+     * initializes its building image or its direction.
      *
      * @param creation         the unit creation inputs
      * @param unit             the constructed unit
@@ -104,9 +105,6 @@ public final class UnitCompletion {
             }
 
             this.game.getIscriptExecutor().runSpriteAnimation(sprite, unit, IscriptExecutor.ANIMATION_BUILT, 1, instructionLimit);
-
-            // Outside replays a completed building of the local player requests interface refreshes (the button set choice,
-            // the command card and the panels); the app interface recomputes them from game state every frame.
         } else {
             if ((unit.getStatus() & UnitStatusFlags.CAN_TURN) != 0) {
                 int direction = units.getInitialDirection(unitType);
@@ -125,7 +123,8 @@ public final class UnitCompletion {
     }
 
     /**
-     * Applies the established visible-unit completion path.
+     * Completes a placed unit: updates the unit accounting, cloaks and shows the unit, notifies the hooks, issues the initial order and updates
+     * the strength tables.
      *
      * @param creation         the unit creation inputs
      * @param unit             the constructed and placed unit

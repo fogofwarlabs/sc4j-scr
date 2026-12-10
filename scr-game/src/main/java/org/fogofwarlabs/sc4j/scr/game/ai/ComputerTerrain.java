@@ -113,7 +113,7 @@ public final class ComputerTerrain {
 
     /**
      * The unit query buffer, one entry more than the unit capacity ({@link UnitSpatialIndex#getQueryCapacity()}); the first
-     * query sizes it, because the unit pool is created after this system.
+     * query sizes it.
      */
     private int @NotNull [] regionUnits;
     private final int @NotNull [] visitedRegions;

@@ -64,6 +64,7 @@ public final class ReplayHeaderBuilder {
     private static final int GAME_NAME_SIZE = 25;
     private static final int MAP_NAME_OFFSET = 0x61;
     private static final int MAP_NAME_SIZE = 32;
+
     /**
      * The offset of the game options block; it starts with the type and subtype WORDs.
      */
@@ -110,6 +111,7 @@ public final class ReplayHeaderBuilder {
      * The name buffer of a player record, terminator included.
      */
     static final int PLAYER_NAME_SIZE = PLAYER_NAME_CAPACITY + 1;
+
     /**
      * The first code point that the single-byte name conversion writes as {@code '?'}.
      */
@@ -294,6 +296,7 @@ public final class ReplayHeaderBuilder {
      */
     public @NotNull ReplayHeaderBuilder setTileset(int tileset, int savedFlag, int computerCount) {
         LittleEndianUtils.writeInt16(this.data, TILESET_OFFSET, tileset);
+
         this.data[SAVED_FLAG_OFFSET]     = (byte) savedFlag;
         this.data[COMPUTER_COUNT_OFFSET] = (byte) computerCount;
 
@@ -324,7 +327,7 @@ public final class ReplayHeaderBuilder {
      */
     public @NotNull ReplayHeaderBuilder setGameOptions(byte @NotNull [] options) {
         if (options.length != GAME_OPTIONS_SIZE) {
-            throw Exceptions.newIllegalArgumentException("The game options block has {0} bytes, not {1}.", GAME_OPTIONS_SIZE, options.length);
+            throw Exceptions.newIllegalArgumentException("The game options block has {0} bytes, not {1}.", options.length, GAME_OPTIONS_SIZE);
         }
 
         System.arraycopy(options, 0, this.data, GAME_OPTIONS_OFFSET, GAME_OPTIONS_SIZE);
@@ -357,6 +360,7 @@ public final class ReplayHeaderBuilder {
 
         LittleEndianUtils.writeInt32(this.data, offset, slotId);
         LittleEndianUtils.writeInt32(this.data, offset + PLAYER_ID_OFFSET, playerId);
+
         this.data[offset + PLAYER_TYPE_OFFSET] = (byte) type;
         this.data[offset + PLAYER_RACE_OFFSET] = (byte) race;
         this.data[offset + PLAYER_TEAM_OFFSET] = (byte) team;

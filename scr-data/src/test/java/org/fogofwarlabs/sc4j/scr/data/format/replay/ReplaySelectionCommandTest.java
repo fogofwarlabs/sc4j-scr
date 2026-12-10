@@ -8,7 +8,7 @@ import java.io.IOException;
 import java.util.Arrays;
 
 /**
- * Tests raw selection request decoding independently of selection execution.
+ * Checks the raw selection request decoding of {@link ReplaySelectionCommand}.
  */
 final class ReplaySelectionCommandTest {
     private static final int SELECT = 0x09;
@@ -17,9 +17,10 @@ final class ReplaySelectionCommandTest {
     private static final int SELECT_121 = 0x63;
     private static final int SELECT_ADD_121 = 0x64;
     private static final int SELECT_REMOVE_121 = 0x65;
+    private static final int @NotNull [] SELECTION_TYPES = {SELECT, SELECT_ADD, SELECT_REMOVE, SELECT_121, SELECT_ADD_121, SELECT_REMOVE_121};
+
     private static final int LEGACY_HANDLE_WIDTH = 2;
     private static final int HANDLE_WIDTH_121 = 4;
-    private static final int @NotNull [] SELECTION_TYPES = {SELECT, SELECT_ADD, SELECT_REMOVE, SELECT_121, SELECT_ADD_121, SELECT_REMOVE_121};
 
     @Test
     void parse_should_decode_legacy_operations_and_keep_handle_order() throws IOException {
@@ -151,6 +152,7 @@ final class ReplaySelectionCommandTest {
         ReplaySelectionCommand selection = ReplaySelectionCommand.parse(command);
 
         Assertions.assertArrayEquals(originalPayload, payload);
+
         Arrays.fill(payload, (byte) 0);
 
         Assertions.assertEquals(2, selection.getHandleCount());

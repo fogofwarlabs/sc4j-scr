@@ -20,8 +20,7 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 
 /**
- * Checks how the hotkey records store, append, recall and prune the unit handles of the control groups of a player, and how the selection-history
- * records are recalled, stamped and overflow into the control-group records.
+ * Checks that the hotkey records store, append, recall and prune the control groups and the selection-history records of a player.
  */
 @RequiresInstallation
 final class UnitControlGroupTest {
@@ -85,6 +84,7 @@ final class UnitControlGroupTest {
             gameData.close();
         }
     }
+
 
     private static int findHistoryRecord(@NotNull Game game, int poolIndex) {
         UnitSelection selection = game.getSelection();

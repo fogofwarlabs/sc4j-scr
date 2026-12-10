@@ -24,8 +24,8 @@ import org.jetbrains.annotations.Nullable;
  * accesses go through that rule.
  * <p>
  * The counters of the added unit types ({@link ScrAddedUnitTypes}) lie outside the native layout: {@link #get(int, int)} and the other type
- * accessors serve an added type from the store's entries after the native ones, so the native table, its EUD memory and its successor stay as
- * they are. Without added types every access is the native one.
+ * accessors serve an added type from the store's entries after the native ones, outside the native table, its EUD memory and its successor.
+ * Without added types every access is the native one.
  */
 public abstract class PlayerUnitCounts implements ContextDwordTable {
     /**
@@ -205,6 +205,7 @@ public abstract class PlayerUnitCounts implements ContextDwordTable {
     public static @NotNull PlayerUnitCounts ofColumn(@NotNull IntColumn column) {
         return new ColumnUnitCounts(column);
     }
+
 
     /**
      * The number of added unit types the store holds counters for.

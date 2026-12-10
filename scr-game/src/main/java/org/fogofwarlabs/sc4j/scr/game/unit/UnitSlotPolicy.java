@@ -51,7 +51,7 @@ final class UnitSlotPolicy implements SlotPolicy {
     }
 
     /**
-     * @return when the pool advances the generation of a slot: {@link GenerationTiming#ON_INITIALIZE}
+     * @return {@link GenerationTiming#ON_INITIALIZE}
      */
     @Override
     public @NotNull GenerationTiming getGenerationTiming() {
@@ -59,11 +59,13 @@ final class UnitSlotPolicy implements SlotPolicy {
     }
 
     /**
-     * Returns the generation that follows a generation; the pool keeps all {@code 32} bits of the result, which an encoded reference holds
-     * ({@link org.fogofwarlabs.sc4j.engine.entity.EntityRef#encode()}). The unit generation counts up by one modulo {@code 32}.
+     * Returns the generation that follows a generation. The pool keeps all {@code 32} bits of the result
+     * ({@link org.fogofwarlabs.sc4j.engine.entity.EntityRef#encode()}). By default the generation counts up by one.
+     * <p>
+     * The unit generation counts up by one modulo {@code 32} ({@link UnitHandle#nextGeneration(int)}).
      *
      * @param generation the current generation
-     * @return the next generation, {@link UnitHandle#nextGeneration(int)}
+     * @return the next generation
      */
     @Override
     public int advanceGeneration(int generation) {
@@ -72,8 +74,9 @@ final class UnitSlotPolicy implements SlotPolicy {
 
 
     /**
-     * Links every slot of a new pool into the empty free list: {@code 1, capacity, capacity - 1, ..., 2}, with slot
-     * {@code 2} as the tail when it exists.
+     * Links every slot of a new pool into the empty free list.
+     * <p>
+     * Links the slots in the order {@code 1, capacity, capacity - 1, ..., 2}, with slot {@code 2} as the tail when it exists.
      *
      * @param freeSlots the empty free list
      * @param capacity  the pool capacity; the slots are {@code 1} up to it
@@ -97,8 +100,7 @@ final class UnitSlotPolicy implements SlotPolicy {
     }
 
     /**
-     * Unlinks the first free slot when an allocation commits it: the head becomes the slot's next link, the tail becomes
-     * its previous link only when the slot is the tail, both neighbors are relinked and the slot's links are cleared.
+     * Unlinks the first free slot when an allocation commits it. By default the slot is removed from the list and its neighbors are linked.
      *
      * @param freeSlots the free list
      * @param index     the first free slot
@@ -127,8 +129,10 @@ final class UnitSlotPolicy implements SlotPolicy {
     }
 
     /**
-     * Links a freed slot into the free list: right after the head, becoming the tail when the head was the tail; into an
-     * empty list the slot becomes head and tail with its links unchanged.
+     * Links a freed slot into the free list.
+     * <p>
+     * Links the slot right after the head, as the tail when the head was the tail; into an empty list the slot becomes head and tail with its
+     * links unchanged.
      *
      * @param freeSlots the free list
      * @param index     the freed slot, not linked

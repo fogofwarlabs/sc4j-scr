@@ -701,8 +701,7 @@ public final class StatusPanel {
             this.populateSupplyView(unit);
         } else if (this.isCompleted(unit) && this.requireView().requireGameData().getUnitTypes().isGasStructure(type)) {
             this.populateResourceView(unit);
-        } else if (this.requireView().requireGameData().getUnitTypes().getAirWeapon(this.getDisplayedType(unit)) ==
-                   ScrWeaponIds.NONE &&
+        } else if (this.requireView().requireGameData().getUnitTypes().getAirWeapon(this.getDisplayedType(unit)) == ScrWeaponIds.NONE &&
                    this.requireView().getUnitTargeting().getGroundWeapon(unit) == ScrWeaponIds.NONE &&
                    this.requireView().requireGameData().getUnitTypes().getShieldEnabled(this.getDisplayedType(unit)) == 0) {
             this.mode = BUILDING_MODE;

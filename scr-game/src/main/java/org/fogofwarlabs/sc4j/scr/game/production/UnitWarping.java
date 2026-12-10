@@ -123,10 +123,9 @@ public final class UnitWarping {
     }
 
     /**
-     * Executes {@link ScrOrderIds#WARP_IN} before the disabled test and the order timer. The first state waits for the order signal, clears it,
-     * rebuilds the sprite from its {@code sprites.dat} image in the unit's heading, runs the {@link IscriptExecutor#ANIMATION_WARP_IN} animation and
-     * enters the second state. The second state waits for the signal again, clears it, cloaks a unit with the {@code units.dat} initially-cloaked
-     * flag ({@link UnitCloaking#cloakUnit}, which plays the cloak sound) and finishes the order.
+     * Executes {@link ScrOrderIds#WARP_IN} before the disabled test and the order timer. Each state waits for and clears the order signal: the
+     * first rebuilds the sprite from its {@code sprites.dat} image in the unit's heading and runs {@link IscriptExecutor#ANIMATION_WARP_IN}, the
+     * second cloaks a unit with the {@code units.dat} initially-cloaked flag ({@link UnitCloaking#cloakUnit}) and finishes the order.
      *
      * @param unit             the warping unit
      * @param instructionLimit the animation and order budget

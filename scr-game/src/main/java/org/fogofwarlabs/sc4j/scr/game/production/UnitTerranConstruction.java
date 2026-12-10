@@ -283,7 +283,7 @@ public final class UnitTerranConstruction {
             return;
         }
 
-        // Canceling training while the SCV walks can leave an empty queue slot (228); it is not checked, and the site builds a unit of that type.
+        // An empty queue slot (228) is not checked: the site builds a unit of that type.
         int buildType = UnitQueries.getQueuedType(builder);
 
         // The cost and supply test shows its error; a blocked site shows "You can't build there.".
@@ -507,7 +507,6 @@ public final class UnitTerranConstruction {
             this.resumeBuilding(target, instructionLimit);
 
             if ((target.getStatus() & UnitStatusFlags.COMPLETED) != 0) {
-                // The SCV's work-done notification.
                 this.game.getInterfaceLink().getNotificationEvents().raise(NotificationEvents.Kind.WORK_DONE, builder);
                 this.finishConstructing(builder, target, instructionLimit);
             }
@@ -658,8 +657,8 @@ public final class UnitTerranConstruction {
     }
 
     /**
-     * Repairs a damaged completed Terran mechanical unit. Incomplete targets end the repair order; at the start the SCV resumes the construction of an
-     * incomplete target instead ({@link ScrOrderIds#CONSTRUCTING_BUILDING}), and the local building placement is checked again
+     * Repairs a damaged completed Terran mechanical unit. Incomplete targets end the repair order; at the start the SCV resumes the construction of
+     * an incomplete target instead ({@link ScrOrderIds#CONSTRUCTING_BUILDING}), and the local building placement is checked again
      * ({@link LocalInterfaceMode#recheckPlacement}).
      * <p>
      * Startup checks resources without charging and ignores the availability result before storing its deciding state and a timer of {@code 0}.
@@ -782,8 +781,6 @@ public final class UnitTerranConstruction {
 
     private void repair(@NotNull Unit worker, @NotNull Unit target, int instructionLimit) {
         ScrUnitTypeView units = this.game.requireGameData().getUnitTypes();
-        int targetType = target.getUnitId();
-
         int timer = worker.getRepairTimer();
 
         worker.setRepairTimer(timer - 1);

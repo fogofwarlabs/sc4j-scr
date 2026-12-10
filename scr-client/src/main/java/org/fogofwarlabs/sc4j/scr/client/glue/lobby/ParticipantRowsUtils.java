@@ -45,6 +45,7 @@ final class ParticipantRowsUtils {
      * The color of an offline member's name and status: the page's text at opacity {@code .7}.
      */
     private static final int OFFLINE_COLOR = 0xA0A0A0FF;
+
     private static final float GROUP_TEXT_SIZE = 9;
     private static final int GROUP_TEXT = WebPanelStyleUtils.getFontSlot(TrueTypeText.WEB_REGULAR_FAMILY, GROUP_TEXT_SIZE,
                                                                          WebPanelStyleUtils.NORMAL_LINE_HEIGHT);
@@ -54,17 +55,20 @@ final class ParticipantRowsUtils {
     private static final float STATUS_TEXT_SIZE = 7;
     private static final float STATUS_LINE = 9;
     private static final int STATUS_TEXT = WebPanelStyleUtils.getFontSlot(TrueTypeText.WEB_REGULAR_FAMILY, STATUS_TEXT_SIZE, STATUS_LINE);
+
     private static final @NotNull String GROUP_COUNT_FORMAT = "(%d)";
     private static final @NotNull String EXPANDED_SYMBOL = "-";
     private static final @NotNull String FOLDED_SYMBOL = "+";
     private static final @NotNull String ALIAS_FORMAT = "[%s]";
     private static final @NotNull String MOD_SEPARATOR = " ";
+
     /**
      * A group label's symbol column ({@link #ROW_INSET} in), the space after it and before the count.
      */
     private static final float SYMBOL_WIDTH = 8;
     private static final float SYMBOL_GAP = 4;
     private static final float COUNT_GAP = 4;
+
     /**
      * A member row's insets: the group's indent, the border and the padding, the portrait and the space before the names.
      */
@@ -75,14 +79,18 @@ final class ParticipantRowsUtils {
     private static final float NAME_GAP = 4;
     private static final float STATUS_ICON_SIZE = 6;
     private static final float STATUS_ICON_GAP = 2;
+
     /**
      * The space between the right columns: the mod and the latency bars.
      */
     private static final float COLUMN_GAP = 4;
+
     private static final int ALIAS_COLOR = 0x808080FF;
     private static final int SELECTED_BORDER = 0x009900FF;
     private static final int SELECTED_FILL = 0x002A0099;
+
     private static final int CENTER_DIVISOR = 2;
+
     /**
      * The portraits of an online and an offline member, and the status icons ({@code .online}, {@code .away}, {@code .offline}).
      */
@@ -91,6 +99,7 @@ final class ParticipantRowsUtils {
     private static final @NotNull String ONLINE_ICON = "icon_presence_online.png";
     private static final @NotNull String AWAY_ICON = "icon_presence_away.png";
     private static final @NotNull String OFFLINE_ICON = "icon_presence_offline.png";
+
     /**
      * The context menu: its width, the name's and a button's height (border, padding, line, padding) and colors.
      */
@@ -179,7 +188,9 @@ final class ParticipantRowsUtils {
      * @param top       the line's top edge in interface pixels
      * @param right     the line's right edge in interface pixels
      */
-    static void drawNames(@NotNull GlueCanvas canvas, @NotNull String name, @NotNull String alias, int nameColor, float left, float top, float right) {
+    static void drawNames(@NotNull GlueCanvas canvas,
+                          @NotNull String name, @NotNull String alias, int nameColor,
+                          float left, float top, float right) {
         String fittedName = WebPanelStyleUtils.fitText(canvas, NAME_TEXT, name, right - left);
         float nameWidth = canvas.measure(NAME_TEXT, fittedName);
         float aliasLeft = left + nameWidth + NAME_GAP;

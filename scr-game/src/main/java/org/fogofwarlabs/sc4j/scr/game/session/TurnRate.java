@@ -1,11 +1,12 @@
 package org.fogofwarlabs.sc4j.scr.game.session;
 
+import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
 import org.jetbrains.annotations.NotNull;
 
 /**
  * Describes the turn rate of a network game in turns per second: the rate the game's room chose and the defaults of the network the game runs
  * on (its turns per second and the local turns it keeps in transit). The game speed derives its turn timing from them
- * ({@link org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed#startSession}). A value of {@code 0} means none; the values are kept as the network
+ * ({@link GameSpeed#startSession}). A value of {@code 0} means none; the values are kept as the network
  * names them.
  */
 public final class TurnRate {

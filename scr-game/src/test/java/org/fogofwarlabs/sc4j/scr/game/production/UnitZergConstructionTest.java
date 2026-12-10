@@ -69,11 +69,13 @@ final class UnitZergConstructionTest {
      * The Y position of the Hatchery site, at the vertical center of its tile row.
      */
     private static final int HATCHERY_Y = HATCHERY_TILE * TerrainTileset.TILE_SIZE + TerrainTileset.TILE_SIZE / TILE_CENTER_DIVISOR;
+
     /**
      * The center of the Nydus Canal site, whose {@code 2} x {@code 2} tile footprint starts {@code 1} tile before it on both axes.
      */
     private static final int NYDUS_X = HATCHERY_TILE * TerrainTileset.TILE_SIZE;
     private static final int NYDUS_Y = HATCHERY_TILE * TerrainTileset.TILE_SIZE;
+
     /**
      * The pool index of the unit that stands in for a Nydus Canal's exit, a free slot of the world's unit pool.
      */
@@ -82,6 +84,7 @@ final class UnitZergConstructionTest {
      * The pool index of the tested unit: the Egg, Cocoon, Hatchery or Drone.
      */
     private static final int UNIT_POOL_INDEX = 1;
+
     /**
      * The instruction limit of the unit initialization, construction, morph and cancellation calls.
      */
@@ -98,6 +101,7 @@ final class UnitZergConstructionTest {
      * The tile ID of every tile of the world: tile group {@code 8}, without creep.
      */
     private static final int PLAIN_TILE = 128;
+
     /**
      * The capacities of the unit, sprite, image, order and sprite effect pools.
      */
@@ -106,6 +110,7 @@ final class UnitZergConstructionTest {
     private static final int IMAGE_POOL_CAPACITY = 64;
     private static final int ORDER_POOL_CAPACITY = 32;
     private static final int SPRITE_EFFECT_POOL_CAPACITY = 4;
+
     /**
      * The width of the unit handles of the selection commands, a WORD.
      */
@@ -136,16 +141,19 @@ final class UnitZergConstructionTest {
      */
     private static final int LOCAL_COMPARISON_MASK = 1 << PLAYER;
     private static final int REPLAY_VISIBILITY_MASK = 1 << PLAYER;
+
     /**
      * The C runtime random state of the creep initialization.
      */
     private static final int CREEP_RANDOM_STATE = 1;
+
     /**
      * The starting minerals and gas of the test player, and a mineral count that cannot pay for a Lair.
      */
     private static final int STARTING_MINERALS = 1000;
     private static final int STARTING_GAS = 1000;
     private static final int INSUFFICIENT_MINERALS = 10;
+
     /**
      * A canceled Drone-built building refunds these quarters of its cost.
      */
@@ -154,6 +162,7 @@ final class UnitZergConstructionTest {
      * The divisor that turns a count of quarters into that fraction of a cost.
      */
     private static final int QUARTER_DIVISOR = 4;
+
     /**
      * The build queue index whose WORD is the energy, the first WORD after the {@code 5} queue slots.
      */
@@ -174,6 +183,7 @@ final class UnitZergConstructionTest {
     private static final int SECOND_LARVA_SIDE_COUNT = 5;
     private static final int THIRD_LARVA_SIDE_COUNT = 7;
     private static final int FOURTH_LARVA_SIDE_COUNT = 11;
+
     /**
      * The frames after which the test stops waiting for the morph.
      */
@@ -182,6 +192,7 @@ final class UnitZergConstructionTest {
      * The morph state that waits for the finishing animation.
      */
     private static final int MORPH_STATE_FINISHING = 6;
+
     /**
      * The empty unit type, the type of an emptied queue slot.
      */
@@ -190,6 +201,7 @@ final class UnitZergConstructionTest {
      * The completed status flag.
      */
     private static final int COMPLETED_FLAG = 1;
+
     /**
      * The tile group bits of a creep tile.
      */
@@ -198,6 +210,7 @@ final class UnitZergConstructionTest {
      * The tile group bits of a tile ID.
      */
     private static final int TILE_GROUP_MASK = 0x7FF0;
+
     /**
      * The unit types that the morphs, the cancellations and the Drone builds leave.
      */
@@ -207,6 +220,7 @@ final class UnitZergConstructionTest {
     private static final int HATCHERY_TYPE = 131;
     private static final int LAIR_TYPE = 132;
     private static final int NYDUS_CANAL_TYPE = 134;
+
     /**
      * The orders of a killed unit, of a queued building morph and of a charged building morph.
      */
@@ -217,6 +231,7 @@ final class UnitZergConstructionTest {
      * The order that a failed Drone build queues.
      */
     private static final int RESET_COLLISION_ORDER = 150;
+
     /**
      * The {@code stat_txt} id of "You can't build there.".
      */
@@ -239,6 +254,7 @@ final class UnitZergConstructionTest {
             gameData.close();
         }
     }
+
 
     private static @NotNull Game createWorld() throws IOException {
         int[] tiles = new int[MAP_TILE_COUNT];
@@ -552,7 +568,6 @@ final class UnitZergConstructionTest {
 
         Assertions.assertNotNull(lastOrder);
         Assertions.assertNotNull(gameData);
-
         Assertions.assertEquals(gameData.getUnits().get("Return to Idle", ScrUnitIds.ZERG_HATCHERY), lastOrder.getOrderId());
     }
 
@@ -765,8 +780,7 @@ final class UnitZergConstructionTest {
             setQueueSlot(drone, slot, ScrUnitIds.NONE);
         }
 
-        // The construction image of type 228 is the Unit Direction BYTEs of types 0..3, an images.dat entry far past the images.dat memory, which the
-        // game reads without a bound.
+        // The construction image of type 228 is the Unit Direction BYTEs of types 0..3, an images.dat entry far past the images.dat memory.
         UnsupportedOperationException failure = Assertions.assertThrows(UnsupportedOperationException.class,
                                                                         () -> game.getUnitConstruction().buildDrone(drone, INSTRUCTION_LIMIT));
 

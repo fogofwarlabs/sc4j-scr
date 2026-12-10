@@ -21,7 +21,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Applies established preplaced-unit construction and CHK property writes in native order.
+ * Creates preplaced units and applies the properties of their CHK records.
  */
 public final class PreplacedUnitLoaderUtils {
     /**
@@ -68,20 +68,20 @@ public final class PreplacedUnitLoaderUtils {
     private static final int MINERAL_DEPLETED_ANIMATION = IscriptExecutor.ANIMATION_SPECIAL_STATE_1;
 
     /**
-     * Creates a {@link Unit} instance through the native preplaced construction path: the expansion gate, construction, creep for creep buildings
-     * and completion; a unit without a placement is killed.
+     * Creates a {@link Unit} instance on the preplaced creation path: the expansion gate, construction, creep for creep buildings and completion;
+     * a unit without a placement is killed.
      *
      * @param creation         the unit creation inputs
-     * @param game             the explicitly initialized native creation context
-     * @param unitType         the original type WORD
+     * @param game             the initialized game
+     * @param unitType         the unit type WORD
      * @param positionX        the source horizontal coordinate
      * @param positionY        the source vertical coordinate
-     * @param owner            the original owner DWORD
+     * @param owner            the owner DWORD
      * @param ownerPlayerType  the decoded player type used by completion and computer registration
-     * @param expansionEnabled the game-context expansion BYTE
+     * @param expansionEnabled whether the expansion is enabled
      * @param instructionLimit the iscript execution bound
      * @return the created and completed {@link Unit} instance, or {@code null} if the expansion gate rejects its type, construction fails or the unit finds no placement
-     * @throws UnsupportedOperationException if the type lies past the unit table and the native result is not represented, or the accounting, creep or sprite context is missing
+     * @throws UnsupportedOperationException if the type lies past the unit table without the expansion or at coordinates a free slot could take, or the accounting, creep or sprite context is missing
      * @throws NullPointerException          if the world was built without game data
      */
     public static @Nullable Unit create(@NotNull UnitCreationContext creation, @NotNull Game game,
@@ -169,7 +169,7 @@ public final class PreplacedUnitLoaderUtils {
             return null;
         }
 
-        // Computer-player units are registered as guards later, by ReplayStartup once the computer phase exists.
+        // Computer-player units are registered as guards later, by the replay startup.
         return unit;
     }
 
@@ -181,8 +181,8 @@ public final class PreplacedUnitLoaderUtils {
      * technology or order eligibility check), hallucination ({@link UnitHallucination}) and invincibility. Broodlings finally receive their default
      * removal timer.
      *
-     * @param game             the initialized native state
-     * @param unit             the completed native unit
+     * @param game             the initialized game
+     * @param unit             the completed unit
      * @param properties       the source CHK record, without interpreting its serial as a handle
      * @param instructionLimit the iscript execution bound
      * @throws IllegalStateException         if a burrow property applies and the unit has no sprite
@@ -299,7 +299,7 @@ public final class PreplacedUnitLoaderUtils {
      * Sets a resource WORD; mineral fields then select their depletion animation: the full stage from {@code 750}, the next stages from {@code 500}
      * and {@code 250}, otherwise the almost depleted stage.
      *
-     * @param game             the initialized native state
+     * @param game             the initialized game
      * @param unit             the resource container
      * @param resources        the unsigned resource WORD
      * @param instructionLimit the iscript execution bound
@@ -311,10 +311,11 @@ public final class PreplacedUnitLoaderUtils {
         int unitType = unit.getUnitId();
 
         if (game.requireGameData().getUnitTypes().isMineralField(unitType)) {
-            int animation = resources >= MINERAL_FULL_RESOURCES ? MINERAL_FULL_ANIMATION
-                                                                : resources >= MINERAL_HIGH_RESOURCES ? MINERAL_HIGH_ANIMATION
-                                                                                                      : resources >= MINERAL_LOW_RESOURCES ? MINERAL_LOW_ANIMATION
-                                                                                                                                           : MINERAL_DEPLETED_ANIMATION;
+            int animation = resources >= MINERAL_FULL_RESOURCES
+                            ? MINERAL_FULL_ANIMATION
+                            : resources >= MINERAL_HIGH_RESOURCES
+                              ? MINERAL_HIGH_ANIMATION
+                              : resources >= MINERAL_LOW_RESOURCES ? MINERAL_LOW_ANIMATION : MINERAL_DEPLETED_ANIMATION;
 
             if (unit.getResourceAnimation() != animation) {
                 unit.setResourceAnimation(animation);

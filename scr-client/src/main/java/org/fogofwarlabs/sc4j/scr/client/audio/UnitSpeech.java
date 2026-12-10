@@ -294,11 +294,8 @@ public final class UnitSpeech {
      * @param output       receives sound and portrait requests
      * @throws NullPointerException if the world was built without game data
      */
-    public void requestSelectionResponse(@NotNull ScrGameView view, @NotNull ScrPresentation presentation,
-                                         @Nullable Unit unit,
-                                         int localPlayer,
-                                         boolean replay, boolean singlePlayer,
-                                         @NotNull Output output) {
+    public void requestSelectionResponse(@NotNull ScrGameView view, @NotNull ScrPresentation presentation, @Nullable Unit unit, int localPlayer,
+                                         boolean replay, boolean singlePlayer, @NotNull Output output) {
         if (presentation.getInterfaceLink().getLocalInterface().getUnitSpeechMuted() != 0) {
             return;
         }
@@ -396,8 +393,7 @@ public final class UnitSpeech {
         ScrUnitTypeView units = view.requireGameData().getUnitTypes();
         int unitTypeId = unit.getUnitId();
         int start = unitTypeId <= MAXIMUM_SOUND_TYPE_ID ? units.getYesSoundStart(unitTypeId) : 0;
-        int sound = start != 0 ? this.chooseResponseSoundId(presentation.getRuntimeRandom(), start, units.getYesSoundEnd(unitTypeId))
-                               : 0;
+        int sound = start != 0 ? this.chooseResponseSoundId(presentation.getRuntimeRandom(), start, units.getYesSoundEnd(unitTypeId)) : 0;
 
         if (sound != 0 && output.play(sound, unit, this.settings.isUnitAcknowledgments())) {
             output.talk(unit, this.getTalkDurationMilliseconds(output, sound));
@@ -417,8 +413,7 @@ public final class UnitSpeech {
         this.alertCooldown = ATTACK_ALERT_COOLDOWN_TICKS;
 
         boolean building = UnitQueries.isGroundedBuilding(unit);
-        int sound = this.getSoundId(building ? BUILDING_HELP_SOUND : ENEMY_NEAR_SOUND) +
-                    Math.clamp(race, ZERG_SOUND_RACE, PROTOSS_SOUND_RACE);
+        int sound = this.getSoundId(building ? BUILDING_HELP_SOUND : ENEMY_NEAR_SOUND) + Math.clamp(race, ZERG_SOUND_RACE, PROTOSS_SOUND_RACE);
 
         // The portrait request does not depend on whether the sound started.
         output.play(sound, unit, this.settings.isUnitSpeech());
@@ -455,9 +450,11 @@ public final class UnitSpeech {
         }
 
         if (UnitOrderEligibility.isDisabled(unit)) {
-            int race = (group & UnitGroupFlags.ZERG) != 0 ? ZERG_SOUND_RACE
-                                                          : (group & UnitGroupFlags.PROTOSS) != 0 ? PROTOSS_SOUND_RACE
-                                                                                                  : (group & UnitGroupFlags.TERRAN) != 0 ? TERRAN_SOUND_RACE : UNCLASSIFIED_SOUND_RACE;
+            int race = (group & UnitGroupFlags.ZERG) != 0
+                       ? ZERG_SOUND_RACE
+                       : (group & UnitGroupFlags.PROTOSS) != 0
+                         ? PROTOSS_SOUND_RACE
+                         : (group & UnitGroupFlags.TERRAN) != 0 ? TERRAN_SOUND_RACE : UNCLASSIFIED_SOUND_RACE;
 
             return this.getSoundId(DISABLED_SOUND) + race;
         }
@@ -474,9 +471,7 @@ public final class UnitSpeech {
      * @param clicks        the repeated clicks beyond the normal selection clicks
      * @return the sound index, or {@code 0} for none
      */
-    private int chooseSelectionResponseSoundId(@NotNull RuntimeRandom runtimeRandom,
-                                               @NotNull ScrUnitTypeView units, int unitTypeId,
-                                               int clicks) {
+    private int chooseSelectionResponseSoundId(@NotNull RuntimeRandom runtimeRandom, @NotNull ScrUnitTypeView units, int unitTypeId, int clicks) {
         if (unitTypeId <= MAXIMUM_SOUND_TYPE_ID) {
             int annoyedResponseStart = units.getAnnoyedSoundStart(unitTypeId);
 
@@ -495,8 +490,7 @@ public final class UnitSpeech {
             return 0;
         }
 
-        return this.chooseResponseSoundId(runtimeRandom,
-                                          units.getWhatSoundStart(unitTypeId), units.getWhatSoundEnd(unitTypeId));
+        return this.chooseResponseSoundId(runtimeRandom, units.getWhatSoundStart(unitTypeId), units.getWhatSoundEnd(unitTypeId));
     }
 
     /**

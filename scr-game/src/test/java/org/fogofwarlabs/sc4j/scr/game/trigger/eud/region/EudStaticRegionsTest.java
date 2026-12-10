@@ -28,6 +28,7 @@ final class EudStaticRegionsTest {
      * The turn budget a game loop takes.
      */
     private static final int FRAME_BUDGET = 1000;
+
     private static final int BYTE_MASK = 0xFF;
 
     @Test

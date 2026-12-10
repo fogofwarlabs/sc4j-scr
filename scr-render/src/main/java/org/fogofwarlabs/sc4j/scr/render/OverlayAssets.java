@@ -51,6 +51,7 @@ public final class OverlayAssets {
      * The number of {@code thpbar} entries.
      */
     private static final int BAR_COLOR_COUNT = 19;
+
     /**
      * The mask of an unsigned byte.
      */
@@ -81,6 +82,7 @@ public final class OverlayAssets {
 
         return new OverlayAssets(palette, selection, bars);
     }
+
 
     private final @NotNull Palette palette;
     private final byte @NotNull [] selectionIndices;

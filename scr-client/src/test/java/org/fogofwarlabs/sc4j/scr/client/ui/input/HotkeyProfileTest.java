@@ -10,12 +10,13 @@ import java.io.IOException;
 import java.util.Map;
 
 /**
- * Checks the button strings and keys of the device, default and disabled hotkey profiles.
+ * Verifies the button strings and keys of the device, default and disabled hotkey profiles.
  */
 final class HotkeyProfileTest {
     private static final int DRAGOON = 601;
     private static final int MOVE = 664;
     private static final int OUTSIDE_TABLE = 10;
+
     private static final @NotNull String DEFAULT_PROFILE = "$default";
     private static final @NotNull String NO_HOTKEYS_PROFILE = "$NoHotkeys";
 

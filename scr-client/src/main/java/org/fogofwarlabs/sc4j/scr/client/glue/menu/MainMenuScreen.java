@@ -41,35 +41,37 @@ import java.util.function.Consumer;
 public final class MainMenuScreen extends GlueScreen {
     private static final @NotNull String DIALOG = "gluMain";
     private static final @NotNull String PALETTE_FOLDER = "glue/palmm";
+
     private static final int EXIT = 2;
     private static final int SINGLE_PLAYER = 3;
     private static final int MULTIPLAYER = 4;
     private static final int VIEW_INTRO = 8;
     private static final int LOGIN = 10;
     private static final int PLAYER_NAME = 11;
-    private static final @NotNull String NO_PLAYER_NAME = "";
     private static final int OPTIONS = 12;
     private static final int LOCK = 13;
     private static final int HOTKEYS = 15;
     private static final int CREDITS = 16;
     private static final int SINGLE_PLAYER_UNAVAILABLE = 21;
     private static final int COLLECTIONS = 28;
+
     /**
      * The information controls whose runtime text is cleared when the menu opens.
      */
     private static final int @NotNull [] RUNTIME_TEXTS = {9, 24, 25, 26};
     /**
-     * Identifies the right-aligned build line at the bottom of the main menu.
-     * The text joins the build version, locale and platform with the configured separator.
+     * The right-aligned build line at the bottom of the main menu, which shows the build version, locale and platform.
      */
     private static final int BUILD_LINE = 27;
     private static final @NotNull String BUILD_LINE_SEPARATOR = " | ";
     private static final @NotNull String PLATFORM = "64-bit";
+    private static final @NotNull String NO_PLAYER_NAME = "";
 
     /**
      * The web panel of the top right frame, whose rectangle the status panel takes.
      */
     private static final int STATUS_SLOT = 20;
+
     /**
      * The ids of the status panel's controls, above the dialog's own ids.
      */
@@ -77,6 +79,7 @@ public final class MainMenuScreen extends GlueScreen {
     private static final int STATUS_RULE = 101;
     private static final int FIRST_STATUS_LABEL = 110;
     private static final int FIRST_STATUS_VALUE = 120;
+
     /**
      * The rows of the status panel, top to bottom.
      */
@@ -85,6 +88,7 @@ public final class MainMenuScreen extends GlueScreen {
     private static final int LATEST_RELEASE_ROW = 1;
     private static final int UPDATE_ROW = 2;
     private static final int BEACON_LINK_ROW = 3;
+
     /**
      * The status panel's grid inside the slot, in interface pixels.
      */
@@ -97,6 +101,7 @@ public final class MainMenuScreen extends GlueScreen {
     private static final int STATUS_ROW_HEIGHT = 18;
     private static final int STATUS_ROW_GAP = 6;
     private static final int STATUS_SIDES = 2;
+
     private static final @NotNull String STATUS_TITLE_TEXT = "SC4J";
     private static final @NotNull String VISIBLE_FLAG = "WS_VISIBLE";
     private static final @NotNull String BIG_TEXT_FLAG = "RC_BIGTEXT";
@@ -192,8 +197,8 @@ public final class MainMenuScreen extends GlueScreen {
     }
 
     /**
-     * Tells how Beacon.Link stands from what the glue holds: the state of the open session of the multiplayer screens, else whether the run
-     * offers Beacon.Link with an account.
+     * Returns the Beacon.Link state text: the state of the open session of the multiplayer screens, or else whether the run offers
+     * Beacon.Link with an account.
      *
      * @param glueContext the shared services
      * @return the text of the state

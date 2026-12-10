@@ -26,11 +26,10 @@ public final class ScrEnd extends ScrInstruction {
 
     /**
      * Runs this instruction for the animated object of the context.
-     * <p>
-     * Fails with an {@link IllegalStateException} if the game's image pool does not own the image.
      *
      * @param context the running animation of one object
      * @return how the program continues
+     * @throws IllegalStateException if the game's image pool does not own the image
      */
     @Override
     public @NotNull AnimationStep execute(@NotNull AnimationContext context) {

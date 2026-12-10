@@ -36,6 +36,7 @@ final class IscriptImageCreationTest {
      * An image type outside {@code images.dat}.
      */
     private static final int MISSING_IMAGE_TYPE = 65535;
+
     /**
      * The capacity of an image pool with room for a single image.
      */
@@ -60,6 +61,7 @@ final class IscriptImageCreationTest {
      * The instruction limit of a single instruction.
      */
     private static final int SINGLE_INSTRUCTION_LIMIT = 1;
+
     /**
      * The initial horizontal offset byte {@code 255}, a signed {@code -1}.
      */
@@ -84,6 +86,7 @@ final class IscriptImageCreationTest {
      * The frame offset of {@link #DIRECTION}.
      */
     private static final int DIRECTION_FRAME_OFFSET = 15;
+
     /**
      * The shadow draw function.
      */
@@ -117,6 +120,19 @@ final class IscriptImageCreationTest {
      */
     private static final int IMAGES_WITH_SHADOW = 2;
     /**
+     * The image list position of the marine's shadow, after the marine image.
+     */
+    private static final int SHADOW_POSITION = 1;
+    /**
+     * The frame offset of the marine's shadow: the post-Init direction applies to the marine image only.
+     */
+    private static final int SHADOW_FRAME_OFFSET = 0;
+    /**
+     * The random calls of a marine creation: the {@code waitrand} of the marine's Init script.
+     */
+    private static final int MARINE_INIT_RANDOM_CALLS = 1;
+
+    /**
      * The iscript whose Death animation reaches {@code end}.
      */
     private static final int END_SCRIPT = 33;
@@ -144,18 +160,7 @@ final class IscriptImageCreationTest {
      * The Death animation.
      */
     private static final int DEATH_ANIMATION = 1;
-    /**
-     * The image list position of the marine's shadow, after the marine image.
-     */
-    private static final int SHADOW_POSITION = 1;
-    /**
-     * The frame offset of the marine's shadow: the post-Init direction applies to the marine image only.
-     */
-    private static final int SHADOW_FRAME_OFFSET = 0;
-    /**
-     * The random calls of a marine creation: the {@code waitrand} of the marine's Init script.
-     */
-    private static final int MARINE_INIT_RANDOM_CALLS = 1;
+
     /**
      * The width and height of the test map in tiles.
      */
@@ -176,6 +181,7 @@ final class IscriptImageCreationTest {
      * The sprite type of the owning sprites, which the image creation does not depend on.
      */
     private static final int SPRITE_TYPE = 0;
+
     /**
      * The {@code images.dat} column block of the Draw Function bytes, after the GRP, turns, clickable, full iscript and draw if cloaked blocks.
      */

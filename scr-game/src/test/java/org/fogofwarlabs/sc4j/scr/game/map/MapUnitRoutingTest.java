@@ -35,12 +35,14 @@ final class MapUnitRoutingTest {
     private static final int NEXT_GROUP_COLUMN_ID = UNIT_BLOCK_COUNT * DAT_BLOCK_ALIGNMENT;
     private static final int LAST_GROUP_GAP_ID = NEXT_GROUP_COLUMN_ID - 1;
     private static final int SUPPLY_ALIAS_ELEMENT_INDEX = 0;
+    private static final int STOCK_UNIT_TYPE_COUNT = 228;
+    private static final int NEUTRAL_GROUP_FLAG = 0x80;
+
     private static final int HIGH_UNIT_ID_BITS = 0x10000;
     private static final int HIGH_OWNER_BITS = 0x100;
     private static final int MAXIMUM_UNIT_ID = 0xFFFF;
+
     private static final int NON_MAP_SETTINGS_VICTORY = 1;
-    private static final int STOCK_UNIT_TYPE_COUNT = 228;
-    private static final int NEUTRAL_GROUP_FLAG = 0x80;
 
     private static @Nullable GameData gameData;
     private static @Nullable ReplayRuntime runtime;

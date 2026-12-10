@@ -28,18 +28,20 @@ final class ProjectileGroundHeightTest {
     private static final int CREATION_POSITION_X = 3560;
     private static final int CREATION_POSITION_Y = 2160;
     private static final int TARGET_DISTANCE_TILES = 3;
+
     private static final int LOW_GROUND_HEIGHT = 0;
     /**
-     * The native miss chance, out of {@code 256}, against a target on higher ground.
+     * The miss chance, out of {@code 256}, against a target on higher ground.
      */
     private static final int MISS_CHANCE_COVERED = 119;
+
     /**
      * The tile ID of creep variant {@code 0}.
      */
     private static final int CREEP_TILE_ID = 0x10;
 
     /**
-     * Sets the required low and high terrain under two genuine, completed ground units.
+     * Sets low terrain under the source and high terrain without cover under the target, two completed ground units.
      *
      * @param game    the initialized world
      * @param terrain the borrowed terrain

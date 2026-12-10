@@ -74,7 +74,6 @@ final class ConsoleArtTest {
         return new InterfaceImage(width, height, rgba);
     }
 
-
     @Test
     void is_hit_should_test_the_standard_definition_mask_on_the_interface_bottom_edge() {
         ConsoleArt opaqueLeft = ConsoleArt.ofStandardDefinition(createImage(STANDARD_WIDTH, STANDARD_HEIGHT, new int[]{OPAQUE_ALPHA, 0}));

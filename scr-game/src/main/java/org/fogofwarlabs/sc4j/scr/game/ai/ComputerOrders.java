@@ -241,7 +241,6 @@ public final class ComputerOrders {
     private static final int MERGE_SOURCE_STATES = 1 << ComputerRegionStates.IDLE | 1 << ComputerRegionStates.ALLY_TOWN |
                                                    1 << ComputerRegionStates.TOWN | 1 << ComputerRegionStates.ATTACK_GATHERING |
                                                    1 << ComputerRegionStates.ATTACK_LAUNCHED;
-
     /**
      * The region states below {@link ComputerRegionStates#ATTACK_LAUNCHED}, one bit per state, whose Dark Templar are taken first.
      */
@@ -1564,7 +1563,7 @@ public final class ComputerOrders {
                 this.game.getUnitPointMovement().moveToPoint(unit, terrain.getCenterX(region), terrain.getCenterY(region));
             }
         } else if (type == ScrUnitIds.TERRAN_COMSAT_STATION) {
-            // The spell routine has no Comsat case, so it only reads the countdown.
+            // The spell routine only reads the countdown for a Comsat Station.
             ComputerSpells.cast(phase, this.game, unit, false);
         } else if (type == ScrUnitIds.TERRAN_NUCLEAR_SILO) {
             // A Nuclear Silo below its define_max arms a Nuclear Missile.
@@ -1921,7 +1920,7 @@ public final class ComputerOrders {
             int position = phase.getPlacement().find(computer, worker, type, (short) origin, origin >> Short.SIZE, PLACEMENT_RADIUS);
 
             if (position == -1) {
-                // The placement error code is read without effect: the request fails and the worker branch returns.
+                // A failed placement search drops the request.
                 this.popRequest(computer, false);
 
                 return false;

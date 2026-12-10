@@ -18,26 +18,27 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Checks that a live game takes the pause rule of its simulation plugins, or the rule its simulation extensions create without a plugin: the
- * rule decides the Pause and Resume commands, its resume by itself after a count of turn steps comes at the same turn step and frame in two
- * games fed the same turns, and the game asks it about a Pause command with the current frame.
+ * Checks that a live game takes the pause rule of its simulation plugins or extensions, which decides the Pause and Resume commands and resumes
+ * the game by itself at the same turn step in two games, and asks it about a Pause command with the current frame.
  */
 @RequiresInstallation
 final class PauseRuleTest {
     private static final int MATCHED_PROFILE_SPEED = 4;
     private static final int TURNS_IN_TRANSIT = 2;
     private static final int MAXIMUM_WAIT_ITERATIONS = 20;
+    private static final int GAME_COUNT = 2;
+
     /**
      * The iterations before the pause, while paused before the refused Resume command, and after the resume.
      */
     private static final int RUNNING_ITERATIONS = 10;
     private static final int REFUSED_RESUME_ITERATIONS = 5;
     private static final int RESUMED_ITERATIONS = 3;
+
     /**
      * The turn steps after which the test rule resumes the game by itself.
      */
     private static final int RESUME_TURN_STEPS = 30;
-    private static final int GAME_COUNT = 2;
 
     private static final @NotNull String PLAYER_NAME = "tester";
     private static final int GAME_SEED = 12345;
@@ -124,6 +125,7 @@ final class PauseRuleTest {
         }
     }
 
+
     @Test
     void pause_rule_of_the_plugins_resumes_by_itself_at_the_same_turn_step_in_two_games() throws Throwable {
         byte[] mapData = LiveSessionScenario.readBottleneckScenario();
@@ -170,8 +172,7 @@ final class PauseRuleTest {
 
         try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
             RecordingSimulationPluginSource.record(recording, () -> {
-                LiveGame game = new LiveGame(MeleeGameSetup.createUseMapSettings(mapData, PLAYER_NAME, ScrRaceIds.TERRAN, 0,
-                                                                                 MATCHED_PROFILE_SPEED),
+                LiveGame game = new LiveGame(MeleeGameSetup.createUseMapSettings(mapData, PLAYER_NAME, ScrRaceIds.TERRAN, 0, MATCHED_PROFILE_SPEED),
                                              GAME_SEED);
 
                 game.attachNetwork(new LiveSessionScenario.Loopback(), TURNS_IN_TRANSIT, true);
@@ -194,6 +195,7 @@ final class PauseRuleTest {
             });
         }
     }
+
 
     /**
      * Plays a network game of one player: a Pause command, a refused Resume command and the rule's resume by itself.
@@ -225,7 +227,7 @@ final class PauseRuleTest {
         game.requestPause();
         iteration = this.runUntilPaused(game, live, iteration, true);
 
-        List<PauseNotice> paused = game.takePauseNotices();
+        List<PauseNotice> paused = live.takePauseNotices();
 
         Assertions.assertEquals(1, paused.size());
         Assertions.assertTrue(paused.getFirst().isPaused());
@@ -238,7 +240,7 @@ final class PauseRuleTest {
         iteration = LiveSessionScenario.runIterations(game, live, iteration, REFUSED_RESUME_ITERATIONS);
 
         Assertions.assertTrue(game.isPaused(), "the rule lets no player resume");
-        Assertions.assertTrue(game.takePauseNotices().isEmpty());
+        Assertions.assertTrue(live.takePauseNotices().isEmpty());
 
         int pausedIterations = REFUSED_RESUME_ITERATIONS;
 
@@ -250,7 +252,7 @@ final class PauseRuleTest {
             pausedIterations++;
         }
 
-        List<PauseNotice> resumed = game.takePauseNotices();
+        List<PauseNotice> resumed = live.takePauseNotices();
 
         Assertions.assertEquals(1, resumed.size());
         Assertions.assertFalse(resumed.getFirst().isPaused());

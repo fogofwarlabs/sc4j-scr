@@ -120,6 +120,7 @@ final class ScrRequirementSystemTest {
         gameData = null;
     }
 
+
     /**
      * Starts the shared game of the installation tests on the first call and advances it to {@link #START_FRAME}; later calls keep the running game.
      *

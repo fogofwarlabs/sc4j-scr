@@ -45,7 +45,7 @@ public final class ScrCall extends ScrInstruction implements BranchInstruction, 
     /**
      * Runs this instruction for the animated object of the context.
      * <p>
-     * Replaces the one return position of the image on its call stack: an image keeps one return address.
+     * Replaces the one return position of the image on its call stack.
      *
      * @param context the running animation of one object
      * @return how the program continues

@@ -19,6 +19,7 @@ import java.nio.ByteOrder;
  */
 final class ClassicUnitMemoryTriggerTest {
     private static final int DEATH_TABLE = 0x58A364;
+
     /**
      * The execution flags of a disabled record whose actions run.
      */
@@ -31,6 +32,7 @@ final class ClassicUnitMemoryTriggerTest {
      * The execution flags of a record whose actions run.
      */
     private static final int RUNNING_FLAGS = 0x1;
+
     private static final int HIT_POINTS = 0x08;
     private static final int SHIELD_POINTS = 0x60;
     private static final int UNSUPPORTED_FIELD = 0xA0;
@@ -42,6 +44,7 @@ final class ClassicUnitMemoryTriggerTest {
     private static final int CONDITION_TYPE_FIELD = 15;
     private static final int CONDITION_FLAGS_FIELD = 17;
     private static final int CONDITION_EXTENSION_FIELD = 18;
+
     private static final int ACTIONS_OFFSET = 320;
     private static final int ACTION_SIZE = 32;
     private static final int SECOND_ACTION = ACTIONS_OFFSET + ACTION_SIZE;
@@ -52,9 +55,11 @@ final class ClassicUnitMemoryTriggerTest {
     private static final int ACTION_MODIFIER_FIELD = 27;
     private static final int ACTION_FLAGS_FIELD = 28;
     private static final int ACTION_EXTENSION_FIELD = 29;
+
     private static final int FLAGS_OFFSET = 0x940;
     private static final int OWNERS_OFFSET = 0x944;
     private static final int ACTION_INDEX_OFFSET = 0x95F;
+
     private static final int MASK_MARKER = 0x4353;
     private static final int INVALID_ENTRY_TYPE = 255;
 

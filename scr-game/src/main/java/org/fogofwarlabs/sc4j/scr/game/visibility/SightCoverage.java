@@ -74,14 +74,15 @@ public final class SightCoverage {
 
 
     private final @NotNull SightDescriptors descriptors;
+
     private int @NotNull [] sharedVisionMasks;
 
     /**
-     * Creates a {@link SightCoverage} instance with the twelve original sight descriptors ({@link SightDescriptors}): for each sight range a
+     * Creates a {@link SightCoverage} instance with the twelve sight descriptors ({@link SightDescriptors}): for each sight range a
      * midpoint-circle mask, ordered as a spiral from the center, whose records name the one or two records nearer the center that a ground reveal
      * tests first.
      *
-     * @param mapWidth the established map width used by descriptor tile offsets
+     * @param mapWidth the map width in tiles, used by the descriptor tile offsets
      * @throws IllegalArgumentException if the map width is outside {@code 1..256}
      * @throws IllegalStateException    if the traversal references a record that is not initialized
      */
@@ -90,7 +91,8 @@ public final class SightCoverage {
             throw Exceptions.newIllegalArgumentException("Native fog requires an established map width.");
         }
 
-        this.descriptors       = new SightDescriptors(mapWidth, DESCRIPTOR_COUNT);
+        this.descriptors = new SightDescriptors(mapWidth, DESCRIPTOR_COUNT);
+
         this.sharedVisionMasks = new int[PlayerTable.PLAYER_SLOTS];
     }
 
@@ -103,7 +105,7 @@ public final class SightCoverage {
     }
 
     /**
-     * @param radiusIndex the original zero-based sight descriptor index
+     * @param radiusIndex the zero-based sight descriptor index
      * @return the number of ordered records, including the central nine unconditional records
      */
     public int getRecordCount(int radiusIndex) {
@@ -115,7 +117,7 @@ public final class SightCoverage {
      * ({@link #RECORD_FIELD_FIRST_PREDECESSOR}, {@link #RECORD_FIELD_SECOND_PREDECESSOR}), the tile offset, the cached flags, the signed
      * coordinates and the predecessor count.
      *
-     * @param radiusIndex the original sight descriptor index
+     * @param radiusIndex the sight descriptor index
      * @param recordIndex the ordered record index
      * @param field       the field
      * @return the represented record field
@@ -182,9 +184,9 @@ public final class SightCoverage {
      * @param game           the game owning the map and its terrain
      * @param positionX      the signed pixel X coordinate
      * @param positionY      the signed pixel Y coordinate
-     * @param air            whether the original air predicate is nonzero
-     * @param visibilityMask the original unsigned player mask
-     * @param radiusIndex    the original sight descriptor index
+     * @param air            whether the reveal is an air reveal
+     * @param visibilityMask the unsigned player mask
+     * @param radiusIndex    the sight descriptor index
      * @throws IllegalStateException if the terrain heights of a ground reveal cannot be loaded
      * @throws NullPointerException  if the world was built without game data
      */
@@ -215,10 +217,10 @@ public final class SightCoverage {
      * @param map            the map owning the initialized visibility DWORDs
      * @param positionX      the signed pixel X coordinate
      * @param positionY      the signed pixel Y coordinate
-     * @param air            whether the original air predicate is nonzero
-     * @param visibilityMask the original unsigned player mask
-     * @param radiusIndex    the original sight descriptor index
-     * @param terrainHeight  the original terrain height result for ground units
+     * @param air            whether the reveal is an air reveal
+     * @param visibilityMask the unsigned player mask
+     * @param radiusIndex    the sight descriptor index
+     * @param terrainHeight  the terrain height of the position, for a ground reveal
      * @throws IllegalArgumentException if the map width differs from the descriptors' width
      */
     public void reveal(@NotNull GameMap map, int positionX, int positionY, boolean air, int visibilityMask, int radiusIndex, int terrainHeight) {

@@ -390,6 +390,7 @@ public final class MapStringSection {
         }
 
         this.bytes[offset] = (byte) value;
+
         this.changeCount++;
         this.blockChangeCounts[offset >>> CHANGE_BLOCK_SHIFT] = this.changeCount;
         this.groupChangeCounts[offset >>> CHANGE_GROUP_SHIFT] = this.changeCount;

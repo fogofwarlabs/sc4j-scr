@@ -18,8 +18,8 @@ import java.nio.ByteOrder;
  * Per list a plain WORD counts the thingies with a sprite; a section then holds one 18-byte entry per such thingy in slot
  * order: the WORD slot, the one-based list links, the life DWORD and the one-based sprite. The reader clears each list
  * and restores the saved thingies, then rebuilds every free and active list in ascending slot order
- * ({@link SpriteEffectPool#rebuildLists}). A saved game keeps no fog metadata, so the reader registers it for the allocated sprite of every
- * restored secondary thingy: the unit type WORD of the thingy's life, without a creation tag ({@link SpritePool#registerFogMetadata}).
+ * ({@link SpriteEffectPool#rebuildLists}). The reader registers the fog metadata of the allocated sprite of every restored secondary thingy:
+ * the unit type WORD of the thingy's life, without a creation tag ({@link SpritePool#registerFogMetadata}).
  */
 public final class ThingyPoolSection implements SaveSection {
     private static final int ENTRY_PREVIOUS = 0x02;

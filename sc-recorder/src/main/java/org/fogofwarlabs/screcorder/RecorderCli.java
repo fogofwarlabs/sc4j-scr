@@ -334,6 +334,7 @@ public final class RecorderCli {
                 Thread.currentThread().interrupt();
             }
         }, "recorder-shutdown");
+
         Path directory = Path.of(options.getOrDefault("--out", "recordings")).toAbsolutePath();
 
         Files.createDirectories(directory);

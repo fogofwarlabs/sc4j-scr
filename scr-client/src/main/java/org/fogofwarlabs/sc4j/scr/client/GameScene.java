@@ -14,12 +14,12 @@ import org.jetbrains.annotations.Nullable;
 import java.io.IOException;
 
 /**
- * Shows the SC:R client's game: the scene of a running game, with the glue's empty screen over it, and of the client while no glue screen
- * shows (a run without menus, or before the menus open). Its pass runs the session pass of the running game and hosts the game's
- * {@link GameScreen}, which it builds for every shown game session at the start of its passes, with the console's parts on its HUD while the
- * console shows, and whose slash commands it registers with the client's commands while the screen is open: the screen's parts move the camera,
- * cycle the display palette, route the game's input and show its cursor and pings. Without a game its pass updates the glue, which opens its
- * menus as scenes of their own.
+ * Shows the SC:R client's game: a running game with the glue's empty screen over it, or the client while no glue screen shows (a run without
+ * menus, or before the menus open).
+ * <p>
+ * Its pass runs the session pass of the running game and hosts the game's {@link GameScreen}, built for every shown game session, with the
+ * console's parts on its HUD while the console shows. The screen's slash commands are registered with the client's commands while the screen is
+ * open. Without a game its pass updates the glue, which opens its menus as scenes of their own.
  */
 final class GameScene extends ScrClientScene {
     private @Nullable GameScreen screen;
@@ -78,7 +78,7 @@ final class GameScene extends ScrClientScene {
     }
 
     /**
-     * @return the minimap role of the HUD of the scene's game screen, which shows its pings on the console of the shown game, or {@code null} while the scene has no game screen
+     * @return the minimap role of the HUD of the scene's game screen, or {@code null} while the scene has no game screen
      */
     @Nullable MinimapDisplay findMinimapDisplay() {
         GameScreen built = this.screen;
@@ -115,7 +115,7 @@ final class GameScene extends ScrClientScene {
         this.ensureScreen();
 
         if (main.prepareLoading()) {
-            // No tick runs while the loading scene covers the game, so the console of its loading frames keeps this update.
+            // The loading frames show the console of this update; no tick runs while the loading scene covers the game.
             if (main.isConsoleShown()) {
                 main.updateConsole();
             }
@@ -141,7 +141,7 @@ final class GameScene extends ScrClientScene {
      *
      * @param presenter the client's cursor presenter, which the game screen shows its cursor on
      * @param resolver  the cursor resolver of the world interface, or {@code null} before one
-     * @return {@code true} if the scene showed a cursor context, {@code false} without a game screen and a resolver
+     * @return {@code true} if the scene showed a cursor context, {@code false} otherwise
      */
     boolean showCursor(@NotNull ScrCursorPresenter presenter, @Nullable ScrCursorResolver resolver) {
         GameScreen shown = this.getScreen();

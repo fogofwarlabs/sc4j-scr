@@ -105,7 +105,7 @@ public final class ArchonOrders {
     private final @NotNull Game game;
 
     /**
-     * Creates a {@link ArchonOrders} instance for one game.
+     * Creates an {@link ArchonOrders} instance for one game.
      *
      * @param game the game this system belongs to
      */

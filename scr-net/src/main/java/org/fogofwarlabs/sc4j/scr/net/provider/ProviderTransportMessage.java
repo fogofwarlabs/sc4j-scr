@@ -20,7 +20,7 @@ public final class ProviderTransportMessage {
     private static final int PREFIX_SIZE = 4;
 
     /**
-     * Creates a {@link ProviderTransportMessage} instance with the ordinary zero DWORD prefix.
+     * Creates a {@link ProviderTransportMessage} instance with a four-byte zero prefix.
      *
      * @param packet the complete provider envelope to submit
      * @return the created {@link ProviderTransportMessage} instance

@@ -24,10 +24,12 @@ final class GameContextFieldsTest {
     private static final int MAP_DIMENSION = 8;
     private static final int TILESET = 0;
     private static final int RANDOM_SEED = 1;
+
     private static final int LOBBY_SLOT = 2;
     private static final int LOCAL_PLAYER = 5;
     private static final int PLAYER_COLOR = 7;
     private static final int PLAYER_TEAM = 1;
+
     private static final int FORCE_SNAPSHOT_SIZE = PlayerTable.PLAYABLE_PLAYER_SLOTS + PlayerTable.FORCE_COUNT;
     private static final int FORCE_SNAPSHOT_VALUE = 3;
 
@@ -181,6 +183,7 @@ final class GameContextFieldsTest {
             Player player = world.getPlayerTable().getPlayer(playerIndex);
 
             Assertions.assertNotNull(player);
+
             player.setType(playerIndex % 2 == 0 ? PlayerTypes.COMPUTER : PlayerTypes.NONE);
         }
 

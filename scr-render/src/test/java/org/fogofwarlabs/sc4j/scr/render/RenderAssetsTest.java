@@ -39,6 +39,7 @@ final class RenderAssetsTest {
      * The palette indices of a decoded terrain tile: {@code 32x32}.
      */
     private static final int TILE_PIXELS = 1024;
+
     /**
      * A VX4EX mini-tile reference to VR4 record {@code 1} ({@code 1 << 1}) and the same with the horizontal mirror bit.
      */
@@ -52,6 +53,7 @@ final class RenderAssetsTest {
      * The palette index that fills the VR4 records of the group reference case.
      */
     private static final int FILLED_PIXEL_INDEX = 42;
+
     /**
      * The {@code game/tunit.pcx} header size: the run-length data starts here.
      */
@@ -76,6 +78,7 @@ final class RenderAssetsTest {
      * A PCX run byte of length {@code 0}.
      */
     private static final byte PCX_EMPTY_RUN = (byte) 192;
+
     /**
      * The palette index that every player remaps indices {@code 8..15} to.
      */
@@ -107,6 +110,7 @@ final class RenderAssetsTest {
      * The shift of the vertical offset in a packed frame map offset.
      */
     private static final int MAP_OFFSET_VERTICAL_SHIFT = 16;
+
     /**
      * The Jungle tileset, the frames of its creep GRP, the columns of a lighting table, the lighting table of {@code bfire} and its rows.
      */
@@ -115,6 +119,7 @@ final class RenderAssetsTest {
     private static final int LIGHTING_TABLE_COLUMNS = 256;
     private static final int BFIRE_TABLE = 2;
     private static final int BFIRE_ROWS = 40;
+
     /**
      * The Marine shadow image and the checked frames of the Marine and its shadow.
      */
@@ -151,6 +156,7 @@ final class RenderAssetsTest {
 
         // A reference byte above the mirror bit points past the VR4 records.
         tiles[RenderAssets.VX4EX_RECORD_SIZE + MINI_TILE_REFERENCE_THIRD_BYTE] = MINI_TILE_ONE;
+
         Assertions.assertThrows(IOException.class,
                                 () -> RenderAssets.decodeTile(groups, TilesetGraphicsUtils.createTileGraphics(tiles, pixels), variant));
     }
@@ -207,6 +213,7 @@ final class RenderAssetsTest {
         byte[] groups = new byte[TerrainTileset.CV5_RECORD_SIZE];
 
         groups[TerrainTileset.CV5_MEGATILES_OFFSET] = 1;
+
         Assertions.assertThrows(IOException.class,
                                 () -> RenderAssets.decodeTile(groups,
                                                               TilesetGraphicsUtils.createTileGraphics(new byte[RenderAssets.VX4EX_RECORD_SIZE],
@@ -230,6 +237,7 @@ final class RenderAssetsTest {
         playerColors[PCX_MAXIMUM_X_OFFSET]      = PCX_MAXIMUM_X;
         playerColors[PCX_PLANE_COUNT_OFFSET]    = PCX_PLANE_COUNT;
         playerColors[PCX_BYTES_PER_LINE_OFFSET] = PCX_BYTES_PER_LINE;
+
         Arrays.fill(playerColors, PCX_HEADER_SIZE, playerColors.length, (byte) REMAPPED_INDEX);
 
         byte[] decoded = RenderAssets.createPalette(TilesetGraphicsUtils.createPalette(palette), PcxSheetUtils.createSheet(playerColors));
@@ -242,6 +250,7 @@ final class RenderAssetsTest {
 
         // A run byte at the end of the row has no value byte.
         playerColors[PCX_HEADER_SIZE] = PCX_EMPTY_RUN;
+
         Assertions.assertThrows(IOException.class,
                                 () -> RenderAssets.createPalette(TilesetGraphicsUtils.createPalette(palette),
                                                                  PcxSheetUtils.createSheet(playerColors)));

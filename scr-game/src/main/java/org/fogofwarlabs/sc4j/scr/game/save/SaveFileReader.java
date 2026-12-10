@@ -65,7 +65,7 @@ public final class SaveFileReader {
 
 
     /**
-     * Moves to a file offset, as the version 4 reader seeks to the trailer.
+     * Moves to a file offset, such as the trailer offset.
      *
      * @param position the file offset
      * @throws UncheckedIOException if the requested offset is outside the file

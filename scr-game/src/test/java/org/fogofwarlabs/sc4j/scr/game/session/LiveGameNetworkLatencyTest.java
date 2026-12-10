@@ -66,11 +66,11 @@ final class LiveGameNetworkLatencyTest {
 
             iteration = this.runUntilLatency(game, live, iteration, LiveGame.MAXIMUM_LATENCY);
 
-            List<int[]> notices = game.takeLatencyNotices();
+            List<LatencyNotice> notices = live.takeLatencyNotices();
 
             Assertions.assertEquals(1, notices.size());
-            Assertions.assertEquals(game.getLocalPlayer(), notices.getFirst()[0]);
-            Assertions.assertEquals(EXTRA_HIGH_LATENCY, notices.getFirst()[1]);
+            Assertions.assertEquals(game.getLocalPlayer(), notices.getFirst().getSlot());
+            Assertions.assertEquals(EXTRA_HIGH_LATENCY, notices.getFirst().getLatency());
 
             iteration = LiveSessionScenario.runIterations(game, live, iteration, 3);
 
@@ -80,11 +80,12 @@ final class LiveGameNetworkLatencyTest {
             game.getOutgoingTurn().queue(new byte[]{ReplayCommandIds.LATENCY, (byte) (SILENT_LATENCY_BIT | 1)});
             this.runUntilLatency(game, live, iteration, 1);
 
-            Assertions.assertTrue(game.takeLatencyNotices().isEmpty(), "a silent command names nobody");
+            Assertions.assertTrue(live.takeLatencyNotices().isEmpty(), "a silent command names nobody");
             Assertions.assertTrue(game.getHistory().stream().noneMatch(command -> command.getTypeId() == LATENCY_COMMAND_TYPE),
                                   "Latency is not recorded");
         }
     }
+
 
     /**
      * Runs until the session reaches the requested latency.

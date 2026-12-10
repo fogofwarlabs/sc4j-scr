@@ -21,13 +21,13 @@ final class HotkeyEditor {
     private static final int UPPER_CASE_LAST = 'Z';
     private static final int LOWER_CASE_OFFSET = 'a' - 'A';
     /**
-     * The page takes code points from the backquote up and refuses {@code {|}~}.
+     * The first code point of the accepted range, the backquote; {@code {|}~} inside the range are refused.
      */
     private static final int FIRST_ACCEPTED = '`';
     private static final int FIRST_REFUSED_BRACE = '{';
     private static final int LAST_REFUSED_TILDE = '~';
     /**
-     * The punctuation the page takes below {@link #FIRST_ACCEPTED}.
+     * The punctuation accepted below {@link #FIRST_ACCEPTED}.
      */
     private static final @NotNull String ACCEPTED_PUNCTUATION = "',.;[\\]";
 
@@ -36,7 +36,7 @@ final class HotkeyEditor {
      * code points from {@code 0x7F} up, and the punctuation {@code ' , . ; [ \ ]}.
      *
      * @param character the typed character's code point
-     * @return the key, or {@link #NONE} when the page refuses the character
+     * @return the key, or {@link #NONE} if the character is refused
      */
     static int acceptKey(int character) {
         int key = character >= UPPER_CASE_FIRST && character <= UPPER_CASE_LAST ? character + LOWER_CASE_OFFSET : character;

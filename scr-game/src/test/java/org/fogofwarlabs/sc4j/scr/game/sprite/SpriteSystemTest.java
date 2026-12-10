@@ -38,6 +38,7 @@ final class SpriteSystemTest {
      * The number of entries a free-list commit adds to each pool.
      */
     private static final int EXPANSION_COUNT = 2;
+
     /**
      * The random seed of the game.
      */

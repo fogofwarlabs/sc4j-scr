@@ -9,7 +9,7 @@ import java.nio.file.Path;
 import java.util.List;
 
 /**
- * The install folders and files the glue screens read and write: single player IDs, maps, replays, saved games and the recently hosted maps.
+ * Holds the install folders and files the glue screens read and write: single player IDs, maps, replays, saved games and the recently hosted maps.
  * The Beacon.Link block list is the run's account's ignore list
  * ({@link org.fogofwarlabs.sc4j.beaconlink.api.community.CommunitySession#getIgnored()}).
  */

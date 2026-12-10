@@ -732,7 +732,6 @@ public final class UnitConstruction {
             }
 
             if (!success) {
-                // The landing-interrupted notification.
                 this.game.getInterfaceLink().getNotificationEvents().raise(NotificationEvents.Kind.LANDING_INTERRUPTED, drone);
                 this.game.getOrders().removeQueued(drone, ScrOrderIds.DRONE_BUILD);
                 this.game.getOrders().issueUntargeted(drone, units.getReturnToIdleOrder(drone.getUnitId()), instructionLimit);
@@ -762,7 +761,6 @@ public final class UnitConstruction {
                     this.game.getOrders().queueFront(drone, ScrOrderIds.RESET_COLLISION, null, 0, 0, ScrUnitIds.NONE);
                 }
             } else {
-                // The landing-interrupted notification.
                 this.game.getInterfaceLink().getNotificationEvents().raise(NotificationEvents.Kind.LANDING_INTERRUPTED, drone);
                 this.game.getOrders().removeQueued(drone, ScrOrderIds.DRONE_BUILD);
 
@@ -1034,7 +1032,6 @@ public final class UnitConstruction {
             case MORPH_STATE_ALMOST_BUILT -> {
                 this.game.getIscriptExecutor().runSpriteAnimation(sprite, building, IscriptExecutor.ANIMATION_ALMOST_BUILT, 1, instructionLimit);
                 building.setPrimaryOrderState(MORPH_STATE_FINISHING);
-                // The building's work-done notification.
                 this.game.getInterfaceLink().getNotificationEvents().raise(NotificationEvents.Kind.WORK_DONE, building);
             }
             case MORPH_STATE_FINISHING -> {
@@ -1112,10 +1109,9 @@ public final class UnitConstruction {
     }
 
     /**
-     * Completes a Zerg building that morphed into a unit: the building's Larvae and Eggs lose their parent, so a Larva dies once the creep under it
-     * recedes; the unit stops spawning Larvae and growing creep and the building stops providing creep, so its creep recedes; a ground unit restores
-     * its ground collision and returns to its idle order, as a Drone does after a canceled construction; a flying unit (its type flies, so the
-     * reinitialization made it a flyer with the air units' elevation) has no ground collision and returns to its idle order at once.
+     * Completes a Zerg building that morphed into a unit: the building's Larvae and Eggs lose their parent, the unit stops spawning Larvae and
+     * growing creep, and the building's creep provider is removed. A ground unit restores its ground collision and returns to its idle order; a
+     * flying unit returns to its idle order at once.
      *
      * @param unit             the unit the building morphed into, whose previous type is the building type
      * @param positionX        the building center X
@@ -1138,7 +1134,7 @@ public final class UnitConstruction {
             }
         }
 
-        // The unit stops the building's Larva spawning and creep growth, as the stop-creep-growth order does, and its creep recedes.
+        // Stops Larva spawning and creep growth and removes the building's creep provider.
         ScrOrderSystem.setSecondaryOrder(unit, ScrOrderIds.NOTHING);
         creep.removeProvider(this.game, unit.getPreviousUnitType(), positionX, positionY, true);
 

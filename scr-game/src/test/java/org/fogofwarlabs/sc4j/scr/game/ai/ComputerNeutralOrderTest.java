@@ -103,8 +103,7 @@ final class ComputerNeutralOrderTest {
             int positionY = dragoon.getPositionY() - ZEALOT_DISTANCE;
             Unit zealot = CampaignMissionScenario.createUnit(simulation, unitTypeId, positionX, positionY, attacker);
 
-            simulation.getOrders().issue(zealot, ScrOrderIds.ATTACK_UNIT, dragoon, 0, 0, ScrUnitIds.NONE, false,
-                                         RunningGameScenario.INSTRUCTION_LIMIT);
+            simulation.getOrders().issue(zealot, ScrOrderIds.ATTACK_UNIT, dragoon, 0, 0, ScrUnitIds.NONE, false, RunningGameScenario.INSTRUCTION_LIMIT);
 
             boolean switched = false;
 

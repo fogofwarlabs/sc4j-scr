@@ -11,6 +11,7 @@ import java.util.Locale;
 /**
  * Extends the client of the SC:R mod: how it shows map texts and the texts of other players, the texts of the mod's own dialog controls, and
  * the slots its single-player create screen offers.
+ * <p>
  * A mod built from the SC:R mod's sources adds an implementation with a public no-argument constructor and names it in the resource
  * {@code META-INF/services/org.fogofwarlabs.sc4j.scr.client.extension.ScrClientExtension} of its jar; {@link ScrClientExtensionUtils} asks
  * the named implementations in the order of that file. The SC:R mod itself names none.

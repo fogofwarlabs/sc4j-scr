@@ -26,21 +26,21 @@ import java.nio.file.Path;
 import java.util.List;
 
 /**
- * Checks that the connection choice enters Beacon.Link with the run's account (Beacon.Link and Ok open the channel chat at once with a
- * session named after the account), that the lower left panel holds LAN's protocol pane and stays shown while it slides out for Beacon.Link,
- * which has no pane, and that Beacon.Link shows its plain name and a requirements line as the installed ones: SD at 640x480 in English and HD
- * at 1920x1080 in Korean.
+ * Verifies that the connection choice enters Beacon.Link with the run's account, slides out the lower left panel that holds LAN's protocol pane
+ * for Beacon.Link, and shows Beacon.Link's plain name and requirements line as the installed ones, in SD English and HD Korean.
  */
 @RequiresInstallation
 final class ConnectionScreenTest {
     private static final @NotNull String RENDER_SMOKE_PROPERTY = "sc4j.render.smoke";
     private static final @NotNull String RENDER_SMOKE_MESSAGE = "Pass -Psc4j.render.smoke=true to run the GPU check.";
+
     private static final int SELF_KEY = 1;
 
     private static final int SMALL_WIDTH = 640;
     private static final int SMALL_HEIGHT = 480;
     private static final int LARGE_WIDTH = 1920;
     private static final int LARGE_HEIGHT = 1080;
+
     /**
      * The drawn time after a selection at which the sliding panel is checked, in milliseconds.
      */
@@ -50,6 +50,7 @@ final class ConnectionScreenTest {
      */
     private static final int PANE_PANEL = 11;
     private static final int PROTOCOL_PANEL = 17;
+
     /**
      * The installed requirements line of LAN, whose label ({@code Requirements:}) every provider's line starts with.
      */
@@ -64,6 +65,7 @@ final class ConnectionScreenTest {
      * The locales of the mod's own texts.
      */
     private static final @NotNull List<String> TEXT_LOCALES = List.of("enUS", "koKR");
+
     /**
      * The provider list's first row, Beacon.Link, in dialog pixels.
      */
@@ -73,6 +75,23 @@ final class ConnectionScreenTest {
      * The provider list's second row, LAN, in dialog pixels.
      */
     private static final float LAN_ROW_Y = 120;
+
+    /**
+     * Selects a provider row, draws for {@link #SLIDE_CHECK_MILLISECONDS} and checks that the panel is shown.
+     *
+     * @param scenario the glue scenario
+     * @param rowY     the y of the provider row in dialog pixels
+     * @param name     the name of the checked frame
+     * @param dialog   the connection dialog
+     * @param panel    the lower left panel
+     */
+    private static void selectDuringSlide(@NotNull BeaconLinkGlueScenario scenario, float rowY, @NotNull String name,
+                                          @NotNull ScrDialog dialog, @NotNull ControlDefinition panel) {
+        scenario.tap(BEACON_LINK_ROW_X, rowY);
+        scenario.draw(SLIDE_CHECK_MILLISECONDS);
+
+        Assertions.assertTrue(dialog.isVisible(panel), name);
+    }
 
     @TempDir
     @Nullable Path directory;
@@ -158,17 +177,6 @@ final class ConnectionScreenTest {
             // The panel shows at once and slides in.
             selectDuringSlide(scenario, LAN_ROW_Y, size, dialog, panel);
         }
-    }
-
-    /**
-     * Selects a provider row and draws for {@link #SLIDE_CHECK_MILLISECONDS}; the panel is shown then.
-     */
-    private static void selectDuringSlide(@NotNull BeaconLinkGlueScenario scenario, float rowY, @NotNull String name,
-                                          @NotNull ScrDialog dialog, @NotNull ControlDefinition panel) {
-        scenario.tap(BEACON_LINK_ROW_X, rowY);
-        scenario.draw(SLIDE_CHECK_MILLISECONDS);
-
-        Assertions.assertTrue(dialog.isVisible(panel), name);
     }
 
     @Test

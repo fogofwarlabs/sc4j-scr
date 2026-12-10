@@ -28,6 +28,7 @@ final class PlayerColorSourcesTest {
      * A map color past the twelve rows, which the section ignores.
      */
     private static final int COLOR_PAST_ROWS = 12;
+
     /**
      * The packed {@code 0xRRGGBB} orange of a map color.
      */
@@ -45,15 +46,18 @@ final class PlayerColorSourcesTest {
      */
     private static final float TRUNCATED_CHANNEL = 0.999f;
     private static final int TRUNCATED_CHANNEL_BYTE = 254;
-    /**
-     * A slot past the playable ones whose custom entry a test fills.
-     */
-    private static final int NEUTRAL_SLOT_WITH_ENTRY = 9;
     private static final int RED_SHIFT = 24;
     private static final int BLUE_SHIFT = 8;
 
     /**
+     * A slot past the playable ones whose custom entry a test fills.
+     */
+    private static final int NEUTRAL_SLOT_WITH_ENTRY = 9;
+
+    /**
      * Creates rows whose row {@code r} holds the palette indices {@code r * 16 + i} and the minimap index {@code 200 + r}.
+     *
+     * @return the created rows
      */
     private static @NotNull PlayerColorRows createRows() {
         PlayerColorRows rows = new PlayerColorRows();
@@ -68,6 +72,7 @@ final class PlayerColorSourcesTest {
 
         return rows;
     }
+
 
     @Test
     void map_colors_remap_each_slot_from_the_rows_before_the_section() {

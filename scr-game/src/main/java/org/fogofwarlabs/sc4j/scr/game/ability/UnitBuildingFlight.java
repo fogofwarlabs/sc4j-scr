@@ -148,7 +148,7 @@ public final class UnitBuildingFlight {
     /**
      * Gives a building the lift-off of the lift-off command: BuildingLiftoff at the command position in place of its orders, then its unit type's
      * return-to-idle order above the position, which replaces the queued orders of the same order. The lift-off command tests the building
-     * before.
+     * first.
      *
      * @param building         the building
      * @param positionX        the unsigned horizontal command coordinate
@@ -374,7 +374,8 @@ public final class UnitBuildingFlight {
                 }
             }
         } else if (phase == LAND_STATE_TURNING) {
-            if (building.getPositionX() == (short) building.getDirectionTargetX() && building.getPositionY() == (short) building.getDirectionTargetY() ||
+            if (building.getPositionX() == (short) building.getDirectionTargetX() &&
+                building.getPositionY() == (short) building.getDirectionTargetY() ||
                 isFacingDirectionTarget(building)) {
                 this.game.getIscriptExecutor().runSpriteAnimation(sprite, building, IscriptExecutor.ANIMATION_LANDING, 1, instructionLimit);
                 building.setPrimaryOrderState(LAND_STATE_DESCENDING);
@@ -583,8 +584,7 @@ public final class UnitBuildingFlight {
      * Places a building in flight at once, as the in-transit unit property of the map loader and Create Unit with Properties (after the
      * {@link ScrOrderIds#BUILDING_LIFTOFF} eligibility test): the shadow image moves to the flight height, animation
      * {@link IscriptExecutor#ANIMATION_SPECIAL_STATE_1} runs, the unit leaves the unit finder and frees its footprint, becomes a turning and, unless
-     * it is a subunit, moving, non-grounded unit, rises to the air elevation level, becomes flying (both status writes end in the movement reset) and
-     * is registered again.
+     * it is a subunit, moving, non-grounded unit, rises to the air elevation level, becomes flying and is registered again.
      *
      * @param building         the flying-capable building
      * @param instructionLimit the animation budget

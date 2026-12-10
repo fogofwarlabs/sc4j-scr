@@ -21,13 +21,16 @@ final class HotkeyPanelModel {
     private static final int HATCHERY = 131;
     private static final int LAIR = 132;
     private static final int HIVE = 133;
+
     private static final int BUILD_STRUCTURE = 678;
     private static final int BUILD_ADVANCED_STRUCTURE = 679;
     private static final int PROBE = 64;
     private static final int PROBE_BUILD_STRUCTURE_ICON = 272;
     private static final int PROBE_BUILD_ADVANCED_STRUCTURE_ICON = 273;
+
     private static final @NotNull String ICON_PREFIX = "cmdicons.";
     private static final @NotNull String ICON_SUFFIX = ".png";
+
     /**
      * The positions of an {@link #ACTION_TABLE} entry's values.
      */
@@ -442,7 +445,7 @@ final class HotkeyPanelModel {
 
         /**
          * @param unit the unit whose card shows the action
-         * @return {@code true} if the action is the rally point on a Hatchery, Lair or Hive card, which moves it to another cell, {@code false} otherwise
+         * @return {@code true} if the action is the rally point on a Hatchery, Lair or Hive card, {@code false} otherwise
          */
         private boolean isHatcheryRallyPoint(@NotNull Unit unit) {
             return this.id == RALLY_POINT && (unit.unitType == HATCHERY || unit.unitType == LAIR || unit.unitType == HIVE);
@@ -518,7 +521,7 @@ final class HotkeyPanelModel {
         }
 
         /**
-         * @return the sound id the page plays when the unit is chosen (the unit's ready sound), or {@code null} for a building
+         * @return the ready sound id played when the unit is chosen, or {@code null} for a building
          */
         @Nullable String getSound() {
             return this.sound;
@@ -553,8 +556,9 @@ final class HotkeyPanelModel {
         return UNITS;
     }
 
+
     /**
-     * Counts the units whose cards hold an action, as the page's rebind panel does for its "units share this command" line.
+     * Counts the units with a card that holds an action.
      *
      * @param action the action
      * @return the number of units of every race with a card that holds the action

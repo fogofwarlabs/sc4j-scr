@@ -14,7 +14,7 @@ import java.util.Arrays;
 /**
  * Serves the extended Deaths operands of EUD maps: the selector classification (the player groups {@code 13..26}
  * expand, every other operand is one player index), the unit groups served by the loss counters instead of memory, the
- * reads and writes through the EUD address space, and the proof that a Set Deaths cannot reach a given trigger record.
+ * reads and writes through the EUD address space, and the test whether a Set Deaths may reach a given trigger record.
  */
 final class ExtendedDeathsUtils {
     /**
@@ -59,7 +59,7 @@ final class ExtendedDeathsUtils {
     }
 
     /**
-     * Proves that an extended Set Deaths cannot change a trigger record, for every player its selector may name: the
+     * Tests whether an extended Set Deaths may change a trigger record, for every player its selector may name: the
      * named player index, or every player slot for the current player and the groups.
      *
      * @param address  the classic address of the record

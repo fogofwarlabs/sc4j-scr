@@ -342,6 +342,7 @@ final class MessageAreaTextsTest {
         MessageAreaTexts texts = install(lines, SINGLE_LINE, presenter, EVERY_SENDER);
 
         writeMemory(lines, FIRST_LINE, "Tenez bon");
+
         Assertions.assertNull(findText(texts, lines, FIRST_LINE, HOST_CLOCK));
 
         lines.writeGameMessage("Nuclear launch detected.".getBytes(StandardCharsets.UTF_8), 0);
@@ -380,6 +381,7 @@ final class MessageAreaTextsTest {
         MessageAreaTexts texts = install(lines, SINGLE_LINE, presenter, EVERY_SENDER);
 
         writeMemory(lines, MEMORY_LINE, "Vague 3");
+
         Assertions.assertNull(findText(texts, lines, MEMORY_LINE, HOST_CLOCK));
         Assertions.assertNull(findText(texts, lines, MEMORY_LINE, SETTLED));
 
@@ -393,7 +395,8 @@ final class MessageAreaTextsTest {
 
         writeMemory(lines, MEMORY_LINE, "Vague 3");
 
-        Assertions.assertEquals("Wave 3", findText(texts, lines, MEMORY_LINE, SETTLED + 2), "A known shown text does not wait for the bytes to settle.");
+        Assertions.assertEquals("Wave 3", findText(texts, lines, MEMORY_LINE, SETTLED + 2),
+                                "A known shown text does not wait for the bytes to settle.");
         Assertions.assertEquals(1, presenter.getLineMapTexts().size());
     }
 
@@ -439,6 +442,29 @@ final class MessageAreaTextsTest {
         presenter.getLineMapTexts().get(1).show("Guard the base");
 
         Assertions.assertEquals("Hold on", findText(texts, lines, MessageLines.SYSTEM_LINE, SETTLED));
+        Assertions.assertEquals("Guard the base", findText(texts, lines, FIRST_LINE, SETTLED));
+    }
+
+    @Test
+    void lines_written_without_notice_are_presented_after_a_redraw() {
+        MessageLines lines = createLines(SINGLE_LINE);
+        RecordingTextPresenter presenter = new RecordingTextPresenter();
+        MessageAreaTexts texts = install(lines, SINGLE_LINE, presenter, EVERY_SENDER);
+
+        lines.setTextListener(null);
+        lines.writeTriggerText("Gardez la base".getBytes(StandardCharsets.UTF_8), 0);
+
+        Assertions.assertNull(findText(texts, lines, FIRST_LINE, SETTLED));
+        Assertions.assertEquals(List.of(), getLineMapTexts(presenter), "A line written without notice shows its bytes.");
+
+        texts.redraw();
+
+        Assertions.assertNull(findText(texts, lines, FIRST_LINE, HOST_CLOCK));
+        Assertions.assertNull(findText(texts, lines, FIRST_LINE, SETTLED));
+        Assertions.assertEquals(List.of("Gardez la base"), getLineMapTexts(presenter));
+
+        presenter.getLineMapTexts().getFirst().show("Guard the base");
+
         Assertions.assertEquals("Guard the base", findText(texts, lines, FIRST_LINE, SETTLED));
     }
 
@@ -521,8 +547,10 @@ final class MessageAreaTextsTest {
         lines.writeChat(FIRST_PLAYER, "gg".getBytes(StandardCharsets.UTF_8));
         lines.writeTriggerText("Défendez la base".getBytes(StandardCharsets.UTF_8), true, 0);
         writeMemory(lines, MEMORY_LINE, "Tenez bon");
+
         Assertions.assertNull(findText(texts, lines, MEMORY_LINE, HOST_CLOCK));
         Assertions.assertNull(findText(texts, lines, MEMORY_LINE, SETTLED));
+
         presenter.getChats().getFirst().show("good game");
         presenter.getLineMapTexts().get(0).show("Defend the base");
         presenter.getLineMapTexts().get(1).show("Hold on");

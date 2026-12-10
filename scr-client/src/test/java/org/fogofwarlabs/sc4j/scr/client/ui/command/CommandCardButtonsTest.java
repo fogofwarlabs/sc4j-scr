@@ -30,8 +30,8 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Checks the engine buttons of the command card: the hotkey of a button string's first character, and the cells, labels, states, hotkeys and
- * actions of the buttons of a shown set of plugin buttons and of the installed buttons.
+ * Verifies that the command card's engine buttons take the hotkey of a button string's first character and show the cells, labels, states,
+ * hotkeys and actions of plugin and installed buttons.
  */
 final class CommandCardButtonsTest {
     private static final char ESCAPE_CHARACTER = 27;
@@ -70,7 +70,13 @@ final class CommandCardButtonsTest {
     private static final @NotNull Hotkey BACK_HOTKEY = Hotkey.of(Key.ESCAPE);
 
     /**
-     * Creates a plugin button of a slot: the button's plugin state value is its position.
+     * Creates a plugin button of a slot whose plugin state value is its position.
+     *
+     * @param slot        the command card slot
+     * @param action      the button action
+     * @param actionValue the value of the action
+     * @param text        the button string
+     * @return the created button
      */
     private static @NotNull HostButtonSets.Button createButton(int slot, @NotNull ButtonAction action, int actionValue, @NotNull String text) {
         int position = slot + 1;
@@ -87,7 +93,11 @@ final class CommandCardButtonsTest {
     }
 
     /**
-     * Copies the installed table into the game's table, then puts the buttons in place of a set's buttons.
+     * Copies the installed table into the game's table and puts the buttons in place of a set's buttons.
+     *
+     * @param host    the game's button sets
+     * @param set     the set whose buttons are replaced
+     * @param buttons the buttons of the set
      */
     private static void installButtons(@NotNull HostButtonSets host, int set, @NotNull HostButtonSets.Button @NotNull ... buttons) {
         HostButtonSets.Button[][] installed = HostButtonSets.createDefaultButtons();

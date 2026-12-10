@@ -37,8 +37,6 @@ public final class ShieldBatteryFollowHook implements FollowTargetHook, GameSyst
 
     /**
      * Resolves what this system uses from the game. Called once, after every system exists.
-     * <p>
-     * Binds the SC:R game system of the game.
      *
      * @param game the game
      */
@@ -48,15 +46,14 @@ public final class ShieldBatteryFollowHook implements FollowTargetHook, GameSyst
     }
 
     /**
-     * Checks whether a following unit uses its target; a hook that answers {@code true} has given the unit the order that uses the target.
+     * Checks whether a following unit uses its target. A hook that returns {@code true} has given the unit the order that uses the target.
      * <p>
-     * A completed Shield Battery of the unit's owner with energy that is not disabled, locked down, in stasis or in a Maelstrom gets a completed,
-     * movable Protoss unit other than a grounded building, an Interceptor or a Scarab whose shields are below their maximum the RechargeShieldsUnit
-     * order on it, with the instruction limit of the running frame.
+     * A Protoss unit whose shields are below their maximum uses a working Shield Battery of its owner that has energy: it gets the
+     * RechargeShieldsUnit order on it.
      *
      * @param unit   the following unit
      * @param target the followed unit
-     * @return {@code true} if the unit uses its target and no longer follows it, {@code false} if this hook gives no answer
+     * @return {@code true} if the unit uses its target, {@code false} if this hook does not decide
      * @throws IllegalArgumentException      if a unit is not an SC:R unit
      * @throws IllegalStateException         if the hook is not attached
      * @throws NullPointerException          if the world was built without game data

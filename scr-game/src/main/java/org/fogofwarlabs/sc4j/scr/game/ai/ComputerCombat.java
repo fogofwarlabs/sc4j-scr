@@ -689,7 +689,8 @@ public final class ComputerCombat {
      * Chooses among the region target, the order target, the automatic target and a nearby target, and attacks the
      * choice.
      * <p>
-     * Initial record, attack eligibility and queued Patrol guards can return before the phase check.
+     * A unit without a computer record, a unit that cannot attack and a unit with a queued Patrol return {@code false} before
+     * the phase check.
      *
      * @param unit             the unit with a computer record
      * @param attackArgument   the attack argument passed to {@link #attack}
@@ -1234,7 +1235,7 @@ public final class ComputerCombat {
      * attacking, or far away for a Reaver, asks for a transport. Without a usable own transport the move proceeds; with
      * one the unit starts waiting for it.
      * <p>
-     * Initial waiting, flying and subunit guards can return before position validation.
+     * A unit already waiting for a transport, a flying unit and a subunit return before the sprite is read.
      *
      * @param unit      the moving unit
      * @param positionX the horizontal destination

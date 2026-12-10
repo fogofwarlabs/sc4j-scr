@@ -14,9 +14,8 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Hears the generic places the SC:R computer players react to and forwards each to the game's computer AI systems: the
- * SC:R implementation of the hook points {@link ScrHooks} registers. The hook holds no state of its own; it finds the SC:R
- * game when it is attached, after the systems, so the AI owners that world initialization installs later are found.
+ * Receives the hook points the SC:R computer players react to and forwards each to the game's computer AI systems; {@link ScrHooks}
+ * registers it. The hook holds no state of its own and finds the SC:R game when it is attached.
  * <p>
  * The computer players' frame work is run by the computer player system ({@link ScrComputerPlayerSystem}), not by these hooks.
  */
@@ -34,8 +33,6 @@ public final class ComputerHooks implements UnitRemovedHook, UnitAdoptedHook, Bu
 
     /**
      * Resolves what this system uses from the game. Called once, after every system exists.
-     * <p>
-     * Binds the SC:R game system of the game.
      *
      * @param game the game
      */

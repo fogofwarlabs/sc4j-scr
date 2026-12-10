@@ -262,7 +262,7 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit impleme
     }
 
     /**
-     * @return the native unit type WORD, the units.dat entry of the unit type or any value EUD wrote
+     * @return the native unit type WORD, the {@code units.dat} entry of the unit type or any value EUD wrote
      */
     public int getUnitId() {
         return this.pool.getUnitTypes().get(this.getIndex());
@@ -270,8 +270,8 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit impleme
 
     /**
      * Sets the native unit type WORD. A unit in the engine unit lifecycle changes its engine type there ({@link UnitPool#changeType}): to the
-     * content type of the value, a units.dat entry or a unit type added after them, or to no type for a value without one, which the unit keeps as
-     * its native type WORD. A unit outside the lifecycle gets the engine type of its value when the pool announces it
+     * content type of the value, a {@code units.dat} entry or a unit type added after them, or to no type for a value without one, which the
+     * unit keeps as its native type WORD. A unit outside the lifecycle gets the engine type of its value when the pool announces it
      * ({@link UnitPool#commitInitializedUnit}).
      *
      * @param value the unit type, truncated to a WORD
@@ -771,7 +771,7 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit impleme
     }
 
     /**
-     * @return the retained kill count integer; left out of the SC:R unit hash ({@link #computeStateHash(long)})
+     * @return the kill count integer; left out of the SC:R unit hash ({@link #computeStateHash(long)})
      */
     public int getKillCount() {
         return this.pool.getKillCounts().get(this.getIndex());
@@ -780,7 +780,7 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit impleme
     /**
      * Sets the kill count.
      *
-     * @param value the kill count integer, retained without narrowing
+     * @param value the kill count integer, kept without narrowing
      */
     public void setKillCount(int value) {
         this.pool.getKillCounts().set(this.getIndex(), value);
@@ -890,7 +890,7 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit impleme
     /**
      * Sets the current command-panel button set without changing the unit type.
      *
-     * @param value the ID truncated to its original unsigned WORD
+     * @param value the button-set ID, truncated to a WORD
      */
     public void setCurrentButtonSet(int value) {
         this.pool.getCurrentButtonSets().set(this.getIndex(), value & WORD_MASK);
@@ -1493,7 +1493,7 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit impleme
     }
 
     /**
-     * @return the retained classic-layout unused byte
+     * @return the classic-layout unused byte
      */
     public int getClassicUnusedByte() {
         return this.pool.getClassicUnusedBytes().get(this.getIndex());
@@ -1538,7 +1538,7 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit impleme
     /**
      * Sets the order signal flags.
      *
-     * @param orderSignal the new order signal flags
+     * @param orderSignal the order signal flags, truncated to a BYTE
      */
     public void setOrderSignal(int orderSignal) {
         this.pool.getOrderSignals().set(this.getIndex(), orderSignal & BYTE_MASK);
@@ -2271,12 +2271,12 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit impleme
     }
 
     /**
-     * Reads the signed side count used by Larva placement without duplicating its shared storage.
+     * Returns the signed count of one Larva placement side.
      * <p>
      * Side {@code 0} uses the same WORD as {@link #getResources()}.
      *
      * @param side the side index: left {@code 0}, upper {@code 1}, right {@code 2}, lower {@code 3}
-     * @return the retained signed 16-bit count, including negative values
+     * @return the signed 16-bit count, including negative values
      * @throws IllegalArgumentException if the side is outside {@code 0..3}
      */
     public int getLarvaSideCount(int side) {
@@ -2382,7 +2382,7 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit impleme
     /**
      * Sets the resource amount.
      *
-     * @param resources the new resource amount
+     * @param resources the resource amount, truncated to a WORD
      */
     public void setResources(int resources) {
         this.pool.getResourceAmounts().set(this.getIndex(), resources & WORD_MASK);
@@ -3416,7 +3416,7 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit impleme
     /**
      * Tests whether the sprite position and destination share a terrain component.
      *
-     * @param regions   the established terrain regions
+     * @param regions   the terrain regions
      * @param positionX the destination horizontal coordinate
      * @param positionY the destination vertical coordinate
      * @return {@code true} if the positions share a component, {@code false} otherwise
@@ -3459,9 +3459,10 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit impleme
     }
 
     /**
-     * Mixes this part of the simulation state into the hash.
+     * Mixes this part of the simulation state into the hash: the position, the owner, the type
+     * ({@link org.fogofwarlabs.sc4j.engine.content.type.ContentType#hashOf}), the lifecycle state and the release time.
      * <p>
-     * Mixes the engine unit state, then the SC:R unit hash of {@link #computeStateHash(long)}, started from {@code 0}.
+     * After them, mixes the SC:R unit hash of {@link #computeStateHash(long)}, started from {@code 0}.
      *
      * @param hash the hash being computed
      */
@@ -3473,10 +3474,10 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit impleme
     }
 
     /**
-     * Mixes the selected simulation fields and relationships into a domain-state hash without allocating.
+     * Mixes the simulation fields and links of the unit into a state hash.
      *
      * @param hash the preceding state hash
-     * @return the hash including this unit's semantic state
+     * @return the hash including the unit state
      */
     public long computeStateHash(long hash) {
         hash = STATE_HASH_MULTIPLIER * hash + this.pool.getPreviousPsiProviders().get(this.getIndex());
@@ -3729,7 +3730,7 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit impleme
     }
 
     /**
-     * Resets lingering status effects and transport-handle extension bits, retaining base handles.
+     * Resets the lingering status effects and the extension bits of the loaded unit handles, keeping the base handles.
      */
     void resetStatusEffectsAndLoadedUnitExtensions() {
         this.setParasiteFlags(0);

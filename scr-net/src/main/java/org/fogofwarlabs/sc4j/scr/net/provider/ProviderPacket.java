@@ -8,8 +8,10 @@ import java.io.IOException;
 import java.util.Arrays;
 
 /**
- * Encodes and validates the {@code 12}-byte provider packet envelope. The header stores a reverse Fletcher checksum, encoded length, sequence,
- * acknowledgement and packet identity. Parsing validates length, class and checksum, then discards bytes beyond the encoded packet length.
+ * Encodes and validates the {@code 12}-byte provider packet envelope.
+ * <p>
+ * The header stores a reverse Fletcher checksum, encoded length, sequence, acknowledgement, class, subtype, sender and flags.
+ * Parsing validates length, class and checksum, then discards bytes beyond the encoded packet length.
  */
 public final class ProviderPacket {
     /**
@@ -83,7 +85,7 @@ public final class ProviderPacket {
     private static final int CHECKSUM_MODULUS = 255;
 
     /**
-     * Creates a {@link ProviderPacket} instance with the original turn type {@code 2}, subtype {@code 0} and flags {@code 0}.
+     * Creates a {@link ProviderPacket} instance with class {@link #TURN}, subtype {@code 0} and flags {@code 0}.
      * <p>
      * The caller supplies the sequence and raw acknowledgement field. This method does not advance participant state.
      * Payloads must be nonempty and fit the 16-bit encoded length.
@@ -147,9 +149,8 @@ public final class ProviderPacket {
     /**
      * Creates a {@link ProviderPacket} instance from bytes supplied by a provider.
      * <p>
-     * The original receiver accepts an encoded length smaller than the provider's byte count. Bytes after that length are
-     * excluded from checksum validation and the retained packet. A zero checksum residue is required, preserving the
-     * original acceptance of equivalent {@code 0} and {@code 255} byte values.
+     * Accepts an encoded length smaller than the supplied byte count. Bytes after that length are excluded from checksum validation
+     * and the retained packet. The checksum residue must be zero, so byte values {@code 0} and {@code 255} are equivalent.
      *
      * @param encoded the provider bytes beginning with the envelope
      * @return the created {@link ProviderPacket} instance

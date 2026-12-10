@@ -20,6 +20,7 @@ public final class FoliageDistribution {
     private static final int DEFINITION_COUNT_OFFSET = 4;
     private static final int SELECTION_SIZE_OFFSET = 8;
     private static final int MAXIMUM_DEFINITIONS = 0xFFFF;
+
     private static final int PROBABILITY_SIZE = Float.BYTES;
     /**
      * The bit of definition {@code 0} in its selection byte; the next definitions take the lower bits.

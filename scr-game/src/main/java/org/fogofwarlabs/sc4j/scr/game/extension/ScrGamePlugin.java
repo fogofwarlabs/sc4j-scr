@@ -47,7 +47,7 @@ import java.util.Locale;
  * game's simulation plugins receive them at the same frame on every peer.
  * <p>
  * It reads the local camera and centers the local view through the game's local view
- * ({@link InterfaceLink#getLocalView()}):the screen position of the last frame ({@link LocalView#getScreenX()}, {@link LocalView#getScreenY()})
+ * ({@link InterfaceLink#getLocalView()}): the screen position of the last frame ({@link LocalView#getScreenX()}, {@link LocalView#getScreenY()})
  * and the centering of the network game's Center View trigger action ({@link LocalView#centerScreen}), which the client applies after the input
  * method or the frame that called it. It reads the game screen the client last drew, its size, scale, graphics and font measure, through the
  * game's local display ({@link InterfaceLink#getLocalDisplay()}), and blocks kinds of the local player's camera input
@@ -275,7 +275,7 @@ public interface ScrGamePlugin {
     }
 
     /**
-     * Tells whether the console covers no rows of the game screen, so that the play view is the whole game screen height: the selection box,
+     * Tells whether the console covers no rows of the game screen, which makes the play view the whole game screen height: the selection box,
      * the captured pointer, the camera's scroll range and jumps and the Center View centering reach the bottom edge, and the art of a hidden
      * console takes no press. The client asks every frame; by default the play view is the whole height while the console is hidden
      * ({@link #isConsoleHidden}) or the plugin's placement hides the console art ({@link ScrConsolePlacement#isArtHidden}).
@@ -355,8 +355,8 @@ public interface ScrGamePlugin {
      * extension order, at the real resolution: the {@link ScrDrawList.Space#WORLD} commands above the units and below the console, the
      * {@link ScrDrawList.Space#MINIMAP} commands above the minimap, and the {@link ScrDrawList.Space#SCREEN} commands above the console, below
      * the game menus; the {@link ScrDrawList.Space#GROUND} commands above the terrain and below the units, at the resolution of the world view.
-     * The client reads the list while it draws and keeps nothing of it but the uploaded pictures, so the plugin may refill the
-     * same list for the next frame.
+     * The client reads the list while it draws and keeps nothing of it but the uploaded pictures, so the plugin may refill the same list for
+     * the next frame.
      *
      * @return the list, or {@code null} for none
      */

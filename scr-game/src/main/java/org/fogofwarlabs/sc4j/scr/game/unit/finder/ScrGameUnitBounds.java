@@ -114,7 +114,7 @@ public final class ScrGameUnitBounds implements UnitBounds {
      * Checks whether a unit is placed in the world. A search around a placed unit starts at its own edges, around a hidden one at its center point.
      *
      * @param unit the unit
-     * @return {@code true} if the unit's sprite is not hidden, {@code false} if it is hidden
+     * @return {@code true} if the unit is placed in the world, {@code false} if it is hidden
      */
     @Override
     public boolean isPlaced(@NotNull org.fogofwarlabs.sc4j.engine.entity.Unit unit) {

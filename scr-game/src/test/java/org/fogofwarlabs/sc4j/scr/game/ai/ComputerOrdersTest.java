@@ -27,18 +27,19 @@ import java.nio.file.Path;
 import java.util.Map;
 
 /**
- * Checks computer orders in a running game: transport moves, unburrowing and building requests; the JunkYardDog wander order in a campaign
- * mission; and the repair choice of a recorded LAN game, which skips a building with full hit points and damaged shields.
+ * Checks computer transport moves, unburrowing, building requests, the JunkYardDog wander order and the repair choice of a recorded LAN game.
  */
 @RequiresInstallation
 final class ComputerOrdersTest {
     private static final int COMPUTER = 0;
     private static final int HUMAN = 1;
+
     private static final int DROPSHIP_POSITION_X = 3808;
     private static final int DROPSHIP_POSITION_Y = 2300;
     private static final int ZERGLING_POSITION_X = 3300;
     private static final int GATEWAY_POSITION_X = 3800;
     private static final int GROUND_POSITION_Y = 2700;
+
     private static final int UNKNOWN_REQUEST_KIND = 9;
     /**
      * The priority of the request of the unknown kind.
@@ -178,6 +179,7 @@ final class ComputerOrdersTest {
             Unit zergling = RunningGameScenario.createUnit(game, ScrUnitIds.ZERG_ZERGLING, ZERGLING_POSITION_X, GROUND_POSITION_Y, HUMAN);
 
             Assertions.assertNull(zergling.getComputerRecord());
+
             zergling.setPrimaryOrder(ScrOrderIds.BURROWED);
 
             Assertions.assertDoesNotThrow(() -> game.getComputerOrders().unburrowToAttack(zergling, RunningGameScenario.INSTRUCTION_LIMIT));

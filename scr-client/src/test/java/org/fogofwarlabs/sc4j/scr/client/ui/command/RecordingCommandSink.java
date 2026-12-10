@@ -89,7 +89,6 @@ public final class RecordingCommandSink implements CommandSink {
         return this.commandTypes;
     }
 
-
     /**
      * Creates a {@link ScrCommandIssuer} instance that issues the commands of a console into this sink.
      *

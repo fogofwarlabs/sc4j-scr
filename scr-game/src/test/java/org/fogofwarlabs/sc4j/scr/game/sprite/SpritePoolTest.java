@@ -22,6 +22,7 @@ final class SpritePoolTest {
      * The owner player of the relocated sprites.
      */
     private static final int OWNER = 0;
+
     /**
      * The capacity of a one-slot pool.
      */
@@ -34,6 +35,7 @@ final class SpritePoolTest {
      * The capacity of the row attachment pool.
      */
     private static final int ROW_POOL_CAPACITY = 3;
+
     /**
      * The largest unsigned word.
      */
@@ -50,6 +52,7 @@ final class SpritePoolTest {
      * The owner stored into the sprite whose initialization fails: the largest unsigned byte.
      */
     private static final int UNSIGNED_BYTE_MAXIMUM = 255;
+
     /**
      * The pool index that a new pool hands out first.
      */
@@ -70,6 +73,7 @@ final class SpritePoolTest {
      * The row end, row link and free link index that marks no sprite.
      */
     private static final int NO_SPRITE_INDEX = -1;
+
     /**
      * The registration value of the first row member.
      */
@@ -82,6 +86,7 @@ final class SpritePoolTest {
      * The first row, which holds the sprites at y coordinate {@code 0}.
      */
     private static final int FIRST_ROW = 0;
+
     /**
      * The x coordinate of the relocated sprites, before and after relocation.
      */
@@ -130,6 +135,7 @@ final class SpritePoolTest {
      * The member position of the destination row tail.
      */
     private static final int LAST_MEMBER = 3;
+
     /**
      * The images of the sprite whose word coordinates are relocated.
      */
@@ -174,6 +180,7 @@ final class SpritePoolTest {
      * The last row of a map {@link #MAP_HEIGHT} tiles high.
      */
     private static final int LAST_MAP_ROW = 127;
+
     /**
      * The x coordinate of the sprite before the out-of-range relocation.
      */
@@ -190,6 +197,15 @@ final class SpritePoolTest {
      * The map height of the out-of-range relocation, in tiles, which exceeds the row range.
      */
     private static final int OUT_OF_RANGE_MAP_HEIGHT = 300;
+
+    /**
+     * The classic address of the sprite table.
+     */
+    private static final int SPRITE_TABLE = 0x629D98;
+    /**
+     * The byte size of one classic sprite table entry.
+     */
+    private static final int SPRITE_ENTRY_SIZE = 36;
     /**
      * The offset of the next link after the previous link of a free entry.
      */
@@ -210,6 +226,7 @@ final class SpritePoolTest {
      * The entry before the free tail in the free list of a new classic sprite table pool.
      */
     private static final int FREE_TAIL_PREVIOUS_ENTRY = 2;
+
     /**
      * The capacity of the pool whose free list is expanded.
      */
@@ -222,11 +239,6 @@ final class SpritePoolTest {
      * The number of sprites that a classic chain of the whole word range adds to the classic sprite table, which grows the pool past it.
      */
     private static final int WORD_RANGE_EXPANSION_COUNT = 65536;
-    /**
-     * The classic address of the sprite table and the size of one sprite entry.
-     */
-    private static final int SPRITE_TABLE = 0x629D98;
-    private static final int SPRITE_ENTRY_SIZE = 36;
 
     private static int getSpriteAddress(int poolIndex) {
         return SPRITE_TABLE + poolIndex * SPRITE_ENTRY_SIZE;

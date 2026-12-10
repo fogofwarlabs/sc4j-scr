@@ -15,11 +15,6 @@ import java.util.Arrays;
  */
 public final class ClassicHostTableRegion implements ClassicRegion {
     /**
-     * The mask of the low WORD.
-     */
-    private static final int WORD_MASK = 0xFFFF;
-
-    /**
      * The classic address of the flee distances.
      */
     public static final int FLEE_DISTANCES = 0x51ABFC;
@@ -35,6 +30,10 @@ public final class ClassicHostTableRegion implements ClassicRegion {
      */
     public static final int SPEED_TIMEOUTS = 0x51CE70;
 
+    /**
+     * The mask of the low WORD.
+     */
+    private static final int WORD_MASK = 0xFFFF;
     /**
      * The single-player value of every per-speed timeout.
      */

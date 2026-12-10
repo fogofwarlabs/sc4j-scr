@@ -22,8 +22,9 @@ import java.util.function.IntSupplier;
 
 /**
  * Maintains reliable LAN provider packet channels, joins, keep-alives, messages and turns.
- * {@link #receive(InetSocketAddress, byte[])} handles incoming packets; {@link #update()} advances
- * retransmission and acknowledgement timers. Joins advance through {@link #beginJoin} and {@link #pollJoin()}.
+ * <p>
+ * {@link #receive(InetSocketAddress, byte[])} handles incoming packets; {@link #update()} advances retransmission and acknowledgement
+ * timers. Joins advance through {@link #beginJoin} and {@link #pollJoin()}.
  * <p>
  * Time comes from the supplied 32-bit millisecond clock and elapsed comparisons use unsigned differences.
  * Player information carries a {@code 16}-byte IPv4 provider address so remote peers can communicate directly.
@@ -479,7 +480,7 @@ public final class ProviderSession {
     }
 
     /**
-     * Finds a turn in the queue, else in the history, as the resend paths search.
+     * Finds a turn in the queue, else in the history.
      *
      * @param channel  the turn channel to search
      * @param sequence the unsigned 16-bit sequence of the turn
@@ -818,10 +819,11 @@ public final class ProviderSession {
     }
 
     /**
-     * Sets the game's lobby slot counts: the reserved player slots (the computer slots: the join request holds that many of
-     * the highest free player IDs back, so a player joining a lobby whose open slots are all taken gets an observer
-     * ID from {@code 0x80}), the observers present and the observer limit. The closed slots reach the game information through the
-     * game statistics.
+     * Sets the game's lobby slot counts.
+     * <p>
+     * A player request holds as many of the highest free player IDs back as there are reserved player slots (the computer slots), so a
+     * player joining a lobby whose open slots are all taken gets an observer ID from {@code 0x80}. The closed slots reach the game
+     * information through the game statistics.
      *
      * @param reserved      the reserved player slots
      * @param observers     the observers present
@@ -1269,9 +1271,10 @@ public final class ProviderSession {
     }
 
     /**
-     * Applies departures whose turn is reached: event {@link #EVENT_PLAYER_LEFT}, the record becomes anonymous. When no
-     * host remains and the local player has the lowest ID, it announces itself (subtype {@code 13}; the host flag
-     * only once the game started). A host clears the full bit when a slot freed.
+     * Applies the departures whose turn is reached: queues {@link #EVENT_PLAYER_LEFT} and clears the record's ID.
+     * <p>
+     * When no host remains and the local player has the lowest ID, it announces itself (subtype {@code 13}) and takes the host flag once the
+     * game started. A host clears the full bit when a slot is freed.
      */
     private void processDepartures() {
         for (ProviderPeer peer : List.copyOf(this.peers)) {
@@ -1558,11 +1561,12 @@ public final class ProviderSession {
     }
 
     /**
-     * Handles {@link ProviderPacket#FLAG_RESEND_REQUEST}: resends the requested packet. Without a payload, or with the
-     * local ID as payload, the request is for this side's own packet: class {@code 0} or {@code 1} from the
-     * requester's outgoing queue, class {@code 2} from the local turn queue. With another player's ID, that
-     * player's turn is relayed with {@link ProviderPacket#FLAG_RELAYED}, preceded by its departure information (subtype
-     * {@code 12}) when the player has left. A turn request counts for the requester ({@link ProviderPeer#takeTurnResendRequestsReceived()}).
+     * Handles {@link ProviderPacket#FLAG_RESEND_REQUEST} by resending the requested packet.
+     * <p>
+     * Without a payload, or with the local ID as payload, the request is for this side's own packet: class {@code 0} or {@code 1} from the
+     * requester's outgoing queue, class {@code 2} from the local turn queue. With another player's ID, that player's turn is relayed with
+     * {@link ProviderPacket#FLAG_RELAYED}, preceded by its departure information (subtype {@code 12}) when the player has left. A turn
+     * request counts for the requester ({@link ProviderPeer#takeTurnResendRequestsReceived()}).
      *
      * @param requester the peer that sent the request
      * @param request   the resend request
@@ -1647,9 +1651,10 @@ public final class ProviderSession {
     }
 
     /**
-     * Updates the shared acknowledgement of class {@code 2} after a queued turn. The calculation starts from the receiving player's
-     * channel, or, when that player joined late, from the channel of a player that takes part in the turn being consumed, so that the
-     * acknowledgement never passes a turn that player has not sent yet.
+     * Updates the shared acknowledgement of class {@code 2} after a queued turn.
+     * <p>
+     * The calculation starts from the receiving player's channel or, when that player joined late, from the channel of a player that takes
+     * part in the turn being consumed. The acknowledgement never passes a turn that player has not sent yet.
      *
      * @param receiver the peer whose turn was queued
      * @param now      the current tick
@@ -1797,11 +1802,12 @@ public final class ProviderSession {
     }
 
     /**
-     * Handles subtype {@code 6}, a player's information. The sender's own entry (the host describes itself with a zero
-     * address) takes the packet's source; another player's entry names its address, whose peer is made afresh (a peer of
-     * that address is deleted and created again): the players then exchange turns and messages directly. The player counts as joined late
-     * when its first turn lies ahead of the local player's next turn to consume, whatever the sender's flags say; a first turn that was
-     * consumed already becomes the next turn to consume.
+     * Handles subtype {@code 6}, a player's information.
+     * <p>
+     * The sender's own entry (the host describes itself with a zero address) takes the packet's source. Another player's entry names its
+     * address; a peer of that address is replaced by a new one, and the players then exchange turns and messages directly. The player counts
+     * as joined late when its first turn lies ahead of the local player's next turn to consume, whatever the sender's flags say; a first
+     * turn that was already consumed becomes the next turn to consume.
      *
      * @param source the address the packet came from
      * @param packet the player information packet
@@ -1885,10 +1891,11 @@ public final class ProviderSession {
     }
 
     /**
-     * Handles subtype {@code 7} on the host: assigns an ID and sends game information ({@code 8}), player
-     * information of the host ({@code 6}) and every other player ({@code 6}), subtype {@code 15}, the game data
-     * ({@code 9}), then announces the new player to the others and sends it the queued local turns; refuses with subtype
-     * {@code 10}.
+     * Handles subtype {@code 7} on the host.
+     * <p>
+     * Assigns an ID and sends the game information ({@code 8}), the player information of the host and of every other player ({@code 6}),
+     * subtype {@code 15} and the game data ({@code 9}), then announces the new player to the others and sends it the queued local turns.
+     * Without a free ID it refuses with subtype {@code 10}.
      *
      * @param source  the requester's address
      * @param payload the request: name, statistics and password strings
@@ -2087,7 +2094,7 @@ public final class ProviderSession {
 
 
     /**
-     * Runs the timer routine; call it after each receive pass.
+     * Runs the keep-alive, missing-packet, retransmission and acknowledgement timers; called after each receive pass.
      */
     public void update() {
         int now = this.clock.getAsInt();

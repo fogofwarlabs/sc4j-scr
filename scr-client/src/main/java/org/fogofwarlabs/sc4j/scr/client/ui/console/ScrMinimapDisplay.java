@@ -43,7 +43,7 @@ public final class ScrMinimapDisplay implements MinimapDisplay {
     }
 
     /**
-     * @return the width-to-height ratio of the map as the minimap shows it, positive, which the layout keeps
+     * @return the width-to-height ratio of the map as the minimap shows it, positive
      */
     @Override
     public float getMapAspect() {
@@ -52,11 +52,11 @@ public final class ScrMinimapDisplay implements MinimapDisplay {
 
 
     /**
-     * Picks the target at a framebuffer position: the map pixel a minimap press there targets.
+     * Picks the target at a framebuffer position.
      *
      * @param x the framebuffer column
      * @param y the framebuffer row
-     * @return the map pixel under the position, or {@code null} if the position is not on the minimap bitmap
+     * @return the target, or {@code null} if the position shows no map (for example the HUD)
      */
     @Override
     public @Nullable CommandTarget pick(float x, float y) {
@@ -70,7 +70,9 @@ public final class ScrMinimapDisplay implements MinimapDisplay {
     }
 
     /**
-     * Lets time pass for what the minimap animates: nothing, the console animates the minimap and its pings on its own timers.
+     * Lets time pass for what the minimap animates, for example its pings.
+     * <p>
+     * Does nothing.
      *
      * @param milliseconds the time since the last frame
      */

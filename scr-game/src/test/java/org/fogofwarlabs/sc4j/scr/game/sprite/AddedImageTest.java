@@ -25,15 +25,14 @@ import java.util.Set;
 import java.util.TreeSet;
 
 /**
- * Checks an image added after the native {@code images.dat} entries with its own synthetic frames and script: the unit of an added type shows the
- * added image and its shadow, picks the frame of its direction in each frame set, walks, attacks and dies through its own animations, and a
- * written replay that trains it plays back twice with equal state hashes.
+ * Verifies that a unit of an added type shows, animates and replays an image added after the {@code images.dat} entries.
  */
 @RequiresInstallation
 final class AddedImageTest {
     private static final int FIGHT_OFFSET_Y = 96;
     private static final int FIGHT_DISTANCE = 32;
     private static final int WALK_DISTANCE = 160;
+
     private static final int STEP_FRAMES = 400;
     private static final int LAST_FRAME = 1600;
 
@@ -75,11 +74,11 @@ final class AddedImageTest {
     }
 
     /**
-     * Steps a game and collects the frame set and the mirroring of every frame the added main image of a sprite shows, until the frame limit or the
-     * end of the sprite's images; every drawn frame lies in the image's frames, at a direction offset of the frame set.
+     * Steps a game and collects the frame set and the mirroring of every frame the added main image of a sprite shows, until the frame limit or
+     * until the sprite has no main image. Asserts that every drawn frame lies in the image's frames, at a direction offset of the frame set.
      */
-    private static void collectFrames(@NotNull ReplayRuntime runtime, @NotNull Sprite sprite, int frames, @NotNull Set<Integer> sets,
-                                      @NotNull Set<Boolean> mirrored) {
+    private static void collectFrames(@NotNull ReplayRuntime runtime, @NotNull Sprite sprite, int frames,
+                                      @NotNull Set<Integer> sets, @NotNull Set<Boolean> mirrored) {
         for (int frame = 0; frame < frames && sprite.getMainImage() != null; frame++) {
             SpriteImage image = sprite.getMainImage();
 
@@ -141,6 +140,7 @@ final class AddedImageTest {
 
         RunningGameScenario.runInCommandDispatch(runtime, () -> {
             units[0] = added.createUnit(game, 0, FIGHT_OFFSET_Y, RunningGameScenario.HUMAN);
+
             game.getOrders().issue(units[0], ScrOrderIds.MOVE, null, units[0].getPositionX() + WALK_DISTANCE, units[0].getPositionY(),
                                    ScrUnitIds.NONE, false, RunningGameScenario.INSTRUCTION_LIMIT);
         });
@@ -150,9 +150,12 @@ final class AddedImageTest {
         Set<Boolean> westMirrored = new TreeSet<>();
 
         collectFrames(runtime, requireSprite(units[0]), STEP_FRAMES, walking, eastMirrored);
-        RunningGameScenario.runInCommandDispatch(runtime, () -> game.getOrders().issue(units[0], ScrOrderIds.MOVE, null,
-                                                                                       units[0].getPositionX() - WALK_DISTANCE, units[0].getPositionY(),
-                                                                                       ScrUnitIds.NONE, false, RunningGameScenario.INSTRUCTION_LIMIT));
+
+        RunningGameScenario.runInCommandDispatch(runtime, () -> {
+            game.getOrders().issue(units[0], ScrOrderIds.MOVE, null, units[0].getPositionX() - WALK_DISTANCE, units[0].getPositionY(),
+                                   ScrUnitIds.NONE, false, RunningGameScenario.INSTRUCTION_LIMIT);
+        });
+
         collectFrames(runtime, requireSprite(units[0]), STEP_FRAMES, walking, westMirrored);
 
         Assertions.assertTrue(walking.contains(AddedGraphicsScenario.WALK_SET) && walking.contains(AddedGraphicsScenario.SECOND_WALK_SET),
@@ -186,7 +189,6 @@ final class AddedImageTest {
             Unit unit = AddedGraphicsScenario.findUnit(runtime.getGame(), RunningGameScenario.HUMAN, added.getUnitTypeId());
 
             Assertions.assertNotNull(unit, "The replay trains the added unit.");
-
             Assertions.assertEquals(added.getImageId(), unit.requireSprite().requireMainImage().getImageTypeId());
         }
     }

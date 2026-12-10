@@ -72,7 +72,8 @@ final class ScrToolExtensionUtilsTest {
     @Test
     void register_tools_should_refuse_an_extension_whose_tool_the_manifest_does_not_declare(@TempDir @NotNull Path directory) throws Exception {
         ModException failure = Assertions.assertThrows(ModException.class,
-                                                       () -> TestModHost.open(parseManifest(MANIFEST_WITHOUT_TOOLS), new ToolMod(), directory).close());
+                                                       () -> TestModHost.open(parseManifest(MANIFEST_WITHOUT_TOOLS), new ToolMod(),
+                                                                              directory).close());
 
         Assertions.assertInstanceOf(IllegalArgumentException.class, failure.getCause(), failure.getMessage());
     }

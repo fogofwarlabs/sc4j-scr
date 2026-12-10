@@ -7,8 +7,8 @@ import org.jetbrains.annotations.Nullable;
 import java.util.Locale;
 
 /**
- * The HD lighting debug views of {@code /debug lighting}, in the order of {@link HdSceneRenderer#LIGHTING_DEBUG_VIEWS}: they replace the deferred
- * lighting pass's output, so they show only with HD graphics and HD lighting on.
+ * The HD lighting debug views of {@code /debug lighting}, in the order of {@link HdSceneRenderer#LIGHTING_DEBUG_VIEWS}. A view replaces the
+ * output of the deferred lighting pass and shows only with HD graphics and HD lighting on.
  */
 public enum LightingView {
     /**

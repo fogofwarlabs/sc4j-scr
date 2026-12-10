@@ -60,17 +60,17 @@ public final class ScrOrderValidator implements OrderValidator {
     }
 
     /**
-     * Checks whether a unit may take an order now.
+     * Checks whether a unit may take an order.
      * <p>
-     * The rules of the native command that carries the request decide, for the request's player (see the class description); a request without
-     * native command gets the native order rules ({@link #checkNative}). An operand of another kind than a unit type is refused.
+     * The rules of the native command that carries the request decide; a request without a native command gets the native order rules
+     * ({@link #checkNative}). An operand that is not a unit type is refused with {@link ActionVerdict#INVALID_TARGET}.
      *
-     * @param request   the request of the order: the issuing player, the command that carries it and whether it is a preview
+     * @param request   the request of the order
      * @param unit      the unit
-     * @param orderType the order type, for a command request the order the command requests
+     * @param orderType the order type
      * @param target    what the order is aimed at, with its operand
      * @param queued    whether the order is appended after the unit's orders instead of replacing them
-     * @return {@link ActionVerdict#ALLOWED} if the unit may take the order, {@link ActionVerdict#INVALID_TARGET} for an operand that is not a unit type, else the refusal of the command's rules
+     * @return {@link ActionVerdict#ALLOWED} if the unit may take the order, else why not
      * @throws IllegalArgumentException if a unit is not an SC:R unit or the base type of a unit is no unit type
      * @throws NullPointerException     if the world was built without game data
      */

@@ -25,6 +25,7 @@ public final class NativeGlueScreensUtils {
      * The music of the ending.
      */
     private static final @NotNull String ENDING_MUSIC = "protoss3";
+
     /**
      * The epilogue script of the original ending.
      */
@@ -68,7 +69,7 @@ public final class NativeGlueScreensUtils {
      * Creates a {@link CreditsScreen} instance that returns to the main menu when the credits end.
      *
      * @param context the glue context of the transition
-     * @param music   the glue music track the credits start, or {@code null} to keep the music that plays
+     * @param music   the glue music track the credits start, or {@code null} to keep the current music
      * @return the created {@link CreditsScreen} instance
      */
     private static @NotNull CreditsScreen createCreditsScreen(@NotNull GlueContext context, @Nullable String music) {

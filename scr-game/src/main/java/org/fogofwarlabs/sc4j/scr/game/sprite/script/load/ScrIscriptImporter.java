@@ -35,7 +35,7 @@ import java.util.List;
  * Rebuilds {@code iscript.bin} as an {@link AnimationLibrary}: one program, the 28 iscript animation kinds and one animation set per script ID.
  * <p>
  * The program has a position for every WORD offset of the file, {@code 0} through {@code 0xFFFF}, in the order of the {@link ScrIscriptOffsets} map:
- * the reachable code first, so that it stays cache-local. Its successor table names the position of the offset after each instruction, and branch
+ * the reachable code first. Its successor table names the position of the offset after each instruction, and branch
  * targets are positions. The image state keeps positions; an image's program counter, return address, saved bytes and state hash convert them to
  * native offsets through the map, and every offset an image can hold, also one in the middle of an instruction or after the file, has its position.
  * An offset that does not decode holds a {@link ScrUndecodableInstruction}, and a byte above the last opcode a {@link ScrSkipByte}.
@@ -75,6 +75,19 @@ public final class ScrIscriptImporter {
      * The mask of a WORD offset, which a return address keeps.
      */
     private static final int WORD_MASK = 0xFFFF;
+
+    /**
+     * Reads the animation scripts of a storage and creates their animation library, as the game data does.
+     *
+     * @param storage the open storage
+     * @return the created library
+     * @throws IOException if {@code iscript.bin} cannot be read or is malformed
+     */
+    public static @NotNull AnimationLibrary readLibrary(@NotNull CascStorage storage) throws IOException {
+        IscriptFile iscript = IscriptFile.parse(storage.readFile(ISCRIPT_PATH));
+
+        return new ScrIscriptImporter(iscript, ScrIscriptOffsets.create(iscript)).importLibrary();
+    }
 
     /**
      * Creates the instruction of a decoded opcode.
@@ -173,19 +186,6 @@ public final class ScrIscriptImporter {
      */
     private static @NotNull String getSetName(int scriptId) {
         return "iscript " + scriptId;
-    }
-
-    /**
-     * Reads the animation scripts of a storage and creates their animation library, as the game data does.
-     *
-     * @param storage the open storage
-     * @return the created library
-     * @throws IOException if {@code iscript.bin} cannot be read or is malformed
-     */
-    public static @NotNull AnimationLibrary readLibrary(@NotNull CascStorage storage) throws IOException {
-        IscriptFile iscript = IscriptFile.parse(storage.readFile(ISCRIPT_PATH));
-
-        return new ScrIscriptImporter(iscript, ScrIscriptOffsets.create(iscript)).importLibrary();
     }
 
 

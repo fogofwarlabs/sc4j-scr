@@ -29,6 +29,7 @@ public final class UnitsDat {
      * The number of units.dat entries with an infestation type, starting at unit {@code 106}.
      */
     public static final int INFESTATION_UNIT_COUNT = 96;
+
     /**
      * The {@code Graphics} column name.
      */
@@ -265,6 +266,7 @@ public final class UnitsDat {
      * The {@code StarEdit Availability Flags} column name.
      */
     public static final @NotNull String AVAILABILITY_FLAGS = "StarEdit Availability Flags";
+
     /**
      * The subunit entry of a unit type without a subunit: the entry count, the id of no unit type.
      */
@@ -277,6 +279,7 @@ public final class UnitsDat {
      * The mask that keeps the unsigned 8-bit width of a stored target acquisition range.
      */
     private static final int BYTE_MASK = 0xFF;
+
     /**
      * The alignment of the units.dat column arrays in the game's memory, where they follow each other in file order.
      */

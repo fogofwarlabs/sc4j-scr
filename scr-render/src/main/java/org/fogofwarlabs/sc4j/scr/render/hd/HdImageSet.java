@@ -16,9 +16,10 @@ import java.util.*;
 import java.util.concurrent.locks.LockSupport;
 
 /**
- * Shares uploaded HD images across scenes, with resident loading or on-demand least-recently-used eviction. Preparation runs on loader threads;
- * uploads run on a shared context or in render-thread time slices. A resident load covers the installed images and the images the mods add after
- * them ({@link ScrAddedGraphics}, as registered in the anims' resource provider when the load starts), so no game uploads one when it first draws it.
+ * Shares uploaded HD images across scenes, with resident loading or on-demand least-recently-used eviction.
+ * <p>
+ * Preparation runs on loader threads; uploads run on a shared context or in render-thread time slices. A resident load covers the installed
+ * images and the images the mods add after them ({@link ScrAddedGraphics}, as registered in the anims' resource provider when the load starts).
  */
 public final class HdImageSet implements AutoCloseable {
     /**
@@ -26,7 +27,7 @@ public final class HdImageSet implements AutoCloseable {
      */
     public static final int MEBIBYTE_SHIFT = 20;
     /**
-     * The number of image ids the set holds textures for: the WORD id space of the installed images ({@link ImagesDat#IMAGE_COUNT}) and of the
+     * The number of image IDs the set holds textures for: the WORD ID space of the installed images ({@link ImagesDat#IMAGE_COUNT}) and of the
      * images a mod adds after them ({@link ScrAddedGraphics}).
      */
     static final int IMAGE_ID_COUNT = ScrAddedGraphics.LAST_ID + 1;
@@ -84,6 +85,7 @@ public final class HdImageSet implements AutoCloseable {
 
         return texture;
     }
+
 
     private final @NotNull HdAnimations animations;
     private boolean lighting;
@@ -295,8 +297,8 @@ public final class HdImageSet implements AutoCloseable {
     }
 
     /**
-     * Sets whether the lit path's layers are uploaded. A change releases every image; a loaded (resident) set starts loading again, so a client runs
-     * {@link #continueLoad(long)} (a loading screen) before drawing.
+     * Sets whether the lit path's layers are uploaded. A change releases every image; a resident set starts loading again and needs
+     * {@link #continueLoad(long)} before drawing.
      *
      * @param lighting {@code true} for the lit path's layers
      */
@@ -306,6 +308,7 @@ public final class HdImageSet implements AutoCloseable {
         }
 
         this.releaseImages();
+
         this.lighting = lighting;
 
         if (this.resident) {
@@ -313,6 +316,7 @@ public final class HdImageSet implements AutoCloseable {
             this.loadImage             = 0;
             this.loadUploadNanoseconds = 0;
             this.loadWaitNanoseconds   = 0;
+
             this.startLoadSequence();
             this.startUploadThread();
         }
@@ -321,8 +325,9 @@ public final class HdImageSet implements AutoCloseable {
 
     /**
      * Starts loading every image: the installed images and the images the mods added to the anims' resource provider so far
-     * ({@link ScrAddedGraphics}); afterwards the images stay resident. A complete set does not load again. The loader threads start reading at once,
-     * so a caller that is busy before the first {@link #continueLoad(long)} (a game start loading its map) overlaps that work with the reads.
+     * ({@link ScrAddedGraphics}); afterwards the images stay resident. A complete set does not load again.
+     * <p>
+     * The loader threads start reading at once, before the first {@link #continueLoad(long)}.
      */
     public void startLoad() {
         this.resident = true;
@@ -335,6 +340,7 @@ public final class HdImageSet implements AutoCloseable {
 
         if (this.loadImage < this.loadImageCount) {
             this.loading = true;
+
             this.startLoadSequence();
             this.startUploadThread();
         }
@@ -529,6 +535,7 @@ public final class HdImageSet implements AutoCloseable {
      */
     public void cancelLoad() {
         this.releaseImages();
+
         this.loading               = false;
         this.resident              = false;
         this.loadImage             = 0;
@@ -547,7 +554,7 @@ public final class HdImageSet implements AutoCloseable {
      * Returns the textures of an image, uploading it if needed.
      *
      * @param image        the image ID
-     * @param streaming    {@code true} to skip an image that is not prepared yet (it is queued for the loader threads) or when this frame's upload budget is spent, {@code false} to wait for it
+     * @param streaming    {@code true} to skip an image that is not prepared yet (and queue it) or past the upload budget, {@code false} to wait
      * @param uploadBudget the upload time per frame while streaming
      * @param frame        the scene frame counter, for least-recently-used eviction
      * @param beforeUpload run before an upload (the scene flushes its batch)
@@ -608,7 +615,7 @@ public final class HdImageSet implements AutoCloseable {
      * image textures.
      *
      * @param image        the image ID
-     * @param streaming    {@code true} to skip an image that is not prepared yet (it is queued for the loader threads), {@code false} to wait for it
+     * @param streaming    {@code true} to skip an image that is not prepared yet (and queue it), {@code false} to wait for it
      * @param uploadBudget the upload time per frame while streaming
      * @param frame        the scene frame counter, for least-recently-used eviction
      * @param beforeUpload run before an upload (the scene flushes its batch)

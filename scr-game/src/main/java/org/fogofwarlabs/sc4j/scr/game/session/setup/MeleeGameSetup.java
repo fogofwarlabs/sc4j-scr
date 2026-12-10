@@ -12,6 +12,7 @@ import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayHeaderBuilder;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTypes;
+import org.fogofwarlabs.sc4j.scr.game.state.GameSetup;
 import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerSystem;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -50,10 +51,13 @@ public final class MeleeGameSetup {
     public static final int NO_COMPUTER = -1;
 
     private static final int MAXIMUM_GAME_SPEED = 6;
+
     private static final int SCENARIO_VERSION_MASK = 7;
     private static final int ORIGINAL_SCENARIO_VERSION_MAXIMUM = 4;
+
     private static final int FORCE_FLAGS_OFFSET = 16;
     private static final int FORCE_DATA_SIZE = FORCE_FLAGS_OFFSET + PlayerTable.FORCE_COUNT;
+
     private static final int SAVED_SPEED = 0x3A;
     private static final int SAVED_TEMPLATE = 0x81;
     private static final int SAVED_PLAYER_SLOT = 0;
@@ -1190,7 +1194,7 @@ public final class MeleeGameSetup {
 
     /**
      * Sets the archive of the map file the game starts from, which the game start offers to the mod's extensions
-     * ({@link org.fogofwarlabs.sc4j.scr.game.state.GameSetup#getMapArchive()}).
+     * ({@link GameSetup#getMapArchive()}).
      *
      * @param mapArchive the opened map archive, which holds this setup's scenario; shared, not copied
      */

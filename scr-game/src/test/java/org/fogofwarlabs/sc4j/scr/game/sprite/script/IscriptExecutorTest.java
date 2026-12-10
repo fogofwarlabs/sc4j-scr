@@ -149,11 +149,14 @@ final class IscriptExecutorTest {
      * The bytes at the start of {@link #LIFTED_DEATH_SCRIPT} within which a program counter stops the death frames.
      */
     private static final int LIFTED_DEATH_ENTRY_LENGTH = 2;
-
     /**
      * The offset of the {@code liftoffcondjmp} in the grounded death of a Barracks.
      */
     private static final int LIFTED_DEATH_JUMP = 31042;
+    /**
+     * The frames after which the death scripts have passed their first wait.
+     */
+    private static final int DEATH_FRAMES = 5;
 
     /**
      * The installed script that uses {@code imguluselo}.
@@ -173,21 +176,14 @@ final class IscriptExecutorTest {
     private static final int SECOND_UNDERLAY = 552;
 
     /**
-     * The frames after which the death scripts have passed their first wait.
-     */
-    private static final int DEATH_FRAMES = 5;
-
-    /**
      * The engine flame overlay a Wraith's Walking script creates; {@code images.dat} draws it only while not cloaked.
      */
     private static final int WRAITH_ENGINE_FLAME = 245;
-
     /**
      * The first overlay an Archon's Init script creates after its waits; {@code images.dat} gives it draw function {@code 0} and draws it while
      * cloaked.
      */
     private static final int ARCHON_OVERLAY = 135;
-
     /**
      * The frames after which the scripts of the tested units (Archon, Wraith) have created their overlays.
      */
@@ -205,6 +201,10 @@ final class IscriptExecutorTest {
      * The hallucination draw function.
      */
     private static final int HALLUCINATION_DRAW_FUNCTION = 16;
+    /**
+     * The image flag of an image that is not drawn.
+     */
+    private static final int HIDDEN_IMAGE_FLAG = 0x40;
 
     /**
      * The vertical position of the units created in a row.
@@ -239,13 +239,10 @@ final class IscriptExecutorTest {
      */
     private static final int MARINE_Y = 2380;
     /**
-     * The image flag of an image that is not drawn.
-     */
-    private static final int HIDDEN_IMAGE_FLAG = 0x40;
-    /**
      * The horizontal position of the Floor Missile Trap.
      */
     private static final int TRAP_X = 3000;
+
     /**
      * The iscript of the Floor Missile Trap, whose Special State 2 animation (hide) starts with {@code setspawnframe 20} and {@code wait 1}.
      */

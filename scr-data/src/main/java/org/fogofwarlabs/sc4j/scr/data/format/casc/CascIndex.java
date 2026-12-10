@@ -23,6 +23,7 @@ import java.util.Map;
  */
 public final class CascIndex {
     private static final int BYTE_MASK = 0xFF;
+
     /**
      * The length of an index file name {@code BBVVVVVVVV.idx}: bucket, version and extension.
      */

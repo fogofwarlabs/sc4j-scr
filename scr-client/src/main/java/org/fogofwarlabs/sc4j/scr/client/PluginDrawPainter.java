@@ -17,14 +17,16 @@ import org.jetbrains.annotations.Nullable;
 import java.util.Locale;
 
 /**
- * Draws the draw lists of the game's plugins ({@link ScrDrawList}) on a canvas in screen coordinates. Before the commands of a space, the client
- * sets the space's mapping ({@link #setSpace}): a space coordinate {@code v} is drawn at {@code origin + v * scale}, and line thicknesses, points
- * and texts are drawn at {@code unitScale} screen pixels per unit. Circles are drawn as polygons of about {@value #CIRCLE_SEGMENT_PIXELS} screen
- * pixels per side. Texts are drawn by the game's interface text ({@link InterfaceText#drawAligned}) in the game's interface fonts
- * ({@link InterfaceFonts}, the slot of the font's order) with the game's colour codes; without fonts no text is drawn. A text is drawn and
- * measured as the text presenter shows a map text ({@link ScrTextPresenter#presentMapText}). Pictures are uploaded once per picture instance.
+ * Draws the draw lists of the game's plugins ({@link ScrDrawList}) on a canvas in screen coordinates and measures texts for the plugins
+ * ({@link LocalDisplay.TextMeasure}).
  * <p>
- * It also measures texts for the plugins ({@link LocalDisplay.TextMeasure}).
+ * Before the commands of a space, the client sets the space's mapping ({@link #setSpace}): a space coordinate {@code v} is drawn at
+ * {@code origin + v * scale}, and line thicknesses, points and texts are drawn at {@code unitScale} screen pixels per unit. Circles are drawn as
+ * polygons of about {@value #CIRCLE_SEGMENT_PIXELS} screen pixels per side. Pictures are uploaded once per picture instance.
+ * <p>
+ * Texts are drawn by the game's interface text ({@link InterfaceText#drawAligned}) in the game's interface fonts ({@link InterfaceFonts}, the
+ * slot of the font's order) with the game's colour codes; without fonts no text is drawn. A text is drawn and measured as the text presenter
+ * shows a map text ({@link ScrTextPresenter#presentMapText}).
  */
 final class PluginDrawPainter implements ScrDrawList.Painter, LocalDisplay.TextMeasure {
     /**

@@ -27,13 +27,11 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Checks which trigger accesses of a game's EUD address space are native access failures, the live unit state that its classic regions serve, and
- * the state snapshot of its regions: their own storage, their shadows and their layout, and the state hash that follows them.
+ * Verifies the access failures, the live unit state, the state snapshot and the state hash of a game's EUD address space.
  */
 final class ClassicAddressSpaceTest {
     /**
-     * The extended Deaths address that the replay branch of the civilization defense map reads: above every region of the
-     * map.
+     * An extended Deaths address above every region of the map of the test replay.
      */
     private static final int ADDRESS_ABOVE_MAP_REGIONS = 0x28D860A8;
     /**
@@ -78,6 +76,54 @@ final class ClassicAddressSpaceTest {
     private static final int OTHER_UNMAPPED_POINTER = 0x5678;
     private static final byte @NotNull [] STAT_TEXT_FILE = {3, 0, 8, 0, 9, 0, 10, 0, 'A', 0, 'B', 0, 'C', 0};
     private static final byte @NotNull [] OTHER_STAT_TEXT_FILE = {3, 0, 8, 0, 9, 0, 10, 0, 'X', 0, 'Y', 0, 'Z', 0};
+
+    /**
+     * Writes a DWORD and checks that the state hash of the address space changes.
+     *
+     * @param space   an address space
+     * @param address the classic address of the DWORD
+     * @param value   the written DWORD
+     */
+    private static void assertWriteChangesStateHash(@NotNull ClassicAddressSpace space, int address, int value) {
+        int before = space.computeStateHash(0);
+
+        space.writeDword(address, value);
+
+        Assertions.assertNotEquals(before, space.computeStateHash(0), String.format("The write to 0x%08X changes the state hash.", address));
+    }
+
+    /**
+     * Creates an address space with regions of own storage, shadows and a stat_txt copy over a unit pool of its own, with player
+     * {@link #LOCAL_PLAYER_ID} as the local player.
+     *
+     * @param statText the table bytes the stat_txt copy is created with
+     * @return the created address space
+     */
+    private static @NotNull ClassicAddressSpace createSnapshotSpace(byte @NotNull [] statText) {
+        return createSnapshotSpace(statText, LOCAL_PLAYER_ID);
+    }
+
+    /**
+     * Creates an address space with regions of own storage, shadows and a stat_txt copy over a unit pool of its own.
+     *
+     * @param statText      the table bytes the stat_txt copy is created with
+     * @param localPlayerId the player the local player regions serve
+     * @return the created address space
+     */
+    private static @NotNull ClassicAddressSpace createSnapshotSpace(byte @NotNull [] statText, int localPlayerId) {
+        UnitPool pool = new UnitPool(UnitPool.CLASSIC_UNIT_CAPACITY);
+        ClassicAddressSpace space = new ClassicAddressSpace();
+
+        space.add(ClassicStorageRegion.createImageTableRegion());
+        space.addAll(ClassicStorageRegion.createEmulatorStorageRegions());
+        space.addAll(ClassicShadowedHostRegion.createLocalPlayerRegions(() -> localPlayerId));
+        space.add(new ClassicUnitTableRegion(pool));
+        space.add(ClassicUnitPointerRegion.createUnitListRegion(pool));
+        space.add(new ClassicStatTextRegion(statText));
+
+        return space;
+    }
+
 
     @RequiresInstallation
     @ExtendWith(GameResourcesExtension.class)
@@ -128,6 +174,7 @@ final class ClassicAddressSpaceTest {
             int markWordAddress = ClassicUnitTableRegion.BASE + (active.getIndex() - 1) * ClassicUnitTableRegion.ENTRY_SIZE + ALERT_MARK_WORD_OFFSET;
 
             active.setAlertMark(0);
+
             game.getLocalInterfaceEffects().markAttackAlertArea(active.getPositionX(), active.getPositionY());
 
             Assertions.assertAll(
@@ -291,52 +338,5 @@ final class ClassicAddressSpaceTest {
 
         Assertions.assertNotEquals(first.readDword(LOCAL_PLAYER), second.readDword(LOCAL_PLAYER), "The shadows keep the local players.");
         Assertions.assertEquals(first.computeStateHash(0), second.computeStateHash(0));
-    }
-
-    /**
-     * Writes a DWORD and checks that the state hash of the address space changes.
-     *
-     * @param space   an address space
-     * @param address the classic address of the DWORD
-     * @param value   the written DWORD
-     */
-    private static void assertWriteChangesStateHash(@NotNull ClassicAddressSpace space, int address, int value) {
-        int before = space.computeStateHash(0);
-
-        space.writeDword(address, value);
-
-        Assertions.assertNotEquals(before, space.computeStateHash(0), String.format("The write to 0x%08X changes the state hash.", address));
-    }
-
-    /**
-     * Creates an address space with regions of own storage, shadows and a stat_txt copy over a unit pool of its own, with player
-     * {@link #LOCAL_PLAYER_ID} as the local player.
-     *
-     * @param statText the table bytes the stat_txt copy is created with
-     * @return the created address space
-     */
-    private static @NotNull ClassicAddressSpace createSnapshotSpace(byte @NotNull [] statText) {
-        return createSnapshotSpace(statText, LOCAL_PLAYER_ID);
-    }
-
-    /**
-     * Creates an address space with regions of own storage, shadows and a stat_txt copy over a unit pool of its own.
-     *
-     * @param statText      the table bytes the stat_txt copy is created with
-     * @param localPlayerId the player the local player regions serve
-     * @return the created address space
-     */
-    private static @NotNull ClassicAddressSpace createSnapshotSpace(byte @NotNull [] statText, int localPlayerId) {
-        UnitPool pool = new UnitPool(UnitPool.CLASSIC_UNIT_CAPACITY);
-        ClassicAddressSpace space = new ClassicAddressSpace();
-
-        space.add(ClassicStorageRegion.createImageTableRegion());
-        space.addAll(ClassicStorageRegion.createEmulatorStorageRegions());
-        space.addAll(ClassicShadowedHostRegion.createLocalPlayerRegions(() -> localPlayerId));
-        space.add(new ClassicUnitTableRegion(pool));
-        space.add(ClassicUnitPointerRegion.createUnitListRegion(pool));
-        space.add(new ClassicStatTextRegion(statText));
-
-        return space;
     }
 }

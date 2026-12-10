@@ -65,7 +65,7 @@ final class ObserverSessionTest {
         }
 
         /**
-         * @return the observer's turns sent and not yet received back
+         * @return the local turns sent and not yet received back
          */
         @Override
         public int getTurnsInTransit() {
@@ -73,7 +73,7 @@ final class ObserverSessionTest {
         }
 
         /**
-         * Sends the observer's next turn.
+         * Sends the local participant's next turn. The transport copies the bytes; the caller may reuse the array.
          *
          * @param turn the turn bytes
          */
@@ -83,9 +83,9 @@ final class ObserverSessionTest {
         }
 
         /**
-         * Takes the observer's next turn with the host's.
+         * Takes the next turn of every participant once all of them arrived. The list and its turns stay valid until the next receive.
          *
-         * @return the turns in execution order, or {@code null} while the observer sent none
+         * @return the participants' turns in execution order, or {@code null} while a participant's turn is missing
          */
         @Override
         public @Nullable List<@NotNull PeerTurn> receiveTurns() {

@@ -8,7 +8,7 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 /**
- * Checks that the process-wide unit finder search counter belongs to the loaded game data.
+ * Checks that the unit finder search counter belongs to the loaded game data.
  */
 @RequiresInstallation
 final class UnitFinderSearchCounterTest {

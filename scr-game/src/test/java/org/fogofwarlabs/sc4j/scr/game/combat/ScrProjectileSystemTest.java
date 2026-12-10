@@ -27,9 +27,7 @@ import java.util.List;
 import java.util.function.Function;
 
 /**
- * Checks the native bullet list as the engine projectile system of an SC:R game ({@link ScrProjectileSystem}): the launch through the native
- * bullet launch at the order target of the source, the refusal of another target, the active count and the weapon of a bullet in flight, and
- * that the state snapshot of the system with the bullets restores a running game to equal ticks.
+ * Checks the bullet launch, active count and bullet weapons of {@link ScrProjectileSystem} and the snapshot round trip of the system with its bullets.
  */
 final class ScrProjectileSystemTest {
     /**

@@ -18,15 +18,17 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * Tests the room list's filter: the order of the listed rooms, the search text, the game type, the latency, the largest player count and the
- * rooms of another version, and that reset passes every room again.
+ * Verifies that the room list's filter orders the listed rooms, filters them by search text, game type, latency, largest player count and
+ * version, and passes every room again after a reset.
  */
 final class RoomFilterTest {
     private static final long GOOD_MILLISECONDS = 40;
     private static final long FAIR_MILLISECONDS = 150;
     private static final long POOR_MILLISECONDS = 320;
+
     private static final int SPEED = 6;
     private static final int MAP_SIZE = 128;
+
     private static final int TWO_PLAYERS = 2;
     private static final int FOUR_PLAYERS = 4;
     private static final int EIGHT_PLAYERS = 8;

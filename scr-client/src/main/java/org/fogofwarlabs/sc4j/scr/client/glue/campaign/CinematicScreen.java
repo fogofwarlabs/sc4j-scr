@@ -67,6 +67,7 @@ public final class CinematicScreen extends GlueScreen {
 
     private static final @NotNull String SUBTITLE_HOTKEY = "video_toggle_subtitles_hotkey";
     private static final long AUDIO_LEAD_MILLISECONDS = 500;
+
     private static final int OPAQUE_WHITE = 0xFFFFFFFF;
     private static final int CENTER_DIVISOR = 2;
     /**
@@ -89,16 +90,19 @@ public final class CinematicScreen extends GlueScreen {
     private static final @NotNull String TIME_FIELD_SEPARATOR_PATTERN = "[:,]";
     private static final char DECIMAL_POINT = '.';
     private static final char DECIMAL_COMMA = ',';
+
     /**
      * The lines of a cue block that hold its timing: the line after the index line, or the first line of a cue without an index.
      */
     private static final int NUMBERED_TIMING_LINE = 1;
     private static final int UNNUMBERED_TIMING_LINE = 0;
+
     /**
      * The fields of a timing line {@code start --> end}.
      */
     private static final int START_TIME_FIELD = 0;
     private static final int END_TIME_FIELD = 1;
+
     /**
      * The fields of a SubRip time {@code HH:MM:SS,mmm}.
      */
@@ -230,7 +234,7 @@ public final class CinematicScreen extends GlueScreen {
      * Creates a {@link CinematicScreen} instance.
      *
      * @param clips    the cinematics to play in order
-     * @param finished what follows the last one
+     * @param finished the action run after the last cinematic
      */
     public CinematicScreen(@NotNull List<Integer> clips, @NotNull Runnable finished) {
         super(NO_DIALOG, PALETTE_FOLDER, null);
@@ -378,9 +382,7 @@ public final class CinematicScreen extends GlueScreen {
         Texture frame = this.texture;
 
         if (frame != null && this.textureWidth > 0 && this.textureHeight > 0) {
-            // The classic clips (the SD set's cinematics and the Blizzard logo of every set) are SMK transcodes of 320x308
-            // frames, whose square-pixel aspect is not their picture's: they fill the original 4:3 screen. A frame narrower
-            // than 4:3 is therefore shown at 4:3; the remastered 16:9 clips keep their own aspect.
+            // Show a frame narrower than 4:3 at 4:3; wider frames keep their own aspect.
             float aspect = Math.max(this.textureWidth / (float) this.textureHeight, CLASSIC_DISPLAY_ASPECT);
             float drawnHeight = Math.min(GlueCanvas.INTERFACE_HEIGHT, width / aspect);
             float drawnWidth = drawnHeight * aspect;

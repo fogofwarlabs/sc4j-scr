@@ -44,20 +44,28 @@ final class ScrContentImporterTest {
     private static final int MARINE = 0;
     private static final int GAUSS_RIFLE = 0;
     private static final int ARMOR_UPGRADE = 1;
+
     private static final int MARINE_HIT_POINTS = 40 << 8;
     private static final int MARINE_MINERALS = 50;
     private static final int MARINE_GAS = 7;
     private static final int MARINE_FLINGY = 9;
     private static final int GAUSS_RIFLE_DAMAGE = 6;
     private static final int GAUSS_RIFLE_RANGE = 128;
-    private static final int SELECTION_SPRITE = 200;
-    private static final int SELECTION_CIRCLE = 4;
-    private static final int HEALTH_BAR = 22;
     private static final int INFESTED_TYPE = 110;
     private static final int INFESTED_VALUE = 50;
     private static final int TERRAN_UPGRADE_RACE = 1;
     private static final int ALL_RACES = 4;
     private static final int OUTSIDE_FLINGY = 255;
+
+    private static final int SELECTION_SPRITE = 200;
+    private static final int SELECTION_CIRCLE = 4;
+    private static final int HEALTH_BAR = 22;
+
+    private static final int INNER_SPLASH_RADIUS = 20;
+    private static final int UPGRADE_MINERALS = 100;
+    private static final int UPGRADE_MINERAL_FACTOR = 75;
+    private static final int UPGRADE_TIME = 4000;
+
     private static final int ADDED_DRAW_FUNCTION = 9;
     private static final int ADDED_SELECTION_CIRCLE = 3;
     private static final int ADDED_TOP_SPEED = 1234;
@@ -65,13 +73,11 @@ final class ScrContentImporterTest {
     private static final int ADDED_SPLASH_RADIUS = 40;
     private static final int OVERLAY_X = -7;
     private static final int OVERLAY_Y = 53;
-    private static final int INNER_SPLASH_RADIUS = 20;
-    private static final int UPGRADE_MINERALS = 100;
-    private static final int UPGRADE_MINERAL_FACTOR = 75;
-    private static final int UPGRADE_TIME = 4000;
+
     private static final int NAMED_IMAGE = 3;
     private static final @NotNull String IMAGE_GRP = "zerg\\avenger.grp";
     private static final @NotNull String IMAGE_SHEET = "grp/unit/zerg/avenger.grp";
+
     /**
      * The animation library of the empty DAT tables: one set without animations, which every image entry {@code 0} names.
      */
@@ -84,7 +90,8 @@ final class ScrContentImporterTest {
     }
 
     /**
-     * Creates an {@code images.tbl} of strings: the string count, the offset of each string and the strings, each ending with a zero byte.
+     * Creates an {@code images.tbl} of strings: the string count, the offset of each string and the strings, each ending with a
+     * zero byte.
      */
     private static @NotNull TblFile createImageNames(@NotNull String @NotNull ... names) throws IOException {
         ByteArrayOutputStream strings = new ByteArrayOutputStream();
@@ -179,10 +186,12 @@ final class ScrContentImporterTest {
         units.set(UnitsDat.GROUP_FLAGS, MARINE, UnitGroupFlags.TERRAN | UnitGroupFlags.MEN);
         units.set(UnitsDat.FLAGS, MARINE, UnitTypeFlags.WORKER | UnitTypeFlags.ORGANIC);
         units.set(UnitsDat.INFESTED_TYPE, INFESTED_TYPE - ScrDatKind.UNITS.getFirstType(UnitsDat.INFESTED_TYPE), INFESTED_VALUE);
+
         weapons.set(WeaponsDat.DAMAGE_AMOUNT, GAUSS_RIFLE, GAUSS_RIFLE_DAMAGE);
         weapons.set(WeaponsDat.MAXIMUM_RANGE, GAUSS_RIFLE, GAUSS_RIFLE_RANGE);
         weapons.set(WeaponsDat.DAMAGE_UPGRADE, GAUSS_RIFLE, ARMOR_UPGRADE);
         weapons.set(WeaponsDat.TARGET_FLAGS, GAUSS_RIFLE, WeaponTargetFlags.GROUND | WeaponTargetFlags.AIR);
+
         upgrades.set(UpgradesDat.RACE, ARMOR_UPGRADE, TERRAN_UPGRADE_RACE);
         upgrades.set(UpgradesDat.RACE, 0, ALL_RACES);
 
@@ -221,7 +230,7 @@ final class ScrContentImporterTest {
     }
 
     @Test
-    void a_bound_dat_table_should_write_native_values_and_their_derived_engine_values() throws IOException {
+    void bound_dat_table_writes_native_values_and_their_derived_engine_values() throws IOException {
         DatTable units = createTable(UnitsDat.createSchema());
         GameContent game = GameContent.create(importContent(units, createTable(WeaponsDat.createSchema()), createTable(UpgradesDat.createSchema())),
                                               ScrContentImporter.PLAYER_COUNT);
@@ -242,7 +251,7 @@ final class ScrContentImporterTest {
     }
 
     @Test
-    void a_bound_dat_table_should_write_mounts_targets_splash_and_upgrade_costs_of_its_game_only() throws IOException {
+    void bound_dat_table_writes_mounts_targets_splash_and_upgrade_costs_of_its_game_only() throws IOException {
         DatTable units = createTable(UnitsDat.createSchema());
         DatTable weapons = createTable(WeaponsDat.createSchema());
         DatTable upgrades = createTable(UpgradesDat.createSchema());
@@ -454,7 +463,7 @@ final class ScrContentImporterTest {
     }
 
     @Test
-    void an_added_image_should_hold_its_own_overlay_offsets() throws IOException {
+    void added_image_holds_its_own_overlay_offsets() throws IOException {
         DatTable images = createTable(ImagesDat.createSchema());
         ScrAddedImage plain = new ScrAddedImage.Builder(new VisualType(ScrContentIds.of("plain")), 0, images).build();
         ScrAddedImage image = new ScrAddedImage.Builder(new VisualType(ScrContentIds.of("with offsets")), 0, images)

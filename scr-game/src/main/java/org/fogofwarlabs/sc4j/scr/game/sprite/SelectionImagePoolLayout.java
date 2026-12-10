@@ -40,7 +40,11 @@ public final class SelectionImagePoolLayout implements PoolLayout<SpriteImage> {
     }
 
     /**
-     * @return the index of the first slot's entity: {@code 0}, the index of the first node
+     * Returns the index of the first slot's entity of the pool: the entity indices run from it up to it plus the capacity minus one.
+     * <p>
+     * The default returns {@code 1}: a one-based pool.
+     *
+     * @return {@code 0}
      */
     @Override
     public int getIndexBase() {
@@ -48,10 +52,10 @@ public final class SelectionImagePoolLayout implements PoolLayout<SpriteImage> {
     }
 
     /**
-     * Creates the entity factory of the pool of one game: the factory of the game's node storage.
+     * Creates the entity factory of the pool of one game.
      *
      * @param context the setup, the map and the systems of the new game
-     * @return the factory of the node of each slot
+     * @return the created factory
      * @throws IllegalStateException if the game has no SC:R game system
      */
     @Override
@@ -63,7 +67,7 @@ public final class SelectionImagePoolLayout implements PoolLayout<SpriteImage> {
      * Creates the slot policy of the pool of one game.
      *
      * @param context the setup, the map and the systems of the new game
-     * @return the native image policy of the game's node storage, used by this game's pool only
+     * @return the created policy, used by this game's pool only
      * @throws IllegalStateException if the game has no SC:R game system
      */
     @Override
@@ -72,10 +76,13 @@ public final class SelectionImagePoolLayout implements PoolLayout<SpriteImage> {
     }
 
     /**
-     * Creates the growth of the pool of one game.
+     * Creates how the pool of one game grows while the game runs, from the pool capacity of the setup or the definition. The growth may read the
+     * state of a system of that game when the pool grows.
+     * <p>
+     * The default returns {@link PoolGrowth#FIXED}: the pool never grows.
      *
      * @param context the setup, the map and the systems of the new game
-     * @return {@link PoolGrowth#ON_REQUEST}: the node storage grows the pool to its capacity
+     * @return {@link PoolGrowth#ON_REQUEST}
      */
     @Override
     public @NotNull PoolGrowth createGrowth(@NotNull SystemContext context) {
@@ -83,8 +90,10 @@ public final class SelectionImagePoolLayout implements PoolLayout<SpriteImage> {
     }
 
     /**
-     * Called when the pool of one game is created, before any system is attached: binds the game's node storage to the allocator and establishes
-     * it with the node capacity.
+     * Called when the pool of one game is created, before any system is attached. The layout may hand the allocator to the part of its game that
+     * restores or writes the slot state; the owner of the kind claims the same allocator ({@link org.fogofwarlabs.sc4j.engine.game.Game#claimAllocator}).
+     * <p>
+     * The default does nothing.
      *
      * @param context   the setup, the map and the systems of the new game
      * @param allocator the allocator of the created pool

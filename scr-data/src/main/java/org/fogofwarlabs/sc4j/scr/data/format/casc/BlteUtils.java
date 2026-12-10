@@ -19,10 +19,6 @@ import java.util.zip.Inflater;
  * The modes {@code E} (encrypted) and {@code F} (frame) are rejected.
  */
 public final class BlteUtils {
-    private static final int ARRAY_SIZE_MARGIN = 8;
-    private static final int CHUNK_MODE_SIZE = Byte.BYTES;
-    private static final int INFLATE_OVERFLOW_PROBE_SIZE = Byte.BYTES;
-
     private static final byte @NotNull [] MAGIC = {'B', 'L', 'T', 'E'};
     private static final int MAGIC_SIZE = MAGIC.length;
     private static final int HEADER_SIZE_FIELD_SIZE = 4;
@@ -36,6 +32,12 @@ public final class BlteUtils {
      * The offset of the decoded size inside a chunk info record; the compressed size is at offset {@code 0}.
      */
     private static final int CHUNK_DECODED_SIZE_OFFSET = 4;
+    private static final int CHUNK_MODE_SIZE = Byte.BYTES;
+
+    private static final byte MODE_UNCOMPRESSED = 'N';
+    private static final byte MODE_ZLIB = 'Z';
+
+    private static final int ARRAY_SIZE_MARGIN = 8;
     /**
      * The largest decoded size an array can hold on common JVMs.
      */
@@ -49,9 +51,7 @@ public final class BlteUtils {
 
     private static final int INFLATE_INITIAL_CAPACITY = 4096;
     private static final int INFLATE_BUFFER_SIZE = 8192;
-
-    private static final byte MODE_UNCOMPRESSED = 'N';
-    private static final byte MODE_ZLIB = 'Z';
+    private static final int INFLATE_OVERFLOW_PROBE_SIZE = Byte.BYTES;
 
     /**
      * Decodes the given BLTE container.
@@ -139,8 +139,7 @@ public final class BlteUtils {
         }
 
         if (chunkCount >= PARALLEL_MINIMUM_CHUNKS && decodedSize >= PARALLEL_MINIMUM_SIZE) {
-            // The chunks are independent streams writing disjoint ranges: a large file (an HD tileset or anim) inflates
-            // them on the common pool.
+            // The chunks are independent streams writing disjoint ranges; they inflate on the common pool.
             try {
                 IntStream.range(0, chunkCount).parallel().forEach(chunkIndex -> {
                     try {
@@ -305,6 +304,7 @@ public final class BlteUtils {
 
         return decodedChunk.toByteArray();
     }
+
 
     private BlteUtils() {
     }

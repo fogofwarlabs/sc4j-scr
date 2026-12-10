@@ -20,8 +20,8 @@ import java.io.IOException;
 import java.util.Arrays;
 
 /**
- * Verifies creep growth, recession, exhausted-record retries and overlapping providers, and that the creep variants each client draws stay out of
- * the engine state hash.
+ * Checks creep growth, recession, exhausted-record retries and overlapping providers, and that the creep variants each client draws stay out of the
+ * engine state hash.
  */
 @RequiresInstallation
 final class CreepDynamicsTest {
@@ -37,6 +37,7 @@ final class CreepDynamicsTest {
     private static final int OTHER_CREEP_SEED = 0x1357BDF;
 
     private static final int UNIT_CAPACITY = 8;
+
     private static final int CENTER = 1024;
     /**
      * The tile in the creep area that a unit occupies before the creep spreads.
@@ -91,6 +92,7 @@ final class CreepDynamicsTest {
     private static final int CREEP_VERTICAL_RADIUS = 200;
     private static final int CREEP_HORIZONTAL_WEIGHT = 25;
     private static final int CREEP_VERTICAL_WEIGHT = 64;
+
     private static final int TILE_SIZE = 32;
     private static final int HALF_TILE = 16;
 
@@ -372,7 +374,6 @@ final class CreepDynamicsTest {
             Assertions.assertEquals(0, recession.getFreeCount());
             Assertions.assertFalse(creep.retryProviderRemoval(game, ScrUnitIds.ZERG_CREEP_COLONY, CENTER, CENTER, true),
                                    "the retry rescans without a record");
-
             Assertions.assertEquals(0, recession.getCountdown());
 
             recession.update(game);

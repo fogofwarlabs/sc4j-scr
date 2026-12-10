@@ -604,7 +604,6 @@ public final class ComputerAttack {
         ComputerUnits computerUnits = this.game.getComputerUnits();
         int enemy = chosen;
 
-        // The unit-count limits for each rush kind.
         return switch (kind) {
             case RUSH_NO_PRODUCTION -> computerUnits.getTypeCount(ScrUnitIds.TERRAN_BARRACKS, enemy) == 0 &&
                                        computerUnits.getTypeCount(ScrUnitIds.ZERG_SPAWNING_POOL, enemy) == 0 &&

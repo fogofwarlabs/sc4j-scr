@@ -32,9 +32,7 @@ import java.nio.file.Path;
 import java.util.Map;
 
 /**
- * Checks Terran construction, cancellation, the end of placement for a far builder, the facing test of a builder without a ground weapon against the
- * synchronization words of a recorded LAN game, the placement of the empty type {@code 228} and the placement of the type read past the five queue
- * slots.
+ * Checks Terran construction, cancellation and placement, also of the empty type {@code 228} and of the type read past the five queue slots.
  * <p>
  * The memory layouts are the contract of the type {@code 228} test, because replays reproduce the values they give: the build time of type
  * {@code 228} is the units.dat Requirement Index of type {@code 0}, and its EUD-visible type count row is the first row of the completed type counts
@@ -44,6 +42,7 @@ import java.util.Map;
 @RequiresInstallation
 final class UnitTerranConstructionTest {
     private static final int INSTRUCTION_LIMIT = 10000;
+
     /**
      * The test player and the second human player of the construction game, and the starting resources of the test player.
      */
@@ -55,6 +54,7 @@ final class UnitTerranConstructionTest {
      * The human player slot of the running game.
      */
     private static final int HUMAN_PLAYER = 1;
+
     private static final int SITE_TILE = 10;
     private static final int DEPOT_HALF_WIDTH = 48;
     private static final int DEPOT_HALF_HEIGHT = 32;
@@ -65,16 +65,19 @@ final class UnitTerranConstructionTest {
     private static final int SCV_Y = 200;
     private static final int SECOND_SCV_X = 240;
     private static final int ENEMY_SCV_X = 260;
+
     /**
      * The divisor of the Supply Depot hit points that leaves the depot damaged.
      */
     private static final int DAMAGED_HIT_POINT_DIVISOR = 2;
+
     private static final int FAR_WORKER_X = 3200;
     private static final int FAR_WORKER_Y = 2800;
     /**
      * The distance from the far worker to its building site, beyond the reach of the placement order.
      */
     private static final int FAR_SITE_DISTANCE = 400;
+
     /**
      * The build queue index whose WORD is the energy, the first WORD after the five queue slots.
      */
@@ -84,10 +87,12 @@ final class UnitTerranConstructionTest {
     private static final int PLACE_STATE_MOVING = 1;
     private static final int CONSTRUCT_STATE_ENTERING = 3;
     private static final int CONSTRUCT_STATE_PICKING = 4;
+
     /**
      * The frames the construction may take beyond the build time before the test stops it.
      */
     private static final int CONSTRUCTION_FRAME_MARGIN = 10;
+
     /**
      * The quarters of the mineral cost that a canceled building refunds.
      */
@@ -151,6 +156,7 @@ final class UnitTerranConstructionTest {
         }
     }
 
+
     @Test
     void scv_places_charges_and_completes_building_through_construction_animation() {
         Game game = ProductionScenario.createConstructionGame(gameData);
@@ -185,7 +191,6 @@ final class UnitTerranConstructionTest {
         Assertions.assertSame(scv, depot.getParentUnit());
         Assertions.assertEquals(INCOMPLETE_BUILDING_ORDER, depot.getPrimaryOrder());
         Assertions.assertNotNull(player);
-
         Assertions.assertEquals(STARTING_MINERALS - units.get("Mineral Cost", ScrUnitIds.TERRAN_SUPPLY_DEPOT), player.getMinerals());
         Assertions.assertEquals(EMPTY_UNIT_TYPE, scv.getFirstBuildQueueType());
         Assertions.assertEquals(0, scv.getStatus() & UnitStatusFlags.GROUND_UNIT);
@@ -194,13 +199,11 @@ final class UnitTerranConstructionTest {
         Sprite constructingSprite = scv.getSpriteOrNull();
 
         Assertions.assertNotNull(constructingSprite);
-
         Assertions.assertEquals(expectedElevation, constructingSprite.getElevationLevel());
 
         OrderPool.Order constructionOrder = scv.getFirstOrder();
 
         Assertions.assertNotNull(constructionOrder);
-
         Assertions.assertEquals(RESET_COLLISION_ORDER, constructionOrder.getOrderId());
 
         int buildTime = units.get("Build Time", ScrUnitIds.TERRAN_SUPPLY_DEPOT);
@@ -225,7 +228,6 @@ final class UnitTerranConstructionTest {
         UnitAccounting completedBuildingAccounting = game.getPlayerTable().getUnitAccounting();
 
         Assertions.assertNotNull(completedBuildingAccounting);
-
         Assertions.assertEquals(1, completedBuildingAccounting.getCompletedTypeCount(ScrUnitIds.TERRAN_SUPPLY_DEPOT, PLAYER));
     }
 
@@ -250,7 +252,6 @@ final class UnitTerranConstructionTest {
 
         Assertions.assertNotNull(building);
         Assertions.assertNotNull(player);
-
         Assertions.assertEquals(EMPTY_UNIT_TYPE, building.getUnitId());
         Assertions.assertEquals(Integer.divideUnsigned(units.getHitPoints(ScrUnitIds.NONE), CONSTRUCTION_START_DIVISOR), building.getHitPoints());
         Assertions.assertEquals(units.getRequirementIndex(ScrUnitIds.TERRAN_MARINE), building.getRemainingBuildTime());
@@ -319,7 +320,6 @@ final class UnitTerranConstructionTest {
 
         Assertions.assertNotNull(depot);
         Assertions.assertNotNull(player);
-
         Assertions.assertEquals(SUPPLY_DEPOT_TYPE, depot.getUnitId());
         Assertions.assertEquals(STARTING_MINERALS - units.getMineralCost(ScrUnitIds.TERRAN_SUPPLY_DEPOT), player.getMinerals());
         // Emptying the current queue slot writes the empty type into the energy.

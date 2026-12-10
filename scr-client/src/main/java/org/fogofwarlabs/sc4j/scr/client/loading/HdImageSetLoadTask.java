@@ -35,7 +35,7 @@ public final class HdImageSetLoadTask implements LoadingTask {
     }
 
     /**
-     * @return the text shown on the loading screen, for example {@code "Loading graphics"}
+     * @return the text shown on the loading screen
      */
     @Override
     public @NotNull String getTitle() {
@@ -52,9 +52,9 @@ public final class HdImageSetLoadTask implements LoadingTask {
 
 
     /**
-     * Does up to about {@code budgetNanoseconds} of work on the render thread (with the graphics context current).
+     * Does up to about {@code budgetNanoseconds} of work on the render thread with the graphics context current.
      *
-     * @param budgetNanoseconds the time after which the call returns
+     * @param budgetNanoseconds the time budget in nanoseconds
      * @return the progress from {@code 0} to {@code 1}
      */
     @Override
@@ -72,7 +72,7 @@ public final class HdImageSetLoadTask implements LoadingTask {
         float progress = this.images.continueLoad(budgetNanoseconds);
 
         if (!this.images.isLoading()) {
-            // Every .anim file read by the load is garbage now (up to 90 MB each); a collection returns the heap it grew.
+            // Collects the .anim file buffers the load read (up to 90 MB each).
             System.gc();
             LOGGER.debug("HD PRELOAD: {0}{1}, {2} images in {3} ms, {4} MB textures (uploads {5} ms, waiting for reads {6} ms)",
                          this.images.getQuality().name(),

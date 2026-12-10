@@ -8,11 +8,12 @@ import org.fogofwarlabs.sc4j.engine.client.scene.SceneSwitcher;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Shows the SC:R client's loading over the scene it interrupts, which it covers on the switcher ({@link SceneSwitcher#cover}): while the client's
- * loading runs ({@link LoadingService}), the pass advances it within its budget and updates the glue's loading panel, and the frame draws the
- * covered scene's loading look (the glue's screen with its loading panel, the panel over the game frame, or the loading bar). The covered scene
- * ({@link SceneSwitcher#getCoveredScene}) stays open and takes the window's input and the frame limit; the switcher's switches while the loading
- * runs replace it. Once the loading finished, the scene uncovers the covered scene, which runs the rest of the pass.
+ * Shows the SC:R client's loading over the scene it interrupts, which it covers on the switcher ({@link SceneSwitcher#cover}).
+ * <p>
+ * While the client's loading runs ({@link LoadingService}), the pass advances it within its budget and updates the glue's loading panel, and the
+ * frame draws the covered scene's loading look (the glue's screen with its loading panel, the panel over the game frame, or the loading bar).
+ * The covered scene ({@link SceneSwitcher#getCoveredScene}) stays open and takes the window's input and the frame limit; the switcher's switches
+ * while the loading runs replace it. Once the loading finished, the scene uncovers the covered scene, which runs the rest of the pass.
  */
 final class LoadingScene extends ScrClientScene {
     /**

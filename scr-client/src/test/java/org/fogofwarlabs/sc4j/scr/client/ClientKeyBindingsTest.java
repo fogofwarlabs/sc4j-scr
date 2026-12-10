@@ -87,7 +87,7 @@ final class ClientKeyBindingsTest {
     }
 
     /**
-     * Checks that the commands reach what the keys did.
+     * Checks that the chat-line commands reach the debug view, the console player and the replay file dialog.
      */
     @Test
     void prompt_commands_reach_former_key_features() throws SettingValuesException {

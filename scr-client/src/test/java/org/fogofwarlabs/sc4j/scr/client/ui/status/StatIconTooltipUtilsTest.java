@@ -72,7 +72,8 @@ final class StatIconTooltipUtilsTest {
             Assertions.assertNotNull(unitTable);
 
             int weapon = unitTable.get("Ground Weapon", ScrUnitIds.TERRAN_MARINE);
-            String damage = StatIconTooltipUtils.build(new ScrGameView(game), text, marine, new StatusPanel.Icon(ICON_FRAME, StatusPanel.Icon.WEAPON, weapon));
+            String damage = StatIconTooltipUtils.build(new ScrGameView(game), text, marine,
+                                                       new StatusPanel.Icon(ICON_FRAME, StatusPanel.Icon.WEAPON, weapon));
             String name = text.getString(weapons.get("Label", weapon));
 
             Assertions.assertTrue(damage.startsWith(name + "\nDamage: " + weapons.get("Damage Amount", weapon)), damage);

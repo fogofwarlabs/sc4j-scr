@@ -120,6 +120,7 @@ final class OrderExhaustionTest {
         gameData = null;
     }
 
+
     /**
      * Creates a {@link Unit} instance as a completed unit without orders, adopted by the computer when the computer owns it.
      *
@@ -199,6 +200,7 @@ final class OrderExhaustionTest {
     void releaseGame() {
         runtime = null;
     }
+
 
     @Test
     void exhausted_order_pool_preserves_the_queue_and_records_owner_status_without_random_use() {

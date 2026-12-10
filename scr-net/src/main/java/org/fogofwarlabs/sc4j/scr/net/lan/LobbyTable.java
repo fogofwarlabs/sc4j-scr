@@ -24,8 +24,8 @@ import java.util.*;
  * {@code 0x4a} with the map's template, and the lobby data {@code 0x69} with the slot colors and locks.
  * <p>
  * It derives both messages from a map and game options ({@link #create}), checks the slot requests (races, colors, computers, forces,
- * observers), applies the host's slot changes and gives the table the game start resolves ({@link #createResolutionTable(RoomGameOptions)}). The room
- * that holds it sends the changed slots to its players.
+ * observers), applies the host's slot changes and gives the table the game start resolves
+ * ({@link #createResolutionTable(RoomGameOptions)}). The room that holds it sends the changed slots to its players.
  */
 public final class LobbyTable {
     /**
@@ -180,11 +180,12 @@ public final class LobbyTable {
     private static final int WORD_MASK = 0xFFFF;
 
     /**
-     * Creates a {@link LobbyTable} instance of a new game's lobby from a map and game options, before any player takes a slot: the lobby
-     * map load (template records from {@code OWNR}/{@code SIDE}; a selectable race {@code 5} becomes {@code 7} and sets the slot's settings
-     * byte; slots {@code 8..11} cleared; forces), then the game creation: outside Use Map Settings the playable types become open slots and
-     * the forces clear, the types are saved, the game type's teams are applied, and the live table is the template with closed observer
-     * slots. The lobby data takes the map's colors from its {@code CRGB} section.
+     * Creates a {@link LobbyTable} instance of a new game's lobby from a map and game options, before any player takes a slot.
+     * <p>
+     * The template records come from {@code OWNR} and {@code SIDE} (a selectable race {@code 5} becomes {@code 7} and sets the slot's
+     * settings byte) with the map forces; slots {@code 8..11} are cleared. Outside Use Map Settings the playable types become open slots and
+     * the forces clear. The types are saved, the game type's teams are applied, and the live records are the template records with closed
+     * observer slots. The lobby data takes the map's colors from its {@code CRGB} section.
      *
      * @param map     the scenario
      * @param options the game options
@@ -367,8 +368,8 @@ public final class LobbyTable {
      * {@code 1} leaves the color to the player; mode {@code 0} fixes it to Random, mode {@code 2} to the map's own RGB color
      * ({@link #COLOR_MAP_SPECIFIED}), any other mode to the color index of the triple's third byte (Random above {@code 0x15}). Every fixed
      * color is locked, so the color request check refuses changes. A map color also keeps the slot out of the network color pass, and a
-     * loaded {@code CRGB} section sets the custom color flag that a Use Map Settings game needs to keep its colors. Without the section a
-     * Use Map Settings lobby keeps and locks every slot's map color.
+     * loaded {@code CRGB} section sets the custom color flag. Without the section a Use Map Settings lobby keeps and locks every slot's map
+     * color.
      *
      * @param map     the scenario
      * @param options the game options
@@ -467,11 +468,11 @@ public final class LobbyTable {
     }
 
     /**
-     * Creates a {@link LobbyResolution.Table} instance of the lobby table the game start resolves from a game settings
-     * message, the lobby records and the lobby data. Every record keeps its player id, an open record that names the player
-     * who released it too, so the game's player records carry it. The observer records keep the ids and names of their
-     * observers. The template forces a reset restores are a team game's team forces ({@link RoomGameOptions#getTeamForce}), else
-     * the map forces of {@code 0x4a}. The table is a new game's: a saved game's start gives an id only to a human.
+     * Creates a {@link LobbyResolution.Table} instance of the lobby table the game start resolves from a game settings message, the lobby
+     * records and the lobby data. Every record keeps its player id, also an open record that names the player who released it. The observer
+     * records keep the ids and names of their observers. The template forces a reset restores are a team game's team forces
+     * ({@link RoomGameOptions#getTeamForce}), else the map forces of {@code 0x4a}. The table is a new game's: a saved game's start gives an
+     * id only to a human.
      *
      * @param options      the game options
      * @param gameSettings the game settings message {@code 0x4a}
@@ -611,6 +612,18 @@ public final class LobbyTable {
             case SLOT_OPEN -> index >= PlayerTable.PLAYABLE_PLAYER_SLOTS ? TYPE_OBSERVER_OPEN : TYPE_OPEN;
             default -> PlayerTypes.CLOSED;
         };
+    }
+
+    /**
+     * Checks whether a swap command names two slots that can swap: both bytes are player or observer slot IDs ({@link PlayerSlots#isPlayerId})
+     * and they differ.
+     *
+     * @param first  the first slot byte
+     * @param second the second slot byte
+     * @return {@code true} if the two slots can swap, {@code false} otherwise
+     */
+    public static boolean isSwapAllowed(int first, int second) {
+        return PlayerSlots.isPlayerId(first) && PlayerSlots.isPlayerId(second) && first != second;
     }
 
     /**
@@ -932,8 +945,7 @@ public final class LobbyTable {
 
     /**
      * Checks whether a slot may take a color: not the reserved color, not a color the tileset hides, neither the color of another slot of
-     * type {@code 1}, {@code 2}, {@code 5} or {@code 6} nor one similar to it. The lobby screen's color picker grays out the colors that are
-     * not.
+     * type {@code 1}, {@code 2}, {@code 5} or {@code 6} nor one similar to it.
      *
      * @param color the color, {@code 0..}{@link #COLOR_DEFAULT}
      * @param slot  the slot, {@code 0..7}
@@ -1451,13 +1463,14 @@ public final class LobbyTable {
      * ({@link #setComputersInHumanSlotsAllowed}), takes the slot's map race instead, and a computer Random only where the player chooses the
      * race. A changed player slot whose color is not locked returns to {@link #COLOR_DEFAULT}. In a team game the whole force changes (a
      * computer only when no human is in it).
+     * <p>
+     * The state is refused for an unknown state, a computer in an observer slot, the host's slot, or a human in the force for a computer.
      *
      * @param options   the game options
      * @param index     the record index
      * @param state     the slot state
      * @param hostIndex the record index of the host's slot, {@code -1} when the host holds none
-     * @return the record indexes whose records changed, in slot order, or {@code null} when the state is refused (an unknown state, a computer
-     *         in an observer slot, the host's slot, a human in the force for a computer)
+     * @return the record indexes whose records changed, in slot order, or {@code null} when the state is refused
      */
     public @Nullable List<Integer> applySlotState(@NotNull RoomGameOptions options, int index, int state, int hostIndex) {
         if (state > SLOT_CLOSED || index >= PlayerTable.PLAYABLE_PLAYER_SLOTS && state == SLOT_COMPUTER || index == hostIndex) {
@@ -1507,18 +1520,6 @@ public final class LobbyTable {
         }
 
         return changed;
-    }
-
-    /**
-     * Checks whether a swap command names two slots that can swap: both bytes are player or observer slot IDs ({@link PlayerSlots#isPlayerId})
-     * and they differ.
-     *
-     * @param first  the first slot byte
-     * @param second the second slot byte
-     * @return {@code true} if the two slots can swap, {@code false} otherwise
-     */
-    public static boolean isSwapAllowed(int first, int second) {
-        return PlayerSlots.isPlayerId(first) && PlayerSlots.isPlayerId(second) && first != second;
     }
 
     /**

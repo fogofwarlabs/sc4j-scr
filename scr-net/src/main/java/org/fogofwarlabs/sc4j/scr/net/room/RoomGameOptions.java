@@ -191,8 +191,7 @@ public final class RoomGameOptions {
     }
 
     /**
-     * Finds the force a team game gives a player slot: the teams fill slots {@code 0..} team by team, {@link #getSlotsPerTeam()} slots
-     * each.
+     * Finds the force a team game gives a player slot: the teams fill slots {@code 0..} team by team, {@link #getSlotsPerTeam()} slots each.
      *
      * @param slot the player slot
      * @return the slot's team force from {@code 1}, or {@code 0} for a slot outside the teams or when the options are not a team game

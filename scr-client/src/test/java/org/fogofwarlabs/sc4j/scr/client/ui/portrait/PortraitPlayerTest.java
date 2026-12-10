@@ -38,6 +38,26 @@ final class PortraitPlayerTest {
     private static final long LOAD_TIMEOUT_MILLISECONDS = 10_000;
     private static final int MARINE_PORTRAIT = 0;
 
+    private static @NotNull String readShownFile(@NotNull PortraitPlayer player, int portrait) throws Exception {
+        return new String(waitForFrame(player, portrait).getClip().getFrame(0), StandardCharsets.US_ASCII);
+    }
+
+    private static PortraitPlayer.@NotNull Frame waitForFrame(@NotNull PortraitPlayer player, int portrait) throws Exception {
+        long end = System.currentTimeMillis() + LOAD_TIMEOUT_MILLISECONDS;
+
+        while (System.currentTimeMillis() < end) {
+            PortraitPlayer.Frame frame = player.update(portrait, 0);
+
+            if (frame != null && !player.isLoading()) {
+                return frame;
+            }
+
+            Thread.sleep(1);
+        }
+
+        throw Exceptions.newAssertionError("The portrait clip did not load.");
+    }
+
     @Test
     void added_portrait_plays_its_clips_from_the_mod_files() throws Exception {
         Map<String, byte[]> files = new HashMap<>();
@@ -93,29 +113,10 @@ final class PortraitPlayerTest {
             player.show(unit, MARINE_PORTRAIT, 0);
 
             Assertions.assertNotNull(waitForFrame(player, MARINE_PORTRAIT).getPath());
-            Assertions.assertTrue(waitForFrame(player, MARINE_PORTRAIT).getPath().startsWith(SD_PREFIX), "An installed portrait plays installed clips");
+            Assertions.assertTrue(waitForFrame(player, MARINE_PORTRAIT).getPath().startsWith(SD_PREFIX),
+                                  "An installed portrait plays installed clips");
 
             Assertions.assertNull(player.update(portrait + 1, 0), "An id past the added portraits shows no portrait");
         }
-    }
-
-    private static @NotNull String readShownFile(@NotNull PortraitPlayer player, int portrait) throws Exception {
-        return new String(waitForFrame(player, portrait).getClip().getFrame(0), StandardCharsets.US_ASCII);
-    }
-
-    private static PortraitPlayer.@NotNull Frame waitForFrame(@NotNull PortraitPlayer player, int portrait) throws Exception {
-        long end = System.currentTimeMillis() + LOAD_TIMEOUT_MILLISECONDS;
-
-        while (System.currentTimeMillis() < end) {
-            PortraitPlayer.Frame frame = player.update(portrait, 0);
-
-            if (frame != null && !player.isLoading()) {
-                return frame;
-            }
-
-            Thread.sleep(1);
-        }
-
-        throw Exceptions.newAssertionError("The portrait clip did not load.");
     }
 }

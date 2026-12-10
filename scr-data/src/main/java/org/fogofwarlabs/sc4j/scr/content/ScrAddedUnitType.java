@@ -42,6 +42,7 @@ public final class ScrAddedUnitType {
      * The last command card position.
      */
     public static final int LAST_BUTTON_POSITION = 9;
+
     /**
      * The wireframe or command icon frame of a type that shows its wireframe type's.
      */

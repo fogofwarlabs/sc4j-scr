@@ -24,8 +24,8 @@ import java.util.List;
 import java.util.function.BooleanSupplier;
 
 /**
- * Checks the cloak views and draw functions of seen and unseen cloaked images, the seen decloak fade of own units and their turrets, and the fog
- * level of explored tiles of {@link WorldSceneExtraction}.
+ * Verifies the cloak views and draw functions of seen and unseen cloaked images, the seen decloak fade of own units and their turrets, and the
+ * fog level of explored tiles of {@link WorldSceneExtraction}.
  */
 final class WorldSceneExtractionTest {
     /**

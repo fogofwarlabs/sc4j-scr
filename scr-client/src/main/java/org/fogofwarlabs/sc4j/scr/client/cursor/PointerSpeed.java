@@ -82,7 +82,7 @@ public final class PointerSpeed {
     }
 
     /**
-     * Gives the original speed back (the window went away or the program ends).
+     * Writes the original speed back, for example when the window closes or the program ends.
      */
     public void restore() {
         this.writeSpeedIfChanged(this.originalSpeed);

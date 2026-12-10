@@ -154,6 +154,7 @@ public final class TriggersSampleDefinition extends SampleDefinition<TriggersSam
         byte[] localStorage = new byte[LOCAL_BYTES];
         byte[] multiplayerStorage = new byte[Byte.BYTES];
         byte[] replayStorage = new byte[Byte.BYTES];
+
         ByteBuffer cycle = ByteBuffer.wrap(cycleStorage).order(ByteOrder.LITTLE_ENDIAN);
         ByteBuffer waits = ByteBuffer.wrap(waitStorage).order(ByteOrder.LITTLE_ENDIAN);
         ByteBuffer local = ByteBuffer.wrap(localStorage).order(ByteOrder.LITTLE_ENDIAN);

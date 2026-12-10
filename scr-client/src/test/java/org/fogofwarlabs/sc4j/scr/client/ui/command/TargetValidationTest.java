@@ -30,11 +30,12 @@ import java.io.IOException;
 import java.nio.file.Path;
 
 /**
- * Checks that a ground click of a technology targeting mode in a live melee game passes the target test and sends the order.
+ * Verifies that a ground click of a technology targeting mode in a live melee game passes the target test and sends the order.
  */
 @RequiresInstallation
 final class TargetValidationTest {
     private static final int CENTER_DIVISOR = 2;
+
     private static final @NotNull String MAP = "(2)Bottleneck.scm";
     private static final @NotNull String PLAYER_NAME = "tester";
     private static final @NotNull String PLAYER_RACE = "terran";
@@ -42,6 +43,7 @@ final class TargetValidationTest {
     private static final int START_SLOT = 0;
     private static final int GAME_SPEED_SETTING = 4;
     private static final int REPLAY_SPEED = 1;
+
     private static final int SETTLE_FRAMES = 2;
     private static final int COMMAND_FRAMES = 3;
 
@@ -66,11 +68,7 @@ final class TargetValidationTest {
      */
     private static @NotNull ClientSession startMelee() throws IOException {
         Path installationDirectory = ExternalInput.INSTALLATION.getPath();
-
-        Assertions.assertNotNull(installationDirectory);
-
         Path map = ExternalInput.INSTALLATION.resolveFile(ExternalInput.MAPS_FOLDER, MAP);
-
         MeleeGameSetup setup = MeleeGameSetup.load(map, PLAYER_NAME, PLAYER_RACE, COMPUTER_RACE, START_SLOT, GameSpeed.FASTEST);
         ClientSession session = ClientSession.startMelee(installationDirectory, map, setup, ClientSessionScenario.GAME_SEED, null);
 
@@ -193,7 +191,6 @@ final class TargetValidationTest {
             session.stepFrame(false);
         }
     }
-
 
     @Test
     void spider_mines_ground_click_sends_the_place_mine_order() throws IOException {

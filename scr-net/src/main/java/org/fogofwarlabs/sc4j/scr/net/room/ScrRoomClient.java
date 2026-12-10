@@ -215,8 +215,8 @@ public interface ScrRoomClient extends AutoCloseable {
     boolean isHost();
 
     /**
-     * Sets the game flags of the next hosted game (bit {@code 0} custom hotkeys disabled, bit {@code 2} the original unit
-     * limits), which its advertisement carries.
+     * Sets the game flags of the next hosted game (bit {@code 0} custom hotkeys disabled, bit {@code 2} the original unit limits), which its
+     * advertisement carries.
      *
      * @param gameFlags the flags
      */
@@ -231,6 +231,15 @@ public interface ScrRoomClient extends AutoCloseable {
      * @throws IllegalArgumentException if the turn rate is neither one of {@link #TURN_RATES} nor {@link #DYNAMIC_TURN_RATE}
      */
     void setTurnRate(int turnRate);
+
+    /**
+     * Tells whether the host chooses the network turn rate of its games ({@link #setTurnRate}).
+     *
+     * @return {@code true} if the turn rate is chosen, {@code false} if the games run at a turn rate of their own
+     */
+    default boolean isTurnRateChosen() {
+        return true;
+    }
 
     /**
      * Returns the latency bars of a room slot's player in this client's game.
@@ -259,8 +268,7 @@ public interface ScrRoomClient extends AutoCloseable {
     @Nullable Path getMapPath();
 
     /**
-     * Sets the folder a joiner searches for the saved game an advertisement names and the kind of its files. Takes
-     * effect for the next join.
+     * Sets the folder a joiner searches for the saved game an advertisement names and the kind of its files. Takes effect for the next join.
      *
      * @param directory the multiplayer saved game folder, or {@code null} for none (a saved game then cannot be joined)
      * @param kind      the kind of the client's multiplayer saved games
@@ -307,8 +315,8 @@ public interface ScrRoomClient extends AutoCloseable {
     void host(@NotNull String gameName, @NotNull HostedMap map, @NotNull RoomGameOptions options, int speed, int port) throws IOException;
 
     /**
-     * Hosts a multiplayer saved game using its saved lobby and advertised save id. Each machine uses the map in its own
-     * saved file; the host does not start a map transfer.
+     * Hosts a multiplayer saved game using its saved lobby and advertised save id. Each machine uses the map in its own saved file; the host
+     * does not start a map transfer.
      *
      * @param gameName the advertised game name
      * @param saved    the saved game

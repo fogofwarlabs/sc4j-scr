@@ -20,12 +20,13 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 
 /**
- * Checks the production gate failure texts and the mineral shortage against replay state.
+ * Verifies the production gate failure texts and the mineral shortage against replay state.
  */
 @RequiresInstallation
 final class ProductionGateTest {
     private static final @NotNull String REPLAY = GameTestResources.REPLAY_TVT_BAEKDUDAEGAN;
     private static final int REPLAY_START_FRAME = 6000;
+
     private static final int TERRAN = 1;
     private static final int PROTOSS = 2;
 

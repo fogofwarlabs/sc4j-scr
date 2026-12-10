@@ -143,8 +143,8 @@ public final class ScrTerrainGrid {
     /**
      * Checks whether ground units can stand on a walk cell.
      * <p>
-     * Stored flags decide creep and fully walkable tiles before any cache or resource read; a partially walkable tile reads the retained graphics
-     * WORD before acquiring the tileset.
+     * The stored tile flags decide creep tiles and tiles that are not partially walkable; only a partially walkable tile reads the graphics cache
+     * WORD and then the tileset.
      *
      * @param walkX the horizontal walk cell
      * @param walkY the vertical walk cell

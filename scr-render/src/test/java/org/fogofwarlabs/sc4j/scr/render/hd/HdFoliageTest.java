@@ -19,11 +19,13 @@ final class HdFoliageTest {
      * A Jungle dirt tile (CV5 group {@code 2}, megatile {@code 5}) whose foliage table entry has a spawn chance.
      */
     private static final int DIRT_TILE = 0x24;
+
     /**
      * The width and height of the placed map in tiles.
      */
     private static final int MAP_SIZE = 64;
     private static final int GAME_SEED = 12345;
+
     /**
      * The record flags of a visible foliage, a placed anchor and a blocked tile.
      */

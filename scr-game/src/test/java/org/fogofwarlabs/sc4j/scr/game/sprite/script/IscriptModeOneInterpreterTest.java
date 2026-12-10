@@ -36,6 +36,11 @@ final class IscriptModeOneInterpreterTest {
      */
     private static final int RANDOM_SEED = 0x1234567;
     /**
+     * The pool slot of the scratch unit.
+     */
+    private static final int UNIT_POOL_INDEX = 1;
+
+    /**
      * The random source of {@code randcondjmp}.
      */
     private static final int CONDITION_JUMP_RANDOM_SOURCE = 7;
@@ -47,10 +52,6 @@ final class IscriptModeOneInterpreterTest {
      * The number of random numbers one {@code randcondjmp} draws.
      */
     private static final int JUMP_DRAW_COUNT = 1;
-    /**
-     * The pool slot of the scratch unit.
-     */
-    private static final int UNIT_POOL_INDEX = 1;
 
     /**
      * The opcodes that consume their operands and fall through in mode one.

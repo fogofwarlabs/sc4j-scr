@@ -36,7 +36,6 @@ final class EudDatRegionTest {
             Assertions.assertEquals(100 << 8, game.getUnits().get("Hit Points", ScrUnitIds.TERRAN_MARINE), "The write changes the game's array.");
             Assertions.assertEquals(40 << 8, installed.getUnits().get("Hit Points", ScrUnitIds.TERRAN_MARINE),
                                     "The installed tables stay unchanged.");
-
             Assertions.assertEquals(game.getUnits().get("Placement Box Width", ScrUnitIds.TERRAN_MARINE) |
                                     game.getUnits().get("Placement Box Height", ScrUnitIds.TERRAN_MARINE) << 16,
                                     space.readDword(UNITS_PLACEMENT_BOX));

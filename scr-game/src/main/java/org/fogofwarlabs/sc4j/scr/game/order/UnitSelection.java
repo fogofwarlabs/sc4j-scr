@@ -30,14 +30,13 @@ import java.util.Objects;
 
 /**
  * Executes the selection commands against the persistent unit pool: the selection changes in packet order, the hotkey records (control groups and the
- * recent-selection history) with their timestamps, and the scope accounting of the production statistics. Handles are resolved through the pool; this
- * state does not create units or infer handles from CHK serials or provisional list positions.
+ * recent-selection history) with their timestamps, and the scope accounting of the production statistics. Handles are resolved through the pool;
+ * this state creates no units.
  * <p>
  * A stored or recalled selection-history record takes the current timestamp: the low WORD of the game's turn count ({@link Game#getTurnCount()}),
  * which the session counts and which does not follow the frame counter.
  * <p>
- * Callers establish the zeroed selection, history and accounting state and the supplied context. The command recording of a live game, after the
- * dispatch of every command, belongs to the session, which records the executed commands ({@code LiveGame}). One simulation thread owns this state.
+ * The state starts zeroed. The command recording of a live game belongs to the session. One simulation thread owns this state.
  * <p>
  * In a team game a command has two identities ({@link #beginCommand}): the owner of the units it commands and the slot of the selection and hotkeys
  * it uses. A teammate's selection marks its units with the dashed team circle count in the sprite flags {@link Sprite#FLAG_TEAM_SELECTION_CIRCLE_1}
@@ -423,12 +422,12 @@ public final class UnitSelection implements SnapshotContributor {
     }
 
     /**
-     * Checks the complete represented handler path without applying its effects.
+     * Checks whether a selection request is supported: runs the checks of {@link #execute} without applying its effects.
      *
      * @param game        the game
      * @param command     the decoded selection request
      * @param playerIndex the full resolved command player DWORD
-     * @return {@code true} if the path is represented, {@code false} otherwise
+     * @return {@code true} if the request is supported, {@code false} otherwise
      * @throws NullPointerException  if the world was built without game data
      * @throws IllegalStateException if a requested unit to insert, other than a Nuclear Missile of a replacing selection, has no sprite
      */
@@ -443,7 +442,7 @@ public final class UnitSelection implements SnapshotContributor {
     }
 
     /**
-     * Applies a supported selection request after checking all required effects.
+     * Applies a selection request after its checks: the selection change, the team marks, the selection-history record and the scope accounting.
      * <p>
      * The request is unsupported when the local slot of a team selection names no represented player record or every history timestamp is
      * {@code 0xFFFF}.
@@ -694,11 +693,11 @@ public final class UnitSelection implements SnapshotContributor {
     }
 
     /**
-     * Removes a retired or hidden unit from active selections without issuing a selection command. Control-group and history handles remain available
-     * for their normal stale-handle checks.
+     * Removes a unit that leaves the game or hides from every selection and clears its team marks, outside a selection command. The control groups
+     * and the selection history keep its handle.
      *
      * @param game the game whose sprites hold the team marks
-     * @param unit the unit being deselected by its lifecycle
+     * @param unit the unit to deselect
      * @throws IllegalArgumentException if the unit is not in the unit pool
      */
     public void removeUnit(@NotNull Game game, @NotNull Unit unit) {
@@ -868,7 +867,7 @@ public final class UnitSelection implements SnapshotContributor {
      * The team marks of the selections are local state; the restore links them again ({@link SelectionImages#rebuildNodes}).
      *
      * @param reader the reader of the snapshot
-     * @throws IOException if the snapshot ends early or does not fit the game, or a command identity, pool index or timestamp lies outside its range
+     * @throws IOException if the snapshot ends early or its values do not fit this part
      */
     @Override
     public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
@@ -1206,7 +1205,7 @@ public final class UnitSelection implements SnapshotContributor {
         }
 
         if (teamMarks) {
-            // The handlers' order: the clear or each removal, then each insertion.
+            // Unmarks the cleared or removed units first, then marks each inserted unit.
             if (clearsMarks) {
                 this.unmarkSelection(game, this.selections[slot]);
             }

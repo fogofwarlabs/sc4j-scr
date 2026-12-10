@@ -421,6 +421,9 @@ public final class UnitResearch {
 
     /**
      * Finds the single selected unit of the request's player: the unit of a selection of one unit.
+     *
+     * @param request the request of the command
+     * @return the selected unit, or {@code null} if the selection is empty or holds more than one unit
      */
     private @Nullable Unit findSingleSelectedUnit(@NotNull ActionRequest request) {
         int owner = request.getPlayer().getIndex();

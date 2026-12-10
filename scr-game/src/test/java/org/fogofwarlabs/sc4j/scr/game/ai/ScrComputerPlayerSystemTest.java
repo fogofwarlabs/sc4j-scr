@@ -20,9 +20,7 @@ import java.io.IOException;
 import java.util.function.Function;
 
 /**
- * Tests the SC:R computer player system: it is the game's engine computer player system, its step is the computer phase of the world
- * phases, a playable slot whose player is a computer has the controller of the computer-player phase, and its state snapshot restores the
- * computer-player phase of a running game to equal ticks.
+ * Checks that the SC:R computer player system runs in the computer phase, controls the computer slots and restores its snapshot.
  */
 final class ScrComputerPlayerSystemTest {
     private static final int SCHEDULER_COUNTER_COUNT = 8;
@@ -30,8 +28,9 @@ final class ScrComputerPlayerSystemTest {
 
     private static final int HUMAN_SLOT = 0;
     private static final int COMPUTER_SLOT = 1;
+
     /**
-     * The position of the computer step among the world phases: after the creep phase.
+     * The position of the computer step among the world phases, after the creep phase.
      */
     private static final int COMPUTER_PHASE_POSITION = 1;
 

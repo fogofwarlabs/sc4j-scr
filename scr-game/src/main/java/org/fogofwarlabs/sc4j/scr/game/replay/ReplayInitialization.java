@@ -39,7 +39,9 @@ public final class ReplayInitialization {
     public static final int NO_MUSIC_RACE = -1;
 
     private static final int BYTE_MASK = 0xFF;
+
     private static final int NO_CAMPAIGN_MISSION = 0;
+
     /**
      * The console race of a replay or observer start.
      */
@@ -375,8 +377,8 @@ public final class ReplayInitialization {
     }
 
     /**
-     * Sets the cheat flags of the previous game of the process, of which the game keeps {@link GameCheats#KEPT_FLAGS}; {@code 0}, as for the first game
-     * of a process, unless set. Call it before the replay starts.
+     * Sets the cheat flags of the previous game of the process, of which the game keeps {@link GameCheats#KEPT_FLAGS}; {@code 0}, as for the
+     * first game of a process, unless set. Call it before the replay starts.
      *
      * @param previousCheatFlags the cheat flags at the end of the previous game
      */
@@ -413,11 +415,11 @@ public final class ReplayInitialization {
 
     /**
      * Makes the trigger evaluation of replay playback use the first human replay player ({@link #findNativeReplayLocalPlayer})
-     * instead of player {@code 8}, as the interactive replay viewer does: the trigger local-player branches (Display Text
-     * Message, Transmission, Play WAV, Center View, Minimap Ping, leaderboards, the outcome display) then present that
-     * player's triggers, and a Transmission of that player arms the wall-clock portrait timer
-     * ({@link TransmissionPortraitTimer}). Headless comparison runs keep player {@code 8}, so they need no host clock. Unit
-     * selection and unit creation keep the replay identity {@link #getLocalPlayer()}. Call it before the replay starts.
+     * instead of player {@code 8}: the trigger local-player branches (Display Text Message, Transmission, Play WAV, Center View,
+     * Minimap Ping, leaderboards, the outcome display) then present that player's triggers, and a Transmission of that player
+     * arms the wall-clock portrait timer ({@link TransmissionPortraitTimer}). Without this call the triggers use player
+     * {@code 8} and need no host clock. Unit selection and unit creation keep the replay identity {@link #getLocalPlayer()}.
+     * Call it before the replay starts.
      *
      * @throws IllegalStateException if this is a live game
      */

@@ -35,6 +35,7 @@ final class PlayerColorStartTest {
     private static final @NotNull String SCENARIO = "staredit\\scenario.chk";
     private static final @NotNull String HOST_NAME = "host";
     private static final int SEED = 0x1234567;
+
     private static final int HOST_SLOT = 0;
     private static final int HOST_PLAYER = 0;
     /**
@@ -42,6 +43,8 @@ final class PlayerColorStartTest {
      */
     private static final int MAP_COLOR_SLOT = 1;
     private static final int MELEE_FORCE = 1;
+    private static final LobbyResolution.@NotNull Options FIXED_START_MELEE = new LobbyResolution.Options(true, false, 0, true, false);
+
     /**
      * The generated {@code COLR} section: the slots take the colors {@code 3, 9, 2, 0, 11, 5, 6, 7}.
      */
@@ -58,7 +61,6 @@ final class PlayerColorStartTest {
      * The opaque alpha of a custom color.
      */
     private static final int OPAQUE_ALPHA = 0xFF;
-    private static final LobbyResolution.@NotNull Options FIXED_START_MELEE = new LobbyResolution.Options(true, false, 0, true, false);
 
     /**
      * Reads the map data of a Brood War test map with a section appended, which the map loaders read after the map's own sections (its own
@@ -155,6 +157,7 @@ final class PlayerColorStartTest {
 
         return table;
     }
+
 
     @Test
     void the_map_color_section_remaps_the_rows_of_the_game_and_of_its_replay() throws IOException {

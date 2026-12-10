@@ -30,6 +30,7 @@ final class UnitBurrowingTest {
      * The pool index of the created unit.
      */
     private static final int UNIT_POOL_INDEX = SelectedUnitScenario.UNIT_POOL_INDEX;
+
     /**
      * The selected sprite flag, which unburrowing keeps.
      */
@@ -65,6 +66,7 @@ final class UnitBurrowingTest {
 
         return SelectedUnitScenario.createGame(gameData, unitType);
     }
+
 
     @Test
     void update_unburrowing_should_clear_only_the_burrowed_sprite_flag() {

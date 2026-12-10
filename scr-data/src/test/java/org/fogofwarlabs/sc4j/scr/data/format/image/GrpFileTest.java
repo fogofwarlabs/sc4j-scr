@@ -83,7 +83,8 @@ final class GrpFileTest {
             expected[transparentCount + 4] = 9;
             expected[transparentCount + 5] = 11;
 
-            Assertions.assertArrayEquals(expected, GrpFile.parse(data.array()).decodeFrame(0).getPixels(), "Transparent length: " + transparentCount);
+            Assertions.assertArrayEquals(expected, GrpFile.parse(data.array()).decodeFrame(0).getPixels(),
+                                         "Transparent length: " + transparentCount);
         }
     }
 

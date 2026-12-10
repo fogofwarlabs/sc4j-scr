@@ -20,8 +20,8 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Tests the interface sheet frames of the installation and the added ones of a mod: an added command icon or wireframe frame decodes from the
- * mod's file of the asset set (the SD file where the mod gives none), at its interface size, while the installed frames stay the installed ones.
+ * Checks that an added command icon or wireframe frame of {@link InterfaceAssets} decodes from the mod's file of the asset set, or the SD file
+ * where the mod gives none, at its interface size, and that the installed frames stay unchanged.
  */
 @RequiresInstallation
 final class InterfaceAssetsTest {
@@ -31,13 +31,16 @@ final class InterfaceAssetsTest {
     private static final @NotNull String SD_WIREFRAME = "wirefram-sd.dds.grp";
     private static final @NotNull String GROUP_WIREFRAME = "grpwire-sd.dds.grp";
     private static final @NotNull String TRANSPORT_WIREFRAME = "tranwire-sd.dds.grp";
+
     private static final int ICON_SIZE = 32;
     private static final int ICON_VISIBLE_SIZE = 28;
     private static final int WIREFRAME_HEIGHT = 64;
     private static final int GROUP_WIREFRAME_HEIGHT = 32;
     private static final int CELL_COUNT = 6;
+
     private static final int HD2_SCALE = 2;
     private static final int HD_SCALE = 4;
+
     private static final int TILESET = 0;
 
     private static byte @NotNull [] createSheet(int width, int height, int scale) {
@@ -47,6 +50,7 @@ final class InterfaceAssetsTest {
 
         return ImageFileWriterUtils.encodeDdsGrp(scale, List.of(ImageFileWriterUtils.encodeDxt5(width, height, rgba, true)));
     }
+
 
     @Test
     void added_sheet_frames_decode_from_the_mod_files_of_the_asset_set() throws IOException {

@@ -3043,8 +3043,14 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         float y = control.getY() + (control.getHeight() - boxHeight) / 2f;
         Wireframe wireframe = Wireframe.createSlotWireframe(unit, units, model.getView().getUnitQueries()::getMaximumHitPoints);
 
-        this.drawWireframe(console, loaded, wireframe, model.getView().requireGameData().getWireframe(wireframe.getFrame()), sheet, x, y, boxWidth,
-                           boxHeight, !sheet.equals(WIREFRAME_SHEET));
+        this.drawWireframe(console,
+                           loaded,
+                           wireframe,
+                           model.getView().requireGameData().getWireframe(wireframe.getFrame()),
+                           sheet,
+                           x, y,
+                           boxWidth, boxHeight,
+                           !sheet.equals(WIREFRAME_SHEET));
     }
 
     /**
@@ -3350,7 +3356,8 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
      * @param control the bar control
      * @param percent the control value, {@code 0..100}
      */
-    private void drawProgressBar(@NotNull ConsoleLayout console, @NotNull InterfaceAssets loaded, @NotNull DialogLayout.Control control, int percent) throws IOException {
+    private void drawProgressBar(@NotNull ConsoleLayout console, @NotNull InterfaceAssets loaded,
+                                 @NotNull DialogLayout.Control control, int percent) throws IOException {
         String folder = this.getConsoleFolder();
 
         this.painter.begin(console, loaded);
@@ -3598,7 +3605,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
                                          DialogPainter.CODE_TEXT);
         }
 
-        // The vision column's two-line header (RTEXT 28, 29); event 14/10 hides only the alliance header 27 in a replay.
+        // The vision column's two-line header (RTEXT 28, 29); a replay hides only the alliance header 27.
         for (int header : VISION_HEADERS) {
             ControlDefinition control = ScrDialogControlUtils.findControl(definition, header);
 
@@ -4022,13 +4029,12 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
             this.drawPopupBox(popup, dialog, AllianceDialog.FIRST_VISION + row, "", hovered, sheet);
         }
 
-        this.drawPopupBox(popup,
-                          dialog,
-                          AllianceDialog.ALLIED_VICTORY,
-                          controls == null ? "" : popup.getControlString(ScrDialogControlUtils.findControl(definition, AllianceDialog.ALLIED_VICTORY),
-                                                                         controls::get),
-                          hovered,
-                          sheet);
+        String alliedVictoryText = controls == null
+                                   ? ""
+                                   : popup.getControlString(ScrDialogControlUtils.findControl(definition, AllianceDialog.ALLIED_VICTORY),
+                                                            controls::get);
+
+        this.drawPopupBox(popup, dialog, AllianceDialog.ALLIED_VICTORY, alliedVictoryText, hovered, sheet);
         this.drawPopupButtons(popup, dialog, "allyfltr-1", "allyfltr-2", sheet);
     }
 
@@ -4213,7 +4219,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
 
             if (icon != null) {
                 icon.setVisible(shown != null);
-                // Answers the hit test (14/4) while visible, also on the LTEXT stat icons 9..12.
+                // The icon takes hit tests while visible, also on the LTEXT stat icons 9..12.
                 icon.setHitTestable();
             }
         }
@@ -4240,7 +4246,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
     private @NotNull DialogLayout placePopup(@NotNull DialogLayout dialog, @NotNull ConsoleLayout console) {
         int left = InterfaceTransform.getCenteredDialogLeft(console.getInterfaceWidth());
         // A popup is centered in the game view: in a window taller than the interface it moves up by half the view's
-        // extension, in whole interface rows so that drawing and hit tests share the placement.
+        // extension, in whole interface rows.
         int top = -Math.round(console.getViewExtension() / 2 / console.getScale());
 
         if (left <= 0 && top == 0) {
@@ -4316,6 +4322,26 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         this.messageArea   = area;
         this.textPresenter = presenter;
         this.textTarget    = target;
+    }
+
+    /**
+     * @return the text listener of the installed message lines, which chooses what the message area draws, or {@code null} before
+     *         {@link #installMessageLines}
+     */
+    public MessageLines.@Nullable TextListener getMessageTextListener() {
+        return this.messageArea;
+    }
+
+    /**
+     * Draws the message area of the installed message lines again from their line memory ({@link MessageAreaTexts#redraw}), after the lines
+     * changed without notifying it, such as by a restore of the game or a seek; nothing happens before {@link #installMessageLines}.
+     */
+    public void redrawMessages() {
+        MessageAreaTexts area = this.messageArea;
+
+        if (area != null) {
+            area.redraw();
+        }
     }
 
     /**
@@ -4491,8 +4517,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         }
 
         PortraitPlayer.Frame frame = player.update(shownPortrait, this.portraitMode == PORTRAITS_STILL ? this.portraitStillClock : clock);
-        // Timer 2 of the portrait control (id 2, 30 ms) on the shared timer list; it acts while a portrait is shown (and the
-        // portrait unit), which this frame confirms.
+        // The static timer of the portrait control on the shared timer list acts while a portrait is shown, which this frame confirms.
         PortraitStatic noise = player.getStatic();
 
         this.portraitShown = true;
@@ -4647,8 +4672,10 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
 
         float scale = console.getScale();
 
-        this.renderer.drawTexture(this.pictureTextures.findTexture(this.renderer, picture), console.toScreenX(x), console.toScreenY(y),
-                                  image.getWidth() * scale, image.getHeight() * scale, WHITE_RGBA);
+        this.renderer.drawTexture(this.pictureTextures.findTexture(this.renderer, picture),
+                                  console.toScreenX(x), console.toScreenY(y),
+                                  image.getWidth() * scale, image.getHeight() * scale,
+                                  WHITE_RGBA);
     }
 
 
@@ -4758,7 +4785,8 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
 
         int minimap = console.getDialog(console.getMinimap()).getDialog().getHoveredId();
 
-        if (minimap == TERRAIN_BUTTON || this.multiplayerButtons && !this.layoutReplay && (minimap == MESSAGE_BUTTON || minimap == VISION_BUTTON)) {
+        if (minimap == TERRAIN_BUTTON ||
+            this.multiplayerButtons && !this.layoutReplay && (minimap == MESSAGE_BUTTON || minimap == VISION_BUTTON)) {
             return console.getMinimap().getControl(minimap);
         }
 
@@ -4770,7 +4798,8 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
     /**
      * Measures text and cost bounds, fits the background above the command control, then draws text and ordered cost icons and values.
      */
-    private void paintCommandTooltip(@NotNull Tooltip shown, @NotNull ConsoleLayout console, int slot, @NotNull ButtonTooltip tooltip) throws IOException {
+    private void paintCommandTooltip(@NotNull Tooltip shown, @NotNull ConsoleLayout console,
+                                     int slot, @NotNull ButtonTooltip tooltip) throws IOException {
         InterfaceFont font = shown.getFont();
         InterfaceAssets loaded = this.assets;
 
@@ -4822,7 +4851,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
 
         shown.drawBackground(console, left, top, right, bottom);
 
-        // Draws within the clip words of the measure, relative to the tooltip origin.
+        // The text uses the measured clip, relative to the tooltip origin.
         InterfaceText.drawUnwrapped(this.renderer,
                                     console,
                                     font,
@@ -5132,8 +5161,9 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
                                         light);
         } else if (width < MINIMAP_BITMAP_SIDE) {
             this.renderer.fillRectangle(console.toScreenX(left - 1), console.toScreenY(top), scale, drawnHeight * scale, light);
-            this.renderer.fillRectangle(console.toScreenX(left + drawnWidth - 1 + MINIMAP_RIGHT_BORDER_GROWTH), console.toScreenY(top), scale,
-                                        drawnHeight * scale, dark);
+            this.renderer.fillRectangle(console.toScreenX(left + drawnWidth - 1 + MINIMAP_RIGHT_BORDER_GROWTH), console.toScreenY(top),
+                                        scale, drawnHeight * scale,
+                                        dark);
         } else if (height < MINIMAP_BITMAP_SIDE) {
             this.renderer.fillRectangle(console.toScreenX(left), console.toScreenY(top - 1), drawnWidth * scale, scale, light);
             this.renderer.fillRectangle(console.toScreenX(left), console.toScreenY(top + drawnHeight), drawnWidth * scale, scale, dark);
@@ -5326,7 +5356,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         InterfaceImageCache.Sprite squareFull = this.images.getImage(loaded, ObserverConsoleUtils.SQUARE_FULL);
         int interfaceHeight = ConsoleLayout.INTERFACE_HEIGHT;
 
-        // With draw flags 0x16 and tint (1, 1, 1, 1); each frame only while the page shows its pane.
+        // Each frame is drawn only while the page shows its pane.
         if (this.sideBar.isShown(ReplaySideBar.Pane.MINIMAP)) {
             this.drawObserverFrame(console, minimapFrame, 0, interfaceHeight - minimapFrame.getHeight(), minimapFrame.getWidth(), 1);
 
@@ -5380,7 +5410,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         // The observer path hides the statres slots but not the countdown control -10.
         this.drawCountdown(model, console, viewport);
 
-        // DisplayReplayControl hides every statbtn child.
+        // A hidden replay pane hides every statbtn child.
         if (this.sideBar.isShown(ReplaySideBar.Pane.REPLAY)) {
             this.drawCommandCard(model, console, loaded);
         }
@@ -5630,7 +5660,8 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
      * @param itemLefts the item lefts by {@code STATISTICS_*_ITEM} index, filled by the call
      * @return the left of the name, the left of the row
      */
-    private float placeStatisticsRow(@NotNull ObserverStatistics.Row row, float right, float icon, float font, float css, float @NotNull [] itemLefts) {
+    private float placeStatisticsRow(@NotNull ObserverStatistics.Row row, float right, float icon, float font, float css,
+                                     float @NotNull [] itemLefts) {
         ResourceRowLayout layout = this.resourceLayout;
         String[] values = {Integer.toString(row.getApm()),
                            row.getSupplyUsed() + STATISTICS_SUPPLY_SEPARATOR + row.getSupplyMaximum(),
@@ -5795,7 +5826,8 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
      * @param placement the masked placement
      * @throws IOException if the art cannot be decoded
      */
-    private void drawMaskedArt(@NotNull ConsoleLayout console, @NotNull InterfaceAssets loaded, int race, @NotNull ScrConsolePlacement placement) throws IOException {
+    private void drawMaskedArt(@NotNull ConsoleLayout console, @NotNull InterfaceAssets loaded,
+                               int race, @NotNull ScrConsolePlacement placement) throws IOException {
         if (this.maskedArt == null || this.maskedArtRace != race) {
             this.maskedArt       = loaded.decodeConsole(race);
             this.maskedArtRace   = race;

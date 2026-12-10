@@ -374,7 +374,7 @@ public final class GameCursor implements AutoCloseable {
     }
 
     /**
-     * Sets the platform pointer that shows the cursor from now on ({@code null}: draw it into the frame). The previous surface is not closed.
+     * Sets the platform pointer that shows the cursor, or {@code null} to draw the cursor into the frame. The previous surface is not closed.
      *
      * @param surface the platform pointer, or {@code null}
      */
@@ -397,7 +397,7 @@ public final class GameCursor implements AutoCloseable {
      * Returns the frame layout of a cursor from its classic {@code cursor/<name>.grp} header, read once per name.
      *
      * @param name the classic cursor asset name
-     * @return the width and height of the union of the frame rectangles, then each frame's offset from the union's corner; empty if no valid layout could be read
+     * @return the width and height of the union of the frame rectangles, then each frame's offset in it; empty without a valid layout
      */
     private int @NotNull [] getLayout(@NotNull String name) {
         return this.layouts.computeIfAbsent(name, this.layoutReader);
@@ -449,7 +449,7 @@ public final class GameCursor implements AutoCloseable {
 
 
     /**
-     * Makes the platform pointer invisible over the window, for frames that show no cursor; without a surface there is nothing to do.
+     * Hides the platform pointer over the window for frames that show no cursor; does nothing without a surface.
      */
     public void hide() {
         if (this.surface != null) {

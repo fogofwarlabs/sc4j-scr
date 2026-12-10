@@ -29,13 +29,16 @@ import java.nio.ByteOrder;
 final class ComputerLifecycleHookTest {
     private static final int TOWN_POSITION_X = 3808;
     private static final int TOWN_POSITION_Y = 2384;
+
     private static final int TRAINED_SLOT = 1;
     private static final int OBSERVER_SLOT = 2;
     private static final int MINERAL_SLOT = 3;
     private static final int WORKER_SLOT = 2;
+
     private static final int SCENARIO_POSITION = 320;
     private static final int THREE_TURRETS = 3;
     private static final int FOUR_TURRETS = 4;
+
     private static final int BUILDING_POOL_COUNT = 1000;
     private static final int GUARD_POOL_COUNT = 1000;
     private static final int BUILDING_RECORD_SIZE = 0x2C;
@@ -48,6 +51,7 @@ final class ComputerLifecycleHookTest {
      * The bytes of the two guard list heads of one owner.
      */
     private static final int OWNER_GUARD_HEADS_SIZE = Integer.BYTES * 2;
+
     private static final int SAVED_BUILDING_WORD = 0x0E;
     private static final int SAVED_GUARD_WORD = 0x0A;
     private static final int SAVED_TOWN_BYTE = 0x1F;
@@ -66,6 +70,7 @@ final class ComputerLifecycleHookTest {
     private interface ProducerCase {
         void run(@NotNull Game game, @NotNull ComputerPlayerPhase phase, @NotNull Unit producer);
     }
+
 
     @Test
     void notify_queue_slot_cleared_should_clear_only_trained_slot_of_building_record() {
@@ -377,6 +382,7 @@ final class ComputerLifecycleHookTest {
         }
     }
 
+
     private void runTurretCase(int turretCount, boolean exhaustBuildings, boolean queueTurret, boolean existingTarget, boolean addsGuard) throws IOException {
         try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
             ReplayRuntime runtime = RunningGameScenario.start(data);
@@ -514,6 +520,9 @@ final class ComputerLifecycleHookTest {
 
     /**
      * Runs the check with a computer Marine holding a military record and with a computer Firebat holding a guard record.
+     *
+     * @param check the check run with each producer
+     * @throws IOException if the game data cannot be loaded
      */
     private void runRecordProducerCases(@NotNull ProducerCase check) throws IOException {
         try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {

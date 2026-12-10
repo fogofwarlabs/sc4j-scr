@@ -22,8 +22,7 @@ import java.io.IOException;
 import java.util.Arrays;
 
 /**
- * Creates walkable test terrain, a map whose tiles and miniatures are all walkable with its terrain contours, and the stacked-unit world on it: a
- * Drone and an Egg at one position, which the unstacking and the unit finder tests separate.
+ * Creates maps whose tiles and miniatures are all walkable, their terrain contours and a stacked-unit world of a Drone and an Egg at one position.
  */
 public final class WalkableTerrainScenario {
     /**

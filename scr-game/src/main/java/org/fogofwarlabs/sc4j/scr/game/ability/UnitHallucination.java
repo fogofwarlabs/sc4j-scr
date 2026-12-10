@@ -143,8 +143,7 @@ public final class UnitHallucination {
         int unitType = unit.getUnitId();
 
         if (unitType > ScrUnitIds.NONE && !units.isAddedType(unitType)) {
-            throw Exceptions.newUnsupportedOperationException("Hallucination of unit type {0} past {1} is not modeled.",
-                                                              unitType, ScrUnitIds.NONE);
+            throw Exceptions.newUnsupportedOperationException("Hallucination of unit type {0} past {1} is not modeled.", unitType, ScrUnitIds.NONE);
         }
 
         int specialFlags = units.getFlags(unitType);
@@ -214,7 +213,6 @@ public final class UnitHallucination {
                 continue;
             }
 
-            // The first modifier data is cleared with the modifier.
             image.setFlags(image.getFlags() | SpriteImage.FLAG_REDRAW);
             image.setModifier(SpriteImage.MODIFIER_HALLUCINATION);
             image.setModifierData1(0);

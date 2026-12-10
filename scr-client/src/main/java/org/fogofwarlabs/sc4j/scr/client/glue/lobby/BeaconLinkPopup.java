@@ -47,6 +47,7 @@ abstract class BeaconLinkPopup extends GluePopup {
     private static final int TITLE_TOP = 6;
     private static final int TITLE_HEIGHT = 20;
     private static final int LIST_TOP = TITLE_TOP + TITLE_HEIGHT;
+
     /**
      * The text field and the buttons ({@code 8} between the field's row and the buttons' row; the buttons of a row {@code 2} % of its width
      * apart). The note line (the screens' small text, a line of {@code 14}, {@code 4} below the list and above the field) is a hint, or a
@@ -118,8 +119,10 @@ abstract class BeaconLinkPopup extends GluePopup {
     }
 
     /**
-     * Returns the width of the buttons that share a row's width ({@code .sideBySideButtons}) and the space between them.
+     * Returns the width of each button of a row whose buttons share the row's width ({@code .sideBySideButtons}) with gaps between them.
      *
+     * @param buttons  the buttons of the row
+     * @param rowWidth the row's width
      * @return the width of each button
      */
     private static int getButtonWidth(@NotNull List<Button> buttons, int rowWidth) {
@@ -173,13 +176,6 @@ abstract class BeaconLinkPopup extends GluePopup {
     }
 
     /**
-     * Clears the selected row.
-     */
-    final void clearSelection() {
-        this.rows.setSelection(WebRowList.NO_SELECTION);
-    }
-
-    /**
      * @return the text typed into the input
      */
     final @NotNull String getInputText() {
@@ -226,6 +222,14 @@ abstract class BeaconLinkPopup extends GluePopup {
      * @return the number of list rows
      */
     abstract int getRowCount();
+
+
+    /**
+     * Clears the selected row.
+     */
+    final void clearSelection() {
+        this.rows.setSelection(WebRowList.NO_SELECTION);
+    }
 
     /**
      * Draws a list row.

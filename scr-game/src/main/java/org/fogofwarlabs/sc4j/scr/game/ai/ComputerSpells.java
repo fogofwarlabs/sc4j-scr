@@ -194,11 +194,13 @@ public final class ComputerSpells {
         return switch (ScrUnitIds.requireValid(game.requireGameData().getBaseType(unit.getUnitId()))) {
             case ScrUnitIds.TERRAN_GHOST -> spells.castGhost();
             case ScrUnitIds.TERRAN_SCIENCE_VESSEL -> spells.castScienceVessel();
-            case ScrUnitIds.TERRAN_BATTLECRUISER -> spells.attempt(ScrOrderIds.FIRE_YAMATO_GUN, ScrTechIds.YAMATO_GUN, spells::findYamatoTarget, true) == CAST;
+            case ScrUnitIds.TERRAN_BATTLECRUISER -> spells.attempt(ScrOrderIds.FIRE_YAMATO_GUN, ScrTechIds.YAMATO_GUN,
+                                                                   spells::findYamatoTarget, true) == CAST;
             case ScrUnitIds.TERRAN_MEDIC -> spells.castMedic();
             case ScrUnitIds.ZERG_QUEEN -> spells.castQueen();
             case ScrUnitIds.ZERG_DEFILER -> spells.castDefiler();
-            case ScrUnitIds.PROTOSS_CORSAIR -> spells.attempt(ScrOrderIds.CAST_DISRUPTION_WEB, ScrTechIds.DISRUPTION_WEB, spells::findDisruptionWebTarget, true) == CAST;
+            case ScrUnitIds.PROTOSS_CORSAIR -> spells.attempt(ScrOrderIds.CAST_DISRUPTION_WEB, ScrTechIds.DISRUPTION_WEB,
+                                                              spells::findDisruptionWebTarget, true) == CAST;
             case ScrUnitIds.PROTOSS_DARK_ARCHON -> spells.castDarkArchon();
             case ScrUnitIds.PROTOSS_HIGH_TEMPLAR -> spells.castHighTemplar();
             case ScrUnitIds.PROTOSS_ARBITER -> spells.castArbiter();
@@ -342,7 +344,7 @@ public final class ComputerSpells {
     }
 
     /**
-     * Returns whether the primary order already is the spell order with this target, the stop after every search.
+     * Returns whether the primary order already is the spell order with this target.
      */
     private boolean isRepeated(int order, @Nullable Unit target) {
         return this.caster.getPrimaryOrder() == order && this.caster.getOrderTargetUnit() == target;
@@ -399,7 +401,6 @@ public final class ComputerSpells {
         return this.campaign ? LONG_RADIUS : SHORT_RADIUS;
     }
 
-    // Acceptance tests
 
     /**
      * Returns whether the target is a visible, detected enemy that is not an Interceptor, Spider Mine or Scarab and not
@@ -451,8 +452,6 @@ public final class ComputerSpells {
         return sum > NUKE_SUM_LIMIT;
     }
 
-    // Splash sums
-
     /**
      * Returns whether a splash is worthwhile, the tail of the splash tests: the enemy sum within {@code 96} pixels of the target
      * must exceed {@code 249} unless the forced flag is set, and twice the allied sum must stay below it.
@@ -495,8 +494,6 @@ public final class ComputerSpells {
 
         return Integer.compareUnsigned(own * OWN_STRENGTH_FACTOR, enemy) < 0;
     }
-
-    // Unit helpers
 
     /**
      * Returns whether the target's order target is owned by a playable player and is not an enemy.
@@ -550,8 +547,6 @@ public final class ComputerSpells {
         return this.units.hasEntry(type) && (this.units.getFlags(type) & UnitTypeFlags.ORGANIC) != 0;
     }
 
-
-    // Caster branches
 
     /**
      * Casts Lockdown, then a nuclear strike through a ready Nuclear Silo when the owner's nuke rate allows one.
@@ -794,7 +789,6 @@ public final class ComputerSpells {
         return this.attempt(ScrOrderIds.CAST_RECALL, ScrTechIds.RECALL, this::findRecallTarget, true) == CAST;
     }
 
-    // Common steps
 
     /**
      * Runs one spell attempt: {@link #canCast}, the search, the repeated-order stop and {@link #issueSpell}.
@@ -820,7 +814,6 @@ public final class ComputerSpells {
         return last ? STOP : NEXT;
     }
 
-    // Searches
 
     private @Nullable Unit findLockdownTarget() {
         return this.game.getComputerResources().findAround(this.caster, this.getCampaignRadius(), this::acceptLockdown);

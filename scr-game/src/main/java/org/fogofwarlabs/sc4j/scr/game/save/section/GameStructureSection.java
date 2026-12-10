@@ -18,7 +18,7 @@ import java.nio.ByteOrder;
  * <p>
  * The writer updates elapsed seconds using the frame duration and {@link GameContext#getElapsedSecondsBase()}. A restore writes the saved bytes
  * through their owners and establishes the saved elapsed-time base. It writes each bound of a trigger location whole
- * ({@link ScrTriggerContext#writeLocationBound}), so the region listeners hear one change for each changed bound.
+ * ({@link ScrTriggerContext#writeLocationBound}); the region listeners hear one change for each changed bound.
  */
 public final class GameStructureSection implements SaveSection {
     /**

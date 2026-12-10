@@ -32,15 +32,13 @@ import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.Arrays;
 import java.util.HexFormat;
 
 /**
- * Checks placement searches and predicates, movement destination writes and moves against captured results, and partial walkability
- * through the initialized graphics cache and fixed saved tile storage.
+ * Checks the placement searches, movement destination writes, moves and terrain point walkability of {@link UnitPositioning}.
  */
 @RequiresInstallation
 final class UnitPositioningTest {
@@ -56,19 +54,18 @@ final class UnitPositioningTest {
      * The tileset of the test maps.
      */
     private static final int TILESET = 0;
-
     private static final int MAP_DIMENSION = 64;
     private static final int MAP_TILE_COUNT = MAP_DIMENSION * MAP_DIMENSION;
-    private static final int PLACEMENT_MAP_DIMENSION = 8;
-    private static final int PLACEMENT_MAP_TILE_COUNT = PLACEMENT_MAP_DIMENSION * PLACEMENT_MAP_DIMENSION;
-    private static final int PLACEMENT_UNIT_CAPACITY = 8;
     private static final int WALKABLE_TILE = 0x10000;
     private static final int CREEP_TILE = 0x400000;
-
     /**
      * A negative coordinate that signed division by the tile size still places in the first tile.
      */
     private static final int SIGNED_DIVISION_POINT = -31;
+
+    private static final int PLACEMENT_MAP_DIMENSION = 8;
+    private static final int PLACEMENT_MAP_TILE_COUNT = PLACEMENT_MAP_DIMENSION * PLACEMENT_MAP_DIMENSION;
+    private static final int PLACEMENT_UNIT_CAPACITY = 8;
     /**
      * The tileset of the placement map: {@code 3} CV5 groups of {@code 52} bytes, and {@code 1} VF4 record of walkable mini-tiles.
      */
@@ -102,39 +99,40 @@ final class UnitPositioningTest {
     private static final int UNIT_RECORD_FILL = 0xA5;
 
     private static final int STOP_ORDER = 1;
-    private static final int FLYING_STATUS = 4;
-    private static final int NO_COLLIDE_STATUS = 0x200000;
-    private static final int STATUS_CASE_COUNT = 4;
-
-    /**
-     * The status case bits of a flying candidate and of a flying incoming unit.
-     */
-    private static final int CANDIDATE_FLYING = 2;
-    private static final int INCOMING_FLYING = 1;
     /**
      * The order and order state of a destroyed unit.
      */
     private static final int DIE_ORDER = 0;
     private static final int DESTROYED_DIE_STATE = 1;
 
+    private static final int FLYING_STATUS = 4;
+    private static final int NO_COLLIDE_STATUS = 0x200000;
+    private static final int STATUS_CASE_COUNT = 4;
+    /**
+     * The status case bits of a flying candidate and of a flying incoming unit.
+     */
+    private static final int CANDIDATE_FLYING = 2;
+    private static final int INCOMING_FLYING = 1;
+
+    /**
+     * The pool index of the first blocker; the other blockers follow it in the pool.
+     */
+    private static final int FIRST_BLOCKER_POOL_INDEX = 1;
     /**
      * The pool index and the position of the unit whose placement is searched; the blockers precede it in the pool.
      */
     private static final int SEARCHER_POOL_INDEX = 5;
     private static final int SEARCHER_POSITION = 64;
     /**
+     * The path collision flag of a unit below the air elevation level.
+     */
+    private static final int GROUND_ELEVATION_PATH_FLAG = 1;
+    /**
      * The position an earlier use leaves on the stand-in unit.
      */
     private static final int STALE_STAND_IN_X = 700;
     private static final int STALE_STAND_IN_Y = 900;
-    /**
-     * The number of captured placement search cases.
-     */
-    private static final int PLACEMENT_CASE_COUNT = 1056;
-    /**
-     * The pool index of the first blocker; the other blockers follow it in the pool.
-     */
-    private static final int FIRST_BLOCKER_POOL_INDEX = 1;
+
     /**
      * The columns of the blocker and destination case tables: unit type, horizontal and vertical position, and the blocker status.
      */
@@ -142,15 +140,16 @@ final class UnitPositioningTest {
     private static final int CASE_X_COLUMN = 1;
     private static final int CASE_Y_COLUMN = 2;
     private static final int BLOCKER_STATUS_COLUMN = 3;
+
+    /**
+     * The number of captured placement search cases.
+     */
+    private static final int PLACEMENT_CASE_COUNT = 1056;
     /**
      * The indexes of the horizontal and vertical coordinate in the search result.
      */
     private static final int RESULT_X_INDEX = 0;
     private static final int RESULT_Y_INDEX = 1;
-    /**
-     * The path collision flag of a unit below the air elevation level.
-     */
-    private static final int GROUND_ELEVATION_PATH_FLAG = 1;
     /**
      * The coordinates preset in the search result before each case.
      */
@@ -172,6 +171,7 @@ final class UnitPositioningTest {
     private static final int CREATION_OWNER = 3;
     private static final int CREATION_LOCAL_PLAYER = 0;
     private static final int CREATION_INSTRUCTION_LIMIT = 512;
+
     private static final int MOVED_X = 700;
     private static final int MOVED_Y = 900;
     private static final int FIXED_POINT_SHIFT = 8;
@@ -184,15 +184,17 @@ final class UnitPositioningTest {
     private static final int MOVE_SPRITE_CAPACITY = 1;
     private static final int MOVE_IMAGE_CAPACITY = 2;
     /**
+     * The order pool capacity of each liftability case.
+     */
+    private static final int ORDER_POOL_CAPACITY = 1;
+
+    /**
      * The pool index of a unit created alone, and the pool indexes of the candidate and the incoming unit of the type pair cases.
      */
     private static final int UNIT_POOL_INDEX = 1;
     private static final int CANDIDATE_POOL_INDEX = 1;
     private static final int INCOMING_POOL_INDEX = 2;
-    /**
-     * The order pool capacity of each liftability case.
-     */
-    private static final int ORDER_POOL_CAPACITY = 1;
+
     /**
      * The digest algorithm of the case outputs and the expected digest of the type pair cases.
      */
@@ -212,6 +214,7 @@ final class UnitPositioningTest {
             gameData.close();
         }
     }
+
 
     /**
      * Creates a {@link Game} instance on the walkable placement map, with its unit pool, unit spatial index and terrain contours.
@@ -252,16 +255,13 @@ final class UnitPositioningTest {
         Assertions.assertNotNull(gameData);
 
         for (int blockerIndex = 0; blockerIndex < blockers.length; blockerIndex++) {
+            int[] blockerCase = blockers[blockerIndex];
             Unit blocker = unitPool.getUnit(FIRST_BLOCKER_POOL_INDEX + blockerIndex);
 
-            UnitMemoryScenario.of(blocker).writeMemoryWord(UNIT_TYPE_OFFSET, blockers[blockerIndex][CASE_TYPE_COLUMN]);
+            UnitMemoryScenario.of(blocker).writeMemoryWord(UNIT_TYPE_OFFSET, blockerCase[CASE_TYPE_COLUMN]);
             UnitMemoryScenario.of(blocker).writeMemoryByte(PRIMARY_ORDER_OFFSET, STOP_ORDER);
-            UnitMemoryScenario.of(blocker).writeMemoryInteger(STATUS_OFFSET, blockers[blockerIndex][BLOCKER_STATUS_COLUMN]);
-            blocker.setSprite(SpriteScenario.createUnitSprite(game,
-                                                              0,
-                                                              blockers[blockerIndex][CASE_X_COLUMN],
-                                                              blockers[blockerIndex][CASE_Y_COLUMN],
-                                                              0));
+            UnitMemoryScenario.of(blocker).writeMemoryInteger(STATUS_OFFSET, blockerCase[BLOCKER_STATUS_COLUMN]);
+            blocker.setSprite(SpriteScenario.createUnitSprite(game, 0, blockerCase[CASE_X_COLUMN], blockerCase[CASE_Y_COLUMN], 0));
             placementIndex.insert(blocker, gameData.getUnitTypes());
         }
 
@@ -284,8 +284,7 @@ final class UnitPositioningTest {
         int[] result = new int[UnitPositioning.POSITION_COORDINATES];
         int caseIndex = 0;
 
-        for (int unitType : new int[]{ScrUnitIds.TERRAN_MARINE, ScrUnitIds.TERRAN_SCV,
-                                      ScrUnitIds.ZERG_DRONE, ScrUnitIds.PROTOSS_PROBE}) {
+        for (int unitType : new int[]{ScrUnitIds.TERRAN_MARINE, ScrUnitIds.TERRAN_SCV, ScrUnitIds.ZERG_DRONE, ScrUnitIds.PROTOSS_PROBE}) {
             UnitMemoryScenario.of(unit).writeMemoryWord(UNIT_TYPE_OFFSET, unitType);
 
             for (int status : new int[]{0, FLYING_STATUS}) {
@@ -322,11 +321,7 @@ final class UnitPositioningTest {
 
     @Test
     void partial_walkability_should_use_the_cached_megatile_instead_of_the_tile_id() throws IOException {
-        Path installationDirectory = ExternalInput.INSTALLATION.getPath();
-
-        Assertions.assertNotNull(installationDirectory);
-
-        try (GameData data = GameData.loadFrom(installationDirectory)) {
+        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
             ReplayRuntime runtime = RunningGameScenario.start(data);
             Game game = runtime.getGame();
             TerrainTileset terrain = data.getTerrainTileset(game.getMap().getTileset());
@@ -334,8 +329,7 @@ final class UnitPositioningTest {
             int blockedTile = -1;
             int limit = Math.min(terrain.getGroupCount(), MAXIMUM_TILE_GROUPS) * TILE_VARIANTS_PER_GROUP;
 
-            for (int tileId = FIRST_TERRAIN_TILE_ID; tileId < limit && (walkableTile < 0 || blockedTile < 0);
-                 tileId++) {
+            for (int tileId = FIRST_TERRAIN_TILE_ID; tileId < limit && (walkableTile < 0 || blockedTile < 0); tileId++) {
                 boolean walkable = (terrain.getMiniatureFlags(tileId, FIRST_MINIATURE_INDEX) & TerrainTileset.MINI_TILE_WALKABLE) != 0;
 
                 if (walkable && walkableTile < 0) {
@@ -366,11 +360,7 @@ final class UnitPositioningTest {
 
     @Test
     void partial_walkability_should_divide_signed_miniature_coordinates_toward_zero() throws IOException {
-        Path installationDirectory = ExternalInput.INSTALLATION.getPath();
-
-        Assertions.assertNotNull(installationDirectory);
-
-        try (GameData data = GameData.loadFrom(installationDirectory)) {
+        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
             ReplayRuntime runtime = RunningGameScenario.start(data);
             Game game = runtime.getGame();
             TerrainTileset terrain = data.getTerrainTileset(game.getMap().getTileset());
@@ -407,11 +397,7 @@ final class UnitPositioningTest {
 
     @Test
     void fixed_saved_tail_flags_should_decide_walkability_before_any_graphics_cache_query() throws IOException {
-        Path installationDirectory = ExternalInput.INSTALLATION.getPath();
-
-        Assertions.assertNotNull(installationDirectory);
-
-        try (GameData data = GameData.loadFrom(installationDirectory)) {
+        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
             ReplayRuntime runtime = RunningGameScenario.start(data);
             Game game = runtime.getGame();
             GameMap map = game.getMap();

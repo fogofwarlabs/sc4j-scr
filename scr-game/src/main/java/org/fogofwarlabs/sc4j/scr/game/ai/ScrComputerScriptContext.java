@@ -9,8 +9,7 @@ import org.jetbrains.annotations.Nullable;
 /**
  * Holds the running script record of the aiscript interpreter ({@link ComputerScripts}) for the instruction it executes: the computer-player
  * phase, the record, its owner and program, the iscript budget of the update, and the opcode with the program counter of its BYTE. The
- * interpreter keeps one context and fills it when it starts a record ({@link #begin}) and before each opcode ({@link #setInstruction}), so
- * the dispatch allocates nothing.
+ * interpreter keeps one context and fills it when it starts a record ({@link #begin}) and before each opcode ({@link #setInstruction}).
  */
 final class ScrComputerScriptContext implements ComputerScriptContext {
     private final @NotNull Game game;

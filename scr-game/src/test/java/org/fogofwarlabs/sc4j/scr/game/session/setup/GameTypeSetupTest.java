@@ -36,11 +36,8 @@ import java.util.Arrays;
 final class GameTypeSetupTest {
     private static final int FRAMES = 30;
     private static final int SEED = 0x1234;
+
     private static final int DEPARTURE_REASON = 1;
-    /**
-     * The flag beacons of a game type that creates flags, one per race.
-     */
-    private static final int FLAG_BEACON_COUNT = 3;
     /**
      * The player type of a computer removed by its departure.
      */
@@ -50,9 +47,15 @@ final class GameTypeSetupTest {
      */
     private static final int DIE_ORDER = 0;
 
+    /**
+     * The flag beacons of a game type that creates flags, one per race.
+     */
+    private static final int FLAG_BEACON_COUNT = 3;
+
     private static final @NotNull String MAP = "(4)Lost Civilization.scm";
     private static final @NotNull String SCENARIO_FILE = "staredit\\scenario.chk";
     private static final @NotNull String PLAYER_NAME = "tester";
+
     private static final @NotNull String TEMPLATE_DIRECTORY = "locales/enUS/Assets/Templates/";
     private static final int TEMPLATE_OPTIONS = 0x41;
     private static final int HEADER_OPTIONS = 0x81;
@@ -157,7 +160,6 @@ final class GameTypeSetupTest {
     @Test
     void every_single_player_game_type_starts_runs_and_replays() throws IOException {
         Path mapPath = ExternalInput.INSTALLATION.resolveFile(ExternalInput.MAPS_FOLDER, MAP);
-
         byte[] mapData = MpqArchive.open(mapPath).readFile(SCENARIO_FILE);
         ChkFile map = ChkFile.parseTolerant(mapData);
 
@@ -187,11 +189,9 @@ final class GameTypeSetupTest {
                 Assertions.assertNotNull(triggers, name);
 
                 int records = gameData.readInstalledFile(triggers).length / TriggerRecordCodec.RECORD_SIZE;
-
                 ScrTriggerContext liveTriggers = state.getTriggerContext();
 
                 Assertions.assertNotNull(liveTriggers);
-
                 Assertions.assertEquals(records, liveTriggers.getPlayerRecordCount(game.getLocalPlayer()), name + " registers " + triggers);
                 Assertions.assertEquals(victory.createsFlags() ? FLAG_BEACON_COUNT : 0, countFlagBeacons(state), name + " flag beacons");
 
@@ -208,7 +208,6 @@ final class GameTypeSetupTest {
                 ScrTriggerContext replayTriggers = replay.getGame().getTriggerContext();
 
                 Assertions.assertNotNull(replayTriggers);
-
                 Assertions.assertEquals(records, replayTriggers.getPlayerRecordCount(game.getLocalPlayer()), name + " replay triggers");
             }
         }
@@ -218,7 +217,6 @@ final class GameTypeSetupTest {
     @Test
     void departure_kills_the_units_only_in_capture_the_flag_and_sudden_death() throws IOException {
         Path mapPath = ExternalInput.INSTALLATION.resolveFile(ExternalInput.MAPS_FOLDER, MAP);
-
         byte[] mapData = MpqArchive.open(mapPath).readFile(SCENARIO_FILE);
         ChkFile map = ChkFile.parseTolerant(mapData);
 
@@ -264,7 +262,6 @@ final class GameTypeSetupTest {
                 Player departedPlayer = state.getPlayerTable().getPlayer(computer);
 
                 Assertions.assertNotNull(departedPlayer);
-
                 Assertions.assertEquals(REMOVED_COMPUTER_TYPE, departedPlayer.getType(), name + ": a removed computer becomes type 11");
 
                 if (template.getVictoryCondition().killsDepartingUnits()) {

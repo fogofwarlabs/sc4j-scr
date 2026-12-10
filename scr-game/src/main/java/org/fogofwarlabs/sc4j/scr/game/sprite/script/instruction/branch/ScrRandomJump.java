@@ -74,8 +74,7 @@ public final class ScrRandomJump extends ScrInstruction implements BranchInstruc
      * Runs this instruction in mode one on the scratch state of the interpreter, whose program counter is the offset of the
      * instruction.
      * <p>
-     * Draws one value from the random source of {@code randcondjmp}, as there is no mode test, and jumps if its low byte is
-     * at most the chance.
+     * Draws one value from the random source of {@code randcondjmp} and jumps if its low byte is at most the chance.
      *
      * @param interpreter  the mode-one interpreter
      * @param game         the game, whose random generator the instruction may draw

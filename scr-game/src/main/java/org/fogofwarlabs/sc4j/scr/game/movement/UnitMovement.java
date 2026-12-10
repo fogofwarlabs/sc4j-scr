@@ -89,6 +89,7 @@ public final class UnitMovement {
      * The divisor of the velocity of the quarter step.
      */
     private static final int QUARTER_STEP_DIVISOR = 4;
+
     /**
      * The status bits of a colliding ground unit, which checks its position.
      */
@@ -98,7 +99,6 @@ public final class UnitMovement {
      */
     private static final int INITIAL_PATH_FLAGS_KEPT = ~(UnitInitializer.GROUND_ELEVATION_PATH_FLAG | UnitInitializer.ILLEGAL_POSITION_PATH_FLAG) &
                                                        BYTE_MASK;
-
     /**
      * The path collision flags kept by the illegal position check: all but the illegal position and stopped flags.
      */

@@ -95,6 +95,7 @@ final class ReadyRoomScreenTest {
 
             for (BriefingSession.SoundEvent event : sounds) {
                 Assertions.assertNotNull(resolver.readAsset(event.getPathBytes(), archive), event.getPath());
+
                 mapOnly |= resolver.readAsset(event.getPathBytes(), null) == null;
             }
 

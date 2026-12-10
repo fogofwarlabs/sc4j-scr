@@ -12,6 +12,7 @@ import org.jetbrains.annotations.NotNull;
 public final class AsciiCaseUtils {
     private static final int FIRST_UPPER_CASE = 'A';
     private static final int LAST_UPPER_CASE = 'Z';
+
     private static final int CASE_OFFSET = 'a' - 'A';
 
     /**
@@ -25,7 +26,7 @@ public final class AsciiCaseUtils {
     }
 
     /**
-     * Folds the ASCII upper-case letters of a text to lower case; a map key of a name uses this form.
+     * Folds the ASCII upper-case letters of a text to lower case.
      *
      * @param text the text
      * @return the folded text, the argument itself when it has no ASCII upper-case letter

@@ -15,7 +15,7 @@ import org.junit.jupiter.api.Assertions;
 import java.nio.ByteBuffer;
 
 /**
- * Seeds a unit spatial index with a captured native unit-finder table through {@link UnitSpatialIndex#insert}.
+ * Seeds a unit spatial index with a captured unit finder table through {@link UnitSpatialIndex#insert}.
  */
 public final class UnitSpatialIndexScenario {
     private static final int AXIS_COUNT = 2;
@@ -24,9 +24,10 @@ public final class UnitSpatialIndexScenario {
     private static final int VERTICAL_AXIS = 1;
 
     /**
-     * Reads the captured edges of both axes, horizontal first, as pairs of one-based unit index and coordinate DWORDs. Each unit is inserted with a
-     * unit type whose extents span its captured box and a sprite at the matching position, and the index must then hold the captured edges in order.
-     * Afterwards every unit has its former unit type and sprite again.
+     * Inserts the units of a captured unit finder table into the index and checks that it holds the captured edges in order.
+     * <p>
+     * The table holds the edges of both axes, horizontal first, as pairs of one-based unit index and coordinate DWORDs. Each unit is inserted
+     * with a unit type whose extents span its captured box and a sprite at the matching position; its unit type and sprite are restored after.
      *
      * @param game      the game whose sprites the units of the pool name
      * @param index     the empty spatial index
@@ -76,7 +77,9 @@ public final class UnitSpatialIndexScenario {
                                                            minimums[HORIZONTAL_AXIS][unitIndex] + (short) units.getDimensionLeft(unitType),
                                                            minimums[VERTICAL_AXIS][unitIndex] + (short) units.getDimensionUp(unitType),
                                                            0));
+
             index.insert(unit, units);
+
             unit.setUnitId(formerType);
             unit.setSprite(formerSprite);
         }

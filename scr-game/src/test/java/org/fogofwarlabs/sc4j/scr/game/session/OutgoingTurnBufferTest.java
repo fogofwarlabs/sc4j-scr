@@ -21,6 +21,7 @@ final class OutgoingTurnBufferTest {
     private static final int KEEP_ALIVE_COMMAND_TYPE = 0x05;
     private static final int SELECT_COMMAND_TYPE = 0x09;
     private static final int STOP_COMMAND_TYPE = 0x1A;
+
     /**
      * The length of the Sync command that starts every turn.
      */
@@ -30,6 +31,7 @@ final class OutgoingTurnBufferTest {
      */
     private static final byte @NotNull [] STOP_COMMAND = {0x1A, 0x00};
     private static final int STOPS_PER_TURN = (LiveGame.MAXIMUM_TURN_BYTES - SYNC_COMMAND_LENGTH) / STOP_COMMAND.length;
+
     /**
      * The base turns in transit of a network game.
      */
@@ -66,6 +68,7 @@ final class OutgoingTurnBufferTest {
             this.sent.add(turn);
         }
     }
+
 
     @Test
     void send_should_include_commands_written_at_the_length_and_reset_to_sync() {

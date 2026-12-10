@@ -11,8 +11,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Tests the colour cycle layer of SC:R's game screen: the display palette advances at most once per palette period of host ticks, only while the
- * window is not minimized, the ColorCycle option is on and the game is not paused, and each step shows the cycled colours.
+ * Verifies that the colour cycle layer advances and shows the display palette at most once per palette period of host ticks while the window is
+ * not minimized, the ColorCycle option is on and the game is not paused.
  */
 final class ScrColorCycleLayerTest {
     /**
@@ -24,7 +24,7 @@ final class ScrColorCycleLayerTest {
      */
     private static final int CYCLE_ENABLED = 1;
     /**
-     * The palette steps between two rotations of the test cycle, so that each step changes the shown colours.
+     * The palette steps between two rotations of the test cycle: every step rotates the colours.
      */
     private static final int ROTATION_PERIOD = 1;
     /**
@@ -105,7 +105,6 @@ final class ScrColorCycleLayerTest {
         }
     }
 
-
     private static @NotNull PaletteAnimation createRotatingPalette() {
         int[] colors = new int[PaletteAnimation.COLOR_COUNT];
 
@@ -138,7 +137,6 @@ final class ScrColorCycleLayerTest {
         context.hostTicks = hostTicks;
         layer.update(FRAME_MILLISECONDS, INTERFACE_TICKS);
     }
-
 
     @Test
     void update_should_advance_the_palette_at_most_once_per_palette_period() {

@@ -8,31 +8,30 @@ import org.fogofwarlabs.sc4j.engine.spatial.SpatialIndex;
 import org.fogofwarlabs.sc4j.engine.spatial.UnitFilter;
 import org.fogofwarlabs.sc4j.scr.content.ScrResources;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
+import org.fogofwarlabs.sc4j.scr.game.map.ScrMapModelUtils;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Serves SC:R harvesting as the engine {@link HarvestSystem}: a view over the native stores, which stay where EUD and saved games address them.
- * A resource container holds minerals ({@link ScrResources#MINERALS}) if the native type of its per-type rules is a mineral field, and gas
- * ({@link ScrResources#GAS}) if it is the Vespene Geyser or a gas structure ({@link #findContainerKind}); its amount is the resource WORD of the
- * unit. A worker carries what its carrying flags name ({@link CarryingFlags}), the amount it carries and the resource it gathers from are its
- * native fields. The searches are the native ones: the container search is the SC:R unit finder's nearest search ({@link SpatialIndex#findNearest}),
- * the drop-off is the depot a returning worker delivers to ({@link UnitResourceSearch#findDepot}), and a worker reaches a mineral field at the
- * mining reach of a worker moving to minerals ({@link UnitHarvesting#isInMiningReach}) and a gas container or drop-off where the native gas and
- * return trips arrive ({@link #isInReach}).
+ * Serves SC:R harvesting as the engine {@link HarvestSystem}: a view over the unit fields, which stay where EUD and saved games address them.
  * <p>
- * SC:R workers gather and deliver through the native orders, so the system carries out no gathering trips ({@link #findTrips()} is
- * {@code null}). The view holds no game state of its own, only the kind of the running container search, and is no state hash contributor: the
- * SC:R game mixes the stores.
+ * A resource container holds minerals ({@link ScrResources#MINERALS}) if its base type is a mineral field, and gas ({@link ScrResources#GAS}) if it
+ * is the Vespene Geyser or a gas structure ({@link #findContainerKind}); its amount is the resource WORD of the unit. A worker carries what its
+ * carrying flags name ({@link CarryingFlags}). The container search is the unit finder's nearest search ({@link SpatialIndex#findNearest}), the
+ * drop-off is the depot of a returning worker ({@link UnitResourceSearch#findDepot}) and the reach follows the mining and return trips
+ * ({@link #isInReach}).
+ * <p>
+ * SC:R workers gather and deliver through their orders, so the system runs no gathering trips ({@link #findTrips()} is {@code null}). The view
+ * holds no game state except the kind of the running container search and is no state hash contributor; the SC:R game mixes the stores.
  */
 public final class ScrHarvestSystem implements HarvestSystem {
     /**
-     * Returns the kind of resource a unit of a native type holds: minerals for the three mineral fields, gas for the Vespene Geyser and the three
-     * gas structures. The map model ({@link org.fogofwarlabs.sc4j.scr.game.map.ScrMapModelUtils}) and the view read the same rule.
+     * Returns the kind of resource a unit of a type holds: minerals for the three mineral fields, gas for the Vespene Geyser and the three gas
+     * structures. The map model ({@link ScrMapModelUtils}) and the view read the same rule.
      *
-     * @param unitType the native unit type, the base type of an added type
+     * @param unitType the unit type, the base type of an added type
      * @return the kind, or {@code null} for a type that holds no resources
      */
     public static @Nullable ResourceKind findContainerKind(int unitType) {
@@ -66,8 +65,6 @@ public final class ScrHarvestSystem implements HarvestSystem {
 
     /**
      * Resolves what this system uses from the game. Called once, after every system exists.
-     * <p>
-     * Binds the SC:R game system of the game.
      *
      * @param game the game
      */
@@ -78,8 +75,6 @@ public final class ScrHarvestSystem implements HarvestSystem {
 
     /**
      * Fills a resource container.
-     * <p>
-     * Sets the resource WORD of the container.
      *
      * @param container the container unit
      * @param kind      the kind of resource it holds
@@ -100,8 +95,6 @@ public final class ScrHarvestSystem implements HarvestSystem {
 
     /**
      * Returns the kind of resource a container holds.
-     * <p>
-     * The kind of the native type of the container's per-type rules ({@link #findContainerKind}), also for an emptied mineral field or geyser.
      *
      * @param container the container unit
      * @return the kind, or {@code null} if the unit is no resource container; an emptied container (amount {@code 0}) keeps its kind
@@ -115,8 +108,6 @@ public final class ScrHarvestSystem implements HarvestSystem {
 
     /**
      * Returns the amount a container holds.
-     * <p>
-     * The resource WORD of a container.
      *
      * @param container the container unit
      * @return the amount, {@code 0} if the unit is no resource container or is emptied
@@ -130,8 +121,6 @@ public final class ScrHarvestSystem implements HarvestSystem {
 
     /**
      * Returns the kind of resource a worker carries.
-     * <p>
-     * Minerals for a worker whose carrying flags name minerals, otherwise gas for one whose flags name gas.
      *
      * @param worker the worker unit
      * @return the kind, or {@code null} if the worker carries nothing
@@ -163,9 +152,8 @@ public final class ScrHarvestSystem implements HarvestSystem {
     /**
      * Finds the resource container nearest to a point that holds resources.
      * <p>
-     * The nearest search of the SC:R unit finder ({@link SpatialIndex#findNearest}): it measures between the point and the unit bounds and visits
-     * the units outward from the point along the finder's edges sorted by coordinate, each round the next unit to the left, to the right, above
-     * and below, not in slot order; it accepts a container of the kind in the finder whose resource WORD is above {@code 0}.
+     * The search is the nearest search of the SC:R unit finder ({@link SpatialIndex#findNearest}): it measures to the unit bounds and visits
+     * the units outward from the point, not in slot order.
      *
      * @param kind  the kind of resource, or {@code null} for any
      * @param x     the x coordinate of the point
@@ -186,8 +174,7 @@ public final class ScrHarvestSystem implements HarvestSystem {
     /**
      * Finds where a worker delivers what it carries.
      * <p>
-     * The native depot search of a returning worker ({@link UnitResourceSearch#findDepot}): the nearest active resource depot of the worker's
-     * owner that the worker reaches on the ground.
+     * Finds the nearest active resource depot of the worker's owner that the worker reaches on the ground ({@link UnitResourceSearch#findDepot}).
      *
      * @param worker the worker
      * @return the drop-off, or {@code null} if the worker's owner has none for what it carries
@@ -219,9 +206,8 @@ public final class ScrHarvestSystem implements HarvestSystem {
     /**
      * Checks whether a worker is close enough to a container or drop-off to gather or deliver.
      * <p>
-     * A mineral field is in reach at the native mining reach of a worker moving to minerals ({@link UnitHarvesting#isInMiningReach}). A gas
-     * container or a drop-off is in reach where the native gas and return trips arrive: the worker moves to the target
-     * ({@link Unit#getMovementTargetUnit()}) and stands at its movement destination ({@link MovementSystem#isAtDestination}).
+     * A mineral field is in reach at the mining reach of a worker moving to minerals ({@link UnitHarvesting#isInMiningReach}). A gas container
+     * or a drop-off is in reach when the worker moves to it and stands at its movement destination ({@link MovementSystem#isAtDestination}).
      *
      * @param worker the worker
      * @param target the container or drop-off
@@ -245,6 +231,9 @@ public final class ScrHarvestSystem implements HarvestSystem {
 
     /**
      * Checks whether a unit the container search visits is a container of the searched kind that holds resources.
+     *
+     * @param candidate the visited unit
+     * @return {@code true} if the unit is a container of the searched kind with resources, {@code false} otherwise
      */
     private boolean isSearchedContainer(org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit candidate) {
         ResourceKind held = this.getResourceKind(candidate);

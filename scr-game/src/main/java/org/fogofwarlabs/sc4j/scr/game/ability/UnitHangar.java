@@ -244,6 +244,7 @@ public final class UnitHangar {
     /**
      * Counts the Interceptors and Scarabs in the build queue, from its head to the first empty slot.
      *
+     * @param game     the game whose unit types the count reads
      * @param producer the Carrier or Reaver
      * @return the number of queued fighters
      */
@@ -443,8 +444,6 @@ public final class UnitHangar {
 
     /**
      * Builds the queued fighter and stores it hidden inside the parent, then lets a Carrier repair a damaged stored Interceptor per update.
-     * <p>
-     * Non-parent and empty-queue guards return before creation validation.
      *
      * @param unit             the Carrier or Reaver
      * @param instructionLimit the creation, completion and damage overlay script budget

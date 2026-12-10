@@ -30,10 +30,8 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * Checks that the selection circles and health bars are image nodes of the sprites' own image lists, linked and unlinked at the selection, flash,
- * team mark, sprite type, image replacement, alliance and save events, and that they stay local state, which the engine state hash
- * ({@link org.fogofwarlabs.sc4j.engine.game.Game#computeStateHash}) shows because it is the one value that covers the whole represented
- * simulation state.
+ * Verifies that selection circles and health bars link into the sprites' image lists at the selection, flash, team mark, sprite type, image
+ * replacement, alliance and save events and stay out of the engine state hash.
  */
 @RequiresInstallation
 final class SelectionImagesTest {
@@ -61,6 +59,7 @@ final class SelectionImagesTest {
      * The grid place of the second created unit.
      */
     private static final int SECOND_PLACE = 1;
+
     /**
      * The first slot of the local selection array.
      */
@@ -69,6 +68,7 @@ final class SelectionImagesTest {
      * The team size passed with every team mark.
      */
     private static final int TEAM_SIZE = 4;
+
     /**
      * The flash timer a flash starts from.
      */
@@ -85,6 +85,7 @@ final class SelectionImagesTest {
      * The flash timer of a sprite that stops flashing.
      */
     private static final int STOPPED_FLASH_TIMER = 0;
+
     /**
      * The visibility flags of a sprite that every player sees.
      */
@@ -93,6 +94,7 @@ final class SelectionImagesTest {
      * The visibility flags of a sprite that no player sees.
      */
     private static final int NO_PLAYERS = 0x00;
+
     /**
      * The solid circle sprite flag.
      */
@@ -109,6 +111,7 @@ final class SelectionImagesTest {
      * The two team mark count sprite flags.
      */
     private static final int TEAM_MARK_FLAGS = 0x06;
+
     /**
      * The shadow draw function.
      */
@@ -121,10 +124,7 @@ final class SelectionImagesTest {
      * The selection circle draw function.
      */
     private static final int SELECTION_CIRCLE_MODIFIER = 13;
-    /**
-     * The health bar image.
-     */
-    private static final int HEALTH_BAR_IMAGE = 560;
+
     /**
      * The circle color of the local player's own units, which a replay uses for every player but the neutral one.
      */
@@ -137,10 +137,7 @@ final class SelectionImagesTest {
      * The circle color of enemy units.
      */
     private static final int ENEMY_COLOR = 2;
-    /**
-     * The neutral player.
-     */
-    private static final int NEUTRAL_PLAYER = 11;
+
     /**
      * The capacity of the health bar node pool.
      */
@@ -149,10 +146,6 @@ final class SelectionImagesTest {
      * The capacity of the circle node pool.
      */
     private static final int CIRCLE_NODE_CAPACITY = 80;
-    /**
-     * The sprite type that the Zergling's sprite changes to.
-     */
-    private static final int WHITE_CIRCLE_SPRITE_TYPE = 300;
     /**
      * The nodes a pool holds for the health bar or the solid circle of one sprite.
      */
@@ -177,6 +170,15 @@ final class SelectionImagesTest {
      * The distance of the solid circle from the end of an image list whose tail is a shadow.
      */
     private static final int CIRCLE_ABOVE_SHADOW_DISTANCE = 2;
+
+    /**
+     * The health bar image.
+     */
+    private static final int HEALTH_BAR_IMAGE = 560;
+    /**
+     * The sprite type that the Zergling's sprite changes to.
+     */
+    private static final int WHITE_CIRCLE_SPRITE_TYPE = 300;
     /**
      * The image type of the image pushed at the head, which the selection links do not depend on.
      */
@@ -189,6 +191,11 @@ final class SelectionImagesTest {
      * The construction mode that prefers the construction image of the unit type.
      */
     private static final int CONSTRUCTION_IMAGE_MODE = 1;
+
+    /**
+     * The neutral player.
+     */
+    private static final int NEUTRAL_PLAYER = 11;
     /**
      * The bits of one player in a recorded alliance DWORD.
      */
@@ -205,6 +212,7 @@ final class SelectionImagesTest {
      * The game context offset of the local relation table.
      */
     private static final int LOCAL_RELATIONS = 0x2C7A;
+
     /**
      * The host ticks per frame of replay playback.
      */
@@ -761,9 +769,7 @@ final class SelectionImagesTest {
     }
 
     /**
-     * Compares the engine state hash ({@link org.fogofwarlabs.sc4j.engine.game.Game#computeStateHash}) before every frame with and without a local
-     * selection; it is the one value that covers the whole represented simulation state, so equal hashes show that the selection images, their
-     * sprite flags and the flash timer stay out of the simulation.
+     * Compares the engine state hash before every frame of the team replay with and without a local selection that follows a player.
      */
     @Test
     void local_selections_leave_the_state_hash_unchanged() throws IOException {

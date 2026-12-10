@@ -29,14 +29,16 @@ final class GlueSwish {
      * The swish timer ID of the screen dialog ({@code 7}).
      */
     private static final int SWISH_TIMER = 7;
+
     /**
      * The divisor of the remaining distance a panel moves per entering tick.
      */
     private static final int ENTERING_STEP_DIVISOR = 4;
     private static final int SNAP_DISTANCE = 4;
     private static final int FIRST_OUT_STEP = 1;
-    private static final int ENTRY_SIZE = 2;
     private static final int OUT_STEP_MULTIPLIER = 2;
+
+    private static final int ENTRY_SIZE = 2;
 
     /**
      * The direction a panel comes from and leaves to.
@@ -441,7 +443,7 @@ final class GlueSwish {
         boolean running = this.isMoving();
 
         if (running && !this.armed) {
-            // The 25 ms swish timer 7 in the client's timer list; the list's pump fires it at most once per frame.
+            // Arms the swish timer in the client's timer list, which fires it at most once per frame.
             timers.arm(this, SWISH_TIMER, TICK_MILLISECONDS, (int) time, now -> this.tick(timers));
             this.armed = true;
         } else if (!running && this.armed) {
@@ -553,7 +555,7 @@ final class GlueSwish {
 
 
     /**
-     * Removes the swish timer (the screen closes).
+     * Removes the swish timer when the screen closes.
      *
      * @param timers the client's timer list
      */

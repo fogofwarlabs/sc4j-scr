@@ -48,26 +48,23 @@ import java.util.List;
 import java.util.Random;
 
 /**
- * Checks the simulation plugins of a running game: plugin creation sees the scenario of live, replayed and saved games and the map archive of a
- * live game started from a map file, the frame start runs before the triggers, a death by weapon damage names its killer and weapon, a death
- * animation reports the sprite its iscript creates, a weapon damage decision and an order decision change what the routines do, an order
- * decision keeps the position a command asked for and offers the orders a routine inserts into a queue, the adjustments change a unit's weapon
- * range, speed and maximum hit points, a mod command reaches the plugins and is kept in the written replay, the mod command submitter a live
- * session supplies queues the local player's commands, a replay section a live game sets is offered when its replay plays back, a plugin that
- * does not allow a save stops a save and a load, a seek back restores the state a plugin writes with the snapshot, and a plugin without a
- * snapshot form makes a replay seek back by a restart or play forward only.
+ * Checks the simulation plugins of a running game: their creation inputs, events, decisions, adjustments, mod commands, replay sections, save
+ * refusal and snapshot state.
  */
 @RequiresInstallation
 @ExtendWith(GameResourcesExtension.class)
 final class ScrSimulationExtensionTest {
     private static final @NotNull String HUMAN_NAME = "tester";
     private static final int SEED = 0x6AB9B92E;
+
     private static final int STEPPED_FRAMES = 48;
     private static final int MOD_COMMAND_FRAMES = 96;
+
     private static final int POSITION_X = 1000;
     private static final int POSITION_Y = 1000;
     private static final int TARGET_OFFSET = 24;
     private static final int WORD_MASK = 0xFFFF;
+
     /**
      * The hit points the weakened target keeps, with eight fractional bits.
      */
@@ -76,6 +73,7 @@ final class ScrSimulationExtensionTest {
      * The base damage a decision gives a hit, with eight fractional bits: more than any Zergling has hit points.
      */
     private static final int LETHAL_DAMAGE = 1000 << 8;
+
     /**
      * The range an adjustment adds to a weapon, in pixels.
      */
@@ -89,13 +87,17 @@ final class ScrSimulationExtensionTest {
      * The adjusted maximum hit points, with eight fractional bits: more than a Marine has.
      */
     private static final int MAXIMUM_HIT_POINTS = 100 << 8;
+
     private static final byte @NotNull [] MOD_COMMAND_DATA = {0x53, 0x43, 0x34, 0x4A};
+
     private static final @NotNull String REPLAY_SECTION_TAG = "TEST";
     /**
      * The size of the replay section a live game sets: many chunks of random data.
      */
     private static final int REPLAY_SECTION_SIZE = 3 * 1024 * 1024 + 7;
+
     private static final byte @NotNull [] SAVED_GAME_NAME = "refused".getBytes(StandardCharsets.US_ASCII);
+
     /**
      * The tick of the replay the seek tests play to before they seek back, and the tick they seek back to.
      */
@@ -732,7 +734,7 @@ final class ScrSimulationExtensionTest {
 
     /**
      * A plugin that writes its state with the game snapshot leaves its game able to snapshot: a seek back restores the plugin's state with the
-     * game, so it reaches the plugin state and the game state of a straight playback.
+     * game to that of a straight playback.
      */
     @Test
     void seek_back_restores_the_state_a_simulation_plugin_writes_with_the_snapshot(@NotNull InstallationTestResources resources) throws Throwable {
@@ -804,7 +806,7 @@ final class ScrSimulationExtensionTest {
 
     /**
      * The replay runtime of a game whose plugin has no snapshot form plays forward only, also when it is asked to seek back: it keeps no
-     * timeline and a seek back starts none, without a failure, so its owner seeks back by a restart.
+     * timeline and a seek back starts none, without a failure.
      */
     @Test
     void replay_runtime_plays_forward_only_while_a_simulation_plugin_has_no_snapshot_form(@NotNull InstallationTestResources resources) throws Throwable {

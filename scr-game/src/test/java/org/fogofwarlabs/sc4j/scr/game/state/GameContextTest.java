@@ -12,14 +12,14 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 
 /**
- * Checks which source file paths the game context lists as a Storm archive and that its state snapshot restores every context value of a running
- * game to equal ticks.
+ * Checks which map archive paths the game context accepts and that its state snapshot restores every context value of a running game.
  */
 final class GameContextTest {
     /**
      * The most path bytes the game context keeps, one less than its path buffer.
      */
     private static final int KEPT_PATH_BYTES = GameContext.MAP_PATH_SIZE - 1;
+
     /**
      * A character of three UTF-8 bytes.
      */
@@ -36,6 +36,7 @@ final class GameContextTest {
     private static @NotNull GameContext createContext() {
         return new GameContext(null, new GameMap(1, 1, 0, new int[1]));
     }
+
 
     @Test
     void has_map_archive_file_should_refuse_a_path_whose_cut_splits_a_character() {

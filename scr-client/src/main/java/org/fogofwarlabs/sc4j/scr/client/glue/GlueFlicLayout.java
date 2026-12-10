@@ -19,6 +19,7 @@ import java.util.Map;
 public final class GlueFlicLayout {
     private static final @NotNull String LAYOUT_FILE = "rez/flc.json";
     private static final @NotNull String LAYOUT_KEY = "flc";
+
     private static final int RECTANGLE_SIZE = 4;
     private static final int RECTANGLE_X_INDEX = 0;
     private static final int RECTANGLE_Y_INDEX = 1;

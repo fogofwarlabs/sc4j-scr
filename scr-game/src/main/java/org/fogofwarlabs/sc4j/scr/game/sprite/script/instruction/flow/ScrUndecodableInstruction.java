@@ -55,7 +55,7 @@ public final class ScrUndecodableInstruction extends AnimationInstruction implem
      *
      * @param context the running animation of one object
      * @return never
-     * @throws IllegalStateException always
+     * @throws IllegalStateException if the offset does not decode or decodes after all
      */
     @Override
     public @NotNull AnimationStep execute(@NotNull AnimationContext context) {

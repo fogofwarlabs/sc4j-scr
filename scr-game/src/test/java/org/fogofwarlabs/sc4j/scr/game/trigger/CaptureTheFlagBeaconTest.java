@@ -27,17 +27,17 @@ import java.nio.file.Files;
 final class CaptureTheFlagBeaconTest {
     private static final int HOST_TICK_INTERVAL = 42;
     private static final int INITIAL_FRAME_COUNT = 100;
+    private static final int FLAG_CREATION_FRAMES = 20;
+    private static final int PLACEMENT_FRAMES = 2;
 
     /**
      * The elapsed game seconds after which a flag beacon creates its Flag.
      */
     private static final int FLAG_CREATION_SECONDS = 600;
     /**
-     * The game-context offset of the elapsed game-clock DWORD in the EUD game-data block.
+     * The offset of the elapsed game-clock DWORD in the EUD game-data block.
      */
     private static final int ELAPSED_CLOCK_OFFSET = 0xE608;
-    private static final int FLAG_CREATION_FRAMES = 20;
-    private static final int PLACEMENT_FRAMES = 2;
 
     /**
      * The distance step of the beacon site search.
@@ -47,6 +47,7 @@ final class CaptureTheFlagBeaconTest {
      * The farthest distance of the beacon site search.
      */
     private static final int SITE_SEARCH_DISTANCE = 320;
+
     /**
      * The empty button set of a placed beacon.
      */
@@ -108,7 +109,7 @@ final class CaptureTheFlagBeaconTest {
 
             Assertions.assertNotNull(elapsedContext);
 
-            // An EUD write of the elapsed game clock, byte by byte, reaches the clock the beacons wait for.
+            // Writes the elapsed game clock byte by byte through the EUD game-data block.
             for (int index = 0; index < Integer.BYTES; index++) {
                 elapsedContext.writeGameDataByte(ELAPSED_CLOCK_OFFSET + index, FLAG_CREATION_SECONDS >>> index * Byte.SIZE);
             }

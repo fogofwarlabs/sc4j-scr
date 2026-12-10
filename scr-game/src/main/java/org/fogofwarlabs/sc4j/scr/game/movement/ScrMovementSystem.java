@@ -5,7 +5,6 @@ import org.fogofwarlabs.sc4j.engine.movement.Direction;
 import org.fogofwarlabs.sc4j.engine.movement.DirectionResolution;
 import org.fogofwarlabs.sc4j.engine.movement.MotionState;
 import org.fogofwarlabs.sc4j.engine.movement.MovementSystem;
-import org.fogofwarlabs.sc4j.scr.game.frame.GameFrame;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.fogofwarlabs.sc4j.scr.game.unit.finder.UnitPositioning;
@@ -39,8 +38,6 @@ public final class ScrMovementSystem implements MovementSystem {
 
     /**
      * Resolves what this system uses from the game. Called once, after every system exists.
-     * <p>
-     * Binds the SC:R game system of the game.
      *
      * @param game the game
      */
@@ -50,7 +47,7 @@ public final class ScrMovementSystem implements MovementSystem {
     }
 
     /**
-     * @return {@code null}: the SC:R units keep their native flingy state ({@link FlingyEntity}) instead of motion state columns
+     * @return {@code null}
      */
     @Override
     public @Nullable MotionState getMotionState() {
@@ -59,12 +56,10 @@ public final class ScrMovementSystem implements MovementSystem {
 
 
     /**
-     * Puts a unit at a position at once, without a motion step: its position, its place in the spatial index and its exact position in the
-     * motion state change together. Every system that sets the position of a unit in the game uses it, such as a collision push or an
-     * animation step. The destination, the speed and the heading stay.
+     * Puts a unit at a position without a motion step: its position, its place in the spatial index and its exact position in the motion state
+     * change together. The destination, the speed and the heading stay.
      * <p>
-     * The SC:R placement is {@link UnitPositioning#move}: the position is clamped to the map, the fixed and pixel positions, the sprite and the
-     * finder edges follow, and the movement destination of a unit that is not dying becomes the position.
+     * The position is clamped to the map, and the destination of a unit that is not dying becomes the position.
      *
      * @param unit the unit in the game
      * @param x    the x coordinate in world units
@@ -83,8 +78,7 @@ public final class ScrMovementSystem implements MovementSystem {
     /**
      * Sets the point a unit moves to; the motion starts in its next update.
      * <p>
-     * The SC:R destination is {@link UnitPositioning#setMovementDestination}: clamped to the map, the path invalidated, unless the unit already
-     * heads there or the computer controller picks it up by transport.
+     * The destination is clamped to the map.
      *
      * @param unit the unit
      * @param x    the x coordinate of the destination
@@ -101,8 +95,6 @@ public final class ScrMovementSystem implements MovementSystem {
 
     /**
      * Makes a unit follow another unit: the destination follows the target's position in each update.
-     * <p>
-     * The SC:R follow is {@link UnitTargetMovement#moveToTarget}.
      *
      * @param unit       the unit
      * @param targetUnit the unit to follow
@@ -119,7 +111,7 @@ public final class ScrMovementSystem implements MovementSystem {
     /**
      * Stops a unit where it is: the destination becomes its position and its speed becomes {@code 0}.
      * <p>
-     * The SC:R stop is {@link UnitPointMovement#stop}: the unit brakes at its fixed-point braking destination, clamped to the map.
+     * The unit brakes to a stop: its destination becomes its braking point, clamped to the map.
      *
      * @param unit the unit
      * @throws IllegalArgumentException if the unit is not an SC:R unit
@@ -134,10 +126,10 @@ public final class ScrMovementSystem implements MovementSystem {
     /**
      * Turns a unit towards a direction without moving it.
      * <p>
-     * The direction becomes the target heading of the SC:R unit, truncated to a BYTE; its movement turns it at its turn rate.
+     * The direction becomes the target heading of the unit, which turns at its turn rate.
      *
      * @param unit      the unit
-     * @param direction the direction, of the resolution of the motion state, converted to {@link FlingyMotionUtils#DIRECTION_FULL_TURN} steps
+     * @param direction the direction, of the resolution of the motion state ({@link MotionState#getDirectionResolution()})
      * @throws IllegalArgumentException if the unit is not an SC:R unit
      */
     @Override
@@ -147,8 +139,6 @@ public final class ScrMovementSystem implements MovementSystem {
 
     /**
      * Checks whether a unit stands at its destination.
-     * <p>
-     * The SC:R test is {@link UnitTargetMovement#isAtMovementTarget}: the sprite stands exactly at the movement destination.
      *
      * @param unit the unit
      * @return {@code true} if the unit reached its destination and does not move, {@code false} otherwise
@@ -162,10 +152,6 @@ public final class ScrMovementSystem implements MovementSystem {
     /**
      * Recalculates the speed, acceleration and turn rate of a unit after its type or its stat modifiers changed. A movement whose speed comes
      * from the unit's walking animation runs that program to measure it.
-     * <p>
-     * The SC:R recalculation is {@link UnitSpeed#recalculate}: an iscript-controlled unit runs its Walking script, any other unit takes the
-     * {@code flingy.dat} values with its speed modifiers, each Walking run within the instruction limit of the current frame
-     * ({@link GameFrame#getInstructionLimit()}).
      *
      * @param unit the unit
      * @throws IllegalArgumentException      if the unit is not an SC:R unit

@@ -102,7 +102,7 @@ public final class GameScreenCamera implements CameraControl {
     }
 
     /**
-     * @return the height of the shown area in projected pixels: the rows the jumps center in ({@link GameViewport#getCenteringMapRows})
+     * @return the height of the shown area in projected pixels
      */
     @Override
     public float getViewHeight() {
@@ -126,7 +126,7 @@ public final class GameScreenCamera implements CameraControl {
 
 
     /**
-     * Moves the camera to a position of the top-left corner; the camera keeps itself inside the map as it does for every move.
+     * Moves the top-left corner of the camera to a position, kept inside the map.
      *
      * @param x the projected x shown at the left edge
      * @param y the projected y shown at the top edge

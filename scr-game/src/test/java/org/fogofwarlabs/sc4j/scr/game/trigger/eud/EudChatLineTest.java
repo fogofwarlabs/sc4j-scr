@@ -34,8 +34,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 /**
- * Checks that the triggers of a Use Map Settings network game recognize a typed chat answer by comparing the chat line memory with the sender's
- * name in the player table memory, for ASCII and Korean names, and that a wrong answer is not recognized.
+ * Verifies that Use Map Settings triggers recognize a chat answer by comparing the chat line memory with the sender's name in the player table
+ * memory.
  */
 @RequiresInstallation
 final class EudChatLineTest {
@@ -49,11 +49,11 @@ final class EudChatLineTest {
     private static final int MELEE_FORCE = 1;
 
     /**
-     * The classic address of the player table and the size of its records.
+     * The classic address of the player table.
      */
     private static final int PLAYER_TABLE = 0x57EEE0;
     /**
-     * The classic address of the message lines and the size of a line.
+     * The classic address of the message lines.
      */
     private static final int MESSAGE_LINES = 0x640B60;
     /**
@@ -286,8 +286,8 @@ final class EudChatLineTest {
             MessageLines lines = runtime.getGame().getInterfaceLink().getMessageLines();
 
             stepFrames(runtime, START_FRAMES);
-            // The local player's wrong answer, another player's received answer and the local player's answer, as the chat input and the network
-            // chat receiver write them.
+
+            // Writes the local player's wrong answer, another player's answer and the local player's answer.
             lines.writeChat(LOCAL_SLOT, wrong);
             stepFrames(runtime, MESSAGE_FRAMES);
             lines.writeChat(REMOTE_SLOT, answer);

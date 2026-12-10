@@ -22,9 +22,7 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 
 /**
- * Checks that the simulation's stat values of valid players and types go through the engine rules with the values of the SC:R effects, a weapon
- * stat without a weapon as a query without subject for its unit type, that a query without subject gets only the effects that do not select a
- * subject, and that the engine modifiers of an added type apply the effect of its own entry.
+ * Checks that SC:R stat values go through the engine rules, also for queries without a subject and for the modifiers of an added type.
  */
 @RequiresInstallation
 final class ScrStatModifiersTest {

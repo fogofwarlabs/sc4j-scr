@@ -17,7 +17,7 @@ import org.fogofwarlabs.sc4j.scr.game.unit.UnitQueries;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Applies placement-box, explored and position-tile visibility from tile DWORDs and the local comparison mask
+ * Applies the placement-box, explored and position-tile visibility of sprites from the tile flags and the local comparison mask
  * ({@link LocalVision#getComparisonMask}).
  */
 public final class SpriteVisibility {
@@ -45,7 +45,7 @@ public final class SpriteVisibility {
      * @param unit           the unit whose sprite supplies decoded WORD coordinates
      * @param boxWidth       the signed placement-box width in pixels
      * @param boxHeight      the signed placement-box height in pixels
-     * @param map            the established tile DWORDs
+     * @param map            the map with the tile flags
      * @param comparisonMask the visibility comparison mask
      * @return {@code true} if no player of the comparison mask sees the sprite any more after one did, or if the box lies outside the map while a player sees the sprite, {@code false} otherwise
      * @throws UnsupportedOperationException if the placement or map dimensions or the tile storage are not established
@@ -64,7 +64,7 @@ public final class SpriteVisibility {
      * @param sprite         the referenced sprite
      * @param boxWidth       the signed width in pixels
      * @param boxHeight      the signed height in pixels
-     * @param map            the established tile DWORDs
+     * @param map            the map with the tile flags
      * @param comparisonMask the visibility comparison mask
      * @return {@code true} if no player of the comparison mask sees the sprite any more after one did, or if the box lies outside the map while a player sees the sprite, {@code false} otherwise
      * @throws UnsupportedOperationException if the placement or map dimensions or the tile storage are not established
@@ -148,7 +148,7 @@ public final class SpriteVisibility {
      * WORD coordinates, clipped at the map edges, or every player with full visibility. A hidden sprite keeps its visibility.
      *
      * @param sprite         the sprite of a sprite effect
-     * @param map            the original tile DWORDs
+     * @param map            the map with the tile flags
      * @param comparisonMask the visibility comparison mask
      * @param fullVisibility whether both replay/full-visibility flags are nonzero
      * @return {@code true} if no player of the comparison mask sees the sprite any more after one did, {@code false} otherwise
@@ -296,8 +296,8 @@ public final class SpriteVisibility {
      * be created.
      *
      * @param unit           the unit
-     * @param map            the established row-major tile DWORDs
-     * @param comparisonMask the established visibility comparison mask
+     * @param map            the map with the tile flags
+     * @param comparisonMask the visibility comparison mask
      */
     public void update(@NotNull Unit unit, @NotNull GameMap map, int comparisonMask) {
         this.update(unit, map, comparisonMask, 0);
@@ -309,7 +309,7 @@ public final class SpriteVisibility {
      * trap that is not destroyed while dying also leaves a fog sprite in a free secondary sprite effect.
      *
      * @param unit             the unit
-     * @param map              the retained tile visibility DWORDs
+     * @param map              the map with the tile flags
      * @param comparisonMask   the local comparison mask
      * @param instructionLimit the instruction budget of the initial image script of a created fog sprite
      * @throws UnsupportedOperationException if visibility inheritance lacks a retained sprite or fog registration lacks its inputs
@@ -345,7 +345,7 @@ public final class SpriteVisibility {
             throw Exceptions.newIllegalStateException("A missing sprite cannot lose native visibility.");
         }
 
-        // The local player stops selecting a unit it no longer sees and loses its circles.
+        // A selected unit the local player stops seeing leaves the local selection.
         if ((sprite.getFlags() & Sprite.FLAG_SELECTED) != 0) {
             this.game.getInterfaceLink().getLocalSelection().removeUnit(unit);
         }

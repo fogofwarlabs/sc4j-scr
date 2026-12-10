@@ -10,9 +10,8 @@ import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 
 /**
- * Describes the saved games of StarCraft: Remastered of one kind ({@link SaveGameKind}), the SC:R mod's saved game {@link GameFileFormat}:
- * {@link SaveGameFile} reads them, {@link SaveGameUtils} writes and restores them with the native bytes, and the network saved games of a LAN lobby
- * are the files of the multiplayer kinds. The SC:R mod saves no engine saved game: its saved games stay the native files.
+ * Describes the StarCraft: Remastered saved games of one kind ({@link SaveGameKind}) as a {@link GameFileFormat}. {@link SaveGameFile} reads
+ * them and {@link SaveGameUtils} writes and restores them in the native file layout.
  * <p>
  * The four kinds share one file layout, so {@link #matches} and {@link #readSummary} accept a file of any kind; the kind names the file name
  * extension the format lists and saves.
@@ -42,7 +41,7 @@ public final class ScrSaveFormat implements GameFileFormat<GameFileSummary> {
     }
 
     /**
-     * @return the name of the format for people: {@value #NAME}
+     * @return {@value #NAME}
      */
     @Override
     public @NotNull String getName() {
@@ -50,7 +49,7 @@ public final class ScrSaveFormat implements GameFileFormat<GameFileSummary> {
     }
 
     /**
-     * @return the file name extension of the format's saved games, without the dot: the extension of the kind, such as {@code mlx}
+     * @return the file name extension of the format's files, without the dot, such as {@code sc4r}
      */
     @Override
     public @NotNull String getFileExtension() {
@@ -59,11 +58,10 @@ public final class ScrSaveFormat implements GameFileFormat<GameFileSummary> {
 
 
     /**
-     * Tests whether file contents start like a saved game of this format: with a saved-game banner and the format mark
-     * ({@link SaveGameFile#isNativeFile}); the contents may still be damaged.
+     * Tests whether file contents start like a file of this format; the contents may still be damaged.
      *
      * @param contents the file contents
-     * @return {@code true} if the contents start like a saved game of this format, {@code false} otherwise
+     * @return {@code true} if the contents start like a file of this format, {@code false} otherwise
      */
     @Override
     public boolean matches(byte @NotNull [] contents) {
@@ -71,12 +69,11 @@ public final class ScrSaveFormat implements GameFileFormat<GameFileSummary> {
     }
 
     /**
-     * Reads what a load list shows of a saved game: the scenario title and the human players of its banner, and the frame of its game
-     * structure as its tick.
+     * Reads the summary of a file: its map, its tick and its players.
      *
      * @param contents the file contents
-     * @return the created {@link GameFileSummary} instance
-     * @throws IOException if the contents are no readable saved game
+     * @return the created summary
+     * @throws IOException if the contents are no readable file of this format for the running mod
      */
     @Override
     public @NotNull GameFileSummary readSummary(byte @NotNull [] contents) throws IOException {

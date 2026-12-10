@@ -246,7 +246,7 @@ public final class UnitSpells {
     private static final int SPELL_FIELD_ELEVATION = 11;
 
     /**
-     * The {@code stat_txt} ids of the technology target test and of the cast check without a target.
+     * The {@code stat_txt} IDs of the technology target test and of the cast check without a target.
      */
     private static final int TEXT_CANNOT_TARGET_BUILDING = 0x36D;
     private static final int TEXT_MUST_TARGET_UNIT = 0x36E;
@@ -579,7 +579,7 @@ public final class UnitSpells {
      * @param fogType    the fog-covered target type, or {@link ScrUnitIds#NONE} for none
      * @param positionX  the target X, read by Spider Mines
      * @param positionY  the target Y, read by Spider Mines
-     * @return {@link CommandErrorEvents#NO_ERROR_TEXT} when valid, otherwise the {@code stat_txt} error text id
+     * @return {@link CommandErrorEvents#NO_ERROR_TEXT} when valid, otherwise the {@code stat_txt} error text ID
      * @throws NullPointerException if the world was built without game data
      */
     public int getTechnologyTargetError(@NotNull Unit caster, int technology, @Nullable Unit target, int fogType, int positionX, int positionY) {
@@ -657,13 +657,9 @@ public final class UnitSpells {
     }
 
 
-    // Orders
-
     /**
      * Updates the spell order: approaches the target, then pays energy and starts the casting animation; the {@code castspell} script operation
      * launches the spell weapon.
-     * <p>
-     * The completed casting branch clears its signal before finishing the order.
      *
      * @param unit             the caster
      * @param instructionLimit the order and script budget
@@ -797,8 +793,6 @@ public final class UnitSpells {
 
     /**
      * Applies the {@code castspell} script operation: launches the order's spell weapon when the order is still valid.
-     * <p>
-     * The spell-weapon lookup precedes the no-weapon and no-target returns; multiple launches keep their existing order.
      *
      * @param unit             the script unit
      * @param instructionLimit the bullet sprite budget
@@ -896,8 +890,6 @@ public final class UnitSpells {
 
     /**
      * Creates a Scanner Sweep, spending energy only after successful creation.
-     * <p>
-     * A represented creation failure still finishes the order without spending energy; energy is spent only after creation and completion return.
      *
      * @param unit             the Comsat Station
      * @param instructionLimit the creation, completion and order budget
@@ -930,8 +922,6 @@ public final class UnitSpells {
 
     /**
      * Kills a Scanner Sweep when its script signals the end.
-     * <p>
-     * An unset completion signal returns before death processing.
      *
      * @param unit             the Scanner Sweep
      * @param instructionLimit the order budget
@@ -946,8 +936,7 @@ public final class UnitSpells {
     /**
      * Moves a Vulture to place a Spider Mine; a computer-controlled Vulture stopped short of the site gives up.
      * <p>
-     * An unsuccessful creation returns without reducing the mine count; the count changes only after a mine has been created. A start move that
-     * starts a computer transport pickup keeps the start state.
+     * A failed creation keeps the mine count. A start move that starts a computer transport pickup keeps the start state.
      *
      * @param unit             the Vulture
      * @param instructionLimit the creation, completion and order budget
@@ -1114,8 +1103,6 @@ public final class UnitSpells {
 
     /**
      * Approaches the target, spends energy and installs Defensive Matrix health, timer and overlays.
-     * <p>
-     * Energy is spent and the target matrix health and timer are installed before overlay creation.
      *
      * @param unit             the Science Vessel
      * @param instructionLimit the order and image budget
@@ -1154,8 +1141,6 @@ public final class UnitSpells {
 
     /**
      * Pays for Recall, waits for its delay and moves eligible units to valid positions around the caster.
-     * <p>
-     * Starting Recall spends energy before creating its effect. The teleporting branch returns until the delay expires.
      *
      * @param unit             the Arbiter
      * @param instructionLimit the order and sprite budget
@@ -1263,7 +1248,10 @@ public final class UnitSpells {
         }
 
         if (recalled != 0) {
-            this.game.getUnitSounds().play(SoundIds.ARBITER_RECALL_ARRIVAL + this.game.getRandom().next(RECALL_ARRIVAL_SOUND_RANDOM_SOURCE) % RECALL_SOUND_VARIANTS, unit);
+            this.game.getUnitSounds().play(
+                    SoundIds.ARBITER_RECALL_ARRIVAL + this.game.getRandom().next(RECALL_ARRIVAL_SOUND_RANDOM_SOURCE) % RECALL_SOUND_VARIANTS,
+                    unit
+            );
         }
 
         this.game.getOrders().finishOrder(unit, instructionLimit);
@@ -1320,8 +1308,6 @@ public final class UnitSpells {
 
     /**
      * Attempts {@link #HALLUCINATION_COPIES} hallucinations, places successful copies, then spends energy and finishes the order.
-     * <p>
-     * Spending energy and creating the final overlay follow the attempted copies.
      *
      * @param unit             the High Templar
      * @param instructionLimit the order, creation and image budget
@@ -1387,8 +1373,8 @@ public final class UnitSpells {
     /**
      * Creates a hallucination of the source unit with the source's creation tag and counted hidden hangar copies.
      * <p>
-     * Stored children precede launched children. Failed children leave the remaining attempts active; a failed parent returns after reporting the
-     * pending creation message. Completed children are offered to computer players before their parent, with each hallucination as its own producer.
+     * Copies of stored hangar units precede copies of launched ones, and a failed copy does not stop the others. Each hallucination is offered to the
+     * computer players as its own producer, the hangar copies before the copy that holds them.
      *
      * @param source           the source unit
      * @param owner            the owner of the new hallucination
@@ -1449,7 +1435,7 @@ public final class UnitSpells {
     /**
      * Kills a hallucinated target or transfers its ownership, then spends energy and clears the caster's shields.
      * <p>
-     * Null or same-owner targets finish through the existing order path.
+     * A missing or same-owner target finishes the order.
      *
      * @param unit             the Dark Archon
      * @param instructionLimit the order, image, ownership and script budget
@@ -1539,12 +1525,10 @@ public final class UnitSpells {
     }
 
 
-    // Bullet hit effects
-
     /**
      * Dispatches spell weapon hit effects.
      * <p>
-     * Effects run only for their selected hit branch; missing targets or positions of {@code 0} can skip branch work.
+     * A missing target or a target position of {@code 0} skips some effects.
      *
      * @param hitType          the {@code weapons.dat} explosion type
      * @param owner            the bullet owner player
@@ -1889,8 +1873,6 @@ public final class UnitSpells {
 
     /**
      * Adds a spore to each eligible flying unit of a different owner in the square within {@link #ACID_SPORE_RADIUS} pixels of the hit position.
-     * <p>
-     * Each eligible unit gains its spore before its overlay is updated.
      *
      * @param positionX        the hit position X
      * @param positionY        the hit position Y
@@ -1949,8 +1931,6 @@ public final class UnitSpells {
         this.createTopImage(unit, image, instructionLimit);
     }
 
-
-    // Status effects
 
     /**
      * Extends Lockdown, creating its overlay on the first application and disabling the target.
@@ -2257,8 +2237,6 @@ public final class UnitSpells {
 
     /**
      * Updates status timers and their damage, speed and overlay effects.
-     * <p>
-     * Inactive timers avoid their effect readers.
      *
      * @param unit             the unit
      * @param instructionLimit the image, speed, damage and order budget
@@ -2439,8 +2417,6 @@ public final class UnitSpells {
     }
 
 
-    // Helpers
-
     /**
      * Creates and completes a spell unit. A spell field (Dark Swarm, Disruption Web) is made non-colliding at its spell field elevation before it
      * completes. A failed creation shows the notified player the pending creation message.
@@ -2570,8 +2546,6 @@ public final class UnitSpells {
 
     /**
      * Destroys the first matching overlay of a unit and its subunit.
-     * <p>
-     * Image storage is used only for a matching image.
      *
      * @param unit  the unit
      * @param first the first {@code images.dat} index
@@ -2598,7 +2572,7 @@ public final class UnitSpells {
      * Reports a cast technology to the simulation plugins ({@link ScrSimulationPlugins#reportSpellCast}) when the game has them.
      *
      * @param caster     the casting unit
-     * @param technology the techdata.dat entry
+     * @param technology the {@code techdata.dat} index
      * @param target     the target unit, or {@code null} for none
      * @param positionX  the target X coordinate
      * @param positionY  the target Y coordinate

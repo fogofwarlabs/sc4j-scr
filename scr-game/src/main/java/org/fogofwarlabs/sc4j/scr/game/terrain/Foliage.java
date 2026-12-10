@@ -219,7 +219,7 @@ public final class Foliage {
     }
 
     /**
-     * @return {@code true} if rendering floats and image state are available, {@code false} otherwise; always {@code false} because they are not represented
+     * @return {@code true} if rendering floats and image state are available, {@code false} otherwise; always {@code false}
      */
     public boolean hasRenderingState() {
         return false;
@@ -263,7 +263,7 @@ public final class Foliage {
     }
 
     /**
-     * @param tileIndex the index within the original {@code 65536}-cell allocation
+     * @param tileIndex the index within the {@code 65536}-cell allocation
      * @return the unsigned flag WORD of the cell
      */
     public int getFlags(int tileIndex) {
@@ -546,10 +546,10 @@ public final class Foliage {
      * alias cells resolve their anchor. Floating comparisons skip zero, negative and NaN definition extents. Registration remains available after
      * initialization, including for a geyser restored from a destroyed refinery.
      *
-     * @param left   the original DWORD left tile coordinate
-     * @param upper  the original DWORD upper tile coordinate
-     * @param width  the original unsigned DWORD footprint width
-     * @param height the original unsigned DWORD footprint height
+     * @param left   the DWORD left tile coordinate
+     * @param upper  the DWORD upper tile coordinate
+     * @param width  the unsigned DWORD footprint width
+     * @param height the unsigned DWORD footprint height
      * @throws UnsupportedOperationException if the footprint or a definition extent exceeds the represented storage
      */
     public void markResourceFootprint(int left, int upper, int width, int height) {
@@ -652,7 +652,7 @@ public final class Foliage {
     }
 
     /**
-     * Clears the restored grid's animation flags and retained animation timestamps because foliage is not rendered.
+     * Clears the restored grid's animation flags and retained animation timestamps.
      */
     public void settleSavedAnimations() {
         for (int cell = 0; cell < this.gridWidth * this.gridHeight; cell++) {

@@ -11,8 +11,7 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 
 /**
- * Checks that the state snapshot of the replay frame runner restores the frame durations, the turn budget and the replay speed of a running game to
- * equal ticks.
+ * Verifies that the {@link ReplayFrameRunner} snapshot restores the frame durations, the frame budget and the replay speed.
  */
 @RequiresInstallation
 final class ReplayFrameRunnerTest {

@@ -11,19 +11,22 @@ import java.io.IOException;
  */
 public final class PcxIndexedImage {
     private static final int BYTE_MASK = 0xFF;
+
     private static final int HEADER_SIZE = 128;
     private static final int MANUFACTURER = 0x0A;
     private static final int ENCODING_OFFSET = 2;
     private static final int RUN_LENGTH_ENCODING = 1;
     private static final int BITS_PER_PIXEL_OFFSET = 3;
     private static final int BITS_PER_PIXEL = 8;
+    private static final int PLANE_COUNT_OFFSET = 65;
+    private static final int PLANE_COUNT = 1;
+
     private static final int MINIMUM_X_OFFSET = 4;
     private static final int MINIMUM_Y_OFFSET = 6;
     private static final int MAXIMUM_X_OFFSET = 8;
     private static final int MAXIMUM_Y_OFFSET = 10;
-    private static final int PLANE_COUNT_OFFSET = 65;
-    private static final int PLANE_COUNT = 1;
     private static final int BYTES_PER_LINE_OFFSET = 66;
+
     /**
      * The two high bits that mark a run byte; the low six bits hold the run length.
      */

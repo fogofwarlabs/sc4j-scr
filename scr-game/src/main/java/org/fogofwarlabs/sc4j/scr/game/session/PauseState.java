@@ -1,9 +1,9 @@
 package org.fogofwarlabs.sc4j.scr.game.session;
 
 /**
- * The read-only view of a live game that its {@link PauseRule} decides on: whether the game runs over a network, its human slots, the slot whose
- * pause is in effect, the turn steps executed since the session start, the current frame and the turn rate. The live game updates the view at
- * every executed turn step and before it asks its rule, so every peer sees the same values at the same turn step.
+ * Provides the read-only view of a live game that its {@link PauseRule} decides on: whether the game runs over a network, its human slots,
+ * the slot whose pause is in effect, the turn steps executed since the session start, the current frame and the turn rate. The live game
+ * updates the view at every executed turn step and before it asks its rule: every peer sees the same values at the same turn step.
  */
 public interface PauseState {
     /**

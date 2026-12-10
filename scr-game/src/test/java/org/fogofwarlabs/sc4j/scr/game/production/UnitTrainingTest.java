@@ -54,6 +54,7 @@ final class UnitTrainingTest {
     private static final int TRAINING_STATE_START = 0;
     private static final int TRAINING_STATE_RETRY = 1;
     private static final int TRAINING_STATE_BUILDING = 2;
+
     private static final int GENERATION_ALIAS_QUEUE_INDEX = 6;
     private static final int MAXIMUM_QUEUE_INDEX = 0xFF;
     private static final int RETAINED_GENERATION = 0x7D;
@@ -69,7 +70,6 @@ final class UnitTrainingTest {
     private static final int INSTRUCTION_LIMIT = 512;
 
     private static final int PLAYER = 0;
-
     /**
      * The recorded issuer comparison value of the test player.
      */
@@ -106,6 +106,7 @@ final class UnitTrainingTest {
     private static final int COMPLETED_WORKER_BUILD_TIME = 9;
     private static final int AIR_STRENGTH = 17;
     private static final int GROUND_STRENGTH = 29;
+
     private static final int RALLY_X = 180;
     private static final int RALLY_Y = 190;
 
@@ -374,7 +375,6 @@ final class UnitTrainingTest {
 
             Game game = runtime.getGame();
             Unit carrier = RunningGameScenario.createUnit(game, ScrUnitIds.PROTOSS_CARRIER, CARRIER_X, CARRIER_Y, RunningGameScenario.COMPUTER);
-
             Player carrierPlayer = game.getPlayerTable().getPlayer(RunningGameScenario.COMPUTER);
 
             Assertions.assertNotNull(carrierPlayer);

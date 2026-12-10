@@ -25,10 +25,12 @@ public final class UnitFollowMovement {
      * The Follow order state that follows the target.
      */
     private static final int FOLLOW_STATE_FOLLOWING = 1;
+
     /**
      * The frames between two Follow updates (the order timer reload).
      */
     private static final int FOLLOW_TIMER = 7;
+
     /**
      * The range in pixels within which the unit stops moving after its target.
      */

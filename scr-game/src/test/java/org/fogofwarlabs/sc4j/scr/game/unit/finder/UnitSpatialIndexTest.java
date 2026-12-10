@@ -36,8 +36,7 @@ import java.util.Arrays;
 import java.util.HexFormat;
 
 /**
- * Checks insertion ordering, reciprocal finder indices, flying unit cells, nearby moving unit queries, the stamps of unexpanded queries, the
- * flying separation and the unstacking candidate query.
+ * Checks the edge order, edge indices, flying unit cells, flying separation and queries of {@link UnitSpatialIndex}.
  */
 final class UnitSpatialIndexTest {
     private static final int UNIT_TYPE_COLUMN_BYTES = 12;
@@ -45,14 +44,17 @@ final class UnitSpatialIndexTest {
     private static final int UP_DIMENSION_OFFSET = 2;
     private static final int RIGHT_DIMENSION_OFFSET = 4;
     private static final int DOWN_DIMENSION_OFFSET = 6;
+
     private static final int SMALL_POOL_CAPACITY = 8;
     private static final int SMALL_TYPE_COUNT = 8;
     private static final int SINGLE_POOL_CAPACITY = 1;
     private static final int FIRST_UNIT_INDEX = 1;
     private static final int FIRST_POPULATED_TYPE_ID = 2;
+
     private static final int AXIS_COUNT = 2;
     private static final int EDGES_PER_UNIT = 2;
     private static final int SMALL_POOL_EDGE_CAPACITY = 16;
+
     private static final int BASE_SPRITE_X = 20;
     private static final int BASE_SPRITE_Y = 40;
     private static final int EDGE_TIE_PERIOD = 3;
@@ -67,7 +69,6 @@ final class UnitSpatialIndexTest {
      */
     private static final int BROKEN_EDGE_INDEX = 2;
 
-    private static final int REGISTRATION_RESULT_SIZE = 16;
     private static final int FLYING_CASE_COUNT = 4096;
     private static final int TYPE_FLAG_PERIOD = 7;
     private static final int STATUS_CLEAR_PERIOD = 11;
@@ -77,9 +78,6 @@ final class UnitSpatialIndexTest {
     private static final int UNREGISTERED_CASE_MASK = 15;
     private static final int REGISTRATION_FIELD_SAMPLE = 0xC3B2A100;
     private static final int SPRITE_COORDINATE_CASE_INTERVAL = 8;
-    private static final int RANDOM_SEED = 0x12345678;
-    private static final int RANDOM_SEED_STEP = 0x9E3779B9;
-    private static final int FLYING_RANDOM_SOURCE = 37;
     private static final int LAST_UNIT_TYPE_WORD = 0xFFFF;
     /**
      * Ground, flying, building, resource and powerup types, the first unit type past units.dat and the largest unit type WORD.
@@ -104,9 +102,16 @@ final class UnitSpatialIndexTest {
      * Destination distances around the cell change threshold and the largest signed coordinate.
      */
     private static final int @NotNull [] FLYING_CASE_DISTANCES = {-25, -24, -23, 0, 23, 24, 25, Short.MAX_VALUE};
+
+    private static final int RANDOM_SEED = 0x12345678;
+    private static final int RANDOM_SEED_STEP = 0x9E3779B9;
+    private static final int FLYING_RANDOM_SOURCE = 37;
+
+    private static final int REGISTRATION_RESULT_SIZE = 16;
     private static final int FLYING_RANDOM_DRAWS = 1487;
     private static final @NotNull String REGISTER_FLYING_UNIT_DIGEST = "472b79aefa13db7eec6240ace53417a3d13d1eeb3db174a09bacc26cd9a908b4";
     private static final @NotNull String UPDATE_FLYING_UNIT_CELL_DIGEST = "7b3a4519076a7754d4e9014fde5821bf3fe8139bca06adb96d568f74abbde1f7";
+
     private static final int CELL_FAILURE_SPRITE_X = 97;
     private static final int CELL_FAILURE_SPRITE_Y = 49;
     private static final int CELL_FAILURE_RANDOM_DRAWS = 1;
@@ -118,6 +123,7 @@ final class UnitSpatialIndexTest {
     private static final int RIGHT_DOWN_EXTENT = 3;
     private static final int SPRITE_GRID_COLUMNS = 8;
     private static final int SPRITE_GRID_SPACING = 2;
+
     private static final int RELOCATED_UNIT_RESULT_SIZE = 48;
     private static final int CAPTURED_EDGE_COUNT = 128;
     /**
@@ -238,6 +244,7 @@ final class UnitSpatialIndexTest {
      */
     private static final int HORIZONTAL_SEPARATION_PUSH = 4;
     private static final int VERTICAL_SEPARATION_PUSH = 69;
+
     /**
      * The capacity of the unstacking candidate results.
      */
@@ -457,14 +464,11 @@ final class UnitSpatialIndexTest {
             UnitMemoryScenario.of(unit).writeMemoryInteger(STATUS_OFFSET, caseIndex % STATUS_CLEAR_PERIOD == 0 ? 0 : MOVING_STATUS_SAMPLE);
 
             int registration = caseIndex % REGISTERED_CASE_PERIOD != 0 ? caseIndex % REGISTRATION_VARIANT_COUNT : caseIndex & UNREGISTERED_CASE_MASK;
+            int spriteX = FLYING_CASE_COORDINATES[(caseIndex / SPRITE_COORDINATE_CASE_INTERVAL) % FLYING_CASE_COORDINATES.length];
+            int spriteY = FLYING_CASE_COORDINATES[caseIndex % FLYING_CASE_COORDINATES.length];
 
             UnitMemoryScenario.of(unit).writeMemoryInteger(REPULSION_FIELD_OFFSET, REGISTRATION_FIELD_SAMPLE | registration);
-            unit.setSprite(SpriteScenario.createSprite(sprites,
-                                                       0,
-                                                       FLYING_CASE_COORDINATES[(caseIndex / SPRITE_COORDINATE_CASE_INTERVAL) %
-                                                                               FLYING_CASE_COORDINATES.length],
-                                                       FLYING_CASE_COORDINATES[caseIndex % FLYING_CASE_COORDINATES.length],
-                                                       0));
+            unit.setSprite(SpriteScenario.createSprite(sprites, 0, spriteX, spriteY, 0));
 
             LcgRandom random = new LcgRandom(RANDOM_SEED + caseIndex * RANDOM_SEED_STEP);
 
@@ -681,14 +685,11 @@ final class UnitSpatialIndexTest {
             int cellHorizontal = caseIndex / UnitSpatialIndex.FLYING_GRID_DIMENSION % UnitSpatialIndex.FLYING_GRID_DIMENSION;
             int repulsion = cellVertical << REPULSION_VERTICAL_CELL_SHIFT | cellHorizontal << REPULSION_HORIZONTAL_CELL_SHIFT |
                             REPULSION_FLAGS_SAMPLE | registration;
+            int spriteX = FLYING_CASE_COORDINATES[(caseIndex / SPRITE_COORDINATE_CASE_INTERVAL) % FLYING_CASE_COORDINATES.length];
+            int spriteY = FLYING_CASE_COORDINATES[caseIndex % FLYING_CASE_COORDINATES.length];
 
             UnitMemoryScenario.of(unit).writeMemoryInteger(REPULSION_FIELD_OFFSET, repulsion);
-            unit.setSprite(SpriteScenario.createSprite(sprites,
-                                                       0,
-                                                       FLYING_CASE_COORDINATES[(caseIndex / SPRITE_COORDINATE_CASE_INTERVAL) %
-                                                                               FLYING_CASE_COORDINATES.length],
-                                                       FLYING_CASE_COORDINATES[caseIndex % FLYING_CASE_COORDINATES.length],
-                                                       0));
+            unit.setSprite(SpriteScenario.createSprite(sprites, 0, spriteX, spriteY, 0));
 
             int nextHorizontal = FLYING_CASE_COORDINATES[(caseIndex / HORIZONTAL_CASE_INTERVAL) % FLYING_CASE_COORDINATES.length];
             int nextVertical = FLYING_CASE_COORDINATES[(caseIndex / VERTICAL_CASE_INTERVAL) % FLYING_CASE_COORDINATES.length];

@@ -25,17 +25,20 @@ public final class CampaignMissions {
 
     private static final @NotNull String MAP_DATA_PATH = "arr/mapdata.dat";
     private static final @NotNull String MAP_DATA_TABLE_PATH = "arr/mapdata.tbl";
+
     /**
      * The directory prefix of an expansion campaign and its length.
      */
     private static final @NotNull String EXPANSION_PREFIX = "exp";
     private static final int EXPANSION_PREFIX_LENGTH = 3;
     private static final @NotNull String EXPANSION_NAME_PREFIX = "bw-";
+
     private static final int MINIMUM_PATH_COMPONENTS = 2;
     /**
      * The campaign directory component distance from the end of a mission path.
      */
     private static final int CAMPAIGN_COMPONENT_DISTANCE = 2;
+
     /**
      * The folder separator of the {@code mapdata} directories.
      */

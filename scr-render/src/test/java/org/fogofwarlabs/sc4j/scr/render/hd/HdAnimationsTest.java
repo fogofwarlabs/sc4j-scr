@@ -18,8 +18,8 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 
 /**
- * Tests which anim the images of {@link HdAnimations} share: an added image without an anim of its own in the quality shares its base image's,
- * so the HD image set loads one texture for them all, and an added image with its own anim keeps its own.
+ * Checks that {@link HdAnimations} gives an added image without an anim in the quality the anim of its base image and keeps the own anim of
+ * an added image that has one.
  */
 @RequiresInstallation
 final class HdAnimationsTest {
@@ -27,6 +27,7 @@ final class HdAnimationsTest {
      * The base image of the added images: the Terran Marine.
      */
     private static final int BASE_IMAGE = 239;
+
     private static final int FIRST_SCRIPT_ID = 1000;
 
     @Test
@@ -40,8 +41,7 @@ final class HdAnimationsTest {
                                                        .setGraphics(new ScrModGraphics.Builder(files, "frames.grp").build())
                                                        .build());
             int animated = graphics.addImage(new ScrAddedImage.Builder(new VisualType(ScrContentIds.of("animated")), BASE_IMAGE, images)
-                                                     .setGraphics(new ScrModGraphics.Builder(files, "frames.grp").setHd2Animation("frames-hd2.anim")
-                                                                                                                 .build())
+                                                     .setGraphics(new ScrModGraphics.Builder(files, "frames.grp").setHd2Animation("frames-hd2.anim").build())
                                                      .build());
             HdAnimations hd2 = HdAnimations.load(ScrResourceProvider.borrow(storage, graphics), HdRenderAssets.Quality.HD2, null);
             HdAnimations hd = HdAnimations.load(ScrResourceProvider.borrow(storage, graphics), HdRenderAssets.Quality.HD, null);

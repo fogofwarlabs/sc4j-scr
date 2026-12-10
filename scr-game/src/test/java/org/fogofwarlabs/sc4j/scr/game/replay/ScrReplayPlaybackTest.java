@@ -17,8 +17,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Checks that the engine playback of a {@code .rep} file, the format's playback on games the engine creates from its setups, plays the replay as
- * the replay runtime does, on every game it starts and after a seek back, also past snapshots that a small snapshot byte limit thinned.
+ * Verifies that the engine playback of a {@code .rep} file plays the replay as the replay runtime does, on every game it starts and after seeks back.
  */
 @RequiresInstallation
 final class ScrReplayPlaybackTest {
@@ -36,7 +35,7 @@ final class ScrReplayPlaybackTest {
     private static final int PAUSE_TICK = 600;
     private static final int PAUSED_TICKS = 8;
     /**
-     * The ticks between two snapshots of the thinning test's player, so that its play to the seek's start captures many snapshots.
+     * The ticks between two snapshots of the thinning test's player.
      */
     private static final int RETENTION_SNAPSHOT_INTERVAL = 100;
 
@@ -122,8 +121,8 @@ final class ScrReplayPlaybackTest {
     }
 
     /**
-     * A seek back drops the ticks the playback ran held paused: the restored game runs only the replay's own game loops, so it completes as many
-     * frames by a later tick as a playback that never paused, and ends as the replay runtime does.
+     * A seek back drops the paused ticks: the player completes as many frames by a later tick as a playback that never paused, and ends as the
+     * replay runtime does.
      */
     @ExtendWith(GameResourcesExtension.class)
     @Test
@@ -154,8 +153,8 @@ final class ScrReplayPlaybackTest {
     }
 
     /**
-     * A seeking player keeps the default snapshot byte limit. A limit of the start snapshot's bytes thins its timeline to the oldest and the
-     * newest snapshot, and a seek back far behind the newest restores the start and reaches the state of straight play.
+     * A seeking player keeps the default snapshot byte limit. A limit of the start snapshot's bytes keeps only the oldest and the newest snapshot,
+     * and a seek back far behind the newest restores the start and reaches the state of straight play.
      */
     @ExtendWith(GameResourcesExtension.class)
     @Test

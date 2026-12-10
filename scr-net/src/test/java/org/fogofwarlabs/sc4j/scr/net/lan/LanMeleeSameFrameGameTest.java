@@ -43,21 +43,27 @@ final class LanMeleeSameFrameGameTest {
     private static final int LATENCY = 2;
     private static final int TURNS_IN_TRANSIT = 3;
     private static final int FRAME_MILLISECONDS = 42;
+
     private static final int VIEWPORT_WIDTH = 640;
     private static final int VIEWPORT_HEIGHT = 480;
+
     private static final int INSTRUCTION_LIMIT = 100_000;
     private static final int ITERATION_LIMIT = 400_000;
+
     private static final int HOST = 0;
+
     /**
      * The longest time of the map transfer and of the countdown, and the time the lobbies need to settle after the transfer.
      */
     private static final int MAP_TRANSFER_LIMIT_MILLISECONDS = 20_000;
     private static final int START_LIMIT_MILLISECONDS = 20_000;
     private static final int SETTLE_MILLISECONDS = 1000;
+
     /**
      * The joiner that has the installed maps; the joiners after it download the map.
      */
     private static final int MAP_HOLDER = 1;
+
     /**
      * The most units of one selection.
      */
@@ -66,6 +72,7 @@ final class LanMeleeSameFrameGameTest {
      * The right-click command: x, y, target handle, target unit type, queued flag.
      */
     private static final int RIGHT_CLICK_SIZE = 11;
+
     private static final int FIRST_MOVE_FRAME = 30;
     private static final int SECOND_MOVE_FRAME = 150;
     private static final int MOVE_ORIGIN = 1000;
@@ -153,7 +160,7 @@ final class LanMeleeSameFrameGameTest {
      * from a joiner that has it, over the joiners' direct links), and every client passes the lobby and the countdown.
      * The joiners reach each other through the host's player information (subtype {@code 6}) with each player's provider
      * address ({@code ProviderSession.encodeAddress}). The executor runs the players' turns from player {@code 7} down to
-     * {@code 0}, so the commands and hashes must match whichever player id or start slot each client got.
+     * {@code 0}; the commands and hashes match whichever player id or start slot each client got.
      *
      * @param mapName the installed map's file name
      * @param players the number of human clients
@@ -312,7 +319,7 @@ final class LanMeleeSameFrameGameTest {
 
                     done = false;
 
-                    // Both clients command in the same frames, so one turn step carries the commands of both players.
+                    // Every client commands in the same frames: one turn step carries the commands of every player.
                     if (frame == FIRST_MOVE_FRAME || frame == SECOND_MOVE_FRAME) {
                         client.moveWorkers(MOVE_ORIGIN + MOVE_PLAYER_SPACING * client.live.getLocalPlayer(), MOVE_ORIGIN + (int) frame);
                     }

@@ -21,8 +21,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Checks replay mode initialization, retained random-state inputs, the start of an observer and the local player of replay
- * playback.
+ * Verifies the random draws, music rotation, cheat flags and local player that {@link ReplayInitialization} sets up for replay, live and
+ * observer starts.
  */
 final class ReplayInitializationTest {
     private static final int NO_STORM_ID = -1;
@@ -60,6 +60,7 @@ final class ReplayInitializationTest {
      */
     private static final int NO_CAMPAIGN_MISSION = 0;
     private static final int CAMPAIGN_MISSION = 1;
+
     /**
      * The start-up draws of the two-human fixture header (seed {@code 0}: values 38, 7719, 21238): the first human picked for
      * the music, and the rotation the third value starts.
@@ -72,10 +73,12 @@ final class ReplayInitializationTest {
     private static final int FIRST_ROTATION = 3;
     private static final int SECOND_ROTATION = 0;
     private static final int NO_ROTATION = -1;
+
     /**
-     * The local comparison mask of the first observer slot until its vision starts: the shift keeps the slot's low five bits.
+     * The local comparison mask of the first observer slot before its vision starts.
      */
     private static final int OBSERVER_COMPARISON_MASK = 1;
+
     /**
      * The slot of the live player in the music race fixture.
      */
@@ -89,10 +92,12 @@ final class ReplayInitializationTest {
      * The game type of a Use Map Settings game.
      */
     private static final int USE_MAP_SETTINGS_GAME_TYPE = 10;
+
     /**
      * The frame duration of the fast game speed, in milliseconds.
      */
     private static final int FAST_FRAME_DURATION = 56;
+
     /**
      * Every cheat bit of a previous game, and the bits a new game keeps of them: Ophelia, Noglues and bit 27.
      */
@@ -126,6 +131,7 @@ final class ReplayInitializationTest {
                                 players, new int[PlayerTable.PLAYABLE_PLAYER_SLOTS], settings,
                                 campaignMission);
     }
+
 
     @Test
     void fresh_replay_accepts_one_on_one_settings_and_does_not_treat_use_map_settings_as_melee() throws IOException {

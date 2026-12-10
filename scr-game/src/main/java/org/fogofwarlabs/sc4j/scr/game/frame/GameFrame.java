@@ -4,6 +4,7 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.game.combat.ProjectilePhase;
+import org.fogofwarlabs.sc4j.scr.game.combat.ScrProjectileSystem;
 import org.fogofwarlabs.sc4j.scr.game.movement.UnitMovement;
 import org.fogofwarlabs.sc4j.scr.game.player.Player;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
@@ -18,10 +19,11 @@ import org.jetbrains.annotations.Nullable;
 import java.io.IOException;
 
 /**
- * Retains the phase contexts and the world of one game frame: the world phases ({@link ScrFramePhase}) in native order run inside the frame's
- * execution scope and random scope, which {@link #beginWorld} opens and {@link #endWorld} closes. The engine tick runs the brackets and every world
- * phase as tick phases of their own ({@link FrameSequence}). During a frame it holds the frame's inputs for the phases. It keeps a reference to the
- * caller's viewport array, not a copy: the phases read the caller's values, and the reference stays until the next frame replaces it.
+ * Retains the phase contexts and the inputs of one game frame. The world phases ({@link ScrFramePhase}) run inside the frame's execution scope and
+ * random scope, which {@link #beginWorld} opens and {@link #endWorld} closes; the engine tick runs both and every world phase as tick phases
+ * ({@link FrameSequence}).
+ * <p>
+ * The frame keeps a reference to the caller's viewport array, not a copy, until the next {@link #prepare} replaces it.
  */
 public final class GameFrame {
     /**
@@ -100,7 +102,7 @@ public final class GameFrame {
      * @param units       the retained unit phase timers, lists and direction cache
      * @param movement    the retained movement pulse, result and scratch
      * @param projectiles the initialized bullet/flingy context and image alias relation
-     * @param sprites     the sprite system of the game, whose local pool holds the secondary sprite effects of the fog sprites ({@link SpriteSystem#requireSecondarySpriteEffectPool()})
+     * @param sprites     the sprite system of the game, whose pool holds the secondary sprite effects of the fog sprites
      * @param visibility  the map visibility and rendering controls
      */
     public GameFrame(UnitPhase.@NotNull Context units,
@@ -147,7 +149,7 @@ public final class GameFrame {
     }
 
     /**
-     * Returns the secondary sprite effect pool of the fog sprites: the game's local pool, which its sprite system holds.
+     * Returns the secondary sprite effect pool of the fog sprites, which the sprite system of the game holds.
      *
      * @return the secondary sprite effect pool
      * @throws UnsupportedOperationException if the secondary sprite effect pool of the game is not initialized
@@ -192,7 +194,7 @@ public final class GameFrame {
     }
 
     /**
-     * @return the viewport of the current frame: horizontal and vertical tile, width and height in pixels; the caller's array of the last {@link #prepare}, not a copy
+     * @return the viewport of the current frame (horizontal and vertical tile, width and height in pixels), the array passed to {@link #prepare}
      */
     public int @NotNull [] getViewport() {
         return this.viewport;
@@ -214,11 +216,11 @@ public final class GameFrame {
 
 
     /**
-     * Sets the caller controls and host elapsed ticks of the next frames, as the frame caller does before the world steps of the engine tick
+     * Sets the caller controls and elapsed host ticks of the next frames, before the world steps of the engine tick
      * ({@link FrameSequence.Step#WORLD_BEGIN}).
      *
-     * @param elapsedHostTicks the measured DWORD difference used by the unit phase
-     * @param viewport         the horizontal/vertical tile WORDs and width/height pixel DWORDs; the frame keeps this array (no copy) for its phases
+     * @param elapsedHostTicks the measured host tick difference used by the unit phase
+     * @param viewport         the horizontal and vertical tile and the width and height in pixels; the frame keeps this array, not a copy
      * @param instructionLimit the per-invocation movement and script budget
      */
     public void prepare(int elapsedHostTicks, int @NotNull [] viewport, int instructionLimit) {
@@ -228,8 +230,8 @@ public final class GameFrame {
     }
 
     /**
-     * Opens the world of a frame with the prepared caller controls: checks that every world phase is ready, takes the player types of the frame and
-     * the building power refresh gate, begins the frame phase of the execution scope and enables the random generator.
+     * Opens the world of a frame with the prepared caller controls: takes the player types and the building power refresh gate of the frame, begins
+     * the frame phase of the execution scope and enables the random generator.
      *
      * @param game the initialized game world
      * @throws UnsupportedOperationException if a phase is not ready, required frame state is missing or the viewport does not hold {@code 4} values
@@ -284,7 +286,7 @@ public final class GameFrame {
     }
 
     /**
-     * Closes the world of a frame whose world phase threw: ends the frame phase of the execution scope, and the phase index does not advance.
+     * Closes the world of a frame whose world phase threw: ends the frame phase of the execution scope without advancing the phase index.
      *
      * @param game the game, whose world {@link #beginWorld} opened
      */
@@ -298,8 +300,8 @@ public final class GameFrame {
 
     /**
      * Writes the phase, the player types of the frame, the elapsed host ticks, the instruction limit, the building power refresh, the unit phase
-     * context, the movement context and the visibility controls. The viewport is the local machine's; the projectile context is the projectile
-     * system's part ({@link org.fogofwarlabs.sc4j.scr.game.combat.ScrProjectileSystem#writeSnapshot}).
+     * context, the movement context and the visibility controls. Leaves out the local viewport and the projectile context, which
+     * {@link ScrProjectileSystem#writeSnapshot} writes.
      *
      * @param writer the writer of the snapshot
      */
@@ -339,8 +341,7 @@ public final class GameFrame {
     }
 
     /**
-     * Mixes the retained phase state into a diagnostic hash. The secondary sprite effects follow the local player's vision, so they differ between
-     * peers and stay out.
+     * Mixes the retained phase state into a diagnostic hash. Leaves out the secondary sprite effects, which depend on the local player's vision.
      *
      * @param hash the preceding diagnostic hash
      * @return the hash including retained phase state

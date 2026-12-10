@@ -27,8 +27,6 @@ public final class NydusFollowHook implements FollowTargetHook, GameSystem {
 
     /**
      * Resolves what this system uses from the game. Called once, after every system exists.
-     * <p>
-     * Binds the SC:R game system of the game.
      *
      * @param game the game
      */
@@ -38,13 +36,13 @@ public final class NydusFollowHook implements FollowTargetHook, GameSystem {
     }
 
     /**
-     * Checks whether a following unit uses its target; a hook that answers {@code true} has given the unit the order that uses the target.
+     * Checks whether a following unit uses its target. A hook that returns {@code true} has given the unit the order that uses the target.
      * <p>
-     * A Nydus Canal the unit can enter gets the unit the EnterNydusCanal order on it, with the instruction limit of the running frame.
+     * Gives the unit the EnterNydusCanal order on a Nydus Canal target the unit can enter.
      *
      * @param unit   the following unit
      * @param target the followed unit
-     * @return {@code true} if the unit uses its target and no longer follows it, {@code false} if this hook gives no answer
+     * @return {@code true} if the unit uses its target, {@code false} if this hook does not decide
      * @throws IllegalArgumentException      if a unit is not an SC:R unit
      * @throws IllegalStateException         if the hook is not attached
      * @throws UnsupportedOperationException if the unit enters the canal and the frame contexts are not initialized

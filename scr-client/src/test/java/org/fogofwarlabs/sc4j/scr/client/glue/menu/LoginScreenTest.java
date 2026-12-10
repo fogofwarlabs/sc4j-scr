@@ -143,6 +143,7 @@ final class LoginScreenTest {
             scenario.press(Key.ENTER);
 
             Assertions.assertEquals(texts.getGluText().get(NAME_EXISTS_KEY), getMessage(scenario));
+
             scenario.press(Key.ENTER);
 
             scenario.type(NEW_ID_HOTKEY);
@@ -150,6 +151,7 @@ final class LoginScreenTest {
             scenario.press(Key.ENTER);
 
             Assertions.assertEquals(texts.getNetwork().get(RESERVED_NAME_KEY), getMessage(scenario));
+
             scenario.press(Key.ENTER);
 
             scenario.type(NEW_ID_HOTKEY);
@@ -174,6 +176,7 @@ final class LoginScreenTest {
             scenario.type(DELETE_HOTKEY);
 
             Assertions.assertEquals(texts.getGluText().get(CONFIRM_DELETE_KEY), getMessage(scenario));
+
             scenario.press(Key.ENTER);
 
             Assertions.assertEquals(List.of(firstName), listNames(characters));

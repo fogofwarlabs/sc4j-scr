@@ -39,7 +39,7 @@ public final class ScrRaces {
      */
     private static final int START_WORKER_COUNT = 4;
     /**
-     * The refinery type of each race, in race order: SC:R race data the engine faction has no field for.
+     * The refinery type of each race, in race order.
      */
     private static final int @NotNull [] REFINERY_IDS = {ScrUnitIds.ZERG_EXTRACTOR, ScrUnitIds.TERRAN_REFINERY, ScrUnitIds.PROTOSS_ASSIMILATOR};
 

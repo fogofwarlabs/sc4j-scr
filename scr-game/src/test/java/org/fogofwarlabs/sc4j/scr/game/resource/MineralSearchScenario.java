@@ -20,7 +20,7 @@ import java.io.IOException;
 import java.util.Arrays;
 
 /**
- * Prepares the small mineral search games that the computer town searches and the worker orders share.
+ * Creates the small mineral search games shared by the computer town search and worker order tests.
  */
 public final class MineralSearchScenario {
     /**
@@ -30,6 +30,7 @@ public final class MineralSearchScenario {
 
     private static final int UNIT_CAPACITY = 4;
     private static final int ORDER_CAPACITY = 16;
+
     private static final int MINIATURE_TILES = 16;
     private static final int TERRAIN_GROUP_COUNT = 3;
     private static final int MINIATURE_FLAG_STRIDE = 2;
@@ -114,6 +115,7 @@ public final class MineralSearchScenario {
         unit.setOwnerIndex(owner);
         unit.setSprite(SpriteScenario.createUnitSprite(game, 0, positionX, positionY, 0));
         unit.setPathCollisionFlags(UnitInitializer.GROUND_ELEVATION_PATH_FLAG);
+
         spatialIndex.insert(unit, game.requireGameData().getUnitTypes());
 
         return unit;

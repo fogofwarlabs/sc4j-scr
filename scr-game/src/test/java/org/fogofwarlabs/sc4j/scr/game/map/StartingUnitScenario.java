@@ -43,6 +43,7 @@ public final class StartingUnitScenario {
      * The seed the foliage is populated with.
      */
     private static final int FOLIAGE_SEED = 0x12345678;
+
     /**
      * The tiles of one terrain tile group.
      */
@@ -51,6 +52,7 @@ public final class StartingUnitScenario {
      * The miniature tiles of one terrain tile.
      */
     private static final int MINIATURES_PER_TILE = 16;
+
     /**
      * The image and order pool entries the scenario reserves per unit.
      */

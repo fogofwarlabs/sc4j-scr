@@ -105,7 +105,7 @@ public final class ScrOrderBehavior implements OrderBehavior<ScrOrderContext> {
     }
 
     /**
-     * Runs the order of one unit for one tick: the every-frame step of the main order, if the type has one.
+     * Runs the order of one unit for one tick.
      *
      * @param context the context of the dispatch
      * @param unit    the unit whose order runs

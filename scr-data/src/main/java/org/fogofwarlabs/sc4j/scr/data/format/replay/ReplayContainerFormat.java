@@ -23,6 +23,7 @@ public enum ReplayContainerFormat {
      * The shortest content whose format can be detected.
      */
     private static final int MINIMUM_DETECTION_SIZE = 30;
+
     /**
      * The offset of the replay ID section data.
      */
@@ -31,6 +32,7 @@ public enum ReplayContainerFormat {
      * The first byte of the {@code seRS} replay ID.
      */
     private static final byte EXTENDED_REPLAY_ID_FIRST_BYTE = 's';
+
     /**
      * The offset of the first compressed chunk of the header section.
      */

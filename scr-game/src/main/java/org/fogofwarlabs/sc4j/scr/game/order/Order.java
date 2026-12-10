@@ -4,9 +4,10 @@ import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * The step of one order type at one stage of the per-unit order dispatch ({@link OrderStage}): a part of the {@link ScrOrderBehavior} of the type.
+ * The step of one order type at one stage of the per-unit order dispatch ({@link OrderStage}), a part of the {@link ScrOrderBehavior} of the
+ * type.
  * <p>
- * It runs inside the frame, so it must not allocate per call. One instance may serve several order types and stages that share their behavior.
+ * It runs inside the frame and must not allocate per call. One instance may serve several order types and stages that share their behavior.
  */
 @FunctionalInterface
 public interface Order {

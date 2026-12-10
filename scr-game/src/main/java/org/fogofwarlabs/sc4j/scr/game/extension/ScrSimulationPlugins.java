@@ -1,6 +1,8 @@
 package org.fogofwarlabs.sc4j.scr.game.extension;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.state.StateHash;
+import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
@@ -28,9 +30,10 @@ import java.io.IOException;
  * While the plugins decide a decision of one kind, an offer of the same kind is not passed on: the routine continues with its own values.
  * <p>
  * This object is the plugins' part of the game snapshot: it writes and reads the state of every plugin in extension order, and the game can
- * snapshot only while every plugin can ({@link ScrSimulationPlugin}).
+ * snapshot only while every plugin can ({@link ScrSimulationPlugin}). It mixes into the state hash the state of the plugins that are also a
+ * {@link StateHashContributor}, and nothing for the others.
  */
-public final class ScrSimulationPlugins implements SnapshotContributor {
+public final class ScrSimulationPlugins implements SnapshotContributor, StateHashContributor {
     private static @NotNull SnapshotContributor requireContributor(@NotNull ScrSimulationPlugin plugin) {
         if (!(plugin instanceof SnapshotContributor contributor)) {
             throw Exceptions.newIllegalStateException("The simulation plugin {0} cannot write or read its state in the game snapshot.", plugin);
@@ -43,7 +46,7 @@ public final class ScrSimulationPlugins implements SnapshotContributor {
     private final @NotNull Game game;
     private final @NotNull ScrSimulationPlugin @NotNull [] plugins;
 
-    /* Whether the plugins are deciding a decision of each kind. */
+    // Whether the plugins are deciding a decision of each kind.
     private boolean decidingWeaponDamage;
     private boolean decidingOrder;
     private boolean decidingTarget;
@@ -109,7 +112,9 @@ public final class ScrSimulationPlugins implements SnapshotContributor {
 
 
     /**
-     * Tests whether this part can write and read its state in its game: every plugin is a {@link SnapshotContributor} that can.
+     * Tests whether this part can write and read its state in its game. If any part returns {@code false}, the game takes no snapshot
+     * ({@link org.fogofwarlabs.sc4j.engine.game.Game#canSnapshot()}). A part made of other contributors answers for them too. The answer does not
+     * change once the game's systems are attached.
      *
      * @return {@code true} if this part can write and read its state, {@code false} otherwise
      */
@@ -125,7 +130,9 @@ public final class ScrSimulationPlugins implements SnapshotContributor {
     }
 
     /**
-     * Writes this part of the simulation state: the number of plugins, then the state of every plugin, in extension order.
+     * Writes this part of the simulation state.
+     * <p>
+     * Writes the number of plugins, then the state of every plugin in extension order.
      *
      * @param writer the writer of the snapshot
      * @throws IllegalStateException if a plugin is not a {@link SnapshotContributor}
@@ -143,7 +150,7 @@ public final class ScrSimulationPlugins implements SnapshotContributor {
      * Reads this part of the simulation state back, replacing the current values.
      *
      * @param reader the reader of the snapshot
-     * @throws IOException           if the snapshot ends early, holds another number of plugins or its values do not fit a plugin
+     * @throws IOException           if the snapshot ends early or its values do not fit this part
      * @throws IllegalStateException if a plugin is not a {@link SnapshotContributor}
      */
     @Override
@@ -152,6 +159,22 @@ public final class ScrSimulationPlugins implements SnapshotContributor {
 
         for (ScrSimulationPlugin plugin : this.plugins) {
             requireContributor(plugin).readSnapshot(reader);
+        }
+    }
+
+    /**
+     * Mixes this part of the simulation state into the hash.
+     * <p>
+     * Mixes the state of every plugin that is a {@link StateHashContributor}, in extension order.
+     *
+     * @param hash the hash being computed
+     */
+    @Override
+    public void contributeStateHash(@NotNull StateHash hash) {
+        for (ScrSimulationPlugin plugin : this.plugins) {
+            if (plugin instanceof StateHashContributor contributor) {
+                contributor.contributeStateHash(hash);
+            }
         }
     }
 

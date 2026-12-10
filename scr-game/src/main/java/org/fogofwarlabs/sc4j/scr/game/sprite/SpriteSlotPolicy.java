@@ -67,7 +67,7 @@ final class SpriteSlotPolicy extends NativeFreeListPolicy {
     }
 
     /**
-     * @return {@link AllocatedSlotRule#REUSE}: a sprite that a map's memory write linked into the free list is handed out again when it is the first free slot, staying allocated in its place with the next generation
+     * @return {@link AllocatedSlotRule#REUSE}
      */
     @Override
     public @NotNull AllocatedSlotRule getAllocatedSlotRule() {
@@ -76,8 +76,9 @@ final class SpriteSlotPolicy extends NativeFreeListPolicy {
 
 
     /**
-     * Called when the columns of a new pool are created with their defaults, before {@link #initialize}: keeps the row list link columns of the
-     * pool's sprites, which a commit clears.
+     * Called when the columns of a new pool are created with their defaults, before {@link #initialize}. A per-game policy may keep columns
+     * ({@link ColumnTable#get}) and use them, indexed by entity index, in its later calls; the column objects stay the same when the pool grows.
+     * By default nothing happens.
      *
      * @param columns the columns of the pool, the definition's columns of the kind and then the declared ones
      * @throws IllegalArgumentException if the pool lacks a row list link column
@@ -89,9 +90,7 @@ final class SpriteSlotPolicy extends NativeFreeListPolicy {
     }
 
     /**
-     * Unlinks the first free slot when an allocation commits it: the head becomes the slot's next link, the neighbors are linked to each other
-     * through both links, the tail moves to the slot's previous link when the slot was the tail, and the slot's links of the free list and of the
-     * row list are cleared.
+     * Unlinks the first free slot when an allocation commits it. By default the slot is removed from the list and its neighbors are linked.
      *
      * @param freeSlots the free list
      * @param index     the first free slot
@@ -131,8 +130,10 @@ final class SpriteSlotPolicy extends NativeFreeListPolicy {
     }
 
     /**
-     * Links a freed slot into the free list: right after the head, becoming the tail when the head was the tail; into an empty list the slot
-     * becomes head and tail with its links unchanged.
+     * Links a freed slot into the free list.
+     * <p>
+     * Links the slot right after the head, as the tail when the head is the tail, or as head and tail with its links unchanged into an empty
+     * list.
      *
      * @param freeSlots the free list
      * @param index     the freed slot, not linked
@@ -152,9 +153,12 @@ final class SpriteSlotPolicy extends NativeFreeListPolicy {
     }
 
     /**
-     * Replaces the free list with added slots: the first one becomes head and tail without links, then every further one is inserted right after
-     * the head, so the list runs from the first added slot to the last one in descending order and the second added slot is the tail. The slots
-     * of the previous free list stay free and unlinked from the head.
+     * Links the slots a growth of the pool adds into the free list ({@link org.fogofwarlabs.sc4j.engine.entity.pool.PoolGrowth}). By default
+     * they are linked after the last free slot, in ascending order.
+     * <p>
+     * Replaces the free list with the added slots: the first added slot becomes head and tail without links, and every further one is linked
+     * right after the head, so the list runs from the first added slot to the last one in descending order, with the second added slot as tail.
+     * The slots of the previous free list stay free and unlinked from the head.
      *
      * @param freeSlots  the free list
      * @param firstIndex the first added slot, the previous capacity plus one

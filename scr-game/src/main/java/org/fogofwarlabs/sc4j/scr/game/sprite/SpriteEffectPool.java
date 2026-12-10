@@ -23,7 +23,7 @@ import java.util.List;
  * sprite effect without a sprite is freed through the allocator. The engine pool snapshots the slots and their links; the ends of the active list
  * and the sprites of the slots are the pool's snapshot side ({@link #writeSnapshot}).
  * <p>
- * This establishes storage only. The startup sprite allocation must still execute before {@code THG2}.
+ * The pool holds storage only; the game creates the startup sprite effect before the sprites of the map ({@code THG2}).
  */
 public final class SpriteEffectPool {
     /**
@@ -444,7 +444,8 @@ public final class SpriteEffectPool {
     }
 
     /**
-     * Reads the pool that {@link #writeLocalSnapshot} wrote back, replacing its slots, their links and its snapshot side, after the sprites were read.
+     * Reads the pool that {@link #writeLocalSnapshot} wrote back, replacing its slots, their links and its snapshot side, after the
+     * sprites were read.
      *
      * @param reader  the reader of the snapshot
      * @param sprites the sprite pool of the game, or {@code null} if the game has none

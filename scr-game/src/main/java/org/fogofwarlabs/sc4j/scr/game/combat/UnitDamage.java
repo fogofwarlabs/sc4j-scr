@@ -339,8 +339,7 @@ public final class UnitDamage {
      * @param heading          the hit direction used for shield overlays
      * @param instructionLimit the image and order instruction budget
      * @throws NullPointerException          if the world was built without game data
-     * @throws UnsupportedOperationException if the player upgrade levels are missing, or the damage type and size read past the damage
-     *                                       multiplier table
+     * @throws UnsupportedOperationException if the player upgrade levels are missing, or the damage type and size read past the damage multiplier table
      */
     public void dealWeaponDamage(int weapon,
                                  int damageType,
@@ -507,7 +506,7 @@ public final class UnitDamage {
      * @param damage           the damage with eight fractional bits
      * @param source           the attacking unit, or {@code null}
      * @param sourceOwner      the attacking player, or {@code -1} for none
-     * @param weapon           the weapons.dat entry of the damage, or {@code -1} for damage without a weapon
+     * @param weapon           the {@code weapons.dat} entry of the damage, or {@code -1} for damage without a weapon
      * @param revealSource     whether the source position is revealed to the target owner
      * @param instructionLimit the image and order instruction budget
      * @throws NullPointerException if the world was built without game data

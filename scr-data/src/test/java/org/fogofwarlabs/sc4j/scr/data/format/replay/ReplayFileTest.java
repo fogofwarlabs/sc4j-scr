@@ -63,11 +63,13 @@ final class ReplayFileTest {
      * A name holding a color code and the first two UTF-8 bytes of a Hangul character, as the name section keeps them.
      */
     private static final byte @NotNull [] CONTROL_NAME = {'a', 0x03, 'b', (byte) 0xED, (byte) 0x95};
+
     private static final int WRITTEN_MAP_SIZE = 64;
     private static final int WRITTEN_PLAYER_TYPE = 2;
     private static final int WRITTEN_PLAYER_RACE = 1;
     private static final int WRITTEN_PLAYER_FORCE = 1;
     private static final int WRITTEN_BUILD = 13515;
+
     /**
      * The offset of the extension offset DWORD of a written replay, which follows the replay ID section.
      */
@@ -79,6 +81,7 @@ final class ReplayFileTest {
     private static final int MAP_SIZE = 64;
     private static final int MAP_WIDTH_OFFSET = 0x34;
     private static final int MAP_HEIGHT_OFFSET = 0x36;
+
     private static final int FIRST_SLOT = 0xFEDC1234;
     private static final int FIRST_ID = 0x00000102;
     private static final int SECOND_SLOT = 0x80000000;
@@ -89,6 +92,7 @@ final class ReplayFileTest {
     private static final byte FIRST_RACE = 1;
     private static final byte FIRST_TEAM = 3;
     private static final @NotNull String FIRST_NAME = "Player";
+
     private static final @NotNull String REPLAY_ID = "reRS";
     private static final long CHECKSUM_COMPLEMENT = 0xFFFFFFFFL;
     /**
@@ -98,6 +102,7 @@ final class ReplayFileTest {
     private static final int SECTION_CHUNK_COUNT = 1;
     private static final int ID_SECTION_INDEX = 0;
     private static final int HEADER_SECTION_INDEX = 1;
+
     /**
      * The stored checksum of the {@code seRS} ID section.
      */
@@ -118,10 +123,12 @@ final class ReplayFileTest {
      * The offset of the first byte of a raw legacy header section.
      */
     private static final int LEGACY_HEADER_DATA_OFFSET = HEADER_CHECKSUM_OFFSET + SECTION_PREFIX_SIZE;
+
     /**
      * The header byte the payload test changes.
      */
     private static final int CHANGED_HEADER_BYTE = 0x98;
+
     /**
      * A header section one byte short of {@link #HEADER_SIZE} and the message that reports it.
      */
@@ -185,6 +192,7 @@ final class ReplayFileTest {
             ByteBuffer prefix = ByteBuffer.allocate(SECTION_PREFIX_SIZE).order(ByteOrder.LITTLE_ENDIAN);
 
             prefix.putInt((int) (checksum.getValue() ^ CHECKSUM_COMPLEMENT)).putInt(SECTION_CHUNK_COUNT).putInt(encodedSection.length);
+
             replayData.write(prefix.array());
             replayData.write(encodedSection);
 

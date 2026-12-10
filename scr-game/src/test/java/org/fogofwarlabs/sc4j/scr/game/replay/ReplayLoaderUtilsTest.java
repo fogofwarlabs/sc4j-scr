@@ -44,7 +44,7 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 /**
- * Tests the replay inspection and initialized replay worlds of {@link ReplayLoaderUtils} against replays and maps of a real installation.
+ * Verifies the replay inspection states and initialized replay worlds of {@link ReplayLoaderUtils} on replays and maps of the installation.
  */
 @RequiresInstallation
 final class ReplayLoaderUtilsTest {
@@ -105,6 +105,7 @@ final class ReplayLoaderUtilsTest {
      */
     private static final int EXPANSION_UPGRADE_RECORD_SIZE = 38;
     private static final int EXPANSION_UPGRADES_SIZE = UpgradesDat.UPGRADE_COUNT * EXPANSION_UPGRADE_RECORD_SIZE;
+
     /**
      * The offset of the final version WORD in two consecutive version sections.
      */
@@ -115,10 +116,12 @@ final class ReplayLoaderUtilsTest {
      * The starting minerals of the fixture players.
      */
     private static final int FIXTURE_STARTING_MINERALS = 50;
+
     /**
      * The random source drawn from a disabled random state.
      */
     private static final int DRAWN_RANDOM_SOURCE = 14;
+
     /**
      * The units the replay's map and melee startup allocate.
      */
@@ -346,7 +349,7 @@ final class ReplayLoaderUtilsTest {
     }
 
     /**
-     * Finds replay files using the existing unsorted traversal and limit.
+     * Finds the replay files of the replay folder in traversal order.
      *
      * @param limit the maximum file count
      * @return the replay paths collected in traversal order up to the limit
@@ -360,6 +363,7 @@ final class ReplayLoaderUtilsTest {
                        .collect(Collectors.toList());
         }
     }
+
 
     @Test
     void create_replay_inspection_state_should_build_uninitialized_state_deterministically() throws IOException {
@@ -512,8 +516,7 @@ final class ReplayLoaderUtilsTest {
             for (int playerIndex = 0; playerIndex < PlayerTable.PLAYER_SLOTS; playerIndex++) {
                 for (int upgradeId = 0; upgradeId < UpgradesDat.UPGRADE_COUNT; upgradeId++) {
                     Assertions.assertEquals(0, upgrades.getLevel(playerIndex, upgradeId));
-                    Assertions.assertEquals(gameData.getUpgrades().get("Max Repeats", upgradeId),
-                                            upgrades.getMaximumLevel(playerIndex, upgradeId));
+                    Assertions.assertEquals(gameData.getUpgrades().get("Max Repeats", upgradeId), upgrades.getMaximumLevel(playerIndex, upgradeId));
                 }
             }
 

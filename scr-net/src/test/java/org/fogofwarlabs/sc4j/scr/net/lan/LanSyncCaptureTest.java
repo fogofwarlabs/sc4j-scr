@@ -25,7 +25,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Compares synchronization checksum words and sent commands with recorded host and joiner vectors.
+ * Verifies the Sync checksum words and the sent Sync commands against the recorded host and joiner turns.
  */
 @RequiresInstallation
 final class LanSyncCaptureTest {
@@ -55,14 +55,6 @@ final class LanSyncCaptureTest {
             "37013cc5314011", "37121572314011", "3721c582314011"
     };
     /**
-     * The recorded host's camera: its first drawn row {@code 0x40} is the camera's tile row less {@code 4}.
-     */
-    private static final int HOST_CAMERA_ROW = 0x44;
-    /**
-     * The recorded joiner's camera: it drew from row {@code 0x41}.
-     */
-    private static final int JOINER_CAMERA_ROW = 0x45;
-    /**
      * The recorded joiner's Sync commands of its in-game turns {@code 322..355}.
      */
     private static final @NotNull String @NotNull [] JOINER_SYNCS = {
@@ -76,6 +68,15 @@ final class LanSyncCaptureTest {
             "37c137e700410d", "37d2582d00410d", "37e1648500410d", "37f232d600410d",
             "37013cc500410d", "3712157200410d"
     };
+
+    /**
+     * The recorded host's camera: its first drawn row {@code 0x40} is the camera's tile row less {@code 4}.
+     */
+    private static final int HOST_CAMERA_ROW = 0x44;
+    /**
+     * The recorded joiner's camera: it drew from row {@code 0x41}.
+     */
+    private static final int JOINER_CAMERA_ROW = 0x45;
 
     private static final int SEED = 0x6ABCBEE2;
     private static final int HOST_PLAYER = 0;
@@ -114,6 +115,7 @@ final class LanSyncCaptureTest {
      * The host's Syncs the mismatch test changes.
      */
     private static final int CHANGED_RECORDS = 2;
+
     /**
      * The hex digits of a Sync command's WORD, from the start to the end.
      */
@@ -225,7 +227,7 @@ final class LanSyncCaptureTest {
 
 
             /**
-             * Sends the local player's next turn.
+             * Sends the local participant's next turn. The transport copies the bytes; the caller may reuse the array.
              *
              * @param turn the turn bytes
              */
@@ -235,9 +237,9 @@ final class LanSyncCaptureTest {
             }
 
             /**
-             * Takes the next turn of every participant once all of them arrived.
+             * Takes the next turn of every participant once all of them arrived. The list and its turns stay valid until the next receive.
              *
-             * @return the participants' turns in execution order
+             * @return the participants' turns in execution order, or {@code null} while a participant's turn is missing
              * @implSpec Advances the fixture receive index and immediately returns the opposing turn followed by the local turn.
              */
             @Override

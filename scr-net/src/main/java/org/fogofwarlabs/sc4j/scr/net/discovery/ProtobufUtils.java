@@ -103,6 +103,7 @@ public final class ProtobufUtils {
         long length = switch (wireType) {
             case WIRE_TYPE_VARIABLE_INTEGER -> {
                 readVariableInteger(input);
+
                 yield 0;
             }
             case WIRE_TYPE_FIXED_64 -> Long.BYTES;

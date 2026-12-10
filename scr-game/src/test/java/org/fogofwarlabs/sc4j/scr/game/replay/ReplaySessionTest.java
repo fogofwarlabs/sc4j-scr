@@ -49,27 +49,31 @@ import java.util.function.LongSupplier;
 import java.util.stream.Collectors;
 
 /**
- * Tests replay command dispatch and failure boundaries, the turn exchange of replay playback with the viewer's controls and its Sync commands, the
- * end of playback at a recorded or received Restart Game command, and the executed and pending commands of a replay run.
+ * Verifies how a {@link ReplaySession} dispatches recorded commands, fails, exchanges turns with the viewer's controls and Sync commands, and
+ * ends at a Restart Game command.
  */
 final class ReplaySessionTest {
     /**
      * The frame of {@link GameTestResources#REPLAY_ZVZ_HEARTBREAK_RIDGE} whose seven chat commands overflow the replay command buffer and run after
-     * their loading call, so the seventh does not run.
+     * their loading call, without the seventh.
      */
     private static final int DEFERRED_OVERFLOW_FRAME = 2976;
+
     /**
      * A frame counter value written over the counter before a step, as an EUD write can.
      */
     private static final int WRITTEN_FRAME = 500;
+
     /**
      * A Replay Seek target before the end of the fixture replays.
      */
     private static final int SEEK_TARGET_BEFORE_END = 5;
+
     /**
      * The commands of a network game's startup turn among the fixture's three frame-0 commands.
      */
     private static final int STARTUP_TURN_COMMANDS = 2;
+
     /**
      * A Select command of one unit that a map queues into the outgoing turn.
      */
@@ -79,6 +83,7 @@ final class ReplaySessionTest {
      */
     private static final int @NotNull [] QUEUED_REPLAY_SPEED = {0x56, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00};
     private static final int SLOWER_SPEED = 1;
+
     /**
      * The speed setting of a replay's speed configuration at the session start (Fast).
      */
@@ -96,6 +101,7 @@ final class ReplaySessionTest {
     private static final int PRESSES_PAST_MAXIMUM_FACTOR = 6;
     private static final int PRESSES_TO_FACTOR_ONE = 3;
     private static final int PRESSES_PAST_SLOWEST_SPEED = 10;
+
     /**
      * A silent Latency command that sets the high latency: one extra turn in transit.
      */
@@ -150,11 +156,13 @@ final class ReplaySessionTest {
      */
     private static final int SYNC_COMMAND_TYPE = 0x37;
     private static final int SYNC_COMMAND_LENGTH = 7;
+
     /**
      * The command types of the Pause and the Replay Speed commands.
      */
     private static final int PAUSE_COMMAND_TYPE = 0x10;
     private static final int REPLAY_SPEED_COMMAND_TYPE = 0x56;
+
     /**
      * The fastest speed setting.
      */
@@ -165,6 +173,7 @@ final class ReplaySessionTest {
     private static final int SLOWEST_FRAME_DURATION = 167;
     private static final int SLOWER_FRAME_DURATION = 111;
     private static final int FASTEST_FRAME_DURATION = 42;
+
     /**
      * The record byte of the queued Sync command after the session start (record 1) and after the first game loop (record 2), whose kind is
      * {@code 0} in replay playback.
@@ -172,6 +181,7 @@ final class ReplaySessionTest {
     private static final int RECORD_BYTE_OFFSET = 1;
     private static final int FIRST_RECORD_BYTE = 0x10;
     private static final int SECOND_RECORD_BYTE = 0x20;
+
     /**
      * The Sync command native replay playback holds in the outgoing turn after frames 0, 1 and 2 of
      * {@link GameTestResources#REPLAY_TOP_RIGHT_START} and after frames 0, 2 and 3 of {@link GameTestResources#REPLAY_EUD_WORM_GROWING}.
@@ -275,15 +285,14 @@ final class ReplaySessionTest {
     /**
      * Creates a {@link ReplayFrameRunner} instance for the supplied world and fixture contexts.
      * <p>
-     * The deliberately absent frame contexts stop execution before a game phase runs.
+     * The fixture frame contexts stop execution before a game phase runs.
      *
      * @param state the fixture world
      * @return the created {@link ReplayFrameRunner} instance, bound to the supplied world and fixture contexts
      * @throws IOException if the terrain fixture cannot be parsed
      */
     private static @NotNull ReplayFrameRunner createFrameRunner(@NotNull Game state) throws IOException {
-        UnitPhase.Context units = new UnitPhase.Context(UnitPhase.INITIAL_PRIMARY_REDISTRIBUTION_TIMER,
-                                                        UnitPhase.INITIAL_SECONDARY_REDISTRIBUTION_TIMER);
+        UnitPhase.Context units = new UnitPhase.Context(UnitPhase.INITIAL_PRIMARY_REDISTRIBUTION_TIMER, UnitPhase.INITIAL_SECONDARY_REDISTRIBUTION_TIMER);
         TerrainTileset terrain = TerrainTileset.parse(new byte[TERRAIN_GROUPS_SIZE], new byte[TERRAIN_MINIATURE_FLAGS_SIZE]);
         GameFrame frame = new GameFrame(units, new UnitMovement.Context(0, 0), new ProjectilePhase.Context(),
                                         state.getSpriteSystem(), new MapVisibility(terrain, new int[MAP_VISIBILITY_CONTROL_COUNT]));
@@ -295,8 +304,7 @@ final class ReplaySessionTest {
     }
 
     /**
-     * Supplies the eight player records with the network ids {@code 0..7}, so that a command executor resolves the issuers of the recorded commands
-     * and of the received turns.
+     * Sets the eight playable player records with the network ids {@code 0..7}, which the issuers of the fixture commands carry.
      *
      * @param state the fixture world
      */
@@ -458,6 +466,7 @@ final class ReplaySessionTest {
         this.stepPaused(session);
         this.stepPaused(session);
     }
+
 
     @Test
     void replay_session_requires_a_frame_runner_for_the_same_world() throws IOException {
@@ -982,8 +991,7 @@ final class ReplaySessionTest {
         Path installation = ExternalInput.INSTALLATION.getPath();
 
         try (GameData gameData = GameData.load(CascStorage.open(installation))) {
-            List<String> worm = new ArrayList<>(readSyncCommands(gameData, installation, GameTestResources.REPLAY_EUD_WORM_GROWING,
-                                                                 WORM_SYNC_FRAMES));
+            List<String> worm = new ArrayList<>(readSyncCommands(gameData, installation, GameTestResources.REPLAY_EUD_WORM_GROWING, WORM_SYNC_FRAMES));
 
             worm.remove(WORM_TORN_SAMPLE_INDEX);
 
@@ -1008,8 +1016,7 @@ final class ReplaySessionTest {
              * Called once per recorded tick, before the tick's commands.
              *
              * @param tick     the tick
-             * @param tickHash supplies the state hash of the tick on demand: the game's state hash between ticks, before the tick's commands
-             *                 ({@link Simulation#computeTickHash()})
+             * @param tickHash supplies the shared state hash before the tick's commands ({@link Simulation#computeSharedTickHash()})
              */
             @Override
             public void recordTick(int tick, @NotNull LongSupplier tickHash) {

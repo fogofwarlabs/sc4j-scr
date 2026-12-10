@@ -68,6 +68,7 @@ public final class DdsGrpFile {
 
 
     private final byte @NotNull [] data;
+
     private final int version;
 
     private final int @NotNull [] offsets;
@@ -79,7 +80,8 @@ public final class DdsGrpFile {
     private DdsGrpFile(byte @NotNull [] data, int version,
                        int @NotNull [] offsets, int @NotNull [] sizes,
                        int @NotNull [] widths, int @NotNull [] heights) {
-        this.data    = data;
+        this.data = data;
+
         this.version = version;
 
         this.offsets = offsets;

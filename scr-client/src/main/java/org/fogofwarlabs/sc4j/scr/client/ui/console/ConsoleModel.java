@@ -11,6 +11,7 @@ import org.fogofwarlabs.sc4j.scr.game.order.UnitSelection;
 import org.fogofwarlabs.sc4j.scr.game.player.Player;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.player.UnitAccounting;
+import org.fogofwarlabs.sc4j.scr.game.presentation.InterfaceLink;
 import org.fogofwarlabs.sc4j.scr.game.presentation.LocalSelection;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitPool;
@@ -231,12 +232,13 @@ public final class ConsoleModel {
     }
 
     /**
-     * Shows an own selection command immediately and waits for synchronized selection or the queued frame to pass.
+     * Shows an own selection command immediately and waits for synchronized selection or the queued frame to pass. The selection is a local
+     * action of the game ({@link #selectLocally}).
      *
      * @param units the units the command selects, at most twelve
      */
     public void showPendingSelection(@NotNull Unit @NotNull ... units) {
-        this.selectLocally(this.player, units);
+        this.selectLocally(this.player, units.clone());
 
         this.localSelection   = true;
         this.pendingSelection = true;
@@ -245,12 +247,13 @@ public final class ConsoleModel {
 
     /**
      * Shows a local selection instead of the synchronized one until {@link #followSynchronizedSelection()}: the viewer's
-     * own clicks in a replay, or units the local player cannot select by command (another player's units).
+     * own clicks in a replay, or units the local player cannot select by command (another player's units). The selection is a local action of
+     * the game ({@link #selectLocally}).
      *
      * @param units the units to show, at most twelve
      */
     public void showLocalSelection(@NotNull Unit @NotNull ... units) {
-        this.selectLocally(this.player, units);
+        this.selectLocally(this.player, units.clone());
 
         this.localSelection   = true;
         this.pendingSelection = false;
@@ -259,7 +262,8 @@ public final class ConsoleModel {
     /**
      * Removes a unit from the shown selection, as the lifecycle removal of a retired or hidden unit, or of a selected unit the
      * local player stops seeing, clears it from the local selection array too ({@link LocalSelection#removePoolIndex}): the units
-     * before the first empty slot are selected again without it, and the units after that slot keep their slots.
+     * before the first empty slot are selected again without it, and the units after that slot keep their slots. The selection is a local
+     * action of the game ({@link #selectLocally}).
      *
      * @param unit the unit
      */
@@ -322,8 +326,7 @@ public final class ConsoleModel {
         if (!local && perspective == CommandCard.Perspective.NATIVE_REPLAY) {
             Unit[] previous = this.copySelection();
 
-            // The replay viewer selects on its own: the recorded players' selections are not the viewer's, so the panel
-            // stays empty until the viewer clicks.
+            // The replay viewer's selection starts empty; the recorded players' selections are not shown.
             this.selection.set(player);
             this.updateSelectionImages(previous);
         } else if (!local) {
@@ -403,17 +406,20 @@ public final class ConsoleModel {
     }
 
     /**
-     * Selects units in the local selection array as a selection the player makes ({@link InterfaceSelection#select}); the health bars and
+     * Selects units in the local selection array as a selection the player makes ({@link InterfaceSelection#select}), as a local action of the
+     * game ({@link InterfaceLink#runLocalAction}), applied again when the game's ticks run again after a restore. The health bars and
      * selection circles always move from the units before the first empty slot to the selected units, even when the units are the same.
      *
      * @param player the local player
-     * @param units  the selected units
+     * @param units  the selected units, which the action keeps
      */
     private void selectLocally(int player, @NotNull Unit @NotNull [] units) {
-        Unit[] previous = this.copySelection();
+        this.presentation.getInterfaceLink().runLocalAction(() -> {
+            Unit[] previous = this.copySelection();
 
-        this.selection.select(player, units);
-        this.presentation.getSelectionImages().changeLocalSelection(previous, units);
+            this.selection.select(player, units);
+            this.presentation.getSelectionImages().changeLocalSelection(previous, units);
+        });
     }
 
     /**

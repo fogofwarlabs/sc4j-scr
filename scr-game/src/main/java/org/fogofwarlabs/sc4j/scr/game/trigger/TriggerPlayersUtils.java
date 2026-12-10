@@ -115,9 +115,12 @@ final class TriggerPlayersUtils {
 
         return switch (selector) {
             case TriggerPlayerSelectors.ALL_PLAYERS -> true;
-            case TriggerPlayerSelectors.FOES -> player != context.currentPlayer && readAlliance(context, context.currentPlayer, player) == PlayerRelations.ENEMY;
-            case TriggerPlayerSelectors.ALLIES -> player != context.currentPlayer && readAlliance(context, context.currentPlayer, player) == PlayerRelations.ALLIED_VICTORY;
-            case TriggerPlayerSelectors.NEUTRAL_PLAYERS -> player != context.currentPlayer && readAlliance(context, context.currentPlayer, player) == PlayerRelations.ALLIED;
+            case TriggerPlayerSelectors.FOES -> player != context.currentPlayer &&
+                                                readAlliance(context, context.currentPlayer, player) == PlayerRelations.ENEMY;
+            case TriggerPlayerSelectors.ALLIES -> player != context.currentPlayer &&
+                                                  readAlliance(context, context.currentPlayer, player) == PlayerRelations.ALLIED_VICTORY;
+            case TriggerPlayerSelectors.NEUTRAL_PLAYERS -> player != context.currentPlayer &&
+                                                           readAlliance(context, context.currentPlayer, player) == PlayerRelations.ALLIED;
             case TriggerPlayerSelectors.FORCE_1,
                  TriggerPlayerSelectors.FORCE_2,
                  TriggerPlayerSelectors.FORCE_3,

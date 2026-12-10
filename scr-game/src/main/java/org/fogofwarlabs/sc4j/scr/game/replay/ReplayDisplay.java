@@ -10,12 +10,10 @@ import org.jetbrains.annotations.NotNull;
 
 /**
  * Runs the host display update of a game as a tick listener of the game's simulation: the local interface's display panels finish their frame
- * ({@link InterfaceLink#requestDisplayFrame}), then the message lines expire on the host clock ({@link MessageLines#expireByHostClock}). The
- * update runs after each startup phase ({@link #onSetupTick}) and after each game loop that ran a frame and did not end the game
- * ({@link #onTick}). After a restore the display panels finish a frame of the restored game ({@link #onRestore}).
+ * ({@link InterfaceLink#requestDisplayFrame}). The update runs after each startup phase ({@link #onSetupTick}), after each game loop that
+ * completed its frame ({@link #onTick}) and after a restore ({@link #onRestore}).
  * <p>
- * The display listens after the replay session ({@link ReplaySession#createStart}). The message lines it expires are part of the game's state
- * snapshot but outside the state hash: they expire on the host clock after each game loop, also after one that runs again after a restore.
+ * The display listens after the replay session ({@link ReplaySession#createStart}).
  */
 public final class ReplayDisplay implements TickListener {
     private final @NotNull Game game;
@@ -38,17 +36,19 @@ public final class ReplayDisplay implements TickListener {
     }
 
     /**
-     * Called after a setup tick ran, before the first tick ({@link Simulation#setupTick}). A setup tick runs once and never again: the effects
-     * it raised are final, and a listener submits them with the tick {@link TickEffects#SETUP_TICK}.
+     * Called after a setup tick ran, before the first tick ({@link Simulation#setupTick}). A setup tick never runs again; its effects are
+     * submitted with the tick {@link TickEffects#SETUP_TICK}.
      * <p>
-     * Runs the host display update of the startup phase.
+     * Runs the host display update of the startup phase, then expires the message lines on the host clock
+     * ({@link MessageLines#expireByHostClock}).
      *
      * @param game the game in its state after the setup tick
      * @throws UnsupportedOperationException if the local interface refuses the display frame
      */
     @Override
     public void onSetupTick(org.fogofwarlabs.sc4j.engine.game.@NotNull Game game) {
-        this.update();
+        this.finishFrame();
+        this.game.getInterfaceLink().getMessageLines().expireByHostClock();
     }
 
     /**
@@ -64,13 +64,12 @@ public final class ReplayDisplay implements TickListener {
     @Override
     public void onTick(org.fogofwarlabs.sc4j.engine.game.@NotNull Game game, int tick) {
         if (this.game.requireReplayFrameRunner().isFrameCompleted()) {
-            this.update();
+            this.finishFrame();
         }
     }
 
     /**
-     * Called after the game was restored to its state before a tick, which runs next: state derived from the later ticks is stale. The game's
-     * systems rebuilt their local state already.
+     * Called after the game is restored to its state before a tick, which runs next. The systems have rebuilt their local state.
      * <p>
      * Finishes a display frame of the restored game, so the display panels show its frame ({@link #finishFrame}); the message lines keep their
      * restored state.
@@ -82,17 +81,6 @@ public final class ReplayDisplay implements TickListener {
     @Override
     public void onRestore(org.fogofwarlabs.sc4j.engine.game.@NotNull Game game, int tick) {
         this.finishFrame();
-    }
-
-    /**
-     * Runs the host display update: the local interface's display panels finish the frame ({@link #finishFrame}), then the message lines
-     * expire on the host clock ({@link MessageLines#expireByHostClock}).
-     *
-     * @throws UnsupportedOperationException if the local interface refuses the display frame
-     */
-    private void update() {
-        this.finishFrame();
-        this.game.getInterfaceLink().getMessageLines().expireByHostClock();
     }
 
     /**

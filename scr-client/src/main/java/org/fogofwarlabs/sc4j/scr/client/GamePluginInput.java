@@ -10,10 +10,11 @@ import java.util.Arrays;
 
 /**
  * Delivers the local key and mouse button input of a running game to the game's plugins ({@link ScrGamePlugin#onKeyInput},
- * {@link ScrGamePlugin#onMouseInput}) in extension order until one consumes it, and pairs every release with its press: a release is delivered
- * when its press was, and a mouse release is withheld from the game when a plugin consumed its press. A key press while the triggers pause the
- * game, and its release, reach only the plugins that take keys then ({@link ScrGamePlugin#isKeyInputTakenWhileTriggerPaused}). The caller
- * decides which presses reach the plugins.
+ * {@link ScrGamePlugin#onMouseInput}) in extension order until one consumes it. The caller decides which presses reach the plugins.
+ * <p>
+ * A release is delivered when its press was, and a mouse release is withheld from the game when a plugin consumed its press. A key press while
+ * the triggers pause the game, and its release, reach only the plugins that take keys then
+ * ({@link ScrGamePlugin#isKeyInputTakenWhileTriggerPaused}).
  */
 final class GamePluginInput {
     /**
@@ -22,10 +23,16 @@ final class GamePluginInput {
     private static final int VIRTUAL_KEY_COUNT = 0x100;
 
     /**
-     * The delivery states of a mouse button's last press.
+     * The state of a mouse button whose last press was not delivered.
      */
     private static final byte NOT_DELIVERED = 0;
+    /**
+     * The state of a mouse button whose last press was delivered and not consumed.
+     */
     private static final byte DELIVERED = 1;
+    /**
+     * The state of a mouse button whose last press a plugin consumed.
+     */
     private static final byte CONSUMED = 2;
 
     /**
@@ -159,7 +166,7 @@ final class GamePluginInput {
     }
 
     /**
-     * Forgets the delivered presses, as a new game starts.
+     * Forgets the delivered presses for a new game.
      */
     void reset() {
         Arrays.fill(this.deliveredKeys, false);

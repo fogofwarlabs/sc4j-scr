@@ -27,8 +27,8 @@ import java.io.IOException;
 import java.util.List;
 
 /**
- * Tests SC:R's screen selection against a real replay state: the requests to select and remove submit the native selection commands, the picker
- * finds the unit under a screen position, and the drag shows the native selection box on the screen.
+ * Verifies that SC:R's screen selection submits the native selection commands, picks the unit under a screen position and shows the native
+ * selection box of a drag in a replay state.
  */
 @RequiresInstallation
 final class ScrScreenSelectionTest {
@@ -42,6 +42,7 @@ final class ScrScreenSelectionTest {
     private static final int WINDOW_HEIGHT = 960;
 
     private static final int BYTE_MASK = 0xFF;
+
     /**
      * The offset of the first unit handle in a selection payload, after the unit count byte.
      */

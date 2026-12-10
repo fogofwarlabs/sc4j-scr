@@ -263,7 +263,6 @@ final class WorldRendererTest {
             try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath()); WorldRenderer renderer = new WorldRenderer(device)) {
                 RenderInstallationTestUtils.loadMap(renderer, storage, JUNGLE_TILESET, 1, 1, new int[]{TILE});
 
-                // An EUD map plays frames 425 + 17n on the Kakaru image.
                 int frames = renderer.getImageFrameCount(KAKARU);
 
                 Assertions.assertEquals(KAKARU_FRAME_COUNT, frames);

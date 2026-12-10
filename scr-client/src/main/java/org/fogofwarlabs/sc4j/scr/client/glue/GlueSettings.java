@@ -17,11 +17,12 @@ import java.util.Map;
 import java.util.function.*;
 
 /**
- * Keeps the menu choices of the run: the menus read and write the client's options ({@link ScrOptions}) and the run's engine settings (the
- * display's vertical sync and window mode, and in a run of the mod its text language, {@link ScrMod#LOCALE_KEY}) through their typed keys. The
- * client applies a changed value through the listeners of the values, and a chosen value the option held already through the application
- * ({@link #setApplication}). It also holds the client's state that enables an option's control and the latency of the running game, which is
- * never kept in the options.
+ * Keeps the menu choices of the run: the client's options ({@link ScrOptions}) and the run's engine settings (vertical sync, window mode and,
+ * in a run of the mod, the text language {@link ScrMod#LOCALE_KEY}), read and written through their typed keys. A changed value is applied
+ * through the listeners of the values, and a chosen value the option held already through the application ({@link #setApplication}).
+ * <p>
+ * It also holds the client state that enables an option's control and the latency access of the running game, which is not kept in the
+ * options.
  */
 public final class GlueSettings {
     /**
@@ -96,8 +97,7 @@ public final class GlueSettings {
 
     /**
      * Sets an option or engine setting to a value the menus chose. The client applies a changed value through the listeners of the values, and a
-     * value the setting held already through the application ({@link #setApplication}), as it may run with another value. A value the setting
-     * refuses is logged and not kept.
+     * value the setting held already through the application ({@link #setApplication}). A value the setting refuses is logged and not kept.
      *
      * @param <T>   the Java type of the value
      * @param key   the key of the option or engine setting

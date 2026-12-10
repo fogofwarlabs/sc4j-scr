@@ -23,7 +23,6 @@ public final class UnitSpeed {
      * A speed increase multiplies the modified rate by this factor.
      */
     private static final int INCREASE_FACTOR = 2;
-
     /**
      * A speed decrease removes this right shift of the modified rate (a quarter).
      */
@@ -59,7 +58,7 @@ public final class UnitSpeed {
      *
      * @param unit             the unit whose movement fields are recalculated
      * @param instructionLimit the Walking interpreter instruction limit
-     * @throws UnsupportedOperationException if a flingy-controlled unit has no initialized execution scope, or neither construction, command dispatch nor a frame phase is active
+     * @throws UnsupportedOperationException if a flingy-controlled unit has no initialized or no active execution scope
      * @throws NullPointerException          if the world was built without game data
      */
     public void recalculate(@NotNull Unit unit, int instructionLimit) {
@@ -145,7 +144,8 @@ public final class UnitSpeed {
         boolean cooldown = this.game.applyModifiers(Stat.WEAPON_COOLDOWN, unit.getOwnerIndex(), unitType, TypeRegistry.NO_INDEX, 0) > 0;
         boolean speed = this.game.applyModifiers(Stat.TOP_SPEED, unit.getOwnerIndex(), unitType, TypeRegistry.NO_INDEX, 0) > 0;
         int status = unit.getStatus();
-        boolean changed = ((status & UnitStatusFlags.SPEED_UPGRADE) != 0) != speed || ((status & UnitStatusFlags.COOLDOWN_UPGRADE) != 0) != cooldown;
+        boolean changed = ((status & UnitStatusFlags.SPEED_UPGRADE) != 0) != speed ||
+                          ((status & UnitStatusFlags.COOLDOWN_UPGRADE) != 0) != cooldown;
 
         status = speed ? status | UnitStatusFlags.SPEED_UPGRADE : status & ~UnitStatusFlags.SPEED_UPGRADE;
         status = cooldown ? status | UnitStatusFlags.COOLDOWN_UPGRADE : status & ~UnitStatusFlags.COOLDOWN_UPGRADE;

@@ -46,6 +46,7 @@ import java.util.*;
 @RequiresInstallation
 final class SaveGameTest {
     private static final int SAVE_FRAME = 500;
+
     /**
      * The game context offset of the local relation table.
      */
@@ -55,12 +56,14 @@ final class SaveGameTest {
      * A value that the rebuilt table never holds.
      */
     private static final int WRITTEN_RELATION = 7;
+
     /**
      * The selection circle colors of the local player's own units, of allied units and of enemy units.
      */
     private static final int OWN_COLOR = 0;
     private static final int ALLIED_COLOR = 1;
     private static final int ENEMY_COLOR = 2;
+
     /**
      * The alliance value of an enemy.
      */

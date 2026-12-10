@@ -43,10 +43,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Checks a Zerg building morph into an added unit type in a live melee game: the Hatchery of the human Zerg player morphs into a test-only copy of
- * the Ultralisk through its own requirement script, is charged once, can be canceled with a refund, and completes as a unit that leaves the
- * Hatchery's supply, depot, creep and Larvae behind and walks away from the Hatchery's place, in a game whose saved replay plays back with equal
- * state hashes.
+ * Checks the building morph of a Hatchery into an added unit type in a live melee game and the playback of its saved replay.
  */
 @RequiresInstallation
 final class AddedBuildingMorphTest {
@@ -188,8 +185,7 @@ final class AddedBuildingMorphTest {
         }
 
         /**
-         * Submits the selection of a Drone and its Extractor on the Vespene Geyser nearest to a building, so the player keeps a building and is not
-         * defeated once the building morphs into a unit.
+         * Submits the selection of a Drone and its Extractor on the Vespene Geyser nearest to a building.
          */
         private void buildExtractor(@NotNull Unit drone, @NotNull Unit building) {
             UnitPool pool = this.game.getUnitSystem().requireUnitPool();
@@ -396,7 +392,7 @@ final class AddedBuildingMorphTest {
         Assertions.assertFalse(zerg.findUnits(ScrUnitIds.ZERG_LARVA).isEmpty());
         Assertions.assertTrue(creepTiles > 0);
 
-        // The player keeps a building, the Extractor, so the morph does not defeat it.
+        // The Extractor keeps the player undefeated after the morph.
         zerg.runTo(EXTRACTOR_FRAME);
         zerg.grantResources();
         zerg.buildExtractor(zerg.findUnits(ScrUnitIds.ZERG_DRONE).getFirst(), hatchery);
@@ -474,7 +470,7 @@ final class AddedBuildingMorphTest {
         ZergGame zerg = new ZergGame();
         Unit hatchery = zerg.requireUnit(ScrUnitIds.ZERG_HATCHERY);
 
-        // The player keeps a building, the Extractor, so the morph does not defeat it.
+        // The Extractor keeps the player undefeated after the morph.
         zerg.runTo(EXTRACTOR_FRAME);
         zerg.grantResources();
         zerg.buildExtractor(zerg.findUnits(ScrUnitIds.ZERG_DRONE).getFirst(), hatchery);

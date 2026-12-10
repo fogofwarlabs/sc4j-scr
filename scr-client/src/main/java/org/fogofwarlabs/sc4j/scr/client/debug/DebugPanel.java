@@ -10,7 +10,7 @@ import java.util.Locale;
 /**
  * Draws the development panel of the debug view ({@code /debug}) as a column of titled sections on the left of the game screen: Performance, Camera
  * and map, Selection, Orders and paths, Game state. Rows are label/value pairs with a fixed label column in the interface font; long values are
- * clipped. It is drawn after the console so that the replay and console overlays never cover it. A page selector ({@code /debug page}) shows all
+ * clipped. It is drawn after the console, over the replay and console overlays. A page selector ({@code /debug page}) shows all
  * sections or one section at a time, and the panel never extends below the given bottom edge (the console top).
  * <p>
  * The panel also measures the client's frame times: {@link #recordFrame(long)} once per rendered frame and {@link #recordUpdate(long)} with the

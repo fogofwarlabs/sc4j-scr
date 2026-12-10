@@ -5,11 +5,11 @@ import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Creates the requests of the native commands that tests hand to the player actions.
+ * Creates native command requests for player action tests.
  */
 public final class NativeCommandScenario {
     /**
-     * Creates the request of a native command of a player: the request of the game's player with the native command type as its command.
+     * Creates the request of a player's native command.
      *
      * @param game      the SC:R game
      * @param player    the player index

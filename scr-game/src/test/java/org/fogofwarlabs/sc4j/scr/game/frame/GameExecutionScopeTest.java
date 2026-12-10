@@ -72,7 +72,6 @@ final class GameExecutionScopeTest {
             GameExecutionScope executionScope = game.getExecutionScope();
 
             Assertions.assertNotNull(executionScope);
-
             Assertions.assertThrows(IllegalStateException.class, () -> executionScope.beginFramePhase(0));
 
             executionScope.finishInitialization();

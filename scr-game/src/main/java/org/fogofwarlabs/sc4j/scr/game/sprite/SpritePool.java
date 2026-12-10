@@ -25,8 +25,7 @@ import java.util.stream.Stream;
 /**
  * Tracks persistent sprite storage, free order, row membership and registration values.
  * <p>
- * The decoded position representation preserves the coordinate consumers' unsigned WORD values. Each map row holds a doubly linked sprite list, up to
- * {@link GameMap#MAXIMUM_DIMENSION} tile rows.
+ * Positions are unsigned WORD coordinates. Each map row holds a doubly linked sprite list, up to {@link GameMap#MAXIMUM_DIMENSION} tile rows.
  * <p>
  * The sprites are the slots of an engine sprite pool ({@link Sprite#KIND}, {@link SpritePoolLayout}): the game's pool, or a pool of its own outside
  * an engine game. Its slot policy keeps the native free list in the pool's links and clears the row links a commit clears ({@link SpriteSlotPolicy});
@@ -420,7 +419,6 @@ public final class SpritePool {
         return this.fogMetadata.get(poolIndex) & WORD_MASK;
     }
 
-
     /**
      * Sets a list link of a sprite (previous or next) without relinking the neighbors: the row list of an allocated sprite, the free list of a free
      * one.
@@ -702,7 +700,7 @@ public final class SpritePool {
      * Reinserts storage after the free head following an initializer failure: the entry becomes head and tail of an empty list (its links unchanged),
      * otherwise puts it right after the head, the entry becoming the tail when the head was the tail ({@link SpriteSlotPolicy#release}).
      * <p>
-     * Scalar fields, image pointers and existing registration values are retained. The later out-of-range row branch does not invoke this operation.
+     * The scalar fields, the image references and the registration values keep their values.
      *
      * @param sprite the allocated sprite whose initializer returned failure
      * @throws IllegalStateException if the sprite is not allocated storage of this pool or already belongs to a row

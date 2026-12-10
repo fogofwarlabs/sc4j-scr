@@ -126,6 +126,7 @@ final class UnitWarpingTest {
         }
     }
 
+
     private static @NotNull Game createState() {
         Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, TILESET, new int[MAP_TILE_COUNT]), 0);
 
@@ -252,10 +253,8 @@ final class UnitWarpingTest {
         SpriteImage textureImage = sprite.getMainImage();
 
         Assertions.assertNotNull(textureImage);
-
         Assertions.assertEquals(WARP_TEXTURE_MODIFIER, textureImage.getModifier());
         Assertions.assertNotNull(gameData);
-
         Assertions.assertEquals(gameData.getImages().get("Iscript", textureImage.getImageTypeId()), textureImage.getScriptId());
 
         building.setOrderSignal(building.getOrderSignal() | WARP_SIGNAL);
@@ -268,7 +267,6 @@ final class UnitWarpingTest {
         SpriteImage animationImage = sprite.getMainImage();
 
         Assertions.assertNotNull(animationImage);
-
         Assertions.assertEquals(WARP_IN_ANIMATION, animationImage.getAnimationType());
         Assertions.assertEquals(PYLON_TYPE, building.getUnitId());
 
@@ -298,7 +296,6 @@ final class UnitWarpingTest {
             CampaignMissionScenario.exchangeTurnsAndStep(game, live, START_TURNS);
 
             int mobileOwner = game.getLocalPlayer();
-
             UnitPool homePool = state.getUnitSystem().getUnitPool();
 
             Assertions.assertNotNull(homePool);

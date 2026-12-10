@@ -171,7 +171,6 @@ final class UnitAddonsTest {
         Sprite ownerSprite = comsat.getSpriteOrNull();
 
         Assertions.assertNotNull(ownerSprite);
-
         Assertions.assertEquals(ProductionScenario.PLAYER, ownerSprite.getOwner());
 
         game.getUnitLifecycle().removeTargetReferences(commandCenter, comsat);

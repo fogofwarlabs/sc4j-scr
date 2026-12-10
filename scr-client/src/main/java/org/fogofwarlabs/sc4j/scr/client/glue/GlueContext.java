@@ -557,8 +557,7 @@ public final class GlueContext {
     }
 
     /**
-     * Returns the Beacon.Link channel chat of the room client's network. It is kept while the client is open, so the chat screen shows its log
-     * again on every visit.
+     * Returns the Beacon.Link channel chat of the room client's network. It is kept while the client is open.
      *
      * @return the Beacon.Link channel chat of the room client's network, or {@code null} before the chat screen opened it
      */
@@ -585,7 +584,7 @@ public final class GlueContext {
     }
 
     /**
-     * @return the filter of the Beacon.Link room list, kept while the room client is open so that the list shows the same rooms on every visit
+     * @return the filter of the Beacon.Link room list, kept while the room client is open
      */
     public @NotNull RoomFilter getRoomFilter() {
         return this.roomFilter;

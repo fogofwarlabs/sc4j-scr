@@ -15,9 +15,11 @@ final class HeadlessLocalSelectionTest {
     private static final int LAST_SLOT = 11;
     private static final int LAST_POOL_INDEX = 1700;
     private static final int EMPTY_SLOT = 0;
+
     private static final int FIRST_UNIT_POOL_INDEX = 5;
     private static final int SECOND_UNIT_POOL_INDEX = 6;
     private static final int THIRD_UNIT_POOL_INDEX = 7;
+
     /**
      * The selection of three units and the selection after the second one leaves it.
      */

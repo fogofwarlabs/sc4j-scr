@@ -9,9 +9,7 @@ import java.nio.file.Path;
 import java.util.List;
 
 /**
- * Names the replays of the {@code scr-game} test resources that the data format tests read (the module's test runtime
- * class path holds that resource directory) and lists the installed map files. The same replay files are named by
- * {@code GameTestResources} of the game test fixtures.
+ * Names the replays of the {@code scr-game} test resources that the data format tests read and lists the installed map files.
  */
 public final class DataTestResources {
     /**

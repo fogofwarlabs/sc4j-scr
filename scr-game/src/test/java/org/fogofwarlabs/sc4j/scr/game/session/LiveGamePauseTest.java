@@ -35,13 +35,14 @@ final class LiveGamePauseTest {
     private static final int ITERATIONS = 150;
     private static final int WAIT_MILLISECONDS = 1000;
     private static final int TRIGGER_UPDATE_MILLISECONDS = 56;
+    private static final int PAUSED_ITERATION_TOLERANCE = 3;
+
     /**
      * A network game's name with the third speed override, and the frame duration in milliseconds the override selects.
      */
     private static final @NotNull String OVERRIDE_GAME_NAME = "Wait #x3";
     private static final int OVERRIDE_INDEX = 3;
     private static final int OVERRIDE_TRIGGER_UPDATE_MILLISECONDS = 21;
-    private static final int PAUSED_ITERATION_TOLERANCE = 3;
 
     private static final int TRIGGER_SIZE = 2400;
     private static final int CONDITION_COUNT = 16;
@@ -51,6 +52,7 @@ final class LiveGamePauseTest {
     private static final int ACTION_TIME_OFFSET = 12;
     private static final int ACTION_TYPE_OFFSET = 26;
     private static final int FIRST_PLAYER_EXECUTION_OFFSET = 0x944;
+
     private static final byte CONDITION_ALWAYS = 22;
     private static final byte ACTION_WAIT = 4;
     private static final byte ACTION_PAUSE_GAME = 5;
@@ -60,7 +62,7 @@ final class LiveGamePauseTest {
     private static final int GAME_SEED = 12345;
 
     /**
-     * Collects the ordered frame, random, trigger and allocation checkpoint.
+     * Creates the checkpoint text of the frame, the random state and count, the trigger phase gate and the allocated unit count.
      *
      * @param state the simulation world
      * @return the checkpoint text
@@ -137,6 +139,7 @@ final class LiveGamePauseTest {
     void pause_trigger_wait_counts_the_speed_override_of_the_game_name_and_replays_identically() throws IOException {
         this.playPauseTrigger(OVERRIDE_GAME_NAME, OVERRIDE_TRIGGER_UPDATE_MILLISECONDS);
     }
+
 
     /**
      * Plays the pause trigger's game live, then its written replay, and compares the checkpoints of every iteration.

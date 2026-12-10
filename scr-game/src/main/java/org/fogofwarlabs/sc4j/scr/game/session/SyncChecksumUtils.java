@@ -50,12 +50,15 @@ public final class SyncChecksumUtils {
 
     private static final int HASH_ROTATION = 3;
     private static final int FOLD_ROTATION = 1;
+
     private static final int BYTE_MASK = 0xFF;
     private static final int WORD_MASK = 0xFFFF;
+
     private static final int FIRST_EXCLUDED_SPECIAL_TYPE = ScrUnitIds.SPECIAL_FLOOR_MISSILE_TRAP;
     private static final int LAST_EXCLUDED_SPECIAL_TYPE = ScrUnitIds.SPECIAL_RIGHT_WALL_FLAME_TRAP;
     private static final int DARK_SWARM_TYPE = ScrUnitIds.SPELL_DARK_SWARM;
     private static final int DISRUPTION_WEB_TYPE = ScrUnitIds.SPELL_DISRUPTION_WEB;
+
     private static final int DETECTION_STATUS_SHIFT = Byte.SIZE;
     private static final int DETECTION_STATUS_MASK = (UnitStatusFlags.REQUIRES_DETECTOR | UnitStatusFlags.CLOAKED) >>> DETECTION_STATUS_SHIFT;
 

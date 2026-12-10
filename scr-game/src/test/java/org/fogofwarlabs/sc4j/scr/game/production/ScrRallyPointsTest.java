@@ -29,6 +29,7 @@ final class ScrRallyPointsTest {
      * A coordinate past the bottom edge of the scenario's {@code 32} by {@code 32} tile map.
      */
     private static final int OUTSIDE_Y = 1200;
+
     /**
      * An owner index past the player slots of the game.
      */

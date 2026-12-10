@@ -43,7 +43,6 @@ final class UnitPlacementTest {
      * The unit capacity of a game with a builder and a blocker.
      */
     private static final int BUILDER_AND_BLOCKER_CAPACITY = 2;
-    private static final int PROTOSS_RACE = 2;
 
     /**
      * The human player whose record and placements every case uses.
@@ -57,6 +56,7 @@ final class UnitPlacementTest {
      * The team of the test player.
      */
     private static final int TEAM = 0;
+    private static final int PROTOSS_RACE = 2;
     /**
      * The tile flag bits set while player {@link #PLAYER} does not see and has not explored the tile.
      */
@@ -182,6 +182,7 @@ final class UnitPlacementTest {
             gameData.close();
         }
     }
+
 
     private static @NotNull Game createState(int @NotNull [] tileFlags) {
         Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, TILESET, new int[MAP_TILE_COUNT], tileFlags), 0);
@@ -477,7 +478,6 @@ final class UnitPlacementTest {
 
         Assertions.assertTrue(valid.isValid());
         Assertions.assertNotNull(valid.getParent());
-
         Assertions.assertNotNull(gameData);
 
         int offsetX = gameData.getUnits().get("Addon Horizontal", comsat - ScrUnitIds.TERRAN_COMMAND_CENTER) / TerrainTileset.TILE_SIZE;

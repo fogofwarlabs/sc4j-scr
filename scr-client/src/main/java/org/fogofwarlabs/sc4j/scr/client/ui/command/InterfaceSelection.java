@@ -93,7 +93,7 @@ public final class InterfaceSelection implements Selection {
     }
 
     /**
-     * @return the number of slots, {@link #CAPACITY}
+     * @return {@link #CAPACITY}
      */
     @Override
     public int getCapacity() {
@@ -101,7 +101,7 @@ public final class InterfaceSelection implements Selection {
     }
 
     /**
-     * @return the selected units in slot order without the empty slots, a read-only list
+     * @return the selected units in selection order, a read-only list
      */
     @Override
     public @NotNull List<org.fogofwarlabs.sc4j.engine.entity.Unit> getUnits() {
@@ -119,7 +119,7 @@ public final class InterfaceSelection implements Selection {
     }
 
     /**
-     * @return the number of selected units, the empty slots not counted
+     * @return the number of selected units
      */
     @Override
     public int getSize() {
@@ -135,7 +135,7 @@ public final class InterfaceSelection implements Selection {
     }
 
     /**
-     * @return {@code true} if no slot holds a unit, {@code false} otherwise
+     * @return {@code true} if no unit is selected, {@code false} otherwise
      */
     @Override
     public boolean isEmpty() {
@@ -143,7 +143,7 @@ public final class InterfaceSelection implements Selection {
     }
 
     /**
-     * @return {@code true} if every slot holds a unit, {@code false} otherwise
+     * @return {@code true} if the selection holds {@link #getCapacity} units, {@code false} otherwise
      */
     @Override
     public boolean isFull() {
@@ -151,10 +151,7 @@ public final class InterfaceSelection implements Selection {
     }
 
     /**
-     * Returns how often the selection changed, for a part that notices a change by comparing it with an earlier count (the command card, the
-     * screen's selection notice); a change that left the units as they were may count as well.
-     * <p>
-     * Each write of a slot, replacement and selection counts, and each game read that changed the slots or the shown player.
+     * Returns how often the selection changed. A change that left the units as they were may count as well.
      *
      * @return the number of changes since the selection was created
      */
@@ -167,7 +164,7 @@ public final class InterfaceSelection implements Selection {
      * Tells whether a unit is selected.
      *
      * @param unit the unit
-     * @return {@code true} if a slot holds the unit, {@code false} otherwise
+     * @return {@code true} if the unit is selected, {@code false} otherwise
      */
     @Override
     public boolean contains(org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit unit) {

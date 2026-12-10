@@ -63,7 +63,7 @@ public final class ScrReplayPlayback implements GamePlayback {
     }
 
     /**
-     * @return the setup of the recorded game, which a file list or a viewer shows: its map and players
+     * @return the setup of the recorded game
      * @implSpec The engine setup of the SC:R setup of a fresh replay session, which holds the SC:R setup as its game option.
      */
     @Override
@@ -72,7 +72,7 @@ public final class ScrReplayPlayback implements GamePlayback {
     }
 
     /**
-     * @return the tick the recording ended at, the first tick it did not record, or {@link ReplayEnd#UNKNOWN_TICK} if the playback's own start decides its end ({@link #createStart})
+     * @return the first tick the recording did not record, or {@link ReplayEnd#UNKNOWN_TICK} if the start decides the end ({@link #createStart})
      * @implSpec {@link ReplayEnd#UNKNOWN_TICK}: the session decides the end ({@link ReplaySession#isReached}).
      */
     @Override
@@ -82,7 +82,9 @@ public final class ScrReplayPlayback implements GamePlayback {
 
 
     /**
-     * Creates the setup of one game of the replay: each game the playback plays is created from a setup of its own.
+     * Creates the setup of one game of the replay.
+     * <p>
+     * The default returns {@link #getSetup()}.
      *
      * @return the setup of a new game
      * @throws UncheckedIOException if a required installed resource cannot be read
@@ -98,18 +100,22 @@ public final class ScrReplayPlayback implements GamePlayback {
     }
 
     /**
-     * Creates the start of one game of the replay: a new game at the replay's start, its simulation after the game's setup ticks and without
-     * inputs, the replay's inputs and the replay's end.
+     * Creates the start of one game of the replay: a new game at the replay's start, its simulation after any setup ticks and without inputs,
+     * the replay's inputs and the replay's end.
+     * <p>
+     * The default creates a game from {@link #createSetup()}, brings it to the replay's start ({@link #restoreStart}) and returns it with
+     * {@link #createInputs} up to {@link #getEndTick()}. An override adds its tick listeners ({@link org.fogofwarlabs.sc4j.engine.simulation.Simulation#addTickListener}) before it
+     * runs setup ticks ({@link org.fogofwarlabs.sc4j.engine.simulation.Simulation#setupTick()}, {@link org.fogofwarlabs.sc4j.engine.simulation.TickListener#onSetupTick}); inputs that compare checkpoints implement
+     * {@link org.fogofwarlabs.sc4j.engine.file.PlaybackInputs}. Resources held outside the simulation are released by {@link ReplayStart#close()}, which the player calls for each
+     * start it no longer runs.
      *
      * @param games creates the game from its setup
      * @return the created start
      * @throws IllegalArgumentException if the factory has no map of the replay
      * @throws IOException              if the replay's start does not fit the game
-     * @implSpec Creates the game from the setup of a fresh replay session, gives it the session's player relations and settings
-     *         ({@link ReplayLoaderUtils#finishReplayWorld}) and runs the replay's startup on it ({@link ReplayRuntime#start}), whose phases are
-     *         setup ticks of the game's simulation; the start's inputs and end are the started session ({@link ReplayRuntime#createStart}). A
-     *         failed startup phase fails the start; a failed start closes the simulation plugins of its game ({@link Game#closeSimulationPlugins()}),
-     *         and so does the close of a created start ({@link ReplayStart#close()}).
+     * @implSpec Creates the game from the setup of a fresh replay session and runs the replay's startup on it ({@link ReplayRuntime#start}) as
+     *         setup ticks of its simulation. A failed start and the close of a created start ({@link ReplayStart#close()}) close the simulation
+     *         plugins of the game ({@link Game#closeSimulationPlugins()}).
      */
     @Override
     public @NotNull ReplayStart createStart(@NotNull GameFactory games) throws IOException {
@@ -144,11 +150,11 @@ public final class ScrReplayPlayback implements GamePlayback {
     }
 
     /**
-     * Creates the player of the replay: the driver that the engine's replay task and replay scene run, over the start of a new game
-     * ({@link #createStart}). A seeking player creates another start for every seek back of a game that cannot snapshot; a forward-only player
-     * ({@link ReplayPlayer#FORWARD_ONLY}), which the replay task asks for, runs the simulation directly and records every tick. The player closes
-     * the start it replaces and, once the caller closes the player ({@link ReplayPlayer#close()}), its last start, which closes the simulation
-     * plugins of their games.
+     * Creates the player of the replay over starts from {@link #createStart}. A seeking player creates another start for every seek back in a
+     * game that cannot snapshot. The caller closes the player ({@link ReplayPlayer#close()}).
+     * <p>
+     * The default creates a player whose pause runs no tick ({@link ReplayPlayer.PauseMode#NO_TICKS}). A playback whose inputs act while
+     * paused overrides it with another pause mode ({@link ReplayPlayer#ReplayPlayer(ReplayStart.Factory, ReplayPlayer.PauseMode, int)}).
      *
      * @param games            creates the games of the playback from their setups
      * @param snapshotInterval the ticks between two snapshots of the player's timeline, at least {@code 1}, or {@link ReplayPlayer#FORWARD_ONLY}
@@ -156,12 +162,8 @@ public final class ScrReplayPlayback implements GamePlayback {
      * @throws IllegalArgumentException if the factory has no map of the replay or the interval is negative
      * @throws IOException              if the replay's start does not fit the game
      * @implSpec The player of a replay session's games with the interval it is asked for ({@link ReplaySession#createReplayPlayer}): its pause
-     *         runs the game loops as held paused ticks ({@link ReplayPlayer.PauseMode#PAUSED_TICKS}), as the session's viewer pauses; its pacer
-     *         runs at the replay's frame duration ({@link ReplayInitialization#getFrameTiming()}). An SC:R game takes snapshots, so a seeking
-     *         player's seek back restores the nearest snapshot of its timeline and runs only the replay's own game loops from there, without the
-     *         paused ones ({@link ReplayPlayer.SeekBackMode#DROP_HELD_TICKS}), as a restarted replay runs only its recorded frames; a game with a
-     *         simulation plugin that cannot write its state seeks back by a restart on a new start, and a forward-only player has no timeline and
-     *         captures no snapshot.
+     *         runs held paused ticks ({@link ReplayPlayer.PauseMode#PAUSED_TICKS}), its pacer runs at the replay's frame duration
+     *         ({@link ReplayInitialization#getFrameTiming()}) and a seek back drops the held ticks ({@link ReplayPlayer.SeekBackMode#DROP_HELD_TICKS}).
      */
     @Override
     public @NotNull ReplayPlayer createPlayer(@NotNull GameFactory games, int snapshotInterval) throws IOException {

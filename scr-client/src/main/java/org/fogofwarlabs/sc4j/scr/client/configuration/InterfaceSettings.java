@@ -13,12 +13,10 @@ public final class InterfaceSettings {
      * The slowest scroll speed.
      */
     public static final int MINIMUM_SCROLL_SPEED = 0;
-
     /**
      * The fastest scroll speed.
      */
     public static final int MAXIMUM_SCROLL_SPEED = 6;
-
     /**
      * The default scroll speed: the middle one.
      */
@@ -28,12 +26,10 @@ public final class InterfaceSettings {
      * The portraits mode that shows no portrait.
      */
     public static final int NO_PORTRAITS = 0;
-
     /**
      * The portraits mode whose portrait holds a still picture.
      */
     public static final int STILL_PORTRAITS = 1;
-
     /**
      * The portraits mode whose portrait clips play (the default).
      */
@@ -45,10 +41,9 @@ public final class InterfaceSettings {
     public static final int MAXIMUM_ACTIONS_PER_MINUTE_ALERT_THRESHOLD = 999;
 
     /**
-     * No Mouse Sensitivity stored: the default follows the system pointer speed.
+     * The Mouse Sensitivity value while none is stored, which follows the system pointer speed.
      */
     public static final int SYSTEM_SENSITIVITY = -1;
-
     /**
      * The largest Mouse Sensitivity of the options page.
      */

@@ -8,8 +8,7 @@ import org.junit.jupiter.api.function.Executable;
 
 /**
  * A content extension of the tests, named by the service file of the tests, that marks unit types sightless in the games the current thread
- * creates while it runs an action with them ({@link #mark}). Without an action it changes nothing, so the other tests run with the installed
- * data.
+ * creates while it runs an action with them ({@link #mark}). Without an action it changes nothing.
  */
 public final class SightlessContentExtension implements ScrContentExtension {
     /**

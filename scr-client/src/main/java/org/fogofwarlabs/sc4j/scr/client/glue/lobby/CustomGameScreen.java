@@ -31,12 +31,13 @@ public final class CustomGameScreen extends FileBrowserScreen {
     private static final int FIRST_TYPE_SLOT = 20;
     private static final int FIRST_RACE_SLOT = 28;
     private static final int SLOT_COUNT = PlayerTable.PLAYABLE_PLAYER_SLOTS;
+    private static final int PLAYER_SLOT = 0;
+
     /**
      * The game types offered by the single-player custom-game selector.
      */
     private static final @NotNull Set<Integer> SINGLE_PLAYER_TYPES = Set.of(GameTemplate.TYPE_MELEE, GameTemplate.TYPE_FREE_FOR_ALL,
                                                                             GameTemplate.TYPE_USE_MAP_SETTINGS);
-    private static final int PLAYER_SLOT = 0;
 
     /**
      * The glue text of the refusal of a melee game without a computer opponent ({@link MeleeGameSetup#hasComputerOpponent}).

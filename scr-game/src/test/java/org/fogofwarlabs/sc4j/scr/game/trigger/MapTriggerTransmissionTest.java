@@ -17,6 +17,7 @@ import java.nio.ByteBuffer;
  */
 final class MapTriggerTransmissionTest {
     private static final int FRAME_DURATION = GameSpeed.FASTEST_DURATION;
+
     /**
      * The replay mode argument while replaying.
      */

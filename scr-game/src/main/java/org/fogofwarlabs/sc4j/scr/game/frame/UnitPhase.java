@@ -77,11 +77,11 @@ public final class UnitPhase {
      */
     private static final int LAST_EXTENDED_OWNER = 131;
     /**
-     * The host tick difference above which native runs its host-timing diagnostics.
+     * The host tick difference above which the host-timing diagnostics run.
      */
     private static final int HOST_TIMING_DIAGNOSTIC_TICKS = 7500;
     /**
-     * The host tick difference from which native skips the host-timing diagnostics.
+     * The host tick difference from which the host-timing diagnostics are skipped.
      */
     private static final int HOST_TIMING_DIAGNOSTIC_LIMIT = 0x0FFFFFFF;
     /**
@@ -160,8 +160,8 @@ public final class UnitPhase {
 
 
         /**
-         * Initializes {@code 32} windows of {@code 16} source/target pairs. Unit references retain pool-slot identity across reuse, matching the
-         * original pointer comparison.
+         * Initializes {@code 32} windows of {@code 16} source/target pairs. A pair compares units by reference, which keeps the pool slot across
+         * reuse.
          */
         public void initializeLurkerHitHistory() {
             this.lurkerHitSources     = new Unit[LURKER_HIT_WINDOWS * LURKER_HIT_WINDOW_SIZE];
@@ -358,7 +358,7 @@ public final class UnitPhase {
      * @param context              the initialized auxiliary lists, lurker hit history and retained timers
      * @param movementContext      the shared movement control fields supplied by the outer frame
      * @param ownerPlayerTypes     the original normalized player-type BYTE values
-     * @param buildingPowerRefresh whether the native building power refresh gate DWORD is nonzero
+     * @param buildingPowerRefresh whether the building power refresh gate of the frame is nonzero
      * @param elapsedHostTicks     the exact DWORD host tick difference of the frame
      * @param instructionLimit     the per-invocation script and movement transition bound
      * @throws UnsupportedOperationException if required state is missing or the host tick difference lies in the host-timing diagnostic range
@@ -440,7 +440,7 @@ public final class UnitPhase {
             throw Exceptions.newUnsupportedOperationException("The unit phase's host-timing diagnostics are not represented.");
         }
 
-        // Reads the building power gate after visible-unit orders so power changes from this loop are applied in this frame.
+        // Reads the building power gate again after the visible-unit orders.
         if (buildingPowerRefresh || this.game.requireBuildingPowerRefresh() != 0) {
             this.refreshBuildingPower(ownerPlayerTypes, instructionLimit);
         }
@@ -596,7 +596,7 @@ public final class UnitPhase {
      * primary order countdowns {@code 0..7} in turn, and every {@link #SECONDARY_REDISTRIBUTION_INTERVAL} frames the visibility update countdowns
      * {@code 0..29}.
      *
-     * @param context the retained native redistribution timers
+     * @param context the retained redistribution timers
      * @throws UnsupportedOperationException if the active unit list is missing
      */
     public void redistributeOrders(@NotNull Context context) {
@@ -678,8 +678,8 @@ public final class UnitPhase {
      * Applies the movement and sight sequence of one unit: its movement, its sight when the movement reports a change, and the movement of the turret
      * of a completed unit that is not itself a subunit.
      *
-     * @param context         the shared native movement control fields
-     * @param unit            the retained native unit
+     * @param context         the shared movement control fields
+     * @param unit            the unit
      * @param transitionLimit the movement dispatcher budget
      * @throws NullPointerException if the world was built without game data
      */
@@ -730,7 +730,7 @@ public final class UnitPhase {
      * Applies the turret continuation of the unit movement: the turret turns with its base, follows its exact position and special overlay point,
      * switches between Walking and WalkingToIdle with the base's movement, and then runs its own movement.
      *
-     * @param context               the shared native movement control fields
+     * @param context               the shared movement control fields
      * @param unit                  the base unit
      * @param subunit               the turret of the base unit
      * @param previousTargetHeading the base unit's target heading before its movement

@@ -17,8 +17,7 @@ import java.util.Locale;
  * Describes a recorded command with the payload fields {@link ReplayCommandExecutor} reads.
  * <p>
  * The description reads the decoded {@link ReplayCommand} with the codec of its type ({@link ReplayCommandCodecs}), the codec the executor
- * reads it with; it never reads the replay stream.
- * An opcode the executor does not handle is reported as unsupported, not guessed.
+ * reads it with; it never reads the replay stream. An opcode the executor does not handle is reported as unsupported.
  */
 public final class ReplayCommandDescription {
     /**

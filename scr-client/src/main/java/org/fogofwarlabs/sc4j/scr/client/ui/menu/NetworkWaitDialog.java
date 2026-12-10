@@ -21,8 +21,8 @@ import java.util.Locale;
 /**
  * Updates the waiting-for-players dialog from the transport countdown and overdue player names.
  * While open it publishes the countdown to local interface state. Closing after a wait records the supplied host clock.
- * Drop Players is enabled at zero; a press of it, or of another control a mod adds to the dialog through its overlay of the dialog file
- * ({@link ScrDialogImportUtils}), goes through {@link #press}.
+ * Drop Players is enabled while a person may drop an overdue player, which the native transport allows at zero; a press of it, or of another
+ * control a mod adds to the dialog through its overlay of the dialog file ({@link ScrDialogImportUtils}), goes through {@link #press}.
  */
 public final class NetworkWaitDialog {
     /**
@@ -122,11 +122,12 @@ public final class NetworkWaitDialog {
      * Follows the transport's waiting state once per frame.
      *
      * @param countdown the countdown in seconds, {@code -1} while turns arrive
+     * @param droppable whether a person may drop an overdue player, which enables Drop Players
      * @param players   the names of the players waited for
      * @param local     the game's local interface state
      * @param hostClock the host clock in milliseconds
      */
-    public void update(int countdown, @NotNull List<String> players, @NotNull LocalInterfaceState local, int hostClock) {
+    public void update(int countdown, boolean droppable, @NotNull List<String> players, @NotNull LocalInterfaceState local, int hostClock) {
         if (countdown < 0) {
             if (this.open) {
                 local.setStallStamp(hostClock);
@@ -147,6 +148,6 @@ public final class NetworkWaitDialog {
 
         this.dialog.requireControl(COUNTDOWN).setReplacedText(TimerTextUtils.formatCountdown(countdown));
         this.dialog.requireControl(COUNTDOWN).setVisible(countdown != 0);
-        this.dialog.requireControl(DROP).setEnabled(countdown == 0);
+        this.dialog.requireControl(DROP).setEnabled(droppable);
     }
 }

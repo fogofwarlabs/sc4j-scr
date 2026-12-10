@@ -7,16 +7,15 @@ import org.jetbrains.annotations.NotNull;
 /**
  * Splits command bytes into commands by the command lengths of the game.
  * <p>
- * Two length rules exist. The stored length ({@link #getStoredLength}) is the length table the replay loader splits the
- * recorded command stream with: a fixed length per command type, the handle count for the selections and the data length
- * for the SC4J mod command ({@link ReplayModCommand}). The command
- * length ({@link #getCommandLength}) is what the command dispatcher consumes when it runs a buffer of commands: the
- * stored length, except Sync ({@value #SYNC_COMMAND_LENGTH} bytes) and Save Game or Load Game (the time DWORD and a
- * terminated file name without control characters), and none for a command type without a dispatcher case.
+ * The stored length ({@link #getStoredLength}) splits the recorded command stream: a fixed length per command type, the
+ * handle count for the selections and the data length for the SC4J mod command ({@link ReplayModCommand}).
+ * The command length ({@link #getCommandLength}) is what the command dispatcher consumes from a buffer: the stored length,
+ * except Sync ({@value #SYNC_COMMAND_LENGTH} bytes) and Save Game or Load Game (the time DWORD and a terminated file name
+ * without control characters), and none for a command type without a dispatcher case.
  * <p>
- * {@link #walk} runs the dispatcher's walk over a buffer: a command that has no dispatcher case, or whose command length
- * exceeds the bytes left in the buffer, is not run and ends the walk. {@link #walkReplayTurn} runs its walk over a received
- * turn during replay playback, which runs only a few command types.
+ * {@link #walk} walks a buffer as the dispatcher does: a command that has no dispatcher case, or whose command length
+ * exceeds the bytes left in the buffer, is not run and ends the walk. {@link #walkReplayTurn} walks a received turn during
+ * replay playback, which runs only a few command types.
  */
 public final class ReplayCommandUtils {
     /**
@@ -42,10 +41,11 @@ public final class ReplayCommandUtils {
      * The length result of a command type without a length.
      */
     private static final int NO_LENGTH = -1;
+
     /**
      * The stored length of each command type, type byte included, or {@code -1} for a type without one; a type past the
-     * table has none. The selection entries hold the length of twelve handles; the loader computes the selections from
-     * their handle count instead.
+     * table has none. The selection entries hold the length of twelve handles and are not read: selections take their
+     * length from their handle count.
      */
     private static final int @NotNull [] STORED_LENGTHS = {
             -1, -1, -1, -1, -1, 1, 33, 33, 1, 26, 26, 26, 8, 3, 5, 2,
@@ -57,6 +57,7 @@ public final class ReplayCommandUtils {
             12, 13, 5, 50, 50, 50, 4, -1, -1, -1, -1, -1, -1, -1, -1, -1,
             -1, -1, -1, -1, -1, -1
     };
+
     /**
      * The command types the dispatcher has a case for; every other type ends the dispatcher's walk.
      */
@@ -82,6 +83,7 @@ public final class ReplayCommandUtils {
      * Whether the dispatcher has a case for a command type, indexed by the type.
      */
     private static final boolean @NotNull [] DISPATCHED = new boolean[TYPE_COUNT];
+
     /**
      * The command types the dispatcher runs from a received turn during replay playback.
      */
@@ -247,6 +249,7 @@ public final class ReplayCommandUtils {
             }
 
             visitor.visit(data, position, commandLength);
+
             position += commandLength;
             remaining -= commandLength;
         }
@@ -257,8 +260,7 @@ public final class ReplayCommandUtils {
     /**
      * Walks a received turn as the dispatcher does during replay playback: the leading commands of the types it runs
      * there ({@link #isReplayTurnType}) that fit in the bytes left go to the visitor in order. The first other command ends
-     * the walk: the dispatcher consumes the rest of the turn by that command's stored length without moving past it, so no
-     * later command runs.
+     * the walk; no later command runs.
      *
      * @param data    the turn bytes
      * @param offset  the offset of the turn's first command
@@ -281,6 +283,7 @@ public final class ReplayCommandUtils {
             }
 
             visitor.visit(data, position, commandLength);
+
             position += commandLength;
             remaining -= commandLength;
         }

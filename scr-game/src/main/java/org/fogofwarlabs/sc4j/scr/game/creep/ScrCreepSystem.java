@@ -85,7 +85,7 @@ public final class ScrCreepSystem implements GameSystem, StateHashContributor, S
     /**
      * Resolves what this system uses from the game. Called once, after every system exists.
      * <p>
-     * The creep system uses nothing from the engine game: world initialization installs its parts.
+     * Does nothing.
      *
      * @param game the game
      */
@@ -142,10 +142,10 @@ public final class ScrCreepSystem implements GameSystem, StateHashContributor, S
     }
 
     /**
-     * Reads this part of the simulation state back, replacing the current values: the state of the installed creep field and creep recession.
+     * Reads this part of the simulation state back, replacing the current values.
      *
      * @param reader the reader of the snapshot
-     * @throws IOException if the snapshot ends early, its values do not fit the installed parts, or it installs a creep field or creep recession where this system has none, or the other way round
+     * @throws IOException if the snapshot ends early or its values do not fit this part
      */
     @Override
     public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
@@ -178,11 +178,10 @@ public final class ScrCreepSystem implements GameSystem, StateHashContributor, S
     }
 
     /**
-     * Reads the local values of this part back from the local section of a state snapshot, replacing the current values: the creep graphics of the
-     * installed creep field ({@link CreepField#readLocalSnapshot}).
+     * Reads the local values of this part back from the local section of a state snapshot, replacing the current values.
      *
      * @param reader the reader of the snapshot
-     * @throws IOException if the local section ends early, its values do not fit the creep field, or it installs a creep field where this system has none, or the other way round
+     * @throws IOException if the local section ends early or its values do not fit this part
      */
     @Override
     public void readLocalSnapshot(@NotNull StateSnapshotReader reader) throws IOException {

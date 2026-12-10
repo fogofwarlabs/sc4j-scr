@@ -22,26 +22,15 @@ import org.junit.jupiter.api.Test;
 final class EudGameContextWritesTest {
     private static final int TAIL = 0x58F44C;
     private static final int LOBBY_COLORS = 0x58F47A;
+
     /**
      * The game context offset of the local relation table.
      */
     private static final int LOCAL_RELATIONS = 0x2C7A;
     /**
-     * A player whose relation an EUD write changes.
-     */
-    private static final int WRITTEN_PLAYER = 3;
-    /**
      * The game context offset of the frame counter DWORD.
      */
     private static final int FRAME_COUNTER = 0x14C;
-    /**
-     * The frame the frame counter test starts at.
-     */
-    private static final int INITIAL_FRAME = 100;
-    /**
-     * The frame the frame counter test writes.
-     */
-    private static final int WRITTEN_FRAME = 5000;
     /**
      * The game context offset of the pause counts.
      */
@@ -54,7 +43,22 @@ final class EudGameContextWritesTest {
      * The game context offset of the expansion BYTE.
      */
     private static final int EXPANSION = 0x10350;
+
+    /**
+     * A player whose relation an EUD write changes.
+     */
+    private static final int WRITTEN_PLAYER = 3;
+    /**
+     * The frame the frame counter test starts at.
+     */
+    private static final int INITIAL_FRAME = 100;
+    /**
+     * The frame the frame counter test writes.
+     */
+    private static final int WRITTEN_FRAME = 5000;
     private static final int MAP_DIMENSION = 8;
+    private static final int BYTE_MASK = 0xFF;
+
     /**
      * The player that a replay colors as allied: the neutral player.
      */
@@ -71,7 +75,6 @@ final class EudGameContextWritesTest {
      * The selection circle color of an enemy unit.
      */
     private static final int ENEMY_COLOR = 2;
-    private static final int BYTE_MASK = 0xFF;
 
     /**
      * Creates a {@link Game} instance without game data on an empty map.
@@ -241,7 +244,6 @@ final class EudGameContextWritesTest {
         fields.writeByte(PAUSES + 2, 9);
 
         Assertions.assertEquals(9, world.getGameContext().getContextPauses()[2], "The pause test reads what EUD writes.");
-
         Assertions.assertEquals(103 | 203 << 16, readDword(fields, START_LOCATIONS + 3 * Integer.BYTES));
 
         writeDword(fields, START_LOCATIONS + 3 * Integer.BYTES, 640 | 480 << 16);

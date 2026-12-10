@@ -45,6 +45,7 @@ final class FoliageTest {
      */
     private static final int MUTATED_DEFINITION_COUNT = 2;
     private static final int STATE_HASH_SEED = 123;
+
     /**
      * The map width and the blocked foliage flag of the installed foliage cases.
      */

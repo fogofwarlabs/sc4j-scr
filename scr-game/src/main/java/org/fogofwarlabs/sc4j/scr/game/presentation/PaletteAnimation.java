@@ -76,11 +76,11 @@ public final class PaletteAnimation {
     private static final int TWILIGHT_TILESET = 7;
 
     /**
-     * Creates a {@link PaletteAnimation} instance for audited static tileset descriptors.
+     * Creates a {@link PaletteAnimation} instance with the palette cycles of a tileset.
      *
      * @param tileset the original tileset index
-     * @param palette the independently established current palette
-     * @param dirty   the independently established palette dirty DWORD
+     * @param palette the current palette
+     * @param dirty   the palette dirty DWORD
      * @return the created {@link PaletteAnimation} instance
      * @throws UnsupportedOperationException if {@code tileset} is not one of the eight original tilesets
      */
@@ -92,6 +92,7 @@ public final class PaletteAnimation {
             case DESERT_TILESET, ICE_TILESET, TWILIGHT_TILESET -> new int[]{1, 13, 248, 254};
             default -> throw Exceptions.newUnsupportedOperationException("Native tileset cycle descriptor producer is not established: {0}", tileset);
         };
+
         PaletteAnimation animation = new PaletteAnimation(palette, dirty);
 
         for (int index = 0; index < ranges.length / RANGE_VALUE_COUNT; index++) {
@@ -105,6 +106,7 @@ public final class PaletteAnimation {
 
         return animation;
     }
+
 
     private final byte @NotNull [] enabled;
     private final byte @NotNull [] periods;

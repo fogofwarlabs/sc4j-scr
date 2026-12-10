@@ -22,8 +22,8 @@ import org.junit.jupiter.api.Test;
 import java.nio.file.Files;
 
 /**
- * Checks command-error text and sound routing for cost, supply, unit, energy and build-site failures, nuclear launch detection, gas depletion and the
- * pending unit creation failure message.
+ * Checks the command error texts and sounds of cost, supply, unit, energy and build site failures, nuclear launch detection, gas depletion
+ * and the pending unit creation failure message.
  */
 @RequiresInstallation
 final class CommandErrorEventsTest {
@@ -33,7 +33,7 @@ final class CommandErrorEventsTest {
     private static final int INITIAL_FRAME_COUNT = 10;
 
     /**
-     * The minerals and gas a test gives the player so that the cost test passes.
+     * The minerals and gas a test gives the player to pass the cost test.
      */
     private static final int FIXTURE_RESOURCES = 10000;
     /**
@@ -264,8 +264,7 @@ final class CommandErrorEventsTest {
 
             events.raiseNotEnoughEnergy(game, commandCenter);
 
-            Assertions.assertEquals(NOT_ENOUGH_ENERGY_TEXT + TERRAN_RACE, events.get(SECOND_EVENT).getTextId(),
-                                    "0x360 plus the Terran race.");
+            Assertions.assertEquals(NOT_ENOUGH_ENERGY_TEXT + TERRAN_RACE, events.get(SECOND_EVENT).getTextId(), "0x360 plus the Terran race.");
             Assertions.assertEquals(CommandErrorEvents.Sound.NONE, events.get(SECOND_EVENT).getSound());
 
             events.raiseNuclearLaunchDetected();

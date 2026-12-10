@@ -18,8 +18,7 @@ import java.util.function.Predicate;
 
 /**
  * Provider sessions and their lobbies over in-memory datagrams routed by address, on one millisecond clock: client {@code 0}
- * hosts, the others join it one after another. A client can be silenced (its datagrams vanish both ways, as a player whose
- * network went away) or leave. A datagram arrives {@link #latency} milliseconds after it was sent, up to {@link #jitter}
+ * hosts, the others join it one after another. A client can be silenced (its datagrams vanish both ways) or leave. A datagram arrives {@link #latency} milliseconds after it was sent, up to {@link #jitter}
  * milliseconds later at random, and {@link #lossPercent} percent of them are lost; every client's packets are recorded ({@link #sentPackets}).
  */
 final class InMemoryLanScenario {
@@ -27,6 +26,7 @@ final class InMemoryLanScenario {
 
     private static final @NotNull String ADDRESS_PREFIX = "192.168.0.";
     private static final int FIRST_HOST_NUMBER = 10;
+
     /**
      * The name of the host's game unless a test names it ({@link #gameName}).
      */
@@ -345,7 +345,7 @@ final class InMemoryLanScenario {
     }
 
     /**
-     * Tells whether a client's lobby shows the client's player in a slot.
+     * Checks whether a client's lobby shows the client's player in a slot.
      *
      * @param index  the client
      * @param player the client's player ID

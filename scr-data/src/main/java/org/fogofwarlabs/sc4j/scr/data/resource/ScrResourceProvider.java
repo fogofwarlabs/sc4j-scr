@@ -30,22 +30,24 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * Provides the resources of a StarCraft: Remastered installation as model objects: it reads the CASC storage and imports GRP, PCX,
- * {@code .wpe}, tileset, {@code .tbl}, font and interface files and the HD anims ({@link ScrResourceKeys} names the keys) through the SC:R
- * loaders ({@link ScrResourceLoaders}). It offers the engine types {@link ResourceTypes#SPRITE_SHEET}, {@link ResourceTypes#TEXTURE_SHEET},
- * {@link ResourceTypes#PALETTE}, {@link ResourceTypes#TILE_GRAPHICS}, {@link ResourceTypes#STRING_TABLE}, {@link ResourceTypes#FONT} and
- * {@link ResourceTypes#FILE} (the interface files, which the SC:R dialog format reads, {@link ScrDialogFormat}, the files of the storage and the
- * assets of a quality, skin and locale), and the SC:R type {@link ScrResourceTypes#SKIN}; sounds are not offered. The SD, HD and HD2 qualities
- * and the skins (such as Carbot) are resolved here: a texture sheet or asset key names the quality and skin, and the provider keeps the
- * {@link ScrSkin} of a texture sheet key. It tells whether it has a resource from the storage index and the added graphics, without reading
- * the resource ({@link #contains}), and hands the contents it reads to a {@link RawFile} without a copy. The SC:R loaders read the raw files
- * without a {@link RawFile} ({@link #readFile(ResourceKey)}), parse them once per storage ({@link #readParsed}), test them without reading them
- * ({@link #containsFile}), read the interface files as dialog definitions ({@link #readDialog(String)}) and find the sounds through a resolver
- * over the storage ({@link #createSoundPaths}).
+ * Provides the resources of a StarCraft: Remastered installation as model objects. It reads the CASC storage and imports GRP, PCX,
+ * {@code .wpe}, tileset, {@code .tbl}, font and interface files and the HD anims through the SC:R loaders ({@link ScrResourceLoaders});
+ * {@link ScrResourceKeys} names the keys.
  * <p>
- * A provider reads an open storage that its owner closes. The provider may be shared by loader threads: the loads are synchronized, except the
+ * It offers the engine types {@link ResourceTypes#SPRITE_SHEET}, {@link ResourceTypes#TEXTURE_SHEET}, {@link ResourceTypes#PALETTE},
+ * {@link ResourceTypes#TILE_GRAPHICS}, {@link ResourceTypes#STRING_TABLE}, {@link ResourceTypes#FONT} and {@link ResourceTypes#FILE} (interface
+ * files read by {@link ScrDialogFormat}, storage files and assets of a quality, skin and locale), and the SC:R type
+ * {@link ScrResourceTypes#SKIN}; sounds are not offered. A texture sheet or asset key names the quality (SD, HD or HD2) and the skin (such as
+ * Carbot); the provider keeps the {@link ScrSkin} of a texture sheet key. {@link #contains} answers from the storage index and the added
+ * graphics without reading the resource. Read contents are handed to a {@link RawFile} without a copy.
+ * <p>
+ * The SC:R loaders read raw files without a {@link RawFile} ({@link #readFile(ResourceKey)}), parse them once per storage
+ * ({@link #readParsed}), test them without reading ({@link #containsFile}), read interface files as dialog definitions
+ * ({@link #readDialog(String)}) and find sounds through a resolver over the storage ({@link #createSoundPaths}).
+ * <p>
+ * A provider reads an open storage that its owner closes. Loader threads may share the provider: the loads are synchronized, except the
  * texture sheet, storage file and asset loads, which run in parallel on the thread-safe storage. Imported objects are kept by key and returned
- * again, except texture sheets (their blocks are uploaded once and dropped) and storage files and assets.
+ * again, except texture sheets, storage files and assets.
  */
 public final class ScrResourceProvider implements ResourceProvider {
     /**
@@ -181,7 +183,7 @@ public final class ScrResourceProvider implements ResourceProvider {
         }
 
         /**
-         * @return the location of the files, for diagnostics: the installation folder of the storage
+         * @return the location of the files, for diagnostics
          */
         @Override
         public @NotNull String getLocation() {
@@ -193,8 +195,8 @@ public final class ScrResourceProvider implements ResourceProvider {
          *
          * @param path the path of the file
          * @return the file contents
+         * @throws IOException               if the path is invalid, there is no such file or it cannot be read
          * @throws ResourceNotFoundException if the storage has no such file
-         * @throws IOException               if the file cannot be read
          */
         @Override
         public byte @NotNull [] read(@NotNull String path) throws IOException {
@@ -270,6 +272,7 @@ public final class ScrResourceProvider implements ResourceProvider {
 
 
     private final @NotNull CascStorage storage;
+
     private @NotNull ScrAddedGraphics addedGraphics;
 
     private final @NotNull Map<@NotNull ResourceType<?>, @NotNull KeyLoader<?>> loaders;
@@ -284,7 +287,8 @@ public final class ScrResourceProvider implements ResourceProvider {
     private final @NotNull Map<ResourceKey, ScrSkin> skins;
 
     private ScrResourceProvider(@NotNull CascStorage storage) {
-        this.storage       = storage;
+        this.storage = storage;
+
         this.addedGraphics = new ScrAddedGraphics(0);
 
         this.loaders = Map.of(ResourceTypes.SPRITE_SHEET, this::loadSpriteSheet,
@@ -334,9 +338,6 @@ public final class ScrResourceProvider implements ResourceProvider {
 
     /**
      * Loads a resource.
-     * <p>
-     * The provider dispatches on the type to its loader of the type; a type it does not offer, such as {@link ResourceTypes#SOUND}, is a missing
-     * resource.
      *
      * @param <T>  the model type
      * @param type the resource type
@@ -357,15 +358,13 @@ public final class ScrResourceProvider implements ResourceProvider {
     }
 
     /**
-     * Tells whether the provider has a resource, for a reader whose resource is optional. The provider answers from the storage index and the
-     * added graphics without reading the resource: a file of the storage at the key's path, every file of a tileset or font, an added image with
-     * mod frames, the anim of a texture sheet (an added image's mod anim, else its base image's, or the installed anim, for which it reads the
-     * lists of the skin once, as {@link #load} does) or the list of a named skin.
+     * Tells whether the provider has a resource, for a reader whose resource is optional. The default loads the resource and tells
+     * {@link ResourceNotFoundException} apart from the other failures; a provider that knows its keys answers without loading.
      *
      * @param type the resource type
      * @param key  the key of the resource
      * @return {@code true} if the provider has a resource of the type under the key, {@code false} if it has none or does not offer the type
-     * @throws IOException if the lists of a texture sheet's skin exist but cannot be read
+     * @throws IOException if the resource exists but cannot be read
      */
     @Override
     public boolean contains(@NotNull ResourceType<?> type, @NotNull ResourceKey key) throws IOException {
@@ -423,7 +422,7 @@ public final class ScrResourceProvider implements ResourceProvider {
 
     /**
      * Reads the contents of the raw file ({@link ResourceTypes#FILE}) under a key in one storage read: the same contents as {@link #load}, as an
-     * array the caller owns instead of a {@link RawFile}, for the readers whose parsers take {@code byte[]}.
+     * array the caller owns instead of a {@link RawFile}.
      *
      * @param key the key of the file, such as a file key ({@link ScrResourceKeys#ofFile}) or an asset key ({@link ScrResourceKeys#ofAsset})
      * @return the file contents
@@ -436,7 +435,7 @@ public final class ScrResourceProvider implements ResourceProvider {
 
     /**
      * Reads the raw file ({@link ResourceTypes#FILE}) under a key and parses it once per storage ({@link CascStorage#readParsed}): later calls
-     * whose key names the same file return the same instance of the type. Only for values nobody modifies.
+     * whose key names the same file return the same instance of the type. The returned value must not be modified.
      *
      * @param <T>    the parsed type
      * @param key    the key of the file, such as a file key ({@link ScrResourceKeys#ofFile}) or an asset key ({@link ScrResourceKeys#ofAsset})
@@ -579,8 +578,7 @@ public final class ScrResourceProvider implements ResourceProvider {
      *
      * @param key the key of the texture sheet
      * @return the texture sheet, a new one per call
-     * @throws ResourceNotFoundException if the key is not a texture sheet key, names a skin the storage does not have, or the installation has no
-     *                                   anim for the image
+     * @throws ResourceNotFoundException if the key is not a texture sheet key, names a skin the storage does not have, or the installation has no anim for the image
      * @throws IOException               if the lists of the skin or the anim cannot be read, or the anim is not a single-entry HD anim
      */
     private @NotNull TextureSheet loadTextureSheet(@NotNull ResourceKey key) throws IOException {
@@ -819,9 +817,9 @@ public final class ScrResourceProvider implements ResourceProvider {
 
     /**
      * Loads a raw file: a file of the storage ({@link ScrResourceKeys#ofFile}), an asset of a quality, skin and locale
-     * ({@link ScrResourceKeys#ofAsset}) or an interface file of {@code SD/rez} ({@link ScrResourceKeys#ofDialog}), whose location ends with
-     * {@value ScrDialogFormat#FILE_SUFFIX}, so a dialog format registry reads it with the SC:R dialog format ({@link ScrDialogFormat}), which
-     * applies the running mod's overlay. Only the interface files are kept.
+     * ({@link ScrResourceKeys#ofAsset}) or an interface file of {@code SD/rez} ({@link ScrResourceKeys#ofDialog}). The location of an interface
+     * file ends with {@value ScrDialogFormat#FILE_SUFFIX}, which selects {@link ScrDialogFormat} in a dialog format registry. Only the interface
+     * files are kept.
      *
      * @param key the key of the file
      * @return the file

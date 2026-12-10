@@ -764,7 +764,7 @@ public final class UnitSaveRecordUtils {
 
     /**
      * Takes a unit with finder edges out of the unit finder before record conversion. The removal clears the edges (all four indices
-     * become {@code -1}), frees a grounded building's footprint and unregisters a flying unit's cell; the writer then marks the unit with
+     * become {@code -1}), frees a grounded building's footprint and unregisters a flying unit's cell; the unit is then marked with
      * {@link #FINDER_MARK} in its minimum vertical edge index, the value the saved record keeps.
      *
      * @param game the game

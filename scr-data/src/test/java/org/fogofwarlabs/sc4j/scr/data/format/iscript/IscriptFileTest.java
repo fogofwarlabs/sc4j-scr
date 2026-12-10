@@ -20,17 +20,20 @@ final class IscriptFileTest {
     private static final int MAXIMUM_OPCODE = 0x44;
     private static final int PLAYFRAM = 0x00;
     private static final int END = 0x16;
+
     /**
      * The ID table offset of the synthetic decoding script, whose DWORD starts the file with the bytes {@code E6 97 00 00} as in the
      * installed file.
      */
     private static final int DECODING_TABLE_OFFSET = 0x97E6;
+
     /**
      * The size of an ID table entry: the script ID WORD and the header offset WORD.
      */
     private static final int TABLE_ENTRY_SIZE = 4;
     private static final int TABLE_ENTRY_HEADER_OFFSET = 2;
     private static final int TABLE_TERMINATOR_ID = 65535;
+
     private static final int HEADER_TYPE_OFFSET = 4;
     /**
      * The offset of the animation offset table inside a header, after the magic and the type.

@@ -152,8 +152,7 @@ public final class UnitPowerups {
      * tile flag, is not occupied and is walkable for the powerup, otherwise at the powerup's origin; the placement search over the map rectangle and
      * the move follow. A flag put back at its origin gets {@link ScrOrderIds#UNUSED_POWERUP}, every other powerup {@link ScrOrderIds#POWERUP_IDLE}.
      * <p>
-     * Carrying flags of {@code 0} or with a resource flag return without placement. The powerup/carrier links and the worker's carrying byte are
-     * cleared only after placement and order issuance finish.
+     * A worker that carries nothing or carries resources stays unchanged.
      *
      * @param worker           the worker
      * @param instructionLimit the order activation budget
@@ -208,9 +207,6 @@ public final class UnitPowerups {
     /**
      * Releases the powerup of a carrier: unless its carrying byte is {@code 0}, the carried images go, its powerup is destroyed (hidden on death) and
      * the carrying byte and powerup link are cleared.
-     * <p>
-     * A carrying byte of {@code 0} returns before image removal, and a {@code null} powerup skips killing. The carrier's carrying byte and powerup
-     * link are cleared only after killing finishes.
      *
      * @param carrier          the carrying worker
      * @param instructionLimit the order budget

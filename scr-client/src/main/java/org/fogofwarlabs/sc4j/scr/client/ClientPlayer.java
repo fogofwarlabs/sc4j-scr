@@ -8,11 +8,11 @@ import org.jetbrains.annotations.Nullable;
 import java.nio.file.Path;
 
 /**
- * Names the player of the run on every screen: the account the launcher chose for the run, a local ID chosen on the ID screen of a run
- * without an account, or a guest for a run without an account before it chose an ID. The menus show the account as {@code Name#tag}; games,
- * lobbies and Beacon.Link show its name. The player's character file and saved-game folder are named after the account id, the guest folder
- * name or the local ID's file name; those of the local IDs lie in the {@value #LOCAL_ID_FOLDER} subfolder of the character folder and of the
- * save folder, apart from the account and guest ones. A guest plays as {@value #GUEST_NAME}; a local ID and a guest have no Beacon.Link.
+ * Names the player of the run: the run's account, a local ID chosen on the ID screen of a run without an account, or a guest.
+ * <p>
+ * The menus show an account as {@code Name#tag}; games, lobbies and Beacon.Link show its name. The character file and the saved-game folder are
+ * named after the account id, the local ID's file name or the guest folder name; those of the local IDs lie in the {@value #LOCAL_ID_FOLDER}
+ * subfolder of the character folder and of the save folder. A guest plays as {@value #GUEST_NAME}; a local ID and a guest have no Beacon.Link.
  */
 public final class ClientPlayer {
     /**
@@ -87,7 +87,7 @@ public final class ClientPlayer {
     }
 
     /**
-     * @return {@code true} if the player is a guest, {@code false} for an account or a local ID
+     * @return {@code true} if the player is a guest, {@code false} otherwise
      */
     public boolean isGuest() {
         return this.guest;

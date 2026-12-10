@@ -47,61 +47,14 @@ final class IscriptGasOverlayTest {
      */
     private static final int OVERLAY_POSITION_SIZE = 2;
     /**
-     * The resources of a geyser that is not depleted.
+     * The installed image name table that names the special overlay files.
      */
-    private static final int REMAINING_RESOURCES = 5000;
+    private static final @NotNull String IMAGE_NAMES_FILE = "arr/images.tbl";
     /**
-     * The capacity of an image pool with room for the smoke.
+     * The installed folder of the special overlay files.
      */
-    private static final int IMAGE_POOL_CAPACITY = 4;
-    /**
-     * The capacity of an image pool that the parent image exhausts.
-     */
-    private static final int EXHAUSTED_IMAGE_POOL_CAPACITY = 1;
-    /**
-     * The horizontal offset of the geyser image.
-     */
-    private static final int PARENT_OFFSET_X = 120;
-    /**
-     * The vertical offset of the geyser image.
-     */
-    private static final int PARENT_OFFSET_Y = 127;
-    /**
-     * The instruction limit of the interrupted sprite execution.
-     */
-    private static final int INSTRUCTION_LIMIT = 1;
-    /**
-     * The image count of the geyser sprite with its smoke.
-     */
-    private static final int IMAGES_WITH_SMOKE = 2;
-    /**
-     * The image type of the first smoke of a geyser that has resources.
-     */
-    private static final int GEYSER_SMOKE_IMAGE_TYPE = 430;
-    /**
-     * The image type of the first smoke of a depleted geyser.
-     */
-    private static final int DEPLETED_GEYSER_SMOKE_IMAGE_TYPE = 435;
-    /**
-     * The resources of a depleted geyser.
-     */
-    private static final int DEPLETED_RESOURCES = 0;
-    /**
-     * The Init animation.
-     */
-    private static final int INIT_ANIMATION = 0;
-    /**
-     * The image list position of the geyser image below its smoke.
-     */
-    private static final int PARENT_IMAGE_POSITION = 1;
-    /**
-     * The image count of the geyser sprite without smoke.
-     */
-    private static final int PARENT_ONLY_IMAGE_COUNT = 1;
-    /**
-     * The image flag of a horizontally flipped frame.
-     */
-    private static final int HORIZONTALLY_FLIPPED_FLAG = 0x02;
+    private static final @NotNull String OVERLAY_FOLDER = "unit/";
+
     /**
      * The width and height of the test map in tiles.
      */
@@ -118,6 +71,7 @@ final class IscriptGasOverlayTest {
      * The seed of the game random generator.
      */
     private static final int RANDOM_SEED = 0;
+
     /**
      * The sprite type of the geyser sprite, which the smoke does not depend on.
      */
@@ -131,13 +85,63 @@ final class IscriptGasOverlayTest {
      */
     private static final int UNIT_POOL_INDEX = 1;
     /**
-     * The installed image name table that names the special overlay files.
+     * The capacity of an image pool with room for the smoke.
      */
-    private static final @NotNull String IMAGE_NAMES_FILE = "arr/images.tbl";
+    private static final int IMAGE_POOL_CAPACITY = 4;
     /**
-     * The installed folder of the special overlay files.
+     * The capacity of an image pool that the parent image exhausts.
      */
-    private static final @NotNull String OVERLAY_FOLDER = "unit/";
+    private static final int EXHAUSTED_IMAGE_POOL_CAPACITY = 1;
+    /**
+     * The instruction limit of the interrupted sprite execution.
+     */
+    private static final int INSTRUCTION_LIMIT = 1;
+    /**
+     * The Init animation.
+     */
+    private static final int INIT_ANIMATION = 0;
+
+    /**
+     * The resources of a geyser that is not depleted.
+     */
+    private static final int REMAINING_RESOURCES = 5000;
+    /**
+     * The resources of a depleted geyser.
+     */
+    private static final int DEPLETED_RESOURCES = 0;
+    /**
+     * The horizontal offset of the geyser image.
+     */
+    private static final int PARENT_OFFSET_X = 120;
+    /**
+     * The vertical offset of the geyser image.
+     */
+    private static final int PARENT_OFFSET_Y = 127;
+    /**
+     * The image flag of a horizontally flipped frame.
+     */
+    private static final int HORIZONTALLY_FLIPPED_FLAG = 0x02;
+
+    /**
+     * The image count of the geyser sprite with its smoke.
+     */
+    private static final int IMAGES_WITH_SMOKE = 2;
+    /**
+     * The image count of the geyser sprite without smoke.
+     */
+    private static final int PARENT_ONLY_IMAGE_COUNT = 1;
+    /**
+     * The image list position of the geyser image below its smoke.
+     */
+    private static final int PARENT_IMAGE_POSITION = 1;
+    /**
+     * The image type of the first smoke of a geyser that has resources.
+     */
+    private static final int GEYSER_SMOKE_IMAGE_TYPE = 430;
+    /**
+     * The image type of the first smoke of a depleted geyser.
+     */
+    private static final int DEPLETED_GEYSER_SMOKE_IMAGE_TYPE = 435;
 
     private static @Nullable GameData gameData;
 

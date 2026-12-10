@@ -38,7 +38,8 @@ import java.nio.file.Path;
 import java.util.*;
 
 /**
- * Exercises a one-human EUD LAN game through lobby setup, local interface initialization and civilian choices.
+ * Verifies that an EUD map runs as a one-human Use Map Settings LAN game through the lobby setup, the local interface start and the civilian
+ * choices.
  */
 @RequiresInstallation
 final class LanUseMapSettingsEudTest {
@@ -46,14 +47,17 @@ final class LanUseMapSettingsEudTest {
      * The options of a Use Map Settings LAN game.
      */
     private static final @NotNull String OPTIONS = "0a00010000000000000000020001030100010000000000000000000000000000";
+
     private static final int FRAMES = 5000;
     private static final int CIVILIAN = ScrUnitIds.TERRAN_CIVILIAN;
     private static final int SEED = 0x12345678;
     private static final int HUMAN_PLAYER = 0;
+
     private static final int FRAME_MILLISECONDS = 42;
     private static final int VIEWPORT_WIDTH = 640;
     private static final int VIEWPORT_HEIGHT = 480;
     private static final int INSTRUCTION_LIMIT = 100_000;
+
     /**
      * The interface selection's capacity.
      */
@@ -70,9 +74,11 @@ final class LanUseMapSettingsEudTest {
      * The right-click command: x, y, target handle, target unit type, queued flag.
      */
     private static final int RIGHT_CLICK_SIZE = 11;
+
     private static final int SPEED_CHOICE_FRAME = 30;
     private static final int DIFFICULTY_CHOICE_FRAME = 70;
     private static final int CIVILIZATION_CHOICE_FRAME = 110;
+
     /**
      * The civilian's start position, where it waits for the speed choice.
      */
@@ -93,6 +99,7 @@ final class LanUseMapSettingsEudTest {
      */
     private static final int CIVILIZATION_CHOICE_X = 2032;
     private static final int CIVILIZATION_CHOICE_Y = 320;
+
     private static final int TIMEOUT_SECONDS = 600;
 
     /**
@@ -184,8 +191,8 @@ final class LanUseMapSettingsEudTest {
             game.getInterfaceLink().getLocalKeyStates().setAllReleased();
             this.installReferenceDisplay(game);
 
-            // The local interface inputs the client supplies at the start (ClientSession.supplyInterfaceStart, Main): no
-            // selection, no chat, no mouse button, the empty command card (228), a reference clock at zero.
+            // The local interface inputs the client supplies at the start: no selection, no chat, no mouse button, the empty
+            // command card, a reference clock at zero.
             LocalInterfaceState local = game.getInterfaceLink().getLocalInterface();
 
             local.startInterfaceTick(0);

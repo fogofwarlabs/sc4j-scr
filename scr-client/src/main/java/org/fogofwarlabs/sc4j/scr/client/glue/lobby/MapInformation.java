@@ -20,15 +20,18 @@ public final class MapInformation {
     private static final int PROPERTIES_SIZE = 4;
     private static final int NAME_STRING_OFFSET = 0;
     private static final int DESCRIPTION_STRING_OFFSET = 2;
+
     private static final int START_LOCATION = 214;
     private static final int FIRST_MINERAL_FIELD = 176;
     private static final int LAST_MINERAL_FIELD = 178;
     private static final int VESPENE_GEYSER = 188;
+
     private static final int FIRST_PLAYABLE_TYPE = PlayerTypes.RESCUE_PASSIVE;
     private static final int LAST_PLAYABLE_TYPE = PlayerTypes.NEUTRAL;
     private static final int COMPUTER = PlayerTypes.EITHER_PREFER_COMPUTER;
     private static final int HUMAN = PlayerTypes.EITHER_PREFER_HUMAN;
     private static final int SLOT_COUNT = PlayerTable.PLAYABLE_PLAYER_SLOTS;
+
     private static final int TILESET_MASK = 7;
 
     /**

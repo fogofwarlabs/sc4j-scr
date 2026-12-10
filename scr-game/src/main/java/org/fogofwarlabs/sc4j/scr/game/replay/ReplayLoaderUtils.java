@@ -60,10 +60,13 @@ public final class ReplayLoaderUtils {
      * The four force flag BYTEs of a FORC section.
      */
     private static final int FORCE_FLAGS = 16;
+
     private static final int INITIAL_MAP_OBJECT_COORDINATE = 0xFFFF;
+
     private static final int LAST_ENGINE_BYTE = 0xFF;
     private static final int NON_EXPANSION_VERSION_MASK = 7;
     private static final int LAST_NON_EXPANSION_VERSION_BITS = 4;
+
     /**
      * The resource setting that starts every player with the header's starting minerals.
      */
@@ -389,9 +392,8 @@ public final class ReplayLoaderUtils {
 
         initializePlayerColors(game, replay, mapFile);
 
-        // The game's own DAT memory (EUD writes change it as SC:R's DAT arrays) is its engine content, which starts as the installed tables; the
-        // running mod's content extensions write their values into it first, then a map-settings game writes the map's unit, upgrade and
-        // technology settings, so the map's own values replace both, before anything reads it.
+        // The mod's content extensions write the game data first; a map-settings game then writes the map's unit, upgrade and technology
+        // settings over both.
         ScrContentExtensionUtils.extendGameData(game.requireGameData());
 
         if (useMapSettings) {
@@ -406,8 +408,7 @@ public final class ReplayLoaderUtils {
             game.getUnitRegistrySystem().setRegistry(new UnitRegistry(game.getUnitSystem().requireUnitPool()));
         }
 
-        // A game started from a saved game reads its contours with the pathing part; its terrain may be the one EUD
-        // writes left, which the native load never builds contours from.
+        // A game started from a saved game builds its contours without boundaries; it reads them with the pathing part.
         game.getPathSystem().setTerrainContours(replay.isSavedGameStart() ? TerrainContours.createWithoutBoundaries(map, terrain)
                                                                           : TerrainContours.create(map, terrain));
         game.getPathSystem().setPathPool(new PathPool());
@@ -572,8 +573,8 @@ public final class ReplayLoaderUtils {
     }
 
     /**
-     * Establishes default player upgrade and technology storage for accepted map versions.
-     * Map-settings sections apply between thingy and unit loading; inspection leaves that storage unavailable.
+     * Establishes default player upgrade and technology storage for accepted map versions. A map-settings game establishes it only after the
+     * map settings are loaded; inspection leaves it unavailable.
      *
      * @throws NullPointerException if the world was built without game data
      */
@@ -603,8 +604,7 @@ public final class ReplayLoaderUtils {
         }
 
         ContextExpansion contextExpansion = new ContextExpansion(expansion);
-        // An access outside the upgrade and technology tables uses the game context as the EUD game-data block serves it, from the owners the world
-        // has then.
+        // An access outside the upgrade and technology tables reads the game context through the EUD game-data view.
         Supplier<GameContextBytes> context = () -> new GameStructureView(game, game.getTriggerContext());
         GameContent content = game.getEngineGame().getContent();
         PlayerUpgrades upgrades = new PlayerUpgrades(content.getPlayerTable(UpgradeType.KIND), contextExpansion, context);

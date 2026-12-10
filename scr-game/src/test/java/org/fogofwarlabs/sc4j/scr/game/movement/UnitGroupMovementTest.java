@@ -30,9 +30,11 @@ import java.util.List;
 final class UnitGroupMovementTest {
     private static final int MAP_DIMENSION = 32;
     private static final int UNIT_COUNT = 2;
+
     private static final int UNIT_POSITION = 200;
     private static final int TIGHT_SECOND_UNIT_X = 264;
     private static final int WIDE_SECOND_UNIT_X = 400;
+
     private static final int FIRST_POOL_INDEX = 1;
     private static final int SECOND_POOL_INDEX = 2;
 
@@ -99,14 +101,12 @@ final class UnitGroupMovementTest {
         UnitPool unitPool = game.getUnitSystem().getUnitPool();
 
         Assertions.assertNotNull(unitPool);
-
         Assertions.assertEquals(568 | 500 << Short.SIZE, group.calculatePosition(game, unitPool.getUnit(FIRST_POOL_INDEX), TARGET_X, TARGET_Y));
         Assertions.assertEquals(632 | 500 << Short.SIZE, group.calculatePosition(game, unitPool.getUnit(SECOND_POOL_INDEX), TARGET_X, TARGET_Y));
 
         Sprite originalSprite = unitPool.getUnit(FIRST_POOL_INDEX).getSpriteOrNull();
 
         Assertions.assertNotNull(originalSprite);
-
         Assertions.assertEquals(UNIT_POSITION, originalSprite.getX());
         Assertions.assertEquals(randomCount, game.getRandom().getTotalRandomCounts());
     }
@@ -118,7 +118,6 @@ final class UnitGroupMovementTest {
         UnitPool unitPool = game.getUnitSystem().getUnitPool();
 
         Assertions.assertNotNull(unitPool);
-
         Assertions.assertEquals(268 | 200 << Short.SIZE,
                                 group.calculatePosition(game, unitPool.getUnit(FIRST_POOL_INDEX), INSIDE_TARGET_X, INSIDE_TARGET_Y));
         Assertions.assertEquals(332 | 200 << Short.SIZE,
@@ -132,7 +131,6 @@ final class UnitGroupMovementTest {
         UnitPool unitPool = ground.getUnitSystem().getUnitPool();
 
         Assertions.assertNotNull(unitPool);
-
         Assertions.assertEquals(600 | 500 << Short.SIZE,
                                 groundGroup.calculatePosition(ground, unitPool.getUnit(FIRST_POOL_INDEX), TARGET_X, TARGET_Y));
 
@@ -141,7 +139,6 @@ final class UnitGroupMovementTest {
         UnitPool airUnitPool = air.getUnitSystem().getUnitPool();
 
         Assertions.assertNotNull(airUnitPool);
-
         Assertions.assertEquals(500 | 500 << Short.SIZE, airGroup.calculatePosition(air, airUnitPool.getUnit(FIRST_POOL_INDEX), TARGET_X, TARGET_Y));
     }
 
@@ -161,7 +158,6 @@ final class UnitGroupMovementTest {
         int position = group.calculatePosition(game, unitPool.getUnit(FIRST_POOL_INDEX), CORNER_TARGET_X, CORNER_TARGET_Y);
 
         Assertions.assertNotNull(gameData);
-
         Assertions.assertEquals(1023 - gameData.getUnits().get("Unit Size Right", ScrUnitIds.ZERG_DRONE), position & WORD_MASK);
         Assertions.assertEquals(991 - gameData.getUnits().get("Unit Size Down", ScrUnitIds.ZERG_DRONE), position >>> Short.SIZE);
     }

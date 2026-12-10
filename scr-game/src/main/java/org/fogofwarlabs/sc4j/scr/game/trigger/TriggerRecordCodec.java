@@ -25,51 +25,38 @@ public final class TriggerRecordCodec {
      * The size of one trigger record.
      */
     public static final int RECORD_SIZE = 0x960;
-
     /**
      * The number of conditions of a record.
      */
     static final int CONDITION_COUNT = 16;
-
     /**
      * The size of one condition.
      */
     static final int CONDITION_SIZE = 20;
-
     /**
      * The number of actions of a record.
      */
     static final int ACTION_COUNT = 64;
-
     /**
      * The size of one action.
      */
     static final int ACTION_SIZE = 32;
-
     /**
      * The offset of the first action, after the conditions.
      */
     static final int ACTIONS_OFFSET = CONDITION_COUNT * CONDITION_SIZE;
-
     /**
      * The offset of the execution flags DWORD, after the actions.
      */
     static final int FLAGS_OFFSET = 0x940;
-
     /**
      * The offset of the owner selector bytes, one per player selector.
      */
     static final int OWNERS_OFFSET = 0x944;
-
     /**
      * The offset of the action cursor byte, the last byte of the record.
      */
     static final int ACTION_INDEX_OFFSET = 0x95F;
-
-    /**
-     * The action byte whose bit {@link TriggerFlags#ACTION_STARTED} is the started bit ({@link ScrRunningTrigger#startedActions}).
-     */
-    static final int ACTION_FLAGS_FIELD = 28;
 
     /*
      * Condition record fields: location DWORD, player DWORD, amount DWORD, unit WORD, comparison, type, resource type and
@@ -87,7 +74,7 @@ public final class TriggerRecordCodec {
 
     /*
      * Action record fields: location, string, sound, duration, player and secondary operand DWORDs, the unit WORD, type,
-     * modifier and flags bytes (ACTION_FLAGS_FIELD), the extension WORD and the mask marker WORD.
+     * modifier and flags bytes, the extension WORD and the mask marker WORD.
      */
     static final int ACTION_LOCATION_FIELD = 0;
     static final int ACTION_STRING_FIELD = 4;
@@ -98,6 +85,10 @@ public final class TriggerRecordCodec {
     static final int ACTION_UNIT_FIELD = 24;
     static final int ACTION_TYPE_FIELD = 26;
     static final int ACTION_MODIFIER_FIELD = 27;
+    /**
+     * The action byte whose bit {@link TriggerFlags#ACTION_STARTED} is the started bit ({@link ScrRunningTrigger#startedActions}).
+     */
+    static final int ACTION_FLAGS_FIELD = 28;
     static final int ACTION_EXTENSION_FIELD = 29;
     static final int ACTION_MARKER_FIELD = 30;
 

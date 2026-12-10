@@ -17,8 +17,8 @@ import java.util.Objects;
 
 /**
  * Retains the game's button set overrides installed by EUD emulation or by a game plugin. An aborted commit or the end of the game restores the
- * original default sets. Button conditions and actions retain function addresses. Every replacement or restoration counts a new revision
- * ({@link #getRevision()}), so that readers that keep converted arrays know when to convert again.
+ * original default sets. Button conditions and actions retain function addresses. Every replacement or restoration increases the revision
+ * ({@link #getRevision()}).
  */
 public final class HostButtonSets {
     /**
@@ -216,6 +216,7 @@ public final class HostButtonSets {
 
         return converted;
     }
+
 
     private final int @NotNull [] counts;
     private final @NotNull Button @NotNull [] @Nullable [] buttons;
