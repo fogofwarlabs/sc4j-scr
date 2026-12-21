@@ -368,7 +368,7 @@ public final class ClientOptions {
             throw Exceptions.newIllegalArgumentException("--lan requires --melee or --ums.");
         }
 
-        if (lan && (isGiven(launchOptions, ScrLaunchOptions.SLOT) || isGiven(launchOptions, ScrLaunchOptions.NAME))) {
+        if (lan && (isGiven(launchOptions, ScrLaunchOptions.SLOT) || isGiven(launchOptions, ScrLaunchOptions.NAME)) && !help) {
             throw Exceptions.newIllegalArgumentException("--lan excludes --slot and --name.");
         }
 
@@ -501,7 +501,7 @@ public final class ClientOptions {
                                                               save == null ? null : layout.resolveUserPath(Path.of(save)));
 
         // Check the races of a LAN game before its room opens.
-        if (meleeGame != null && meleeGame.isLan()) {
+        if (meleeGame != null && meleeGame.isLan() && !help) {
             MeleeGameSetup.parseRace(meleeGame.getRace());
             meleeGame.parseComputerRaces();
         }

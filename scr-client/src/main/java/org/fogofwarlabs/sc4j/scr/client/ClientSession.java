@@ -2335,6 +2335,13 @@ public final class ClientSession implements AutoCloseable {
     }
 
     /**
+     * @return the started game's native command types by type byte ({@link ReplayRuntime#getCommandTypes()}), or {@code null} before a successful start
+     */
+    public @Nullable CommandRegistry<ScrCommandType<?>> getCommandTypes() {
+        return this.runtime == null ? null : this.runtime.getCommandTypes();
+    }
+
+    /**
      * @return the pacer of the started game's replay player, or {@code null} before a successful start and for a session game ({@link #findSessionPacer()})
      */
     public @Nullable SimulationPacer getPacer() {

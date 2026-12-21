@@ -189,12 +189,16 @@ final class LocalInterfaceEffectsTest {
     }
 
     @Test
-    void attack_alert_effects_accept_an_uninitialized_world() {
+    void attack_alert_effects_should_leave_an_uninitialized_world_unchanged() {
         GameMap map = new GameMap(MAP_TILE_DIMENSION, MAP_TILE_DIMENSION, 0, new int[MAP_TILE_COUNT], new int[MAP_TILE_COUNT]);
         Game game = Game.create(null, map, 1);
 
-        Assertions.assertDoesNotThrow(() -> game.getLocalInterfaceEffects().decrementAttackAlertMarks());
-        Assertions.assertDoesNotThrow(() -> game.getLocalInterfaceEffects().markAttackAlertArea(0, 0));
+        game.getLocalInterfaceEffects().decrementAttackAlertMarks();
+        game.getLocalInterfaceEffects().markAttackAlertArea(0, 0);
+
+        Assertions.assertNull(game.getUnitSystem().getUnitPool());
+        Assertions.assertNull(game.getUnitSystem().getUnitSpatialIndex());
+        Assertions.assertEquals(0, game.getUnitSystem().getUnitFinderSearchCounter().getValue(), "No unit query runs without unit storage.");
     }
 
     @RequiresInstallation
