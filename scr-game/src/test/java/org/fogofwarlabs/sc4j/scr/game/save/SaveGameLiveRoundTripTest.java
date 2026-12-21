@@ -16,6 +16,7 @@ import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
+import java.io.IOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
@@ -38,7 +39,28 @@ final class SaveGameLiveRoundTripTest {
     private static final int REPLAY_FRAMES = 1200;
     private static final int REPLAY_SAVE_FRAME = 300;
     private static final int REPLAY_COMPARE_FRAME = 800;
+    private static final int REPLAY_CONTINUE_FRAMES = 600;
     private static final int SAVE_GAME_ID = 0x5A5E0001;
+
+    /**
+     * Starts a live game from a saved game and reads the saved game into it.
+     *
+     * @param gameData the installed game data
+     * @param mapPath  the map file of the saved game
+     * @param data     the saved game
+     * @return the loaded game
+     * @throws IOException if the saved game cannot start a game
+     */
+    private static @NotNull SaveGameRoundTripScenario.Loaded loadLive(@NotNull GameData gameData, @NotNull Path mapPath, byte @NotNull [] data) throws IOException {
+        SaveGameFile file = SaveGameFile.parse(data);
+        LiveGame live = SaveGameSession.read(file).createLiveGame();
+        ReplayRuntime runtime = LiveMapGameScenario.startLive(gameData, live, mapPath);
+
+        SaveGameUtils.read(file, new SaveGameContext(runtime, live));
+
+        return new SaveGameRoundTripScenario.Loaded(runtime, live);
+    }
+
 
     @Test
     void saved_melee_game_against_computers_resaves_and_continues_identically() throws Exception {
@@ -78,7 +100,7 @@ final class SaveGameLiveRoundTripTest {
     }
 
     @Test
-    void replay_of_a_loaded_game_that_saved_plays_like_the_live_game_and_saves_the_same_file() throws Exception {
+    void replay_of_a_loaded_game_that_saved_plays_and_saves_like_the_live_game() throws Exception {
         Path installationDirectory = ExternalInput.INSTALLATION.getPath();
         Path mapPath = ExternalInput.MAPS.resolveFile("Download", "BloodBath.scm");
 
@@ -110,7 +132,7 @@ final class SaveGameLiveRoundTripTest {
             List<Long> hashes = new ArrayList<>();
             byte[] liveSave = null;
 
-            // The live game saves once as a Save Game command does, then writes a save that keeps no save point for the comparison.
+            // The live game saves once as a Save Game command does, then writes a copy of the game, which keeps no save point.
             for (int frame = 0; frame < REPLAY_FRAMES; frame++) {
                 if (frame == REPLAY_SAVE_FRAME) {
                     SaveGameUtils.write(new SaveGameContext(loaded, loadedLive), description, SAVE_GAME_ID);
@@ -121,7 +143,7 @@ final class SaveGameLiveRoundTripTest {
                 }
 
                 LiveMapGameScenario.stepFrame(loaded, loadedLive);
-                hashes.add(loaded.getGame().getEngineGame().computeStateHash());
+                hashes.add(loaded.getGame().getEngineGame().computeSharedStateHash());
             }
 
             ReplayFile replay = ReplayFile.parse(loadedLive.writeReplay(loaded.getGame().getCurrentFrame(), 0));
@@ -132,16 +154,30 @@ final class SaveGameLiveRoundTripTest {
             Assertions.assertEquals(1, replay.getSavePoints().size());
             Assertions.assertEquals(startFrame, playback.getGame().getCurrentFrame());
 
+            // The replay's observer view keeps other local state than the player's view, so the shared state is compared.
             for (int frame = 0; frame < REPLAY_FRAMES; frame++) {
                 if (frame == REPLAY_COMPARE_FRAME) {
                     replaySave = SaveGameUtils.write(new SaveGameContext(playback, recordSlot), description, SAVE_GAME_ID).toByteArray();
                 }
 
                 Assertions.assertTrue(SaveGameRoundTripScenario.stepFrame(playback));
-                Assertions.assertEquals(hashes.get(frame), playback.getGame().getEngineGame().computeStateHash(), "frame " + (startFrame + frame));
+                Assertions.assertEquals(hashes.get(frame), playback.getGame().getEngineGame().computeSharedStateHash(), "frame " + (startFrame + frame));
             }
 
-            Assertions.assertArrayEquals(liveSave, replaySave);
+            Assertions.assertNotNull(liveSave);
+            Assertions.assertNotNull(replaySave);
+
+            SaveGameRoundTripScenario.Loaded fromLive = loadLive(gameData, mapPath, liveSave);
+            SaveGameRoundTripScenario.Loaded fromReplay = loadLive(gameData, mapPath, replaySave);
+
+            for (int frame = 0; frame < REPLAY_CONTINUE_FRAMES; frame++) {
+                Assertions.assertEquals(fromLive.getRuntime().getGame().getEngineGame().computeSharedStateHash(),
+                                        fromReplay.getRuntime().getGame().getEngineGame().computeSharedStateHash(),
+                                        "loaded frame " + fromLive.getRuntime().getGame().getCurrentFrame());
+
+                LiveMapGameScenario.stepFrame(fromLive.getRuntime(), fromLive.getLive());
+                LiveMapGameScenario.stepFrame(fromReplay.getRuntime(), fromReplay.getLive());
+            }
         }
     }
 }
