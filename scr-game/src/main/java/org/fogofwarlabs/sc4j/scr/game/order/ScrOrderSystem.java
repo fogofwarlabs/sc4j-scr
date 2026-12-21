@@ -13,6 +13,7 @@ import org.fogofwarlabs.sc4j.engine.order.OrderSystem;
 import org.fogofwarlabs.sc4j.engine.order.OrderTarget;
 import org.fogofwarlabs.sc4j.engine.order.OrderValidator;
 import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
+import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotBuffer;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
@@ -188,6 +189,8 @@ public final class ScrOrderSystem implements OrderSystem, SnapshotContributor {
 
     /**
      * Resolves what this system uses from the game. Called once, after every system exists.
+     * <p>
+     * Registers this system as a part of the game's state under the name of its key.
      *
      * @param game the game
      */
@@ -197,6 +200,8 @@ public final class ScrOrderSystem implements OrderSystem, SnapshotContributor {
 
         this.game      = attached;
         this.validator = new ScrOrderValidator(attached);
+
+        game.addStateContributor(OrderSystem.KEY.getName(), this, StateScope.SHARED);
     }
 
     /**

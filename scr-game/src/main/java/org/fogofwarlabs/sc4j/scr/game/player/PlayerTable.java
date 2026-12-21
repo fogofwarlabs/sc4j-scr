@@ -254,6 +254,8 @@ public final class PlayerTable implements GameSystem, StateHashContributor, Snap
      * <p>
      * Binds the engine game of the table: the engine relations ({@link Game#getRelations()}) mirror the player relations, those installed now and
      * those installed later ({@link #setPlayerRelations}).
+     * <p>
+     * Registers this system as a part of the game's state under the name of its key.
      *
      * @param game the game
      */
@@ -266,6 +268,8 @@ public final class PlayerTable implements GameSystem, StateHashContributor, Snap
         if (relations != null) {
             relations.setMirror(game);
         }
+
+        game.addStateContributor(KEY.getName(), this, StateScope.SHARED);
     }
 
     /**

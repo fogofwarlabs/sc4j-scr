@@ -87,12 +87,16 @@ public final class ScrComputerPlayerSystem implements ComputerPlayerSystem, Stat
 
     /**
      * Resolves what this system uses from the game. Called once, after every system exists.
+     * <p>
+     * Registers this system as a part of the game's state under the name of its key.
      *
      * @param game the game
      */
     @Override
     public void attach(org.fogofwarlabs.sc4j.engine.game.@NotNull Game game) {
         this.game = game.getSystem(Game.SYSTEM_KEY);
+
+        game.addStateContributor(ComputerPlayerSystem.KEY.getName(), this, StateScope.SHARED);
     }
 
     /**

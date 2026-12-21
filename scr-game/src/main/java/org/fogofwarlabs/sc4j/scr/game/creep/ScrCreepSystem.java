@@ -83,12 +83,13 @@ public final class ScrCreepSystem implements GameSystem, StateHashContributor, S
     /**
      * Resolves what this system uses from the game. Called once, after every system exists.
      * <p>
-     * Does nothing.
+     * Registers this system as a part of the game's state under the name of its key.
      *
      * @param game the game
      */
     @Override
     public void attach(@NotNull Game game) {
+        game.addStateContributor(KEY.getName(), this, StateScope.SHARED);
     }
 
     /**
