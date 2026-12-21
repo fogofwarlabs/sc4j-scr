@@ -267,7 +267,7 @@ final class LanUseMapSettingsGameTest {
         byte[] gameData = HexFormat.of().parseHex(OPTIONS);
         RoomGameOptions options = RoomGameOptions.parse(gameData);
         Network network = new Network();
-        LanLobby.Setup setup = LanLobby.Setup.create(scenario, options, "host", mapPath.getFileName().toString(), mapFile.length, 0);
+        LanLobby.Setup setup = LanLobby.Setup.create(scenario, options, "host");
 
         network.hostSession.createGame("game", "statistics", "", PlayerTable.PLAYABLE_PLAYER_SLOTS, 0, 0, 0, gameData, "host", "");
 

@@ -13,8 +13,8 @@ import java.nio.file.Path;
 import java.util.List;
 
 /**
- * Verifies that the recently hosted map files name each map by its path relative to the map folder and list only the names of map files below
- * the map folder, each file once.
+ * Verifies that the recently hosted map files name each map by its path relative to the map folder, list only the names of map files below
+ * the map folder, each file once, and label same-named files by their relative paths.
  */
 final class RecentMapFilesTest {
     private static final @NotNull String RECENT_MAPS_FILE = "recent-maps.txt";
@@ -62,6 +62,18 @@ final class RecentMapFilesTest {
                                   "First.scx", "Sub/../First.scx", "Sub/Second.SCM"), StandardCharsets.UTF_8);
 
         Assertions.assertEquals(List.of(first, second), RecentMapFiles.read(file, maps).getFiles());
+    }
+
+    @Test
+    void get_labels_should_name_files_with_the_same_file_name_by_their_relative_paths(@TempDir @NotNull Path directory) {
+        Path maps = directory.resolve(MAP_FOLDER);
+        RecentMapFiles recent = RecentMapFiles.read(directory.resolve(RECENT_MAPS_FILE), maps);
+        List<Path> files = List.of(maps.resolve("Ladder").resolve("Lost Temple.scm"), maps.resolve("Lost Temple.scm"),
+                                   maps.resolve("Ladder").resolve("Python.scx"), directory.resolve("saves").resolve("Python.scx"),
+                                   maps.resolve("Old").resolve("Ladder").resolve("Lost Temple.scm"), maps.resolve("Jade.scx"));
+
+        Assertions.assertEquals(List.of("Ladder/Lost Temple.scm", "Lost Temple.scm", "Ladder/Python.scx", "Python.scx", "Old/Ladder/Lost Temple.scm",
+                                        "Jade.scx"), recent.getLabels(files));
     }
 
     @Test
