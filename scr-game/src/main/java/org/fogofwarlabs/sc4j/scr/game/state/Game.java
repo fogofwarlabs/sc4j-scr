@@ -216,14 +216,11 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
                        .useSystem(PlayerTable.KEY, context -> context.require(SYSTEM_KEY).playerTable)
                        .useSystem(PathSystem.KEY, context -> context.require(SYSTEM_KEY).pathSystem)
                        .useSystem(ScrTriggerContextSystem.KEY, context -> context.require(SYSTEM_KEY).triggerContextSystem)
-                       .setSystemScope(ScrTriggerContextSystem.KEY, StateScope.MACHINE)
                        .useSystem(ScrUnitRegistrySystem.KEY, context -> context.require(SYSTEM_KEY).unitRegistrySystem)
-                       .setSystemScope(ScrUnitRegistrySystem.KEY, StateScope.MACHINE)
                        .useSystem(UnitSystem.KEY, context -> context.require(SYSTEM_KEY).unitSystem)
                        .useSystem(GameContext.KEY, context -> context.require(SYSTEM_KEY).gameContext)
                        .useSystem(ScrResourceAreaSystem.KEY, context -> context.require(SYSTEM_KEY).resourceAreaSystem)
                        .useSystem(SpriteSystem.KEY, context -> context.require(SYSTEM_KEY).spriteSystem)
-                       .setSystemScope(SpriteSystem.KEY, StateScope.MACHINE)
                        .useSystem(ScrCreepSystem.KEY, context -> context.require(SYSTEM_KEY).creepSystem)
                        .useSystem(ScrSightSystem.KEY, context -> context.require(SYSTEM_KEY).sightSystem)
                        .useSystem(OrderSystem.KEY, context -> new ScrOrderSystem())
@@ -846,6 +843,8 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
      * <p>
      * Replaces the setup's game data with the game's own copy over the engine content ({@link GameData#createGameCopy(GameContent)}) and
      * creates the plugins of the mod's game and simulation extensions.
+     * <p>
+     * Registers this system as a part of the game's state under the name of its key.
      *
      * @param game the game
      * @throws IllegalStateException if the engine game's random generator is not the SC:R generator ({@link LcgRandom#FACTORY})
@@ -879,6 +878,8 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
         this.plugins           = ScrGameExtensionUtils.createPlugins(this);
         this.memorySources     = ScrGameExtensionUtils.createMemorySources(this);
         this.simulationPlugins = ScrSimulationExtensionUtils.createPlugins(this);
+
+        game.addStateContributor(SYSTEM_KEY.getName(), this, StateScope.SHARED);
     }
 
     /**
