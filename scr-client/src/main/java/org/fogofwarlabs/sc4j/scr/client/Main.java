@@ -5736,7 +5736,11 @@ public final class Main implements PresentationSink {
         Locale textTarget = GameLocaleUtils.toLocale(this.requireSession().getLocale());
         boolean livePlay = this.requireSession().isLive();
         IntPredicate humanSenders = sender -> {
-            Player player = state.getPlayerTable().getPlayer(sender);
+            if (PlayerTable.isObserverSlot(sender)) {
+                return true;
+            }
+
+            Player player = sender >= 0 && sender < PlayerTable.PLAYER_SLOTS ? state.getPlayerTable().getPlayer(sender) : null;
 
             return player != null && player.getType() == PlayerTypes.HUMAN;
         };

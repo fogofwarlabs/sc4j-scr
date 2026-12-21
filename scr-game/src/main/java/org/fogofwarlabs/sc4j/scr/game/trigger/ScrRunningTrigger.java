@@ -544,14 +544,15 @@ public final class ScrRunningTrigger implements RunningTrigger {
 
     /**
      * Reads the values written by {@link #writeSnapshot} back into this execution, which stays the execution its trigger list and the classic
-     * trigger lists hold. Kept record bytes equal to the written ones stay with the definition decoded from them; other written bytes are
-     * decoded again.
+     * trigger lists hold. Kept record bytes equal to the written ones stay with the definition decoded from them; other written bytes take the
+     * definition of the read's shared definitions.
      *
-     * @param reader  the reader of the snapshot
-     * @param scratch the array of {@link TriggerRecordCodec#RECORD_SIZE} bytes that takes the written record bytes, overwritten
+     * @param reader      the reader of the snapshot
+     * @param scratch     the array of {@link TriggerRecordCodec#RECORD_SIZE} bytes that takes the written record bytes, overwritten
+     * @param definitions the definitions of the records read so far, shared by equal definition bytes
      * @throws IOException if the snapshot ends early or holds record bytes of another size
      */
-    void readSnapshot(@NotNull StateSnapshotReader reader, byte @NotNull [] scratch) throws IOException {
+    void readSnapshot(@NotNull StateSnapshotReader reader, byte @NotNull [] scratch, @NotNull SharedTriggerDefinitions definitions) throws IOException {
         int restoredPlayer = reader.readInt();
         int restoredFlags = reader.readInt();
         int restoredActionIndex = reader.readInt();
@@ -566,12 +567,11 @@ public final class ScrRunningTrigger implements RunningTrigger {
         if (kept && this.recordBytes != null && Arrays.equals(this.recordBytes, scratch)) {
             keptBytes          = this.recordBytes;
             restoredDefinition = this.definition;
+        } else if (kept) {
+            keptBytes          = scratch.clone();
+            restoredDefinition = definitions.decode(keptBytes, 0);
         } else {
-            restoredDefinition = TriggerRecordCodec.decodeDefinition(scratch, 0);
-
-            if (kept) {
-                keptBytes = scratch.clone();
-            }
+            restoredDefinition = definitions.decodeCopied(scratch);
         }
 
         this.reset(restoredDefinition, restoredFlags, restoredActionIndex, restoredStartedActions);

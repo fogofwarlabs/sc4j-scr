@@ -25,7 +25,7 @@ import java.io.IOException;
  * <p>
  * World initialization installs the terrain and unit path storage. Resource queries allocate their region search workspace lazily. Contours
  * built again for changed map tiles ({@link #replaceTerrainContours}) replace the current ones; the contours the game started with stay for the
- * computer players ({@link #getStartTerrainContours}).
+ * computer players ({@link #getStartTerrainContours}), and a saved game of changed map tiles restores them ({@link #restoreStartTerrainContours}).
  * <p>
  * The SC:R game creates its path system, and the engine game registers that instance under {@link #KEY}, so the engine state hash and the
  * state snapshot hold the path state through this system.
@@ -124,6 +124,21 @@ public final class PathSystem implements GameSystem, StateHashContributor, Snaps
 
         this.terrainContours    = terrainContours;
         this.resourcePathSearch = null;
+    }
+
+    /**
+     * Sets the terrain contours the game started with apart from the current ones, as a saved game of changed map tiles holds them; the current
+     * contours stay.
+     *
+     * @param startTerrainContours the terrain contours the game started with
+     * @throws IllegalStateException if no contours are installed
+     */
+    public void restoreStartTerrainContours(@NotNull TerrainContours startTerrainContours) {
+        if (this.terrainContours == null) {
+            throw Exceptions.newIllegalStateException("Native terrain collision is not initialized.");
+        }
+
+        this.startTerrainContours = startTerrainContours;
     }
 
     /**
