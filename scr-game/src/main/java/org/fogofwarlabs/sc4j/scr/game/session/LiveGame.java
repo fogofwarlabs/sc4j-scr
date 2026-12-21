@@ -38,6 +38,7 @@ import org.jetbrains.annotations.Nullable;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
+import java.nio.charset.StandardCharsets;
 import java.util.*;
 import java.util.function.IntSupplier;
 
@@ -1193,6 +1194,20 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
     }
 
     /**
+     * Finds the slot a network player's chat lines take: the slot the player holds ({@link #findSlot}), or the observer slot of an observer
+     * ({@link MeleeGameSetup#getObserverSlot}).
+     *
+     * @param playerId the network player ID
+     * @return the slot {@code 0}..{@code 7}, the observer slot from {@link PlayerTable#FIRST_OBSERVER_SLOT}, or {@link PlayerSlots#NO_SLOT} for no
+     *         player
+     */
+    public int findChatSlot(int playerId) {
+        int slot = this.findSlot(playerId);
+
+        return slot < 0 ? this.setup.getObserverSlot(playerId) : slot;
+    }
+
+    /**
      * Finds the slot a network player's commands act on: its own slot or its team leader's slot.
      *
      * @param playerId the network player ID
@@ -1271,8 +1286,9 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
     /**
      * Supplies the game's player slots that resolve the issuers of its commands, outgoing turn buffer, provider turn limits,
      * timing, room state and initial pause counts, this game as the game's mod command submitter unless the local player observes, and this
-     * game as the game's pause requester; a single-player game also starts its Sync records from this game. The game takes its pause rule
-     * here: the first one of its simulation plugins ({@link ScrSimulationPlugin#findPauseRule()}), otherwise the first one its simulation
+     * game as the game's pause requester and a network game's observer names to the message lines; a single-player game also starts its Sync
+     * records from this game. The game takes its pause rule here: the first one of its simulation plugins
+     * ({@link ScrSimulationPlugin#findPauseRule()}), otherwise the first one its simulation
      * extensions create ({@link ScrSimulationExtension#createPauseRule}), otherwise the native rule over the game context's pause counts
      * ({@link NativePauseRule}). The waiting state of a network game's transport ({@link LockstepTransport#getWaitingState()}) takes
      * the first wait policy of the game's plugins ({@link ScrGamePlugin#findWaitPolicy()}), if one has one; a session game's waiting state
@@ -1304,6 +1320,10 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
         game.getInterfaceLink().setModCommandSubmitter(this.isLocalObserver() ? null : this);
         game.getInterfaceLink().setPauseRequester(this);
         game.getGameContext().setContextLobbyColors(this.setup.getResolvedLobbyColors());
+
+        if (this.setup.isNetwork()) {
+            game.getInterfaceLink().getMessageLines().setObserverNames(this.readObserverNameBytes());
+        }
 
         int[] lobbyTypes = this.setup.getLobbyTypes();
         int[] lobbyRaces = this.setup.getResolvedSlotRaces();
@@ -2577,6 +2597,24 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
             names[slot] = lobbyNames && record.getType() == PlayerTypes.HUMAN
                           ? TerminatedStringUtils.cutWholeCharacters(record.getNameBytes(), ReplayWriter.NAME_RECORD_SIZE)
                           : record.getNameBytes();
+        }
+
+        return names;
+    }
+
+    /**
+     * Reads the observers' names of a network game in observer slot order, each cut to a name table entry on whole characters
+     * ({@link TerminatedStringUtils#cutWholeCharacters}).
+     *
+     * @return the name bytes of every observer slot
+     */
+    private byte @NotNull [] @NotNull [] readObserverNameBytes() {
+        byte[][] names = new byte[PlayerTable.OBSERVER_SLOTS][];
+
+        for (int observer = 0; observer < PlayerTable.OBSERVER_SLOTS; observer++) {
+            byte[] name = this.setup.getObserverName(PlayerTable.FIRST_OBSERVER_SLOT + observer).getBytes(StandardCharsets.UTF_8);
+
+            names[observer] = TerminatedStringUtils.cutWholeCharacters(name, ReplayWriter.NAME_RECORD_SIZE);
         }
 
         return names;

@@ -4487,7 +4487,7 @@ public final class ClientSession implements AutoCloseable {
                 end++;
             }
 
-            int slot = game.findSlot(message.getSender());
+            int slot = game.findChatSlot(message.getSender());
 
             if (end >= data.length || data[end] != 0 || end == CHAT_TEXT_OFFSET || slot < 0) {
                 LOGGER.info(label + " MESSAGE DROPPED (" + (slot < 0 ? "unknown sender" : "no terminated text") + "): " + received);

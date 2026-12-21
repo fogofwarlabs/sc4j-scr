@@ -439,6 +439,22 @@ public final class TerrainContours {
     }
 
     /**
+     * Creates a {@link TerrainContours} instance from saved regions ({@link TerrainRegions#writeSaveData}) and saved contours
+     * ({@link #writeSaveData}), without building anything from the map.
+     *
+     * @param regionData  the {@link TerrainRegions#SAVED_SIZE} bytes of the regions, little-endian
+     * @param contourData the saved contours, little-endian, at the contours
+     * @return the created {@link TerrainContours} instance
+     */
+    public static @NotNull TerrainContours createSaved(@NotNull ByteBuffer regionData, @NotNull ByteBuffer contourData) {
+        TerrainContours contours = new TerrainContours(TerrainRegions.createSaved(regionData));
+
+        contours.readSaveData(contourData);
+
+        return contours;
+    }
+
+    /**
      * Builds the minitile walkability grid: one byte per minitile (bit {@code 7} blocked), the map's border rows and columns blocked, and the four
      * edge bits of every open minitile.
      *

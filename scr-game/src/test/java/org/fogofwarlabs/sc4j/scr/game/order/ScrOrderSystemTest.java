@@ -621,6 +621,60 @@ final class ScrOrderSystemTest {
     }
 
     @Test
+    void issue_should_queue_cloak_before_the_current_order_which_returns_to_the_queue() {
+        Game game = createGame(QUEUE_ORDER_CAPACITY);
+        Unit unit = prepareOrderUnit(game, UnitPoolScenario.createUnit(game, FIRST_UNIT_INDEX));
+
+        unit.setPrimaryOrder(ScrOrderIds.FOLLOW);
+        unit.setOrderTargetX(FIRST_TARGET_X);
+        unit.setOrderTargetY(FIRST_TARGET_Y);
+        unit.setOrderTargetUnitType(REPLACING_ORDER_UNIT_TYPE);
+        // The script may not break, so the queue head stays queued.
+        unit.setStatus(UnitStatusFlags.ORDER_NOT_INTERRUPTIBLE | UnitStatusFlags.ISCRIPT_NO_BREAK);
+
+        game.getOrders().issueUntargeted(unit, ScrOrderIds.CLOAK, FIXTURE_INSTRUCTION_LIMIT);
+
+        Order cloak = unit.getFirstOrder();
+
+        Assertions.assertNotNull(cloak);
+        Assertions.assertEquals(ScrOrderIds.CLOAK, cloak.getOrderId());
+        Assertions.assertEquals(NO_UNIT_TYPE, cloak.getUnitType());
+
+        Order returned = cloak.getNext();
+
+        Assertions.assertNotNull(returned);
+        Assertions.assertEquals(ScrOrderIds.FOLLOW, returned.getOrderId());
+        Assertions.assertEquals(FIRST_TARGET_X, returned.getTargetX());
+        Assertions.assertEquals(FIRST_TARGET_Y, returned.getTargetY());
+        Assertions.assertEquals(REPLACING_ORDER_UNIT_TYPE, returned.getUnitType());
+        Assertions.assertNull(returned.getNext());
+        Assertions.assertEquals(ScrOrderIds.FOLLOW, unit.getPrimaryOrder());
+        Assertions.assertEquals(0, unit.getStatus() & UnitStatusFlags.ORDER_NOT_INTERRUPTIBLE);
+    }
+
+    @Test
+    void issue_should_activate_cloak_and_then_the_current_order_it_returned_to_the_queue() {
+        Game game = createGame(QUEUE_ORDER_CAPACITY);
+        Unit unit = prepareOrderUnit(game, UnitPoolScenario.createUnit(game, FIRST_UNIT_INDEX));
+
+        unit.setPrimaryOrder(ScrOrderIds.FOLLOW);
+        unit.setOrderTargetX(FIRST_TARGET_X);
+        unit.setOrderTargetY(FIRST_TARGET_Y);
+        unit.setOrderTargetUnitType(REPLACING_ORDER_UNIT_TYPE);
+        unit.setStatus(UnitStatusFlags.ORDER_NOT_INTERRUPTIBLE);
+
+        // The insertion activates the interruptible Cloak order, and the activation of the issue then activates the returned order.
+        game.getOrders().issueUntargeted(unit, ScrOrderIds.CLOAK, FIXTURE_INSTRUCTION_LIMIT);
+
+        Assertions.assertEquals(ScrOrderIds.FOLLOW, unit.getPrimaryOrder());
+        Assertions.assertEquals(FIRST_TARGET_X, unit.getOrderTargetX());
+        Assertions.assertEquals(FIRST_TARGET_Y, unit.getOrderTargetY());
+        Assertions.assertEquals(REPLACING_ORDER_UNIT_TYPE, unit.getOrderTargetUnitType());
+        Assertions.assertNull(unit.getFirstOrder());
+        Assertions.assertEquals(0, game.requireOrderPool().getAllocatedCount());
+    }
+
+    @Test
     void issue_should_activate_the_pending_death_order_when_a_targeted_order_reaches_a_dying_unit() {
         Game game = createGame(QUEUE_ORDER_CAPACITY);
         ScrOrderSystem assignment = game.getOrders();

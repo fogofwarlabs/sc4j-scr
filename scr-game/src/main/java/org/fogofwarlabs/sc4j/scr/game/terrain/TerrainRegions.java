@@ -306,6 +306,20 @@ public final class TerrainRegions implements RegionGraph {
         return result;
     }
 
+    /**
+     * Creates a {@link TerrainRegions} instance from the pathing data {@link #writeSaveData} wrote.
+     *
+     * @param data the pathing data, little-endian, at offset {@code 0}
+     * @return the created {@link TerrainRegions} instance
+     */
+    static @NotNull TerrainRegions createSaved(@NotNull ByteBuffer data) {
+        TerrainRegions result = new TerrainRegions();
+
+        result.readSaveData(data);
+
+        return result;
+    }
+
     private static boolean isMiniatureSquareOpen(byte @NotNull [] grid, int offset) {
         return grid[offset] >= 0 && grid[offset + 1] >= 0 && grid[offset + MINI_GRID_WIDTH] >= 0 && grid[offset + (MINI_GRID_WIDTH + 1)] >= 0;
     }

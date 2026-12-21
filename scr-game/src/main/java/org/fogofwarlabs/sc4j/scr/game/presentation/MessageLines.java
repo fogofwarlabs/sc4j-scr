@@ -144,6 +144,10 @@ public final class MessageLines implements LocalSnapshotContributor, MachineInpu
      * The size of the space between a whisper or cheat message prefix and its text.
      */
     private static final int SEPARATOR_SIZE = 1;
+    /**
+     * The size of the brackets around a team force name or the observer text at the start of a chat line.
+     */
+    private static final int BRACKETS_SIZE = 2;
 
     /**
      * The index of the first map string.
@@ -211,6 +215,10 @@ public final class MessageLines implements LocalSnapshotContributor, MachineInpu
      * The localized text key of the disabled cheat message.
      */
     private static final @NotNull String CHEAT_OFF_TEXT_KEY = "strCHEATOFF";
+    /**
+     * The localized text key of the observer chat prefix.
+     */
+    private static final @NotNull String OBSERVER_TEXT_KEY = "strOBSERVER";
 
     /**
      * Breaks a message into the pieces placed on separate display lines.
@@ -234,7 +242,7 @@ public final class MessageLines implements LocalSnapshotContributor, MachineInpu
          * Called when a formatted chat or whisper line is written.
          *
          * @param line      the formatted line bytes, the same array the {@link TextListener} receives next
-         * @param style     the line's colour code ({@link #STYLE_CHAT_TEXT} or {@link #STYLE_WHISPER})
+         * @param style     the line's colour code ({@link #STYLE_CHAT_TEXT}, {@link #STYLE_OWN_CHAT_TEXT} or {@link #STYLE_WHISPER})
          * @param color     the packed {@code 0xRRGGBBAA} starting colour (the sender's player colour), or {@code 0}
          * @param sender    the sender slot, or {@link #NO_SENDER_SLOT} for a whisper of a player outside the game
          * @param textStart the index of the text in the line, after the sender prefix
@@ -383,6 +391,16 @@ public final class MessageLines implements LocalSnapshotContributor, MachineInpu
         return line;
     }
 
+    private static byte @NotNull [] encloseInBrackets(byte @NotNull [] text) {
+        byte[] enclosed = new byte[text.length + BRACKETS_SIZE];
+
+        enclosed[0] = '[';
+        System.arraycopy(text, 0, enclosed, 1, text.length);
+        enclosed[enclosed.length - 1] = ']';
+
+        return enclosed;
+    }
+
 
     private final byte @NotNull [] lines;
     private final int @NotNull [] deadlines;
@@ -391,6 +409,7 @@ public final class MessageLines implements LocalSnapshotContributor, MachineInpu
     private final byte @NotNull [] triggerFlags;
 
     private final byte @NotNull [] @NotNull [] playerNames;
+    private final byte @NotNull [] @NotNull [] observerNames;
     private byte @Nullable [] @NotNull [] mapStrings;
 
     private int nextLine;
@@ -439,8 +458,9 @@ public final class MessageLines implements LocalSnapshotContributor, MachineInpu
         this.colors       = new int[LINE_COUNT];
         this.triggerFlags = new byte[LINE_COUNT];
 
-        this.playerNames = new byte[PlayerTable.PLAYER_SLOTS][0];
-        this.mapStrings  = new byte[0][];
+        this.playerNames   = new byte[PlayerTable.PLAYER_SLOTS][0];
+        this.observerNames = new byte[PlayerTable.OBSERVER_SLOTS][0];
+        this.mapStrings    = new byte[0][];
 
         this.nextLine = INITIAL_NEXT_LINE;
 
@@ -674,6 +694,17 @@ public final class MessageLines implements LocalSnapshotContributor, MachineInpu
     public void setPlayerNames(byte @NotNull [] @NotNull [] names) {
         for (int player = 0; player < PlayerTable.PLAYER_SLOTS && player < names.length; player++) {
             this.playerNames[player] = names[player].clone();
+        }
+    }
+
+    /**
+     * Sets the names of the observers, which their chat lines begin with ({@link #writeChat}).
+     *
+     * @param names the name bytes in observer slot order from {@link PlayerTable#FIRST_OBSERVER_SLOT}, without terminator
+     */
+    public void setObserverNames(byte @NotNull [] @NotNull [] names) {
+        for (int observer = 0; observer < PlayerTable.OBSERVER_SLOTS && observer < names.length; observer++) {
+            this.observerNames[observer] = names[observer].clone();
         }
     }
 
@@ -1030,28 +1061,26 @@ public final class MessageLines implements LocalSnapshotContributor, MachineInpu
      * in a live game tab, line feed and carriage return stay and the name is cut to a {@code 0x50}-byte buffer
      * ({@link TerminatedStringUtils#cutTextWithoutControlBytes}).
      * <p>
-     * A live game's line starts with the sender's bracketed team force name when one is supplied. A sender at or above
-     * {@link PlayerTable#PLAYABLE_PLAYER_SLOTS} writes the text without a prefix, and a sender at or above {@link PlayerTable#PLAYER_SLOTS} marks the
-     * line content unknown.
+     * A live game's line starts with the sender's bracketed team force name when one is supplied. An observer sender
+     * ({@link PlayerTable#isObserverSlot}) takes its name from the observer names ({@link #setObserverNames}); in a live game its line starts
+     * with the bracketed localized {@code strOBSERVER} text instead of a force name and has no player colour, and without the localized texts
+     * the line content becomes unknown. Any other sender at or above {@link PlayerTable#PLAYABLE_PLAYER_SLOTS} writes the text without a prefix.
      *
      * @param sender the sender slot
      * @param text   the text bytes up to the first zero
      */
     public void writeChat(int sender, byte @NotNull [] text) {
-        if (sender >= PlayerTable.PLAYER_SLOTS) {
-            this.markUnknown("chat from observer sender " + sender);
+        boolean observer = PlayerTable.isObserverSlot(sender);
 
-            return;
-        }
-
-        if (sender >= PlayerTable.PLAYABLE_PLAYER_SLOTS) {
+        if ((sender < 0 || sender >= PlayerTable.PLAYABLE_PLAYER_SLOTS) && !observer) {
             this.writeChatLine(text, STYLE_CHAT_TEXT, 0, sender, 0, null);
 
             return;
         }
 
-        byte[] name = this.replayPlayback ? TerminatedStringUtils.copyPrintableText(this.playerNames[sender], REPLAY_CHAT_NAME_LIMIT)
-                                          : TerminatedStringUtils.cutTextWithoutControlBytes(this.playerNames[sender], CHAT_NAME_SIZE);
+        byte[] senderName = observer ? this.observerNames[sender - PlayerTable.FIRST_OBSERVER_SLOT] : this.playerNames[sender];
+        byte[] name = this.replayPlayback ? TerminatedStringUtils.copyPrintableText(senderName, REPLAY_CHAT_NAME_LIMIT)
+                                          : TerminatedStringUtils.cutTextWithoutControlBytes(senderName, CHAT_NAME_SIZE);
         TextSource source = sender != this.localPlayer ? TextSource.CHAT : null;
 
         if (this.replayPlayback) {
@@ -1067,9 +1096,27 @@ public final class MessageLines implements LocalSnapshotContributor, MachineInpu
             return;
         }
 
-        IntFunction<String> forceNames = this.teamForceNames;
-        String force = forceNames == null ? null : forceNames.apply(sender);
-        byte[] prefix = force == null ? new byte[0] : ("[" + force + "]").getBytes(StandardCharsets.UTF_8);
+        byte[] prefix;
+
+        if (observer) {
+            StatusTexts texts = this.statusTexts;
+            byte[] observerText = texts == null ? null : texts.resolveKeyedText(OBSERVER_TEXT_KEY);
+
+            if (observerText == null) {
+                this.markUnknown("observer chat without the localized texts");
+
+                return;
+            }
+
+            prefix = encloseInBrackets(observerText);
+        } else {
+            IntFunction<String> forceNames = this.teamForceNames;
+            String force = forceNames == null ? null : forceNames.apply(sender);
+
+            prefix = force == null ? new byte[0] : encloseInBrackets(force.getBytes(StandardCharsets.UTF_8));
+        }
+
+        int style = sender == this.localPlayer ? STYLE_OWN_CHAT_TEXT : STYLE_CHAT_TEXT;
         byte[] line = new byte[prefix.length + name.length + CHAT_PREFIX_SIZE + text.length];
 
         System.arraycopy(prefix, 0, line, 0, prefix.length);
@@ -1078,9 +1125,15 @@ public final class MessageLines implements LocalSnapshotContributor, MachineInpu
         int textOffset = prefix.length + name.length;
 
         line[textOffset]                     = ':';
-        line[textOffset + CHAT_STYLE_OFFSET] = (byte) (sender == this.localPlayer ? STYLE_OWN_CHAT_TEXT : STYLE_CHAT_TEXT);
+        line[textOffset + CHAT_STYLE_OFFSET] = (byte) style;
         line[textOffset + CHAT_SPACE_OFFSET] = ' ';
         System.arraycopy(text, 0, line, textOffset + CHAT_PREFIX_SIZE, text.length);
+
+        if (observer) {
+            this.writeChatLine(line, style, 0, sender, textOffset + CHAT_PREFIX_SIZE, source);
+
+            return;
+        }
 
         IntUnaryOperator colorSource = this.nameColors;
 
@@ -1089,14 +1142,21 @@ public final class MessageLines implements LocalSnapshotContributor, MachineInpu
     }
 
     /**
-     * Writes a received whisper with the localized sender prefix and whisper style.
+     * Writes a received whisper with the localized sender prefix and whisper style. An observer sender ({@link PlayerTable#isObserverSlot}) takes
+     * its name from the observer names ({@link #setObserverNames}).
      *
      * @param format the localized {@code strWHISPER_FROM} ({@code "<%s>"}, enUS {@code "<From: %s>"})
      * @param sender the sender slot
      * @param text   the text bytes up to the first zero
      */
     public void writeWhisper(@NotNull String format, int sender, byte @NotNull [] text) {
-        byte[] name = sender >= 0 && sender < this.playerNames.length ? this.playerNames[sender] : new byte[0];
+        byte[] name;
+
+        if (PlayerTable.isObserverSlot(sender)) {
+            name = this.observerNames[sender - PlayerTable.FIRST_OBSERVER_SLOT];
+        } else {
+            name = sender >= 0 && sender < this.playerNames.length ? this.playerNames[sender] : new byte[0];
+        }
 
         this.writeWhisper(format, new String(name, StandardCharsets.UTF_8), text, sender, true);
     }
@@ -1156,7 +1216,7 @@ public final class MessageLines implements LocalSnapshotContributor, MachineInpu
      * Writes a formatted chat or whisper line and reports its transmission sound and listener events.
      *
      * @param line      the line bytes
-     * @param style     the colour code of the line ({@link #STYLE_CHAT_TEXT} or {@link #STYLE_WHISPER})
+     * @param style     the colour code of the line ({@link #STYLE_CHAT_TEXT}, {@link #STYLE_OWN_CHAT_TEXT} or {@link #STYLE_WHISPER})
      * @param color     the packed {@code 0xRRGGBBAA} starting colour, or {@code 0}
      * @param sender    the sender slot, or {@link #NO_SENDER_SLOT} for a player outside the game
      * @param textStart the index of the sender's text in the line
