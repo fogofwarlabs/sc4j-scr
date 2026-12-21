@@ -513,7 +513,6 @@ final class LanEudSessionMapsTest {
      * @throws Exception if the map cannot be read or the game cannot start
      */
     private @NotNull LanGame startLanGame(@NotNull GameData data, @NotNull Path mapPath) throws Exception {
-        String name = mapPath.getFileName().toString();
         byte[] mapFile = Files.readAllBytes(mapPath);
         byte[] mapData = MpqArchive.open(mapPath).readFile(SCENARIO);
         ChkFile scenario = ChkFile.parseTolerant(mapData);
@@ -528,7 +527,7 @@ final class LanEudSessionMapsTest {
 
             session.update();
         };
-        LanLobby.Setup setup = LanLobby.Setup.create(scenario, options, "host", name, mapFile.length, 0);
+        LanLobby.Setup setup = LanLobby.Setup.create(scenario, options, "host");
 
         session.createGame("lan game", "statistics", "", PlayerTable.PLAYABLE_PLAYER_SLOTS, 0, 0, 0, gameData, "host", "");
 

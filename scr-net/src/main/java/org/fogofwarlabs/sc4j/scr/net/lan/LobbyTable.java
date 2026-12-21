@@ -264,7 +264,8 @@ public final class LobbyTable {
 
     /**
      * Creates a {@link LobbyTable} instance of a joiner's lobby before the host's messages fill it: empty records ({@link PlayerTypes#NONE}),
-     * no game settings, every slot color {@link #COLOR_DEFAULT} and the tileset {@code 0}.
+     * no game settings, every slot color {@link #COLOR_DEFAULT} and the tileset {@code 0} until the game settings set it
+     * ({@link #setGameSettings}).
      *
      * @return the created {@link LobbyTable} instance
      */
@@ -648,7 +649,7 @@ public final class LobbyTable {
     /**
      * The tileset whose hidden colors no slot may take.
      */
-    private final int tileset;
+    private int tileset;
 
     private final @NotNull MeleeGameSetup.PlayerRecord @NotNull [] records;
     /**
@@ -739,11 +740,12 @@ public final class LobbyTable {
     }
 
     /**
-     * Sets the game settings message {@code 0x4a} a joiner received and takes its template types.
+     * Sets the game settings message {@code 0x4a} a joiner received and takes its tileset and template types.
      *
      * @param gameSettings the game settings message
      */
     public void setGameSettings(byte @NotNull [] gameSettings) {
+        this.tileset      = ByteBuffer.wrap(gameSettings).order(ByteOrder.LITTLE_ENDIAN).getShort(SETTINGS_TILESET_OFFSET) & WORD_MASK;
         this.gameSettings = gameSettings.clone();
         System.arraycopy(gameSettings, SETTINGS_TEMPLATE_TYPES_OFFSET, this.templateTypes, 0, RECORDS);
     }
