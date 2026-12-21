@@ -107,6 +107,9 @@ final class LiveGameTest {
      * The time DWORD of the Save Game commands.
      */
     private static final int SAVE_TIME = 0x11223344;
+    private static final int LATER_SAVE_TIME = 0x11223345;
+    private static final int FIRST_SAVE_FRAME = 24;
+    private static final int SECOND_SAVE_FRAME = 96;
     /**
      * The longest saved game name in bytes.
      */
@@ -835,6 +838,25 @@ final class LiveGameTest {
         Assertions.assertNull(setup.getSavedGameStart());
         Assertions.assertFalse(live.getReplay().isSavedGameStart());
         Assertions.assertNull(live.getReplay().getSavedGameStart());
+    }
+
+    @Test
+    void write_replay_should_keep_the_save_points_through_the_written_frames() throws IOException {
+        LiveGame live = new LiveGame(createSetup(createTable()), SEED, HOST_PLAYER);
+
+        live.recordSavePoint(FIRST_SAVE_FRAME, SAVE_TIME);
+        live.recordSavePoint(SECOND_SAVE_FRAME, LATER_SAVE_TIME);
+
+        ReplayFile written = ReplayFile.parse(live.writeReplay(SECOND_SAVE_FRAME - 1, 0));
+        ReplayFile complete = ReplayFile.parse(live.writeReplay(SECOND_SAVE_FRAME, 0));
+
+        Assertions.assertNull(written.getSavedGame(), "a game of a lobby starts from no saved game");
+        Assertions.assertEquals(1, written.getSavePoints().size(), "a save after the written frames stays out");
+        Assertions.assertEquals(FIRST_SAVE_FRAME, written.getSavePoints().get(0).getFrame());
+        Assertions.assertEquals(0, written.getSavePoints().get(0).getCommandIndex());
+        Assertions.assertEquals(SAVE_TIME, written.getSavePoints().get(0).getSaveGameId());
+        Assertions.assertEquals(2, complete.getSavePoints().size());
+        Assertions.assertEquals(LATER_SAVE_TIME, complete.getSavePoints().get(1).getSaveGameId());
     }
 
     @Test

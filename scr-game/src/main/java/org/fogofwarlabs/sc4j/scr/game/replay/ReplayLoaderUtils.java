@@ -25,6 +25,7 @@ import org.fogofwarlabs.sc4j.scr.game.path.LocalPathSearch;
 import org.fogofwarlabs.sc4j.scr.game.path.PathPool;
 import org.fogofwarlabs.sc4j.scr.game.path.UnitPath;
 import org.fogofwarlabs.sc4j.scr.game.player.*;
+import org.fogofwarlabs.sc4j.scr.game.save.SaveGameFile;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.GameTemplate;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.LobbyResolution;
 import org.fogofwarlabs.sc4j.scr.game.state.*;
@@ -669,12 +670,17 @@ public final class ReplayLoaderUtils {
 
     /**
      * Creates the setup of a replay's game: the map's scenario, the archive of a live game's map file, the replay, the header seed and options,
-     * the rules version of the replay format, the cheat option and the players of the header.
+     * the rules version of the replay format, the cheat option and the players of the header. A replay that holds the saved game file its game
+     * starts from is marked with it first ({@link SaveGameFile#findReplayStart}).
+     *
+     * @throws IOException if the saved game file the replay holds is malformed
      */
     private static GameSetup.@NotNull Builder createSetup(@NotNull ReplayFile replay, @NotNull ChkFile mapFile,
                                                           @NotNull GameData gameData,
                                                           @NotNull GameMap map,
-                                                          int randomSeed) {
+                                                          int randomSeed) throws IOException {
+        SaveGameFile.findReplayStart(replay);
+
         ReplayHeader header = replay.getHeader();
 
         GameSetup.Builder setup = new GameSetup.Builder(gameData, map, randomSeed)
