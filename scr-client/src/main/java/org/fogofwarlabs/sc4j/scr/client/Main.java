@@ -4166,6 +4166,11 @@ public final class Main implements PresentationSink {
 
                     loadedSession.setSaveDirectory(saveDirectory);
                 }
+            } else if (!loadedSession.isLive()) {
+                // The saved games of a replay played back go into the run player's single-player folder.
+                GlueFolders folders = GlueFolders.of(this.options.getInstallLayout());
+
+                loadedSession.setSaveDirectory(folders.getSaveDirectory(this.requireClientContext().getPlayer()));
             }
 
             this.gameViewport.setSurface(this.viewSurface);
@@ -5820,6 +5825,7 @@ public final class Main implements PresentationSink {
         this.worldInterface.setViewJumps(this.viewJumps);
         // The replay viewer's selection is the local array EUD reads see; hatching adds nothing (no commands).
         this.requireSession().getPresentation().getInterfaceLink().setLocalSelection(this.worldInterface);
+        this.requireSession().getPresentation().getInterfaceLink().setSaveRequester(this.requireSession().createReplaySaveRequester());
         this.requireSession().setLocalInterfaceMode(this.worldInterface);
         this.worldInterface.getCommandInput().setReplayControls(new CommandInput.ReplayControls() {
             /**

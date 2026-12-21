@@ -7,6 +7,7 @@ import org.fogofwarlabs.sc4j.scr.game.extension.ScrCameraZoom;
 import org.fogofwarlabs.sc4j.scr.game.extension.ScrModCommandSubmitter;
 import org.fogofwarlabs.sc4j.scr.game.extension.ScrNetworkRequester;
 import org.fogofwarlabs.sc4j.scr.game.extension.ScrPauseRequester;
+import org.fogofwarlabs.sc4j.scr.game.extension.ScrSaveRequester;
 import org.fogofwarlabs.sc4j.scr.game.replay.ReplaySession;
 import org.fogofwarlabs.sc4j.scr.game.session.OutgoingTurnBuffer;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.LocalInterfaceState;
@@ -86,6 +87,10 @@ public final class InterfaceLink implements MachineInputSource, LocalSnapshotCon
      */
     private @Nullable ScrPauseRequester pauseRequester;
     /**
+     * The save requester of the client's replay playback, or {@code null} when no client supplies it.
+     */
+    private @Nullable ScrSaveRequester saveRequester;
+    /**
      * The network requester of the live network game's local player, or {@code null} when no client supplies it.
      */
     private @Nullable ScrNetworkRequester networkRequester;
@@ -133,6 +138,7 @@ public final class InterfaceLink implements MachineInputSource, LocalSnapshotCon
 
         this.modCommandSubmitter    = null;
         this.pauseRequester         = null;
+        this.saveRequester          = null;
         this.networkRequester       = null;
         this.cameraZoom             = null;
         this.displayRefreshListener = null;
@@ -315,6 +321,15 @@ public final class InterfaceLink implements MachineInputSource, LocalSnapshotCon
     }
 
     /**
+     * Returns the requester of saved games of a replay played back, which the client supplies while it plays the replay back.
+     *
+     * @return the requester, or {@code null} in a live game and without a client
+     */
+    public @Nullable ScrSaveRequester getSaveRequester() {
+        return this.saveRequester;
+    }
+
+    /**
      * Returns the requester of the waiting dialog's network actions of the local player, which the client supplies when a network game starts.
      *
      * @return the requester, or {@code null} in a single-player game, in a replay and before the game starts
@@ -398,6 +413,15 @@ public final class InterfaceLink implements MachineInputSource, LocalSnapshotCon
      */
     public void setPauseRequester(@Nullable ScrPauseRequester pauseRequester) {
         this.pauseRequester = pauseRequester;
+    }
+
+    /**
+     * Sets the requester of saved games of a replay played back, which the client owns.
+     *
+     * @param saveRequester the requester, or {@code null} when the playback saves none
+     */
+    public void setSaveRequester(@Nullable ScrSaveRequester saveRequester) {
+        this.saveRequester = saveRequester;
     }
 
     /**

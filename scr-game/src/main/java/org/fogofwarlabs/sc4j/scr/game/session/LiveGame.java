@@ -27,6 +27,7 @@ import org.fogofwarlabs.sc4j.scr.game.presentation.PresentationSink;
 import org.fogofwarlabs.sc4j.scr.game.replay.ReplayCommandExecutor;
 import org.fogofwarlabs.sc4j.scr.game.replay.ReplayInitialization;
 import org.fogofwarlabs.sc4j.scr.game.replay.ReplaySession;
+import org.fogofwarlabs.sc4j.scr.game.save.SaveGameFile;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.MeleeGameSetup;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.PlayerSlots;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.SavedGamePlayers;
@@ -482,6 +483,10 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
      */
     private long confirmedFrames;
     private final @NotNull List<ReplayCommand> chatRecords;
+    /**
+     * The saves of the game while it ran ({@link #recordSavePoint}), in order.
+     */
+    private final @NotNull List<ReplaySavePoint> savePoints;
     private final @NotNull ReplayFile replay;
 
     private int localOutcome;
@@ -491,6 +496,10 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
      * The game's speed configuration, whose turn-wait budget tells whether a frame exchanges a turn.
      */
     private @Nullable GameSpeed timing;
+    /**
+     * The session that runs this game's recorded commands ({@link #attachReplaySession}), or {@code null} before it is attached.
+     */
+    private @Nullable ReplaySession replaySession;
 
     /**
      * The rule of the Pause and Resume commands: a native rule until the session start takes the game's rule ({@link #startSession}).
@@ -676,6 +685,7 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
         this.recordedCommands = this.history;
         this.confirmedFrames  = Long.MAX_VALUE;
         this.chatRecords      = new ArrayList<>();
+        this.savePoints       = new ArrayList<>();
         this.replay           = ReplayFile.create(this.buildHeader(RUNNING_FRAMES, true), this.history, setup.getMapData(),
                                                   this.getLimits(), ReplayWriter.encodeVersionBlock(GameRulesVersion.CURRENT_BUILD, 0),
                                                   ReplayWriter.CURRENT_FIX_FLAGS);
@@ -705,8 +715,9 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
 
         this.localOutcome = 0;
 
-        this.game   = null;
-        this.timing = null;
+        this.game          = null;
+        this.timing        = null;
+        this.replaySession = null;
 
         this.pauseRule     = new NativePauseRule(new byte[PlayerTable.PLAYABLE_PLAYER_SLOTS]);
         this.pauseState    = new LivePauseState();
@@ -1824,14 +1835,15 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
     }
 
     /**
-     * Writes the session game's state that its turn steps change outside the game: the history's length, the command pause, the pause view,
-     * the pause rule's state ({@link PauseRule#writeSnapshot}), the turns in transit, the latency, the turns per second and whether the local
-     * player is the lowest present player.
+     * Writes the session game's state that its turn steps change outside the game: the lengths of the history and of the save points, the
+     * command pause, the pause view, the pause rule's state ({@link PauseRule#writeSnapshot}), the turns in transit, the latency, the turns per
+     * second and whether the local player is the lowest present player.
      *
      * @param writer the writer of the snapshot
      */
     void writeSessionSnapshot(@NotNull StateSnapshotWriter writer) {
         writer.writeInt(this.history.size());
+        writer.writeInt(this.savePoints.size());
 
         writer.writeBoolean(this.commandPaused);
         this.pauseState.writeSnapshot(writer);
@@ -1844,10 +1856,11 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
     }
 
     /**
-     * Reads the session game's state back ({@link #writeSessionSnapshot}): the history drops the commands recorded after the snapshot.
+     * Reads the session game's state back ({@link #writeSessionSnapshot}): the history and the save points drop those recorded after the snapshot.
      *
      * @param reader the reader of the snapshot
-     * @throws IOException if the snapshot ends early, the pause rule refuses its state, or the snapshot's history is longer than the history
+     * @throws IOException if the snapshot ends early, the pause rule refuses its state, or the snapshot holds more commands or save points than
+     *                     recorded
      */
     void readSessionSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
         int historyLength = reader.readInt();
@@ -1856,8 +1869,15 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
             throw Exceptions.newIOException("The snapshot holds {0} commands of a history of {1}.", historyLength, this.history.size());
         }
 
+        int savePointCount = reader.readInt();
+
+        if (savePointCount < 0 || savePointCount > this.savePoints.size()) {
+            throw Exceptions.newIOException("The snapshot holds {0} save points of {1}.", savePointCount, this.savePoints.size());
+        }
+
         synchronized (this.replayLock) {
             this.history.subList(historyLength, this.history.size()).clear();
+            this.savePoints.subList(savePointCount, this.savePoints.size()).clear();
         }
 
         this.commandPaused = reader.readBoolean();
@@ -1953,13 +1973,38 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
     /**
      * Attaches the session that runs this game's recorded commands: it makes the Sync record after the commands of each
      * step ({@link #onCommandsExecuted()}) and runs the startup turn's commands ({@link #getStartupTurnCommandCount()}) as the
-     * startup turn step; the network is attached before.
+     * startup turn step; the network is attached before. The session's next command places the saves of the game ({@link #recordSavePoint}).
      *
      * @param session the session of this game's runtime
      */
     public void attachReplaySession(@NotNull ReplaySession session) {
+        this.replaySession = session;
+
         session.setCommandsExecutedListener(this::onCommandsExecuted);
         session.setStartupTurnCommandCount(this::getStartupTurnCommandCount);
+    }
+
+    /**
+     * Records a save of the running game, which a written replay holds ({@link #writeReplay}): the frame and, among the frame's recorded
+     * commands, the index of the first one the attached session has not run yet ({@link ReplaySession#getNextCommandIndex()}), {@code 0}
+     * without an attached session.
+     *
+     * @param frame      the frame counter of the frame about to execute
+     * @param saveGameId the Save Game command's time DWORD
+     */
+    public void recordSavePoint(int frame, int saveGameId) {
+        ReplaySession session = this.replaySession;
+
+        synchronized (this.replayLock) {
+            int next = session == null ? 0 : Math.min(session.getNextCommandIndex(), this.history.size());
+            int first = next;
+
+            while (first > 0 && this.history.get(first - 1).getFrame() == frame) {
+                first--;
+            }
+
+            this.savePoints.add(new ReplaySavePoint(frame, next - first, saveGameId));
+        }
     }
 
     /**
@@ -2507,8 +2552,10 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
      * confirmed ticks ({@link #recordConfirmedCommands}) with the frames up to the last confirmed tick ({@link #recordConfirmedFrames}). The
      * commands and chat lines are copied under the lock their appends take; another thread may write the replay while the game runs. A game
      * with a speed override ({@link MeleeGameSetup#getSpeedOverrideIndex}) keeps it in the replay's {@code XSPD} section, and a team game its
-     * room slot races in the {@code XTSR} section ({@link #getTeamSlotRaces}), which its playback takes. The replay sections of the started
-     * game ({@link Game#setReplaySection}) follow as mod sections ({@link ReplayWriter#addModSection}).
+     * room slot races in the {@code XTSR} section ({@link #getTeamSlotRaces}), which its playback takes. The {@code XSAV} section holds the saved
+     * game file a game loaded from a saved game starts from ({@link ReplayWriter#setSavedGame}) and the saves through the written frames
+     * ({@link #recordSavePoint}, {@link ReplayWriter#setSavePoints}), which its playback starts from and saves at. The replay sections of the
+     * started game ({@link Game#setReplaySection}) follow as mod sections ({@link ReplayWriter#addModSection}).
      *
      * @param frames      the number of completed frames; a session game writes at most those of its last confirmed tick
      * @param unixSeconds the save time for the {@code GCFG} block
@@ -2518,6 +2565,7 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
     public byte @NotNull [] writeReplay(long frames, long unixSeconds) {
         byte[][] names = this.readNameBytes();
         List<ReplayCommand> recorded;
+        List<ReplaySavePoint> saves = new ArrayList<>();
         long recordedFrames;
 
         synchronized (this.replayLock) {
@@ -2536,6 +2584,12 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
             }
 
             recorded.addAll(this.chatRecords.subList(chat, this.chatRecords.size()));
+
+            for (ReplaySavePoint point : this.savePoints) {
+                if (point.getFrame() <= recordedFrames) {
+                    saves.add(point);
+                }
+            }
         }
 
         ReplayWriter writer = new ReplayWriter(this.buildHeader(recordedFrames, false), ReplayWriter.encodeCommands(recorded),
@@ -2550,6 +2604,12 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
         if (teamSlotRaces != null) {
             writer.setTeamSlotRaces(teamSlotRaces);
         }
+
+        if (this.setup.getSavedGameStart() instanceof SaveGameFile start) {
+            writer.setSavedGame(start.toByteArray());
+        }
+
+        writer.setSavePoints(saves);
 
         if (running != null) {
             for (Map.Entry<String, byte[]> section : running.getReplaySections().entrySet()) {

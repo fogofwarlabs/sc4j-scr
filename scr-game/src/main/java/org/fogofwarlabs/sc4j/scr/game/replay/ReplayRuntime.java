@@ -16,11 +16,16 @@ import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayCommand;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayFile;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayHeader;
+import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplaySavePoint;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameFrame;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
 import org.fogofwarlabs.sc4j.scr.game.frame.UnitPhase;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.presentation.*;
+import org.fogofwarlabs.sc4j.scr.game.save.SaveGameContext;
+import org.fogofwarlabs.sc4j.scr.game.save.SaveGameDescription;
+import org.fogofwarlabs.sc4j.scr.game.save.SaveGameFile;
+import org.fogofwarlabs.sc4j.scr.game.save.SaveGameUtils;
 import org.fogofwarlabs.sc4j.scr.game.session.LatencyNotice;
 import org.fogofwarlabs.sc4j.scr.game.session.PauseNotice;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.PlayerSlots;
@@ -57,6 +62,18 @@ public final class ReplayRuntime implements AutoCloseable {
      * The seek frame while no seek runs.
      */
     private static final long NO_SEEK_FRAME = -1;
+
+    /**
+     * The banner of the saves replay playback makes at the save points of its replay, whose files it does not keep.
+     */
+    private static final @NotNull SaveGameDescription SAVE_POINT_DESCRIPTION = new SaveGameDescription(SaveGameDescription.CLIENT_VERSION,
+                                                                                                        false,
+                                                                                                        new byte[0],
+                                                                                                        List.of(),
+                                                                                                        SaveGameDescription.CUSTOM_GAME_TYPE,
+                                                                                                        "",
+                                                                                                        "",
+                                                                                                        0);
 
     /**
      * Follows the restores of the simulation of the runtime's replay player: gives the player's pacer the frame duration of the game a restore
@@ -999,6 +1016,10 @@ public final class ReplayRuntime implements AutoCloseable {
      * A completed startup creates the runtime's replay player ({@link #getPlayer()}), unless the engine's replay player runs the session
      * ({@link #createStart}) or a network session's driver runs the game loops ({@link #setSimulationDriver}); then the session listens to the
      * simulation's ticks before the host display.
+     * <p>
+     * Replay playback whose replay holds the saved game file its game starts from ({@link ReplayFile#getSavedGame()}) restores the game from it
+     * after the startup ({@link SaveGameUtils#read}), and saves the game at the save points of its replay ({@link ReplayFile#getSavePoints()}).
+     * A live game loaded from a saved game is restored by its owner.
      *
      * @param elapsedHostTicks the measured unsigned host tick difference at startup
      * @throws IllegalStateException         if startup has already been attempted
@@ -1102,6 +1123,11 @@ public final class ReplayRuntime implements AutoCloseable {
 
             replaySession.setPlaybackControl(this.playbackControl);
             replaySession.setHostTickSource(this.hostTicks.getSessionSource());
+
+            if (!this.initialization.isLive()) {
+                replaySession.setSaveHandler((saved, point) -> this.saveAtSavePoint(point));
+            }
+
             game.markWorldInitialized();
 
             if (this.sessionDriver != null) {
@@ -1120,6 +1146,58 @@ public final class ReplayRuntime implements AutoCloseable {
             this.failure = exception;
         } finally {
             game.getRandom().setEnabled(0);
+        }
+
+        if (this.failure == null && !this.initialization.isLive()) {
+            this.restoreSavedGame();
+        }
+    }
+
+    /**
+     * Restores the game of replay playback from the saved game file its replay holds ({@link ReplayFile#getSavedGame()}, {@link SaveGameUtils#read})
+     * after the startup, as a live game loaded from the file is restored once its runtime started. A failed restore is retained as the failure.
+     */
+    private void restoreSavedGame() {
+        ReplaySession current = this.session;
+
+        if (current == null || this.replay.getSavedGame() == null) {
+            return;
+        }
+
+        this.phase = "saved game restore";
+
+        try {
+            SaveGameFile saved = SaveGameFile.findReplayStart(this.replay);
+
+            if (saved == null) {
+                throw Exceptions.newIOException("The replay holds a saved game file that its game does not start from.");
+            }
+
+            SaveGameUtils.read(saved, new SaveGameContext(this, null));
+            current.followRestoredGame();
+
+            if (this.player != null) {
+                this.playerStartFrame = current.getLastCompletedFrame();
+            }
+
+            this.phase = "running";
+        } catch (IOException | RuntimeException exception) {
+            this.failure = exception;
+        }
+    }
+
+    /**
+     * Saves the game of replay playback at a save point of its replay ({@link ReplaySession#setSaveHandler}) as the live game's save did
+     * ({@link SaveGameUtils#write}), without keeping the file. A save that fails after it changed the game changed the live game the same way,
+     * so its failure does not stop the playback.
+     *
+     * @param point the save point
+     */
+    private void saveAtSavePoint(@NotNull ReplaySavePoint point) {
+        try {
+            SaveGameUtils.write(new SaveGameContext(this, null), SAVE_POINT_DESCRIPTION, point.getSaveGameId());
+        } catch (RuntimeException exception) {
+            // The live game's save failed the same way and its game went on.
         }
     }
 

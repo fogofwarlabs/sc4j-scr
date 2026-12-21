@@ -302,6 +302,40 @@ public final class ReplayWriter {
     }
 
     /**
+     * Encodes the data of the {@code XSAV} section: the size DWORD and the bytes of the saved game file the game starts from (size {@code 0} for
+     * none), then the save point count DWORD and each save point's frame, command index and save ID DWORDs.
+     *
+     * @param savedGame  the saved game file the game starts from, or {@code null} for none
+     * @param savePoints the saves of the game while it ran, in order
+     * @return the section data
+     */
+    static byte @NotNull [] encodeSavedGames(byte @Nullable [] savedGame, @NotNull List<ReplaySavePoint> savePoints) {
+        int size = savedGame == null ? 0 : savedGame.length;
+        byte[] data = new byte[Integer.BYTES + size + Integer.BYTES + savePoints.size() * ReplayFile.SAVE_POINT_SIZE];
+        int position = 0;
+
+        LittleEndianUtils.writeInt32(data, position, size);
+        position += Integer.BYTES;
+
+        if (savedGame != null) {
+            System.arraycopy(savedGame, 0, data, position, size);
+            position += size;
+        }
+
+        LittleEndianUtils.writeInt32(data, position, savePoints.size());
+        position += Integer.BYTES;
+
+        for (ReplaySavePoint point : savePoints) {
+            LittleEndianUtils.writeInt32(data, position, point.getFrame());
+            LittleEndianUtils.writeInt32(data, position + Integer.BYTES, point.getCommandIndex());
+            LittleEndianUtils.writeInt32(data, position + 2 * Integer.BYTES, point.getSaveGameId());
+            position += ReplayFile.SAVE_POINT_SIZE;
+        }
+
+        return data;
+    }
+
+    /**
      * Writes one checksummed section as compressed or raw chunks.
      *
      * @param output  the destination
@@ -369,6 +403,20 @@ public final class ReplayWriter {
     }
 
     /**
+     * Writes a tagged section of the mod section form: the body holds the data size DWORD and the data, each one checksummed section.
+     *
+     * @param output the destination
+     * @param tag    the tag DWORD
+     * @param data   the data
+     */
+    private static void writeSizedExtension(@NotNull ReplayOutput output, int tag, byte @NotNull [] data) {
+        byte[] sizeBytes = new byte[Integer.BYTES];
+
+        LittleEndianUtils.writeInt32(sizeBytes, 0, data.length);
+        writeExtension(output, tag, sizeBytes, data);
+    }
+
+    /**
      * @param payloadLength the decoded size of a section
      * @return the number of chunks of the section
      */
@@ -407,6 +455,14 @@ public final class ReplayWriter {
      * A team game's room slot races ({@link #setTeamSlotRaces}), or {@code null} for none.
      */
     private byte @Nullable [] teamSlotRaces;
+    /**
+     * The saved game file the game starts from ({@link #setSavedGame}), or {@code null} for none.
+     */
+    private byte @Nullable [] savedGame;
+    /**
+     * The saves of the game while it ran ({@link #setSavePoints}), in order.
+     */
+    private @NotNull List<ReplaySavePoint> savePoints;
 
     /**
      * The data of each mod section by its tag DWORD, in the order they were added.
@@ -486,6 +542,8 @@ public final class ReplayWriter {
         this.versionBlock       = versionBlock.clone();
         this.speedOverrideIndex = speedOverrideIndex;
         this.teamSlotRaces      = null;
+        this.savedGame          = null;
+        this.savePoints         = List.of();
 
         this.modSections = new LinkedHashMap<>();
     }
@@ -498,6 +556,38 @@ public final class ReplayWriter {
      */
     public void setTeamSlotRaces(int @NotNull [] teamSlotRaces) {
         this.teamSlotRaces = encodeTeamSlotRaces(teamSlotRaces);
+    }
+
+    /**
+     * Sets the saved game file a game loaded from a saved game starts from, written in the {@code XSAV} section; the playback of the replay
+     * starts from it ({@link ReplayFile#getSavedGame()}).
+     *
+     * @param savedGame the saved game file, retained, not copied, until the file is written
+     * @throws IllegalArgumentException if the file is empty
+     */
+    public void setSavedGame(byte @NotNull [] savedGame) {
+        if (savedGame.length == 0) {
+            throw Exceptions.newIllegalArgumentException("A saved game file is not empty.");
+        }
+
+        this.savedGame = savedGame;
+    }
+
+    /**
+     * Sets the saves of the game while it ran, written in the {@code XSAV} section; the playback of the replay saves at each
+     * ({@link ReplayFile#getSavePoints()}).
+     *
+     * @param savePoints the save points in order
+     * @throws IllegalArgumentException if a save point lies before the one before it ({@link ReplaySavePoint#isBefore})
+     */
+    public void setSavePoints(@NotNull List<ReplaySavePoint> savePoints) {
+        for (int index = 1; index < savePoints.size(); index++) {
+            if (savePoints.get(index).isBefore(savePoints.get(index - 1))) {
+                throw Exceptions.newIllegalArgumentException("The save point {0} lies before the save point before it.", index);
+            }
+        }
+
+        this.savePoints = List.copyOf(savePoints);
     }
 
     /**
@@ -526,6 +616,12 @@ public final class ReplayWriter {
      */
     public byte @NotNull [] write() {
         long capacity = FIXED_SECTIONS_CAPACITY + getSectionSizeBound(this.commands.length) + getSectionSizeBound(this.mapData.length);
+
+        byte[] savedGames = this.savedGame == null && this.savePoints.isEmpty() ? null : encodeSavedGames(this.savedGame, this.savePoints);
+
+        if (savedGames != null) {
+            capacity += EXTENSION_HEADER_SIZE + getSectionSizeBound(Integer.BYTES) + getSectionSizeBound(savedGames.length);
+        }
 
         for (byte[] data : this.modSections.values()) {
             capacity += EXTENSION_HEADER_SIZE + getSectionSizeBound(Integer.BYTES) + getSectionSizeBound(data.length);
@@ -591,11 +687,12 @@ public final class ReplayWriter {
             writeExtension(output, ReplayFile.TEAM_SLOT_RACES_TAG, this.teamSlotRaces);
         }
 
-        for (Map.Entry<Integer, byte[]> section : this.modSections.entrySet()) {
-            byte[] sizeBytes = new byte[Integer.BYTES];
+        if (savedGames != null) {
+            writeSizedExtension(output, ReplayFile.SAVED_GAMES_TAG, savedGames);
+        }
 
-            LittleEndianUtils.writeInt32(sizeBytes, 0, section.getValue().length);
-            writeExtension(output, section.getKey(), sizeBytes, section.getValue());
+        for (Map.Entry<Integer, byte[]> section : this.modSections.entrySet()) {
+            writeSizedExtension(output, section.getKey(), section.getValue());
         }
 
         output.patchInt(extensionOffsetPosition, extensionOffset);
