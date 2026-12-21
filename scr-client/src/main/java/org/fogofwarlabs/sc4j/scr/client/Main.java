@@ -215,10 +215,6 @@ public final class Main implements PresentationSink {
      * The Terran race byte of {@link MeleeGameSetup}.
      */
     private static final int TERRAN_RACE = 1;
-    /**
-     * The Protoss race byte of {@link MeleeGameSetup}.
-     */
-    private static final int PROTOSS_RACE = 2;
 
     /**
      * The gain of a silent mixer group.
@@ -768,21 +764,6 @@ public final class Main implements PresentationSink {
         if (liveGame != null) {
             liveGame.getDesyncReport().setTarget(started.getWork(), folder, mapName == null ? "" : mapName.toString(), build);
         }
-    }
-
-    /**
-     * Returns the launch option name of a race byte.
-     *
-     * @param race a race byte of {@link MeleeGameSetup}
-     * @return its launch option name
-     */
-    private static @NotNull String getRaceName(int race) {
-        return switch (race) {
-            case ZERG_RACE -> "zerg";
-            case TERRAN_RACE -> "terran";
-            case PROTOSS_RACE -> "protoss";
-            default -> "random";
-        };
     }
 
     /**
@@ -4412,21 +4393,14 @@ public final class Main implements PresentationSink {
                     throw Exceptions.newIOException("The custom game has no map.");
                 }
 
-                String race = getRaceName(request.getRace());
-                StringBuilder computers = new StringBuilder();
-
-                for (int computer : request.getComputerRaces()) {
-                    computers.append(computers.isEmpty() ? "" : ",").append(getRaceName(computer));
-                }
-
                 MeleeGameSetup setup = request.getKind() == GlueGameRequest.Kind.USE_MAP_SETTINGS
                                        ? MeleeGameSetup.loadUseMapSettings(map,
-                                                                           request.getPlayerName(), race, 0,
+                                                                           request.getPlayerName(), request.getRace(), 0,
                                                                            this.options.getGameSpeed(),
                                                                            this.options.isMapCompatibility())
                                        : MeleeGameSetup.load(map,
-                                                             request.getPlayerName(), race,
-                                                             computers.toString(),
+                                                             request.getPlayerName(), request.getRace(),
+                                                             request.getComputerRaces(),
                                                              0,
                                                              this.options.getGameSpeed(),
                                                              this.options.isMapCompatibility());
@@ -5759,8 +5733,9 @@ public final class Main implements PresentationSink {
             this.consoleView.installMessageLines(this.consoleModel.getPresentation(), this.textPresenter, textTarget, chatTexts);
         }
 
-        // The interface issues the native command types of a dispatcher of its own, which only write the payloads and never execute.
-        CommandRegistry<ScrCommandType<?>> commandTypes = new ReplayCommandExecutor().getCommandTypes();
+        // The interface issues the command types of the running game; a game that has not started issues those of a dispatcher of its own.
+        CommandRegistry<ScrCommandType<?>> runningTypes = this.requireSession().getCommandTypes();
+        CommandRegistry<ScrCommandType<?>> commandTypes = runningTypes != null ? runningTypes : new ReplayCommandExecutor().getCommandTypes();
 
         if (livePlay) {
             // Live play: commands go into the session's turn buffer and execute on the next frame.
@@ -7086,7 +7061,7 @@ public final class Main implements PresentationSink {
         }
 
         if (this.consoleView != null) {
-            this.consoleView.showStatus(this.consoleView.getText().getString(event.getTextId()));
+            this.consoleView.showStatus(this.consoleView.getText().getString(live.getView(), event.getTextId()));
         }
 
         UnitSpeech speech = this.unitSpeech;
@@ -7225,7 +7200,7 @@ public final class Main implements PresentationSink {
 
     private void showCommandFeedback(@NotNull ClientSession live, int statTextId, @NotNull String soundName, int race) {
         if (this.consoleView != null && statTextId != CommandInput.NO_TEXT) {
-            this.consoleView.showStatus(this.consoleView.getText().getString(statTextId));
+            this.consoleView.showStatus(this.consoleView.getText().getString(live.getView(), statTextId));
         }
 
         SoundTable sounds = this.soundTable;

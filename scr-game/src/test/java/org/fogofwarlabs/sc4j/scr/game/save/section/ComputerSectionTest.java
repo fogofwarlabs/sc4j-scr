@@ -425,20 +425,6 @@ final class ComputerSectionTest {
         }
     }
 
-
-    @ParameterizedTest
-    @ValueSource(strings = {GameTestResources.SAVE_SINGLE_PLAYER_WITH_COMPUTER, GameTestResources.SAVE_LEVEL_COMPUTER,
-                            GameTestResources.SAVE_MULTIPLAYER_WITH_COMPUTER, GameTestResources.SAVE_TOM_AND_JERRY})
-    void write_reports_computer_section_differences_from_native_save(@NotNull String saveName) throws Exception {
-        try (Case run = Case.open(saveName)) {
-            SaveFileReader ours = SaveGameComparisonCheck.createSectionReader(new ComputerSection(), run.getContext());
-            StringBuilder report = new StringBuilder("NATIVE COMPUTER " + saveName + " @" + run.getFrame());
-
-            compareAll(readComputerParts(ours, run.getLayout()), run.getLayout().getParts(), report);
-            System.out.println(report);
-        }
-    }
-
     @ParameterizedTest
     @ValueSource(strings = {GameTestResources.SAVE_SINGLE_PLAYER_WITH_COMPUTER, GameTestResources.SAVE_LEVEL_COMPUTER,
                             GameTestResources.SAVE_MULTIPLAYER_WITH_COMPUTER, GameTestResources.SAVE_TOM_AND_JERRY})

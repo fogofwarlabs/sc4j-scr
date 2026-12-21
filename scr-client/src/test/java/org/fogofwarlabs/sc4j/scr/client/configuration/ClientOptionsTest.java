@@ -418,6 +418,14 @@ final class ClientOptionsTest {
     }
 
     @Test
+    void create_should_skip_the_lan_refusals_under_help() throws SettingValuesException {
+        Assertions.assertTrue(ClientLaunchScenario.createOptions("--help", "--lan").isHelp());
+        Assertions.assertTrue(ClientLaunchScenario.createOptions("--help", "--ums", "b.scx", "--lan", "--slot", "1").isHelp());
+        Assertions.assertTrue(ClientLaunchScenario.createOptions("--help", "--melee", "a.scm", "--lan", "--name", "x").isHelp());
+        Assertions.assertTrue(ClientLaunchScenario.createOptions("--help", "--melee", "a.scm", "--lan", "--computer", "elf").isHelp());
+    }
+
+    @Test
     void create_should_reject_partial_speed_label() {
         Assertions.assertThrows(SettingValuesException.class, () -> ClientLaunchScenario.createOptions("--replay", "a.rep", "--speed", "ax"));
     }
