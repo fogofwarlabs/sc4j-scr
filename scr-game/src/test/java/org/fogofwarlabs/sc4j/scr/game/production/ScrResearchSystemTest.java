@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.scr.game.production;
 import org.fogofwarlabs.sc4j.engine.action.ActionRequest;
 import org.fogofwarlabs.sc4j.engine.action.ActionVerdict;
 import org.fogofwarlabs.sc4j.engine.action.PlayerActions;
+import org.fogofwarlabs.sc4j.engine.production.ResearchSystem;
 import org.fogofwarlabs.sc4j.scr.content.*;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
@@ -27,7 +28,8 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 
 /**
- * Checks the native Tech, Upgrade, Cancel Tech and Cancel Upgrade commands that the SC:R research system runs through the player actions.
+ * Checks the native Tech, Upgrade, Cancel Tech and Cancel Upgrade commands that the SC:R research system runs through the player actions, and the
+ * remaining time of its research.
  */
 @RequiresInstallation
 final class ScrResearchSystemTest {
@@ -45,6 +47,19 @@ final class ScrResearchSystemTest {
      * The maximum level of the upgrade of the upgrade checks.
      */
     private static final int MAXIMUM_UPGRADE_LEVEL = 3;
+
+    /**
+     * The remaining time of the research.
+     */
+    private static final int REMAINING_TIME = 100;
+    /**
+     * The remaining time that the research system sets.
+     */
+    private static final int CHANGED_REMAINING_TIME = 40;
+    /**
+     * A remaining time above the WORD of the native field.
+     */
+    private static final int REMAINING_TIME_ABOVE_WORD = 0x10000;
 
     /**
      * Creates a game of the research checks: a completed producer of the first player at {@link TwoUnitGameScenario#CASTER_INDEX} that
@@ -231,6 +246,28 @@ final class ScrResearchSystemTest {
             Assertions.assertSame(ActionVerdict.ALLOWED, actions.cancelResearch(request, hatchery));
             Assertions.assertEquals(ScrTechIds.NONE, hatchery.getResearchType());
             Assertions.assertSame(ActionVerdict.INVALID_TARGET, actions.cancelResearch(request, hatchery));
+        }
+    }
+
+    @Test
+    void set_research_remaining_time_should_change_only_a_running_research() throws IOException {
+        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+            Game game = createResearchGame(data, ScrUnitIds.ZERG_HATCHERY);
+            Unit hatchery = game.getUnitSystem().requireUnitPool().getUnit(TwoUnitGameScenario.CASTER_INDEX);
+            ResearchSystem research = game.getEngineGame().getSystem(ResearchSystem.KEY);
+
+            hatchery.setUpgradeResearchTime(REMAINING_TIME);
+            research.setResearchRemainingTime(hatchery, CHANGED_REMAINING_TIME);
+
+            Assertions.assertEquals(REMAINING_TIME, hatchery.getUpgradeResearchTime(), "a producer that researches nothing");
+
+            hatchery.setResearchType(ScrTechIds.BURROWING);
+            research.setResearchRemainingTime(hatchery, CHANGED_REMAINING_TIME);
+
+            Assertions.assertEquals(CHANGED_REMAINING_TIME, research.getResearchRemainingTime(hatchery));
+            Assertions.assertThrows(IllegalArgumentException.class, () -> research.setResearchRemainingTime(hatchery, -1));
+            Assertions.assertThrows(IllegalArgumentException.class, () -> research.setResearchRemainingTime(hatchery, REMAINING_TIME_ABOVE_WORD));
+            Assertions.assertEquals(CHANGED_REMAINING_TIME, hatchery.getUpgradeResearchTime());
         }
     }
 }

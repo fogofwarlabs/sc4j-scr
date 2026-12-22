@@ -3,7 +3,6 @@ package org.fogofwarlabs.sc4j.scr.game.production;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.map.grid.GridTopology;
 import org.fogofwarlabs.sc4j.engine.player.Player;
-import org.fogofwarlabs.sc4j.engine.production.AttachedFootprint;
 import org.fogofwarlabs.sc4j.engine.production.PlacementRules;
 import org.fogofwarlabs.sc4j.engine.production.PlacementVerdict;
 import org.fogofwarlabs.sc4j.engine.terrain.GameTerrain;
@@ -259,20 +258,17 @@ public final class ScrPlacementRules implements PlacementRules {
     }
 
     /**
-     * Finds the second footprint that comes with a building's site ({@link AttachedFootprint}), which may depend on the builder.
-     * <p>
-     * The default returns {@code null}: no site has an attached footprint.
+     * Finds the second footprint that comes with a building's site ({@link AttachedFootprint}), which depends on the builder: the footprint of
+     * the builder's type for an add-on that a builder places. Its first tile lies the add-on's {@code units.dat} offset in whole tiles left of
+     * and above the add-on's first tile, as the native add-on check places it. A site without builder, a building that is no add-on and a builder
+     * whose type the game content lacks have none.
      *
      * @param builder the unit that places the building, or {@code null} for a site without builder
      * @param type    the building type
      * @return the attached footprint, or {@code null} if the site has none
      * @throws IllegalArgumentException if the type is not a unit type of the game or the builder is not an SC:R unit
      * @throws NullPointerException     if the world was built without game data
-     * @implSpec The footprint of the builder's type for an add-on that a builder places: its first tile lies the add-on's {@code units.dat}
-     *         offset in whole tiles left of and above the add-on's first tile, as the native add-on check places it. A site without builder, a
-     *         building that is no add-on and a builder whose type the game content lacks have none.
      */
-    @Override
     public @Nullable AttachedFootprint findAttachedFootprint(org.fogofwarlabs.sc4j.engine.entity.@Nullable Unit builder, @NotNull UnitType type) {
         int addonType = this.toUnitType(type);
         ScrUnitTypeView units = this.getUnitTypes();

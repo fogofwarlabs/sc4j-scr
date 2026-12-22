@@ -39,10 +39,11 @@ import org.jetbrains.annotations.Nullable;
  * The native Train, Unit Morph, Building Morph and Cancel Train commands reach this system through the player actions with their request, which
  * the request forms tell apart by the command's type byte ({@link ScrCommandType#findId}): a request of one of them gets the form of the command
  * for the unit ({@link #enqueueUnit(ActionRequest, org.fogofwarlabs.sc4j.engine.entity.Unit, UnitType)},
- * {@link #cancel(ActionRequest, org.fogofwarlabs.sc4j.engine.entity.Unit, int)}), with the instruction limit of the current frame; its preview
- * runs the tests of the form without their side effects, so it gets the verdict of the execution. Cancel Build and Cancel Morph are cancellations
- * of the construction system ({@link ConstructionSystem#cancelConstruction(ActionRequest, org.fogofwarlabs.sc4j.engine.entity.Unit)}). A request
- * without native command gets the forms of the engine.
+ * {@link #cancelTraining(ActionRequest, org.fogofwarlabs.sc4j.engine.entity.Unit, int)}), with the instruction limit of the current frame; its
+ * preview runs the tests of the form without their side effects, so it gets the verdict of the execution. Cancel Build and Cancel Morph are
+ * cancellations of the construction system
+ * ({@link ConstructionSystem#cancelConstruction(ActionRequest, org.fogofwarlabs.sc4j.engine.entity.Unit)}). A request without native command
+ * gets the forms of the engine.
  */
 public final class ScrProductionSystem implements ProductionSystem {
     /**
@@ -53,6 +54,10 @@ public final class ScrProductionSystem implements ProductionSystem {
      * The mask of the unsigned WORD slot of the Cancel Train command.
      */
     private static final int WORD_MASK = 0xFFFF;
+    /**
+     * The largest remaining build time of a unit, a WORD.
+     */
+    private static final int WORD_MAXIMUM = 0xFFFF;
 
     /**
      * Checks whether Cancel Train leaves the queue of a base type alone: the Zerg types whose queue holds their morph.
@@ -169,6 +174,28 @@ public final class ScrProductionSystem implements ProductionSystem {
         Unit built = this.isQueueStarted(producer) ? Unit.of(producer).getCurrentBuildUnit() : null;
 
         return built != null ? built.getRemainingBuildTime() : 0;
+    }
+
+    /**
+     * Sets the ticks the started front entry of a producer's queue still needs. Changes nothing for a producer whose front entry has not started.
+     * <p>
+     * The ticks are the native remaining build time of the unit in training.
+     *
+     * @param producer the producing unit
+     * @param time     the remaining ticks, {@code 0} to {@code 65535}
+     * @throws IllegalArgumentException if the ticks are negative or above {@code 65535}, or the producer is not an SC:R unit
+     */
+    @Override
+    public void setQueueRemainingTime(org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit producer, int time) {
+        if (time < 0 || time > WORD_MAXIMUM) {
+            throw Exceptions.newIllegalArgumentException("Invalid remaining time of a queue entry: {0}", time);
+        }
+
+        Unit built = this.isQueueStarted(producer) ? Unit.of(producer).getCurrentBuildUnit() : null;
+
+        if (built != null) {
+            built.setRemainingBuildTime(time);
+        }
     }
 
     /**
@@ -337,7 +364,7 @@ public final class ScrProductionSystem implements ProductionSystem {
      * @throws UnsupportedOperationException if no frame runs
      */
     @Override
-    public boolean cancel(org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit producer, int slot) {
+    public boolean cancelTraining(org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit producer, int slot) {
         Unit unit = Unit.of(producer);
 
         if (slot < 0 || slot >= Unit.BUILD_QUEUE_SLOTS ||
@@ -353,13 +380,12 @@ public final class ScrProductionSystem implements ProductionSystem {
     }
 
     /**
-     * Cancels one entry of a producer's queue for the request of an action ({@link PlayerActions#cancel}
-     * for a producer that is not under construction), which has checked that the request's player owns the producer; the later entries move up.
-     * A preview request ({@link ActionRequest#isPreview()}) is only checked and changes nothing. A game whose production rules depend on the
-     * command that carries the request overrides this method.
+     * Cancels one entry of a producer's queue for the request of an action ({@link PlayerActions#cancelTraining}), which has checked that the
+     * request's player owns the producer; the later entries move up. A preview request ({@link ActionRequest#isPreview()}) is only checked and
+     * changes nothing. A game whose production rules depend on the command that carries the request overrides this method.
      * <p>
      * The default answers a preview by whether the slot holds an entry ({@link #getQueueLength}) and cancels the entry of an executing request
-     * ({@link #cancel(org.fogofwarlabs.sc4j.engine.entity.Unit, int)}).
+     * ({@link #cancelTraining(org.fogofwarlabs.sc4j.engine.entity.Unit, int)}).
      * <p>
      * A request of the native Cancel Train command is checked by the rules of the command, whose slot {@code 254} names the last occupied entry;
      * a slot outside the queue or an empty one cancels nothing. Cancel Build and Cancel Morph go to the construction system
@@ -375,12 +401,13 @@ public final class ScrProductionSystem implements ProductionSystem {
      * @throws UnsupportedOperationException if no frame runs for an executing request
      */
     @Override
-    public @NotNull ActionVerdict cancel(@NotNull ActionRequest request, org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit producer, int slot) {
+    public @NotNull ActionVerdict cancelTraining(@NotNull ActionRequest request, org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit producer,
+                                                 int slot) {
         return switch (ScrCommandType.findId(request)) {
             case ReplayCommandIds.CANCEL_TRAIN -> this.cancelEntry(request, Unit.of(producer), slot);
             case ReplayCommandIds.CANCEL_BUILD,
                  ReplayCommandIds.CANCEL_MORPH -> this.requireGame().getEngineGame().getSystem(ConstructionSystem.KEY).cancelConstruction(request, producer);
-            default -> ProductionSystem.super.cancel(request, producer, slot);
+            default -> ProductionSystem.super.cancelTraining(request, producer, slot);
         };
     }
 
@@ -483,7 +510,7 @@ public final class ScrProductionSystem implements ProductionSystem {
 
     /**
      * Cancels a queue entry in the form of the native Cancel Train command
-     * ({@link #cancel(ActionRequest, org.fogofwarlabs.sc4j.engine.entity.Unit, int)}); a preview only checks.
+     * ({@link #cancelTraining(ActionRequest, org.fogofwarlabs.sc4j.engine.entity.Unit, int)}); a preview only checks.
      */
     private @NotNull ActionVerdict cancelEntry(@NotNull ActionRequest request, @NotNull Unit unit, int slot) {
         if ((unit.getStatus() & UnitStatusFlags.COMPLETED) == 0) {

@@ -5,6 +5,7 @@ import org.fogofwarlabs.sc4j.engine.event.EventBus;
 import org.fogofwarlabs.sc4j.engine.event.EventChannel;
 import org.fogofwarlabs.sc4j.engine.game.GameDefinition;
 import org.fogofwarlabs.sc4j.engine.game.system.SystemContext;
+import org.fogofwarlabs.sc4j.engine.production.ClearCause;
 import org.fogofwarlabs.sc4j.engine.production.QueueEntryClearedEvent;
 import org.fogofwarlabs.sc4j.engine.production.QueueEntryMovedEvent;
 import org.fogofwarlabs.sc4j.scr.game.ability.FlagDropHook;
@@ -231,14 +232,15 @@ public final class ScrEvents {
      *
      * @param producer the producing unit
      * @param slot     the emptied slot
+     * @param cause    why the entry left its slot
      */
-    public void notifyQueueSlotCleared(@NotNull Unit producer, int slot) {
+    public void notifyQueueSlotCleared(@NotNull Unit producer, int slot, @NotNull ClearCause cause) {
         EventChannel<QueueEntryClearedEvent> channel = this.queueEntryCleared;
 
         if (channel.isListened()) {
             QueueEntryClearedEvent event = channel.prepare();
 
-            event.set(producer, slot);
+            event.set(producer, slot, cause);
             channel.publish(event);
         }
     }

@@ -44,6 +44,11 @@ import org.jetbrains.annotations.Nullable;
  * verdict of the execution. A request without native command gets the forms of the engine.
  */
 public final class ScrResearchSystem implements ResearchSystem {
+    /**
+     * The largest remaining research time of a unit, a WORD.
+     */
+    private static final int WORD_MAXIMUM = 0xFFFF;
+
     private static @NotNull ResourceCost createCost(int minerals, int gas) {
         return new ResourceCost.Builder().add(ScrResources.MINERALS, minerals).add(ScrResources.GAS, gas).build();
     }
@@ -121,6 +126,26 @@ public final class ScrResearchSystem implements ResearchSystem {
     @Override
     public int getResearchRemainingTime(org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit producer) {
         return this.isResearching(producer) ? Unit.of(producer).getUpgradeResearchTime() : 0;
+    }
+
+    /**
+     * Sets the ticks a producer's research still needs. Changes nothing for a producer that researches nothing.
+     * <p>
+     * The ticks are the shared native remaining time of the tech and the upgrade ({@link Unit#getUpgradeResearchTime()}).
+     *
+     * @param producer the producing unit
+     * @param time     the remaining ticks, {@code 0} to {@code 65535}
+     * @throws IllegalArgumentException if the ticks are negative or above {@code 65535}, or the producer is not an SC:R unit
+     */
+    @Override
+    public void setResearchRemainingTime(org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit producer, int time) {
+        if (time < 0 || time > WORD_MAXIMUM) {
+            throw Exceptions.newIllegalArgumentException("Invalid remaining time of a research: {0}", time);
+        }
+
+        if (this.isResearching(producer)) {
+            Unit.of(producer).setUpgradeResearchTime(time);
+        }
     }
 
     /**

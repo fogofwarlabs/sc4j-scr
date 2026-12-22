@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.production;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.production.ClearCause;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
@@ -164,7 +165,7 @@ public final class UnitTraining {
 
                 if (producer.getBuildQueueUnitType(queueIndex) != ScrUnitIds.NONE) {
                     this.game.getUnitConstruction().cancelBuildingUnit(worker, instructionLimit);
-                    this.game.getScrEvents().notifyQueueSlotCleared(producer, queueIndex);
+                    this.game.getScrEvents().notifyQueueSlotCleared(producer, queueIndex, ClearCause.CANCELLED);
 
                     producer.setBuildQueueUnitType(queueIndex, ScrUnitIds.NONE);
                     producer.setBuildQueueIndex((queueIndex + 1) % Unit.BUILD_QUEUE_SLOTS);
@@ -198,7 +199,7 @@ public final class UnitTraining {
 
             int queueIndex = producer.getBuildQueueIndex();
 
-            this.game.getScrEvents().notifyQueueSlotCleared(producer, queueIndex);
+            this.game.getScrEvents().notifyQueueSlotCleared(producer, queueIndex, ClearCause.PRODUCED);
 
             UnitLifecycle.clearCurrentQueueSlot(producer);
             producer.setBuildQueueIndex(Byte.toUnsignedInt((byte) (producer.getBuildQueueIndex() + 1)) % Unit.BUILD_QUEUE_SLOTS);

@@ -114,11 +114,6 @@ public final class UnitConstruction {
      */
     private static final int MINIMUM_MORPH_HIT_POINTS = 1 << HIT_POINT_FRACTION_BITS;
 
-    /**
-     * The queue slot the cancel commands name in the cancel of the player actions; the cancellation of a unit takes no slot.
-     */
-    private static final int CANCEL_SLOT = 0;
-
     private final @NotNull Game game;
 
     /**
@@ -131,11 +126,11 @@ public final class UnitConstruction {
     }
 
     /**
-     * Applies the Cancel Build and Cancel Morph commands through the player actions ({@link PlayerActions#cancel}) with the command's request,
-     * whose construction form runs the native cancellation of each unit ({@link ScrConstructionSystem#cancelConstruction(ActionRequest,
-     * org.fogofwarlabs.sc4j.engine.entity.Unit)}). Cancel Build cancels the single selected unit of the request's player and reports success once
-     * the player owns it; Cancel Morph cancels every selected unit that is not destroyed and stops at the first unit of another player, returning
-     * {@code false} even after earlier cancellations.
+     * Applies the Cancel Build and Cancel Morph commands through the player actions ({@link PlayerActions#cancelConstruction}) with the
+     * command's request, whose construction form runs the native cancellation of each unit
+     * ({@link ScrConstructionSystem#cancelConstruction(ActionRequest, org.fogofwarlabs.sc4j.engine.entity.Unit)}). Cancel Build cancels the
+     * single selected unit of the request's player and reports success once the player owns it; Cancel Morph cancels every selected unit that is
+     * not destroyed and stops at the first unit of another player, returning {@code false} even after earlier cancellations.
      *
      * @param request     the request of the command
      * @param allSelected whether every selected unit is cancelled rather than only a single selection
@@ -157,7 +152,7 @@ public final class UnitConstruction {
                 return false;
             }
 
-            return actions.cancel(request, unit, CANCEL_SLOT) != ActionVerdict.NOT_OWNED;
+            return actions.cancelConstruction(request, unit) != ActionVerdict.NOT_OWNED;
         }
 
         boolean canceled = false;
@@ -173,7 +168,7 @@ public final class UnitConstruction {
                 continue;
             }
 
-            ActionVerdict verdict = actions.cancel(request, unit, CANCEL_SLOT);
+            ActionVerdict verdict = actions.cancelConstruction(request, unit);
 
             if (verdict == ActionVerdict.NOT_OWNED) {
                 return false;

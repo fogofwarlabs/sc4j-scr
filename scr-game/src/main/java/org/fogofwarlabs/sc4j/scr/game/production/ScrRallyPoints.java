@@ -178,23 +178,6 @@ public final class ScrRallyPoints implements RallyPoints {
         scrProducer.setRallyPositionY(0);
     }
 
-    /**
-     * Sends a unit a producer made to the producer's rally point, if it has one.
-     *
-     * @param producer the producing unit
-     * @param unit     the unit it made
-     * @throws IllegalArgumentException      if a unit is not an SC:R unit
-     * @throws IllegalStateException         if the system is not attached
-     * @throws NullPointerException          if the world was built without game data
-     * @throws UnsupportedOperationException if no frame runs
-     */
-    @Override
-    public void sendToRallyPoint(org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit producer, org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit unit) {
-        Game attached = this.requireGame();
-
-        attached.getUnitRally().issueRallyOrder(Unit.of(producer), Unit.of(unit), attached.requireFrame().getInstructionLimit());
-    }
-
 
     /**
      * Checks the native order rules of a rally order with its target ({@link ScrOrderSystem#checkNativeOrder}), then the rally trait of the
