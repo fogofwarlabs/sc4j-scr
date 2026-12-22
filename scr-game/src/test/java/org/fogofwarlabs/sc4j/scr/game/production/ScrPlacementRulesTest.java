@@ -4,7 +4,6 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.map.grid.GridTopology;
 import org.fogofwarlabs.sc4j.engine.player.Player;
-import org.fogofwarlabs.sc4j.engine.production.AttachedFootprint;
 import org.fogofwarlabs.sc4j.engine.production.PlacementRules;
 import org.fogofwarlabs.sc4j.engine.production.PlacementVerdict;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
@@ -240,7 +239,7 @@ final class ScrPlacementRulesTest {
             int centerX = toSiteCenter(units.getPlacementWidth(ScrUnitIds.TERRAN_BARRACKS));
             int centerY = toSiteCenter(units.getPlacementHeight(ScrUnitIds.TERRAN_BARRACKS));
             Game game = createBuilderGame(data, ScrUnitIds.TERRAN_SCV, centerX, centerY);
-            PlacementRules rules = new ScrPlacementRules(game, null);
+            ScrPlacementRules rules = new ScrPlacementRules(game, null);
             Unit worker = game.getUnitSystem().requireUnitPool().getUnit(TwoUnitGameScenario.CASTER_INDEX);
             Player viewer = game.getEngineGame().getPlayer(TwoUnitGameScenario.PLAYER);
             UnitType barracks = ScrUnits.get(ScrUnitIds.TERRAN_BARRACKS);
@@ -269,7 +268,7 @@ final class ScrPlacementRulesTest {
             UnitPool pool = game.getUnitSystem().requireUnitPool();
             Unit factory = pool.getUnit(TwoUnitGameScenario.CASTER_INDEX);
             Unit zergling = pool.getUnit(TwoUnitGameScenario.TARGET_INDEX);
-            PlacementRules rules = new ScrPlacementRules(game, null);
+            ScrPlacementRules rules = new ScrPlacementRules(game, null);
             Player viewer = game.getEngineGame().getPlayer(TwoUnitGameScenario.PLAYER);
             UnitType machineShop = ScrUnits.get(ScrUnitIds.TERRAN_MACHINE_SHOP);
             AttachedFootprint attached = rules.findAttachedFootprint(factory, machineShop);

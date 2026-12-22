@@ -4,7 +4,6 @@ import org.fogofwarlabs.sc4j.engine.action.ActionRequest;
 import org.fogofwarlabs.sc4j.engine.action.ActionVerdict;
 import org.fogofwarlabs.sc4j.engine.action.PlayerActions;
 import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
-import org.fogofwarlabs.sc4j.engine.production.AttachedFootprint;
 import org.fogofwarlabs.sc4j.engine.production.ConstructionSystem;
 import org.fogofwarlabs.sc4j.engine.production.PlacementVerdict;
 import org.fogofwarlabs.sc4j.scr.content.*;
@@ -55,6 +54,14 @@ final class ScrConstructionSystemTest {
      * The remaining build time of the building under construction.
      */
     private static final int REMAINING_TIME = 100;
+    /**
+     * The remaining build time that the construction system sets.
+     */
+    private static final int CHANGED_REMAINING_TIME = 40;
+    /**
+     * A remaining build time above the WORD of the native field.
+     */
+    private static final int REMAINING_TIME_ABOVE_WORD = 0x10000;
 
     /**
      * The first tile, on both axes, of the Factory's footprint in the add-on checks.
@@ -76,7 +83,7 @@ final class ScrConstructionSystemTest {
     private static final int PLACEMENT_FRAMES = 30;
 
     /**
-     * The recorded slot of the cancel commands.
+     * The recorded slot of the Cancel Train command.
      */
     private static final int CANCEL_SLOT = 0;
 
@@ -174,7 +181,6 @@ final class ScrConstructionSystemTest {
 
             int primaryOrder = drone.getPrimaryOrder();
 
-            Assertions.assertTrue(construction.isSiteCheckedOnOrder());
             Assertions.assertSame(ActionVerdict.ALLOWED,
                                   construction.orderConstruction(preview, drone, ScrUnits.ZERG_HATCHERY, INSIDE_COORDINATE, INSIDE_COORDINATE));
             Assertions.assertSame(ActionVerdict.ofSite(PlacementVerdict.BLOCKED),
@@ -182,10 +188,38 @@ final class ScrConstructionSystemTest {
                                                                  zergling.getPositionX(), zergling.getPositionY()));
             Assertions.assertSame(ActionVerdict.ALLOWED,
                                   construction.orderConstruction(preview, drone, ScrUnits.ZERG_HATCHERY, INSIDE_COORDINATE, INSIDE_COORDINATE,
-                                                                 startBuild));
+                                                                 startBuild, false));
             Assertions.assertSame(ActionVerdict.ofSite(PlacementVerdict.BLOCKED),
                                   construction.orderConstruction(preview, drone, ScrUnits.ZERG_HATCHERY,
-                                                                 zergling.getPositionX(), zergling.getPositionY(), startBuild));
+                                                                 zergling.getPositionX(), zergling.getPositionY(), startBuild, false));
+            Assertions.assertEquals(primaryOrder, drone.getPrimaryOrder());
+            Assertions.assertEquals(ScrUnitIds.NONE, drone.getBuildQueueUnitType(0));
+            Assertions.assertEquals(RICH_AMOUNT, player.getMinerals());
+        }
+    }
+
+    @Test
+    void order_construction_should_refuse_a_queued_construction() throws IOException {
+        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+            Game game = TwoUnitGameScenario.createGame(data, ScrUnitIds.ZERG_DRONE, ScrUnitIds.ZERG_ZERGLING);
+            Unit drone = game.getUnitSystem().requireUnitPool().getUnit(TwoUnitGameScenario.CASTER_INDEX);
+            ConstructionSystem construction = game.getEngineGame().getSystem(ConstructionSystem.KEY);
+            Player player = game.getPlayerTable().requirePlayer(TwoUnitGameScenario.PLAYER);
+            ActionRequest request = ActionRequest.of(game.getEngineGame().getPlayer(TwoUnitGameScenario.PLAYER));
+
+            emptyBuildQueue(drone);
+            player.setMinerals(RICH_AMOUNT);
+            player.setGas(RICH_AMOUNT);
+            game.setFrame(GameFrameScenario.createFrame(game, data));
+
+            int primaryOrder = drone.getPrimaryOrder();
+
+            Assertions.assertSame(ActionVerdict.UNSUPPORTED,
+                                  construction.orderConstruction(request.getPreview(), drone, ScrUnits.ZERG_HATCHERY,
+                                                                 INSIDE_COORDINATE, INSIDE_COORDINATE, null, true));
+            Assertions.assertSame(ActionVerdict.UNSUPPORTED,
+                                  construction.orderConstruction(request, drone, ScrUnits.ZERG_HATCHERY,
+                                                                 INSIDE_COORDINATE, INSIDE_COORDINATE, null, true));
             Assertions.assertEquals(primaryOrder, drone.getPrimaryOrder());
             Assertions.assertEquals(ScrUnitIds.NONE, drone.getBuildQueueUnitType(0));
             Assertions.assertEquals(RICH_AMOUNT, player.getMinerals());
@@ -208,18 +242,18 @@ final class ScrConstructionSystemTest {
 
             Assertions.assertSame(ActionVerdict.UNSUPPORTED,
                                   construction.orderConstruction(request, drone, ScrUnits.ZERG_HATCHERY, INSIDE_COORDINATE, INSIDE_COORDINATE,
-                                                                 ScrOrders.get(ScrOrderIds.PLACE_BUILDING)),
+                                                                 ScrOrders.get(ScrOrderIds.PLACE_BUILDING), false),
                                   "the build order of another worker");
             Assertions.assertSame(ActionVerdict.UNSUPPORTED,
                                   construction.orderConstruction(request, drone, ScrUnits.ZERG_HATCHERY, INSIDE_COORDINATE, INSIDE_COORDINATE,
-                                                                 ScrOrders.get(ScrOrderIds.MOVE)),
+                                                                 ScrOrders.get(ScrOrderIds.MOVE), false),
                                   "an order that is no construction order");
             Assertions.assertSame(ActionVerdict.Reason.MISSING_REQUIREMENT,
                                   construction.orderConstruction(request, drone, ScrUnits.ZERG_SPAWNING_POOL, INSIDE_COORDINATE, INSIDE_COORDINATE,
-                                                                 startBuild).getReason());
+                                                                 startBuild, false).getReason());
             Assertions.assertSame(ScrResources.MINERALS,
                                   construction.orderConstruction(request, drone, ScrUnits.ZERG_HATCHERY, INSIDE_COORDINATE, INSIDE_COORDINATE,
-                                                                 startBuild).getResourceKind());
+                                                                 startBuild, false).getResourceKind());
             Assertions.assertEquals(primaryOrder, drone.getPrimaryOrder());
             Assertions.assertEquals(ScrUnitIds.NONE, drone.getBuildQueueUnitType(0));
 
@@ -229,9 +263,9 @@ final class ScrConstructionSystemTest {
 
             Assertions.assertSame(ActionVerdict.ALLOWED,
                                   construction.orderConstruction(request, drone, ScrUnits.ZERG_HATCHERY, INSIDE_COORDINATE, INSIDE_COORDINATE,
-                                                                 startBuild));
+                                                                 startBuild, false));
             Assertions.assertEquals(ScrOrderIds.DRONE_START_BUILD, drone.getPrimaryOrder());
-            Assertions.assertSame(ScrUnits.ZERG_HATCHERY, construction.getConstructionType(drone));
+            Assertions.assertSame(ScrUnits.ZERG_HATCHERY, construction.findConstructionType(drone));
         }
     }
 
@@ -245,7 +279,7 @@ final class ScrConstructionSystemTest {
             ConstructionSystem construction = game.getEngineGame().getSystem(ConstructionSystem.KEY);
             Player player = game.getPlayerTable().requirePlayer(TwoUnitGameScenario.PLAYER);
             ActionRequest preview = ActionRequest.of(game.getEngineGame().getPlayer(TwoUnitGameScenario.PLAYER)).getPreview();
-            AttachedFootprint attached = construction.getPlacementRules().findAttachedFootprint(factory, ScrUnits.TERRAN_MACHINE_SHOP);
+            AttachedFootprint attached = new ScrPlacementRules(game, null).findAttachedFootprint(factory, ScrUnits.TERRAN_MACHINE_SHOP);
 
             Assertions.assertNotNull(attached);
 
@@ -284,7 +318,7 @@ final class ScrConstructionSystemTest {
             ConstructionSystem construction = game.getEngineGame().getSystem(ConstructionSystem.KEY);
             Player player = game.getPlayerTable().requirePlayer(TwoUnitGameScenario.PLAYER);
             ActionRequest request = ActionRequest.of(game.getEngineGame().getPlayer(TwoUnitGameScenario.PLAYER));
-            AttachedFootprint attached = construction.getPlacementRules().findAttachedFootprint(factory, ScrUnits.TERRAN_MACHINE_SHOP);
+            AttachedFootprint attached = new ScrPlacementRules(game, null).findAttachedFootprint(factory, ScrUnits.TERRAN_MACHINE_SHOP);
 
             Assertions.assertNotNull(attached);
 
@@ -302,7 +336,7 @@ final class ScrConstructionSystemTest {
             Assertions.assertEquals(ScrOrderIds.PLACE_ADDON, factory.getPrimaryOrder());
             Assertions.assertEquals(factoryX, factory.getOrderTargetX(), "the order goes to the center of the factory's footprint");
             Assertions.assertEquals(factoryY, factory.getOrderTargetY());
-            Assertions.assertSame(ScrUnits.TERRAN_MACHINE_SHOP, construction.getConstructionType(factory));
+            Assertions.assertSame(ScrUnits.TERRAN_MACHINE_SHOP, construction.findConstructionType(factory));
             Assertions.assertEquals(RICH_AMOUNT, player.getMinerals(), "the cost is spent when the add-on is placed");
         }
     }
@@ -325,7 +359,7 @@ final class ScrConstructionSystemTest {
             ConstructionSystem construction = game.getEngineGame().getSystem(ConstructionSystem.KEY);
             Player player = game.getPlayerTable().requirePlayer(RunningGameScenario.HUMAN);
             ActionRequest request = ActionRequest.of(game.getEngineGame().getPlayer(RunningGameScenario.HUMAN));
-            AttachedFootprint attached = construction.getPlacementRules().findAttachedFootprint(factory, ScrUnits.TERRAN_MACHINE_SHOP);
+            AttachedFootprint attached = new ScrPlacementRules(game, null).findAttachedFootprint(factory, ScrUnits.TERRAN_MACHINE_SHOP);
             ActionVerdict[] verdict = new ActionVerdict[1];
 
             Assertions.assertNotNull(attached);
@@ -357,14 +391,14 @@ final class ScrConstructionSystemTest {
             Assertions.assertEquals(addonY, addon.getPositionY());
             Assertions.assertEquals(0, addon.getStatus() & UnitStatusFlags.COMPLETED);
             Assertions.assertSame(addon, construction.getConstructedBuilding(factory));
-            Assertions.assertSame(ScrUnits.TERRAN_MACHINE_SHOP, construction.getConstructionType(factory));
+            Assertions.assertSame(ScrUnits.TERRAN_MACHINE_SHOP, construction.findConstructionType(factory));
             Assertions.assertEquals(RICH_AMOUNT - units.getGasCost(ScrUnitIds.TERRAN_MACHINE_SHOP), player.getGas(),
                                     "the cost is spent when the add-on is placed");
         }
     }
 
     @Test
-    void get_construction_type_should_read_the_add_on_order_and_the_add_on_under_construction() throws IOException {
+    void find_construction_type_should_read_the_add_on_order_and_the_add_on_under_construction() throws IOException {
         try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
             Game game = TwoUnitGameScenario.createGame(data, ScrUnitIds.TERRAN_FACTORY, ScrUnitIds.ZERG_ZERGLING, ScrUnitIds.TERRAN_MACHINE_SHOP);
             UnitPool pool = game.getUnitSystem().requireUnitPool();
@@ -372,25 +406,25 @@ final class ScrConstructionSystemTest {
             Unit machineShop = pool.getUnit(TwoUnitGameScenario.THIRD_INDEX);
             ConstructionSystem construction = game.getEngineGame().getSystem(ConstructionSystem.KEY);
 
-            Assertions.assertNull(construction.getConstructionType(factory));
+            Assertions.assertNull(construction.findConstructionType(factory));
 
             factory.setPrimaryOrder(ScrOrderIds.PLACE_ADDON);
             factory.setAddonBuildType(ScrUnitIds.TERRAN_MACHINE_SHOP);
 
-            Assertions.assertSame(ScrUnits.TERRAN_MACHINE_SHOP, construction.getConstructionType(factory));
+            Assertions.assertSame(ScrUnits.TERRAN_MACHINE_SHOP, construction.findConstructionType(factory));
             Assertions.assertNull(construction.getConstructedBuilding(factory));
 
             factory.setPrimaryOrder(ScrOrderIds.PLAYER_GUARD);
             factory.setSecondaryOrder(ScrOrderIds.BUILD_ADDON);
             factory.setCurrentBuildUnit(machineShop);
 
-            Assertions.assertSame(ScrUnits.TERRAN_MACHINE_SHOP, construction.getConstructionType(factory));
+            Assertions.assertSame(ScrUnits.TERRAN_MACHINE_SHOP, construction.findConstructionType(factory));
             Assertions.assertSame(machineShop, construction.getConstructedBuilding(factory));
         }
     }
 
     @Test
-    void get_construction_type_should_read_the_queued_type_and_the_constructed_building() throws IOException {
+    void find_construction_type_should_read_the_queued_type_and_the_constructed_building() throws IOException {
         try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
             Game game = TwoUnitGameScenario.createGame(data, ScrUnitIds.TERRAN_SCV, ScrUnitIds.TERRAN_SUPPLY_DEPOT);
             UnitPool pool = game.getUnitSystem().requireUnitPool();
@@ -398,19 +432,19 @@ final class ScrConstructionSystemTest {
             Unit depot = pool.getUnit(TwoUnitGameScenario.TARGET_INDEX);
             ConstructionSystem construction = game.getEngineGame().getSystem(ConstructionSystem.KEY);
 
-            Assertions.assertNull(construction.getConstructionType(scv));
+            Assertions.assertNull(construction.findConstructionType(scv));
             Assertions.assertNull(construction.getConstructedBuilding(scv));
 
             scv.setPrimaryOrder(ScrOrderIds.PLACE_BUILDING);
             scv.setBuildQueueUnitType(scv.getBuildQueueIndex(), ScrUnitIds.TERRAN_SUPPLY_DEPOT);
 
-            Assertions.assertSame(ScrUnits.TERRAN_SUPPLY_DEPOT, construction.getConstructionType(scv));
+            Assertions.assertSame(ScrUnits.TERRAN_SUPPLY_DEPOT, construction.findConstructionType(scv));
             Assertions.assertNull(construction.getConstructedBuilding(scv));
 
             scv.setPrimaryOrder(ScrOrderIds.CONSTRUCTING_BUILDING);
             scv.setOrderTargetUnit(depot);
 
-            Assertions.assertSame(ScrUnits.TERRAN_SUPPLY_DEPOT, construction.getConstructionType(scv));
+            Assertions.assertSame(ScrUnits.TERRAN_SUPPLY_DEPOT, construction.findConstructionType(scv));
             Assertions.assertSame(depot, construction.getConstructedBuilding(scv));
         }
     }
@@ -441,7 +475,29 @@ final class ScrConstructionSystemTest {
     }
 
     @Test
-    void cancel_should_route_the_native_cancel_commands_by_the_completed_status_of_the_building() throws IOException {
+    void set_construction_remaining_time_should_change_only_buildings_under_construction() throws IOException {
+        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+            Game game = TwoUnitGameScenario.createGame(data, ScrUnitIds.TERRAN_SCV, ScrUnitIds.TERRAN_SUPPLY_DEPOT);
+            Unit depot = game.getUnitSystem().requireUnitPool().getUnit(TwoUnitGameScenario.TARGET_INDEX);
+            ConstructionSystem construction = game.getEngineGame().getSystem(ConstructionSystem.KEY);
+
+            depot.setRemainingBuildTime(REMAINING_TIME);
+            construction.setConstructionRemainingTime(depot, CHANGED_REMAINING_TIME);
+
+            Assertions.assertEquals(REMAINING_TIME, depot.getRemainingBuildTime(), "a complete building");
+
+            depot.setStatus(depot.getStatus() & ~UnitStatusFlags.COMPLETED);
+            construction.setConstructionRemainingTime(depot, CHANGED_REMAINING_TIME);
+
+            Assertions.assertEquals(CHANGED_REMAINING_TIME, construction.getConstructionRemainingTime(depot));
+            Assertions.assertThrows(IllegalArgumentException.class, () -> construction.setConstructionRemainingTime(depot, 0));
+            Assertions.assertThrows(IllegalArgumentException.class, () -> construction.setConstructionRemainingTime(depot, REMAINING_TIME_ABOVE_WORD));
+            Assertions.assertEquals(CHANGED_REMAINING_TIME, depot.getRemainingBuildTime());
+        }
+    }
+
+    @Test
+    void cancel_actions_answer_the_native_cancel_commands_by_the_completed_status_of_the_building() throws IOException {
         try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
             Game game = TwoUnitGameScenario.createGame(data, ScrUnitIds.ZERG_HATCHERY, ScrUnitIds.ZERG_ZERGLING);
             UnitPool pool = game.getUnitSystem().requireUnitPool();
@@ -455,22 +511,22 @@ final class ScrConstructionSystemTest {
             UnitPoolScenario.commitInitializedUnits(pool, TwoUnitGameScenario.TARGET_INDEX);
             game.setFrame(GameFrameScenario.createFrame(game, data));
 
-            Assertions.assertSame(ActionVerdict.NOT_OWNED, actions.cancel(otherRequest, hatchery, CANCEL_SLOT));
-            Assertions.assertSame(ActionVerdict.INVALID_TARGET, actions.cancel(cancelBuild.getPreview(), hatchery, CANCEL_SLOT));
-            Assertions.assertSame(ActionVerdict.INVALID_TARGET, actions.cancel(cancelBuild, hatchery, CANCEL_SLOT));
-            Assertions.assertSame(ActionVerdict.INVALID_TARGET, actions.cancel(cancelMorph.getPreview(), hatchery, CANCEL_SLOT));
-            Assertions.assertSame(ActionVerdict.INVALID_TARGET, actions.cancel(cancelMorph, hatchery, CANCEL_SLOT));
-            Assertions.assertSame(ActionVerdict.UNSUPPORTED, actions.cancel(cancelTrain.getPreview(), hatchery, CANCEL_SLOT));
-            Assertions.assertSame(ActionVerdict.UNSUPPORTED, actions.cancel(cancelTrain, hatchery, CANCEL_SLOT));
+            Assertions.assertSame(ActionVerdict.NOT_OWNED, actions.cancelConstruction(otherRequest, hatchery));
+            Assertions.assertSame(ActionVerdict.INVALID_TARGET, actions.cancelConstruction(cancelBuild.getPreview(), hatchery));
+            Assertions.assertSame(ActionVerdict.INVALID_TARGET, actions.cancelConstruction(cancelBuild, hatchery));
+            Assertions.assertSame(ActionVerdict.INVALID_TARGET, actions.cancelConstruction(cancelMorph.getPreview(), hatchery));
+            Assertions.assertSame(ActionVerdict.INVALID_TARGET, actions.cancelConstruction(cancelMorph, hatchery));
+            Assertions.assertSame(ActionVerdict.UNSUPPORTED, actions.cancelTraining(cancelTrain.getPreview(), hatchery, CANCEL_SLOT));
+            Assertions.assertSame(ActionVerdict.UNSUPPORTED, actions.cancelTraining(cancelTrain, hatchery, CANCEL_SLOT));
             Assertions.assertEquals(ScrUnitIds.ZERG_HATCHERY, hatchery.getUnitId());
             Assertions.assertNotEquals(ScrOrderIds.DIE, hatchery.getPrimaryOrder());
 
             hatchery.setStatus(hatchery.getStatus() & ~UnitStatusFlags.COMPLETED);
 
-            Assertions.assertSame(ActionVerdict.NOT_COMPLETE, actions.cancel(cancelTrain.getPreview(), hatchery, CANCEL_SLOT));
-            Assertions.assertSame(ActionVerdict.NOT_COMPLETE, actions.cancel(cancelTrain, hatchery, CANCEL_SLOT));
-            Assertions.assertSame(ActionVerdict.ALLOWED, actions.cancel(cancelBuild.getPreview(), hatchery, CANCEL_SLOT));
-            Assertions.assertSame(ActionVerdict.ALLOWED, actions.cancel(cancelMorph.getPreview(), hatchery, CANCEL_SLOT));
+            Assertions.assertSame(ActionVerdict.NOT_COMPLETE, actions.cancelTraining(cancelTrain.getPreview(), hatchery, CANCEL_SLOT));
+            Assertions.assertSame(ActionVerdict.NOT_COMPLETE, actions.cancelTraining(cancelTrain, hatchery, CANCEL_SLOT));
+            Assertions.assertSame(ActionVerdict.ALLOWED, actions.cancelConstruction(cancelBuild.getPreview(), hatchery));
+            Assertions.assertSame(ActionVerdict.ALLOWED, actions.cancelConstruction(cancelMorph.getPreview(), hatchery));
             Assertions.assertEquals(ScrUnitIds.ZERG_HATCHERY, hatchery.getUnitId());
             Assertions.assertNotEquals(ScrOrderIds.DIE, hatchery.getPrimaryOrder());
         }
