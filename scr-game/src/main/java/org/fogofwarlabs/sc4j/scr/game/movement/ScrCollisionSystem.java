@@ -55,7 +55,7 @@ public final class ScrCollisionSystem implements CollisionSystem {
      */
     @Override
     public boolean isBlocking(org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit unit, org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit otherUnit) {
-        return this.requireGame().getHooks().getCollisionRules().isBlockingMovement(Unit.of(otherUnit), Unit.of(unit));
+        return this.requireGame().getScrEvents().getCollisionRules().isBlockingMovement(Unit.of(otherUnit), Unit.of(unit));
     }
 
     /**

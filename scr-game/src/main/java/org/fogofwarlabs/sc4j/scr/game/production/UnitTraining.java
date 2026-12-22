@@ -164,7 +164,7 @@ public final class UnitTraining {
 
                 if (producer.getBuildQueueUnitType(queueIndex) != ScrUnitIds.NONE) {
                     this.game.getUnitConstruction().cancelBuildingUnit(worker, instructionLimit);
-                    this.game.getHooks().notifyQueueSlotCleared(producer, queueIndex);
+                    this.game.getScrEvents().notifyQueueSlotCleared(producer, queueIndex);
 
                     producer.setBuildQueueUnitType(queueIndex, ScrUnitIds.NONE);
                     producer.setBuildQueueIndex((queueIndex + 1) % Unit.BUILD_QUEUE_SLOTS);
@@ -198,7 +198,7 @@ public final class UnitTraining {
 
             int queueIndex = producer.getBuildQueueIndex();
 
-            this.game.getHooks().notifyQueueSlotCleared(producer, queueIndex);
+            this.game.getScrEvents().notifyQueueSlotCleared(producer, queueIndex);
 
             UnitLifecycle.clearCurrentQueueSlot(producer);
             producer.setBuildQueueIndex(Byte.toUnsignedInt((byte) (producer.getBuildQueueIndex() + 1)) % Unit.BUILD_QUEUE_SLOTS);

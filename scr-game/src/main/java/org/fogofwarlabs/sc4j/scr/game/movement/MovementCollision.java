@@ -361,7 +361,7 @@ public final class MovementCollision {
             throw Exceptions.newNullPointerException();
         }
 
-        UnitCollisionRules rules = this.game.getHooks().getCollisionRules();
+        UnitCollisionRules rules = this.game.getScrEvents().getCollisionRules();
 
         return spatialIndex.getCollisionSearch().findStepBlocker(unit, horizontalDelta, verticalDelta, rules.getGroundMovementTest());
     }

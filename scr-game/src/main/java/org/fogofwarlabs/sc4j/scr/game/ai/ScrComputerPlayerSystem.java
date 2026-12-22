@@ -30,7 +30,7 @@ import java.io.IOException;
  * This is the game's engine {@link ComputerPlayerSystem}: its frame phase is the computer step of the world phases
  * ({@link ScrFramePhase#COMPUTER_PLAYERS}), which runs {@link #update} with the frame of the world step, at the native position of the step
  * in the frame. The controllers are the {@link ScrComputerController}s of the computer-player phase, one per playable slot; the scheduler
- * runs the per-player update of a slot through its controller. The computer players hear the simulation through their hooks
+ * runs the per-player update of a slot through its controller. The computer players hear the simulation through their listeners
  * ({@link ComputerHooks}), outside this step.
  * <p>
  * The engine state hash mixes the state of the computer-player phase through this system ({@link #contributeStateHash}), and the state snapshot

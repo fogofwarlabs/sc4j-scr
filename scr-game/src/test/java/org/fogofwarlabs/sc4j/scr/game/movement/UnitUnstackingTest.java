@@ -100,7 +100,7 @@ final class UnitUnstackingTest {
 
         Assertions.assertNotNull(spatialIndex);
         Assertions.assertNotNull(gameData);
-        Assertions.assertNull(spatialIndex.findMovementBlocker(game.getHooks().getCollisionRules(), unit, gameData.getUnitTypes(),
+        Assertions.assertNull(spatialIndex.findMovementBlocker(game.getScrEvents().getCollisionRules(), unit, gameData.getUnitTypes(),
                                                                unit.getMovementDestinationX(), unit.getMovementDestinationY()));
         Assertions.assertEquals(512, unit.getPositionX());
         Assertions.assertEquals(512, unit.getPositionY());

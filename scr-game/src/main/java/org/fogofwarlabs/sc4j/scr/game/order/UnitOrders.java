@@ -209,7 +209,7 @@ public final class UnitOrders {
 
         if (disabled || (status & UnitStatusFlags.CAN_MOVE) == 0 && (status & UnitStatusFlags.CANNOT_ATTACK) != 0) {
             // The main timer restarts and the unit is exposed to computer units.
-            this.game.getHooks().notifyDisabledOrder(unit);
+            this.game.getScrEvents().notifyDisabledOrder(unit);
 
             if (disabled) {
                 return;
@@ -234,7 +234,7 @@ public final class UnitOrders {
 
         // Acid-spored units and the first Interceptor of the frame expose themselves to computer units, and the computer
         // spell target flags are cleared before the timer order runs.
-        this.game.getHooks().notifyOrderTimer(unit);
+        this.game.getScrEvents().notifyOrderTimer(unit);
         unit.setSpellTargetFlags(0);
 
         // The every-frame order may have changed the main order; the timer runs the current one.
