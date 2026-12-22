@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.combat;
 
 import org.fogofwarlabs.sc4j.engine.content.type.WeaponType;
+import org.fogofwarlabs.sc4j.engine.entity.Projectile;
 import org.fogofwarlabs.sc4j.engine.projectile.ProjectileSystem;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
 import org.fogofwarlabs.sc4j.scr.content.ScrNativeIds;
@@ -28,7 +29,7 @@ import java.util.List;
 import java.util.function.Function;
 
 /**
- * Checks the bullet launch, active count and bullet weapons of {@link ScrProjectileSystem} and the snapshot round trip of the system with its bullets.
+ * Checks the bullet launch, active count and bullet reads of {@link ScrProjectileSystem} and the snapshot round trip of the system with its bullets.
  */
 final class ScrProjectileSystemTest {
     /**
@@ -84,7 +85,7 @@ final class ScrProjectileSystemTest {
 
                 source.setOrderTargetUnit(target);
 
-                Assertions.assertTrue(projectiles.launch(resolveGeminiMissiles(game), source, target));
+                Assertions.assertNotNull(projectiles.launch(resolveGeminiMissiles(game), source, target));
             });
 
             return runtime;
@@ -126,20 +127,51 @@ final class ScrProjectileSystemTest {
 
             Assertions.assertInstanceOf(ScrProjectileSystem.class, projectiles);
             Assertions.assertNull(projectiles.getMotionState());
-            Assertions.assertFalse(projectiles.launch(weapon, source, target), "the target is not the order target of the source");
+            Assertions.assertNull(projectiles.launch(weapon, source, target), "the target is not the order target of the source");
             Assertions.assertEquals(0, projectiles.getActiveCount());
 
             source.setOrderTargetUnit(target);
 
-            Assertions.assertTrue(projectiles.launch(weapon, source, target));
-            Assertions.assertEquals(1, projectiles.getActiveCount());
-
+            Projectile launched = projectiles.launch(weapon, source, target);
             ProjectilePhase.Bullet bullet = frame.getProjectiles().getBullet(frame.getProjectiles().getFirstActive());
+            ProjectilePhase.Bullet free = frame.getProjectiles().getBullet(frame.getProjectiles().getFirstFree());
 
-            Assertions.assertSame(weapon, projectiles.getWeapon(bullet));
-            Assertions.assertSame(source, bullet.getSourceUnit());
-            Assertions.assertSame(target, bullet.getTargetUnit());
-            Assertions.assertNull(projectiles.getWeapon(frame.getProjectiles().getBullet(frame.getProjectiles().getFirstFree())));
+            Assertions.assertSame(bullet, launched);
+            Assertions.assertEquals(1, projectiles.getActiveCount());
+            Assertions.assertSame(weapon, projectiles.findWeapon(bullet));
+            Assertions.assertSame(source, projectiles.findSourceUnit(bullet));
+            Assertions.assertSame(target, projectiles.findTargetUnit(bullet));
+            Assertions.assertNull(projectiles.findWeapon(free));
+            Assertions.assertNull(projectiles.findSourceUnit(free));
+            Assertions.assertNull(projectiles.findSourcePlayer(free));
+            Assertions.assertNull(projectiles.findTargetUnit(free));
+            Assertions.assertThrows(UnsupportedOperationException.class, () -> projectiles.launch(weapon, source, TARGET_X, TARGET_Y));
+            Assertions.assertThrows(UnsupportedOperationException.class, () -> projectiles.remove(bullet));
+        }
+    }
+
+    @RequiresInstallation
+    @Test
+    void find_source_player_should_give_the_owner_of_the_source_at_the_launch() throws IOException {
+        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+            ReplayRuntime runtime = RunningGameScenario.start(gameData);
+            Game game = runtime.getGame();
+
+            RunningGameScenario.runInCommandDispatch(runtime, () -> {
+                Unit source = RunningGameScenario.createUnit(game, ScrUnitIds.TERRAN_WRAITH, SOURCE_X, SOURCE_Y, RunningGameScenario.HUMAN);
+                Unit target = RunningGameScenario.createUnit(game, ScrUnitIds.TERRAN_MARINE, TARGET_X, TARGET_Y, RunningGameScenario.COMPUTER);
+                ProjectileSystem projectiles = game.getEngineGame().getSystem(ProjectileSystem.KEY);
+
+                source.setOrderTargetUnit(target);
+
+                Projectile bullet = projectiles.launch(resolveGeminiMissiles(game), source, target);
+
+                Assertions.assertNotNull(bullet);
+                Assertions.assertNotNull(source.getOwner());
+                Assertions.assertSame(source.getOwner(), projectiles.findSourcePlayer(bullet));
+                Assertions.assertSame(source, projectiles.findSourceUnit(bullet));
+                Assertions.assertSame(target, projectiles.findTargetUnit(bullet));
+            });
         }
     }
 
