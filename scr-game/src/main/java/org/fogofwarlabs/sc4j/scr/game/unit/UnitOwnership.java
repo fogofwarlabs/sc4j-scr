@@ -117,7 +117,7 @@ public final class UnitOwnership {
      * @param unit             the transferred unit
      * @param owner            the new owner player slot
      * @param incrementScore   whether completed-unit production statistics are incremented for the new owner
-     * @param instructionLimit the instruction limit of the speed recalculation and the hooks
+     * @param instructionLimit the instruction limit of the speed recalculation and the event listeners
      * @throws UnsupportedOperationException if a required transfer context is unavailable or the unit pool is not initialized
      * @throws NullPointerException          if the world was built without game data
      */
@@ -132,7 +132,7 @@ public final class UnitOwnership {
             simulation.reportOwnerChanged(unit, owner);
         }
 
-        this.game.getHooks().notifyRemoved(unit, false);
+        this.game.getScrEvents().notifyRemoved(unit, false);
 
         ScrUnitTypeView units = this.game.requireGameData().getUnitTypes();
         UnitAccounting accounting = this.game.getPlayerTable().getUnitAccounting();
@@ -211,7 +211,7 @@ public final class UnitOwnership {
         }
 
         // The new owner's computer player takes the unit before the turret follows.
-        this.game.getHooks().notifyAdopted(unit, instructionLimit);
+        this.game.getScrEvents().notifyAdopted(unit, instructionLimit);
 
         // The turret changes owner with its main unit.
         Unit turret = unit.getSubunit();
@@ -223,7 +223,7 @@ public final class UnitOwnership {
 
         this.game.getUnitSpeed().updateUpgradeFlags(unit, instructionLimit);
 
-        this.game.getHooks().notifyOwnerChanged(unit, instructionLimit);
+        this.game.getScrEvents().notifyOwnerChanged(unit, instructionLimit);
     }
 
     /**
@@ -235,7 +235,7 @@ public final class UnitOwnership {
      * @param unit             the transferred unit
      * @param owner            the new owner player slot
      * @param incrementScore   whether completed-unit production statistics are incremented for the new owner
-     * @param instructionLimit the instruction limit of the speed recalculation and the hooks
+     * @param instructionLimit the instruction limit of the speed recalculation and the event listeners
      */
     public void changeOwner(@NotNull Unit unit, int owner, boolean incrementScore, int instructionLimit) {
         this.setOwner(unit, owner, incrementScore, instructionLimit);

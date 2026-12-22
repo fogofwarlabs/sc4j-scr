@@ -6,7 +6,7 @@ import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
 import org.fogofwarlabs.sc4j.scr.data.type.constant.UnitTypeFlags;
 import org.fogofwarlabs.sc4j.scr.game.combat.UnitTargeting;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
-import org.fogofwarlabs.sc4j.scr.game.state.ScrHooks;
+import org.fogofwarlabs.sc4j.scr.game.state.ScrEvents;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -578,8 +578,8 @@ public final class UnitQueries {
 
     /**
      * Tests whether a unit is a transport: a real unit whose transport capacity is not {@code 0}. The capacity is the space the type provides
-     * after the transport capacity hooks ({@link ScrHooks#getTransportCapacity}); the SC:R hook keeps an Overlord without Ventral Sacs at
-     * {@code 0}.
+     * after the listeners of the transport capacity ({@link ScrEvents#getTransportCapacity}); the SC:R listener keeps an Overlord without
+     * Ventral Sacs at {@code 0}.
      *
      * @param unit the unit
      * @return {@code true} if the unit is a transport, {@code false} otherwise
@@ -593,7 +593,7 @@ public final class UnitQueries {
 
         int capacity = this.game.requireGameData().getUnitTypes().getSpaceProvided(unit.getUnitId());
 
-        return this.game.getHooks().getTransportCapacity(unit, capacity) != 0;
+        return this.game.getScrEvents().getTransportCapacity(unit, capacity) != 0;
     }
 
     /**

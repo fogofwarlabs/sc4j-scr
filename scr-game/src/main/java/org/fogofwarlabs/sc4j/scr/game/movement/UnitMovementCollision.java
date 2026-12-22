@@ -206,7 +206,7 @@ public final class UnitMovementCollision {
         Unit blocker = this.game.getUnitSystem().requireUnitPool().resolveHandle(paths.getLastCollisionHandle(unit.getPathIndex()));
 
         if (blocker == null || (blocker.requireSprite().getFlags() & Sprite.FLAG_HIDDEN) != 0 ||
-            !this.game.getHooks().getCollisionRules().isBlockingMovement(blocker, unit)) {
+            !this.game.getScrEvents().getCollisionRules().isBlockingMovement(blocker, unit)) {
             unit.setMovementState(MovementStates.FOLLOW_PATH);
 
             return false;
@@ -459,7 +459,7 @@ public final class UnitMovementCollision {
                 default -> throw Exceptions.newIllegalStateException("Invalid slide direction.");
             }
 
-            if (spatialIndex.findMovementBlocker(this.game.getHooks().getCollisionRules(), unit, unitTypes, horizontal, vertical) == null &&
+            if (spatialIndex.findMovementBlocker(this.game.getScrEvents().getCollisionRules(), unit, unitTypes, horizontal, vertical) == null &&
                 this.game.getUnitPositioning().isTerrainPlacementWalkable(unitType, horizontal, vertical)) {
                 return slide;
             }

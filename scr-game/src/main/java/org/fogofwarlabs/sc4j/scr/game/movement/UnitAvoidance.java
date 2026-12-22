@@ -150,7 +150,7 @@ final class UnitAvoidance {
             return;
         }
 
-        int count = game.getUnitSystem().requireUnitSpatialIndex().collectNearbyMovingUnits(game.getHooks().getCollisionRules(),
+        int count = game.getUnitSystem().requireUnitSpatialIndex().collectNearbyMovingUnits(game.getScrEvents().getCollisionRules(),
                                                                                             unit, NEARBY_RANGE, NEARBY_LIMIT, this.nearbyUnits);
         int intersections = 0;
 

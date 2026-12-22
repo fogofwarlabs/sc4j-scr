@@ -950,7 +950,7 @@ public final class UnitMovement {
 
                         Unit blocker = outsideMap
                                        ? null
-                                       : spatialIndex.findMovementBlocker(this.game.getHooks().getCollisionRules(),
+                                       : spatialIndex.findMovementBlocker(this.game.getScrEvents().getCollisionRules(),
                                                                           unit, unitTypes, positionX, positionY);
 
                         if (outsideMap || blocker != null ||
