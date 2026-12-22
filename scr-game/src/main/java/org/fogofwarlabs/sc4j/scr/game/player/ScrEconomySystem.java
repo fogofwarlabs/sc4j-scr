@@ -7,6 +7,7 @@ import org.fogofwarlabs.sc4j.engine.content.type.Faction;
 import org.fogofwarlabs.sc4j.engine.content.type.ResourceKind;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.economy.EconomySystem;
+import org.fogofwarlabs.sc4j.engine.economy.ResourceAmountChangedEvent;
 import org.fogofwarlabs.sc4j.scr.content.ScrCapacityKinds;
 import org.fogofwarlabs.sc4j.scr.content.ScrNativeIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrResources;
@@ -22,10 +23,15 @@ import org.jetbrains.annotations.Nullable;
  * Serves the SC:R economy as the engine {@link EconomySystem}: a view over the native stores, which stay where EUD and saved games address them.
  * The amounts are the minerals ({@link ScrResources#MINERALS}) and gas ({@link ScrResources#GAS}) of the SC:R {@link Player} of the slot; the
  * only capacity kind is the supply ({@link ScrCapacityKinds#SUPPLY}, per faction): the supply of a faction is the half-supply counter
- * {@code race * 12 + player} of the {@link UnitAccounting}, by the native race of the faction. Any other capacity kind has no capacity.
+ * {@code race * 12 + player} of the {@link UnitAccounting}, by the native race of the faction, and its limit is the supply cap of the counter.
+ * Any other capacity kind has no capacity and no limit.
  * <p>
  * The view holds no value of its own and is no state hash contributor: the SC:R game mixes the stores. A cost is all or nothing: both amounts are
  * tested before either is taken. The SC:R production keeps its own cost tests ({@code CostTests}), which store the tested costs per player.
+ * <p>
+ * The {@link ResourceAmountChangedEvent} of every path, these methods, the native routines and EUD writes alike, comes from the player store
+ * ({@link Player#setMinerals}, {@link Player#setGas}) right after the write; {@link #spend} and {@link #refund} write both amounts before
+ * either is published.
  */
 public final class ScrEconomySystem implements EconomySystem {
     private @Nullable Game game;
@@ -115,6 +121,8 @@ public final class ScrEconomySystem implements EconomySystem {
 
     /**
      * Takes a cost from a player if the player can pay all of it.
+     * <p>
+     * Takes the minerals and the gas of the cost first, then publishes the change of the minerals and then of the gas.
      *
      * @param player the player
      * @param cost   the cost
@@ -128,17 +136,15 @@ public final class ScrEconomySystem implements EconomySystem {
             return false;
         }
 
-        for (int entry = 0; entry < cost.getCount(); entry++) {
-            ResourceKind kind = cost.getKind(entry);
-
-            this.setAmount(player, kind, this.getAmount(player, kind) - cost.getAmount(entry));
-        }
+        this.addCost(player, cost, -1);
 
         return true;
     }
 
     /**
      * Gives a cost back to a player, for example when production is cancelled.
+     * <p>
+     * Gives the minerals and the gas of the cost back first, then publishes the change of the minerals and then of the gas.
      *
      * @param player the player
      * @param cost   the cost
@@ -147,22 +153,18 @@ public final class ScrEconomySystem implements EconomySystem {
      */
     @Override
     public void refund(org.fogofwarlabs.sc4j.engine.player.@NotNull Player player, @NotNull ResourceCost cost) {
-        for (int entry = 0; entry < cost.getCount(); entry++) {
-            ResourceKind kind = cost.getKind(entry);
-
-            this.setAmount(player, kind, this.getAmount(player, kind) + cost.getAmount(entry));
-        }
+        this.addCost(player, cost, 1);
     }
 
     /**
-     * Returns the capacity of a kind the units of a player provide.
+     * Returns the capacity of a kind the units of a player provide, counted up to the limit of the capacity.
      * <p>
-     * Counts only the supply, in the half-supply counter of the faction's race.
+     * Counts only the supply: the available supply of the half-supply counter of the faction's race ({@link UnitAccounting#getSupplyAvailable}).
      *
      * @param player  the player
      * @param kind    the capacity kind
      * @param faction the faction of a kind that counts per faction; ignored for any other kind
-     * @return the provided capacity, {@code 0} for a kind that counts per faction without a faction
+     * @return the provided capacity, at most the limit, {@code 0} for a kind that counts per faction without a faction
      * @throws IllegalStateException         if the system is not attached
      * @throws UnsupportedOperationException if the unit accounting does not exist yet
      */
@@ -172,7 +174,7 @@ public final class ScrEconomySystem implements EconomySystem {
             return 0;
         }
 
-        return this.requireGame().getPlayerTable().requireUnitAccounting().getSupplyProvided(this.getCounterIndex(player, faction));
+        return this.requireGame().getPlayerTable().requireUnitAccounting().getSupplyAvailable(this.getCounterIndex(player, faction));
     }
 
     /**
@@ -194,6 +196,58 @@ public final class ScrEconomySystem implements EconomySystem {
         }
 
         return this.requireGame().getPlayerTable().requireUnitAccounting().getSupplyUsed(this.getCounterIndex(player, faction));
+    }
+
+    /**
+     * Returns the most capacity of a kind the units of a player provide.
+     * <p>
+     * Reads only the supply: the supply cap of the half-supply counter of the faction's race. A cap beyond {@link #NO_CAPACITY_LIMIT}, compared as
+     * an unsigned value like the native routines do, reads as {@link #NO_CAPACITY_LIMIT}.
+     *
+     * @param player  the player
+     * @param kind    the capacity kind
+     * @param faction the faction of a kind that counts per faction; ignored for any other kind
+     * @return the limit, {@link #NO_CAPACITY_LIMIT} for any other kind or a kind that counts per faction without a faction
+     * @throws IllegalStateException         if the system is not attached
+     * @throws UnsupportedOperationException if the unit accounting does not exist yet
+     */
+    @Override
+    public int getCapacityLimit(org.fogofwarlabs.sc4j.engine.player.@NotNull Player player, @NotNull CapacityKind kind, @Nullable Faction faction) {
+        if (kind != ScrCapacityKinds.SUPPLY || faction == null) {
+            return NO_CAPACITY_LIMIT;
+        }
+
+        int cap = this.requireGame().getPlayerTable().requireUnitAccounting().getSupplyCap(this.getCounterIndex(player, faction));
+
+        return cap < 0 ? NO_CAPACITY_LIMIT : cap;
+    }
+
+    /**
+     * Sets the most capacity of a kind the units of a player provide; the provided capacity counts up to it ({@link #getCapacityProvided},
+     * {@link #hasCapacityFor}).
+     * <p>
+     * Sets only the supply: the supply cap of the half-supply counter of the faction's race. {@link #NO_CAPACITY_LIMIT} is a cap that no supply
+     * reaches.
+     *
+     * @param player  the player
+     * @param kind    the capacity kind
+     * @param faction the faction of a kind that counts per faction, for which {@code null} changes nothing; ignored for any other kind
+     * @param limit   the limit, at least {@code 0}, or {@link #NO_CAPACITY_LIMIT} for none
+     * @throws IllegalArgumentException      if the limit is negative
+     * @throws IllegalStateException         if the system is not attached
+     * @throws UnsupportedOperationException if the unit accounting does not exist yet
+     */
+    @Override
+    public void setCapacityLimit(org.fogofwarlabs.sc4j.engine.player.@NotNull Player player,
+                                 @NotNull CapacityKind kind, @Nullable Faction faction,
+                                 int limit) {
+        if (limit < 0) {
+            throw Exceptions.newIllegalArgumentException("Invalid capacity limit: {0}", limit);
+        }
+
+        if (kind == ScrCapacityKinds.SUPPLY && faction != null) {
+            this.requireGame().getPlayerTable().requireUnitAccounting().setSupplyCap(this.getCounterIndex(player, faction), limit);
+        }
     }
 
     /**
@@ -324,6 +378,31 @@ public final class ScrEconomySystem implements EconomySystem {
         }
 
         return attached;
+    }
+
+    /**
+     * Adds a cost to the minerals and the gas of a player, {@code -1} times to take it and {@code 1} times to give it back.
+     *
+     * @throws IllegalArgumentException if the cost names a kind that is no SC:R resource kind; nothing is changed then
+     */
+    private void addCost(org.fogofwarlabs.sc4j.engine.player.@NotNull Player player, @NotNull ResourceCost cost, int sign) {
+        Player slot = this.requirePlayer(player);
+        int minerals = 0;
+        int gas = 0;
+
+        for (int entry = 0; entry < cost.getCount(); entry++) {
+            ResourceKind kind = cost.getKind(entry);
+
+            if (kind == ScrResources.MINERALS) {
+                minerals += sign * cost.getAmount(entry);
+            } else if (kind == ScrResources.GAS) {
+                gas += sign * cost.getAmount(entry);
+            } else {
+                throw Exceptions.newIllegalArgumentException("Not an SC:R resource kind: {0}", kind);
+            }
+        }
+
+        slot.addResources(minerals, gas);
     }
 
     private @NotNull Player requirePlayer(org.fogofwarlabs.sc4j.engine.player.@NotNull Player player) {
