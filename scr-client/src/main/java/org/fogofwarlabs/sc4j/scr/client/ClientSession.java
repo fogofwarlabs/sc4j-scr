@@ -337,8 +337,9 @@ public final class ClientSession implements AutoCloseable {
         }
 
         /**
-         * Takes the room's network game over to the game thread and attaches the started runtime with its session loop: the next poll creates the
-         * network session on the runtime's simulation. A leave held before leaves now.
+         * Takes the room's network game over to the game thread, adds the live game's desync receiver and the session loop as its listeners and
+         * attaches the started runtime with its session loop: the next poll creates the network session on the runtime's simulation. A leave
+         * held before leaves now.
          *
          * @param runtime the started runtime, in session mode
          * @param live    the runtime's live game
@@ -356,7 +357,9 @@ public final class ClientSession implements AutoCloseable {
             NetworkGame<A> taken = this.client.takeNetworkGame();
             DepartureReason held = this.heldLeave;
 
-            factory.attachGame(runtime, loop, live::onSessionDesync, live.getSessionHashes());
+            taken.addDesyncListener(live::onSessionDesync);
+            taken.addDepartureListener(loop);
+            factory.attachGame(runtime, loop, live.getSessionHashes());
 
             this.game = taken;
 

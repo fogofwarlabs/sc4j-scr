@@ -123,16 +123,25 @@ final class ScrRulesRoom {
 
 
     /**
-     * Joins a member of a participant number to the room and places it, and the native table places the player of the same id.
+     * Joins a member of a participant number to the room as the rules resolve its join and places it, and the native table places the player of
+     * the same id.
      *
      * @param number the participant number
      */
     void join(int number) {
         LockstepPeer peer = new LockstepPeer(number);
         String name = "player " + number;
+        RoomMember joining = new RoomMember(peer, name, false, LobbyMapState.PRESENT);
+        RoomChange join = RoomChange.join();
+
+        Assertions.assertTrue(this.rules.allows(this.room, joining, join));
+
+        RoomState joined = this.rules.resolve(this.room, joining, join);
+
+        Assertions.assertNotNull(joined);
 
         this.peers.put(number, peer);
-        this.room = this.room.withJoined(new RoomMember(peer, name, false, LobbyMapState.PRESENT));
+        this.room = joined;
 
         boolean placed = this.rules.placeMember(this.room, peer);
 
@@ -144,14 +153,21 @@ final class ScrRulesRoom {
     }
 
     /**
-     * Removes a member from the room and releases its slot.
+     * Removes a member from the room as the rules resolve its leave and releases its slot.
      *
      * @param number the participant number
      */
     void leave(int number) {
+        RoomMember member = this.room.findMember(this.getPeer(number));
         int index = this.getSlotIndex(number);
 
-        this.room = this.room.withoutMember(this.getPeer(number));
+        Assertions.assertNotNull(member);
+
+        RoomState left = this.rules.resolve(this.room, member, RoomChange.leave());
+
+        Assertions.assertNotNull(left);
+
+        this.room = left;
         this.rules.releaseSlot(this.room, index);
         this.applyFollowUps();
     }
@@ -172,13 +188,13 @@ final class ScrRulesRoom {
             return false;
         }
 
-        RoomChange resolved = this.rules.resolve(this.room, member, change);
+        RoomState resolved = this.rules.resolve(this.room, member, change);
 
         if (resolved == null) {
             return false;
         }
 
-        this.room = resolved.apply(this.room, member);
+        this.room = resolved;
         this.applyFollowUps();
 
         return true;
@@ -191,11 +207,11 @@ final class ScrRulesRoom {
             Assertions.assertNotNull(host);
             Assertions.assertTrue(this.rules.allows(this.room, host, followUp));
 
-            RoomChange resolved = this.rules.resolve(this.room, host, followUp);
+            RoomState resolved = this.rules.resolve(this.room, host, followUp);
 
-            Assertions.assertSame(followUp, resolved);
+            Assertions.assertEquals(followUp.apply(this.room, host), resolved);
 
-            this.room = followUp.apply(this.room, host);
+            this.room = resolved;
         }
     }
 

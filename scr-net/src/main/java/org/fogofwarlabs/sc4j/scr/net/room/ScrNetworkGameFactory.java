@@ -8,8 +8,6 @@ import org.fogofwarlabs.sc4j.engine.file.RecordingStart;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.GameSetup;
 import org.fogofwarlabs.sc4j.engine.game.GameSource;
-import org.fogofwarlabs.sc4j.engine.lockstep.DesyncListener;
-import org.fogofwarlabs.sc4j.engine.lockstep.PeerDepartureListener;
 import org.fogofwarlabs.sc4j.engine.lockstep.WaitingTimes;
 import org.fogofwarlabs.sc4j.engine.net.game.NetworkGame;
 import org.fogofwarlabs.sc4j.engine.net.game.NetworkGameFactory;
@@ -34,7 +32,8 @@ import org.jetbrains.annotations.Nullable;
  * Creates the SC:R parts of a {@link NetworkGame} of an SC:R game room on the engine lobby. The game is the started runtime's
  * ({@link ReplayRuntime}): the network game takes it once the runtime is attached ({@link #attachGame}); the transport, the messages and the
  * start stages run while the runtime loads. The session runs the runtime's simulation with the attached session loop ({@link ScrSessionLoop})
- * as its inputs wrapper, departure listener and recorder, and with the attached desync listener and state hash history.
+ * as its inputs wrapper and recorder, and with the attached state hash history; the owner adds the receivers of the desyncs and departures to
+ * the network game ({@link NetworkGame#addDesyncListener}, {@link NetworkGame#addDepartureListener}).
  * <p>
  * The transport waits by the given waiting times; the native waiting dialog's ({@link #WAITING_TIMES}) make a participant overdue after
  * {@value #OVERDUE_MILLIS} ms, let a person drop it {@value #DROP_COUNTDOWN_MILLIS} ms later and never drop it by itself, in every
@@ -141,7 +140,6 @@ public final class ScrNetworkGameFactory<A> implements NetworkGameFactory<A> {
 
     private @Nullable ReplayRuntime runtime;
     private @Nullable ScrSessionLoop loop;
-    private @Nullable DesyncListener desyncListener;
     private @Nullable StateHashHistory hashHistory;
 
     private volatile int minimumDelay;
@@ -155,10 +153,9 @@ public final class ScrNetworkGameFactory<A> implements NetworkGameFactory<A> {
         this.timeouts = new TransportTimeouts(TransportTimeouts.DEFAULT_RESEND_MILLIS, waitingTimes);
         this.games    = new AttachedGames();
 
-        this.runtime        = null;
-        this.loop           = null;
-        this.desyncListener = null;
-        this.hashHistory    = null;
+        this.runtime     = null;
+        this.loop        = null;
+        this.hashHistory = null;
 
         this.minimumDelay = 0;
     }
@@ -205,14 +202,12 @@ public final class ScrNetworkGameFactory<A> implements NetworkGameFactory<A> {
     /**
      * Attaches the started runtime of this machine's game: the network game creates its session on the runtime's simulation at its next poll.
      *
-     * @param runtime        the runtime, started in session mode ({@link ReplayRuntime#setSimulationDriver}) with its command types
-     * @param loop           the loop of the runtime's game: the wrapper of the session's inputs, the receiver of the transport's departures and the recorder of the confirmed ticks
-     * @param desyncListener the receiver of detected desyncs, or {@code null} to only count them
-     * @param hashHistory    the history of the session's local state hashes, or {@code null} to keep none
+     * @param runtime     the runtime, started in session mode ({@link ReplayRuntime#setSimulationDriver}) with its command types
+     * @param loop        the loop of the runtime's game: the wrapper of the session's inputs and the recorder of the confirmed ticks
+     * @param hashHistory the history of the session's local state hashes, or {@code null} to keep none
      * @throws IllegalStateException if a runtime is attached already or the runtime has not started
      */
-    public synchronized void attachGame(@NotNull ReplayRuntime runtime, @NotNull ScrSessionLoop loop,
-                                        @Nullable DesyncListener desyncListener, @Nullable StateHashHistory hashHistory) {
+    public synchronized void attachGame(@NotNull ReplayRuntime runtime, @NotNull ScrSessionLoop loop, @Nullable StateHashHistory hashHistory) {
         if (this.runtime != null) {
             throw Exceptions.newIllegalStateException("A runtime is attached already.");
         }
@@ -221,10 +216,9 @@ public final class ScrNetworkGameFactory<A> implements NetworkGameFactory<A> {
             throw Exceptions.newIllegalStateException("The runtime has not started.");
         }
 
-        this.runtime        = runtime;
-        this.loop           = loop;
-        this.desyncListener = desyncListener;
-        this.hashHistory    = hashHistory;
+        this.runtime     = runtime;
+        this.loop        = loop;
+        this.hashHistory = hashHistory;
     }
 
     private synchronized @NotNull ReplayRuntime requireRuntime() {
@@ -303,27 +297,11 @@ public final class ScrNetworkGameFactory<A> implements NetworkGameFactory<A> {
     }
 
     /**
-     * @return the receiver of detected desyncs, or {@code null} (the default) to only count them
-     */
-    @Override
-    public synchronized @Nullable DesyncListener getDesyncListener() {
-        return this.desyncListener;
-    }
-
-    /**
      * @return the history of this machine's state hashes for a desync report, or {@code null} (the default) to keep none
      */
     @Override
     public synchronized @Nullable StateHashHistory getStateHashHistory() {
         return this.hashHistory;
-    }
-
-    /**
-     * @return the receiver of the transport's departures, or {@code null} (the default) to only keep them
-     */
-    @Override
-    public synchronized @Nullable PeerDepartureListener getDepartureListener() {
-        return this.loop;
     }
 
     /**
