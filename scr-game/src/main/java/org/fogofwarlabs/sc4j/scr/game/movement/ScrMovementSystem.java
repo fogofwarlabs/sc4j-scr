@@ -7,6 +7,7 @@ import org.fogofwarlabs.sc4j.engine.movement.MotionState;
 import org.fogofwarlabs.sc4j.engine.movement.MovementSystem;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
+import org.fogofwarlabs.sc4j.scr.game.unit.UnitStatusFlags;
 import org.fogofwarlabs.sc4j.scr.game.unit.finder.UnitPositioning;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -14,12 +15,12 @@ import org.jetbrains.annotations.Nullable;
 /**
  * Serves the SC:R flingy movement as the engine {@link MovementSystem}: destinations ({@link UnitPositioning#setMovementDestination}), target
  * following ({@link UnitTargetMovement#moveToTarget}), stopping ({@link UnitPointMovement#stop}), the target heading and the arrival test
- * ({@link UnitTargetMovement#isAtMovementTarget}) and the speed recalculation ({@link UnitSpeed#recalculate}). The view holds no state and is
- * no state hash contributor.
+ * ({@link UnitTargetMovement#isAtMovementTarget}), the immovable state ({@link UnitMovementCollision#setImmovable}) and the speed recalculation
+ * ({@link UnitSpeed#recalculate}). The view holds no state and is no state hash contributor.
  * <p>
  * The motion step of a frame is {@link UnitMovement#update}, which the SC:R unit phase runs with its movement context; this system is no tick
- * phase of its own. The motion of the SC:R units is their native flingy state ({@link FlingyEntity}), not the engine motion state columns
- * ({@link #getMotionState} is {@code null}). Directions have {@link FlingyMotionUtils#DIRECTION_FULL_TURN} steps.
+ * phase of its own. The motion of the SC:R units is their native flingy state ({@link FlingyEntity}), not the engine motion state columns.
+ * Directions have {@link FlingyMotionUtils#DIRECTION_FULL_TURN} steps.
  */
 public final class ScrMovementSystem implements MovementSystem {
     /**
@@ -45,16 +46,6 @@ public final class ScrMovementSystem implements MovementSystem {
     public void attach(org.fogofwarlabs.sc4j.engine.game.@NotNull Game game) {
         this.game = game.getSystem(Game.SYSTEM_KEY);
     }
-
-    /**
-     * @return the motion state of the units, with this system's direction resolution, or {@code null} if the system keeps its own motion model
-     * @implSpec Returns {@code null}: the SC:R units keep their native flingy state.
-     */
-    @Override
-    public @Nullable MotionState getMotionState() {
-        return null;
-    }
-
 
     /**
      * Puts a unit at a position without a motion step: its position, its place in the spatial index and its exact position in the motion state
@@ -148,6 +139,44 @@ public final class ScrMovementSystem implements MovementSystem {
     @Override
     public boolean isAtDestination(org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit unit) {
         return UnitTargetMovement.isAtMovementTarget(Unit.of(unit));
+    }
+
+    /**
+     * Checks whether a unit holds its position: the collision system does not push it and a building site does not count on it to move away.
+     * <p>
+     * Reads the immovable status of the unit ({@link UnitStatusFlags#IMMOVABLE}).
+     *
+     * @param unit the unit
+     * @return {@code true} if the unit is immovable, {@code false} otherwise
+     * @throws IllegalArgumentException if the unit is not an SC:R unit
+     */
+    @Override
+    public boolean isImmovable(org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit unit) {
+        return (Unit.of(unit).getStatus() & UnitStatusFlags.IMMOVABLE) != 0;
+    }
+
+    /**
+     * Sets whether a unit holds its position. Making a unit immovable stops it where it is; it stays immovable until it gets a destination
+     * ({@link #setDestination}, {@link #setTargetUnit}) or is set movable.
+     * <p>
+     * Making a unit immovable runs {@link UnitMovementCollision#setImmovable}, which also clears its commanded user action flag; making it
+     * movable clears its immovable status ({@link UnitStatusFlags#IMMOVABLE}).
+     *
+     * @param unit      the unit
+     * @param immovable whether the unit holds its position
+     * @throws IllegalArgumentException if the unit is not an SC:R unit
+     * @throws IllegalStateException    if the system is not attached
+     * @throws NullPointerException     if the world was built without game data
+     */
+    @Override
+    public void setImmovable(org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit unit, boolean immovable) {
+        Unit scrUnit = Unit.of(unit);
+
+        if (immovable) {
+            this.requireGame().getUnitMovementCollision().setImmovable(scrUnit);
+        } else {
+            scrUnit.setStatus(scrUnit.getStatus() & ~UnitStatusFlags.IMMOVABLE);
+        }
     }
 
     /**
