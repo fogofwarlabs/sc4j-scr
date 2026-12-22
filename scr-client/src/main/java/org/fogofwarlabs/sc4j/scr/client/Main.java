@@ -6200,7 +6200,7 @@ public final class Main implements PresentationSink {
     /**
      * Places the game cursor of the frame while the pointer is over the game view and hides the system cursor there; the console area shows the
      * arrow. The cursor shows the context the game scene gives the client's presenter ({@link GameScene#showCursor},
-     * {@link ScrCursorPresenter}). The present draws the placed cursor ({@link #composeFrame}).
+     * {@link ScrCursorPresenter}). The present draws the placed cursor ({@link #composeFrame}). Hidden runs keep the platform pointer as it is.
      */
     private void placeGameCursor() {
         // The window's focus loss ends the running drag; hidden runs have no window focus.
@@ -6224,7 +6224,8 @@ public final class Main implements PresentationSink {
         boolean grab = !this.options.isNoGrab() && !this.options.isHidden() && this.session != null && this.isWindowFocused();
         // With the platform pointer (CursorSurface) the cursor pictures are set on the window and stay visible.
         boolean hardware = this.clientContext != null && this.updateCursorSurface(this.clientContext.getCursor());
-        PointerMode mode = grab ? PointerMode.CAPTURED : inView && !hardware ? PointerMode.HIDDEN : PointerMode.NORMAL;
+        boolean systemHidden = inView && !hardware && !this.options.isHidden();
+        PointerMode mode = grab ? PointerMode.CAPTURED : systemHidden ? PointerMode.HIDDEN : PointerMode.NORMAL;
 
         if (mode != this.pointerMode) {
             this.requireHostWindow().setPointerMode(mode);
@@ -6249,7 +6250,7 @@ public final class Main implements PresentationSink {
             this.blankCursorSet = false;
         }
 
-        this.systemCursorHidden = inView && !hardware;
+        this.systemCursorHidden = systemHidden;
 
         if (!inView) {
             return;
