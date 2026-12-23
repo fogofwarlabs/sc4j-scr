@@ -21,7 +21,7 @@ import org.jetbrains.annotations.NotNull;
  * <p>
  * The commands pick their units from the selection of the request's player and queue the type through the player actions
  * ({@link PlayerActions#train}) with the command's request: the player actions test the owner, and the production system's form of the command
- * tests and queues the entry ({@link ScrProductionSystem#enqueueUnit(ActionRequest, org.fogofwarlabs.sc4j.engine.entity.Unit, UnitType)}).
+ * tests and queues the entry ({@link ScrProductionSystem#enqueue}).
  * {@link ScrRequirementSystem#checkBuild} tests production requirements. Accepted entries of a type that is no building and no added building
  * morph result are charged at once.
  */

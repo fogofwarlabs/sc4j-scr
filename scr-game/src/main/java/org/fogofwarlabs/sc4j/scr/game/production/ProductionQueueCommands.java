@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.scr.game.production;
 
 import org.fogofwarlabs.sc4j.engine.action.ActionRequest;
 import org.fogofwarlabs.sc4j.engine.action.PlayerActions;
+import org.fogofwarlabs.sc4j.engine.production.QueueEntry;
 import org.fogofwarlabs.sc4j.scr.game.order.UnitSelection;
 import org.fogofwarlabs.sc4j.scr.game.replay.ScrCommandType;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
@@ -11,8 +12,8 @@ import org.jetbrains.annotations.NotNull;
 /**
  * Applies the recorded command that cancels a production queue entry.
  * <p>
- * The command cancels at the single selected unit of the issuer through {@link PlayerActions#cancelTraining}, which tests the owner and calls
- * {@link ScrProductionSystem#cancelTraining(ActionRequest, org.fogofwarlabs.sc4j.engine.entity.Unit, int)}.
+ * The command cancels the entry its recorded slot names at the single selected unit of the issuer through {@link PlayerActions#cancelTraining},
+ * which tests the owner and calls {@link ScrProductionSystem#cancelTraining}.
  */
 public final class ProductionQueueCommands {
     private final @NotNull Game game;
@@ -46,6 +47,9 @@ public final class ProductionQueueCommands {
             return false;
         }
 
-        return this.game.getEngineGame().getPlayerActions().cancelTraining(request, unit, slot).isAllowed();
+        org.fogofwarlabs.sc4j.engine.game.Game engineGame = this.game.getEngineGame();
+        QueueEntry entry = ScrProductionSystem.of(engineGame).createCommandEntry(unit, slot);
+
+        return engineGame.getPlayerActions().cancelTraining(request, entry).isAllowed();
     }
 }

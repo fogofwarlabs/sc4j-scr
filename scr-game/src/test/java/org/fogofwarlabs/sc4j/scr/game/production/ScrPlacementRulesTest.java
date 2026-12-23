@@ -1,11 +1,11 @@
 package org.fogofwarlabs.sc4j.scr.game.production;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.action.ActionVerdict;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.map.grid.GridTopology;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.production.PlacementRules;
-import org.fogofwarlabs.sc4j.engine.production.PlacementVerdict;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnits;
@@ -130,10 +130,10 @@ final class ScrPlacementRulesTest {
 
     @Test
     void to_verdict_should_give_blocked_for_the_blocked_codes_and_not_buildable_off_the_map() {
-        Assertions.assertSame(PlacementVerdict.PLACEABLE, ScrPlacementRules.toVerdict(PlacementResult.VALID));
-        Assertions.assertSame(PlacementVerdict.BLOCKED, ScrPlacementRules.toVerdict(PlacementResult.BLOCKED));
-        Assertions.assertSame(PlacementVerdict.BLOCKED, ScrPlacementRules.toVerdict(PlacementResult.UNDETECTED));
-        Assertions.assertSame(PlacementVerdict.NOT_BUILDABLE, ScrPlacementRules.toVerdict(PlacementResult.OFF_MAP));
+        Assertions.assertSame(ActionVerdict.ALLOWED, ScrPlacementRules.toVerdict(PlacementResult.VALID));
+        Assertions.assertSame(ActionVerdict.BLOCKED, ScrPlacementRules.toVerdict(PlacementResult.BLOCKED));
+        Assertions.assertSame(ActionVerdict.BLOCKED, ScrPlacementRules.toVerdict(PlacementResult.UNDETECTED));
+        Assertions.assertSame(ActionVerdict.NOT_BUILDABLE, ScrPlacementRules.toVerdict(PlacementResult.OFF_MAP));
     }
 
     @Test
@@ -145,7 +145,7 @@ final class ScrPlacementRulesTest {
         Assertions.assertSame(ScrPlacementRules.NO_GEYSER, ScrPlacementRules.toVerdict(PlacementResult.NO_GEYSER));
         Assertions.assertSame(ScrPlacementRules.NOT_VISIBLE, ScrPlacementRules.toVerdict(PlacementResult.NOT_VISIBLE));
         Assertions.assertSame(ScrPlacementRules.UNEXPLORED, ScrPlacementRules.toVerdict(PlacementResult.UNEXPLORED));
-        Assertions.assertFalse(ScrPlacementRules.NO_CREEP.isPlaceable());
+        Assertions.assertFalse(ScrPlacementRules.NO_CREEP.isAllowed());
     }
 
     @Test
@@ -193,19 +193,19 @@ final class ScrPlacementRulesTest {
             int centerX = tileX * TerrainTileset.TILE_SIZE + units.getPlacementWidth(type) / CENTER_DIVISOR;
             int centerY = tileY * TerrainTileset.TILE_SIZE + units.getPlacementHeight(type) / CENTER_DIVISOR;
 
-            Assertions.assertSame(PlacementVerdict.PLACEABLE, rules.checkSite(barracks, centerX, centerY, viewer));
-            Assertions.assertSame(PlacementVerdict.PLACEABLE, rules.checkSite(barracks, centerX, centerY));
-            Assertions.assertSame(PlacementVerdict.PLACEABLE, rules.checkSite(worker, barracks, centerX, centerY, viewer), "with the builder");
+            Assertions.assertSame(ActionVerdict.ALLOWED, rules.checkSite(barracks, centerX, centerY, viewer));
+            Assertions.assertSame(ActionVerdict.ALLOWED, rules.checkSite(barracks, centerX, centerY));
+            Assertions.assertSame(ActionVerdict.ALLOWED, rules.checkSite(worker, barracks, centerX, centerY, viewer), "with the builder");
 
             for (int row = 0; row < units.getPlacementHeight(type) / TerrainTileset.TILE_SIZE; row++) {
                 for (int column = 0; column < units.getPlacementWidth(type) / TerrainTileset.TILE_SIZE; column++) {
-                    PlacementVerdict cell = rules.checkCell(barracks, centerX, centerY, tileX + column, tileY + row, viewer);
+                    ActionVerdict cell = rules.checkCell(barracks, centerX, centerY, tileX + column, tileY + row, viewer);
 
-                    Assertions.assertSame(PlacementVerdict.PLACEABLE, cell, "cell " + row + "," + column);
+                    Assertions.assertSame(ActionVerdict.ALLOWED, cell, "cell " + row + "," + column);
                 }
             }
 
-            Assertions.assertSame(PlacementVerdict.NOT_BUILDABLE, rules.checkCell(barracks, centerX, centerY, tileX - 1, tileY, viewer),
+            Assertions.assertSame(ActionVerdict.NOT_BUILDABLE, rules.checkCell(barracks, centerX, centerY, tileX - 1, tileY, viewer),
                                   "a cell outside the footprint");
             Assertions.assertSame(ScrPlacementRules.NO_CREEP, rules.checkSite(ScrUnits.get(ScrUnitIds.ZERG_SPAWNING_POOL), centerX, centerY));
             Assertions.assertSame(ScrPlacementRules.NO_POWER, rules.checkSite(ScrUnits.get(ScrUnitIds.PROTOSS_GATEWAY), centerX, centerY));
@@ -226,8 +226,8 @@ final class ScrPlacementRulesTest {
             int x = commandCenter.getPositionX();
             int y = commandCenter.getPositionY();
 
-            Assertions.assertSame(PlacementVerdict.BLOCKED, rules.checkSite(barracks, x, y, viewer));
-            Assertions.assertSame(PlacementVerdict.BLOCKED, rules.checkSite(barracks, x, y));
+            Assertions.assertSame(ActionVerdict.BLOCKED, rules.checkSite(barracks, x, y, viewer));
+            Assertions.assertSame(ActionVerdict.BLOCKED, rules.checkSite(barracks, x, y));
         }
     }
 
@@ -244,11 +244,11 @@ final class ScrPlacementRulesTest {
             Player viewer = game.getEngineGame().getPlayer(TwoUnitGameScenario.PLAYER);
             UnitType barracks = ScrUnits.get(ScrUnitIds.TERRAN_BARRACKS);
 
-            Assertions.assertSame(PlacementVerdict.BLOCKED, rules.checkSite(barracks, centerX, centerY), "the worker is in the way without builder");
-            Assertions.assertSame(PlacementVerdict.BLOCKED, rules.checkSite(barracks, centerX, centerY, viewer));
-            Assertions.assertSame(PlacementVerdict.PLACEABLE, rules.checkSite(worker, barracks, centerX, centerY, null));
-            Assertions.assertSame(PlacementVerdict.PLACEABLE, rules.checkSite(worker, barracks, centerX, centerY, viewer));
-            Assertions.assertSame(PlacementVerdict.PLACEABLE, rules.checkCell(worker, barracks, centerX, centerY, SITE_TILE, SITE_TILE, viewer));
+            Assertions.assertSame(ActionVerdict.BLOCKED, rules.checkSite(barracks, centerX, centerY), "the worker is in the way without builder");
+            Assertions.assertSame(ActionVerdict.BLOCKED, rules.checkSite(barracks, centerX, centerY, viewer));
+            Assertions.assertSame(ActionVerdict.ALLOWED, rules.checkSite(worker, barracks, centerX, centerY, null));
+            Assertions.assertSame(ActionVerdict.ALLOWED, rules.checkSite(worker, barracks, centerX, centerY, viewer));
+            Assertions.assertSame(ActionVerdict.ALLOWED, rules.checkCell(worker, barracks, centerX, centerY, SITE_TILE, SITE_TILE, viewer));
             Assertions.assertNull(rules.findAttachedFootprint(worker, barracks), "a building that is no add-on");
         }
     }
@@ -295,16 +295,16 @@ final class ScrPlacementRulesTest {
             int zerglingColumn = zergling.getPositionX() / TerrainTileset.TILE_SIZE;
             int zerglingRow = zergling.getPositionY() / TerrainTileset.TILE_SIZE;
 
-            Assertions.assertSame(PlacementVerdict.BLOCKED, rules.checkSite(attached.getType(), factoryX, factoryY),
+            Assertions.assertSame(ActionVerdict.BLOCKED, rules.checkSite(attached.getType(), factoryX, factoryY),
                                   "the occupied tiles of the factory without builder");
-            Assertions.assertSame(PlacementVerdict.PLACEABLE, rules.checkSite(factory, machineShop, addonX, addonY, null));
-            Assertions.assertSame(PlacementVerdict.PLACEABLE, rules.checkSite(factory, machineShop, addonX, addonY, viewer));
-            Assertions.assertSame(PlacementVerdict.PLACEABLE,
+            Assertions.assertSame(ActionVerdict.ALLOWED, rules.checkSite(factory, machineShop, addonX, addonY, null));
+            Assertions.assertSame(ActionVerdict.ALLOWED, rules.checkSite(factory, machineShop, addonX, addonY, viewer));
+            Assertions.assertSame(ActionVerdict.ALLOWED,
                                   rules.checkCell(factory, attached.getType(), factoryX, factoryY, SITE_TILE, SITE_TILE, viewer));
-            Assertions.assertSame(PlacementVerdict.BLOCKED,
+            Assertions.assertSame(ActionVerdict.BLOCKED,
                                   rules.checkSite(factory, machineShop, blockedX - attached.getOffsetX(), blockedY - attached.getOffsetY(), viewer),
                                   "the Zergling under the factory's footprint");
-            Assertions.assertSame(PlacementVerdict.BLOCKED,
+            Assertions.assertSame(ActionVerdict.BLOCKED,
                                   rules.checkCell(factory, attached.getType(), blockedX, blockedY, zerglingColumn, zerglingRow, viewer));
         }
     }

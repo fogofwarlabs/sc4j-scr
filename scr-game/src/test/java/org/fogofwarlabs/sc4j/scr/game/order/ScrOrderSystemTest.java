@@ -8,6 +8,7 @@ import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
 import org.fogofwarlabs.sc4j.engine.order.OrderResolver;
 import org.fogofwarlabs.sc4j.engine.order.OrderSystem;
 import org.fogofwarlabs.sc4j.engine.order.OrderTarget;
+import org.fogofwarlabs.sc4j.engine.order.QueuedOrder;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrders;
@@ -944,6 +945,13 @@ final class ScrOrderSystemTest {
             Assertions.assertEquals(MOVE_TARGET_Y, queued.getTargetY());
             Assertions.assertEquals(MOVE_ORDER, marine.getPrimaryOrder());
             Assertions.assertEquals(MOVE_TARGET_X, marine.getOrderTargetX(), "the current order stays");
+
+            List<QueuedOrder> queuedOrders = game.getEngineGame().getSystem(OrderSystem.KEY).getQueuedOrders(marine);
+
+            Assertions.assertEquals(1, queuedOrders.size(), "the order queue reads the queued order");
+            Assertions.assertSame(move, queuedOrders.getFirst().getType());
+            Assertions.assertEquals(QUEUED_TARGET_X, queuedOrders.getFirst().getTargetX());
+            Assertions.assertNull(queuedOrders.getFirst().findTargetUnit());
 
             marine.setHighlightedOrderCount(GameRulesVersion.HIGHLIGHTED_ORDER_CAPACITY);
 

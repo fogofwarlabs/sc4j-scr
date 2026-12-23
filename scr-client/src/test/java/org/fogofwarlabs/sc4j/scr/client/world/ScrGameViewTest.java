@@ -126,13 +126,13 @@ final class ScrGameViewTest {
         preview.update(view, null, player, type, tileX * TerrainTileset.TILE_SIZE + TILE_INSET, tileY * TerrainTileset.TILE_SIZE + TILE_INSET,
                        0, 0, game.getMap().getWidth() * TerrainTileset.TILE_SIZE, game.getMap().getHeight() * TerrainTileset.TILE_SIZE);
 
-        Assertions.assertEquals(preview.getCode() == PlacementResult.VALID, rules.checkSite(barracks, centerX, centerY, viewer).isPlaceable(),
+        Assertions.assertEquals(preview.getCode() == PlacementResult.VALID, rules.checkSite(barracks, centerX, centerY, viewer).isAllowed(),
                                 "site " + tileX + "," + tileY);
 
         for (int row = 0; row < units.getPlacementHeight(type) / TerrainTileset.TILE_SIZE; row++) {
             for (int column = 0; column < units.getPlacementWidth(type) / TerrainTileset.TILE_SIZE; column++) {
                 Assertions.assertEquals(preview.getTileCode(row, column) == PlacementResult.VALID,
-                                        rules.checkCell(barracks, centerX, centerY, tileX + column, tileY + row, viewer).isPlaceable(),
+                                        rules.checkCell(barracks, centerX, centerY, tileX + column, tileY + row, viewer).isAllowed(),
                                         "site " + tileX + "," + tileY + " cell " + row + "," + column);
             }
         }

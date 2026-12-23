@@ -1,10 +1,10 @@
 package org.fogofwarlabs.sc4j.scr.game.production;
 
+import org.fogofwarlabs.sc4j.engine.action.ActionVerdict;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.map.grid.GridTopology;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.production.PlacementRules;
-import org.fogofwarlabs.sc4j.engine.production.PlacementVerdict;
 import org.fogofwarlabs.sc4j.engine.terrain.GameTerrain;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
@@ -38,9 +38,9 @@ import org.jetbrains.annotations.Nullable;
  * add-on's footprint, then the builder's, for a viewer always and else only when the add-on's footprint is valid; the site's verdict is the
  * builder's footprint's once the add-on's footprint is valid.
  * <p>
- * The native blocked code (unbuildable terrain, an occupied tile or a unit in the way) and an undetected unit give
- * {@link PlacementVerdict#BLOCKED}, a footprint off the map {@link PlacementVerdict#NOT_BUILDABLE}, and another native rule the refusal of that
- * rule, such as {@link #NO_CREEP} or {@link #NEAR_RESOURCES}.
+ * The native blocked code (unbuildable terrain, an occupied tile or a unit in the way) and an undetected unit give {@link ActionVerdict#BLOCKED},
+ * a footprint off the map {@link ActionVerdict#NOT_BUILDABLE}, and another native rule the refusal of that rule, such as {@link #NO_CREEP} or
+ * {@link #NEAR_RESOURCES}.
  * <p>
  * The rules keep the result of their last check for a viewer: the site and cell checks and the native result of one footprint for one builder and
  * viewer at one game frame run the native test once, and the cells of an add-on's attached footprint read the builder's footprint of that test.
@@ -51,31 +51,31 @@ public final class ScrPlacementRules implements PlacementRules {
     /**
      * A resource depot's site lies within {@code 3} tiles of a mineral field or a geyser ({@link PlacementResult#NEAR_RESOURCES}).
      */
-    public static final @NotNull PlacementVerdict NEAR_RESOURCES = PlacementVerdict.ofRefusal("scr:near-resources");
+    public static final @NotNull ActionVerdict NEAR_RESOURCES = ActionVerdict.ofSiteRefusal("scr:near-resources");
     /**
      * A tile of a site that needs creep lacks it ({@link PlacementResult#NO_CREEP}).
      */
-    public static final @NotNull PlacementVerdict NO_CREEP = PlacementVerdict.ofRefusal("scr:no-creep");
+    public static final @NotNull ActionVerdict NO_CREEP = ActionVerdict.ofSiteRefusal("scr:no-creep");
     /**
      * A site that needs power lies outside the owner's psi fields ({@link PlacementResult#NO_POWER}).
      */
-    public static final @NotNull PlacementVerdict NO_POWER = PlacementVerdict.ofRefusal("scr:no-power");
+    public static final @NotNull ActionVerdict NO_POWER = ActionVerdict.ofSiteRefusal("scr:no-power");
     /**
      * The builder cannot reach the site ({@link PlacementResult#UNREACHABLE}).
      */
-    public static final @NotNull PlacementVerdict UNREACHABLE = PlacementVerdict.ofRefusal("scr:unreachable");
+    public static final @NotNull ActionVerdict UNREACHABLE = ActionVerdict.ofSiteRefusal("scr:unreachable");
     /**
      * No Vespene Geyser lies under a gas building's site ({@link PlacementResult#NO_GEYSER}).
      */
-    public static final @NotNull PlacementVerdict NO_GEYSER = PlacementVerdict.ofRefusal("scr:no-geyser");
+    public static final @NotNull ActionVerdict NO_GEYSER = ActionVerdict.ofSiteRefusal("scr:no-geyser");
     /**
      * A tile of a Nydus exit's site is not visible ({@link PlacementResult#NOT_VISIBLE}).
      */
-    public static final @NotNull PlacementVerdict NOT_VISIBLE = PlacementVerdict.ofRefusal("scr:not-visible");
+    public static final @NotNull ActionVerdict NOT_VISIBLE = ActionVerdict.ofSiteRefusal("scr:not-visible");
     /**
      * A tile of the site is unexplored ({@link PlacementResult#UNEXPLORED}).
      */
-    public static final @NotNull PlacementVerdict UNEXPLORED = PlacementVerdict.ofRefusal("scr:unexplored");
+    public static final @NotNull ActionVerdict UNEXPLORED = ActionVerdict.ofSiteRefusal("scr:unexplored");
 
     /**
      * The divisor of a placement box size that gives the distance from the box's center to its first edge.
@@ -83,18 +83,18 @@ public final class ScrPlacementRules implements PlacementRules {
     private static final int FOOTPRINT_CENTER_DIVISOR = 2;
 
     /**
-     * Returns the engine verdict of a native placement code: {@link PlacementVerdict#PLACEABLE} for a valid placement,
-     * {@link PlacementVerdict#BLOCKED} for unbuildable terrain, an occupied tile or a unit on the site, the refusal of a native rule
-     * ({@link #NEAR_RESOURCES}, {@link #NO_CREEP}, {@link #NO_POWER}, {@link #UNREACHABLE}, {@link #NO_GEYSER}, {@link #NOT_VISIBLE},
-     * {@link #UNEXPLORED}) and {@link PlacementVerdict#NOT_BUILDABLE} for a footprint off the map and any other code.
+     * Returns the engine verdict of a native placement code: {@link ActionVerdict#ALLOWED} for a valid placement, {@link ActionVerdict#BLOCKED}
+     * for unbuildable terrain, an occupied tile or a unit on the site, the refusal of a native rule ({@link #NEAR_RESOURCES}, {@link #NO_CREEP},
+     * {@link #NO_POWER}, {@link #UNREACHABLE}, {@link #NO_GEYSER}, {@link #NOT_VISIBLE}, {@link #UNEXPLORED}) and
+     * {@link ActionVerdict#NOT_BUILDABLE} for a footprint off the map and any other code.
      *
      * @param code the native placement code ({@link PlacementResult#getCode()} or a tile's code)
      * @return the engine verdict of the code
      */
-    static @NotNull PlacementVerdict toVerdict(int code) {
+    static @NotNull ActionVerdict toVerdict(int code) {
         return switch (code) {
-            case PlacementResult.VALID -> PlacementVerdict.PLACEABLE;
-            case PlacementResult.UNDETECTED, PlacementResult.BLOCKED -> PlacementVerdict.BLOCKED;
+            case PlacementResult.VALID -> ActionVerdict.ALLOWED;
+            case PlacementResult.UNDETECTED, PlacementResult.BLOCKED -> ActionVerdict.BLOCKED;
             case PlacementResult.NEAR_RESOURCES -> NEAR_RESOURCES;
             case PlacementResult.NO_CREEP -> NO_CREEP;
             case PlacementResult.NO_POWER -> NO_POWER;
@@ -102,7 +102,7 @@ public final class ScrPlacementRules implements PlacementRules {
             case PlacementResult.NO_GEYSER -> NO_GEYSER;
             case PlacementResult.NOT_VISIBLE -> NOT_VISIBLE;
             case PlacementResult.UNEXPLORED -> UNEXPLORED;
-            default -> PlacementVerdict.NOT_BUILDABLE;
+            default -> ActionVerdict.NOT_BUILDABLE;
         };
     }
 
@@ -301,15 +301,15 @@ public final class ScrPlacementRules implements PlacementRules {
      * @param x       the x coordinate of the site's center
      * @param y       the y coordinate of the site's center
      * @param viewer  the player whose view counts, or {@code null} for the build command's view of the builder's owner (every unit without builder)
-     * @return the verdict of the site
+     * @return {@link ActionVerdict#ALLOWED} if the site takes the building, else why not
      * @throws IllegalArgumentException if the type is not a unit type of the game or the builder is not an SC:R unit
      * @throws NullPointerException     if the world was built without game data
      * @implSpec The overall code of the native placement test, with the builder, of the footprint whose first tile holds the site's center less
      *         half the placement box; for an add-on with a builder, the overall code of the native add-on check.
      */
     @Override
-    public @NotNull PlacementVerdict checkSite(org.fogofwarlabs.sc4j.engine.entity.@Nullable Unit builder, @NotNull UnitType type, int x, int y,
-                                               @Nullable Player viewer) {
+    public @NotNull ActionVerdict checkSite(org.fogofwarlabs.sc4j.engine.entity.@Nullable Unit builder, @NotNull UnitType type, int x, int y,
+                                            @Nullable Player viewer) {
         return toVerdict(this.evaluate(builder, type, x, y, viewer).getCode());
     }
 
@@ -325,22 +325,22 @@ public final class ScrPlacementRules implements PlacementRules {
      * @param column  the column of the cell on the site grid ({@link #findSiteGrid})
      * @param row     the row of the cell on the site grid
      * @param viewer  the player whose view counts, or {@code null} for the build command's view of the builder's owner (every unit without builder)
-     * @return the verdict of the cell
+     * @return {@link ActionVerdict#ALLOWED} if the cell is placeable, else why not
      * @throws IllegalArgumentException if the type is not a unit type of the game or the builder is not an SC:R unit
      * @throws NullPointerException     if the world was built without game data
      * @implSpec The tile's code of the native placement test of the footprint with the builder, as the placement preview colours the tile; the
      *         cells of an add-on's attached footprint take the tile codes of the builder's footprint of the add-on check.
      */
     @Override
-    public @NotNull PlacementVerdict checkCell(org.fogofwarlabs.sc4j.engine.entity.@Nullable Unit builder, @NotNull UnitType type, int x, int y,
-                                               int column, int row,
-                                               @Nullable Player viewer) {
+    public @NotNull ActionVerdict checkCell(org.fogofwarlabs.sc4j.engine.entity.@Nullable Unit builder, @NotNull UnitType type, int x, int y,
+                                            int column, int row,
+                                            @Nullable Player viewer) {
         PlacementResult evaluated = this.evaluate(builder, type, x, y, viewer);
         int footprintColumn = column - evaluated.getTileX();
         int footprintRow = row - evaluated.getTileY();
 
         if (footprintColumn < 0 || footprintRow < 0 || footprintColumn >= evaluated.getTileWidth() || footprintRow >= evaluated.getTileHeight()) {
-            return PlacementVerdict.NOT_BUILDABLE;
+            return ActionVerdict.NOT_BUILDABLE;
         }
 
         return toVerdict(evaluated.getTileCode(footprintColumn, footprintRow));

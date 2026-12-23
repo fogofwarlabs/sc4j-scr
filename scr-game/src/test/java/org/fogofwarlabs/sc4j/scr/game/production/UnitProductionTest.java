@@ -626,6 +626,7 @@ final class UnitProductionTest {
         Unit producer = game.getUnitSystem().requireUnitPool().getUnit(PRODUCER_POOL_INDEX);
         Player player = game.getPlayerTable().requirePlayer(PLAYER);
         PlayerActions actions = game.getEngineGame().getPlayerActions();
+        ScrProductionSystem production = ScrProductionSystem.of(game.getEngineGame());
         ActionRequest train = NativeCommandScenario.createRequest(game, PLAYER, ReplayCommandIds.TRAIN);
         ActionRequest cancel = NativeCommandScenario.createRequest(game, PLAYER, ReplayCommandIds.CANCEL_TRAIN);
 
@@ -633,12 +634,16 @@ final class UnitProductionTest {
 
         Assertions.assertTrue(game.getUnitProduction().train(train, ScrUnitIds.TERRAN_SCV));
         Assertions.assertTrue(game.getUnitProduction().train(train, ScrUnitIds.TERRAN_SCV));
-        Assertions.assertSame(ActionVerdict.INVALID_TARGET, actions.cancelTraining(cancel.getPreview(), producer, EMPTY_CANCEL_SLOT));
-        Assertions.assertSame(ActionVerdict.INVALID_TARGET, actions.cancelTraining(cancel, producer, EMPTY_CANCEL_SLOT));
-        Assertions.assertSame(ActionVerdict.ALLOWED, actions.cancelTraining(cancel.getPreview(), producer, LAST_OCCUPIED_CANCEL_SLOT));
+        Assertions.assertSame(ActionVerdict.INVALID_TARGET,
+                              actions.cancelTraining(cancel.getPreview(), production.createCommandEntry(producer, EMPTY_CANCEL_SLOT)));
+        Assertions.assertSame(ActionVerdict.INVALID_TARGET,
+                              actions.cancelTraining(cancel, production.createCommandEntry(producer, EMPTY_CANCEL_SLOT)));
+        Assertions.assertSame(ActionVerdict.ALLOWED,
+                              actions.cancelTraining(cancel.getPreview(), production.createCommandEntry(producer, LAST_OCCUPIED_CANCEL_SLOT)));
         Assertions.assertEquals(ScrUnitIds.TERRAN_SCV, producer.getSecondBuildQueueType());
         Assertions.assertEquals(MINERALS_AFTER_TRAINING - WORKER_MINERAL_COST, player.getMinerals());
-        Assertions.assertSame(ActionVerdict.ALLOWED, actions.cancelTraining(cancel, producer, LAST_OCCUPIED_CANCEL_SLOT));
+        Assertions.assertSame(ActionVerdict.ALLOWED,
+                              actions.cancelTraining(cancel, production.createCommandEntry(producer, LAST_OCCUPIED_CANCEL_SLOT)));
         Assertions.assertEquals(EMPTY_QUEUE_TYPE, producer.getSecondBuildQueueType());
         Assertions.assertEquals(ScrUnitIds.TERRAN_SCV, producer.getFirstBuildQueueType());
         Assertions.assertEquals(MINERALS_AFTER_TRAINING, player.getMinerals());
