@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.client.ui.command;
 
+import org.fogofwarlabs.sc4j.engine.client.command.Selection;
 import org.fogofwarlabs.sc4j.scr.client.ClientReplayScenario;
 import org.fogofwarlabs.sc4j.scr.client.ClientSession;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
@@ -13,11 +14,13 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.List;
 
 /**
  * Verifies that the active unit of an interface selection is the unit of the highest rank, the earlier slot on ties, and that a selection
- * replaces the slots only up to the first empty slot while the engine selection view lists the units without the empty slots.
+ * replaces the slots only up to the first empty slot while the engine selection view lists the units without the empty slots, and that each
+ * change tells the listeners once.
  */
 @RequiresInstallation
 final class InterfaceSelectionTest {
@@ -82,6 +85,31 @@ final class InterfaceSelectionTest {
 
             Assertions.assertSame(workers.get(THIRD_SLOT), selection.getUnit(THIRD_SLOT));
             Assertions.assertSame(workers.get(FOURTH_SLOT), selection.getUnit(FOURTH_SLOT));
+        }
+    }
+
+    @Test
+    void listeners_should_hear_each_change_once() throws IOException {
+        try (ClientSession session = ClientReplayScenario.start(GameTestResources.REPLAY_TVT_BAEKDUDAEGAN, INTERACTION_FRAME)) {
+            Game game = session.getGame();
+            List<Unit> workers = ClientReplayScenario.findCompletedUnits(game, 0, TERRAN_WORKER);
+            InterfaceSelection selection = new InterfaceSelection(UnitsDat.createTypeTable(game.requireGameData().getUnits()));
+            List<Selection> heard = new ArrayList<>();
+            Selection.Listener listener = heard::add;
+
+            selection.addListener(listener);
+            selection.set(0, workers.get(FIRST_SLOT), workers.get(SECOND_SLOT));
+            selection.setSlot(0, SECOND_SLOT, null);
+            selection.select(0, workers.get(THIRD_SLOT), workers.get(FOURTH_SLOT));
+
+            Assertions.assertEquals(List.of(selection, selection, selection), heard, "each call that changes the selection tells once");
+            Assertions.assertEquals(heard.size(), selection.getChangeCount());
+            Assertions.assertTrue(selection.removeListener(listener));
+
+            selection.set(0, workers.get(FIRST_SLOT));
+
+            Assertions.assertEquals(3, heard.size(), "a removed listener hears nothing");
+            Assertions.assertFalse(selection.removeListener(listener));
         }
     }
 }

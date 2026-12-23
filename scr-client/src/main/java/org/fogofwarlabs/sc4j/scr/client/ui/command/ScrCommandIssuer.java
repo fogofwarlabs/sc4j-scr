@@ -1,7 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.client.ui.command;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.action.ActionVerdict;
 import org.fogofwarlabs.sc4j.engine.client.command.*;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.input.KeyBindingTable;
@@ -15,8 +14,6 @@ import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayCommandCodecs;
 import org.fogofwarlabs.sc4j.scr.game.replay.ScrCommandType;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-
-import java.util.function.Consumer;
 
 /**
  * Issues the commands of the SC:R game interface as an engine {@link CommandIssuer}: the native command types of a command registry
@@ -100,21 +97,24 @@ public final class ScrCommandIssuer implements CommandIssuer {
     }
 
     /**
-     * @return the receiver of the refusals of the actions the player tries to run, or {@code null} for none
+     * Adds a listener of the submitted commands and the refused actions, called after the listeners added before it.
+     *
+     * @param listener the listener
      */
     @Override
-    public @Nullable Consumer<@NotNull ActionVerdict> getRefusalListener() {
-        return this.issuer.getRefusalListener();
+    public void addListener(@NotNull Listener listener) {
+        this.issuer.addListener(listener);
     }
 
     /**
-     * Sets the receiver of the refusals of the actions the player tries to run.
+     * Removes a listener of the submitted commands and the refused actions.
      *
-     * @param refusalListener the receiver, or {@code null} for none
+     * @param listener the listener
+     * @return {@code true} if the issuer held the listener, {@code false} otherwise
      */
     @Override
-    public void setRefusalListener(@Nullable Consumer<@NotNull ActionVerdict> refusalListener) {
-        this.issuer.setRefusalListener(refusalListener);
+    public boolean removeListener(@NotNull Listener listener) {
+        return this.issuer.removeListener(listener);
     }
 
     /**
@@ -160,7 +160,7 @@ public final class ScrCommandIssuer implements CommandIssuer {
 
     /**
      * Runs an action for the selected units. An action without a target issues its commands at once and a targeted one becomes the pending
-     * action; a refused action does neither and its verdict goes to the refusal listener.
+     * action; a refused action does neither and its verdict goes to the listeners.
      *
      * @param action the action
      * @param queued whether the commands queue after the units' current orders
