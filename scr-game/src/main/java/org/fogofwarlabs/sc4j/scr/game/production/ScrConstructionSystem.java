@@ -8,9 +8,7 @@ import org.fogofwarlabs.sc4j.engine.content.economy.ResourceCost;
 import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.UnitLifecycleState;
-import org.fogofwarlabs.sc4j.engine.production.ConstructionSystem;
-import org.fogofwarlabs.sc4j.engine.production.PlacementRules;
-import org.fogofwarlabs.sc4j.engine.production.ProductionSystem;
+import org.fogofwarlabs.sc4j.engine.production.*;
 import org.fogofwarlabs.sc4j.scr.content.*;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayCommandIds;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
@@ -51,6 +49,10 @@ import org.jetbrains.annotations.Nullable;
  * time is its native remaining build time, out of the type's build time. A cancellation is the native one
  * ({@link UnitConstruction#cancelBuildingUnit}); the native Cancel Build and Cancel Morph commands reach it through the player actions with their
  * request ({@link #cancelConstruction(ActionRequest, org.fogofwarlabs.sc4j.engine.entity.Unit)}).
+ * <p>
+ * The native routines announce the construction events: a placed building, an add-on, a started Zerg building morph, whose builder is the
+ * building, and a Nydus exit, whose builder is the canal ({@link ConstructionStartedEvent}); a completed {@code units.dat} building
+ * ({@link ConstructionCompletedEvent}); and a cancelled building after its refund ({@link ConstructionCancelledEvent}).
  * <p>
  * The build orders place, construct and complete the buildings in the unit phase of the SC:R frame sequence, so this system is not a tick phase of
  * the game and carries out no steps of the engine's standard build order ({@link #placeBuilding}, {@link #attachBuilder} and

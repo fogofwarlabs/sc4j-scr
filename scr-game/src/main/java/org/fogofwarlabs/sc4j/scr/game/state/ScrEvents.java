@@ -1,13 +1,16 @@
 package org.fogofwarlabs.sc4j.scr.game.state;
 
 import org.fogofwarlabs.sc4j.engine.collision.UnitBlockingEvent;
+import org.fogofwarlabs.sc4j.engine.content.type.TechType;
+import org.fogofwarlabs.sc4j.engine.content.type.UpgradeType;
 import org.fogofwarlabs.sc4j.engine.event.EventBus;
 import org.fogofwarlabs.sc4j.engine.event.EventChannel;
 import org.fogofwarlabs.sc4j.engine.game.GameDefinition;
 import org.fogofwarlabs.sc4j.engine.game.system.SystemContext;
-import org.fogofwarlabs.sc4j.engine.production.ClearCause;
-import org.fogofwarlabs.sc4j.engine.production.QueueEntryClearedEvent;
-import org.fogofwarlabs.sc4j.engine.production.QueueEntryMovedEvent;
+import org.fogofwarlabs.sc4j.engine.player.Player;
+import org.fogofwarlabs.sc4j.engine.production.*;
+import org.fogofwarlabs.sc4j.scr.content.ScrNativeIds;
+import org.fogofwarlabs.sc4j.scr.data.type.constant.UnitTypeFlags;
 import org.fogofwarlabs.sc4j.scr.game.ability.FlagDropHook;
 import org.fogofwarlabs.sc4j.scr.game.ability.PsiProviderHook;
 import org.fogofwarlabs.sc4j.scr.game.ability.TransportLoadedEvent;
@@ -84,7 +87,6 @@ public final class ScrEvents {
         events.addListener(UnitRemainingEvent.TYPE, extractorCreep::onUnitRemaining);
         events.addListener(UnitRemainingEvent.TYPE, geyserRestore::onUnitRemaining);
         events.addListener(TerrainReleasingEvent.TYPE, creepProvider::onTerrainReleasing);
-        events.addListener(QueueEntryMovedEvent.TYPE, computer::onQueueEntryMoved);
         events.addListener(QueueEntryClearedEvent.TYPE, computer::onQueueEntryCleared);
         events.addListener(DisabledOrderReachedEvent.TYPE, computer::onDisabledOrderReached);
         events.addListener(OrderTimerElapsedEvent.TYPE, computer::onOrderTimerElapsed);
@@ -95,6 +97,8 @@ public final class ScrEvents {
         events.addListener(UnitBlockingEvent.TYPE, larvaAndGathering::onUnitBlocking);
         events.addListener(PlacementExemptingEvent.TYPE, producerAir::onPlacementExempting);
     }
+
+    private final @NotNull Game game;
 
     private final @NotNull EventChannel<ScrUnitCompletedEvent> completed;
     private final @NotNull EventChannel<UnitOwnerLeaveStartedEvent> ownerLeaveStarted;
@@ -109,8 +113,15 @@ public final class ScrEvents {
     private final @NotNull EventChannel<DisabledOrderReachedEvent> disabledOrderReached;
     private final @NotNull EventChannel<OrderTimerElapsedEvent> orderTimerElapsed;
 
+    private final @NotNull EventChannel<QueueEntryAddedEvent> queueEntryAdded;
     private final @NotNull EventChannel<QueueEntryMovedEvent> queueEntryMoved;
     private final @NotNull EventChannel<QueueEntryClearedEvent> queueEntryCleared;
+    private final @NotNull EventChannel<UnitProducedEvent> unitProduced;
+    private final @NotNull EventChannel<ResearchCompletedEvent> researchCompleted;
+
+    private final @NotNull EventChannel<ConstructionStartedEvent> constructionStarted;
+    private final @NotNull EventChannel<ConstructionCompletedEvent> constructionCompleted;
+    private final @NotNull EventChannel<ConstructionCancelledEvent> constructionCancelled;
 
     private final @NotNull EventChannel<TransportLoadedEvent> transportLoaded;
     private final @NotNull EventChannel<BurrowedTimerElapsedEvent> burrowedTimerElapsed;
@@ -121,9 +132,12 @@ public final class ScrEvents {
     /**
      * Creates a {@link ScrEvents} instance over the event channels of a game.
      *
+     * @param game   the SC:R game, whose data the announcements read
      * @param events the event bus of the engine game
      */
-    ScrEvents(@NotNull EventBus events) {
+    ScrEvents(@NotNull Game game, @NotNull EventBus events) {
+        this.game = game;
+
         this.completed         = events.getChannel(ScrUnitCompletedEvent.TYPE);
         this.ownerLeaveStarted = events.getChannel(UnitOwnerLeaveStartedEvent.TYPE);
         this.adopted           = events.getChannel(UnitAdoptedEvent.TYPE);
@@ -137,8 +151,15 @@ public final class ScrEvents {
         this.disabledOrderReached = events.getChannel(DisabledOrderReachedEvent.TYPE);
         this.orderTimerElapsed    = events.getChannel(OrderTimerElapsedEvent.TYPE);
 
+        this.queueEntryAdded   = events.getChannel(QueueEntryAddedEvent.TYPE);
         this.queueEntryMoved   = events.getChannel(QueueEntryMovedEvent.TYPE);
         this.queueEntryCleared = events.getChannel(QueueEntryClearedEvent.TYPE);
+        this.unitProduced      = events.getChannel(UnitProducedEvent.TYPE);
+        this.researchCompleted = events.getChannel(ResearchCompletedEvent.TYPE);
+
+        this.constructionStarted   = events.getChannel(ConstructionStartedEvent.TYPE);
+        this.constructionCompleted = events.getChannel(ConstructionCompletedEvent.TYPE);
+        this.constructionCancelled = events.getChannel(ConstructionCancelledEvent.TYPE);
 
         this.transportLoaded      = events.getChannel(TransportLoadedEvent.TYPE);
         this.burrowedTimerElapsed = events.getChannel(BurrowedTimerElapsedEvent.TYPE);
@@ -210,11 +231,28 @@ public final class ScrEvents {
     }
 
     /**
+     * Announces that an entry was added to the queue of a producer ({@link QueueEntryAddedEvent}).
+     *
+     * @param producer the producing unit
+     * @param slot     the slot of the added entry, counted from the current entry
+     */
+    public void notifyQueueEntryAdded(@NotNull Unit producer, int slot) {
+        EventChannel<QueueEntryAddedEvent> channel = this.queueEntryAdded;
+
+        if (channel.isListened()) {
+            QueueEntryAddedEvent event = channel.prepare();
+
+            event.set(producer, slot);
+            channel.publish(event);
+        }
+    }
+
+    /**
      * Announces that a queue entry of a producer moved ({@link QueueEntryMovedEvent}).
      *
      * @param producer   the producing unit
-     * @param slot       the slot that receives the entry
-     * @param sourceSlot the slot the entry leaves
+     * @param slot       the slot that receives the entry, counted from the current entry
+     * @param sourceSlot the slot the entry leaves, counted from the current entry
      */
     public void notifyQueueSlotMoved(@NotNull Unit producer, int slot, int sourceSlot) {
         EventChannel<QueueEntryMovedEvent> channel = this.queueEntryMoved;
@@ -231,7 +269,7 @@ public final class ScrEvents {
      * Announces that a queue slot of a producer became empty ({@link QueueEntryClearedEvent}).
      *
      * @param producer the producing unit
-     * @param slot     the emptied slot
+     * @param slot     the emptied slot, counted from the current entry
      * @param cause    why the entry left its slot
      */
     public void notifyQueueSlotCleared(@NotNull Unit producer, int slot, @NotNull ClearCause cause) {
@@ -241,6 +279,122 @@ public final class ScrEvents {
             QueueEntryClearedEvent event = channel.prepare();
 
             event.set(producer, slot, cause);
+            channel.publish(event);
+        }
+    }
+
+    /**
+     * Announces that a producer made a unit whose entry left the queue ({@link UnitProducedEvent}).
+     *
+     * @param producer the producing unit
+     * @param unit     the made unit
+     */
+    public void notifyUnitProduced(@NotNull Unit producer, @NotNull Unit unit) {
+        EventChannel<UnitProducedEvent> channel = this.unitProduced;
+
+        if (channel.isListened()) {
+            UnitProducedEvent event = channel.prepare();
+
+            event.set(producer, unit);
+            channel.publish(event);
+        }
+    }
+
+    /**
+     * Announces that a building finished a tech ({@link ResearchCompletedEvent}) for its owner, at level {@code 1}. A producer without owner or a
+     * tech without content type announces nothing.
+     *
+     * @param producer   the researching building
+     * @param technology the {@code techdata.dat} tech
+     */
+    public void notifyTechCompleted(@NotNull Unit producer, int technology) {
+        EventChannel<ResearchCompletedEvent> channel = this.researchCompleted;
+
+        if (channel.isListened()) {
+            Player player = producer.getOwner();
+            TechType research = ScrNativeIds.techOf(technology);
+
+            if (player != null && research != null) {
+                ResearchCompletedEvent event = channel.prepare();
+
+                event.set(producer, player, research, 1);
+                channel.publish(event);
+            }
+        }
+    }
+
+    /**
+     * Announces that a building finished an upgrade ({@link ResearchCompletedEvent}) for its owner, with the level the owner now has. A producer
+     * without owner or an upgrade without content type announces nothing.
+     *
+     * @param producer the upgrading building
+     * @param upgrade  the {@code upgrades.dat} upgrade
+     * @throws UnsupportedOperationException if player upgrade storage is absent
+     */
+    public void notifyUpgradeCompleted(@NotNull Unit producer, int upgrade) {
+        EventChannel<ResearchCompletedEvent> channel = this.researchCompleted;
+
+        if (channel.isListened()) {
+            Player player = producer.getOwner();
+            UpgradeType research = ScrNativeIds.upgradeOf(upgrade);
+
+            if (player != null && research != null) {
+                ResearchCompletedEvent event = channel.prepare();
+                int level = this.game.getPlayerTable().requirePlayerUpgrades().getLevel(producer.getOwnerIndex(), upgrade);
+
+                event.set(producer, player, research, level);
+                channel.publish(event);
+            }
+        }
+    }
+
+    /**
+     * Announces that a building was placed and its construction started ({@link ConstructionStartedEvent}).
+     *
+     * @param builder  the unit that placed the building, the building itself for a building morph
+     * @param building the placed building
+     */
+    public void notifyConstructionStarted(@NotNull Unit builder, @NotNull Unit building) {
+        EventChannel<ConstructionStartedEvent> channel = this.constructionStarted;
+
+        if (channel.isListened()) {
+            ConstructionStartedEvent event = channel.prepare();
+
+            event.set(builder, building);
+            channel.publish(event);
+        }
+    }
+
+    /**
+     * Announces that the construction of a building completed ({@link ConstructionCompletedEvent}). A completed unit whose type is no
+     * {@code units.dat} building announces nothing.
+     *
+     * @param building the completed unit
+     * @throws NullPointerException if the world was built without game data
+     */
+    public void notifyConstructionCompleted(@NotNull Unit building) {
+        EventChannel<ConstructionCompletedEvent> channel = this.constructionCompleted;
+
+        if (channel.isListened() && (this.game.requireGameData().getUnitTypes().getFlags(building.getUnitId()) & UnitTypeFlags.BUILDING) != 0) {
+            ConstructionCompletedEvent event = channel.prepare();
+
+            event.set(building);
+            channel.publish(event);
+        }
+    }
+
+    /**
+     * Announces that the construction of a building was cancelled after its refund ({@link ConstructionCancelledEvent}).
+     *
+     * @param building the cancelled building
+     */
+    public void notifyConstructionCancelled(@NotNull Unit building) {
+        EventChannel<ConstructionCancelledEvent> channel = this.constructionCancelled;
+
+        if (channel.isListened()) {
+            ConstructionCancelledEvent event = channel.prepare();
+
+            event.set(building);
             channel.publish(event);
         }
     }

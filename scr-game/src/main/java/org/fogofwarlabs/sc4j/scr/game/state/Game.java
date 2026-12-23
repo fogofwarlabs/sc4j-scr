@@ -859,7 +859,7 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
 
         this.engineGame      = game;
         this.random          = lcgRandom;
-        this.scrEvents       = new ScrEvents(game.getEvents());
+        this.scrEvents       = new ScrEvents(this, game.getEvents());
         this.requirements    = ScrRequirementSystem.of(game);
         this.orders          = ScrOrderSystem.of(game);
         this.triggers        = ScrTriggerSystem.of(game);

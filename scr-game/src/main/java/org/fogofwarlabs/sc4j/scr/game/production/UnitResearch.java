@@ -22,6 +22,7 @@ import org.fogofwarlabs.sc4j.scr.game.presentation.NotificationEvents;
 import org.fogofwarlabs.sc4j.scr.game.replay.ScrCommandType;
 import org.fogofwarlabs.sc4j.scr.game.sprite.script.IscriptExecutor;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
+import org.fogofwarlabs.sc4j.scr.game.state.ScrEvents;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitPool;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitQueries;
@@ -224,7 +225,8 @@ public final class UnitResearch {
 
     /**
      * Advances a building's research each frame and records the technology when the time elapses. A technology the owner has already researched
-     * and Operation Cwal complete the research at once.
+     * and Operation Cwal complete the research at once. The completed research is announced once the building's research state is cleared
+     * ({@link ScrEvents#notifyTechCompleted}).
      *
      * @param unit             the researching building
      * @param instructionLimit the animation and order activation budget
@@ -259,6 +261,7 @@ public final class UnitResearch {
 
         if (technology != NO_TECHNOLOGY) {
             this.game.getPlayerTable().requirePlayerTechnology().setResearching(unit.getOwnerIndex(), technology, false);
+            this.game.getScrEvents().notifyTechCompleted(unit, technology);
         }
 
         this.game.getIscriptExecutor().runSpriteAnimation(unit.requireSprite(), unit, IscriptExecutor.ANIMATION_WORKING_TO_IDLE, 1, instructionLimit);
@@ -267,7 +270,8 @@ public final class UnitResearch {
 
     /**
      * Advances a building's upgrade each frame and raises the player's level when the time elapses. A level the owner already has and Operation Cwal
-     * complete the upgrade at once.
+     * complete the upgrade at once. The completed upgrade of a grounded building is announced with the owner's level once the building's upgrade
+     * state is cleared ({@link ScrEvents#notifyUpgradeCompleted}).
      *
      * @param unit             the upgrading building
      * @param instructionLimit the animation, speed refresh and order activation budget
@@ -276,6 +280,7 @@ public final class UnitResearch {
      */
     public void updateUpgrade(@NotNull Unit unit, int instructionLimit) {
         int upgrade = unit.getUpgradeType();
+        boolean completed = false;
 
         if (UnitQueries.isGroundedBuilding(unit) && upgrade != NO_UPGRADE) {
             PlayerUpgrades upgrades = this.game.getPlayerTable().requirePlayerUpgrades();
@@ -301,6 +306,8 @@ public final class UnitResearch {
                     simulation.reportUpgradeCompleted(unit, upgrade, unit.getUpgradeLevel());
                 }
             }
+
+            completed = true;
         }
 
         unit.setUpgradeType(NO_UPGRADE);
@@ -308,6 +315,10 @@ public final class UnitResearch {
 
         if (upgrade != NO_UPGRADE) {
             this.game.getPlayerTable().requirePlayerUpgrades().setUpgrading(unit.getOwnerIndex(), upgrade, false);
+
+            if (completed) {
+                this.game.getScrEvents().notifyUpgradeCompleted(unit, upgrade);
+            }
         }
 
         this.game.getIscriptExecutor().runSpriteAnimation(unit.requireSprite(), unit, IscriptExecutor.ANIMATION_WORKING_TO_IDLE, 1, instructionLimit);

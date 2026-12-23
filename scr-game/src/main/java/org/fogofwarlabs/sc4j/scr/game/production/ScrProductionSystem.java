@@ -8,8 +8,7 @@ import org.fogofwarlabs.sc4j.engine.content.economy.ResourceCost;
 import org.fogofwarlabs.sc4j.engine.content.economy.TypeAmounts;
 import org.fogofwarlabs.sc4j.engine.content.type.CapacityKind;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
-import org.fogofwarlabs.sc4j.engine.production.ConstructionSystem;
-import org.fogofwarlabs.sc4j.engine.production.ProductionSystem;
+import org.fogofwarlabs.sc4j.engine.production.*;
 import org.fogofwarlabs.sc4j.scr.content.*;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayCommandIds;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
@@ -29,6 +28,12 @@ import org.jetbrains.annotations.Nullable;
  * queue index ({@link Unit#getBuildQueueIndex()}, wrapping at {@link Unit#BUILD_QUEUE_SLOTS}), where {@link ScrUnits#NATIVE_NONE} marks an empty
  * slot; the queue push of the computer players and abilities ({@link UnitProduction#pushBuildQueue}), which tests and spends the cost, and the
  * entry cancellation ({@link UnitLifecycle#cancelBuildQueueEntry}). The system holds no state and contributes nothing to the state hash.
+ * <p>
+ * The native routines announce the queue events, with the slots counted from the current entry: the push an added entry
+ * ({@link QueueEntryAddedEvent}), the cancellation the cancelled entry after its refund ({@link QueueEntryClearedEvent},
+ * {@link ClearCause#CANCELLED}) and then each moved entry ({@link QueueEntryMovedEvent}), and the training the current entry once its unit is made
+ * ({@link ClearCause#PRODUCED}) and the made unit after the entry left the queue ({@link UnitProducedEvent}). A made unit that cannot be placed is
+ * cancelled and its entry announced as {@link ScrClearCauses#PLACEMENT_FAILED}.
  * <p>
  * The checks are the native tests without their side effects: the production requirements ({@link ScrRequirementSystem#checkBuild}), whether the
  * type is a queue type, the free queue slot, the minerals and gas of the owner and, for an entry that would start at once, the supply
@@ -354,7 +359,8 @@ public final class ScrProductionSystem implements ProductionSystem {
     }
 
     /**
-     * Cancels one entry of a producer's queue; the later entries move up.
+     * Cancels one entry of a producer's queue; the slot is announced ({@link QueueEntryClearedEvent}) and the later entries move up, each
+     * announced ({@link QueueEntryMovedEvent}).
      *
      * @param producer the producing unit
      * @param slot     the queue slot

@@ -452,6 +452,23 @@ public final class ComputerPlayerPhase implements ComputerUnitRecordPools {
         }
     }
 
+    /**
+     * Applies the queue cancellation hook: moves the request kind and town recorded for a build-queue slot of a computer building to the slot
+     * the queue entry moves to.
+     *
+     * @param producer   the producing unit
+     * @param slot       the build queue slot that receives the entry
+     * @param sourceSlot the build queue slot the entry leaves
+     */
+    public static void notifyQueueSlotMoved(@NotNull Unit producer, int slot, int sourceSlot) {
+        ComputerUnitRecord record = producer.getComputerRecord();
+
+        if (record != null && record.getKind() == ComputerUnitRecord.KIND_BUILDING) {
+            record.queueKinds[slot]   = record.queueKinds[sourceSlot];
+            record.queueTargets[slot] = record.queueTargets[sourceSlot];
+        }
+    }
+
 
     private final @NotNull Game game;
 
