@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.scr.net.room;
 
 import org.fogofwarlabs.sc4j.engine.content.type.Faction;
 import org.fogofwarlabs.sc4j.engine.game.MapReference;
+import org.fogofwarlabs.sc4j.engine.game.Team;
 import org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer;
 import org.fogofwarlabs.sc4j.engine.net.lobby.RoomMember;
 import org.fogofwarlabs.sc4j.engine.net.lobby.RoomSlot;
@@ -195,7 +196,7 @@ public final class ScrRoomTable {
             int color = player ? this.base.getColor(index) : LobbyTable.COLOR_DEFAULT;
             Faction faction = player ? findFaction(record.getRace()) : null;
 
-            slots.add(new RoomSlot(index, getSlotState(record.getType()), null, record.getTeam(), color, faction));
+            slots.add(new RoomSlot(index, getSlotState(record.getType()), null, Team.of(record.getTeam()), color, faction));
         }
 
         return slots;
@@ -245,8 +246,9 @@ public final class ScrRoomTable {
             int playerId = member == null ? -1 : playerIds.applyAsInt(member.getPeer());
             String name = member == null ? "" : member.getName();
             int race = this.getRecordRace(index, slot.getFaction());
+            int team = slot.getTeam().getNumber();
 
-            table.setRecord(index, new MeleeGameSetup.PlayerRecord(playerId, this.getRecordType(index, slot.getState()), race, slot.getTeam(), name));
+            table.setRecord(index, new MeleeGameSetup.PlayerRecord(playerId, this.getRecordType(index, slot.getState()), race, team, name));
 
             if (index < PlayerTable.PLAYABLE_PLAYER_SLOTS) {
                 table.setColor(index, slot.getColorIndex());
