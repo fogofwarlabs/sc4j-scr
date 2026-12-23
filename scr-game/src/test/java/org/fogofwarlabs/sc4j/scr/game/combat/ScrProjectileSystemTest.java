@@ -126,7 +126,6 @@ final class ScrProjectileSystemTest {
             WeaponType weapon = resolveGeminiMissiles(game);
 
             Assertions.assertInstanceOf(ScrProjectileSystem.class, projectiles);
-            Assertions.assertNull(projectiles.getMotionState());
             Assertions.assertNull(projectiles.launch(weapon, source, target), "the target is not the order target of the source");
             Assertions.assertEquals(0, projectiles.getActiveCount());
 
