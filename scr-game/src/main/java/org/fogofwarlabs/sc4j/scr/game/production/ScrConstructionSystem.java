@@ -386,7 +386,7 @@ public final class ScrConstructionSystem implements ConstructionSystem {
 
         int code = this.getSitePlacementCode(Unit.of(worker), unitType, tileX, tileY);
 
-        return ActionVerdict.ofSite(ScrPlacementRules.toVerdict(code));
+        return ScrPlacementRules.toVerdict(code);
     }
 
     /**
@@ -524,7 +524,7 @@ public final class ScrConstructionSystem implements ConstructionSystem {
         if (code != PlacementResult.VALID) {
             attached.getInterfaceLink().getCommandErrorEvents().raiseStatusText(worker.getOwnerIndex(), PlacementResult.getMessageId(code));
 
-            return ActionVerdict.ofSite(ScrPlacementRules.toVerdict(code));
+            return ScrPlacementRules.toVerdict(code);
         }
 
         int positionX = this.toOrderPositionX(worker, unitType, tileX);

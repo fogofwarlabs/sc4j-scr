@@ -5,7 +5,6 @@ import org.fogofwarlabs.sc4j.engine.action.ActionVerdict;
 import org.fogofwarlabs.sc4j.engine.action.PlayerActions;
 import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
 import org.fogofwarlabs.sc4j.engine.production.ConstructionSystem;
-import org.fogofwarlabs.sc4j.engine.production.PlacementVerdict;
 import org.fogofwarlabs.sc4j.scr.content.*;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
@@ -152,7 +151,7 @@ final class ScrConstructionSystemTest {
                                   construction.checkConstruction(drone, ScrUnits.ZERG_HATCHERY, INSIDE_COORDINATE, OUTSIDE_COORDINATE));
             Assertions.assertSame(ActionVerdict.ALLOWED,
                                   construction.checkConstruction(drone, ScrUnits.ZERG_HATCHERY, INSIDE_COORDINATE, INSIDE_COORDINATE));
-            Assertions.assertSame(ActionVerdict.ofSite(PlacementVerdict.BLOCKED),
+            Assertions.assertSame(ActionVerdict.BLOCKED,
                                   construction.checkConstruction(drone, ScrUnits.ZERG_HATCHERY, zergling.getPositionX(), zergling.getPositionY()));
             Assertions.assertSame(ActionVerdict.UNSUPPORTED,
                                   construction.orderConstruction(request, zergling, ScrUnits.ZERG_HATCHERY, INSIDE_COORDINATE, INSIDE_COORDINATE));
@@ -183,13 +182,13 @@ final class ScrConstructionSystemTest {
 
             Assertions.assertSame(ActionVerdict.ALLOWED,
                                   construction.orderConstruction(preview, drone, ScrUnits.ZERG_HATCHERY, INSIDE_COORDINATE, INSIDE_COORDINATE));
-            Assertions.assertSame(ActionVerdict.ofSite(PlacementVerdict.BLOCKED),
+            Assertions.assertSame(ActionVerdict.BLOCKED,
                                   construction.orderConstruction(preview, drone, ScrUnits.ZERG_HATCHERY,
                                                                  zergling.getPositionX(), zergling.getPositionY()));
             Assertions.assertSame(ActionVerdict.ALLOWED,
                                   construction.orderConstruction(preview, drone, ScrUnits.ZERG_HATCHERY, INSIDE_COORDINATE, INSIDE_COORDINATE,
                                                                  startBuild, false));
-            Assertions.assertSame(ActionVerdict.ofSite(PlacementVerdict.BLOCKED),
+            Assertions.assertSame(ActionVerdict.BLOCKED,
                                   construction.orderConstruction(preview, drone, ScrUnits.ZERG_HATCHERY,
                                                                  zergling.getPositionX(), zergling.getPositionY(), startBuild, false));
             Assertions.assertEquals(primaryOrder, drone.getPrimaryOrder());
@@ -296,7 +295,7 @@ final class ScrConstructionSystemTest {
             Assertions.assertSame(ActionVerdict.UNSUPPORTED, construction.checkConstruction(factory, ScrUnits.TERRAN_SUPPLY_DEPOT));
             Assertions.assertSame(ActionVerdict.UNSUPPORTED, construction.checkConstruction(zergling, ScrUnits.TERRAN_MACHINE_SHOP));
             Assertions.assertSame(ActionVerdict.ALLOWED, construction.checkConstruction(factory, ScrUnits.TERRAN_MACHINE_SHOP, addonX, addonY));
-            Assertions.assertSame(ActionVerdict.ofSite(PlacementVerdict.BLOCKED),
+            Assertions.assertSame(ActionVerdict.BLOCKED,
                                   construction.checkConstruction(factory, ScrUnits.TERRAN_MACHINE_SHOP,
                                                                  zergling.getPositionX() - attached.getOffsetX(),
                                                                  zergling.getPositionY() - attached.getOffsetY()),
@@ -503,6 +502,7 @@ final class ScrConstructionSystemTest {
             UnitPool pool = game.getUnitSystem().requireUnitPool();
             Unit hatchery = pool.getUnit(TwoUnitGameScenario.CASTER_INDEX);
             PlayerActions actions = game.getEngineGame().getPlayerActions();
+            ScrProductionSystem production = ScrProductionSystem.of(game.getEngineGame());
             ActionRequest otherRequest = NativeCommandScenario.createRequest(game, TwoUnitGameScenario.OTHER_PLAYER, ReplayCommandIds.CANCEL_BUILD);
             ActionRequest cancelBuild = NativeCommandScenario.createRequest(game, TwoUnitGameScenario.PLAYER, ReplayCommandIds.CANCEL_BUILD);
             ActionRequest cancelMorph = NativeCommandScenario.createRequest(game, TwoUnitGameScenario.PLAYER, ReplayCommandIds.CANCEL_MORPH);
@@ -516,15 +516,19 @@ final class ScrConstructionSystemTest {
             Assertions.assertSame(ActionVerdict.INVALID_TARGET, actions.cancelConstruction(cancelBuild, hatchery));
             Assertions.assertSame(ActionVerdict.INVALID_TARGET, actions.cancelConstruction(cancelMorph.getPreview(), hatchery));
             Assertions.assertSame(ActionVerdict.INVALID_TARGET, actions.cancelConstruction(cancelMorph, hatchery));
-            Assertions.assertSame(ActionVerdict.UNSUPPORTED, actions.cancelTraining(cancelTrain.getPreview(), hatchery, CANCEL_SLOT));
-            Assertions.assertSame(ActionVerdict.UNSUPPORTED, actions.cancelTraining(cancelTrain, hatchery, CANCEL_SLOT));
+            Assertions.assertSame(ActionVerdict.UNSUPPORTED,
+                                  actions.cancelTraining(cancelTrain.getPreview(), production.createCommandEntry(hatchery, CANCEL_SLOT)));
+            Assertions.assertSame(ActionVerdict.UNSUPPORTED,
+                                  actions.cancelTraining(cancelTrain, production.createCommandEntry(hatchery, CANCEL_SLOT)));
             Assertions.assertEquals(ScrUnitIds.ZERG_HATCHERY, hatchery.getUnitId());
             Assertions.assertNotEquals(ScrOrderIds.DIE, hatchery.getPrimaryOrder());
 
             hatchery.setStatus(hatchery.getStatus() & ~UnitStatusFlags.COMPLETED);
 
-            Assertions.assertSame(ActionVerdict.NOT_COMPLETE, actions.cancelTraining(cancelTrain.getPreview(), hatchery, CANCEL_SLOT));
-            Assertions.assertSame(ActionVerdict.NOT_COMPLETE, actions.cancelTraining(cancelTrain, hatchery, CANCEL_SLOT));
+            Assertions.assertSame(ActionVerdict.NOT_COMPLETE,
+                                  actions.cancelTraining(cancelTrain.getPreview(), production.createCommandEntry(hatchery, CANCEL_SLOT)));
+            Assertions.assertSame(ActionVerdict.NOT_COMPLETE,
+                                  actions.cancelTraining(cancelTrain, production.createCommandEntry(hatchery, CANCEL_SLOT)));
             Assertions.assertSame(ActionVerdict.ALLOWED, actions.cancelConstruction(cancelBuild.getPreview(), hatchery));
             Assertions.assertSame(ActionVerdict.ALLOWED, actions.cancelConstruction(cancelMorph.getPreview(), hatchery));
             Assertions.assertEquals(ScrUnitIds.ZERG_HATCHERY, hatchery.getUnitId());

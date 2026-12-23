@@ -12,6 +12,7 @@ import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.order.OrderSystem;
 import org.fogofwarlabs.sc4j.engine.order.OrderTarget;
 import org.fogofwarlabs.sc4j.engine.order.OrderValidator;
+import org.fogofwarlabs.sc4j.engine.order.QueuedOrder;
 import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
 import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
@@ -38,6 +39,9 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 
 /**
  * Issues, queues and activates the orders of units: the untargeted orders that replace a queue, the runtime orders that replace or extend a queue,
@@ -384,6 +388,34 @@ public final class ScrOrderSystem implements OrderSystem, SnapshotContributor {
         }
 
         return count;
+    }
+
+    /**
+     * Returns the orders queued after a unit's current order, first to last. The list is a new read-only list; its queued orders are valid until
+     * the unit's orders change.
+     * <p>
+     * The queued orders read the unit's native order queue; an order whose order BYTE is outside {@code orders.dat} has no order type and is
+     * left out.
+     *
+     * @param unit the unit
+     * @return the queued orders, empty if the unit has none
+     * @throws IllegalArgumentException if the unit is not an SC:R unit
+     * @throws IllegalStateException    if the system is not attached
+     */
+    @Override
+    public @NotNull List<@NotNull QueuedOrder> getQueuedOrders(org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit unit) {
+        TypeRegistry<UnitType> unitTypes = this.requireGame().getEngineGame().getContent().getDefinition().getTypes(UnitType.KIND);
+        List<QueuedOrder> queued = new ArrayList<>();
+
+        for (OrderPool.Order order = Unit.of(unit).getFirstOrder(); order != null; order = order.getNext()) {
+            OrderType type = order.getType();
+
+            if (type != null) {
+                queued.add(new ScrQueuedOrder(order, type, unitTypes));
+            }
+        }
+
+        return Collections.unmodifiableList(queued);
     }
 
     /**
