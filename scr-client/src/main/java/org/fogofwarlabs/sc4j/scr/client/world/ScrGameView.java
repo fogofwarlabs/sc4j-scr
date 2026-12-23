@@ -12,6 +12,7 @@ import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
 import org.fogofwarlabs.sc4j.engine.game.ControllerKind;
 import org.fogofwarlabs.sc4j.engine.game.PlayerRelations;
 import org.fogofwarlabs.sc4j.engine.game.PlayerSlot;
+import org.fogofwarlabs.sc4j.engine.game.Team;
 import org.fogofwarlabs.sc4j.engine.movement.Direction;
 import org.fogofwarlabs.sc4j.engine.movement.DirectionResolution;
 import org.fogofwarlabs.sc4j.engine.player.Player;
@@ -1204,7 +1205,7 @@ public final class ScrGameView implements GameView {
             int color = colorIndex >= 0 && colorIndex < PLAYER_COLORS.length ? PLAYER_COLORS[colorIndex]
                                                                              : PLAYER_COLORS[Math.floorMod(index, PLAYER_COLORS.length)];
 
-            view = new PlayerView(player, slot != null ? slot.getFaction() : null, slot != null ? slot.getTeam() : 0,
+            view = new PlayerView(player, slot != null ? slot.getFaction() : null, slot != null ? slot.getTeam() : Team.of(0),
                                   slot != null ? slot.getControllerKind() : ControllerKind.NEUTRAL, colorIndex, color);
 
             this.playerViews[index] = view;

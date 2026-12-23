@@ -135,7 +135,7 @@ final class ScrRoomResolutionTest {
             LockstepPeer member = slot.getMember();
 
             Assertions.assertEquals(record.getType() == PlayerTypes.HUMAN, member != null);
-            Assertions.assertEquals(record.getTeam(), slot.getTeam());
+            Assertions.assertEquals(record.getTeam(), slot.getTeam().getNumber());
             Assertions.assertEquals(expected.getColors()[slot.getIndex()], slot.getColorIndex());
 
             if (member != null) {

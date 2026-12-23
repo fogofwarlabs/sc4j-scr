@@ -338,7 +338,7 @@ public final class ScrRoomRules implements RoomRules {
         int ownIndex = own == null ? -1 : own.getIndex();
 
         if (change instanceof RoomChange.SetTeam team) {
-            return team.getSlotIndex() == ownIndex ? this.applyForce(changedTable, room, ownIndex, team.getTeam()) : null;
+            return team.getSlotIndex() == ownIndex ? this.applyForce(changedTable, room, ownIndex, team.getTeam().getNumber()) : null;
         }
 
         if (change instanceof RoomChange.Observe) {

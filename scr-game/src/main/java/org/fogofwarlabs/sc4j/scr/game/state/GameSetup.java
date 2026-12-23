@@ -502,7 +502,7 @@ public final class GameSetup {
             Player player = this.players[slotId];
 
             if (player != null && player.getType() != PlayerTypes.NONE && player.getType() != PlayerTypes.CLOSED) {
-                setup.addPlayer(new PlayerSlot(slotId, getControllerKind(player.getType()), player.getTeam() & BYTE_MASK,
+                setup.addPlayer(new PlayerSlot(slotId, getControllerKind(player.getType()), Team.of(player.getTeam() & BYTE_MASK),
                                                player.getColor() & BYTE_MASK, ScrNativeIds.raceOf(player.getRace() & BYTE_MASK)));
             }
         }

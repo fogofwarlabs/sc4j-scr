@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.scr.net.room;
 
 import org.fogofwarlabs.sc4j.beaconlink.api.HostedRoom;
 import org.fogofwarlabs.sc4j.engine.game.GameOptions;
+import org.fogofwarlabs.sc4j.engine.game.Team;
 import org.fogofwarlabs.sc4j.engine.net.lobby.*;
 import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrRaces;
@@ -72,7 +73,7 @@ final class ScrRoomRulesTest {
 
         room.getNativeTable().swapSlots(source, target);
 
-        Assertions.assertTrue(room.request(JOINER, RoomChange.team(room.getSlot(source), FIRST_FORCE)));
+        Assertions.assertTrue(room.request(JOINER, RoomChange.team(room.getSlot(source), Team.of(FIRST_FORCE))));
         Assertions.assertEquals(target, room.getSlotIndex(JOINER));
         room.assertSameTable();
 
@@ -85,7 +86,7 @@ final class ScrRoomRulesTest {
 
             room.getNativeTable().moveSlot(source, target);
 
-            Assertions.assertTrue(room.request(JOINER, RoomChange.team(room.getSlot(source), SECOND_FORCE)));
+            Assertions.assertTrue(room.request(JOINER, RoomChange.team(room.getSlot(source), Team.of(SECOND_FORCE))));
             Assertions.assertEquals(target, room.getSlotIndex(JOINER));
             room.assertSameTable();
         }
@@ -102,13 +103,13 @@ final class ScrRoomRulesTest {
         int ownTeam = room.getNativeTable().getRecord(source).getTeam();
         int otherTeam = ownTeam == FIRST_FORCE ? SECOND_FORCE : FIRST_FORCE;
 
-        Assertions.assertFalse(room.request(JOINER, RoomChange.team(room.getSlot(source), ownTeam)));
+        Assertions.assertFalse(room.request(JOINER, RoomChange.team(room.getSlot(source), Team.of(ownTeam))));
 
         int target = room.getNativeTable().reserveMoveSlot(source, otherTeam, new boolean[LobbyTable.RECORDS]);
 
         room.getNativeTable().swapSlots(source, target);
 
-        Assertions.assertTrue(room.request(JOINER, RoomChange.team(room.getSlot(source), otherTeam)));
+        Assertions.assertTrue(room.request(JOINER, RoomChange.team(room.getSlot(source), Team.of(otherTeam))));
         Assertions.assertEquals(target, room.getSlotIndex(JOINER));
         room.assertSameTable();
 
@@ -189,7 +190,7 @@ final class ScrRoomRulesTest {
         RoomSlot joinerSlot = room.getSlot(room.getSlotIndex(JOINER));
 
         Assertions.assertFalse(room.request(JOINER, RoomChange.faction(hostSlot, ScrRaces.ZERG)));
-        Assertions.assertFalse(room.request(JOINER, RoomChange.team(hostSlot, SECOND_FORCE)));
+        Assertions.assertFalse(room.request(JOINER, RoomChange.team(hostSlot, Team.of(SECOND_FORCE))));
         Assertions.assertFalse(room.request(JOINER, RoomChange.takeSlot(room.getSlot(OPEN_PLAYER_SLOT))));
         Assertions.assertFalse(room.request(HOST, RoomChange.options(GameOptions.DEFAULTS)));
         // The map fixes the race of the joiner's Terran slot.
