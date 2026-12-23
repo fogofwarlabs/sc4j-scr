@@ -1,12 +1,13 @@
 package org.fogofwarlabs.sc4j.scr.game.ai;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.production.ClearCause;
 import org.fogofwarlabs.sc4j.engine.production.QueueEntryClearedEvent;
-import org.fogofwarlabs.sc4j.engine.production.QueueEntryMovedEvent;
 import org.fogofwarlabs.sc4j.scr.game.ability.TransportLoadedEvent;
 import org.fogofwarlabs.sc4j.scr.game.movement.PickupRequestingEvent;
 import org.fogofwarlabs.sc4j.scr.game.order.DisabledOrderReachedEvent;
 import org.fogofwarlabs.sc4j.scr.game.order.OrderTimerElapsedEvent;
+import org.fogofwarlabs.sc4j.scr.game.production.ScrClearCauses;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.ScrEvents;
 import org.fogofwarlabs.sc4j.scr.game.unit.BuildingDestroyedEvent;
@@ -72,35 +73,25 @@ public final class ComputerHooks {
     }
 
     /**
-     * Called when a queue entry moved.
-     * <p>
-     * The building record of a computer producer moves the request kind and town of the slot with the entry.
-     *
-     * @param event the event
-     * @throws IllegalArgumentException if the producer is not an SC:R unit
-     */
-    public void onQueueEntryMoved(@NotNull QueueEntryMovedEvent event) {
-        ComputerUnitRecord record = Unit.of(event.getProducer()).getComputerRecord();
-        int slot = event.getSlot();
-        int sourceSlot = event.getSourceSlot();
-
-        if (record != null && record.getKind() == ComputerUnitRecord.KIND_BUILDING) {
-            record.queueKinds[slot]   = record.queueKinds[sourceSlot];
-            record.queueTargets[slot] = record.queueTargets[sourceSlot];
-        }
-    }
-
-    /**
      * Called when a queue slot became empty.
      * <p>
-     * The building record of a computer producer clears the request kind and town of the slot
-     * ({@link ComputerPlayerPhase#notifyQueueSlotCleared}).
+     * When the unit of the entry was made ({@link ClearCause#PRODUCED}) or could not be placed ({@link ScrClearCauses#PLACEMENT_FAILED}), the
+     * building record of a computer producer clears the request kind and town of the build queue slot, the queue index plus the slot without
+     * wrapping ({@link ComputerPlayerPhase#notifyQueueSlotCleared}); other causes leave the record.
      *
      * @param event the event
      * @throws IllegalArgumentException if the producer is not an SC:R unit
      */
     public void onQueueEntryCleared(@NotNull QueueEntryClearedEvent event) {
-        ComputerPlayerPhase.notifyQueueSlotCleared(Unit.of(event.getProducer()), event.getSlot());
+        ClearCause cause = event.getCause();
+
+        if (cause != ClearCause.PRODUCED && cause != ScrClearCauses.PLACEMENT_FAILED) {
+            return;
+        }
+
+        Unit producer = Unit.of(event.getProducer());
+
+        ComputerPlayerPhase.notifyQueueSlotCleared(producer, producer.getBuildQueueIndex() + event.getSlot());
     }
 
     /**

@@ -5,7 +5,6 @@ import org.fogofwarlabs.sc4j.engine.event.EventBus;
 import org.fogofwarlabs.sc4j.engine.event.EventType;
 import org.fogofwarlabs.sc4j.engine.game.GameDefinition;
 import org.fogofwarlabs.sc4j.engine.production.QueueEntryClearedEvent;
-import org.fogofwarlabs.sc4j.engine.production.QueueEntryMovedEvent;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.game.ability.TransportLoadedEvent;
 import org.fogofwarlabs.sc4j.scr.game.ability.TransportSizingEvent;
@@ -24,7 +23,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Checks that the SC:R definition listens to every SC:R event and to the engine events the SC:R systems publish, and that a listener a mod adds
+ * Checks that the SC:R definition listens to every SC:R event and to the engine events the SC:R listeners react to, and that a listener a mod adds
  * runs after the SC:R listeners, in registration order.
  */
 final class ScrEventsTest {
@@ -36,10 +35,10 @@ final class ScrEventsTest {
         EventBus events = game.getEngineGame().getEvents();
         List<EventType<?>> types = List.of(ScrUnitCompletedEvent.TYPE, UnitOwnerLeaveStartedEvent.TYPE, UnitAdoptedEvent.TYPE,
                                            ScrUnitOwnerChangedEvent.TYPE, BuildingDestroyedEvent.TYPE, UnitDeathStartedEvent.TYPE,
-                                           UnitRemainingEvent.TYPE, TerrainReleasingEvent.TYPE, QueueEntryMovedEvent.TYPE,
-                                           QueueEntryClearedEvent.TYPE, DisabledOrderReachedEvent.TYPE, OrderTimerElapsedEvent.TYPE,
-                                           PickupRequestingEvent.TYPE, TransportLoadedEvent.TYPE, BurrowedTimerElapsedEvent.TYPE,
-                                           TransportSizingEvent.TYPE, UnitBlockingEvent.TYPE, PlacementExemptingEvent.TYPE);
+                                           UnitRemainingEvent.TYPE, TerrainReleasingEvent.TYPE, QueueEntryClearedEvent.TYPE,
+                                           DisabledOrderReachedEvent.TYPE, OrderTimerElapsedEvent.TYPE, PickupRequestingEvent.TYPE,
+                                           TransportLoadedEvent.TYPE, BurrowedTimerElapsedEvent.TYPE, TransportSizingEvent.TYPE,
+                                           UnitBlockingEvent.TYPE, PlacementExemptingEvent.TYPE);
 
         for (EventType<?> type : types) {
             Assertions.assertTrue(events.getChannel(type).isListened(), type.getName());

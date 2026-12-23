@@ -1,12 +1,14 @@
 package org.fogofwarlabs.sc4j.scr.game.unit;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.production.ClearCause;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
 import org.fogofwarlabs.sc4j.scr.data.type.constant.SoundIds;
 import org.fogofwarlabs.sc4j.scr.data.type.constant.SpriteIds;
 import org.fogofwarlabs.sc4j.scr.data.type.constant.UnitTypeFlags;
+import org.fogofwarlabs.sc4j.scr.game.ai.ComputerPlayerPhase;
 import org.fogofwarlabs.sc4j.scr.game.creep.CreepField;
 import org.fogofwarlabs.sc4j.scr.game.extension.ScrSimulationPlugins;
 import org.fogofwarlabs.sc4j.scr.game.movement.MovementStates;
@@ -102,7 +104,9 @@ public final class UnitLifecycle {
      * entries are refunded unless they are buildings; then, from the canceled slot onward, each circular slot takes the following slot's type
      * until an empty slot is met or the fifth slot is reached, and the final slot becomes empty.
      * <p>
-     * Each move announces the moved queue entry, so a computer player's building record moves its per-slot request kind and target too.
+     * The cancelled entry is announced after its refund, before the later entries move ({@link ClearCause#CANCELLED}). Each move of a slot moves
+     * the per-slot request kind and target of a computer player's building record too ({@link ComputerPlayerPhase#notifyQueueSlotMoved}), and a
+     * moved entry is announced; the announced slots are counted from the queue head.
      *
      * @param unit             the producing unit
      * @param index            the zero-based entry from the queue head
@@ -134,18 +138,28 @@ public final class UnitLifecycle {
             player.setGas(player.getGas() + refundTypes.getGasCost(queuedType));
         }
 
+        this.game.getScrEvents().notifyQueueSlotCleared(unit, index, ClearCause.CANCELLED);
+
+        int position = index;
+
         for (int remaining = Unit.BUILD_QUEUE_SLOTS - 1 - index; remaining > 0; remaining--) {
             if (unit.getBuildQueueUnitType(slot) == ScrUnitIds.NONE) {
                 break;
             }
 
             int next = (slot + 1) % Unit.BUILD_QUEUE_SLOTS;
+            int movedType = unit.getBuildQueueUnitType(next);
 
-            // A computer player's building record moves its per-slot request kind and target with the queue entry.
-            this.game.getScrEvents().notifyQueueSlotMoved(unit, slot, next);
-            unit.setBuildQueueUnitType(slot, unit.getBuildQueueUnitType(next));
+            ComputerPlayerPhase.notifyQueueSlotMoved(unit, slot, next);
+
+            if (movedType != ScrUnitIds.NONE) {
+                this.game.getScrEvents().notifyQueueSlotMoved(unit, position, position + 1);
+            }
+
+            unit.setBuildQueueUnitType(slot, movedType);
 
             slot = next;
+            position++;
         }
 
         unit.setBuildQueueUnitType(slot, ScrUnitIds.NONE);

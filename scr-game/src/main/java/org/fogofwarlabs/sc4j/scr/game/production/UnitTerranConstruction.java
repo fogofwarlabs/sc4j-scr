@@ -20,6 +20,7 @@ import org.fogofwarlabs.sc4j.scr.game.presentation.NotificationEvents;
 import org.fogofwarlabs.sc4j.scr.game.sprite.Sprite;
 import org.fogofwarlabs.sc4j.scr.game.sprite.script.IscriptExecutor;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
+import org.fogofwarlabs.sc4j.scr.game.state.ScrEvents;
 import org.fogofwarlabs.sc4j.scr.game.terrain.RegionPathSearch;
 import org.fogofwarlabs.sc4j.scr.game.terrain.TerrainContours;
 import org.fogofwarlabs.sc4j.scr.game.unit.*;
@@ -231,7 +232,8 @@ public final class UnitTerranConstruction {
      * <p>
      * The cost is charged only when the SCV can move, is within {@code 128} pixels of the site, and supply, resources and placement permit the
      * building. The SCV clears its ground-unit flag, raises sprite elevation and continues with {@link ScrOrderIds#CONSTRUCTING_BUILDING}; then the
-     * local building placement is checked again ({@link LocalInterfaceMode#recheckPlacement}).
+     * local building placement is checked again ({@link LocalInterfaceMode#recheckPlacement}). The placed building is announced last
+     * ({@link ScrEvents#notifyConstructionStarted}).
      *
      * @param builder          the SCV executing {@link ScrOrderIds#PLACE_BUILDING}
      * @param instructionLimit the order, creation, ownership, morph and image budget
@@ -355,6 +357,7 @@ public final class UnitTerranConstruction {
         this.game.getInterfaceLink().getLocalInterfaceMode().recheckPlacement();
         this.game.getOrders().issueUntargeted(building, ScrOrderIds.INCOMPLETE_BUILDING, instructionLimit);
         this.game.getComputerUnits().notifyCreated(builder, building, instructionLimit);
+        this.game.getScrEvents().notifyConstructionStarted(builder, building);
     }
 
     /**
@@ -620,7 +623,8 @@ public final class UnitTerranConstruction {
     /**
      * Advances construction hit points and build time, completing the building when no build time remains.
      * <p>
-     * A completed grounded Terran building connects a neutral add-on at its add-on position.
+     * A completed grounded Terran building connects a neutral add-on at its add-on position. A completed {@code units.dat} building is announced
+     * last ({@link ScrEvents#notifyConstructionCompleted}).
      *
      * @param building         the incomplete building
      * @param instructionLimit the hit point image, completion and add-on connection budget
@@ -654,6 +658,8 @@ public final class UnitTerranConstruction {
             (this.game.requireGameData().getUnitTypes().getGroupFlags(building.getUnitId()) & UnitGroupFlags.TERRAN) != 0) {
             this.game.getUnitAddons().findAndConnect(building, instructionLimit);
         }
+
+        this.game.getScrEvents().notifyConstructionCompleted(building);
     }
 
     /**

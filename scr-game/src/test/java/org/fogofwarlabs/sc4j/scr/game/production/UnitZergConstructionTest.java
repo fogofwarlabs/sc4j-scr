@@ -2,6 +2,12 @@ package org.fogofwarlabs.sc4j.scr.game.production;
 
 import org.fogofwarlabs.sc4j.engine.action.ActionRequest;
 import org.fogofwarlabs.sc4j.engine.action.ActionVerdict;
+import org.fogofwarlabs.sc4j.engine.event.EventBus;
+import org.fogofwarlabs.sc4j.engine.game.GameDefinition;
+import org.fogofwarlabs.sc4j.engine.game.system.SystemContext;
+import org.fogofwarlabs.sc4j.engine.production.ConstructionCancelledEvent;
+import org.fogofwarlabs.sc4j.engine.production.ConstructionCompletedEvent;
+import org.fogofwarlabs.sc4j.engine.production.ConstructionStartedEvent;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
@@ -24,6 +30,8 @@ import org.fogofwarlabs.sc4j.scr.game.frame.GameFrameScenario;
 import org.fogofwarlabs.sc4j.scr.game.order.OrderPool;
 import org.fogofwarlabs.sc4j.scr.game.order.UnitSelection;
 import org.fogofwarlabs.sc4j.scr.game.player.Player;
+import org.fogofwarlabs.sc4j.scr.game.player.PlayerRelations;
+import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTypes;
 import org.fogofwarlabs.sc4j.scr.game.player.ProductionStatistics;
 import org.fogofwarlabs.sc4j.scr.game.player.UnitAccounting;
@@ -40,6 +48,7 @@ import org.fogofwarlabs.sc4j.scr.game.terrain.TerrainContours;
 import org.fogofwarlabs.sc4j.scr.game.test.PlayerProgressTestUtils;
 import org.fogofwarlabs.sc4j.scr.game.unit.*;
 import org.fogofwarlabs.sc4j.scr.game.unit.finder.UnitSpatialIndex;
+import org.fogofwarlabs.sc4j.scr.game.visibility.SightCoverage;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.AfterAll;
@@ -48,12 +57,14 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.List;
 
 /**
  * Checks the Zerg building morph lifecycle, the Drone build of an emptied queue slot, the messages of a failed Drone build, the refund and the
- * order capacity test of a cancelled Egg, the queue slot clear of a cancelled Cocoon, and the exit test and the placement sound of a cancelled Nydus
- * Canal.
+ * order capacity test of a cancelled Egg, the queue slot clear of a cancelled Cocoon, the exit test and the placement sound of a cancelled Nydus
+ * Canal, and where the Zerg construction announces its started, completed and cancelled buildings.
  * <p>
  * The units.dat memory layout is the contract of the Drone build test, because replays reproduce the value it gives: the construction image of the
  * empty type {@code 228} is the Unit Direction bytes of types {@code 0..3}, an images.dat entry past the images.dat memory. The same holds for the
@@ -79,6 +90,11 @@ final class UnitZergConstructionTest {
      */
     private static final int NYDUS_X = HATCHERY_TILE * TerrainTileset.TILE_SIZE;
     private static final int NYDUS_Y = HATCHERY_TILE * TerrainTileset.TILE_SIZE;
+    /**
+     * The center of the Nydus exit site, {@code 8} tiles right of the canal.
+     */
+    private static final int NYDUS_EXIT_X = NYDUS_X + 8 * TerrainTileset.TILE_SIZE;
+    private static final int NYDUS_EXIT_Y = NYDUS_Y;
 
     /**
      * The pool slot of the unit that stands in for a Nydus Canal's exit, a free slot of the world's unit pool.
@@ -245,11 +261,23 @@ final class UnitZergConstructionTest {
      */
     private static final @NotNull String DAT_MEMORY_FAILURE = "outside the DAT memory";
 
+    /**
+     * The construction events the listeners heard.
+     */
+    private static final @NotNull List<String> HEARD = new ArrayList<>();
+
     private static @Nullable GameData gameData;
 
     @BeforeAll
     static void loadGameData() throws IOException {
-        gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute());
+        GameData installed = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute());
+        GameDefinition.Builder definition = Game.register(new GameDefinition.Builder());
+
+        installed.registerContent(definition);
+        definition.addEventListeners(UnitZergConstructionTest::addRecorders);
+        installed.setGameDefinition(definition.build());
+
+        gameData = installed;
     }
 
     @AfterAll
@@ -259,6 +287,16 @@ final class UnitZergConstructionTest {
         }
     }
 
+
+    /**
+     * Adds a listener of each construction event that records the event.
+     */
+    private static void addRecorders(@NotNull SystemContext context, @NotNull EventBus events) {
+        events.addListener(ConstructionStartedEvent.TYPE,
+                           event -> HEARD.add("started " + event.getBuilder().getIndex() + " " + event.getBuilding().getIndex()));
+        events.addListener(ConstructionCompletedEvent.TYPE, event -> HEARD.add("completed " + event.getBuilding().getIndex()));
+        events.addListener(ConstructionCancelledEvent.TYPE, event -> HEARD.add("cancelled " + event.getBuilding().getIndex()));
+    }
 
     private static @NotNull Game createWorld() throws IOException {
         int[] tiles = new int[MAP_TILE_COUNT];
@@ -399,6 +437,27 @@ final class UnitZergConstructionTest {
         return drone;
     }
 
+    /**
+     * Gives the game the sight of each player alone and the relations of the test player and the neutral player, which a created unit and an
+     * ownership change read.
+     */
+    private static void initializeSightAndRelations(@NotNull Game game) {
+        SightCoverage sight = new SightCoverage(MAP_DIMENSION);
+        int[] sharedVisionMasks = new int[PlayerTable.PLAYER_SLOTS];
+        int[] playerTypes = new int[PlayerTable.PLAYER_SLOTS];
+
+        for (int index = 0; index < sharedVisionMasks.length; index++) {
+            sharedVisionMasks[index] = 1 << index;
+        }
+
+        playerTypes[PLAYER]                        = PlayerTypes.HUMAN;
+        playerTypes[PlayerTable.NEUTRAL_PLAYER_ID] = PlayerTypes.RESCUE_PASSIVE;
+
+        sight.setSharedVisionMasks(sharedVisionMasks);
+        game.setSightCoverage(sight);
+        game.getPlayerTable().setPlayerRelations(new PlayerRelations(playerTypes, false, false, false));
+    }
+
     private static void setQueueSlot(@NotNull Unit unit, int slot, int unitType) {
         switch (slot) {
             case Unit.FIRST_QUEUE_SLOT -> unit.setFirstBuildQueueType(unitType);
@@ -482,8 +541,10 @@ final class UnitZergConstructionTest {
         Assertions.assertEquals(LAIR_TYPE, hatchery.getFirstBuildQueueType());
         Assertions.assertEquals(ZERG_BUILDING_MORPH_ORDER, hatchery.getPrimaryOrder());
 
+        HEARD.clear();
         game.getUnitConstruction().startZergBuildingMorph(hatchery, INSTRUCTION_LIMIT);
 
+        Assertions.assertEquals(List.of("started " + hatchery.getIndex() + " " + hatchery.getIndex()), HEARD);
         Assertions.assertEquals(STARTING_MINERALS - units.get("Mineral Cost", ScrUnitIds.ZERG_LAIR), player.getMinerals());
         Assertions.assertEquals(STARTING_GAS - units.get("Vespene Cost", ScrUnitIds.ZERG_LAIR), player.getGas());
         Assertions.assertEquals(0, hatchery.getStatus() & UnitStatusFlags.COMPLETED);
@@ -502,8 +563,10 @@ final class UnitZergConstructionTest {
         Assertions.assertEquals(hitPoints, hatchery.getHitPoints());
 
         hatchery.setOrderSignal(hatchery.getOrderSignal() | Unit.ORDER_SIGNAL_ANIMATION_DONE);
+        HEARD.clear();
         game.getUnitConstruction().updateZergMorphing(hatchery, INSTRUCTION_LIMIT);
 
+        Assertions.assertEquals(List.of("completed " + hatchery.getIndex()), HEARD);
         Assertions.assertEquals(LAIR_TYPE, hatchery.getUnitId());
         Assertions.assertEquals(HATCHERY_TYPE, hatchery.getPreviousUnitType());
         Assertions.assertEquals(COMPLETED_FLAG, hatchery.getStatus() & UnitStatusFlags.COMPLETED);
@@ -782,6 +845,116 @@ final class UnitZergConstructionTest {
         Assertions.assertEquals(minerals, player.getMinerals());
         Assertions.assertEquals(NYDUS_CANAL_TYPE, canal.getUnitId());
         Assertions.assertEquals(0, canal.getStatus() & UnitStatusFlags.COMPLETED);
+    }
+
+    @Test
+    void cancelled_building_morph_should_be_announced_after_its_start() throws IOException {
+        Game game = createWorld();
+        UnitPool pool = game.getUnitSystem().getUnitPool();
+
+        Assertions.assertNotNull(pool);
+
+        Unit hatchery = pool.getUnit(UNIT_POOL_INDEX);
+
+        UnitStorageConstructor.clearBeforeInnerInitialization(hatchery);
+
+        Assertions.assertTrue(game.getUnitInitializer().initialize(hatchery,
+                                                                   ScrUnitIds.ZERG_HATCHERY,
+                                                                   HATCHERY_X, HATCHERY_Y,
+                                                                   PLAYER,
+                                                                   INSTRUCTION_LIMIT));
+        hatchery.setStatus(hatchery.getStatus() | UnitStatusFlags.COMPLETED);
+        hatchery.setPrimaryOrder(ScrOrderIds.ZERG_BUILDING_MORPH);
+        hatchery.setBuildQueueIndex(Unit.FIRST_QUEUE_SLOT);
+        setQueueSlot(hatchery, Unit.FIRST_QUEUE_SLOT, ScrUnitIds.ZERG_LAIR);
+
+        for (int slot = Unit.SECOND_QUEUE_SLOT; slot < Unit.BUILD_QUEUE_SLOTS; slot++) {
+            setQueueSlot(hatchery, slot, ScrUnitIds.NONE);
+        }
+
+        HEARD.clear();
+        game.getUnitConstruction().startZergBuildingMorph(hatchery, INSTRUCTION_LIMIT);
+
+        Assertions.assertEquals(List.of("started " + hatchery.getIndex() + " " + hatchery.getIndex()), HEARD);
+
+        HEARD.clear();
+
+        Assertions.assertTrue(game.getUnitConstruction().cancelBuildingUnit(hatchery, INSTRUCTION_LIMIT));
+        Assertions.assertEquals(List.of("cancelled " + hatchery.getIndex()), HEARD);
+        Assertions.assertEquals(HATCHERY_TYPE, hatchery.getUnitId());
+    }
+
+    @Test
+    void drone_built_building_should_be_announced_with_the_drone_as_its_builder_and_when_it_is_cancelled() throws IOException {
+        Game game = createWorld();
+
+        HEARD.clear();
+
+        Unit canal = createIncompleteNydusCanal(game);
+
+        Assertions.assertEquals(List.of("started " + canal.getIndex() + " " + canal.getIndex()), HEARD);
+
+        HEARD.clear();
+
+        Assertions.assertTrue(game.getUnitConstruction().cancelBuildingUnit(canal, INSTRUCTION_LIMIT));
+        Assertions.assertEquals(List.of("cancelled " + canal.getIndex()), HEARD);
+        Assertions.assertEquals(DRONE_TYPE, canal.getUnitId());
+    }
+
+    @Test
+    void extractor_should_be_announced_with_the_drone_as_its_builder() throws IOException {
+        Game game = createWorld();
+        Unit drone = createNydusCanalDrone(game, false);
+        UnitPool pool = game.getUnitSystem().requireUnitPool();
+        UnitCreationContext context = game.getUnitSystem().getUnitCreationContext();
+        UnitAccounting accounting = game.getPlayerTable().getUnitAccounting();
+
+        Assertions.assertNotNull(context);
+        Assertions.assertNotNull(accounting);
+
+        // The geyser is created in its owner's list, which the ownership change of the geyser moves it out of.
+        pool.commitInitializedUnit(drone);
+
+        Unit geyser = game.getUnitStorageConstructor().create(context,
+                                                              accounting,
+                                                              ScrUnitIds.RESOURCE_VESPENE_GEYSER,
+                                                              NYDUS_X, NYDUS_Y,
+                                                              PlayerTable.NEUTRAL_PLAYER_ID,
+                                                              0,
+                                                              INSTRUCTION_LIMIT);
+
+        Assertions.assertNotNull(geyser);
+
+        setQueueSlot(drone, Unit.FIRST_QUEUE_SLOT, ScrUnitIds.ZERG_EXTRACTOR);
+        drone.setOrderTargetUnit(geyser);
+        initializeSightAndRelations(game);
+        HEARD.clear();
+        game.getUnitConstruction().buildDrone(drone, INSTRUCTION_LIMIT);
+
+        Assertions.assertEquals(ScrUnitIds.ZERG_EXTRACTOR, geyser.getUnitId());
+        Assertions.assertEquals(List.of("started " + drone.getIndex() + " " + geyser.getIndex()), HEARD);
+    }
+
+    @Test
+    void nydus_exit_should_be_announced_with_its_canal_as_the_builder() throws IOException {
+        Game game = createWorld();
+        Unit canal = createIncompleteNydusCanal(game);
+        CreepField creep = game.getCreepField();
+
+        Assertions.assertNotNull(creep);
+
+        initializeSightAndRelations(game);
+        creep.fillMoved(game, ScrUnitIds.ZERG_NYDUS_CANAL, NYDUS_EXIT_X, NYDUS_EXIT_Y);
+        canal.setOrderTargetX(NYDUS_EXIT_X);
+        canal.setOrderTargetY(NYDUS_EXIT_Y);
+        HEARD.clear();
+        game.getUnitNydus().updateBuildExit(canal, INSTRUCTION_LIMIT);
+
+        Unit exit = canal.getNydusExit();
+
+        Assertions.assertNotNull(exit);
+        Assertions.assertSame(canal, exit.getNydusExit());
+        Assertions.assertEquals(List.of("started " + canal.getIndex() + " " + exit.getIndex()), HEARD);
     }
 
     @Test

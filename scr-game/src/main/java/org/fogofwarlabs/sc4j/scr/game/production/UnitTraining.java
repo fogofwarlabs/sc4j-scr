@@ -15,6 +15,7 @@ import org.fogofwarlabs.sc4j.scr.game.presentation.NotificationEvents;
 import org.fogofwarlabs.sc4j.scr.game.sprite.Sprite;
 import org.fogofwarlabs.sc4j.scr.game.sprite.script.IscriptExecutor;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
+import org.fogofwarlabs.sc4j.scr.game.state.ScrEvents;
 import org.fogofwarlabs.sc4j.scr.game.unit.*;
 import org.jetbrains.annotations.NotNull;
 
@@ -42,7 +43,9 @@ public final class UnitTraining {
 
     /**
      * Creates the queued unit and advances its incomplete construction state. Completes placement and dispatches the producer rally order before
-     * consuming the queue slot.
+     * consuming the queue slot. The emptied current slot is announced before the queue index moves, the made unit after its entry left the queue
+     * ({@link ScrEvents#notifyQueueSlotCleared}, {@link ScrEvents#notifyUnitProduced}); a unit that cannot be placed is cancelled and its slot
+     * announced as {@link ScrClearCauses#PLACEMENT_FAILED}.
      *
      * @param producer         the unit executing the {@link ScrOrderIds#TRAIN} secondary order
      * @param instructionLimit the creation, animation, hit point image, completion, cancellation and order budget
@@ -165,7 +168,7 @@ public final class UnitTraining {
 
                 if (producer.getBuildQueueUnitType(queueIndex) != ScrUnitIds.NONE) {
                     this.game.getUnitConstruction().cancelBuildingUnit(worker, instructionLimit);
-                    this.game.getScrEvents().notifyQueueSlotCleared(producer, queueIndex, ClearCause.CANCELLED);
+                    this.game.getScrEvents().notifyQueueSlotCleared(producer, 0, ScrClearCauses.PLACEMENT_FAILED);
 
                     producer.setBuildQueueUnitType(queueIndex, ScrUnitIds.NONE);
                     producer.setBuildQueueIndex((queueIndex + 1) % Unit.BUILD_QUEUE_SLOTS);
@@ -197,15 +200,15 @@ public final class UnitTraining {
                 this.game.getUnitRally().issueRallyOrder(producer, worker, instructionLimit);
             }
 
-            int queueIndex = producer.getBuildQueueIndex();
-
-            this.game.getScrEvents().notifyQueueSlotCleared(producer, queueIndex, ClearCause.PRODUCED);
+            this.game.getScrEvents().notifyQueueSlotCleared(producer, 0, ClearCause.PRODUCED);
 
             UnitLifecycle.clearCurrentQueueSlot(producer);
             producer.setBuildQueueIndex(Byte.toUnsignedInt((byte) (producer.getBuildQueueIndex() + 1)) % Unit.BUILD_QUEUE_SLOTS);
 
             producer.setCurrentBuildUnit(null);
             producer.setSecondaryOrderState(TRAINING_STATE_START);
+
+            this.game.getScrEvents().notifyUnitProduced(producer, worker);
         }
     }
 }

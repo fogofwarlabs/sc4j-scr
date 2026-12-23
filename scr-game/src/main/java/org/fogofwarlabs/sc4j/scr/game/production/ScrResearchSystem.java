@@ -8,6 +8,7 @@ import org.fogofwarlabs.sc4j.engine.content.economy.ResourceCost;
 import org.fogofwarlabs.sc4j.engine.content.type.ContentType;
 import org.fogofwarlabs.sc4j.engine.content.type.TechType;
 import org.fogofwarlabs.sc4j.engine.content.type.UpgradeType;
+import org.fogofwarlabs.sc4j.engine.production.ResearchCompletedEvent;
 import org.fogofwarlabs.sc4j.engine.production.ResearchSystem;
 import org.fogofwarlabs.sc4j.scr.content.ScrNativeIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
@@ -30,7 +31,8 @@ import org.jetbrains.annotations.Nullable;
  * {@link Unit#getUpgradeType()}), their shared remaining time ({@link Unit#getUpgradeResearchTime()}) and the native start and cancel routines
  * ({@link UnitResearch#startResearch}, {@link UnitResearch#startUpgrade}, {@link UnitResearch#cancelResearch(Unit, boolean, int)},
  * {@link UnitResearch#cancelUpgrade(Unit, boolean, int)}), which test and spend or refund the cost themselves. The system holds no state and
- * contributes nothing to the state hash.
+ * contributes nothing to the state hash. The native completion routines announce each finished tech and upgrade once the building's research state
+ * is cleared ({@link ResearchCompletedEvent}, {@link UnitResearch#updateResearch}, {@link UnitResearch#updateUpgrade}).
  * <p>
  * The checks are the native tests without their side effects: the research or upgrade requirements ({@link ScrRequirementSystem#checkResearch},
  * {@link ScrRequirementSystem#checkUpgrade}), a building that already produces, researches or upgrades, and the minerals and gas of the owner.

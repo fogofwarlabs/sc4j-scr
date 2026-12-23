@@ -13,6 +13,7 @@ import org.fogofwarlabs.sc4j.scr.game.production.UnitMorphing;
 import org.fogofwarlabs.sc4j.scr.game.sprite.Sprite;
 import org.fogofwarlabs.sc4j.scr.game.sprite.script.IscriptExecutor;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
+import org.fogofwarlabs.sc4j.scr.game.state.ScrEvents;
 import org.fogofwarlabs.sc4j.scr.game.unit.*;
 import org.fogofwarlabs.sc4j.scr.game.unit.finder.UnitPositioning;
 import org.jetbrains.annotations.NotNull;
@@ -79,7 +80,8 @@ public final class UnitNydus {
      * Creates the incomplete exit at the target and links both ends. A blocked exit site raises the blocked build location error; a failed creation
      * notifies the canal's owner before the order ends.
      * <p>
-     * The links are written after the creep provider is added.
+     * The links are written after the creep provider is added; the started exit is announced after the links, with the canal as its builder
+     * ({@link ScrEvents#notifyConstructionStarted}).
      *
      * @param canal            the completed Nydus Canal
      * @param instructionLimit the creation, construction image and order budget
@@ -140,6 +142,7 @@ public final class UnitNydus {
                               (exit.getStatus() & UnitStatusFlags.COMPLETED) != 0);
             canal.setNydusExit(exit);
             exit.setNydusExit(canal);
+            this.game.getScrEvents().notifyConstructionStarted(canal, exit);
         } else {
             this.game.getUnitStorageConstructor().notifyCreationFailure(canal.getOwnerIndex());
         }
