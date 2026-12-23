@@ -4,7 +4,6 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry;
 import org.fogofwarlabs.sc4j.engine.content.type.WeaponType;
 import org.fogofwarlabs.sc4j.engine.entity.Projectile;
-import org.fogofwarlabs.sc4j.engine.movement.MotionState;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.projectile.ProjectileSystem;
 import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
@@ -35,7 +34,7 @@ import java.io.IOException;
  * <p>
  * The bullets move in the bullet step of the world phases ({@link ProjectilePhase#updateBullets}), which the SC:R frame runs in native order;
  * this system is no tick phase of its own. The motion of the bullets is their flingy state ({@link FlingyEntity}), not the engine motion state
- * columns ({@link #getMotionState} is {@code null}).
+ * columns.
  */
 public final class ScrProjectileSystem implements ProjectileSystem, SnapshotContributor {
     private static @NotNull ProjectilePhase.Bullet requireBullet(@NotNull Projectile projectile) {
@@ -134,14 +133,6 @@ public final class ScrProjectileSystem implements ProjectileSystem, SnapshotCont
         GameFrame frame = this.requireGame().getFrame();
 
         return frame == null ? 0 : frame.getProjectiles().getActiveCount();
-    }
-
-    /**
-     * @return {@code null}
-     */
-    @Override
-    public @Nullable MotionState getMotionState() {
-        return null;
     }
 
     /**
