@@ -4,7 +4,7 @@ import org.fogofwarlabs.sc4j.engine.client.console.ConsoleCommand;
 import org.fogofwarlabs.sc4j.engine.client.console.ConsoleCommandRegistry;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrDialogControlUtils;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrDialogImportUtils;
-import org.fogofwarlabs.sc4j.scr.game.state.Game;
+import org.fogofwarlabs.sc4j.scr.client.world.ScrPresentation;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -78,10 +78,10 @@ public final class TextGivingClientExtension implements ScrClientExtension {
      * Registers {@link #COMMAND_NAME}, which tells whether a game runs.
      *
      * @param registry the slash commands of the client
-     * @param game     supplies the running game, live or a replay, or {@code null} while none runs
+     * @param game     supplies the presentation state of the running game, live or a replay, or {@code null} while none runs
      */
     @Override
-    public void registerCommands(@NotNull ConsoleCommandRegistry registry, @NotNull Supplier<@Nullable Game> game) {
+    public void registerCommands(@NotNull ConsoleCommandRegistry registry, @NotNull Supplier<@Nullable ScrPresentation> game) {
         registry.register(ConsoleCommand.of(COMMAND_NAME, "", "tell whether a game runs")
                                         .whenEmpty("tell whether a game runs", arguments -> game.get() == null ? NO_GAME_REPLY : GAME_REPLY));
     }

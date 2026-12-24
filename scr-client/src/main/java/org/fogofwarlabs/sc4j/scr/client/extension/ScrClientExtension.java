@@ -2,9 +2,9 @@ package org.fogofwarlabs.sc4j.scr.client.extension;
 
 import org.fogofwarlabs.sc4j.engine.client.console.ConsoleCommandRegistry;
 import org.fogofwarlabs.sc4j.engine.mod.ModContext;
+import org.fogofwarlabs.sc4j.scr.client.world.ScrPresentation;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrDialogControlUtils;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrDialogImportUtils;
-import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -74,8 +74,8 @@ public interface ScrClientExtension {
      * draws the game, in the glue screens as well, where no game runs.
      *
      * @param registry the slash commands of the client
-     * @param game     supplies the running game, live or a replay, or {@code null} while none runs
+     * @param game     supplies the presentation state of the running game, live or a replay, or {@code null} while none runs
      */
-    default void registerCommands(@NotNull ConsoleCommandRegistry registry, @NotNull Supplier<@Nullable Game> game) {
+    default void registerCommands(@NotNull ConsoleCommandRegistry registry, @NotNull Supplier<@Nullable ScrPresentation> game) {
     }
 }

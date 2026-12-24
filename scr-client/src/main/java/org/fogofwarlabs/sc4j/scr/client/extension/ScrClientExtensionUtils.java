@@ -2,7 +2,7 @@ package org.fogofwarlabs.sc4j.scr.client.extension;
 
 import org.fogofwarlabs.sc4j.engine.client.console.ConsoleCommandRegistry;
 import org.fogofwarlabs.sc4j.engine.mod.ModContext;
-import org.fogofwarlabs.sc4j.scr.game.state.Game;
+import org.fogofwarlabs.sc4j.scr.client.world.ScrPresentation;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -83,9 +83,9 @@ public final class ScrClientExtensionUtils {
      * Registers the slash commands of every extension in extension order ({@link ScrClientExtension#registerCommands}).
      *
      * @param registry the slash commands of the client
-     * @param game     supplies the running game, live or a replay, or {@code null} while none runs
+     * @param game     supplies the presentation state of the running game, live or a replay, or {@code null} while none runs
      */
-    public static void registerCommands(@NotNull ConsoleCommandRegistry registry, @NotNull Supplier<@Nullable Game> game) {
+    public static void registerCommands(@NotNull ConsoleCommandRegistry registry, @NotNull Supplier<@Nullable ScrPresentation> game) {
         for (ScrClientExtension extension : EXTENSIONS) {
             extension.registerCommands(registry, game);
         }

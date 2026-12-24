@@ -6449,7 +6449,7 @@ public final class Main implements PresentationSink {
                                         })
                                         .availability("live games with the game console.")
                                         .example("/uihotkey b"));
-        ScrClientExtensionUtils.registerCommands(registry, () -> this.session == null ? null : this.session.getGame());
+        ScrClientExtensionUtils.registerCommands(registry, () -> this.session == null ? null : this.session.getPresentation());
 
         return registry;
     }
