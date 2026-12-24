@@ -1,9 +1,11 @@
 package org.fogofwarlabs.sc4j.scr.data.resource;
 
+import org.fogofwarlabs.sc4j.engine.resource.ResourceFiles;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.AssetResolver;
 import org.fogofwarlabs.sc4j.scr.data.format.image.AnimFile;
 import org.fogofwarlabs.sc4j.scr.data.format.image.GrpFile;
+import org.fogofwarlabs.sc4j.scr.data.resource.importer.AnimTextureUtils;
 import org.fogofwarlabs.sc4j.scr.data.resource.importer.GrpSheetUtils;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -21,6 +23,11 @@ import java.io.IOException;
  * The SD frames are read and decoded by the first call and kept ({@link #loadFrames()}, {@link #loadSheet()}); every game shares them.
  */
 public final class ScrModGraphics {
+    /**
+     * The location of the mod files, for diagnostics.
+     */
+    private static final @NotNull String MOD_LOCATION = "mod";
+
     /**
      * Builds {@link ScrModGraphics} instances.
      */
@@ -79,7 +86,39 @@ public final class ScrModGraphics {
         }
     }
 
+    /**
+     * Reads the mod files as resource files, from which the levels of the HD sprite sheets are read ({@link #createAnimationSheet}).
+     */
+    private static final class ModResourceFiles implements ResourceFiles {
+        private final @NotNull ScrModFiles files;
+
+        private ModResourceFiles(@NotNull ScrModFiles files) {
+            this.files = files;
+        }
+
+        /**
+         * @return the location of the files, for diagnostics
+         */
+        @Override
+        public @NotNull String getLocation() {
+            return MOD_LOCATION;
+        }
+
+        /**
+         * Reads one file.
+         *
+         * @param path the path relative to the jar root
+         * @return the file contents
+         * @throws IOException if the path is invalid or the file cannot be read
+         */
+        @Override
+        public byte @NotNull [] read(@NotNull String path) throws IOException {
+            return this.files.readFile(path);
+        }
+    }
+
     private final @NotNull ScrModFiles files;
+    private final @NotNull ResourceFiles animationFiles;
     private final @NotNull String framesPath;
 
     private final @Nullable String hdAnimationPath;
@@ -89,8 +128,9 @@ public final class ScrModGraphics {
     private @Nullable SpriteSheet sheet;
 
     private ScrModGraphics(@NotNull Builder builder) {
-        this.files      = builder.files;
-        this.framesPath = builder.framesPath;
+        this.files          = builder.files;
+        this.animationFiles = new ModResourceFiles(builder.files);
+        this.framesPath     = builder.framesPath;
 
         this.hdAnimationPath  = builder.hdAnimationPath;
         this.hd2AnimationPath = builder.hd2AnimationPath;
@@ -166,5 +206,19 @@ public final class ScrModGraphics {
         String path = this.getAnimationPath(quality);
 
         return path == null ? null : AnimFile.parse(this.files.readFile(path));
+    }
+
+    /**
+     * Creates the HD sprite sheet of the anim file of a graphics mode ({@link AnimTextureUtils#createSheet(AnimFile, ResourceFiles, String)}):
+     * the levels of its layers are ranges of the file, read again from the mod files when they are read.
+     *
+     * @param quality the graphics mode
+     * @return the created HD sprite sheet, or {@code null} if the mod gives no frames of the graphics mode
+     * @throws IOException if the file cannot be read or is not a single-entry HD anim
+     */
+    public @Nullable SpriteSheet createAnimationSheet(AssetResolver.@NotNull AssetSet quality) throws IOException {
+        String path = this.getAnimationPath(quality);
+
+        return path == null ? null : AnimTextureUtils.createSheet(AnimFile.parse(this.files.readFile(path)), this.animationFiles, path);
     }
 }

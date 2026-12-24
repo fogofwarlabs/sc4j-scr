@@ -26,7 +26,7 @@ import java.util.HexFormat;
  *     <li>{@value #ASSET_PREFIX}{@code <quality>/<skin>/<locale>/<path>}: the contents of an asset of a graphics mode ({@code SD}, {@code HD} or
  *     {@code HD2}), skin ({@value #STANDARD_SKIN} for the default assets) and locale ({@value #UNLOCALIZED} for the unlocalized candidates
  *     only), its first locally available candidate;</li>
- *     <li>{@value #TEXTURE_PREFIX}{@code <quality>/<skin>/<imageId>}: the HD texture sheet of an image in a graphics mode
+ *     <li>{@value #TEXTURE_PREFIX}{@code <quality>/<skin>/<imageId>}: the HD sprite sheet of an image in a graphics mode
  *     ({@code HD} or {@code HD2}) and skin ({@value #STANDARD_SKIN} for the default anims);</li>
  *     <li>{@value #SKIN_PREFIX}{@code <quality>/<skin>}: the HD skin of a graphics mode ({@code HD} or {@code HD2}), {@value #STANDARD_SKIN} for
  *     the default anims.</li>
@@ -84,7 +84,7 @@ public final class ScrResourceKeys {
      */
     public static final @NotNull String ENCODED_ASSET_PREFIX = "encoded-asset/";
     /**
-     * The prefix of an HD texture sheet key.
+     * The prefix of an HD sprite sheet key.
      */
     public static final @NotNull String TEXTURE_PREFIX = "texture/";
     /**
@@ -93,7 +93,7 @@ public final class ScrResourceKeys {
     public static final @NotNull String SKIN_PREFIX = "skin/";
 
     /**
-     * The skin segment of a texture sheet, skin or asset key without a skin.
+     * The skin segment of an HD sprite sheet, skin or asset key without a skin.
      */
     public static final @NotNull String STANDARD_SKIN = "standard";
     /**
@@ -254,7 +254,7 @@ public final class ScrResourceKeys {
     }
 
     /**
-     * Creates the key of the HD texture sheet of an image.
+     * Creates the key of the HD sprite sheet of an image.
      *
      * @param quality the graphics mode, {@link AssetResolver.AssetSet#HD} or {@link AssetResolver.AssetSet#HD2}
      * @param skin    the skin folder name, or {@code null} for the default anims

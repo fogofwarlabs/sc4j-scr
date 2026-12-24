@@ -1,26 +1,34 @@
 package org.fogofwarlabs.sc4j.scr.data.resource.importer;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.resource.graphics.PixelLayer;
+import org.fogofwarlabs.sc4j.engine.resource.graphics.LayerRoles;
+import org.fogofwarlabs.sc4j.engine.resource.graphics.PixelStorage;
+import org.fogofwarlabs.sc4j.engine.resource.graphics.SheetLayer;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteFrame;
+import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteLayout;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet;
+import org.fogofwarlabs.sc4j.engine.resource.graphics.build.AtlasPacker;
+import org.fogofwarlabs.sc4j.engine.resource.graphics.build.AtlasPlan;
+import org.fogofwarlabs.sc4j.engine.resource.graphics.build.AtlasRequest;
 import org.fogofwarlabs.sc4j.scr.data.format.image.GrpFile;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.IOException;
 import java.util.ArrayList;
-import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
-import java.util.Map;
+import java.util.Set;
 
 /**
  * Imports a GRP file as an engine {@link SpriteSheet}: the GRP canvas is the frame box with its anchor at the center
  * ({@code width / 2}, {@code height / 2}), each GRP frame is one {@link SpriteFrame} of its encoded rectangle, and the
- * decoded palette indices are one {@link org.fogofwarlabs.sc4j.engine.resource.graphics.PixelFormat#INDEXED_8} layer.
+ * decoded palette indices are one {@link LayerRoles#COLOR} layer of
+ * {@link org.fogofwarlabs.sc4j.engine.resource.graphics.PixelFormat#INDEXED_8} pixels, the frame rectangles packed by an
+ * {@link AtlasPacker}.
  * <p>
  * Palette index {@code 0} is transparent: the RLE runs of every installed GRP cover exactly its nonzero pixels. Frames
  * that share their line data in the GRP (the low {@code 31} bits of the frame data offset, with the same rectangle size)
- * share their pixels in the sheet, so they start at the same pixel offset; a renderer recognizes a repeated frame by it.
+ * share one atlas rectangle, so a renderer recognizes a repeated frame by {@link SpriteFrame#hasSamePixels}.
  * The sheet has no team colour mask and no shadow: SC:R draws them with remapping palettes and draw functions.
  */
 public final class GrpSheetUtils {
@@ -36,13 +44,17 @@ public final class GrpSheetUtils {
      * The bits of a rectangle size in the frame sharing key, above the data offset.
      */
     private static final int SIZE_BITS = 16;
+    /**
+     * The largest atlas width and height in pixels.
+     */
+    private static final int ATLAS_MAXIMUM_EXTENT = 16384;
 
     /**
      * Creates a {@link SpriteSheet} instance of every frame of a GRP file.
      *
      * @param file the GRP file
      * @return the created {@link SpriteSheet} instance
-     * @throws IOException if the canvas is empty or a frame cannot be decoded
+     * @throws IOException if the canvas is empty, a frame leaves the canvas or cannot be decoded, or the frames do not fit an atlas
      */
     public static @NotNull SpriteSheet createSheet(@NotNull GrpFile file) throws IOException {
         if (file.getWidth() < 1 || file.getHeight() < 1) {
@@ -50,76 +62,58 @@ public final class GrpSheetUtils {
         }
 
         int frameCount = file.getFrameCount();
-        int[] pixelOffsets = new int[frameCount];
-        boolean[] stored = new boolean[frameCount];
-        Map<Long, Integer> sharedOffsets = new HashMap<>();
-        int pixelCount = 0;
-
-        for (int frameIndex = 0; frameIndex < frameCount; frameIndex++) {
-            int width = file.getFrameWidth(frameIndex);
-            int height = file.getFrameHeight(frameIndex);
-            long sharingKey = (long) (file.getFrameDataOffset(frameIndex) & FRAME_DATA_OFFSET_MASK) << SIZE_BITS << SIZE_BITS |
-                              (long) width << SIZE_BITS | height;
-            Integer sharedOffset = sharedOffsets.get(sharingKey);
-
-            if (sharedOffset != null) {
-                pixelOffsets[frameIndex] = sharedOffset;
-
-                continue;
-            }
-
-            pixelOffsets[frameIndex] = pixelCount;
-            stored[frameIndex]       = true;
-
-            sharedOffsets.put(sharingKey, pixelCount);
-            pixelCount += width * height;
-        }
-
-        byte[] pixels = new byte[pixelCount];
-        List<SpriteFrame> frames = new ArrayList<>(frameCount);
+        List<AtlasRequest> requests = new ArrayList<>(frameCount);
 
         for (int frameIndex = 0; frameIndex < frameCount; frameIndex++) {
             int left = file.getFrameXOffset(frameIndex);
             int top = file.getFrameYOffset(frameIndex);
             int width = file.getFrameWidth(frameIndex);
             int height = file.getFrameHeight(frameIndex);
+            long sharingKey = (long) (file.getFrameDataOffset(frameIndex) & FRAME_DATA_OFFSET_MASK) << SIZE_BITS << SIZE_BITS |
+                              (long) width << SIZE_BITS | height;
 
-            if (stored[frameIndex]) {
+            if (left < 0 || top < 0 || left + width > file.getWidth() || top + height > file.getHeight()) {
+                throw Exceptions.newIOException("The GRP frame {0} leaves the {1}x{2} canvas.", frameIndex, file.getWidth(), file.getHeight());
+            }
+
+            requests.add(new AtlasRequest(width, height, sharingKey));
+        }
+
+        AtlasPlan plan;
+
+        try {
+            plan = new AtlasPacker(ATLAS_MAXIMUM_EXTENT, ATLAS_MAXIMUM_EXTENT, 1, 0).pack(requests);
+        } catch (IllegalArgumentException exception) {
+            throw Exceptions.newIOException(exception, "The GRP frames do not fit an atlas: {0}", exception.getMessage());
+        }
+
+        byte[] atlas = new byte[plan.getWidth() * plan.getHeight()];
+        Set<Object> copiedKeys = new HashSet<>();
+        SpriteLayout.Builder layout = SpriteLayout.builder(file.getWidth(), file.getHeight(), plan.getWidth(), plan.getHeight())
+                                                  .setAnchor(file.getWidth() / HALF_DIVISOR, file.getHeight() / HALF_DIVISOR);
+
+        for (int frameIndex = 0; frameIndex < frameCount; frameIndex++) {
+            int left = file.getFrameXOffset(frameIndex);
+            int top = file.getFrameYOffset(frameIndex);
+            int width = file.getFrameWidth(frameIndex);
+            int height = file.getFrameHeight(frameIndex);
+            int atlasX = plan.getX(frameIndex);
+            int atlasY = plan.getY(frameIndex);
+
+            if (copiedKeys.add(requests.get(frameIndex).getContentKey())) {
                 byte[] canvas = file.decodeFrame(frameIndex).getPixels();
 
                 for (int row = 0; row < height; row++) {
-                    System.arraycopy(canvas, (top + row) * file.getWidth() + left, pixels, pixelOffsets[frameIndex] + row * width, width);
+                    System.arraycopy(canvas, (top + row) * file.getWidth() + left, atlas, (atlasY + row) * plan.getWidth() + atlasX, width);
                 }
             }
 
-            frames.add(new SpriteFrame(left, top, width, height, pixelOffsets[frameIndex]));
+            layout.addFrame(new SpriteFrame(left, top, width, height, atlasX, atlasY));
         }
 
-        try {
-            return new SpriteSheet(file.getWidth(), file.getHeight(), file.getWidth() / HALF_DIVISOR, file.getHeight() / HALF_DIVISOR, frames,
-                                   PixelLayer.ofIndexed(pixels), null, null);
-        } catch (IllegalArgumentException exception) {
-            throw Exceptions.newIOException(exception, "The GRP frames do not fit its canvas: {0}", exception.getMessage());
-        }
-    }
+        PixelStorage pixels = PixelStorage.ofIndexed(plan.getWidth(), plan.getHeight(), atlas);
 
-    /**
-     * Tells whether a sheet frame repeats the frame before it, as the GRP frames that share their line data do.
-     *
-     * @param sheet      a sheet of {@link #createSheet}
-     * @param frameIndex the frame index
-     * @return {@code true} if the frame is not the first and starts at the previous frame's pixel offset with the same rectangle size, {@code false} otherwise
-     */
-    public static boolean isPreviousFrameRepeated(@NotNull SpriteSheet sheet, int frameIndex) {
-        if (frameIndex <= 0) {
-            return false;
-        }
-
-        SpriteFrame previous = sheet.getFrame(frameIndex - 1);
-        SpriteFrame frame = sheet.getFrame(frameIndex);
-
-        return previous.getPixelOffset() == frame.getPixelOffset() && previous.getWidth() == frame.getWidth() &&
-               previous.getHeight() == frame.getHeight();
+        return new SpriteSheet(layout.build(), List.of(SheetLayer.of(LayerRoles.COLOR, pixels)));
     }
 
     private GrpSheetUtils() {

@@ -11,7 +11,9 @@ import org.fogofwarlabs.sc4j.engine.client.ui.UiKey;
 import org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition;
 import org.fogofwarlabs.sc4j.engine.client.ui.definition.DialogDefinition;
 import org.fogofwarlabs.sc4j.engine.player.Player;
+import org.fogofwarlabs.sc4j.engine.resource.graphics.LayerRoles;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.Picture;
+import org.fogofwarlabs.sc4j.engine.resource.graphics.PixelStorage;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteFrame;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet;
 import org.fogofwarlabs.sc4j.scr.client.ChatPrompt;
@@ -1558,7 +1560,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         System.arraycopy(palette, 0, this.resourceIconPalette, 0, count);
 
         this.resourceIcons        = icons;
-        this.resourceIconTextures = new Texture[icons == null ? 0 : icons.getFrameCount()];
+        this.resourceIconTextures = new Texture[icons == null ? 0 : icons.getLayout().getFrameCount()];
     }
 
     /**
@@ -1570,7 +1572,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
     private @Nullable SpriteFrame findResourceIcon(int icon) {
         SpriteSheet icons = this.resourceIcons;
 
-        return icons == null || icon < 0 || icon >= icons.getFrameCount() ? null : icons.getFrame(icon);
+        return icons == null || icon < 0 || icon >= icons.getLayout().getFrameCount() ? null : icons.getLayout().getFrame(icon);
     }
 
     /**
@@ -1593,9 +1595,12 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
 
         if (texture == null) {
             int[] colors = new int[frame.getWidth() * frame.getHeight()];
+            PixelStorage pixels = (PixelStorage) icons.getLayer(LayerRoles.COLOR).getStorage();
+
+            pixels.copyValues(frame.getAtlasX(), frame.getAtlasY(), frame.getWidth(), frame.getHeight(), colors, 0);
 
             for (int offset = 0; offset < colors.length; offset++) {
-                int index = icons.getColor().getValue(frame.getPixelOffset() + offset);
+                int index = colors[offset];
                 int color = this.resourceIconPalette[index];
                 int red = color & COLOR_CHANNEL_MASK;
                 int green = color >>> Byte.SIZE & COLOR_CHANNEL_MASK;
@@ -5252,7 +5257,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         int[] terrain = image.getTerrainLayer();
 
         if (terrain != null && (created || image.isTerrainChanged() || this.minimapTerrainStale)) {
-            terrainTexture.writePixels(terrain);
+            terrainTexture.writeArgb(terrain);
 
             this.minimapTerrainStale = false;
         } else if (terrain == null && created) {
@@ -5262,16 +5267,16 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         int[] fog = image.getFogLayer();
 
         if (fog != null) {
-            fogTexture.writePixels(fog);
+            fogTexture.writeArgb(fog);
         }
 
         int[] dots = image.getDotLayer();
 
         if (dots != null) {
             if (created) {
-                dotTexture.writePixels(dots);
+                dotTexture.writeArgb(dots);
             } else if (image.getChangedDotTop() >= 0) {
-                dotTexture.writeRows(image.getChangedDotTop(), Math.min(image.getChangedDotBottom(), height - 1), dots);
+                dotTexture.writeArgbRows(image.getChangedDotTop(), Math.min(image.getChangedDotBottom(), height - 1), dots);
             }
         }
     }

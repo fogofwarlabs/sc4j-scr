@@ -248,7 +248,8 @@ public final class InterfaceAssets {
     public int getClassicCommandIconWidth(int frame) throws IOException {
         ScrModSheetFrame added = this.findAddedSheetFrame(ScrAddedGraphics.COMMAND_ICON_SHEET, frame);
 
-        return added != null ? this.getAddedSheet(added, AssetResolver.AssetSet.SD).getFrameWidth(0) : this.commandIcons.getFrame(frame).getWidth();
+        return added != null ? this.getAddedSheet(added, AssetResolver.AssetSet.SD).getFrameWidth(0)
+                             : this.commandIcons.getLayout().getFrame(frame).getWidth();
     }
 
     /**
@@ -259,7 +260,8 @@ public final class InterfaceAssets {
     public int getClassicCommandIconHeight(int frame) throws IOException {
         ScrModSheetFrame added = this.findAddedSheetFrame(ScrAddedGraphics.COMMAND_ICON_SHEET, frame);
 
-        return added != null ? this.getAddedSheet(added, AssetResolver.AssetSet.SD).getFrameHeight(0) : this.commandIcons.getFrame(frame).getHeight();
+        return added != null ? this.getAddedSheet(added, AssetResolver.AssetSet.SD).getFrameHeight(0)
+                             : this.commandIcons.getLayout().getFrame(frame).getHeight();
     }
 
     /**

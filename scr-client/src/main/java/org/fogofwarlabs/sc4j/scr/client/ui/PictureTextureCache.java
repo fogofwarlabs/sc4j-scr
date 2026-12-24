@@ -39,7 +39,7 @@ public final class PictureTextureCache {
 
         int[] colors = new int[picture.getWidth() * picture.getHeight()];
 
-        picture.getColor().copyValues(0, colors, 0, colors.length);
+        picture.getColor().copyValues(0, 0, picture.getWidth(), picture.getHeight(), colors, 0);
 
         Texture uploaded = canvas.uploadTexture(picture.getWidth(), picture.getHeight(), colors);
 

@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.client.ui.console;
 
 import org.fogofwarlabs.sc4j.engine.client.render.*;
+import org.fogofwarlabs.sc4j.engine.resource.texel.TexelFormat;
 import org.fogofwarlabs.sc4j.scr.game.extension.ScrConsolePlacement;
 import org.fogofwarlabs.sc4j.scr.render.ui.InterfaceRenderer;
 import org.fogofwarlabs.sc4j.scr.render.ui.InterfaceTransform;
@@ -120,7 +121,7 @@ final class ConsoleMaskLayer {
     }
 
     private @NotNull RenderTarget allocate(@NotNull GraphicsDevice device, int layerWidth, int layerHeight) {
-        Texture layer = device.createTexture(layerWidth, layerHeight, TextureFormat.RGBA8, TextureSampling.NEAREST);
+        Texture layer = device.createTexture(layerWidth, layerHeight, TexelFormat.RGBA8, TextureSampling.NEAREST);
         RenderTarget layerTarget = device.createRenderTarget();
 
         layerTarget.setColorTarget(0, layer);

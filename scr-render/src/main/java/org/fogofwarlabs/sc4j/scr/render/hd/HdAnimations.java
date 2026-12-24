@@ -3,7 +3,7 @@ package org.fogofwarlabs.sc4j.scr.render.hd;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceKey;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceNotFoundException;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceTypes;
-import org.fogofwarlabs.sc4j.engine.resource.graphics.TextureSheet;
+import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet;
 import org.fogofwarlabs.sc4j.scr.content.ScrAddedGraphics;
 import org.fogofwarlabs.sc4j.scr.content.ScrAddedImage;
 import org.fogofwarlabs.sc4j.scr.data.format.dat.ImagesDat;
@@ -16,7 +16,7 @@ import java.io.IOException;
 
 /**
  * The HD anims of one asset quality and skin, independent of the map tileset: the provider's {@link ScrSkin} resolves an
- * image to the anim that draws it, and the provider imports that anim as an engine {@link TextureSheet}.
+ * image to the anim that draws it, and the provider imports that anim as an engine {@link SpriteSheet}.
  */
 public final class HdAnimations {
     /**
@@ -73,7 +73,7 @@ public final class HdAnimations {
 
 
     /**
-     * Returns the image whose anim an image shares; {@link #loadTextureSheet(int)} reads the same file for both.
+     * Returns the image whose anim an image shares; {@link #loadSheet(int)} reads the same file for both.
      * An added image without an anim of its own in the quality shares the anim of its base image.
      *
      * @param image the image ID
@@ -103,17 +103,17 @@ public final class HdAnimations {
 
 
     /**
-     * Loads the HD texture sheet of an image.
+     * Loads the HD sprite sheet of an image.
      *
      * @param image the image ID
-     * @return the texture sheet, or {@code null} if the installation has no anim for the image
+     * @return the sprite sheet, or {@code null} if the installation has no anim for the image
      * @throws IOException if the anim cannot be read or is not a single-entry HD anim
      */
-    public @Nullable TextureSheet loadTextureSheet(int image) throws IOException {
+    public @Nullable SpriteSheet loadSheet(int image) throws IOException {
         try {
             ResourceKey key = ScrResourceKeys.ofTexture(this.quality.getAssetSet(), this.skin.getName(), image);
 
-            return this.resources.load(ResourceTypes.TEXTURE_SHEET, key);
+            return this.resources.load(ResourceTypes.SPRITE_SHEET, key);
         } catch (ResourceNotFoundException exception) {
             return null;
         }

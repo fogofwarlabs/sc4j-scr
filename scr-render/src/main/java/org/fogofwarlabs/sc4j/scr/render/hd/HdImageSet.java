@@ -6,7 +6,8 @@ import org.fogofwarlabs.sc4j.base.work.ServiceThread;
 import org.fogofwarlabs.sc4j.base.work.ThreadSpec;
 import org.fogofwarlabs.sc4j.base.work.WorkScope;
 import org.fogofwarlabs.sc4j.engine.client.render.*;
-import org.fogofwarlabs.sc4j.engine.resource.graphics.TextureSheet;
+import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet;
+import org.fogofwarlabs.sc4j.engine.resource.texel.TexelFormat;
 import org.fogofwarlabs.sc4j.scr.content.ScrAddedGraphics;
 import org.fogofwarlabs.sc4j.scr.data.format.dat.ImagesDat;
 import org.jetbrains.annotations.NotNull;
@@ -83,7 +84,7 @@ public final class HdImageSet implements AutoCloseable {
 
     private static @Nullable Texture uploadTexture(@NotNull GraphicsDevice device, HdImageLoader.@NotNull Prepared prepared, int layer) {
         ByteBuffer data = prepared.getData(layer);
-        TextureFormat format = prepared.getFormat(layer);
+        TexelFormat format = prepared.getFormat(layer);
 
         if (data == null || format == null) {
             return null;
@@ -129,11 +130,11 @@ public final class HdImageSet implements AutoCloseable {
     /**
      * The textures of the override sheets, the one used least recently first.
      */
-    private final @NotNull SequencedMap<TextureSheet, HdImageTextures> sheetImages;
+    private final @NotNull SequencedMap<SpriteSheet, HdImageTextures> sheetImages;
     /**
      * The override sheets whose preparation failed, in the order they failed.
      */
-    private final @NotNull SequencedSet<TextureSheet> failedSheets;
+    private final @NotNull SequencedSet<SpriteSheet> failedSheets;
 
     /**
      * The thread uploading a load in the shared context, or {@code null}; it owns the images while it runs and ends early once its stop is
@@ -193,7 +194,7 @@ public final class HdImageSet implements AutoCloseable {
     public HdImageSet(@NotNull WorkScope work,
                       @NotNull HdAnimations animations, boolean lighting,
                       @NotNull GraphicsDevice device, @Nullable SharedGraphicsContext uploadContext) {
-        boolean compressedTextures = device.getCapabilities().isSupported(TextureFormat.BC1);
+        boolean compressedTextures = device.getCapabilities().isNative(TexelFormat.BC1);
 
         this.animations = animations;
         this.lighting   = lighting;
@@ -699,14 +700,14 @@ public final class HdImageSet implements AutoCloseable {
      * Returns the textures of an override sheet, uploading it once the loader has prepared it. Past the override budget, the sheets used
      * least recently release their textures, also in a resident set. A sheet whose preparation failed is logged once and gives no textures.
      *
-     * @param sheet        the texture sheet of an override anim
+     * @param sheet        the sprite sheet of an override anim
      * @param streaming    {@code true} to skip the upload when this frame's upload budget is spent, {@code false} to upload once prepared
      * @param uploadBudget the upload time per frame while streaming
      * @param frame        the scene frame counter
      * @param beforeUpload run before an upload (the scene flushes its batch)
      * @return the textures, or {@code null} while the sheet is not prepared or uploaded yet, or when its preparation failed
      */
-    @Nullable HdImageTextures acquireSheet(@NotNull TextureSheet sheet,
+    @Nullable HdImageTextures acquireSheet(@NotNull SpriteSheet sheet,
                                            boolean streaming, long uploadBudget, long frame, @NotNull Runnable beforeUpload) {
         this.awaitUploadThread();
 
@@ -774,7 +775,7 @@ public final class HdImageSet implements AutoCloseable {
     }
 
     private @NotNull HdImageTextures createTextures(@NotNull GraphicsDevice uploadDevice, int image, HdImageLoader.@NotNull Prepared prepared) throws IOException {
-        TextureSheet sheet = prepared.getSheet();
+        SpriteSheet sheet = prepared.getSheet();
 
         if (sheet == null) {
             prepared.free();
@@ -794,12 +795,12 @@ public final class HdImageSet implements AutoCloseable {
      * Uploads the layers of a prepared sheet and frees its buffers.
      *
      * @param uploadDevice the device of the uploading thread
-     * @param sheet        the prepared texture sheet
+     * @param sheet        the prepared sprite sheet
      * @param prepared     the prepared layers
      * @return the textures
      */
     private @NotNull HdImageTextures createTextures(@NotNull GraphicsDevice uploadDevice,
-                                                    @NotNull TextureSheet sheet, HdImageLoader.@NotNull Prepared prepared) {
+                                                    @NotNull SpriteSheet sheet, HdImageLoader.@NotNull Prepared prepared) {
         Texture[] layers = new Texture[HdImageLoader.UNLIT_LAYER + 1];
 
         try {

@@ -154,7 +154,8 @@ public final class InterfaceFont implements Font {
      */
     public static @NotNull InterfaceFont load(@NotNull ScrResourceProvider resources, @NotNull InterfaceRenderer renderer, @NotNull String name) throws IOException {
         FontFace face = resources.load(ResourceTypes.FONT, ScrResourceKeys.ofFont(name));
-        int pixelCount = face.getImageWidth() * face.getImageHeight();
+        int imageWidth = face.getImageWidth();
+        int pixelCount = imageWidth * face.getImageHeight();
         byte[] rgbaPixels = new byte[pixelCount * OverlayPass.RGBA_BYTES];
 
         for (int pixel = 0; pixel < pixelCount; pixel++) {
@@ -163,7 +164,7 @@ public final class InterfaceFont implements Font {
             rgbaPixels[offset]                          = InterfaceImage.FULL_CHANNEL;
             rgbaPixels[offset + OverlayPass.RGBA_GREEN] = InterfaceImage.FULL_CHANNEL;
             rgbaPixels[offset + OverlayPass.RGBA_BLUE]  = InterfaceImage.FULL_CHANNEL;
-            rgbaPixels[offset + OverlayPass.RGBA_ALPHA] = (byte) face.getPixels().getValue(pixel);
+            rgbaPixels[offset + OverlayPass.RGBA_ALPHA] = (byte) face.getPixels().getValue(pixel % imageWidth, pixel / imageWidth);
         }
 
         Texture texture = renderer.createTexture(face.getImageWidth(), face.getImageHeight(), rgbaPixels);

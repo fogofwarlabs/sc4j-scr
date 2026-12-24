@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.scr.render.hd;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
 import org.fogofwarlabs.sc4j.engine.client.render.*;
+import org.fogofwarlabs.sc4j.engine.resource.texel.TexelFormat;
 import org.fogofwarlabs.sc4j.scr.data.format.image.DdsFile;
 import org.fogofwarlabs.sc4j.scr.data.format.image.DdsGrpFile;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
@@ -232,7 +233,7 @@ final class HdTerrainEffect implements AutoCloseable {
         DdsFile firstFrame = frames.getFrame(0);
         boolean compressedUpload = compressed && firstFrame.getFormat() == DdsFile.Format.DXT1;
         int frameCount = frames.getFrameCount();
-        TextureFormat format = compressedUpload ? TextureFormat.BC1 : TextureFormat.RGBA8;
+        TexelFormat format = compressedUpload ? TexelFormat.BC1 : TexelFormat.RGBA8;
         TextureArray texture = device.createTextureArray(firstFrame.getWidth(), firstFrame.getHeight(), frameCount, format,
                                                          TextureSampling.of(TextureFilter.LINEAR, TextureFilter.LINEAR, wrap));
 
@@ -267,7 +268,7 @@ final class HdTerrainEffect implements AutoCloseable {
     }
 
     private static @NotNull Texture uploadTexture(@NotNull GraphicsDevice device, @NotNull DdsFile texture) {
-        Texture uploaded = device.createTexture(texture.getWidth(), texture.getHeight(), TextureFormat.RGBA8,
+        Texture uploaded = device.createTexture(texture.getWidth(), texture.getHeight(), TexelFormat.RGBA8,
                                                 TextureSampling.of(TextureFilter.LINEAR, TextureFilter.LINEAR, TextureWrap.REPEAT));
 
         uploaded.write(0, 0, texture.getWidth(), texture.getHeight(), ByteBuffer.wrap(texture.decodeRgba()));
@@ -428,7 +429,7 @@ final class HdTerrainEffect implements AutoCloseable {
                 source.close();
             }
 
-            source             = this.device.createTexture(framebufferWidth, framebufferHeight, TextureFormat.RGBA8, TextureSampling.LINEAR);
+            source             = this.device.createTexture(framebufferWidth, framebufferHeight, TexelFormat.RGBA8, TextureSampling.LINEAR);
             this.sourceTexture = source;
             this.sourceWidth   = framebufferWidth;
             this.sourceHeight  = framebufferHeight;

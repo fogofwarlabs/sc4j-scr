@@ -1,5 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.data.resource.importer;
 
+import org.fogofwarlabs.sc4j.engine.resource.graphics.LayerRoles;
+import org.fogofwarlabs.sc4j.engine.resource.graphics.PixelStorage;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -24,11 +26,13 @@ final class PcxSheetUtilsTest {
 
         SpriteSheet sheet = PcxSheetUtils.createSheet(contents.array());
 
-        Assertions.assertEquals(3, sheet.getWidth());
-        Assertions.assertEquals(2, sheet.getHeight());
-        Assertions.assertEquals(5, sheet.getColor().getValue(2));
-        Assertions.assertEquals(9, sheet.getColor().getValue(3));
-        Assertions.assertEquals(9, sheet.getColor().getValue(5));
+        PixelStorage pixels = (PixelStorage) sheet.getLayer(LayerRoles.COLOR).getStorage();
+
+        Assertions.assertEquals(3, sheet.getLayout().getBoxWidth());
+        Assertions.assertEquals(2, sheet.getLayout().getBoxHeight());
+        Assertions.assertEquals(5, pixels.getValue(2, 0));
+        Assertions.assertEquals(9, pixels.getValue(0, 1));
+        Assertions.assertEquals(9, pixels.getValue(2, 1));
         Assertions.assertThrows(IOException.class, () -> PcxSheetUtils.createSheet(new byte[127]));
     }
 }

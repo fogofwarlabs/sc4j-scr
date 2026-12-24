@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.scr.render.ui;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.client.render.*;
 import org.fogofwarlabs.sc4j.engine.client.text.TextStyle;
+import org.fogofwarlabs.sc4j.engine.resource.texel.TexelFormat;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -87,12 +88,12 @@ public final class InterfaceRenderer implements DeviceCanvas {
      * @throws IllegalArgumentException if a dimension is not positive or the pixel array does not match the dimensions
      */
     public @NotNull Texture createTexture(int width, int height, byte @NotNull [] rgbaPixels) {
-        if (width <= 0 || height <= 0 || rgbaPixels.length != TextureFormat.RGBA8.getDataSize(width, height)) {
+        if (width <= 0 || height <= 0 || rgbaPixels.length != TexelFormat.RGBA8.getDataSize(width, height)) {
             throw Exceptions.newIllegalArgumentException("RGBA pixels do not match {0} by {1}.", width, height);
         }
 
         ByteBuffer texels = ByteBuffer.allocateDirect(rgbaPixels.length);
-        Texture texture = this.device.createTexture(width, height, TextureFormat.RGBA8, TextureSampling.PICTURE);
+        Texture texture = this.device.createTexture(width, height, TexelFormat.RGBA8, TextureSampling.PICTURE);
 
         texels.put(0, rgbaPixels);
         texture.write(0, 0, width, height, texels);
@@ -101,7 +102,7 @@ public final class InterfaceRenderer implements DeviceCanvas {
     }
 
     /**
-     * Uploads an image as an {@link TextureFormat#RGBA8} texture of the canvas's device, sampled as {@link TextureSampling#PICTURE}.
+     * Uploads an image as an {@link TexelFormat#RGBA8} texture of the canvas's device, sampled as {@link TextureSampling#PICTURE}.
      *
      * @param width  the image width in pixels
      * @param height the image height in pixels
@@ -115,8 +116,8 @@ public final class InterfaceRenderer implements DeviceCanvas {
     }
 
     /**
-     * Creates an empty RGBA texture whose texels are replaced from packed {@code 0xRRGGBBAA} ints ({@link Texture#writePixels},
-     * {@link Texture#writeRows}).
+     * Creates an empty RGBA texture whose texels are replaced from packed {@code 0xAARRGGBB} ints ({@link Texture#writeArgb},
+     * {@link Texture#writeArgbRows}).
      *
      * @param width               the texture width
      * @param height              the texture height
@@ -127,7 +128,7 @@ public final class InterfaceRenderer implements DeviceCanvas {
     public @NotNull Texture createDynamicTexture(int width, int height, boolean linearMagnification) {
         TextureFilter magnification = linearMagnification ? TextureFilter.LINEAR : TextureFilter.NEAREST;
 
-        return this.device.createTexture(width, height, TextureFormat.RGBA8,
+        return this.device.createTexture(width, height, TexelFormat.RGBA8,
                                          TextureSampling.of(TextureFilter.LINEAR, magnification, TextureWrap.CLAMP));
     }
 
@@ -247,7 +248,7 @@ public final class InterfaceRenderer implements DeviceCanvas {
     }
 
     /**
-     * Draws part of a one-byte signed distance field page ({@link TextureFormat#R8}) as a glyph filled with the colour, with an optional drop
+     * Draws part of a one-byte signed distance field page ({@link TexelFormat#R8}) as a glyph filled with the colour, with an optional drop
      * shadow. The field value {@value #DISTANCE_FIELD_EDGE} is the outline, smoothed over the texels around it.
      * <p>
      * This renderer draws through the device's canvas.

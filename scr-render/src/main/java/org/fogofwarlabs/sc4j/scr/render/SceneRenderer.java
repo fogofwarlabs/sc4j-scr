@@ -2,7 +2,7 @@ package org.fogofwarlabs.sc4j.scr.render;
 
 import org.fogofwarlabs.sc4j.engine.client.render.RenderTarget;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.Picture;
-import org.fogofwarlabs.sc4j.engine.resource.graphics.TextureSheet;
+import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet;
 import org.fogofwarlabs.sc4j.scr.data.resource.ScrImageSheet;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -353,7 +353,7 @@ public interface SceneRenderer {
      * frame the anim does not place on its canvas is placed by the override sheet's frame, else on the canvas. The default draws the override sheet
      * ({@link #drawImageSheet}) or the installed graphics ({@link #drawImage}).
      *
-     * @param animation    the texture sheet of the anim, prepared at the backend's asset scale or the other one ({@link #getAssetScale()})
+     * @param animation    the sprite sheet of the anim, prepared at the backend's asset scale or the other one ({@link #getAssetScale()})
      * @param sheet        the indexed frames the image draws in the SD graphics, or {@code null} for its installed graphics
      * @param imageIndex   the image ID
      * @param frameIndex   the image frame, a frame of the anim
@@ -365,7 +365,7 @@ public interface SceneRenderer {
      * @param flipped      whether the image is horizontally flipped
      * @throws IOException if the frame cannot be drawn or the modifier is not drawn by this backend
      */
-    default void drawImageAnimation(@NotNull TextureSheet animation, @Nullable ScrImageSheet sheet,
+    default void drawImageAnimation(@NotNull SpriteSheet animation, @Nullable ScrImageSheet sheet,
                                     int imageIndex, int frameIndex,
                                     int modifier, int modifierData, int playerColor,
                                     int worldX, int worldY, boolean flipped) throws IOException {

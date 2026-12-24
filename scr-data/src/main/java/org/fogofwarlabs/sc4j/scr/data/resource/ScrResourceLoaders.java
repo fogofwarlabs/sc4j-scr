@@ -3,7 +3,6 @@ package org.fogofwarlabs.sc4j.scr.data.resource;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceLoader;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.Palette;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet;
-import org.fogofwarlabs.sc4j.engine.resource.graphics.TextureSheet;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.TileGraphics;
 import org.fogofwarlabs.sc4j.engine.resource.text.FontFace;
 import org.fogofwarlabs.sc4j.engine.resource.text.StringTable;
@@ -49,10 +48,10 @@ public final class ScrResourceLoaders {
      */
     public static final @NotNull ResourceLoader<SpriteSheet> PCX_SHEET = (files, path) -> PcxSheetUtils.createSheet(files.read(path));
     /**
-     * Reads the texture sheet of a single-entry HD anim file, its layers as block-compressed textures.
+     * Reads the sprite sheet of a single-entry HD anim file, its layers as block-compressed ranges of the file.
      */
-    public static final @NotNull ResourceLoader<TextureSheet> ANIM_SHEET = (files, path) -> AnimTextureUtils.createSheet(
-            AnimFile.parse(files.read(path))
+    public static final @NotNull ResourceLoader<SpriteSheet> ANIM_SHEET = (files, path) -> AnimTextureUtils.createSheet(
+            AnimFile.parse(files.read(path)), files, path
     );
     /**
      * Reads the {@code 256} opaque colours of a {@code .wpe} file.
