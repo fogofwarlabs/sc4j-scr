@@ -7,6 +7,7 @@ import org.fogofwarlabs.sc4j.engine.client.host.PointerClip;
 import org.fogofwarlabs.sc4j.engine.client.hud.MinimapPingKind;
 import org.fogofwarlabs.sc4j.engine.client.hud.MinimapPings;
 import org.fogofwarlabs.sc4j.engine.client.render.Texture;
+import org.fogofwarlabs.sc4j.engine.client.render.TextureSampling;
 import org.fogofwarlabs.sc4j.engine.client.ui.UiKey;
 import org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition;
 import org.fogofwarlabs.sc4j.engine.client.ui.definition.DialogDefinition;
@@ -1610,7 +1611,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
                 colors[offset] = index == 0 ? 0 : RESOURCE_ICON_ALPHA | red << Short.SIZE | green << Byte.SIZE | blue;
             }
 
-            texture                         = this.painter.uploadTexture(frame.getWidth(), frame.getHeight(), colors);
+            texture                         = this.painter.uploadTexture(frame.getWidth(), frame.getHeight(), colors, TextureSampling.PICTURE);
             this.resourceIconTextures[icon] = texture;
         }
 

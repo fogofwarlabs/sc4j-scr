@@ -1,7 +1,11 @@
 package org.fogofwarlabs.sc4j.scr.client.ui.console;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.client.render.Affine2;
+import org.fogofwarlabs.sc4j.engine.client.render.BlendFactor;
+import org.fogofwarlabs.sc4j.engine.client.render.BlendMode;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
+import org.fogofwarlabs.sc4j.engine.client.render.CanvasState;
 import org.fogofwarlabs.sc4j.engine.client.render.Texture;
 import org.fogofwarlabs.sc4j.engine.client.render.TextureSampling;
 import org.fogofwarlabs.sc4j.engine.resource.texel.TexelFormat;
@@ -296,6 +300,8 @@ final class ConsoleDialogPainter implements Canvas, DialogPainter {
      * Sets the rectangle the following drawing is limited to, or lifts the limit. Within a drawing begun with a clip of its own
      * ({@link #begin(int, int, int, int, int, int)}, {@link #begin(org.fogofwarlabs.sc4j.engine.client.render.RenderTarget, int, int, int, int, int, int)})
      * the rectangle is limited to that clip, and lifting the limit returns to it.
+     * <p>
+     * The rectangle passes through the present transform; the clip is the axis-aligned rectangle around the transformed one.
      *
      * @param x      the left coordinate
      * @param y      the top coordinate
@@ -322,17 +328,115 @@ final class ConsoleDialogPainter implements Canvas, DialogPainter {
     }
 
     /**
-     * Uploads an image as an {@link TexelFormat#RGBA8} texture of the canvas's device, sampled as {@link TextureSampling#PICTURE}.
+     * Saves the transform, the opacity, the blend mode and the clip of the current drawing; closing the returned state restores them. Ending
+     * the drawing drops the saved states. A later save may return a closed or dropped state again; closing it then closes that save.
      *
-     * @param width  the image width in pixels
-     * @param height the image height in pixels
-     * @param colors the row-major pixels, top row first, packed {@code 0xAARRGGBB} with straight alpha
+     * @return the saved state
+     */
+    @Override
+    public @NotNull CanvasState save() {
+        return this.renderer.save();
+    }
+
+    /**
+     * Moves the coordinates of the following drawing by an offset before the present transform.
+     *
+     * @param x the offset across
+     * @param y the offset down
+     * @throws IllegalStateException if no layout is selected ({@link #begin(InterfaceTransform, InterfaceAssets)})
+     */
+    @Override
+    public void translate(float x, float y) {
+        InterfaceTransform.translate(this.requireTransform(), this.renderer, x, y);
+    }
+
+    /**
+     * Scales the coordinates of the following drawing about the origin before the present transform.
+     *
+     * @param x the factor across
+     * @param y the factor down
+     * @throws IllegalStateException if no layout is selected ({@link #begin(InterfaceTransform, InterfaceAssets)})
+     */
+    @Override
+    public void scale(float x, float y) {
+        InterfaceTransform.scale(this.requireTransform(), this.renderer, x, y);
+    }
+
+    /**
+     * Rotates the coordinates of the following drawing about the origin before the present transform; a positive angle turns clockwise.
+     *
+     * @param radians the angle in radians
+     * @throws IllegalStateException if no layout is selected ({@link #begin(InterfaceTransform, InterfaceAssets)})
+     */
+    @Override
+    public void rotate(float radians) {
+        InterfaceTransform.rotate(this.requireTransform(), this.renderer, radians);
+    }
+
+    /**
+     * Applies a transform to the coordinates of the following drawing before the present transform ({@link Affine2#concatenate}).
+     *
+     * @param transform the transform, read at the call
+     * @throws IllegalStateException if no layout is selected ({@link #begin(InterfaceTransform, InterfaceAssets)})
+     */
+    @Override
+    public void transform(@NotNull Affine2 transform) {
+        InterfaceTransform.transform(this.requireTransform(), this.renderer, transform);
+    }
+
+    /**
+     * @return the opacity of the following drawing, {@code 0} to {@code 1}
+     */
+    @Override
+    public float getOpacity() {
+        return this.renderer.getOpacity();
+    }
+
+    /**
+     * Sets the opacity of the following drawing, until the drawing ends: the drawn alpha is multiplied by it, and under a blend mode that takes
+     * the drawn colour channels whole ({@link BlendFactor#ONE}, as {@link BlendMode#PREMULTIPLIED}) the colour channels too.
+     *
+     * @param opacity the opacity, {@code 0} to {@code 1}
+     * @throws IllegalArgumentException if the opacity is outside {@code 0} to {@code 1}
+     */
+    @Override
+    public void setOpacity(float opacity) {
+        this.renderer.setOpacity(opacity);
+    }
+
+    /**
+     * @return how the following drawing combines with what is drawn below
+     */
+    @Override
+    public @NotNull BlendMode getBlendMode() {
+        return this.renderer.getBlendMode();
+    }
+
+    /**
+     * Sets how the following drawing combines with what is drawn below, until the drawing ends; every drawing starts with
+     * {@link BlendMode#ALPHA_COVERAGE}.
+     *
+     * @param mode the blend mode
+     * @throws UnsupportedOperationException if the canvas does not blend in that mode
+     */
+    @Override
+    public void setBlendMode(@NotNull BlendMode mode) {
+        this.renderer.setBlendMode(mode);
+    }
+
+    /**
+     * Uploads an image as an {@link TexelFormat#RGBA8} texture of the canvas's device.
+     *
+     * @param width    the image width in pixels
+     * @param height   the image height in pixels
+     * @param colors   the row-major pixels, top row first, packed {@code 0xAARRGGBB} with straight alpha
+     * @param sampling how the texture is sampled
      * @return the created {@link Texture} instance, closed by the caller
      * @throws IllegalArgumentException if a dimension is not positive or the pixels do not match the dimensions
      */
     @Override
-    public @NotNull Texture uploadTexture(int width, int height, int @NotNull [] colors) {
-        return this.renderer.uploadTexture(width, height, colors);
+    public @NotNull Texture uploadTexture(int width, int height, int @NotNull [] colors, @NotNull TextureSampling sampling) {
+        return this.renderer.uploadTexture(width, height, colors, sampling);
     }
 
     /**
