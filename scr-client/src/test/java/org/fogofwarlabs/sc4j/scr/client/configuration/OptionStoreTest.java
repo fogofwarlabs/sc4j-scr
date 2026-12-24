@@ -39,7 +39,7 @@ final class OptionStoreTest {
         Assertions.assertTrue(store.getOptions().toSavedValues().isEmpty());
         Assertions.assertTrue(store.getEngineSettings().toSavedValues().isEmpty());
         Assertions.assertEquals(ClientOptions.DEFAULT_GAME_SPEED, store.getOptions().get(ScrOptions.GAME_SPEED));
-        Assertions.assertEquals(GraphicsSettings.Vsync.OFF, store.getVsync());
+        Assertions.assertEquals(VsyncMode.OFF, store.getVsync());
         Assertions.assertEquals(GraphicsSettings.WINDOWED, store.getWindowMode());
     }
 
@@ -103,13 +103,13 @@ final class OptionStoreTest {
         engineSettings.set(EngineSettings.VSYNC, VsyncMode.ADAPTIVE);
         engineSettings.set(EngineSettings.WINDOW_MODE, DisplayMode.BORDERLESS);
 
-        Assertions.assertEquals(GraphicsSettings.Vsync.ADAPTIVE, store.getVsync());
+        Assertions.assertEquals(VsyncMode.ADAPTIVE, store.getVsync());
         Assertions.assertEquals(GraphicsSettings.WINDOWED_FULLSCREEN, store.getWindowMode());
 
         engineSettings.set(EngineSettings.VSYNC, VsyncMode.ON);
         engineSettings.set(EngineSettings.WINDOW_MODE, DisplayMode.FULLSCREEN);
 
-        Assertions.assertEquals(GraphicsSettings.Vsync.ON, store.getVsync());
+        Assertions.assertEquals(VsyncMode.ON, store.getVsync());
         Assertions.assertEquals(GraphicsSettings.FULLSCREEN, store.getWindowMode());
     }
 

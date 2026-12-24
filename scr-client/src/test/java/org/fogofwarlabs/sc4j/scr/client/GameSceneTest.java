@@ -4,8 +4,11 @@ import org.fogofwarlabs.sc4j.engine.app.ClientScene;
 import org.fogofwarlabs.sc4j.engine.app.SceneClient;
 import org.fogofwarlabs.sc4j.engine.client.audio.AudioMixer;
 import org.fogofwarlabs.sc4j.engine.client.audio.SilentAudioDevice;
+import org.fogofwarlabs.sc4j.engine.client.host.HostWindow;
+import org.fogofwarlabs.sc4j.engine.client.host.PointerClip;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.input.Key;
+import org.fogofwarlabs.sc4j.engine.client.input.PointerButton;
 import org.fogofwarlabs.sc4j.engine.client.render.image.ImageCanvas;
 import org.fogofwarlabs.sc4j.engine.mod.LaunchRequest;
 import org.fogofwarlabs.sc4j.engine.mod.ModException;
@@ -25,6 +28,7 @@ import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerContext;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -36,7 +40,7 @@ import java.util.function.BooleanSupplier;
 
 /**
  * Tests that the game scene of the SC:R client, run headless on the engine's offscreen scene client, ends a live game in the score screen when
- * its defeat box closes on its timer.
+ * its defeat box closes on its timer, and that a minimap drag and a selection box keep the window's pointer in their area.
  */
 @RequiresInstallation
 final class GameSceneTest {
@@ -48,6 +52,10 @@ final class GameSceneTest {
     private static final int FRAME_HEIGHT = 720;
     private static final long FRAME_MILLISECONDS = 16L;
     private static final int NO_MODIFIERS = 0;
+    /**
+     * The largest difference of a clip edge in framebuffer pixels, from the conversion between framebuffer pixels and logical units.
+     */
+    private static final float CLIP_TOLERANCE = 0.01f;
 
     /**
      * The game frames the live game runs before its defeat box opens.
@@ -71,6 +79,38 @@ final class GameSceneTest {
         return ModHost.open(InstanceModSource.of(manifest, new ScrMod()), options);
     }
 
+    /**
+     * Creates a {@link SceneClient} instance that starts a melee game against a computer player in SD graphics.
+     *
+     * @param host the host of the SC:R mod
+     * @return the created {@link SceneClient} instance, closed by the caller
+     * @throws SettingValuesException if the launch options are invalid
+     */
+    private static @NotNull SceneClient createClient(@NotNull ModHost host) throws SettingValuesException {
+        Path mapPath = ExternalInput.INSTALLATION.resolveFile(ExternalInput.MAPS_FOLDER, MELEE_MAP);
+        SettingValues launchOptions = SettingValues.resolve(ScrLaunchOptions.SCHEMA,
+                                                            Map.of("melee", mapPath.toString(), "computer", COMPUTER_RACE, "renderer", GRAPHICS));
+        LaunchRequest request = new LaunchRequest.Builder().setOptions(launchOptions).build();
+
+        return new SceneClient(host.getRun(), request, new ImageCanvas(FRAME_WIDTH, FRAME_HEIGHT),
+                               new AudioMixer(new SilentAudioDevice(() -> 0)));
+    }
+
+    /**
+     * Checks the edges of the window's pointer clip.
+     *
+     * @param expected the expected clip in framebuffer pixels
+     * @param actual   the window's clip, or {@code null} for none
+     * @param message  the message of a failed check
+     */
+    private static void assertClip(@NotNull PointerClip expected, @Nullable PointerClip actual, @NotNull String message) {
+        Assertions.assertNotNull(actual, message);
+        Assertions.assertEquals(expected.getLeft(), actual.getLeft(), CLIP_TOLERANCE, message);
+        Assertions.assertEquals(expected.getTop(), actual.getTop(), CLIP_TOLERANCE, message);
+        Assertions.assertEquals(expected.getRight(), actual.getRight(), CLIP_TOLERANCE, message);
+        Assertions.assertEquals(expected.getBottom(), actual.getBottom(), CLIP_TOLERANCE, message);
+    }
+
 
     private long time;
 
@@ -80,29 +120,9 @@ final class GameSceneTest {
 
     @Test
     void a_defeat_box_that_closes_on_its_timer_ends_the_game_in_the_score_screen(@TempDir @NotNull Path directory) throws Exception {
-        Path mapPath = ExternalInput.INSTALLATION.resolveFile(ExternalInput.MAPS_FOLDER, MELEE_MAP);
-        SettingValues launchOptions = SettingValues.resolve(ScrLaunchOptions.SCHEMA,
-                                                            Map.of("melee", mapPath.toString(), "computer", COMPUTER_RACE, "renderer", GRAPHICS));
-        LaunchRequest request = new LaunchRequest.Builder().setOptions(launchOptions).build();
-
         try (ModHost host = openHost(directory);
-             SceneClient client = new SceneClient(host.getRun(), request, new ImageCanvas(FRAME_WIDTH, FRAME_HEIGHT),
-                                                  new AudioMixer(new SilentAudioDevice(() -> 0)))) {
-            client.start(host.findClient());
-
-            Main main = ((ScrClientScene) client.getScenes().requireScene()).getMain();
-
-            this.runFrames(client, LOADING_FRAME_LIMIT, () -> main.session != null && main.isConsoleShown());
-
-            // The startup tips pause the single-player game; Escape closes them.
-            if (main.isSinglePlayerPaused()) {
-                client.handleInput(InputEvent.createKey(InputEvent.Type.KEY_PRESSED, Key.ESCAPE, NO_MODIFIERS));
-                client.handleInput(InputEvent.createKey(InputEvent.Type.KEY_RELEASED, Key.ESCAPE, NO_MODIFIERS));
-            }
-
-            this.runFrames(client, LOADING_FRAME_LIMIT, () -> main.requireSession().getLastCompletedFrame() >= PLAYED_GAME_FRAMES);
-
-            Assertions.assertTrue(main.requireSession().isLive(), main.requireSession().getStatus());
+             SceneClient client = createClient(host)) {
+            Main main = this.startGame(client, host);
 
             main.presentOutcome(ScrTriggerContext.OUTCOME_DEFEAT_SCREEN);
 
@@ -117,6 +137,102 @@ final class GameSceneTest {
         }
     }
 
+    @Test
+    void a_drag_keeps_the_pointer_in_its_area_with_and_without_mouse_confinement(@TempDir @NotNull Path directory) throws Exception {
+        try (ModHost host = openHost(directory);
+             SceneClient client = createClient(host)) {
+            Main main = this.startGame(client, host);
+            HostWindow window = client.getDisplay().getWindow();
+            PointerClip screen = main.gameViewport.getScreenClip();
+            PointerClip play = main.gameViewport.getPlayClip();
+            PointerClip minimap = main.requireConsoleView().getMinimapClip();
+
+            Assertions.assertNotNull(minimap);
+            Assertions.assertNotEquals(screen, play);
+
+            this.runFrame(client);
+
+            assertClip(screen, window.getPointerClip(), "the confinement keeps the pointer in the game screen");
+
+            this.drag(client, minimap, "a confined minimap drag");
+
+            assertClip(screen, window.getPointerClip(), "the game screen's clip comes back after the minimap drag");
+
+            this.drag(client, play, "a confined selection box");
+
+            assertClip(screen, window.getPointerClip(), "the game screen's clip comes back after the selection box");
+
+            main.toggleMouseConfine();
+            this.runFrame(client);
+
+            Assertions.assertNull(window.getPointerClip(), "the pointer is free without confinement");
+
+            this.drag(client, minimap, "a minimap drag without confinement");
+
+            Assertions.assertNull(window.getPointerClip(), "the pointer is free after the minimap drag");
+
+            this.drag(client, play, "a selection box without confinement");
+
+            Assertions.assertNull(window.getPointerClip(), "the pointer is free after the selection box");
+        }
+    }
+
+    /**
+     * Starts the client's game, closes its startup tips and runs it for {@value #PLAYED_GAME_FRAMES} game frames.
+     *
+     * @param client the client
+     * @param host   the host of the SC:R mod
+     * @return the SC:R client, which runs the live game
+     * @throws Exception if the client cannot be started or a client frame fails
+     */
+    private @NotNull Main startGame(@NotNull SceneClient client, @NotNull ModHost host) throws Exception {
+        client.start(host.findClient());
+
+        Main main = ((ScrClientScene) client.getScenes().requireScene()).getMain();
+
+        this.runFrames(client, LOADING_FRAME_LIMIT, () -> main.session != null && main.isConsoleShown());
+
+        // The startup tips pause the single-player game; Escape closes them.
+        if (main.isSinglePlayerPaused()) {
+            client.handleInput(InputEvent.createKey(InputEvent.Type.KEY_PRESSED, Key.ESCAPE, NO_MODIFIERS));
+            client.handleInput(InputEvent.createKey(InputEvent.Type.KEY_RELEASED, Key.ESCAPE, NO_MODIFIERS));
+        }
+
+        this.runFrames(client, LOADING_FRAME_LIMIT, () -> main.requireSession().getLastCompletedFrame() >= PLAYED_GAME_FRAMES);
+
+        Assertions.assertTrue(main.requireSession().isLive(), main.requireSession().getStatus());
+
+        return main;
+    }
+
+    /**
+     * Drags with the left button from the middle of an area over a client frame, checks that the area is the window's pointer clip during the
+     * drag, and releases the button.
+     *
+     * @param client the client
+     * @param area   the area in framebuffer pixels
+     * @param name   the name of the drag in the message of a failed check
+     * @throws IOException if a client frame fails
+     */
+    private void drag(@NotNull SceneClient client, @NotNull PointerClip area, @NotNull String name) throws IOException {
+        float x = (area.getLeft() + area.getRight()) / 2;
+        float y = (area.getTop() + area.getBottom()) / 2;
+
+        client.handleInput(InputEvent.createPointerMoved(x, y));
+        client.handleInput(InputEvent.createButtonPressed(PointerButton.LEFT, NO_MODIFIERS, x, y, false));
+        this.runFrame(client);
+
+        assertClip(area, client.getDisplay().getWindow().getPointerClip(), name + " keeps the pointer in its area");
+
+        client.handleInput(InputEvent.createButtonReleased(PointerButton.LEFT, NO_MODIFIERS, x, y));
+        this.runFrame(client);
+    }
+
+    private void runFrame(@NotNull SceneClient client) throws IOException {
+        this.time += FRAME_MILLISECONDS;
+        client.runFrame(this.time, FRAME_WIDTH, FRAME_HEIGHT);
+    }
+
     /**
      * Runs client frames {@value #FRAME_MILLISECONDS} ms apart until the condition holds after a frame.
      *
@@ -127,8 +243,7 @@ final class GameSceneTest {
      */
     private void runFrames(@NotNull SceneClient client, int limit, @NotNull BooleanSupplier condition) throws IOException {
         for (int frame = 0; frame < limit; frame++) {
-            this.time += FRAME_MILLISECONDS;
-            client.runFrame(this.time, FRAME_WIDTH, FRAME_HEIGHT);
+            this.runFrame(client);
 
             if (condition.getAsBoolean()) {
                 return;

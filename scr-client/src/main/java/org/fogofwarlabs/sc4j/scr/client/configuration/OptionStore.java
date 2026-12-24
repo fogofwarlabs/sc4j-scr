@@ -4,6 +4,7 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.manifest.settings.DisplayMode;
 import org.fogofwarlabs.sc4j.manifest.settings.EngineSettings;
 import org.fogofwarlabs.sc4j.manifest.settings.SettingsSchema;
+import org.fogofwarlabs.sc4j.manifest.settings.VsyncMode;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesException;
 import org.jetbrains.annotations.NotNull;
@@ -86,10 +87,10 @@ public final class OptionStore {
     }
 
     /**
-     * @return the client's vertical sync of the engine setting's choice
+     * @return the vertical synchronization mode of the engine settings
      */
-    public GraphicsSettings.@NotNull Vsync getVsync() {
-        return GraphicsSettings.Vsync.valueOf(this.engineSettings.get(EngineSettings.VSYNC).name());
+    public @NotNull VsyncMode getVsync() {
+        return this.engineSettings.get(EngineSettings.VSYNC);
     }
 
     /**

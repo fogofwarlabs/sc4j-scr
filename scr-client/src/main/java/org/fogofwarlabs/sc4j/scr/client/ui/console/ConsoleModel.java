@@ -356,7 +356,6 @@ public final class ConsoleModel {
 
         this.perspective = perspective;
         this.player      = player;
-        this.view.setLocalPlayerIndex(player);
 
         Player record = player >= 0 && player < PlayerTable.PLAYER_SLOTS ? this.view.getPlayerTable().getPlayer(player) : null;
 

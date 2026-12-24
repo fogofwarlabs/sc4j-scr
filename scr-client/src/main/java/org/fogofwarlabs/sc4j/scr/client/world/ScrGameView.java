@@ -18,7 +18,6 @@ import org.fogofwarlabs.sc4j.engine.movement.DirectionResolution;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.Picture;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet;
-import org.fogofwarlabs.sc4j.engine.rules.combat.DamageLayer;
 import org.fogofwarlabs.sc4j.engine.terrain.GameTerrain;
 import org.fogofwarlabs.sc4j.engine.terrain.TerrainGrid;
 import org.fogofwarlabs.sc4j.engine.terrain.TerrainLayer;
@@ -37,7 +36,6 @@ import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
 import org.fogofwarlabs.sc4j.scr.data.type.button.ButtonDefinition;
 import org.fogofwarlabs.sc4j.scr.game.ability.TransportCargo;
 import org.fogofwarlabs.sc4j.scr.game.ability.UnitSpells;
-import org.fogofwarlabs.sc4j.scr.game.combat.ScrShieldLayer;
 import org.fogofwarlabs.sc4j.scr.game.combat.UnitTargeting;
 import org.fogofwarlabs.sc4j.scr.game.extension.*;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameFrame;
@@ -75,25 +73,16 @@ import java.util.function.IntUnaryOperator;
  * Shows a running SC:R game to the client as the engine's {@link GameView}. The general part reads the SC:R state the engine systems of the game
  * expose (players with their slots' presentation, the relations, the map's terrain, visibility, minerals and gas, supply): units are the units
  * of the active creation list of the SC:R unit pool, with bounds from their sprite position and {@code units.dat} dimensions (as the unit finder
- * reads them) and hit points and shields as the status panel shows them (whole points of the unit and {@code units.dat}); the placement rules are
- * the native placement test ({@link ScrPlacementRules}). SC:R has no unit facets on the view: its console shows the native placement and status
- * panels from its own state. The SC:R part gives the HUD (console, command card, status panel, minimap, portraits, observer panels) the SC:R
- * game's data and read-side services; the HUD reaches the game through this view and changes it only through commands and its own presentation
- * state.
+ * reads them); the placement rules are the native placement test ({@link ScrPlacementRules}). SC:R has no unit facets on the view: its console
+ * shows the native placement and status panels from its own state. The SC:R part gives the HUD (console, command card, status panel, minimap,
+ * portraits, observer panels) the SC:R game's data and read-side services; the HUD reaches the game through this view and changes it only
+ * through commands and its own presentation state.
  * <p>
- * The local player is the console's player, which the console model sets every frame; a replay viewer without player of its own still shows
- * a player's console.
+ * The local player is the player of the game's local slot. The viewed player is the player of the game's local vision ({@link LocalVision}), which
+ * holds the masks the fog, the minimap and the drawn and picked units read; the vision dialog of a replay sets the same vision. The player whose
+ * console a replay viewer shows is the console's own choice.
  */
 public final class ScrGameView implements GameView {
-    /**
-     * The local player slot of a view without local player.
-     */
-    public static final int NO_LOCAL_PLAYER = -1;
-
-    /**
-     * The number of damage layers of an SC:R unit: its shields.
-     */
-    private static final int SHIELD_LAYER_COUNT = 1;
     private static final int NO_POOL_INDEX = 0;
     private static final @NotNull List<@NotNull ResourceKind> RESOURCE_KINDS = List.of(ScrResources.MINERALS, ScrResources.GAS);
     /**
@@ -208,71 +197,6 @@ public final class ScrGameView implements GameView {
         }
 
         /**
-         * @return the hit points in whole points, a started point counted as whole
-         */
-        public int getHitPoints() {
-            return UnitQueries.getHitPoints(this.unit);
-        }
-
-        /**
-         * @return the hit points of the unit's type in its type table, {@code 0} for a free pool slot
-         */
-        public int getMaximumHitPoints() {
-            return ScrGameView.this.getUnitQueries().getMaximumHitPoints(this.unit);
-        }
-
-        /**
-         * Returns the number of damage layers of the unit, for a bar each: the layers of its type in chain order
-         * ({@link DamageLayer}).
-         * <p>
-         * An SC:R unit has one, its shields ({@link ScrShieldLayer}).
-         *
-         * @return the number of damage layers, {@code 0} for a free pool slot
-         */
-        public int getDamageLayerCount() {
-            return SHIELD_LAYER_COUNT;
-        }
-
-        /**
-         * Returns the name of a damage layer, which its bar shows.
-         *
-         * @param layer the index of the layer, {@code 0} up to the layer count excluded
-         * @return the name of the layer
-         * @throws IndexOutOfBoundsException if the unit has no such layer
-         */
-        public @NotNull String getDamageLayerName(int layer) {
-            return ScrGameView.this.requireShieldLayer(layer).getName();
-        }
-
-        /**
-         * Returns the points a damage layer holds now.
-         * <p>
-         * The shield points are cut to whole points.
-         *
-         * @param layer the index of the layer, {@code 0} up to the layer count excluded
-         * @return the points in whole points
-         * @throws IndexOutOfBoundsException if the unit has no such layer
-         */
-        public int getDamageLayerPoints(int layer) {
-            ScrShieldLayer shields = ScrGameView.this.requireShieldLayer(layer);
-
-            return UnitQueries.toWholePoints(shields.getPoints(ScrGameView.this.game.getEngineGame(), this.unit));
-        }
-
-        /**
-         * Returns the points a damage layer holds when it is full.
-         *
-         * @param layer the index of the layer, {@code 0} up to the layer count excluded
-         * @return the points in whole points, {@code 0} if the unit's type has none of the layer
-         * @throws IndexOutOfBoundsException if the unit has no such layer
-         */
-        public int getMaximumDamageLayerPoints(int layer) {
-            ScrShieldLayer shields = ScrGameView.this.requireShieldLayer(layer);
-
-            return UnitQueries.toWholePoints(shields.getMaximumPoints(ScrGameView.this.game.getEngineGame(), this.unit));
-        }
-
-        /**
          * @return the current order type, or {@code null} if the unit has no order
          */
         @Override
@@ -330,8 +254,6 @@ public final class ScrGameView implements GameView {
      */
     private final @Nullable ScrResourceProvider installedResources;
 
-    private int localPlayer;
-
     private final @NotNull List<org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit> units;
     private final @NotNull List<org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit> unitList;
     private final @NotNull List<org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit> dyingUnits;
@@ -355,7 +277,7 @@ public final class ScrGameView implements GameView {
     private boolean installedStatTextTableRead;
 
     /**
-     * Creates a {@link ScrGameView} instance without local player that shows the map's texts as they are and reads no installed file, so no
+     * Creates a {@link ScrGameView} instance that shows the map's texts as they are and reads no installed file, so no
      * {@code stat_txt} string counts as changed ({@link #isStatTextChanged}).
      *
      * @param game the SC:R game
@@ -365,7 +287,7 @@ public final class ScrGameView implements GameView {
     }
 
     /**
-     * Creates a {@link ScrGameView} instance without local player that shows the map's texts as they are.
+     * Creates a {@link ScrGameView} instance that shows the map's texts as they are.
      *
      * @param game               the SC:R game
      * @param installedResources the installation's resources the installed {@code stat_txt} table is read from, or {@code null} to read none
@@ -374,8 +296,6 @@ public final class ScrGameView implements GameView {
         this.game               = game;
         this.placementRules     = new ScrPlacementRules(game, new RememberedResources(this));
         this.installedResources = installedResources;
-
-        this.localPlayer = NO_LOCAL_PLAYER;
 
         this.units         = new ArrayList<>();
         this.unitList      = Collections.unmodifiableList(this.units);
@@ -401,14 +321,6 @@ public final class ScrGameView implements GameView {
      */
     public @NotNull GameData requireGameData() {
         return this.game.requireGameData();
-    }
-
-    private @NotNull ScrShieldLayer requireShieldLayer(int layer) {
-        if (layer < 0 || layer >= SHIELD_LAYER_COUNT) {
-            throw Exceptions.newIndexOutOfBoundsException("No damage layer {0}; an SC:R unit has {1}.", layer, SHIELD_LAYER_COUNT);
-        }
-
-        return ScrShieldLayer.INSTANCE;
     }
 
     /**
@@ -1116,15 +1028,6 @@ public final class ScrGameView implements GameView {
     }
 
     /**
-     * Sets the local player: the console's player.
-     *
-     * @param localPlayer the player slot, or {@link #NO_LOCAL_PLAYER}
-     */
-    public void setLocalPlayerIndex(int localPlayer) {
-        this.localPlayer = localPlayer;
-    }
-
-    /**
      * Sets how the view shows the map's texts, such as the map's unit names.
      *
      * @param presenter how the client shows map texts
@@ -1161,11 +1064,68 @@ public final class ScrGameView implements GameView {
     }
 
     /**
+     * Returns the player this client plays, who gives the commands. It stays the same for the session; the player whose sight the client shows
+     * is the viewed player ({@link #findViewedPlayer()}).
+     *
      * @return the player this client plays, or {@code null} for an observer or a replay viewer
+     * @implSpec The player of the local slot of the game's selection.
      */
     @Override
     public @Nullable Player getLocalPlayer() {
-        return this.findPlayer(this.localPlayer);
+        UnitSelection selection = this.game.getSelection();
+
+        return selection != null && !this.getLocalVision().isReplayOrObserver() ? this.findPlayer(selection.getLocalPlayerIndex()) : null;
+    }
+
+    /**
+     * Finds the player whose sight the client shows: the fog, the minimap and the drawn and picked units follow it.
+     *
+     * @return the viewed player, or {@code null} to show everything without fog
+     * @implSpec The one player of the game's local vision ({@link LocalVision#getViewMask}). The vision of no player, of several players
+     *         together and a revealed map give {@code null}; the vision's own masks tell them apart.
+     */
+    @Override
+    public @Nullable Player findViewedPlayer() {
+        LocalVision vision = this.getLocalVision();
+        int mask = vision.getViewMask();
+
+        if (Integer.bitCount(mask) != 1 || vision.isReplayOrObserver() && vision.isRevealed()) {
+            return null;
+        }
+
+        return this.findPlayer(Integer.numberOfTrailingZeros(mask));
+    }
+
+    /**
+     * Sets the player whose sight the client shows, for example the player a replay's viewer follows. The local player stays the same.
+     *
+     * @param player the player, or {@code null} to show everything without fog
+     * @throws IllegalArgumentException      if the player's slot is not one of the eight playable slots
+     * @throws UnsupportedOperationException if the view keeps the local player's sight
+     * @implSpec Accepts the choice as the vision dialog does ({@link LocalVision#acceptDialog}): the player alone, or every player with the map
+     *         revealed. An observer's map is never revealed, so {@code null} shows an observer the sight of every player. A player out of the game
+     *         has no sight in a replay. A game of the local player keeps the local player's sight.
+     */
+    @Override
+    public void setViewedPlayer(@Nullable Player player) {
+        LocalVision vision = this.getLocalVision();
+
+        if (!vision.isReplayOrObserver()) {
+            throw Exceptions.newUnsupportedOperationException("A game shows the sight of its local player only.");
+        }
+
+        if (player == null) {
+            vision.acceptDialog(LocalVision.ALL_PLAYERS, true);
+
+            return;
+        }
+
+        if (player.getIndex() >= PlayerTable.PLAYABLE_PLAYER_SLOTS) {
+            throw Exceptions.newIllegalArgumentException("Player {0} has no sight to show; the playable slots end at {1}.",
+                                                         player.getIndex(), PlayerTable.PLAYABLE_PLAYER_SLOTS - 1);
+        }
+
+        vision.acceptDialog(1 << player.getIndex(), false);
     }
 
     /**

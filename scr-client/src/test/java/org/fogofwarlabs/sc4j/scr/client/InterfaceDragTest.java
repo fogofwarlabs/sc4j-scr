@@ -1,8 +1,10 @@
 package org.fogofwarlabs.sc4j.scr.client;
 
+import org.fogofwarlabs.sc4j.engine.client.host.PointerClip;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.input.PointerButton;
 import org.fogofwarlabs.sc4j.engine.client.input.PointerCapture;
+import org.fogofwarlabs.sc4j.engine.client.input.PointerDrag;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -12,7 +14,8 @@ import java.util.List;
 
 /**
  * Checks the drags of the game interface in a pointer capture: which release ends the minimap drag, the selection box and the camera drag,
- * that the minimap drag follows the pointer and the camera drag the client's pointer, and that a cancelled selection box selects nothing.
+ * that the minimap drag follows the pointer and the camera drag the client's pointer, and that a cancelled selection box selects nothing. The
+ * minimap drag and the selection box keep the pointer in their area, the camera drag does not.
  */
 final class InterfaceDragTest {
     private static final float START_X = 100.0f;
@@ -25,6 +28,12 @@ final class InterfaceDragTest {
      */
     private static final float LOGICAL_X = 7.0f;
     private static final float LOGICAL_Y = 9.0f;
+
+    /**
+     * The area of a drag, and the area after the interface moved.
+     */
+    private static final @NotNull PointerClip AREA = PointerClip.of(10.0f, 20.0f, 140.0f, 150.0f);
+    private static final @NotNull PointerClip MOVED_AREA = PointerClip.of(30.0f, 40.0f, 160.0f, 170.0f);
 
     /**
      * Holds the client's pointer the camera drag reads, in framebuffer pixels.
@@ -65,7 +74,7 @@ final class InterfaceDragTest {
     @Test
     void minimap_drag_follows_the_pointer_until_a_left_or_right_release() {
         int[] follows = new int[1];
-        MinimapDrag drag = new MinimapDrag(() -> follows[0]++);
+        MinimapDrag drag = new MinimapDrag(() -> follows[0]++, () -> null);
         PointerCapture capture = new PointerCapture();
 
         capture.begin(drag);
@@ -81,6 +90,39 @@ final class InterfaceDragTest {
         capture.begin(drag);
         Assertions.assertTrue(capture.handleInput(release(PointerButton.LEFT)));
         Assertions.assertFalse(capture.isCaptured(), "a left release ends the minimap drag");
+    }
+
+    @Test
+    void minimap_drag_and_selection_box_keep_the_pointer_in_their_current_area() {
+        PointerClip[] area = {AREA};
+        PointerCapture capture = new PointerCapture();
+
+        for (PointerDrag drag : List.of(new MinimapDrag(() -> {}, () -> area[0]), new SelectionBoxDrag(event -> {}, () -> {}, () -> area[0]))) {
+            area[0] = AREA;
+            capture.begin(drag);
+
+            Assertions.assertEquals(AREA, capture.findClip());
+
+            area[0] = MOVED_AREA;
+
+            Assertions.assertEquals(MOVED_AREA, capture.findClip(), "the area may move during the drag");
+
+            area[0] = null;
+
+            Assertions.assertNull(capture.findClip(), "a drag without an area leaves the pointer free");
+
+            area[0] = AREA;
+            capture.handleInput(release(PointerButton.LEFT));
+
+            Assertions.assertNull(capture.findClip(), "the end of the drag frees the pointer");
+        }
+
+        CameraPanDrag pan = new CameraPanDrag((horizontal, vertical) -> {}, new TestPointer());
+
+        pan.start(PointerButton.MIDDLE);
+        capture.begin(pan);
+
+        Assertions.assertNull(capture.findClip(), "the camera drag leaves the pointer free");
     }
 
     @Test
@@ -125,7 +167,7 @@ final class InterfaceDragTest {
     void selection_box_selects_on_the_left_release_and_a_cancel_selects_nothing() {
         List<InputEvent> selections = new ArrayList<>();
         int[] closes = new int[1];
-        SelectionBoxDrag drag = new SelectionBoxDrag(selections::add, () -> closes[0]++);
+        SelectionBoxDrag drag = new SelectionBoxDrag(selections::add, () -> closes[0]++, () -> null);
         PointerCapture capture = new PointerCapture();
 
         capture.begin(drag);

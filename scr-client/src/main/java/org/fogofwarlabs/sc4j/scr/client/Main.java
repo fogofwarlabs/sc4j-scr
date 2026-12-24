@@ -3142,6 +3142,29 @@ public final class Main implements PresentationSink {
     }
 
     /**
+     * Finds the clip the engine client holds the pointer in during a drag of the game interface ({@link PointerDrag#findClip}). A hidden run
+     * never clips the platform pointer.
+     *
+     * @param clip the rectangle of the drag in framebuffer pixels
+     * @return the clip in the logical units of the client's surface, or {@code null} in a hidden run
+     */
+    @Nullable PointerClip findDragClip(@NotNull PointerClip clip) {
+        if (this.options.isHidden()) {
+            return null;
+        }
+
+        SceneClient client = this.sceneClient;
+        UiSurface surface = client == null ? null : client.getSurface();
+
+        if (surface == null || surface.isPixelExact()) {
+            return clip;
+        }
+
+        return PointerClip.of(surface.toLogicalX(clip.getLeft()), surface.toLogicalY(clip.getTop()),
+                              surface.toLogicalX(clip.getRight()), surface.toLogicalY(clip.getBottom()));
+    }
+
+    /**
      * Takes the global display keys of a window or scripted key before the active client state: Alt+Enter, F5 in the glue, the status toggles
      * and the game popup's accelerators.
      *
@@ -4822,12 +4845,11 @@ public final class Main implements PresentationSink {
     private void applyDisplayPacing() {
         ClientDisplay display = this.requireSceneClient().getDisplay();
         GraphicsSettings graphics = this.options.getGraphicsSettings();
-        VsyncMode vsync = graphics.getVsyncMode();
+        VsyncMode vsync = graphics.getVsync();
         int limit = graphics.getEffectiveFrameRateLimit();
-        GraphicsSettings.Vsync runVsync = this.options.getVsyncOverride();
-        VsyncMode runVsyncMode = runVsync == null ? null : runVsync.getMode();
-        VsyncMode pacingVsync = runVsyncMode == null ? vsync : runVsyncMode;
-        VsyncMode vsyncOverride = this.options.isHidden() || this.presentThrottle.isActive() ? VsyncMode.OFF : runVsyncMode;
+        VsyncMode runVsync = this.options.getVsyncOverride();
+        VsyncMode pacingVsync = runVsync == null ? vsync : runVsync;
+        VsyncMode vsyncOverride = this.options.isHidden() || this.presentThrottle.isActive() ? VsyncMode.OFF : runVsync;
         Integer frameLimitOverride = pacingVsync != VsyncMode.OFF || this.presentThrottle.isActive()
                                      ? Integer.valueOf(NO_FRAME_LIMIT)
                                      : this.options.findFrameLimitOverride(this.findDefaultFrameLimit(display.getFrameContext()));
@@ -5086,8 +5108,8 @@ public final class Main implements PresentationSink {
     }
 
     /**
-     * Sets the window's pointer clip when it changes, as the native cursor clip ({@code ClipCursor}): the captured pointer stays in the game
-     * screen (the view rectangle of the shown mode and aspect) and, during a minimap drag, in the minimap.
+     * Sets the window's own pointer clip when it changes: the captured pointer stays in the game screen (the view rectangle of the shown mode and
+     * aspect). While a drag of the game interface runs, the engine client cuts the drag's clip to it ({@link PointerDrag#findClip}).
      *
      * @param clip the clip in framebuffer pixels, or {@code null} for none
      */
@@ -6233,7 +6255,7 @@ public final class Main implements PresentationSink {
         }
 
         // The confinement clips the captured pointer to the game screen, not the window: the bars beside a 4:3 frame are outside it.
-        this.updatePointerClip(grab ? this.gameClientState.getPointerClip(this.gameViewport.getScreenClip()) : null);
+        this.updatePointerClip(grab ? this.gameViewport.getScreenClip() : null);
 
         if (hardware) {
             this.blankCursorSet = false;
@@ -9449,8 +9471,8 @@ public final class Main implements PresentationSink {
         performance.add("Lighting", (quality == null ? "SD (none)" : this.options.isHdLighting() ? "on" : "off") + ", view " +
                                     HdSceneRenderer.LIGHTING_DEBUG_VIEWS[lightingView] + " (/debug lighting next)");
 
-        GraphicsSettings.Vsync runVsync = this.options.getVsyncOverride();
-        GraphicsSettings.Vsync vsync = runVsync == null ? this.options.getGraphicsSettings().getVsync() : runVsync;
+        VsyncMode runVsync = this.options.getVsyncOverride();
+        VsyncMode vsync = runVsync == null ? this.options.getGraphicsSettings().getVsync() : runVsync;
         int frameRateLimit = this.options.getEffectiveFrameRateLimit();
 
         performance.add("Pacing",

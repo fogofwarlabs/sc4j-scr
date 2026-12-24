@@ -486,7 +486,7 @@ final class ClientOptionsTest {
         Assertions.assertEquals(CHANGED_GAME_SPEED, options.getGameSpeed());
         Assertions.assertTrue(options.isNoGrab());
         Assertions.assertEquals(keys, options.getHotkeys());
-        Assertions.assertEquals(GraphicsSettings.Vsync.ADAPTIVE, options.getGraphicsSettings().getVsync());
+        Assertions.assertEquals(VsyncMode.ADAPTIVE, options.getGraphicsSettings().getVsync());
         Assertions.assertEquals(GraphicsSettings.WINDOWED_FULLSCREEN, options.getGraphicsSettings().getWindowMode());
     }
 
@@ -499,7 +499,7 @@ final class ClientOptionsTest {
 
         ClientOptions fromOptions = ClientLaunchScenario.createOptions(layout, store);
 
-        Assertions.assertEquals(GraphicsSettings.Vsync.ADAPTIVE, fromOptions.getGraphicsSettings().getVsync());
+        Assertions.assertEquals(VsyncMode.ADAPTIVE, fromOptions.getGraphicsSettings().getVsync());
         Assertions.assertEquals(144, fromOptions.getGraphicsSettings().getFrameRateLimit());
         Assertions.assertEquals(HdRenderAssets.Quality.HD, fromOptions.getSceneQuality(GraphicsChoice.HD_VIDEO_MEMORY));
         Assertions.assertEquals("Carbot", fromOptions.getHdSkin());
@@ -513,9 +513,9 @@ final class ClientOptionsTest {
                                                                       "--audio", "remastered",
                                                                       "--locale", "enUS");
 
-        Assertions.assertEquals(GraphicsSettings.Vsync.ADAPTIVE, overridden.getGraphicsSettings().getVsync(), "--vsync applies to the run only");
+        Assertions.assertEquals(VsyncMode.ADAPTIVE, overridden.getGraphicsSettings().getVsync(), "--vsync applies to the run only");
         Assertions.assertEquals(144, overridden.getGraphicsSettings().getFrameRateLimit(), "--max-fps applies to the run only");
-        Assertions.assertEquals(GraphicsSettings.Vsync.OFF, overridden.getVsyncOverride());
+        Assertions.assertEquals(VsyncMode.OFF, overridden.getVsyncOverride());
         Assertions.assertEquals(60, overridden.getFrameRateLimitOverride());
         Assertions.assertEquals(60, overridden.getEffectiveFrameRateLimit());
         Assertions.assertNull(overridden.getHdSkin());
