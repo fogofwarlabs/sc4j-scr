@@ -101,17 +101,18 @@ public final class InterfaceRenderer implements DeviceCanvas {
     }
 
     /**
-     * Uploads an image as an {@link TextureFormat#RGBA8} texture of the canvas's device, sampled as {@link TextureSampling#PICTURE}.
+     * Uploads an image as an {@link TextureFormat#RGBA8} texture of the canvas's device.
      *
-     * @param width  the image width in pixels
-     * @param height the image height in pixels
-     * @param colors the row-major pixels, top row first, packed {@code 0xAARRGGBB} with straight alpha
+     * @param width    the image width in pixels
+     * @param height   the image height in pixels
+     * @param colors   the row-major pixels, top row first, packed {@code 0xAARRGGBB} with straight alpha
+     * @param sampling how the texture is sampled
      * @return the created {@link Texture} instance, closed by the caller
      * @throws IllegalArgumentException if a dimension is not positive or the pixels do not match the dimensions
      */
     @Override
-    public @NotNull Texture uploadTexture(int width, int height, int @NotNull [] colors) {
-        return this.canvas.uploadTexture(width, height, colors);
+    public @NotNull Texture uploadTexture(int width, int height, int @NotNull [] colors, @NotNull TextureSampling sampling) {
+        return this.canvas.uploadTexture(width, height, colors, sampling);
     }
 
     /**
@@ -199,6 +200,8 @@ public final class InterfaceRenderer implements DeviceCanvas {
      * Sets the rectangle the following drawing is limited to, or lifts the limit. Within a drawing begun with a clip of its own
      * ({@link #begin(int, int, int, int, int, int)}, {@link #begin(RenderTarget, int, int, int, int, int, int)}) the rectangle is limited to that
      * clip, and lifting the limit returns to it.
+     * <p>
+     * The rectangle passes through the present transform; the clip is the axis-aligned rectangle around the transformed one.
      *
      * @param x      the left coordinate
      * @param y      the top coordinate
@@ -208,6 +211,87 @@ public final class InterfaceRenderer implements DeviceCanvas {
     @Override
     public void setClip(int x, int y, int width, int height) {
         this.canvas.setClip(x, y, width, height);
+    }
+
+    /**
+     * Saves the transform, the opacity, the blend mode and the clip of the current drawing; closing the returned state restores them. Ending
+     * the drawing drops the saved states. A later save may return a closed or dropped state again; closing it then closes that save.
+     *
+     * @return the saved state
+     */
+    @Override
+    public @NotNull CanvasState save() {
+        return this.canvas.save();
+    }
+
+    /**
+     * Moves the coordinates of the following drawing by an offset before the present transform.
+     *
+     * @param x the offset across
+     * @param y the offset down
+     */
+    @Override
+    public void translate(float x, float y) {
+        this.canvas.translate(x, y);
+    }
+
+    /**
+     * Scales the coordinates of the following drawing about the origin before the present transform.
+     *
+     * @param x the factor across
+     * @param y the factor down
+     */
+    @Override
+    public void scale(float x, float y) {
+        this.canvas.scale(x, y);
+    }
+
+    /**
+     * Rotates the coordinates of the following drawing about the origin before the present transform; a positive angle turns clockwise.
+     *
+     * @param radians the angle in radians
+     */
+    @Override
+    public void rotate(float radians) {
+        this.canvas.rotate(radians);
+    }
+
+    /**
+     * Applies a transform to the coordinates of the following drawing before the present transform ({@link Affine2#concatenate}).
+     *
+     * @param transform the transform, read at the call
+     */
+    @Override
+    public void transform(@NotNull Affine2 transform) {
+        this.canvas.transform(transform);
+    }
+
+    /**
+     * @return the opacity of the following drawing, {@code 0} to {@code 1}
+     */
+    @Override
+    public float getOpacity() {
+        return this.canvas.getOpacity();
+    }
+
+    /**
+     * Sets the opacity of the following drawing, until the drawing ends: the drawn alpha is multiplied by it, and under a blend mode that takes
+     * the drawn colour channels whole ({@link BlendFactor#ONE}, as {@link BlendMode#PREMULTIPLIED}) the colour channels too.
+     *
+     * @param opacity the opacity, {@code 0} to {@code 1}
+     * @throws IllegalArgumentException if the opacity is outside {@code 0} to {@code 1}
+     */
+    @Override
+    public void setOpacity(float opacity) {
+        this.canvas.setOpacity(opacity);
+    }
+
+    /**
+     * @return how the following drawing combines with what is drawn below
+     */
+    @Override
+    public @NotNull BlendMode getBlendMode() {
+        return this.canvas.getBlendMode();
     }
 
     /**

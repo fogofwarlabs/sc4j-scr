@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.scr.client.ui;
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.render.Texture;
+import org.fogofwarlabs.sc4j.engine.client.render.TextureSampling;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.Picture;
 import org.jetbrains.annotations.NotNull;
 
@@ -41,7 +42,7 @@ public final class PictureTextureCache {
 
         picture.getColor().copyValues(0, colors, 0, colors.length);
 
-        Texture uploaded = canvas.uploadTexture(picture.getWidth(), picture.getHeight(), colors);
+        Texture uploaded = canvas.uploadTexture(picture.getWidth(), picture.getHeight(), colors, TextureSampling.PICTURE);
 
         this.textures.put(picture, uploaded);
 
