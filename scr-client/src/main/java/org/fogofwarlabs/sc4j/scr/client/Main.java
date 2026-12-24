@@ -351,11 +351,6 @@ public final class Main implements PresentationSink {
     private static final int MILLISECONDS_PER_SECOND = 1000;
 
     /**
-     * The per-update asynchronous loading budget.
-     */
-    private static final long LOADING_BUDGET_NANOSECONDS = 12_000_000L;
-
-    /**
      * The lifetime of a displayed status message.
      */
     private static final long STATUS_DURATION_NANOSECONDS = 3_000_000_000L;
@@ -888,7 +883,7 @@ public final class Main implements PresentationSink {
 
     /**
      * The frames the frame loop has drawn, the scene time of the previous pass in milliseconds, which the next pass measures its elapsed time
-     * from, and whether a replay load or a loading step of the last pass ran after its scene time was taken, so the next pass measures from its
+     * from, and whether a game load or a loading step of the last pass ran after its scene time was taken, so the next pass measures from its
      * own scene time.
      */
     private int renderedFrames;
@@ -1291,12 +1286,10 @@ public final class Main implements PresentationSink {
      */
     private int appliedGameSpeedOption;
 
-    private @Nullable Path pendingReplay;
     /**
-     * The loading caption of a pending replay on the frame {@link #beginPass} presents for it before the load ({@link #renderCaption}), else
-     * {@code null}.
+     * The replay or map that waits for its load, or the path that names the waiting game of the glue, else {@code null}.
      */
-    private @Nullable String loadingCaption;
+    private @Nullable Path pendingReplay;
 
     int framebufferWidth;
     int framebufferHeight;
@@ -1622,8 +1615,7 @@ public final class Main implements PresentationSink {
         // A LAN game of the launch options starts from the lobby the menus host (GlueState), not as a direct game.
         ClientOptions.Melee melee = options.getMelee();
 
-        this.pendingReplay  = melee == null ? options.getReplayPath() : melee.isLan() ? null : melee.getMap();
-        this.loadingCaption = null;
+        this.pendingReplay = melee == null ? options.getReplayPath() : melee.isLan() ? null : melee.getMap();
 
         this.framebufferWidth  = options.getWindowWidth();
         this.framebufferHeight = options.getWindowHeight();
@@ -1770,10 +1762,24 @@ public final class Main implements PresentationSink {
     }
 
     /**
-     * @return {@code true} if a game runs or the next pass loads one ({@link #pendingReplay}), {@code false} otherwise
+     * @return the client's loading service, which runs the loading of the start, the graphics changes and the terrain of a started game
+     */
+    @NotNull LoadingService getLoading() {
+        return this.loading;
+    }
+
+    /**
+     * @return {@code true} if a game waits for its load, which the next pass runs ({@link #loadPendingGame}), {@code false} otherwise
+     */
+    boolean isLoadPending() {
+        return this.pendingReplay != null;
+    }
+
+    /**
+     * @return {@code true} if a game runs or waits for its load, {@code false} otherwise
      */
     boolean isGamePending() {
-        return this.session != null || this.pendingReplay != null;
+        return this.session != null || this.isLoadPending();
     }
 
     /**
@@ -1799,7 +1805,7 @@ public final class Main implements PresentationSink {
 
         if (this.worldSkin.getHdScene() == null) {
             try {
-                this.openHdScene();
+                this.openHdScene(this.loading);
             } catch (IOException | RuntimeException exception) {
                 this.setAssetWarning("HD renderer unavailable: " + exception.getMessage());
                 this.worldSkin.setQuality(null);
@@ -2341,22 +2347,26 @@ public final class Main implements PresentationSink {
     }
 
     /**
-     * @return the current scene of the engine client, or {@code null} before the client is open or without a scene of the client
+     * @return the scene the window shows, also under the loading scene ({@link LoadingScene}), or {@code null} without a scene of the client
      */
     private @Nullable ScrClientScene findScene() {
         SceneClient client = this.sceneClient;
-        ClientScene current = client != null ? client.getScenes().getScene() : null;
 
-        return current instanceof ScrClientScene scene ? scene : null;
+        if (client == null) {
+            return null;
+        }
+
+        ClientScene covered = client.getScenes().getCoveredScene();
+        ClientScene shown = covered != null ? covered : client.getScenes().getScene();
+
+        return shown instanceof ScrClientScene scene ? scene : null;
     }
 
     /**
-     * @return the game scene the window shows, also under the loading scene ({@link ScrClientScene#getShownScene}), else {@code null}
+     * @return the game scene the window shows, also under the loading scene ({@link LoadingScene}), else {@code null}
      */
     @Nullable GameScene findGameScene() {
-        ScrClientScene scene = this.findScene();
-
-        return scene != null && scene.getShownScene() instanceof GameScene shown ? shown : null;
+        return this.findScene() instanceof GameScene scene ? scene : null;
     }
 
     /**
@@ -2487,15 +2497,12 @@ public final class Main implements PresentationSink {
 
     /**
      * Begins the pass of one client frame, which the current scene then runs ({@link ScrClientScene#update}): stamps the clocks, takes the
-     * interface ticks the pass runs, applies the window, display, pacing and graphics options and starts the game a pending replay names. The
-     * pending replay shows its loading caption on a frame of its own ({@link SceneClient#presentFrame}) before it loads. A replay load or a
-     * loading step runs after the scene time of its pass was taken, so neither that pass nor the next one takes time: the next pass restarts the
-     * pass clock at its own scene time, as it restamps the interface clock of a game the load started.
+     * interface ticks the pass runs and applies the window, display, pacing and graphics options. A pass that follows a game load or a loading step
+     * takes no time: it restarts the pass clock at its own scene time and restamps the interface clock of a loaded game.
      *
      * @param time the scene time in milliseconds
-     * @throws IOException if the loading caption cannot be drawn or a bounded replay load fails
      */
-    void beginPass(long time) throws IOException {
+    void beginPass(long time) {
         this.requireClientProfile().follow(this.session);
 
         ClientSession started = this.session;
@@ -2533,34 +2540,40 @@ public final class Main implements PresentationSink {
         this.applyGamma();
         this.requireRenderer().setShadowStacking(this.options.getGraphicsSettings().isShadowStacking());
         this.renderer.setSdFilterMode(this.options.getGraphicsSettings().getSdFilterMode());
+    }
 
-        if (this.pendingReplay != null) {
-            Path replayPath = this.pendingReplay;
+    /**
+     * Loads the game that waits for its load ({@link #isLoadPending}): a replay, a map of the launch options or the game the glue asked for, among
+     * them the network game of a started room. The load runs after the scene time of its pass was taken, so neither that pass nor the next one takes
+     * time: the next pass restarts the pass clock at its own scene time and restamps the interface clock of the loaded game.
+     *
+     * @throws IOException if the load fails in a run with a frame limit
+     */
+    void loadPendingGame() throws IOException {
+        Path replayPath = this.pendingReplay;
 
-            // A frame of its own shows the loading caption before the load.
-            this.loadingCaption = "Loading " + replayPath.getFileName();
-            this.requireSceneClient().presentFrame();
+        if (replayPath == null) {
+            return;
+        }
 
-            this.loadingCaption = null;
-            this.pendingReplay  = null;
+        this.pendingReplay = null;
 
-            // Queues the image set load of a game started before the selected graphics loaded (--ums, --replay); it runs on the loading
-            // screen after the map loads below, with the images the game data's mods add.
-            this.ensureImageSet();
-            this.loadReplay(replayPath);
+        // Queues the image set load of a game started before the selected graphics loaded (--ums, --replay); it runs on the loading
+        // screen after the map loads below, with the images the game data's mods add.
+        this.ensureImageSet(this.loading);
+        this.loadReplay(replayPath);
 
-            this.interfaceClockStale = true;
-            this.passClockStale      = true;
+        this.interfaceClockStale = true;
+        this.passClockStale      = true;
 
-            if (this.options.getSeekFrame() >= 0 && this.session != null && this.requireSession().isPlaybackRequested()) {
-                this.playback.requestSeek(this.options.getSeekFrame());
-                this.seekSequenceIndex = 0;
-            }
+        if (this.options.getSeekFrame() >= 0 && this.session != null && this.requireSession().isPlaybackRequested()) {
+            this.playback.requestSeek(this.options.getSeekFrame());
+            this.seekSequenceIndex = 0;
+        }
 
-            if (this.options.isPlayRequested() && this.session != null && this.requireSession().canStep()) {
-                this.playing                  = true;
-                this.automaticPlaybackStarted = true;
-            }
+        if (this.options.isPlayRequested() && this.session != null && this.requireSession().canStep()) {
+            this.playing                  = true;
+            this.automaticPlaybackStarted = true;
         }
     }
 
@@ -2604,22 +2617,14 @@ public final class Main implements PresentationSink {
     }
 
     /**
-     * Renders the loading caption of a pending replay into the window's target on the frame {@link #beginPass} presents for it before the load,
-     * completed with the status overlay and the cursor ({@link #completeFrame}).
+     * Renders the loading caption of a waiting game into the window's target, completed with the status overlay and the cursor
+     * ({@link #completeFrame}).
      *
-     * @return {@code true} if the frame shows the caption, {@code false} without one
+     * @param caption the caption
      */
-    boolean renderCaption() {
-        String caption = this.loadingCaption;
-
-        if (caption == null) {
-            return false;
-        }
-
+    void renderCaption(@NotNull String caption) {
         this.drawFrame(caption);
         this.completeFrame();
-
-        return true;
     }
 
     /**
@@ -3315,7 +3320,7 @@ public final class Main implements PresentationSink {
         }
 
         // While a game loads the glue stays open; a failed start returns to it.
-        if (this.pendingReplay != null) {
+        if (this.isLoadPending()) {
             return;
         }
 
@@ -5117,12 +5122,13 @@ public final class Main implements PresentationSink {
      * Opens the HD scene of the selected quality for the session's map, loading the quality's image set first when it is not loaded, and queues
      * the preload of its terrain ({@link HdTerrainLoadTask}), which reads the tiles of the game's terrain ({@link ScrGameView#createTileReader}).
      *
+     * @param loading the loading service that runs the tasks
      * @throws IOException if the HD images or the tileset's HD assets are unavailable
      */
-    private void openHdScene() throws IOException {
+    private void openHdScene(@NotNull LoadingService loading) throws IOException {
         ScrGameView view = this.requireSession().getView();
         IntUnaryOperator tileIds = view.createTileReader();
-        HdImageSet images = this.ensureImageSet();
+        HdImageSet images = this.ensureImageSet(loading);
 
         if (images == null) {
             throw Exceptions.newIOException("HD images are unavailable.");
@@ -5133,42 +5139,46 @@ public final class Main implements PresentationSink {
                                                            this.requireClientContext().getHdTilesetAssets(view.getMap().getTileset()), images,
                                                            tileIds, this.options.isHdLighting(), this.options.getScreenshotPath() == null);
 
-        this.loading.enqueue(new HdTerrainLoadTask(this.worldSkin, scene));
+        loading.enqueue(new HdTerrainLoadTask(this.worldSkin, scene));
     }
 
     /**
-     * Prepares the shared loading mechanism for a pass: makes sure the image set of the selected graphics is loaded (at startup and after a
-     * graphics change) and creates the HD scene of a new game (its map terrain loads with it). While a task runs, the loading scene shows the
-     * loading frame ({@link LoadingScene}) instead of the glue or the game, whose input and simulation wait.
+     * Queues what the client's scenes have to load: a game that waits for its load ({@link GameLoadTask}). Without one, and while the window's
+     * framebuffer has a size, makes sure the image set of the selected graphics loads (at startup and after a graphics change) and creates the HD
+     * scene of a new game (its map terrain loads with it). While a task runs, the loading scene shows the loading frame ({@link LoadingScene})
+     * instead of the glue or the game, whose input and simulation wait.
      *
-     * @return {@code true} if a loading task runs, {@code false} otherwise or while the window's framebuffer has no size
+     * @param loading the loading service of the loading scene
      */
-    boolean prepareLoading() {
-        if (!this.hasFramebuffer()) {
-            return false;
+    void prepareLoading(@NotNull LoadingService loading) {
+        Path pending = this.pendingReplay;
+
+        if (pending != null) {
+            loading.enqueue(new GameLoadTask(this, pending));
+
+            return;
         }
 
-        this.ensureImageSet();
+        if (!this.hasFramebuffer()) {
+            return;
+        }
 
-        if (!this.loading.isLoading() && this.session != null && this.worldSkin.isHdScenePending()) {
+        this.ensureImageSet(loading);
+
+        if (!loading.isLoading() && this.session != null && this.worldSkin.isHdScenePending()) {
             try {
-                this.openHdScene();
+                this.openHdScene(loading);
             } catch (IOException | RuntimeException exception) {
                 this.setAssetWarning("HD renderer unavailable: " + exception.getMessage());
                 this.worldSkin.setQuality(null);
             }
         }
-
-        return this.loading.isLoading();
     }
 
     /**
-     * Advances the running loading task within the loading budget of a pass. The step runs after the scene time of its pass was taken, so the
-     * next pass restarts the pass clock at its own scene time.
+     * Makes the next pass restart the pass clock at its own scene time, after a loading step that ran once the scene time of its pass was taken.
      */
-    void advanceLoading() {
-        this.loading.advance(LOADING_BUDGET_NANOSECONDS);
-
+    void restartPassClock() {
         this.passClockStale = true;
     }
 
@@ -5235,22 +5245,23 @@ public final class Main implements PresentationSink {
         this.worldSkin.setQuality(quality);
 
         LOGGER.debug("RENDERER: " + (quality == null ? "SD" : quality.name()));
-        this.ensureImageSet();
+        this.ensureImageSet(this.loading);
     }
 
     /**
      * Returns the image set of the selected quality, creating it and starting its load when the quality or the lighting path changed; the SD
      * graphics release it.
      *
+     * @param loading the loading service that runs the load, whose tasks a changed quality cancels
      * @return the image set, or {@code null} for the SD graphics or when the HD anims are unavailable
      */
-    private @Nullable HdImageSet ensureImageSet() {
+    private @Nullable HdImageSet ensureImageSet(@NotNull LoadingService loading) {
         HdRenderAssets.Quality quality = this.worldSkin.getQuality();
         ClientContext client = this.clientContext;
 
         if (quality == null) {
             if (client != null && client.getHdImages() != null) {
-                this.loading.cancel();
+                loading.cancel();
                 this.closeImageSet();
             }
 
@@ -5263,7 +5274,7 @@ public final class Main implements PresentationSink {
             return images;
         }
 
-        this.loading.cancel();
+        loading.cancel();
         this.closeImageSet();
 
         try {
@@ -5281,7 +5292,7 @@ public final class Main implements PresentationSink {
         }
 
         // Queued behind the client data that opening the client context queued; only the loads above were cancelled.
-        this.loading.enqueue(new HdImageSetLoadTask(images));
+        loading.enqueue(new HdImageSetLoadTask(images));
 
         return images;
     }
