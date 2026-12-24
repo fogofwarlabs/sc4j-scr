@@ -1,17 +1,20 @@
 package org.fogofwarlabs.sc4j.scr.client.extension;
 
+import org.fogofwarlabs.sc4j.engine.client.console.ConsoleCommandRegistry;
 import org.fogofwarlabs.sc4j.engine.mod.ModContext;
+import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
 import java.util.Locale;
 import java.util.ServiceLoader;
+import java.util.function.Supplier;
 
 /**
- * Creates the text presenter, finds the texts and asks the slot and chat key rules of the {@link ScrClientExtension} implementations that the
- * jar of the running mod names. They are found once per class loader, with the class loader of {@link ScrClientExtension}; a mod jar in its
- * own class loader finds its own implementations.
+ * Creates the text presenter, finds the texts, asks the slot and chat key rules and registers the slash commands of the
+ * {@link ScrClientExtension} implementations that the jar of the running mod names. They are found once per class loader, with the class
+ * loader of {@link ScrClientExtension}; a mod jar in its own class loader finds its own implementations.
  */
 public final class ScrClientExtensionUtils {
     private static final @NotNull List<@NotNull ScrClientExtension> EXTENSIONS = ServiceLoader.load(ScrClientExtension.class,
@@ -74,6 +77,18 @@ public final class ScrClientExtensionUtils {
      */
     public static boolean allowsChatCaretKeys() {
         return EXTENSIONS.stream().anyMatch(ScrClientExtension::allowsChatCaretKeys);
+    }
+
+    /**
+     * Registers the slash commands of every extension in extension order ({@link ScrClientExtension#registerCommands}).
+     *
+     * @param registry the slash commands of the client
+     * @param game     supplies the running game, live or a replay, or {@code null} while none runs
+     */
+    public static void registerCommands(@NotNull ConsoleCommandRegistry registry, @NotNull Supplier<@Nullable Game> game) {
+        for (ScrClientExtension extension : EXTENSIONS) {
+            extension.registerCommands(registry, game);
+        }
     }
 
     private ScrClientExtensionUtils() {

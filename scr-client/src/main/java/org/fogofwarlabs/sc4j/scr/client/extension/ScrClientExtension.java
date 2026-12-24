@@ -1,16 +1,19 @@
 package org.fogofwarlabs.sc4j.scr.client.extension;
 
+import org.fogofwarlabs.sc4j.engine.client.console.ConsoleCommandRegistry;
 import org.fogofwarlabs.sc4j.engine.mod.ModContext;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrDialogControlUtils;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrDialogImportUtils;
+import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Locale;
+import java.util.function.Supplier;
 
 /**
  * Extends the client of the SC:R mod: how it shows map texts and the texts of other players, the texts of the mod's own dialog controls, the
- * slots its single-player create screen offers, and the keys its chat line takes.
+ * slots its single-player create screen offers, the keys its chat line takes, and its slash commands.
  * <p>
  * A mod built from the SC:R mod's sources adds an implementation with a public no-argument constructor and names it in the resource
  * {@code META-INF/services/org.fogofwarlabs.sc4j.scr.client.extension.ScrClientExtension} of its jar; {@link ScrClientExtensionUtils} asks
@@ -64,5 +67,15 @@ public interface ScrClientExtension {
      */
     default boolean allowsChatCaretKeys() {
         return false;
+    }
+
+    /**
+     * Registers slash commands of the mod behind the client's own, once, when the client starts. A command runs on the thread that runs and
+     * draws the game, in the glue screens as well, where no game runs.
+     *
+     * @param registry the slash commands of the client
+     * @param game     supplies the running game, live or a replay, or {@code null} while none runs
+     */
+    default void registerCommands(@NotNull ConsoleCommandRegistry registry, @NotNull Supplier<@Nullable Game> game) {
     }
 }

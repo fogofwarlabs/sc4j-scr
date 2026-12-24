@@ -6375,7 +6375,8 @@ public final class Main implements PresentationSink {
     /**
      * Creates a {@link ConsoleCommandRegistry} instance for debug, replay, console, preview, capture and LAN cheat commands; the frame profile
      * command ({@link ProfileCommands}) joins it when the client opens and the camera commands come with each game screen
-     * ({@link ScrCameraDriver#registerCommands}).
+     * ({@link ScrCameraDriver#registerCommands}). The commands of the mod's client extensions come last
+     * ({@link ScrClientExtensionUtils#registerCommands}).
      *
      * @return the created {@link ConsoleCommandRegistry} instance
      */
@@ -6448,6 +6449,7 @@ public final class Main implements PresentationSink {
                                         })
                                         .availability("live games with the game console.")
                                         .example("/uihotkey b"));
+        ScrClientExtensionUtils.registerCommands(registry, () -> this.session == null ? null : this.session.getGame());
 
         return registry;
     }
