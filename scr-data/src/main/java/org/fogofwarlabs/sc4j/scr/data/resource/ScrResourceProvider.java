@@ -7,6 +7,7 @@ import org.fogofwarlabs.sc4j.engine.resource.*;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.Palette;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.TileGraphics;
+import org.fogofwarlabs.sc4j.engine.resource.texel.ContentReadContext;
 import org.fogofwarlabs.sc4j.engine.resource.text.FontFace;
 import org.fogofwarlabs.sc4j.engine.resource.text.StringTable;
 import org.fogofwarlabs.sc4j.scr.content.ScrAddedGraphics;
@@ -18,6 +19,7 @@ import org.fogofwarlabs.sc4j.scr.data.format.casc.SoundPathResolver;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrControlKinds;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrDialogFormat;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrDialogImportUtils;
+import org.fogofwarlabs.sc4j.scr.data.resource.importer.AnimTextureUtils;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -512,7 +514,9 @@ public final class ScrResourceProvider implements ResourceProvider {
      */
     private @NotNull SpriteSheet loadSpriteSheet(@NotNull ResourceKey key) throws IOException {
         if (key.getName().startsWith(ScrResourceKeys.TEXTURE_PREFIX)) {
-            return this.loadAnimationSheet(key);
+            try (ContentReadContext context = ContentReadContext.open()) {
+                return this.loadAnimationSheet(key, context);
+            }
         }
 
         return this.loadClassicSheet(key);
@@ -586,28 +590,30 @@ public final class ScrResourceProvider implements ResourceProvider {
 
     /**
      * Loads an HD sprite sheet: the HD anim of an image in a quality and skin ({@link ScrResourceKeys#ofTexture}), its layers as
-     * block-compressed textures, kept by key. The sheet is read outside the provider's lock.
+     * block-compressed textures, kept by key. A sheet not kept yet is read in the given context, outside the provider's lock; the levels of its
+     * layers read in the same context share that read of the anim's file.
      *
-     * @param key the key of the HD sprite sheet
+     * @param key     the key of the HD sprite sheet
+     * @param context the context of the read
      * @return the HD sprite sheet
      * @throws ResourceNotFoundException if the key is not an HD sprite sheet key, names a skin the storage does not have, or the installation has no anim for the image
      * @throws IOException               if the lists of the skin or the anim cannot be read, or the anim is not a single-entry HD anim
      */
-    private @NotNull SpriteSheet loadAnimationSheet(@NotNull ResourceKey key) throws IOException {
+    public @NotNull SpriteSheet loadAnimationSheet(@NotNull ResourceKey key, @NotNull ContentReadContext context) throws IOException {
         SpriteSheet sheet = this.animationSheets.get(key);
 
         if (sheet != null) {
             return sheet;
         }
 
-        sheet = this.readAnimationSheet(key);
+        sheet = this.readAnimationSheet(key, context);
 
         SpriteSheet loaded = this.animationSheets.putIfAbsent(key, sheet);
 
         return loaded != null ? loaded : sheet;
     }
 
-    private @NotNull SpriteSheet readAnimationSheet(@NotNull ResourceKey key) throws IOException {
+    private @NotNull SpriteSheet readAnimationSheet(@NotNull ResourceKey key, @NotNull ContentReadContext context) throws IOException {
         SkinnedKey texture = SkinnedKey.parse(key, ScrResourceKeys.TEXTURE_PREFIX, TEXTURE_KEY_SEGMENTS);
 
         if (texture == null) {
@@ -618,9 +624,10 @@ public final class ScrResourceProvider implements ResourceProvider {
 
         if (added.containsImage(texture.imageId)) {
             ScrAddedImage image = added.getImage(texture.imageId);
-            SpriteSheet sheet = image.getGraphics() == null ? null : image.getGraphics().createAnimationSheet(texture.quality);
+            SpriteSheet sheet = image.getGraphics() == null ? null : image.getGraphics().createAnimationSheet(texture.quality, context);
+            ResourceKey baseKey = ScrResourceKeys.ofTexture(texture.quality, texture.skin, image.getBaseImage());
 
-            return sheet != null ? sheet : this.loadAnimationSheet(ScrResourceKeys.ofTexture(texture.quality, texture.skin, image.getBaseImage()));
+            return sheet != null ? sheet : this.loadAnimationSheet(baseKey, context);
         }
 
         String path = this.findAnimationPath(texture);
@@ -630,7 +637,7 @@ public final class ScrResourceProvider implements ResourceProvider {
         }
 
         try {
-            return ScrResourceLoaders.ANIM_SHEET.load(this.createFiles(ResourceTypes.SPRITE_SHEET, key), path);
+            return AnimTextureUtils.createSheet(this.createFiles(ResourceTypes.SPRITE_SHEET, key), path, context);
         } catch (ResourceNotFoundException exception) {
             throw exception;
         } catch (IOException exception) {

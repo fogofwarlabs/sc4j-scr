@@ -1,8 +1,9 @@
 package org.fogofwarlabs.sc4j.scr.data.resource;
 
+import org.fogofwarlabs.sc4j.engine.resource.graphics.LayerRole;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.LayerRoles;
-import org.fogofwarlabs.sc4j.engine.resource.graphics.LayerStorage;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet;
+import org.fogofwarlabs.sc4j.engine.resource.texel.ByteContent;
 import org.fogofwarlabs.sc4j.engine.resource.texel.ContentReadContext;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.AssetResolver;
 import org.fogofwarlabs.sc4j.scr.data.format.image.AnimFile;
@@ -21,7 +22,7 @@ import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
- * Checks the HD sprite sheet of a mod's anim file: its levels are ranges of the file, read from the mod files when they are read.
+ * Checks the HD sprite sheet of a mod's anim file: its levels are ranges of the file, read from the mod files once per read context.
  */
 final class ScrModGraphicsTest {
     private static final @NotNull String FRAMES_PATH = "frames.grp";
@@ -31,7 +32,7 @@ final class ScrModGraphicsTest {
     private static final int ATLAS_SIZE = 8;
 
     @Test
-    void create_animation_sheet_should_read_the_levels_from_the_mod_file_once_per_read_context() throws IOException {
+    void create_animation_sheet_should_read_the_mod_file_once_per_read_context() throws IOException {
         byte[] contents = encodeAnim();
         AtomicInteger reads = new AtomicInteger();
         ScrModFiles files = path -> {
@@ -40,30 +41,45 @@ final class ScrModGraphicsTest {
             return contents;
         };
         ScrModGraphics graphics = new ScrModGraphics.Builder(files, FRAMES_PATH).setHdAnimation(HD_PATH).build();
-        SpriteSheet sheet = graphics.createAnimationSheet(AssetResolver.AssetSet.HD);
         AnimFile file = AnimFile.parse(contents);
         DdsFile diffuse = file.getEntry(0).getLayerTexture(file.findLayer("diffuse"));
 
-        Assertions.assertNotNull(sheet);
         Assertions.assertNotNull(diffuse);
-        Assertions.assertNull(graphics.createAnimationSheet(AssetResolver.AssetSet.HD2));
 
-        LayerStorage color = sheet.getLayer(LayerRoles.COLOR).getStorage();
-        LayerStorage mask = sheet.getLayer(LayerRoles.TEAM_MASK).getStorage();
         byte[] expected = new byte[diffuse.getLevelSize(0)];
-        byte[] read = new byte[expected.length];
-        int parseReads = reads.get();
+        SpriteSheet sheet;
 
         diffuse.copyLevel(0, ByteBuffer.wrap(expected));
 
         try (ContentReadContext context = ContentReadContext.open()) {
-            color.getLevel(0).readInto(context, MemorySegment.ofArray(read));
-            mask.getLevel(0).readInto(context, MemorySegment.ofArray(new byte[Math.toIntExact(mask.getLevel(0).getByteSize())]));
+            sheet = graphics.createAnimationSheet(AssetResolver.AssetSet.HD, context);
+
+            Assertions.assertNotNull(sheet);
+            Assertions.assertNull(graphics.createAnimationSheet(AssetResolver.AssetSet.HD2, context));
+            Assertions.assertNull(sheet.getLayer(LayerRoles.COLOR).getStorage().getLevel(0).findSegment());
+            Assertions.assertArrayEquals(expected, readLevel(sheet, LayerRoles.COLOR, context));
+
+            readLevel(sheet, LayerRoles.TEAM_MASK, context);
         }
 
-        Assertions.assertNull(color.getLevel(0).findSegment());
-        Assertions.assertArrayEquals(expected, read);
-        Assertions.assertEquals(parseReads + 1, reads.get());
+        Assertions.assertEquals(1, reads.get(), "the sheet and its levels share one read");
+
+        try (ContentReadContext context = ContentReadContext.open()) {
+            Assertions.assertArrayEquals(expected, readLevel(sheet, LayerRoles.COLOR, context));
+
+            readLevel(sheet, LayerRoles.TEAM_MASK, context);
+        }
+
+        Assertions.assertEquals(2, reads.get(), "another context reads the file once more");
+    }
+
+    private static byte @NotNull [] readLevel(@NotNull SpriteSheet sheet, @NotNull LayerRole role, @NotNull ContentReadContext context) throws IOException {
+        ByteContent level = sheet.getLayer(role).getStorage().getLevel(0);
+        byte[] bytes = new byte[Math.toIntExact(level.getByteSize())];
+
+        level.readInto(context, MemorySegment.ofArray(bytes));
+
+        return bytes;
     }
 
     private static byte @NotNull [] encodeAnim() {
