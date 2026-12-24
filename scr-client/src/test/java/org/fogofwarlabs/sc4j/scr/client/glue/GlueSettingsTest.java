@@ -2,11 +2,7 @@ package org.fogofwarlabs.sc4j.scr.client.glue;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.manifest.ManifestException;
-import org.fogofwarlabs.sc4j.manifest.settings.EngineSettings;
-import org.fogofwarlabs.sc4j.manifest.settings.SettingDefinition;
-import org.fogofwarlabs.sc4j.manifest.settings.SettingKey;
-import org.fogofwarlabs.sc4j.manifest.settings.SettingsSchema;
-import org.fogofwarlabs.sc4j.manifest.settings.VsyncMode;
+import org.fogofwarlabs.sc4j.manifest.settings.*;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesException;
 import org.fogofwarlabs.sc4j.scr.ScrMod;

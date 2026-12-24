@@ -1,11 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.render.hd;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.client.render.GraphicsCapabilities;
-import org.fogofwarlabs.sc4j.engine.client.render.GraphicsDevice;
-import org.fogofwarlabs.sc4j.engine.client.render.Texture;
-import org.fogofwarlabs.sc4j.engine.client.render.TextureLayout;
-import org.fogofwarlabs.sc4j.engine.client.render.TextureSampling;
+import org.fogofwarlabs.sc4j.engine.client.render.*;
 import org.fogofwarlabs.sc4j.engine.resource.texel.TexelFormat;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;

@@ -5,13 +5,7 @@ import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
 import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.base.work.WorkScope;
 import org.fogofwarlabs.sc4j.engine.client.render.*;
-import org.fogofwarlabs.sc4j.engine.resource.graphics.LayerRole;
-import org.fogofwarlabs.sc4j.engine.resource.graphics.LayerRoles;
-import org.fogofwarlabs.sc4j.engine.resource.graphics.Picture;
-import org.fogofwarlabs.sc4j.engine.resource.graphics.PixelStorage;
-import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteFrame;
-import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteLayout;
-import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet;
+import org.fogofwarlabs.sc4j.engine.resource.graphics.*;
 import org.fogofwarlabs.sc4j.engine.resource.texel.TexelFormat;
 import org.fogofwarlabs.sc4j.scr.data.format.image.AnimFile;
 import org.fogofwarlabs.sc4j.scr.data.format.image.AnimLights;
@@ -2492,7 +2486,7 @@ public final class HdSceneRenderer implements SceneRenderer {
             SpriteFrame frame = layout.getFrame(frameIndex);
             int canvasWidth = layout.getBoxWidth();
             int canvasLeft = worldX * AnimTextureUtils.UNIT_SCALE - (flipped ? canvasWidth - canvasWidth / RenderAssets.HALF_DIVISOR
-                                                                            : canvasWidth / RenderAssets.HALF_DIVISOR);
+                                                                             : canvasWidth / RenderAssets.HALF_DIVISOR);
 
             left = flipped ? canvasLeft + canvasWidth - frame.getX() - frame.getWidth()
                            : canvasLeft + frame.getX();

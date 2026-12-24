@@ -38,7 +38,7 @@ final class SharedTriggerDefinitionsTest {
         byte[] records = createRecords();
         int second = TriggerRecordCodec.RECORD_SIZE;
 
-        records[second + TriggerRecordCodec.FLAGS_OFFSET]       = 1;
+        records[second + TriggerRecordCodec.FLAGS_OFFSET]        = 1;
         records[second + TriggerRecordCodec.ACTION_INDEX_OFFSET] = 1;
 
         SharedTriggerDefinitions definitions = new SharedTriggerDefinitions();

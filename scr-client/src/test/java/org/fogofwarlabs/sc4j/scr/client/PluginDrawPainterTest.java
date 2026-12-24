@@ -1,14 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.client;
 
-import org.fogofwarlabs.sc4j.engine.client.render.Affine2;
-import org.fogofwarlabs.sc4j.engine.client.render.BlendMode;
-import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
-import org.fogofwarlabs.sc4j.engine.client.render.CanvasState;
-import org.fogofwarlabs.sc4j.engine.client.render.StandardTextureLayout;
-import org.fogofwarlabs.sc4j.engine.client.render.Texture;
-import org.fogofwarlabs.sc4j.engine.client.render.TextureLayout;
-import org.fogofwarlabs.sc4j.engine.client.render.TextureSampling;
-import org.fogofwarlabs.sc4j.engine.client.render.TextureSpec;
+import org.fogofwarlabs.sc4j.engine.client.render.*;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.Picture;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.PixelStorage;
 import org.fogofwarlabs.sc4j.engine.resource.texel.TexelFormat;

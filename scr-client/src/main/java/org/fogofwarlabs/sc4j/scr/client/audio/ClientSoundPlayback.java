@@ -292,9 +292,9 @@ public final class ClientSoundPlayback implements AutoCloseable {
     /**
      * Creates a {@link ClientSoundPlayback} instance that plays through the client audio and creates its sound effect channels.
      *
-     * @param codecs  the codecs of the sound files (WAVE, Ogg Vorbis), the client platform's
-     * @param files   the installed sound files of the sound types
-     * @param audio   the client audio, or {@code null} to play nothing (sound events are still observed)
+     * @param codecs the codecs of the sound files (WAVE, Ogg Vorbis), the client platform's
+     * @param files  the installed sound files of the sound types
+     * @param audio  the client audio, or {@code null} to play nothing (sound events are still observed)
      */
     public ClientSoundPlayback(@NotNull SoundCodecs codecs, @NotNull ScrSoundFiles files, @Nullable ClientAudio audio) {
         this.codecs = codecs;

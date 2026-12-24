@@ -1,11 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.data.resource.importer;
 
-import org.fogofwarlabs.sc4j.engine.resource.graphics.LayerRoles;
-import org.fogofwarlabs.sc4j.engine.resource.graphics.PixelFormat;
-import org.fogofwarlabs.sc4j.engine.resource.graphics.PixelStorage;
-import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteFrame;
-import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteLayout;
-import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet;
+import org.fogofwarlabs.sc4j.engine.resource.graphics.*;
 import org.fogofwarlabs.sc4j.scr.data.format.image.GrpFile;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;

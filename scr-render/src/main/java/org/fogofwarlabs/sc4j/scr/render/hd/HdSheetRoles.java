@@ -1,13 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.render.hd;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.resource.graphics.FrameValues;
-import org.fogofwarlabs.sc4j.engine.resource.graphics.LayerRole;
-import org.fogofwarlabs.sc4j.engine.resource.graphics.LayerRoles;
-import org.fogofwarlabs.sc4j.engine.resource.graphics.RoleKind;
-import org.fogofwarlabs.sc4j.engine.resource.graphics.RoleSet;
-import org.fogofwarlabs.sc4j.engine.resource.graphics.SheetLayer;
-import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet;
+import org.fogofwarlabs.sc4j.engine.resource.graphics.*;
 import org.fogofwarlabs.sc4j.scr.data.resource.importer.ScrFrameProperties;
 import org.fogofwarlabs.sc4j.scr.data.resource.importer.ScrLayerRoles;
 import org.jetbrains.annotations.NotNull;

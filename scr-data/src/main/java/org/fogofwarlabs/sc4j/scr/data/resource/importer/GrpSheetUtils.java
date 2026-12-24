@@ -1,12 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.data.resource.importer;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.resource.graphics.LayerRoles;
-import org.fogofwarlabs.sc4j.engine.resource.graphics.PixelStorage;
-import org.fogofwarlabs.sc4j.engine.resource.graphics.SheetLayer;
-import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteFrame;
-import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteLayout;
-import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet;
+import org.fogofwarlabs.sc4j.engine.resource.graphics.*;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.build.AtlasPacker;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.build.AtlasPlan;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.build.AtlasRequest;

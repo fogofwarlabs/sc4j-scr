@@ -67,13 +67,13 @@ public final class ReplayRuntime implements AutoCloseable {
      * The banner of the saves replay playback makes at the save points of its replay, whose files it does not keep.
      */
     private static final @NotNull SaveGameDescription SAVE_POINT_DESCRIPTION = new SaveGameDescription(SaveGameDescription.CLIENT_VERSION,
-                                                                                                        false,
-                                                                                                        new byte[0],
-                                                                                                        List.of(),
-                                                                                                        SaveGameDescription.CUSTOM_GAME_TYPE,
-                                                                                                        "",
-                                                                                                        "",
-                                                                                                        0);
+                                                                                                       false,
+                                                                                                       new byte[0],
+                                                                                                       List.of(),
+                                                                                                       SaveGameDescription.CUSTOM_GAME_TYPE,
+                                                                                                       "",
+                                                                                                       "",
+                                                                                                       0);
 
     /**
      * Follows the restores of the simulation of the runtime's replay player: gives the player's pacer the frame duration of the game a restore

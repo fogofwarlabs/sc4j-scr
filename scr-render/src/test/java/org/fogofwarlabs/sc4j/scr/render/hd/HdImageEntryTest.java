@@ -7,13 +7,7 @@ import org.fogofwarlabs.sc4j.engine.client.render.residency.ResidencyPolicies;
 import org.fogofwarlabs.sc4j.engine.client.render.residency.ResidencyPool;
 import org.fogofwarlabs.sc4j.engine.client.render.upload.UploadService;
 import org.fogofwarlabs.sc4j.engine.client.render.upload.UploadSettings;
-import org.fogofwarlabs.sc4j.engine.resource.graphics.BlockStorage;
-import org.fogofwarlabs.sc4j.engine.resource.graphics.LayerRole;
-import org.fogofwarlabs.sc4j.engine.resource.graphics.LayerRoles;
-import org.fogofwarlabs.sc4j.engine.resource.graphics.SheetLayer;
-import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteFrame;
-import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteLayout;
-import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet;
+import org.fogofwarlabs.sc4j.engine.resource.graphics.*;
 import org.fogofwarlabs.sc4j.engine.resource.texel.ByteContent;
 import org.fogofwarlabs.sc4j.engine.resource.texel.TexelFormat;
 import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
@@ -84,7 +78,7 @@ final class HdImageEntryTest {
 
 
     private final @NotNull UploadService uploads = UploadService.open(new ImageGraphicsDevice(1, 1), TestWorkUtils.getScope(),
-                                                                       UploadSettings.createDefault());
+                                                                      UploadSettings.createDefault());
     private final @NotNull Residency residency = new Residency(this.uploads);
     private final @NotNull ResidencyPool pool = this.residency.createPool("images", ResidencyPolicies.budgeted(BUDGET_BYTES, true));
 

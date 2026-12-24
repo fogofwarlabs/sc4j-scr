@@ -97,7 +97,10 @@ final class InterfaceDragTest {
         PointerClip[] area = {AREA};
         PointerCapture capture = new PointerCapture();
 
-        for (PointerDrag drag : List.of(new MinimapDrag(() -> {}, () -> area[0]), new SelectionBoxDrag(event -> {}, () -> {}, () -> area[0]))) {
+        for (PointerDrag drag : List.of(new MinimapDrag(() -> {
+        }, () -> area[0]), new SelectionBoxDrag(event -> {
+        }, () -> {
+        }, () -> area[0]))) {
             area[0] = AREA;
             capture.begin(drag);
 
@@ -117,7 +120,8 @@ final class InterfaceDragTest {
             Assertions.assertNull(capture.findClip(), "the end of the drag frees the pointer");
         }
 
-        CameraPanDrag pan = new CameraPanDrag((horizontal, vertical) -> {}, new TestPointer());
+        CameraPanDrag pan = new CameraPanDrag((horizontal, vertical) -> {
+        }, new TestPointer());
 
         pan.start(PointerButton.MIDDLE);
         capture.begin(pan);
