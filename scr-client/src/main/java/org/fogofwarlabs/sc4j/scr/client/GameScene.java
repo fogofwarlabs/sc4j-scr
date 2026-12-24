@@ -1,17 +1,22 @@
 package org.fogofwarlabs.sc4j.scr.client;
 
 import org.fogofwarlabs.sc4j.engine.app.FrameContext;
+import org.fogofwarlabs.sc4j.engine.client.console.ConsoleCommand;
+import org.fogofwarlabs.sc4j.engine.client.console.ConsoleCommandRegistry;
 import org.fogofwarlabs.sc4j.engine.client.game.GameScreen;
 import org.fogofwarlabs.sc4j.engine.client.hud.MinimapDisplay;
 import org.fogofwarlabs.sc4j.engine.session.GameSession;
 import org.fogofwarlabs.sc4j.scr.client.cursor.ScrCursorPresenter;
 import org.fogofwarlabs.sc4j.scr.client.cursor.ScrCursorResolver;
+import org.fogofwarlabs.sc4j.scr.client.debug.DebugCommands;
 import org.fogofwarlabs.sc4j.scr.client.ui.console.ConsoleView;
 import org.fogofwarlabs.sc4j.scr.client.ui.input.WorldInterface;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * Shows the SC:R client's game: a running game with the glue's empty screen over it, or the client while no glue screen shows (a run without
@@ -24,6 +29,7 @@ import java.io.IOException;
 final class GameScene extends ScrClientScene {
     private @Nullable GameScreen screen;
     private @Nullable ConsoleView screenConsole;
+    private final @NotNull List<@NotNull ConsoleCommand> screenCommands;
 
     /**
      * Creates a {@link GameScene} instance of an SC:R client.
@@ -33,8 +39,9 @@ final class GameScene extends ScrClientScene {
     GameScene(@NotNull Main main) {
         super(main);
 
-        this.screen        = null;
-        this.screenConsole = null;
+        this.screen         = null;
+        this.screenConsole  = null;
+        this.screenCommands = new ArrayList<>();
     }
 
     /**
@@ -215,7 +222,14 @@ final class GameScene extends ScrClientScene {
             this.screen        = created;
             this.screenConsole = console;
 
-            created.registerCommands(main.getCommandRegistry());
+            ConsoleCommandRegistry bound = DebugCommands.createRegistry();
+
+            created.registerCommands(bound);
+
+            for (ConsoleCommand command : bound.getCommands()) {
+                main.getCommandRegistry().register(command);
+                this.screenCommands.add(command);
+            }
         } catch (IOException | RuntimeException exception) {
             main.setAssetWarning("Console: " + exception);
         }
@@ -234,7 +248,7 @@ final class GameScene extends ScrClientScene {
 
     /**
      * Closes the scene's game screen, which stops hearing the simulation and closes its HUD parts, and drops its slash commands from the client's
-     * commands ({@link Main#resetCommandRegistry}).
+     * commands ({@link ConsoleCommandRegistry#unregister}).
      */
     void closeScreen() {
         GameScreen built = this.screen;
@@ -244,7 +258,12 @@ final class GameScene extends ScrClientScene {
 
         if (built != null) {
             built.close();
-            this.getMain().resetCommandRegistry();
         }
+
+        for (ConsoleCommand command : this.screenCommands) {
+            this.getMain().getCommandRegistry().unregister(command);
+        }
+
+        this.screenCommands.clear();
     }
 }
