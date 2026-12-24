@@ -8,10 +8,7 @@ import org.fogofwarlabs.sc4j.engine.content.economy.ResourceCost;
 import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.UnitLifecycleState;
-import org.fogofwarlabs.sc4j.engine.production.ConstructionSteps;
-import org.fogofwarlabs.sc4j.engine.production.ConstructionSystem;
-import org.fogofwarlabs.sc4j.engine.production.PlacementRules;
-import org.fogofwarlabs.sc4j.engine.production.ProductionSystem;
+import org.fogofwarlabs.sc4j.engine.production.*;
 import org.fogofwarlabs.sc4j.scr.content.*;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayCommandIds;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
@@ -53,14 +50,24 @@ import org.jetbrains.annotations.Nullable;
  * ({@link UnitConstruction#cancelBuildingUnit}); the native Cancel Build and Cancel Morph commands reach it through the player actions with their
  * request ({@link #cancelConstruction(ActionRequest, org.fogofwarlabs.sc4j.engine.entity.Unit)}).
  * <p>
+ * The native routines announce the construction events: a placed building, an add-on, a started Zerg building morph, whose builder is the
+ * building, and a Nydus exit, whose builder is the canal ({@link ConstructionStartedEvent}); a completed {@code units.dat} building
+ * ({@link ConstructionCompletedEvent}); and a cancelled building after its refund ({@link ConstructionCancelledEvent}).
+ * <p>
  * The build orders place, construct and complete the buildings in the unit phase of the SC:R frame sequence, so this system is not a tick phase of
- * the game and carries out no steps of the engine's standard build order ({@link #findSteps()} is {@code null}).
+ * the game and carries out no steps of the engine's standard build order ({@link #placeBuilding}, {@link #attachBuilder} and
+ * {@link #detachBuilder} throw {@link UnsupportedOperationException}). The building type of a build order is kept in the native fields of the
+ * worker and is not changed from outside ({@link #setConstructionType} throws {@link UnsupportedOperationException}).
  */
 public final class ScrConstructionSystem implements ConstructionSystem {
     /**
      * The order value of a unit that places a building type by no order.
      */
     private static final int NO_ORDER = -1;
+    /**
+     * The largest remaining build time of a unit, a WORD.
+     */
+    private static final int WORD_MAXIMUM = 0xFFFF;
 
     /**
      * Returns the SC:R construction system of an engine game.
@@ -148,15 +155,15 @@ public final class ScrConstructionSystem implements ConstructionSystem {
     }
 
     /**
-     * Returns the building type a worker is ordered to construct.
+     * Finds the building type of a worker's current construction order: the operand of its build order.
      *
      * @param worker the worker
-     * @return the building type, or {@code null} for none
+     * @return the building type, or {@code null} if the worker's current order constructs nothing
      * @throws IllegalArgumentException if the worker is not an SC:R unit
      * @throws IllegalStateException    if the system is not attached
      */
     @Override
-    public @Nullable UnitType getConstructionType(org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit worker) {
+    public @Nullable UnitType findConstructionType(org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit worker) {
         Unit unit = Unit.of(worker);
         int order = unit.getPrimaryOrder();
         Unit building = unit.getOrderTargetUnit();
@@ -176,6 +183,22 @@ public final class ScrConstructionSystem implements ConstructionSystem {
         }
 
         return UnitTypeIdUtils.findUnitType(this.requireGame().getEngineGame().getContent().getDefinition().getTypes(UnitType.KIND), unitType);
+    }
+
+    /**
+     * Changes the building type of a worker's current construction order: the operand of its build order. Changes nothing for a worker whose
+     * current order constructs nothing. An implementation that keeps the building type outside the order operand throws
+     * {@link UnsupportedOperationException}.
+     * <p>
+     * The SC:R build orders keep their building type in the native fields of the worker, which only the native routines change.
+     *
+     * @param worker the worker
+     * @param type   the building type
+     * @throws UnsupportedOperationException always
+     */
+    @Override
+    public void setConstructionType(org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit worker, @NotNull UnitType type) {
+        throw Exceptions.newUnsupportedOperationException("The SC:R construction system does not change the building type of a build order.");
     }
 
     /**
@@ -213,6 +236,30 @@ public final class ScrConstructionSystem implements ConstructionSystem {
     }
 
     /**
+     * Sets the ticks a building under construction still needs. Changes nothing for a unit that is not under construction.
+     * <p>
+     * The ticks are the native remaining build time of the building; its hit points and shields are not changed.
+     *
+     * @param building the building
+     * @param time     the remaining ticks, {@code 1} to {@code 65535}
+     * @throws IllegalArgumentException if the ticks are below {@code 1} or above {@code 65535}, or the building is not an SC:R unit
+     * @throws IllegalStateException    if the system is not attached
+     * @throws NullPointerException     if the world was built without game data
+     */
+    @Override
+    public void setConstructionRemainingTime(org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit building, int time) {
+        if (time < 1 || time > WORD_MAXIMUM) {
+            throw Exceptions.newIllegalArgumentException("Invalid remaining time of a construction: {0}", time);
+        }
+
+        Unit unit = Unit.of(building);
+
+        if (this.isUnderConstruction(unit)) {
+            unit.setRemainingBuildTime(time);
+        }
+    }
+
+    /**
      * Returns the total ticks of the construction of a building.
      *
      * @param building the building
@@ -238,20 +285,6 @@ public final class ScrConstructionSystem implements ConstructionSystem {
     @Override
     public @NotNull ResourceCost getCost(@NotNull UnitType type) {
         return this.requireGame().getEngineGame().getSystem(ProductionSystem.KEY).getCost(type);
-    }
-
-    /**
-     * Checks whether an order to construct checks the site ({@link #orderConstruction}). If so, the order applies
-     * {@link #checkConstruction(org.fogofwarlabs.sc4j.engine.entity.Unit, UnitType, int, int)}; otherwise it checks the worker and the type,
-     * and the site is checked when the building is placed.
-     * <p>
-     * The default returns {@code false}: the site is checked when the worker places the building.
-     *
-     * @return {@code true}
-     */
-    @Override
-    public boolean isSiteCheckedOnOrder() {
-        return true;
     }
 
 
@@ -321,7 +354,7 @@ public final class ScrConstructionSystem implements ConstructionSystem {
     /**
      * Checks whether a worker may construct a building type at a site:
      * {@link #checkConstruction(org.fogofwarlabs.sc4j.engine.entity.Unit, UnitType)}, then the site by the placement rules with the worker as
-     * builder, as the placement of the building checks it ({@link ConstructionSteps}).
+     * builder, as the placement of the building checks it ({@link #placeBuilding}).
      * <p>
      * The site is the snapped footprint, checked by the native placement test as the native build command checks it; an add-on's site is
      * checked with the footprint of the unit's type at the add-on's offset after it.
@@ -355,7 +388,7 @@ public final class ScrConstructionSystem implements ConstructionSystem {
 
         int code = this.getSitePlacementCode(Unit.of(worker), unitType, tileX, tileY);
 
-        return ActionVerdict.ofSite(ScrPlacementRules.toVerdict(code));
+        return ScrPlacementRules.toVerdict(code);
     }
 
     /**
@@ -391,9 +424,9 @@ public final class ScrConstructionSystem implements ConstructionSystem {
 
     /**
      * Orders a worker to construct a building at a site after checking it
-     * ({@link #checkConstruction(org.fogofwarlabs.sc4j.engine.entity.Unit, UnitType)}, with the site if {@link #isSiteCheckedOnOrder()}). The
-     * worker goes there and places the building; the cost is spent at the placement. The build order is issued with the request and the
-     * building type as target operand. A preview request ({@link ActionRequest#isPreview()}) is only checked and changes nothing.
+     * ({@link #checkConstruction(org.fogofwarlabs.sc4j.engine.entity.Unit, UnitType, int, int)}). The worker goes there and places the building;
+     * the cost is spent at the placement. The build order is issued with the request and the building type as target operand, in place of the
+     * worker's orders. A preview request ({@link ActionRequest#isPreview()}) is only checked and changes nothing.
      * <p>
      * The build order is the order the request asks for or, without one, the order the system chooses. The system gives the worker that order
      * or refuses it.
@@ -404,7 +437,8 @@ public final class ScrConstructionSystem implements ConstructionSystem {
      * ({@link ActionVerdict#UNSUPPORTED}) and nothing changes. A preview of a command's request gets these checks whatever order it asks for.
      * <p>
      * An executing request that a command carries gives the construction in the command's form
-     * ({@link #orderConstruction(Unit, int, int, int, int, int)}) with the requested order, without the checks of the worker.
+     * ({@link #orderConstruction(Unit, int, int, int, int, int)}) with the requested order, without the checks of the worker. The SC:R build
+     * orders replace the worker's orders: a queued construction is refused ({@link ActionVerdict#UNSUPPORTED}) and nothing changes.
      *
      * @param request   the request of the order: the issuing player, the command that carries it and whether it is a preview
      * @param worker    the worker
@@ -412,6 +446,7 @@ public final class ScrConstructionSystem implements ConstructionSystem {
      * @param x         the x coordinate of the site's center
      * @param y         the y coordinate of the site's center
      * @param orderType the order the request asks the worker to construct with, or {@code null} for the order the system chooses
+     * @param queued    whether the order is appended after the worker's orders instead of replacing them
      * @return {@link ActionVerdict#ALLOWED} if the worker got the order (or would get it, for a preview), else why not, and nothing changed
      * @throws IllegalArgumentException      if the worker is not an SC:R unit, the type is not a unit type of the game or the order type is not registered in the game content
      * @throws IllegalStateException         if the system is not attached
@@ -420,7 +455,11 @@ public final class ScrConstructionSystem implements ConstructionSystem {
      */
     @Override
     public @NotNull ActionVerdict orderConstruction(@NotNull ActionRequest request, org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit worker,
-                                                    @NotNull UnitType type, int x, int y, @Nullable OrderType orderType) {
+                                                    @NotNull UnitType type, int x, int y, @Nullable OrderType orderType, boolean queued) {
+        if (queued) {
+            return ActionVerdict.UNSUPPORTED;
+        }
+
         Game attached = this.requireGame();
         Unit unit = Unit.of(worker);
         int unitType = this.toUnitType(type);
@@ -461,8 +500,8 @@ public final class ScrConstructionSystem implements ConstructionSystem {
     /**
      * Orders a worker to construct a building type at a site in the form of the native build command, after the command tested the worker with
      * the command's order ({@link UnitOrderEligibility#canPlace}): the construction of a command's request with the command's order
-     * ({@link #orderConstruction(ActionRequest, org.fogofwarlabs.sc4j.engine.entity.Unit, UnitType, int, int, OrderType)}) and a build command
-     * that the engine cannot order, for a type without engine type, take this form.
+     * ({@link #orderConstruction(ActionRequest, org.fogofwarlabs.sc4j.engine.entity.Unit, UnitType, int, int, OrderType, boolean)}) and a build
+     * command that the engine cannot order, for a type without engine type, take this form.
      * <p>
      * The site is checked as {@link #checkConstruction(org.fogofwarlabs.sc4j.engine.entity.Unit, UnitType, int, int)} checks it, and the first
      * failing placement code shows its text on the status line of the worker's owner. Then the native placement gives the worker the command's
@@ -487,7 +526,7 @@ public final class ScrConstructionSystem implements ConstructionSystem {
         if (code != PlacementResult.VALID) {
             attached.getInterfaceLink().getCommandErrorEvents().raiseStatusText(worker.getOwnerIndex(), PlacementResult.getMessageId(code));
 
-            return ActionVerdict.ofSite(ScrPlacementRules.toVerdict(code));
+            return ScrPlacementRules.toVerdict(code);
         }
 
         int positionX = this.toOrderPositionX(worker, unitType, tileX);
@@ -495,6 +534,54 @@ public final class ScrConstructionSystem implements ConstructionSystem {
         boolean placed = attached.getUnitConstruction().place(worker, orderId, unitType, positionX, positionY, instructionLimit);
 
         return placed ? ActionVerdict.ALLOWED : ActionVerdict.BUSY;
+    }
+
+    /**
+     * Places a building under construction for a worker's owner at a site after checking it
+     * ({@link #checkConstruction(org.fogofwarlabs.sc4j.engine.entity.Unit, UnitType, int, int)}) and spending its cost; the placed building is
+     * announced. A step of the build order.
+     * <p>
+     * The SC:R build orders place their buildings by the native routines of the unit phase.
+     *
+     * @param worker the worker, the actor of the check
+     * @param type   the building type
+     * @param x      the x coordinate of the site's center
+     * @param y      the y coordinate of the site's center
+     * @return the building, or {@code null} if no building is placed
+     * @throws UnsupportedOperationException always
+     */
+    @Override
+    public org.fogofwarlabs.sc4j.engine.entity.@Nullable Unit placeBuilding(org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit worker,
+                                                                            @NotNull UnitType type, int x, int y) {
+        throw Exceptions.newUnsupportedOperationException("The SC:R construction system carries out no steps of the engine build order.");
+    }
+
+    /**
+     * Makes a worker the builder of a building it placed ({@link #getConstructedBuilding}). A step of the build order.
+     * <p>
+     * The SC:R build orders attach their builders by the native routines of the unit phase.
+     *
+     * @param worker   the worker
+     * @param building the building
+     * @throws UnsupportedOperationException always
+     */
+    @Override
+    public void attachBuilder(org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit worker, org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit building) {
+        throw Exceptions.newUnsupportedOperationException("The SC:R construction system carries out no steps of the engine build order.");
+    }
+
+    /**
+     * Ends a worker's part in the building it constructs: the worker constructs no building ({@link #getConstructedBuilding}). A step of the
+     * build order.
+     * <p>
+     * The SC:R build orders detach their builders by the native routines of the unit phase.
+     *
+     * @param worker the worker
+     * @throws UnsupportedOperationException always
+     */
+    @Override
+    public void detachBuilder(org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit worker) {
+        throw Exceptions.newUnsupportedOperationException("The SC:R construction system carries out no steps of the engine build order.");
     }
 
     /**
@@ -518,8 +605,8 @@ public final class ScrConstructionSystem implements ConstructionSystem {
     }
 
     /**
-     * Cancels the construction of a building for the request of an action ({@link PlayerActions#cancel} for
-     * a building under construction), which has checked that the request's player owns the building. A preview request
+     * Cancels the construction of a building for the request of an action ({@link PlayerActions#cancelConstruction}), which has checked that
+     * the request's player owns the building. A preview request
      * ({@link ActionRequest#isPreview()}) is only checked and changes nothing. A game whose construction rules depend on the command that carries
      * the request overrides this method.
      * <p>

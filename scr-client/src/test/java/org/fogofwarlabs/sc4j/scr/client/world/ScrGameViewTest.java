@@ -26,7 +26,6 @@ import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.test.GameTestResources;
 import org.fogofwarlabs.sc4j.scr.game.test.RunningGameScenario;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
-import org.fogofwarlabs.sc4j.scr.game.unit.UnitQueries;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -126,13 +125,13 @@ final class ScrGameViewTest {
         preview.update(view, null, player, type, tileX * TerrainTileset.TILE_SIZE + TILE_INSET, tileY * TerrainTileset.TILE_SIZE + TILE_INSET,
                        0, 0, game.getMap().getWidth() * TerrainTileset.TILE_SIZE, game.getMap().getHeight() * TerrainTileset.TILE_SIZE);
 
-        Assertions.assertEquals(preview.getCode() == PlacementResult.VALID, rules.checkSite(barracks, centerX, centerY, viewer).isPlaceable(),
+        Assertions.assertEquals(preview.getCode() == PlacementResult.VALID, rules.checkSite(barracks, centerX, centerY, viewer).isAllowed(),
                                 "site " + tileX + "," + tileY);
 
         for (int row = 0; row < units.getPlacementHeight(type) / TerrainTileset.TILE_SIZE; row++) {
             for (int column = 0; column < units.getPlacementWidth(type) / TerrainTileset.TILE_SIZE; column++) {
                 Assertions.assertEquals(preview.getTileCode(row, column) == PlacementResult.VALID,
-                                        rules.checkCell(barracks, centerX, centerY, tileX + column, tileY + row, viewer).isPlaceable(),
+                                        rules.checkCell(barracks, centerX, centerY, tileX + column, tileY + row, viewer).isAllowed(),
                                         "site " + tileX + "," + tileY + " cell " + row + "," + column);
             }
         }
@@ -150,11 +149,7 @@ final class ScrGameViewTest {
             Player owner = game.getEngineGame().getPlayer(PLAYER);
 
             Assertions.assertTrue(view.shows(game));
-            Assertions.assertNull(view.getLocalPlayer());
-
-            view.setLocalPlayerIndex(PLAYER);
-
-            Assertions.assertSame(owner, view.getLocalPlayer());
+            Assertions.assertNull(view.getLocalPlayer(), "a replay viewer plays no player");
             Assertions.assertEquals(game.getCurrentFrame(), view.getGameTime());
             Assertions.assertEquals(game.getEngineGame().getPlayerCount(), view.getPlayers().size());
             Assertions.assertEquals(game.getTerrain().getWidth(), view.getTerrain().getTileGrid().getColumnCount());
@@ -168,8 +163,6 @@ final class ScrGameViewTest {
             Assertions.assertEquals((short) sprite.getY(), workerView.getY());
             Assertions.assertTrue(workerView.isPlaced());
             Assertions.assertTrue(workerView.getLeft() < workerView.getX() && workerView.getRight() > workerView.getX());
-            Assertions.assertEquals(UnitQueries.getHitPoints(worker), workerView.getHitPoints());
-            Assertions.assertEquals(game.getUnitQueries().getMaximumHitPoints(worker), workerView.getMaximumHitPoints());
 
             List<org.fogofwarlabs.sc4j.engine.entity.Unit> found = new ArrayList<>();
 
@@ -232,6 +225,8 @@ final class ScrGameViewTest {
             int right = (commandCenter.getPositionX() + width / CENTER_DIVISOR) / TerrainTileset.TILE_SIZE;
             int top = (commandCenter.getPositionY() - height / CENTER_DIVISOR) / TerrainTileset.TILE_SIZE;
 
+            Assertions.assertSame(game.getEngineGame().getPlayer(player), view.getLocalPlayer());
+            Assertions.assertSame(view.getLocalPlayer(), view.findViewedPlayer(), "a game shows the sight of its local player");
             Assertions.assertInstanceOf(ScrPlacementRules.class, view.findPlacementRules());
             Assertions.assertEquals(PlacementResult.VALID, checkAgainstPreview(game, view, player, right, top), "the site beside the Command Center");
             Assertions.assertEquals(PlacementResult.BLOCKED, checkAgainstPreview(game, view, player, left, top), "the site on the Command Center");

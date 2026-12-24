@@ -272,11 +272,7 @@ final class LobbyTableTest {
         LobbyTable table = createHostedTable(map, options);
         InMemoryLanScenario network = new InMemoryLanScenario(1);
 
-        network.host(LanLobby.Setup.create(map, options,
-                                           HOST_NAME,
-                                           LanTestResources.CAPTURED_MAP_FILE_NAME,
-                                           LanTestResources.CAPTURED_MAP_FILE_SIZE, LanTestResources.CAPTURED_MAP_CHECKSUM),
-                     options.encode(), null);
+        network.host(LanLobby.Setup.create(map, options, HOST_NAME), options.encode(), null);
 
         LanLobby host = network.lobbies[0];
 
@@ -321,10 +317,7 @@ final class LobbyTableTest {
             assertRecord(recorded.getRecord(index), table.getRecord(index), "record " + index);
         }
 
-        LanLobby.Setup setup = LanLobby.Setup.create(map, RoomGameOptions.TOP_VS_BOTTOM_1,
-                                                     HOST_NAME,
-                                                     LanTestResources.CAPTURED_MAP_FILE_NAME,
-                                                     LanTestResources.CAPTURED_MAP_FILE_SIZE, LanTestResources.CAPTURED_MAP_CHECKSUM);
+        LanLobby.Setup setup = LanLobby.Setup.create(map, RoomGameOptions.TOP_VS_BOTTOM_1, HOST_NAME);
 
         Assertions.assertArrayEquals(table.getGameSettings(), setup.getGameSettings());
 
@@ -690,6 +683,7 @@ final class LobbyTableTest {
         Assertions.assertEquals(LobbyTable.COLOR_DEFAULT, table.getColor(HOST_SLOT));
         Assertions.assertThrows(IllegalStateException.class, () -> table.createResolutionTable(RoomGameOptions.MELEE));
         Assertions.assertThrows(IllegalStateException.class, () -> table.createWithTemplate(table.getRecords(), table.getLobbyData()));
+        Assertions.assertTrue(table.isColorAvailable(FIRST_HIDDEN_COLOR, HOST_SLOT), "badlands hides no color");
 
         byte[] lobbyDataCommand = new byte[LOBBY_DATA_OFFSET + LobbyTable.LOBBY_DATA_SIZE];
 
@@ -703,6 +697,7 @@ final class LobbyTableTest {
         }
 
         Assertions.assertTrue(table.hasGameSettings());
+        Assertions.assertFalse(table.isColorAvailable(FIRST_HIDDEN_COLOR, HOST_SLOT), "the platform of the game settings hides the color");
         Assertions.assertEquals(LobbyTable.TYPE_OPEN, table.getTemplateType(JOINER_SLOT));
         Assertions.assertArrayEquals(hostTable.getLobbyData(), table.getLobbyData());
         assertResolutionTable(hostTable.createResolutionTable(RoomGameOptions.MELEE), table.createResolutionTable(RoomGameOptions.MELEE));

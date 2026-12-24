@@ -1,17 +1,15 @@
 package org.fogofwarlabs.sc4j.scr.client;
 
-import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
-import org.fogofwarlabs.sc4j.engine.client.render.Texture;
-import org.fogofwarlabs.sc4j.engine.client.render.TextureFormat;
-import org.fogofwarlabs.sc4j.engine.client.render.TextureSampling;
+import org.fogofwarlabs.sc4j.engine.client.render.*;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.Picture;
-import org.fogofwarlabs.sc4j.engine.resource.graphics.PixelLayer;
+import org.fogofwarlabs.sc4j.engine.resource.graphics.PixelStorage;
+import org.fogofwarlabs.sc4j.engine.resource.texel.TexelFormat;
 import org.fogofwarlabs.sc4j.scr.game.extension.ScrDrawList;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
-import java.nio.ByteBuffer;
+import java.lang.foreign.MemorySegment;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -59,7 +57,43 @@ final class PluginDrawPainterTest {
         }
 
         @Override
-        public @NotNull Texture uploadTexture(int width, int height, int @NotNull [] colors) {
+        public @NotNull CanvasState save() {
+            return () -> {
+            };
+        }
+
+        @Override
+        public void translate(float x, float y) {
+        }
+
+        @Override
+        public void scale(float x, float y) {
+        }
+
+        @Override
+        public void rotate(float radians) {
+        }
+
+        @Override
+        public void transform(@NotNull Affine2 transform) {
+        }
+
+        @Override
+        public float getOpacity() {
+            return 1;
+        }
+
+        @Override
+        public void setOpacity(float opacity) {
+        }
+
+        @Override
+        public @NotNull BlendMode getBlendMode() {
+            return BlendMode.ALPHA_COVERAGE;
+        }
+
+        @Override
+        public @NotNull Texture uploadTexture(int width, int height, int @NotNull [] colors, @NotNull TextureSampling sampling) {
             this.uploads++;
 
             return new Texture() {
@@ -74,13 +108,18 @@ final class PluginDrawPainterTest {
                 }
 
                 @Override
-                public @NotNull TextureFormat getFormat() {
-                    return TextureFormat.RGBA8;
+                public @NotNull TexelFormat getFormat() {
+                    return TexelFormat.RGBA8;
+                }
+
+                @Override
+                public @NotNull TextureLayout getLayout() {
+                    return new StandardTextureLayout(TextureSpec.of(width, height, TexelFormat.RGBA8), TexelFormat.RGBA8);
                 }
 
                 @Override
                 public @NotNull TextureSampling getSampling() {
-                    return TextureSampling.PICTURE;
+                    return sampling;
                 }
 
                 @Override
@@ -88,11 +127,11 @@ final class PluginDrawPainterTest {
                 }
 
                 @Override
-                public void write(int x, int y, int width, int height, @NotNull ByteBuffer texels) {
+                public void writeLevel(int level, int x, int y, int width, int height, @NotNull MemorySegment texels) {
                 }
 
                 @Override
-                public void writeRows(int top, int bottom, int @NotNull [] pixels) {
+                public void writeArgbRows(int top, int bottom, int @NotNull [] argb) {
                 }
 
                 @Override
@@ -197,7 +236,7 @@ final class PluginDrawPainterTest {
     void pictures_upload_once_and_draw_their_source_rectangle_with_their_opacity() {
         RecordingCanvas canvas = new RecordingCanvas();
         PluginDrawPainter painter = createPainter(canvas);
-        Picture picture = new Picture(2, 2, PixelLayer.ofRgba(new int[]{RED, RED, TRANSLUCENT_GREEN, TRANSLUCENT_GREEN}));
+        Picture picture = new Picture(PixelStorage.ofRgba(2, 2, new int[]{RED, RED, TRANSLUCENT_GREEN, TRANSLUCENT_GREEN}));
 
         painter.drawPicture(picture, 0, 0, 2, 2, 1, 1, 2, 2, 0.5f);
         painter.drawPicture(picture, 0, 0, 2, 2, 0, 0, 1, 1, 2);

@@ -23,6 +23,7 @@ import org.fogofwarlabs.sc4j.engine.client.render.*;
 import org.fogofwarlabs.sc4j.engine.client.ui.UiLayer;
 import org.fogofwarlabs.sc4j.engine.client.ui.UiLayerStack;
 import org.fogofwarlabs.sc4j.engine.client.video.VideoDecoder;
+import org.fogofwarlabs.sc4j.engine.resource.texel.TexelFormat;
 import org.fogofwarlabs.sc4j.net.discovery.FoundRoom;
 import org.fogofwarlabs.sc4j.scr.client.BeaconLinkAccess;
 import org.fogofwarlabs.sc4j.scr.client.ClientContext;
@@ -272,7 +273,7 @@ public final class BeaconLinkGlueScenario implements AutoCloseable {
         this.width  = width;
         this.height = height;
 
-        this.colorTexture = device.createTexture(width, height, TextureFormat.RGBA8, TextureSampling.NEAREST);
+        this.colorTexture = device.createTexture(width, height, TexelFormat.RGBA8, TextureSampling.NEAREST);
         this.target       = device.createRenderTarget();
         this.target.setColorTarget(0, this.colorTexture);
 
@@ -288,7 +289,7 @@ public final class BeaconLinkGlueScenario implements AutoCloseable {
             this.client = ClientContext.open(platform, TestWorkUtils.getScope(), device,
                                              layout, this.installation, locale,
                                              new UiLayerStack(), () -> null,
-                                             FixedVolume.createFullAudio(this.mixer, platform.getSoundDecoder()),
+                                             FixedVolume.createFullAudio(this.mixer, platform.getSoundCodecs()),
                                              new BeaconLinkAccess(this.beaconLink, null), ScrTextPresenter.UNCHANGED,
                                              releaseStatus);
         } catch (IOException | RuntimeException exception) {

@@ -6,7 +6,6 @@ import org.jetbrains.annotations.Nullable;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.List;
 
 /**
  * Resolves the client's folders in the mod's files ({@link ModFiles}): the map folder of the mod's storage folder with the replays and the
@@ -53,9 +52,6 @@ public final class InstallLayout {
     private static final @NotNull String DEFAULT_SOURCE = "default";
     private static final @NotNull String OPTION_SOURCE = "option paths.data";
     private static final @NotNull String PROPERTY_SOURCE_PREFIX = "-D";
-
-    private static final @NotNull String WINDOWS_DIRECTORY_VARIABLE = "WINDIR";
-    private static final @NotNull String FONT_FOLDER = "Fonts";
 
     /**
      * A StarCraft: Remastered data directory and the setting it came from.
@@ -135,7 +131,6 @@ public final class InstallLayout {
 
 
     private final @NotNull ModFiles files;
-    private final @NotNull List<Path> fontDirectories;
 
     /**
      * Creates a {@link InstallLayout} instance.
@@ -144,12 +139,6 @@ public final class InstallLayout {
      */
     private InstallLayout(@NotNull ModFiles files) {
         this.files = files;
-
-        String windowsDirectory = System.getenv(WINDOWS_DIRECTORY_VARIABLE);
-
-        this.fontDirectories = windowsDirectory == null || windowsDirectory.isBlank()
-                               ? List.of()
-                               : List.of(Path.of(windowsDirectory).resolve(FONT_FOLDER));
     }
 
     /**
@@ -157,13 +146,6 @@ public final class InstallLayout {
      */
     public @NotNull Path getRoot() {
         return this.files.getStorageDirectory();
-    }
-
-    /**
-     * @return the font folder of Windows ({@code %WINDIR%\Fonts}), or an empty list without {@code WINDIR}
-     */
-    public @NotNull List<Path> getFontDirectories() {
-        return this.fontDirectories;
     }
 
     /**

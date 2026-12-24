@@ -345,7 +345,7 @@ public final class UnitPositioning {
         }
 
         // A unit with a computer record runs the computer transport test first.
-        if (unit.getComputerRecord() != null && this.game.getHooks().requiresPickup(unit, positionX, positionY)) {
+        if (unit.getComputerRecord() != null && this.game.getScrEvents().requiresPickup(unit, positionX, positionY)) {
             return false;
         }
 
@@ -624,7 +624,7 @@ public final class UnitPositioning {
             maximumVertical = (short) (mapHeight - (MAP_BOTTOM_MARGIN + 1));
         }
 
-        Unit blocker = spatialIndex.findPlacementBlocker(this.game.getHooks().getCollisionRules(), unit, units, horizontal, vertical);
+        Unit blocker = spatialIndex.findPlacementBlocker(this.game.getScrEvents().getCollisionRules(), unit, units, horizontal, vertical);
 
         if (blocker == null && this.isPlacementWithinMap(units, unitType, horizontal, vertical)) {
             if ((unit.getStatus() & UnitStatusFlags.FLYING) != 0 || this.isTerrainPlacementWalkable(unitType, horizontal, vertical)) {
@@ -851,8 +851,9 @@ public final class UnitPositioning {
                 int step = SEARCH_GRID;
 
                 if (this.isPlacementWithinMap(units, unitType, positionX, positionY)) {
-                    Unit blocker = this.game.getUnitSystem().requireUnitSpatialIndex().findPlacementBlocker(this.game.getHooks().getCollisionRules(),
-                                                                                                            unit, units, positionX, positionY);
+                    UnitCollisionRules rules = this.game.getScrEvents().getCollisionRules();
+                    Unit blocker = this.game.getUnitSystem().requireUnitSpatialIndex().findPlacementBlocker(rules, unit, units, positionX,
+                                                                                                            positionY);
 
                     if (blocker == null) {
                         if ((!sameComponent || this.sharesGroundComponent(unit, originX, originY, positionX, positionY)) &&

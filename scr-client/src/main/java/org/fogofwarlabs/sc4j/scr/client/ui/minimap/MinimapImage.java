@@ -63,10 +63,10 @@ public final class MinimapImage {
     private static final int MEDIUM_RENDERER_SCALE = 2;
     private static final int MEDIUM_MINITILE_STEP = 2;
     private static final int CHANNEL_MASK = 0xFF;
-    private static final int OPAQUE_ALPHA = OverlayPass.OPAQUE_ALPHA & CHANNEL_MASK;
-    private static final int RED_SHIFT = 24;
-    private static final int GREEN_SHIFT = 16;
-    private static final int BLUE_SHIFT = 8;
+    private static final int ALPHA_SHIFT = 24;
+    private static final int RED_SHIFT = 16;
+    private static final int GREEN_SHIFT = 8;
+    private static final int OPAQUE_ALPHA = (OverlayPass.OPAQUE_ALPHA & CHANNEL_MASK) << ALPHA_SHIFT;
     /**
      * The mask of the byte-sized placement sizes of {@code units.dat}.
      */
@@ -110,9 +110,9 @@ public final class MinimapImage {
     private static final int FOG_UNEXPLORED_OBSERVER = 0xDA;
     private static final int FOG_EXPLORED = 0xAA;
     /**
-     * The renderer's dot border colour.
+     * The renderer's dot border colour: opaque black.
      */
-    private static final int DOT_BORDER = 0x000000FF;
+    private static final int DOT_BORDER = 0xFF000000;
     /**
      * Preview dots of other owners: nearest RGB({@code 0,75,227}).
      */
@@ -265,10 +265,11 @@ public final class MinimapImage {
 
             for (int tile = 0; tile < fog.length; tile++) {
                 int index = getFogIndex(map.hasTileFlags() ? map.getTileFlags(tile) : 0, replayOrObserver, viewMask, revealed);
-
-                fog[tile] = index >= VISIBLE_FOG_INDEX
+                int alpha = index >= VISIBLE_FOG_INDEX
                             ? 0
                             : index == EXPLORED_FOG_INDEX ? FOG_EXPLORED : replayOrObserver ? FOG_UNEXPLORED_OBSERVER : FOG_UNEXPLORED;
+
+                fog[tile] = alpha << ALPHA_SHIFT;
             }
 
             image.fogLayer = fog;
@@ -394,7 +395,7 @@ public final class MinimapImage {
      * @param megatile the megatile of the sampled tile
      * @param right    the megatile of the tile to the right, or {@code 0}
      * @param minitile the sampled minitile of the megatile
-     * @return the packed opaque {@code 0xRRGGBBAA} colour
+     * @return the packed opaque {@code 0xAARRGGBB} colour
      */
     private static int sampleTerrainColor(@NotNull InterfaceAssets assets, int sampler, boolean remap, int megatile, int right, int minitile) {
         if (sampler == SINGLE_PIXEL_SAMPLER) {
@@ -410,21 +411,20 @@ public final class MinimapImage {
             for (int pixel = 0; pixel < MINITILE_PIXELS; pixel++) {
                 int color = getPaletteColor(assets, remap, assets.getMinitilePixel(megatile, minitile, pixel));
 
-                red += color >>> RED_SHIFT;
+                red += color >>> RED_SHIFT & CHANNEL_MASK;
                 green += color >>> GREEN_SHIFT & CHANNEL_MASK;
-                blue += color >>> BLUE_SHIFT & CHANNEL_MASK;
+                blue += color & CHANNEL_MASK;
             }
 
-            return (red / MINITILE_PIXELS) << RED_SHIFT | (green / MINITILE_PIXELS) << GREEN_SHIFT | (blue / MINITILE_PIXELS) << BLUE_SHIFT |
-                   OPAQUE_ALPHA;
+            return (red / MINITILE_PIXELS) << RED_SHIFT | (green / MINITILE_PIXELS) << GREEN_SHIFT | blue / MINITILE_PIXELS | OPAQUE_ALPHA;
         }
 
         for (int[] entry : SAMPLER_OWN) {
             int color = getPaletteColor(assets, remap, assets.getMinitilePixel(megatile, minitile, entry[0]));
 
-            red += (color >>> RED_SHIFT) * entry[1];
+            red += (color >>> RED_SHIFT & CHANNEL_MASK) * entry[1];
             green += (color >>> GREEN_SHIFT & CHANNEL_MASK) * entry[1];
-            blue += (color >>> BLUE_SHIFT & CHANNEL_MASK) * entry[1];
+            blue += (color & CHANNEL_MASK) * entry[1];
             weight += entry[1];
         }
 
@@ -435,14 +435,14 @@ public final class MinimapImage {
             for (int[] entry : SAMPLER_RIGHT) {
                 int color = getPaletteColor(assets, remap, assets.getMinitilePixel(neighbor, neighborMinitile, entry[0]));
 
-                red += (color >>> RED_SHIFT) * entry[1];
+                red += (color >>> RED_SHIFT & CHANNEL_MASK) * entry[1];
                 green += (color >>> GREEN_SHIFT & CHANNEL_MASK) * entry[1];
-                blue += (color >>> BLUE_SHIFT & CHANNEL_MASK) * entry[1];
+                blue += (color & CHANNEL_MASK) * entry[1];
                 weight += entry[1];
             }
         }
 
-        return (red / weight) << RED_SHIFT | (green / weight) << GREEN_SHIFT | (blue / weight) << BLUE_SHIFT | OPAQUE_ALPHA;
+        return (red / weight) << RED_SHIFT | (green / weight) << GREEN_SHIFT | blue / weight | OPAQUE_ALPHA;
     }
 
     /**
@@ -451,10 +451,20 @@ public final class MinimapImage {
      * @param assets the tileset interface assets
      * @param remap  whether palette indices are remapped
      * @param index  the palette or storage index
-     * @return the palette colour
+     * @return the palette colour packed {@code 0xAARRGGBB}
      */
     private static int getPaletteColor(@NotNull InterfaceAssets assets, boolean remap, int index) {
-        return assets.getPaletteColor(remap ? assets.getMinimapRemapIndex(index) : index);
+        return toArgb(assets.getPaletteColor(remap ? assets.getMinimapRemapIndex(index) : index));
+    }
+
+    /**
+     * Moves the alpha of a packed colour from the low byte to the high byte.
+     *
+     * @param rgba the colour packed {@code 0xRRGGBBAA}
+     * @return the colour packed {@code 0xAARRGGBB}
+     */
+    private static int toArgb(int rgba) {
+        return Integer.rotateRight(rgba, Byte.SIZE);
     }
 
     /**
@@ -476,7 +486,7 @@ public final class MinimapImage {
     }
 
     /**
-     * Writes a packed {@code 0xRRGGBBAA} colour as four RGBA bytes.
+     * Writes a packed {@code 0xAARRGGBB} colour as four RGBA bytes.
      *
      * @param rgba   the RGBA bytes
      * @param offset the offset of the pixel's first byte
@@ -485,8 +495,8 @@ public final class MinimapImage {
     private static void writeRgba(byte @NotNull [] rgba, int offset, int color) {
         rgba[offset]                          = (byte) (color >>> RED_SHIFT);
         rgba[offset + OverlayPass.RGBA_GREEN] = (byte) (color >>> GREEN_SHIFT);
-        rgba[offset + OverlayPass.RGBA_BLUE]  = (byte) (color >>> BLUE_SHIFT);
-        rgba[offset + OverlayPass.RGBA_ALPHA] = (byte) color;
+        rgba[offset + OverlayPass.RGBA_BLUE]  = (byte) color;
+        rgba[offset + OverlayPass.RGBA_ALPHA] = (byte) (color >>> ALPHA_SHIFT);
     }
 
     private final int mapWidth;
@@ -644,7 +654,7 @@ public final class MinimapImage {
     }
 
     /**
-     * @return the terrain layer of the renderer path (with creep): the canvas texels as {@code 0xRRGGBBAA}, or {@code null} while the terrain is hidden or without a terrain layer
+     * @return the terrain layer of the renderer path (with creep): the canvas texels as {@code 0xAARRGGBB}, or {@code null} while the terrain is hidden or without a terrain layer
      */
     public int @Nullable [] getTerrainLayer() {
         return this.terrainShown ? this.terrainLayer : null;
@@ -659,7 +669,7 @@ public final class MinimapImage {
 
     /**
      * Returns the fog layer of the renderer path: {@link #getMapWidth} by {@link #getMapHeight} texels of black with the fog alpha, as
-     * {@code 0xRRGGBBAA}, filtered linearly when drawn.
+     * {@code 0xAARRGGBB}, filtered linearly when drawn.
      *
      * @return the fog layer, or {@code null} while the terrain is hidden
      */
@@ -668,7 +678,7 @@ public final class MinimapImage {
     }
 
     /**
-     * @return the dot layer of the renderer path: the canvas texels as {@code 0xRRGGBBAA}, {@code 0} where no dot is, or {@code null} once a later image took the layer over
+     * @return the dot layer of the renderer path: the canvas texels as {@code 0xAARRGGBB}, {@code 0} where no dot is, or {@code null} once a later image took the layer over
      */
     public int @Nullable [] getDotLayer() {
         return this.dotLayer;
@@ -795,7 +805,7 @@ public final class MinimapImage {
      * @param live    the live tile IDs, or {@code null}
      * @param sampler the terrain sampling mode
      * @param remap   whether palette indices are remapped
-     * @return the canvas texels as {@code 0xRRGGBBAA}
+     * @return the canvas texels as {@code 0xAARRGGBB}
      */
     private int @NotNull [] createTerrainCanvas(@NotNull InterfaceAssets assets,
                                                 int @NotNull [] base, int @Nullable [] live,
@@ -885,13 +895,17 @@ public final class MinimapImage {
                         float fractionX = sampleX - sourceColumn;
                         int column0 = Math.clamp(sourceColumn, 0, this.mapWidth - 1);
                         int column1 = Math.clamp(sourceColumn + 1, 0, this.mapWidth - 1);
-                        float top = fog[row0 + column0] + (fog[row0 + column1] - fog[row0 + column0]) * fractionX;
-                        float bottom = fog[row1 + column0] + (fog[row1 + column1] - fog[row1 + column0]) * fractionX;
+                        int topLeft = fog[row0 + column0] >>> ALPHA_SHIFT;
+                        int topRight = fog[row0 + column1] >>> ALPHA_SHIFT;
+                        int bottomLeft = fog[row1 + column0] >>> ALPHA_SHIFT;
+                        int bottomRight = fog[row1 + column1] >>> ALPHA_SHIFT;
+                        float top = topLeft + (topRight - topLeft) * fractionX;
+                        float bottom = bottomLeft + (bottomRight - bottomLeft) * fractionX;
                         float keep = 1 - (top + (bottom - top) * fractionY) / OverlayPass.CHANNEL_MAXIMUM;
 
-                        color = Math.round((color >>> RED_SHIFT) * keep) << RED_SHIFT |
+                        color = Math.round((color >>> RED_SHIFT & CHANNEL_MASK) * keep) << RED_SHIFT |
                                 Math.round((color >>> GREEN_SHIFT & CHANNEL_MASK) * keep) << GREEN_SHIFT |
-                                Math.round((color >>> BLUE_SHIFT & CHANNEL_MASK) * keep) << BLUE_SHIFT |
+                                Math.round((color & CHANNEL_MASK) * keep) |
                                 OPAQUE_ALPHA;
                     }
                 }
@@ -1158,7 +1172,7 @@ public final class MinimapImage {
      * @param units    the unit type definitions
      * @param type     the unit type ID
      * @param building whether the type is a building
-     * @param color    the packed colour
+     * @param color    the packed {@code 0xRRGGBBAA} colour
      */
     private void drawRectangle(int spriteX, int spriteY, @NotNull ScrUnitTypeView units, int type, boolean building, int color) {
         int placementWidth = units.getPlacementWidth(type) & PLACEMENT_SIZE_MASK;
@@ -1194,7 +1208,7 @@ public final class MinimapImage {
      * @param y      the top bitmap row
      * @param width  the width in bitmap pixels
      * @param height the height in bitmap pixels
-     * @param color  the packed colour
+     * @param color  the packed {@code 0xRRGGBBAA} colour, stored as {@code 0xAARRGGBB}
      * @throws IllegalStateException if a later image took the dot layer over
      */
     private void drawRendererDot(int x, int y, int width, int height, int color) {
@@ -1204,6 +1218,7 @@ public final class MinimapImage {
             throw Exceptions.newIllegalStateException("The minimap image has no dot layer.");
         }
 
+        int argb = toArgb(color);
         float dotScale = this.scale * ((float) this.mapWidth / this.width);
         int dotX = (int) (x * dotScale);
         int dotY = (int) (y * dotScale);
@@ -1236,7 +1251,7 @@ public final class MinimapImage {
                 for (int column = borderX; column <= right; column++) {
                     int pixel = row * this.textureWidth + column;
 
-                    if (dots[pixel] != color) {
+                    if (dots[pixel] != argb) {
                         dots[pixel] = DOT_BORDER;
                     }
                 }
@@ -1250,7 +1265,7 @@ public final class MinimapImage {
 
         for (int row = Math.max(0, dotY); row <= bottom; row++) {
             for (int column = Math.max(0, dotX); column <= right; column++) {
-                dots[row * this.textureWidth + column] = color;
+                dots[row * this.textureWidth + column] = argb;
             }
         }
     }

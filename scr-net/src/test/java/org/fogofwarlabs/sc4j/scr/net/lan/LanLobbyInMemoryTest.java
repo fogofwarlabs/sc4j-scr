@@ -68,6 +68,8 @@ final class LanLobbyInMemoryTest {
      */
     private static final int FIRST_OBSERVER_RECORD = 8;
     private static final int FIRST_OBSERVER_SLOT = 0x80;
+    private static final int ONE_OBSERVER = 1;
+    private static final int ONE_PLAYER = 1;
     /**
      * The slots of the Use Map Settings setup with human slots ({@link #createHumanSlotsSetup}): open with a fixed map race, open with a race
      * the player chooses, a computer of the map, and the first slot of the second force, which the joiner takes.
@@ -448,8 +450,7 @@ final class LanLobbyInMemoryTest {
                                   HexFormat.of().parseHex("060606060000000000000000"),
                                   HexFormat.of().parseHex("010102020000000000000000"), new byte[FORCE_FLAGS_SIZE],
                                   createDefaultLobbyData(),
-                                  records,
-                                  "forces.scx", 1, 1);
+                                  records);
     }
 
     /**
@@ -487,8 +488,7 @@ final class LanLobbyInMemoryTest {
                                   HexFormat.of().parseHex("060606050606060000000000"),
                                   HexFormat.of().parseHex("010101010202020000000000"), HexFormat.of().parseHex("0000010000000000"),
                                   createDefaultLobbyData(),
-                                  records,
-                                  "slots.scx", 1, 1);
+                                  records);
     }
 
     /**
@@ -517,8 +517,7 @@ final class LanLobbyInMemoryTest {
                                   HexFormat.of().parseHex("060606000000000000000000"),
                                   new byte[LobbyTable.RECORDS], new byte[FORCE_FLAGS_SIZE],
                                   createDefaultLobbyData(),
-                                  records,
-                                  "melee.scm", 1, 1);
+                                  records);
     }
 
     /**
@@ -548,8 +547,7 @@ final class LanLobbyInMemoryTest {
                                   HexFormat.of().parseHex("060606060000000000000000"),
                                   new byte[LobbyTable.RECORDS], new byte[FORCE_FLAGS_SIZE],
                                   createDefaultLobbyData(),
-                                  records,
-                                  "team.scm", 1, 1);
+                                  records);
     }
 
     /**
@@ -591,8 +589,7 @@ final class LanLobbyInMemoryTest {
                                                   HexFormat.of().parseHex("060606000000000000000000"),
                                                   new byte[LobbyTable.RECORDS], new byte[FORCE_FLAGS_SIZE],
                                                   createDefaultLobbyData(),
-                                                  records,
-                                                  "saved.scm", 1, 1);
+                                                  records);
 
         return setup.withSavedGame(new SaveGameInformation(SAVE_GAME_ID, RANDOM_STATE, HOST_ROOM_SLOT, HOST_ROOM_SLOT),
                                    savedSlots, savedRaces);
@@ -636,8 +633,7 @@ final class LanLobbyInMemoryTest {
                                                   HexFormat.of().parseHex("060606000000000000000000"),
                                                   new byte[LobbyTable.RECORDS], new byte[FORCE_FLAGS_SIZE],
                                                   createDefaultLobbyData(),
-                                                  records,
-                                                  "saved-team.scm", 1, 1);
+                                                  records);
 
         return setup.withSavedGame(new SaveGameInformation(SAVE_GAME_ID, RANDOM_STATE, HOST_ROOM_SLOT, HOST_ROOM_SLOT),
                                    savedSlots, savedRaces);
@@ -1171,6 +1167,8 @@ final class LanLobbyInMemoryTest {
         network.run(SETTLE_MILLISECONDS);
 
         Assertions.assertEquals(FIRST_OBSERVER_RECORD, network.host.getPlayerSlot(JOINER_PLAYER));
+        Assertions.assertEquals(ONE_OBSERVER, network.hostSession.getObservers());
+        Assertions.assertEquals(ONE_PLAYER, network.hostSession.getCurrentPlayers());
 
         network.requireJoinerLobby().requestForce(FIRST_FORCE);
         network.run(SETTLE_MILLISECONDS);
@@ -1180,6 +1178,10 @@ final class LanLobbyInMemoryTest {
             Assertions.assertEquals(HUMAN_TYPE, lobby.getRecord(JOINER_SLOT).getType());
             Assertions.assertEquals(OPEN_OBSERVER_TYPE, lobby.getRecord(FIRST_OBSERVER_RECORD).getType());
         }
+
+        // The host's slot counts follow the move: the observer became a player.
+        Assertions.assertEquals(0, network.hostSession.getObservers());
+        Assertions.assertEquals(TWO_CLIENTS, network.hostSession.getCurrentPlayers());
     }
 
     @Test
@@ -1836,12 +1838,10 @@ final class LanLobbyInMemoryTest {
     void every_client_runs_the_game_and_writes_the_replay_with_the_speed_override_of_the_game_name(@TempDir @NotNull Path maps) throws Exception {
         Path mapPath = Files.copy(ExternalInput.INSTALLATION.resolveFile(ExternalInput.MAPS_FOLDER, LanTestResources.CAPTURED_MAP_FILE_NAME),
                                   maps.resolve(LanTestResources.CAPTURED_MAP_FILE_NAME));
-        byte[] mapFile = Files.readAllBytes(mapPath);
         byte[] mapData = MpqArchive.open(mapPath).readFile(SCENARIO_ENTRY);
         ChkFile scenario = ChkFile.parseTolerant(mapData);
         InMemoryLanScenario network = new InMemoryLanScenario(TWO_CLIENTS);
-        LanLobby.Setup setup = LanLobby.Setup.create(scenario, RoomGameOptions.MELEE, "host", LanTestResources.CAPTURED_MAP_FILE_NAME,
-                                                     mapFile.length, LanMapTransfer.calculateChecksum(mapFile, mapFile.length));
+        LanLobby.Setup setup = LanLobby.Setup.create(scenario, RoomGameOptions.MELEE, "host");
 
         network.latency  = LATENCY;
         network.gameName = OVERRIDE_GAME_NAME;

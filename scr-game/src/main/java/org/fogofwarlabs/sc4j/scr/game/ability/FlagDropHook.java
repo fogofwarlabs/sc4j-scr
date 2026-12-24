@@ -1,37 +1,25 @@
 package org.fogofwarlabs.sc4j.scr.game.ability;
 
-import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.game.system.GameSystem;
-import org.fogofwarlabs.sc4j.scr.game.hook.UnitOwnerChangedHook;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
+import org.fogofwarlabs.sc4j.scr.game.unit.ScrUnitOwnerChangedEvent;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
 
 /**
  * Puts down the Flag a worker carries when the worker passes to the Flag's owner or to a player slot of {@code 8} or higher; other carried
- * powerups stay with the worker: the SC:R implementation of the unit owner changed point. The hook holds no state of its own; it finds the SC:R
- * game when it is attached.
+ * powerups stay with the worker: the SC:R listener of {@link ScrUnitOwnerChangedEvent}. The listener holds no state of its own.
  */
-public final class FlagDropHook implements UnitOwnerChangedHook, GameSystem {
-    private @Nullable Game game;
+public final class FlagDropHook {
+    private final @NotNull Game game;
 
     /**
-     * Creates a {@link FlagDropHook} instance; it calls the SC:R game it finds when it is attached.
-     */
-    public FlagDropHook() {
-        this.game = null;
-    }
-
-    /**
-     * Resolves what this system uses from the game. Called once, after every system exists.
+     * Creates a {@link FlagDropHook} instance for one game.
      *
-     * @param game the game
+     * @param game the SC:R game
      */
-    @Override
-    public void attach(org.fogofwarlabs.sc4j.engine.game.@NotNull Game game) {
-        this.game = game.getSystem(Game.SYSTEM_KEY);
+    public FlagDropHook(@NotNull Game game) {
+        this.game = game;
     }
 
     /**
@@ -39,24 +27,17 @@ public final class FlagDropHook implements UnitOwnerChangedHook, GameSystem {
      * <p>
      * A worker carrying a Flag puts it down when its new owner owns the Flag or is a player slot of {@code 8} or higher.
      *
-     * @param worker           the unit with its new owner
-     * @param instructionLimit the instruction limit of each animation program run the hook starts
-     * @throws IllegalStateException if the hook is not attached
+     * @param event the event
      */
-    @Override
-    public void onUnitOwnerChanged(@NotNull Unit worker, int instructionLimit) {
-        Game attached = this.game;
+    public void onUnitOwnerChanged(@NotNull ScrUnitOwnerChangedEvent event) {
+        Unit worker = event.getUnit();
 
-        if (attached == null) {
-            throw Exceptions.newIllegalStateException("The SC:R flag drop hook is not attached.");
-        }
-
-        if (attached.getUnitQueries().isCarryingFlag(worker)) {
+        if (this.game.getUnitQueries().isCarryingFlag(worker)) {
             Unit flag = worker.getCarriedPowerup();
             int owner = worker.getOwnerIndex();
 
             if (owner == flag.getOwnerIndex() || owner >= PlayerTable.PLAYABLE_PLAYER_SLOTS) {
-                attached.getUnitPowerups().drop(worker, instructionLimit);
+                this.game.getUnitPowerups().drop(worker, event.getInstructionLimit());
             }
         }
     }

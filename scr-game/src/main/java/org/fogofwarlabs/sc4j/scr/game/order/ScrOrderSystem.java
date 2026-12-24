@@ -12,7 +12,9 @@ import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.order.OrderSystem;
 import org.fogofwarlabs.sc4j.engine.order.OrderTarget;
 import org.fogofwarlabs.sc4j.engine.order.OrderValidator;
+import org.fogofwarlabs.sc4j.engine.order.QueuedOrder;
 import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
+import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotBuffer;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
@@ -37,6 +39,9 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 
 /**
  * Issues, queues and activates the orders of units: the untargeted orders that replace a queue, the runtime orders that replace or extend a queue,
@@ -76,6 +81,10 @@ public final class ScrOrderSystem implements OrderSystem, SnapshotContributor {
      * The greatest existing highlighted order count at which a unit with a computer record inserts before a queued order.
      */
     private static final int MAXIMUM_COMPUTER_INSERTION_COUNT = 8;
+    /**
+     * The instruction limit that stands for the running frame's limit, read only when a queue operation activates an order.
+     */
+    private static final int FRAME_INSTRUCTION_LIMIT = -1;
 
     /**
      * The mask of an unsigned BYTE: the requested order ID and the user action flags.
@@ -184,6 +193,8 @@ public final class ScrOrderSystem implements OrderSystem, SnapshotContributor {
 
     /**
      * Resolves what this system uses from the game. Called once, after every system exists.
+     * <p>
+     * Registers this system as a part of the game's state under the name of its key.
      *
      * @param game the game
      */
@@ -193,6 +204,8 @@ public final class ScrOrderSystem implements OrderSystem, SnapshotContributor {
 
         this.game      = attached;
         this.validator = new ScrOrderValidator(attached);
+
+        game.addStateContributor(OrderSystem.KEY.getName(), this, StateScope.SHARED);
     }
 
     /**
@@ -375,6 +388,34 @@ public final class ScrOrderSystem implements OrderSystem, SnapshotContributor {
         }
 
         return count;
+    }
+
+    /**
+     * Returns the orders queued after a unit's current order, first to last. The list is a new read-only list; its queued orders are valid until
+     * the unit's orders change.
+     * <p>
+     * The queued orders read the unit's native order queue; an order whose order BYTE is outside {@code orders.dat} has no order type and is
+     * left out.
+     *
+     * @param unit the unit
+     * @return the queued orders, empty if the unit has none
+     * @throws IllegalArgumentException if the unit is not an SC:R unit
+     * @throws IllegalStateException    if the system is not attached
+     */
+    @Override
+    public @NotNull List<@NotNull QueuedOrder> getQueuedOrders(org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit unit) {
+        TypeRegistry<UnitType> unitTypes = this.requireGame().getEngineGame().getContent().getDefinition().getTypes(UnitType.KIND);
+        List<QueuedOrder> queued = new ArrayList<>();
+
+        for (OrderPool.Order order = Unit.of(unit).getFirstOrder(); order != null; order = order.getNext()) {
+            OrderType type = order.getType();
+
+            if (type != null) {
+                queued.add(new ScrQueuedOrder(order, type, unitTypes));
+            }
+        }
+
+        return Collections.unmodifiableList(queued);
     }
 
     /**
@@ -642,7 +683,7 @@ public final class ScrOrderSystem implements OrderSystem, SnapshotContributor {
             positionY  = decision.getPositionY();
         }
 
-        if (orderId >= ScrOrderIds.NONE || orderId == ScrOrderIds.CLOAK) {
+        if (orderId >= ScrOrderIds.NONE) {
             throw Exceptions.newUnsupportedOperationException("Unrepresented runtime order branch: {0}", orderId);
         }
 
@@ -685,7 +726,7 @@ public final class ScrOrderSystem implements OrderSystem, SnapshotContributor {
 
             // A dying unit keeps its queue. An exhausted pool reports the allocation failure text and appends nothing.
             if (unit.getPrimaryOrder() != ScrOrderIds.DIE) {
-                this.queueReplacingOrders(unit, orderId, targetUnit, positionX, positionY, targetUnitType, true, true);
+                this.queueReplacingOrders(unit, orderId, targetUnit, positionX, positionY, targetUnitType, true, true, instructionLimit);
             }
 
             this.activateNext(unit, instructionLimit);
@@ -1028,7 +1069,8 @@ public final class ScrOrderSystem implements OrderSystem, SnapshotContributor {
      * unit keeps its queue. The operation neither records user action nor activates the queue. The simulation plugins decide the appended order
      * ({@link ScrSimulationPlugins#decideInsertedOrder}): a rejected order is not appended, and the trailing orders stay removed.
      * <p>
-     * Rejected capacity leaves the remaining queue intact and reports no allocation failure.
+     * Rejected capacity leaves the remaining queue intact and reports no allocation failure. A Cloak order is not appended: it goes in front of the
+     * current order, which returns to the front of the queue, and the current order completes with the running frame's instruction limit.
      *
      * @param unit                the receiving unit
      * @param orderId             the order BYTE
@@ -1038,7 +1080,7 @@ public final class ScrOrderSystem implements OrderSystem, SnapshotContributor {
      * @param targetUnitType      the target unit type, or {@link ScrUnitIds#NONE} for none
      * @param removeInterruptible whether to remove other interruptible trailing orders
      * @throws NullPointerException          if the world was built without game data
-     * @throws UnsupportedOperationException if the order pool is not initialized
+     * @throws UnsupportedOperationException if the order pool is not initialized, or a Cloak order completes the current order while no frame runs
      */
     public void queueReplacingOrders(@NotNull Unit unit,
                                      int orderId,
@@ -1046,12 +1088,15 @@ public final class ScrOrderSystem implements OrderSystem, SnapshotContributor {
                                      int positionX, int positionY,
                                      int targetUnitType,
                                      boolean removeInterruptible) {
-        this.queueReplacingOrders(unit, orderId, targetUnit, positionX, positionY, targetUnitType, removeInterruptible, false);
+        this.queueReplacingOrders(unit, orderId, targetUnit, positionX, positionY, targetUnitType, removeInterruptible, false, FRAME_INSTRUCTION_LIMIT);
     }
 
     /**
      * Replaces trailing orders and appends an order ({@link #queueReplacingOrders(Unit, int, Unit, int, int, int, boolean)}); an order that is
-     * already decided offers no decision.
+     * already decided offers no decision. A Cloak order is not appended: it goes before the current order, which returns to the front of the
+     * queue, and the current order completes ({@link #queueCloakBeforeCurrentOrder}).
+     *
+     * @param instructionLimit the instruction limit of each iscript run, or {@link #FRAME_INSTRUCTION_LIMIT} for the running frame's limit
      */
     private void queueReplacingOrders(@NotNull Unit unit,
                                       int orderId,
@@ -1059,7 +1104,8 @@ public final class ScrOrderSystem implements OrderSystem, SnapshotContributor {
                                       int positionX, int positionY,
                                       int targetUnitType,
                                       boolean removeInterruptible,
-                                      boolean decided) {
+                                      boolean decided,
+                                      int instructionLimit) {
         if (unit.getPrimaryOrder() == ScrOrderIds.DIE) {
             return;
         }
@@ -1077,9 +1123,55 @@ public final class ScrOrderSystem implements OrderSystem, SnapshotContributor {
             pool.remove(unit, last, orderTypes == null ? this.requireGame().requireGameData().getOrderTypes() : orderTypes);
         }
 
-        if (this.applyQueuedOrderCapacity(unit, orderId, targetUnit, positionX, positionY, targetUnitType, decided)) {
+        if (!this.applyQueuedOrderCapacity(unit, orderId, targetUnit, positionX, positionY, targetUnitType, decided)) {
+            return;
+        }
+
+        if (orderId == ScrOrderIds.CLOAK) {
+            this.queueCloakBeforeCurrentOrder(unit, targetUnit, positionX, positionY, decided, instructionLimit);
+        } else {
             this.queueAfter(unit, orderId, targetUnit, positionX, positionY, targetUnitType, null, decided);
         }
+    }
+
+    /**
+     * Puts a Cloak order in front of the current order: the current order with its target returns to the front of the queue (appended to an empty
+     * queue), the Cloak order is inserted before the queue head without a target unit type, and the current order completes
+     * ({@link #completeOrder}), which activates the queue head. The returned current order is decided as the Cloak order is: an order that is
+     * already decided offers no decision. A queue that stays empty takes no Cloak order.
+     *
+     * @param unit             the receiving unit
+     * @param targetUnit       the Cloak order's target unit, or {@code null}
+     * @param positionX        the Cloak order's target X coordinate
+     * @param positionY        the Cloak order's target Y coordinate
+     * @param decided          whether the Cloak order and the returned current order are already decided, as the orders of an issue are
+     * @param instructionLimit the instruction limit of each iscript run, or {@link #FRAME_INSTRUCTION_LIMIT} for the running frame's limit
+     */
+    private void queueCloakBeforeCurrentOrder(@NotNull Unit unit,
+                                              @Nullable Unit targetUnit,
+                                              int positionX, int positionY,
+                                              boolean decided,
+                                              int instructionLimit) {
+        OrderPool.Order first = unit.getFirstOrder();
+        int currentOrder = unit.getPrimaryOrder();
+        Unit currentTarget = unit.getOrderTargetUnit();
+        int currentX = unit.getOrderTargetX();
+        int currentY = unit.getOrderTargetY();
+        int currentTargetUnitType = unit.getOrderTargetUnitType();
+
+        if (first == null) {
+            this.queueAfter(unit, currentOrder, currentTarget, currentX, currentY, currentTargetUnitType, null, decided);
+        } else {
+            this.queueBefore(unit, currentOrder, currentTarget, currentX, currentY, currentTargetUnitType, first, decided);
+        }
+
+        OrderPool.Order head = unit.getFirstOrder();
+
+        if (head != null) {
+            this.queueBefore(unit, ScrOrderIds.CLOAK, targetUnit, positionX, positionY, ScrUnitIds.NONE, head, decided);
+        }
+
+        this.completeOrder(unit, instructionLimit == FRAME_INSTRUCTION_LIMIT ? this.requireGame().requireFrame().getInstructionLimit() : instructionLimit);
     }
 
     /**

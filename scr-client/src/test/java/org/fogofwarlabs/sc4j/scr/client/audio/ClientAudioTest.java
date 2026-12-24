@@ -25,7 +25,7 @@ final class ClientAudioTest {
         FixedVolume effects = new FixedVolume(HALF_GAIN);
 
         try (AudioMixer mixer = new AudioMixer(new SilentAudioDevice(() -> 0L))) {
-            ClientAudio audio = new ClientAudio(mixer, new LwjglPlatform(VideoDecoder.NONE).getSoundDecoder(), music, effects);
+            ClientAudio audio = new ClientAudio(mixer, new LwjglPlatform(VideoDecoder.NONE).getSoundCodecs(), music, effects);
 
             Assertions.assertSame(mixer.getMasterBus(), audio.getMasterBus());
             Assertions.assertNotSame(audio.getMusicBus(), audio.getEffectsBus());
@@ -42,7 +42,7 @@ final class ClientAudioTest {
         SettingValues options = SettingValues.ofDefaults(ScrOptions.SCHEMA);
 
         try (AudioMixer mixer = new AudioMixer(new SilentAudioDevice(() -> 0L))) {
-            ClientAudio audio = new ClientAudio(mixer, new LwjglPlatform(VideoDecoder.NONE).getSoundDecoder(), options);
+            ClientAudio audio = new ClientAudio(mixer, new LwjglPlatform(VideoDecoder.NONE).getSoundCodecs(), options);
             VolumeSource music = audio.getMusicVolume();
             VolumeSource effects = audio.getEffectsVolume();
 

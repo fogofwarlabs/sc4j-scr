@@ -215,15 +215,15 @@ public final class HdRenderAssets {
         DdsGrpFile creepEdges = DdsGrpFile.parse(resources.readFile(quality.getPrefix() + "TileSet/" + name + ".dds.grp"));
         SpriteSheet classicCreepEdges = resources.load(ResourceTypes.SPRITE_SHEET, ScrResourceKeys.ofGrp("tileset/" + name + ".grp"));
 
-        if (classicCreepEdges.getFrameCount() != creepEdges.getFrameCount()) {
+        if (classicCreepEdges.getLayout().getFrameCount() != creepEdges.getFrameCount()) {
             throw Exceptions.newIOException("HD creep-edge frame count {0} differs from the classic {1}",
-                                            creepEdges.getFrameCount(), classicCreepEdges.getFrameCount());
+                                            creepEdges.getFrameCount(), classicCreepEdges.getLayout().getFrameCount());
         }
 
         int[] creepOffsets = new int[creepEdges.getFrameCount() * CREEP_OFFSETS_PER_FRAME];
 
         for (int frame = 0; frame < creepEdges.getFrameCount(); frame++) {
-            SpriteFrame classicFrame = classicCreepEdges.getFrame(frame);
+            SpriteFrame classicFrame = classicCreepEdges.getLayout().getFrame(frame);
             // The HD frames cover the classic rectangle padded to texture blocks; keep them inside the tile.
             int tileSize = TerrainTileset.TILE_SIZE * quality.getScale();
 

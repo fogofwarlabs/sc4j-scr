@@ -207,6 +207,8 @@ public final class UnitSystem implements GameSystem, StateHashContributor, Snaps
      * <p>
      * Sets the players of the game ({@link #setPlayers}) and binds the unit pool, once it exists, to the sprite, sprite effect and order pools
      * of the game and to the computer records of its computer-player phase.
+     * <p>
+     * Registers this system as a part of the game's state under the name of its key.
      *
      * @param game the game
      */
@@ -230,6 +232,8 @@ public final class UnitSystem implements GameSystem, StateHashContributor, Snaps
             pool.bindOrders(game.getPool(OrderPool.Order.KIND));
             pool.bindComputerRecords((kind, poolIndex) -> getComputerRecord(scrGame, kind, poolIndex));
         }
+
+        game.addStateContributor(KEY.getName(), this, StateScope.SHARED);
     }
 
     /**

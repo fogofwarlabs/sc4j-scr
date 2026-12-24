@@ -12,10 +12,7 @@ import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.content.type.VisualType;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceKey;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceTypes;
-import org.fogofwarlabs.sc4j.engine.resource.graphics.Palette;
-import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteFrame;
-import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet;
-import org.fogofwarlabs.sc4j.engine.resource.graphics.TileGraphics;
+import org.fogofwarlabs.sc4j.engine.resource.graphics.*;
 import org.fogofwarlabs.sc4j.scr.content.ScrAddedUnitTypes;
 import org.fogofwarlabs.sc4j.scr.content.ScrSpriteType;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnits;
@@ -28,7 +25,6 @@ import org.fogofwarlabs.sc4j.scr.data.format.image.ImageRelations;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
 import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceKeys;
 import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceProvider;
-import org.fogofwarlabs.sc4j.scr.data.resource.importer.GrpSheetUtils;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -218,7 +214,7 @@ public final class RenderAssets {
 
         byte[] result = new byte[TerrainTileset.TILE_SIZE * TerrainTileset.TILE_SIZE];
 
-        tiles.getPixels().copyBytes(tiles.getTileOffset(tileIndex), result, 0, result.length);
+        tiles.getPixels().copyBytes(0, tiles.getTileY(tileIndex), TerrainTileset.TILE_SIZE, TerrainTileset.TILE_SIZE, result, 0);
 
         return result;
     }
@@ -237,7 +233,7 @@ public final class RenderAssets {
             throw Exceptions.newIOException("The WPE palette must have 256 four-byte entries.");
         }
 
-        if (playerColors.getWidth() != REMAP_COLORS || playerColors.getHeight() != REMAP_IMAGE_HEIGHT) {
+        if (playerColors.getLayout().getBoxWidth() != REMAP_COLORS || playerColors.getLayout().getBoxHeight() != REMAP_IMAGE_HEIGHT) {
             throw Exceptions.newIOException("The player color PCX must be an 8-bit, one-plane 128 by 1 image.");
         }
 
@@ -310,13 +306,17 @@ public final class RenderAssets {
      * @throws IOException if the picture has other dimensions
      */
     public static byte @NotNull [] copyIndices(@NotNull SpriteSheet picture, int width, int height) throws IOException {
-        if (picture.getWidth() != width || picture.getHeight() != height || picture.getFrameCount() != 1) {
+        SpriteLayout layout = picture.getLayout();
+        SpriteFrame frame = layout.getFrameCount() == 1 ? layout.getFrame(0) : null;
+
+        if (layout.getBoxWidth() != width || layout.getBoxHeight() != height || frame == null || frame.getWidth() != width ||
+            frame.getHeight() != height) {
             throw Exceptions.newIOException("Unexpected indexed PCX dimensions or encoding.");
         }
 
         byte[] result = new byte[width * height];
 
-        picture.getColor().copyBytes(picture.getFrame(0).getPixelOffset(), result, 0, result.length);
+        ((PixelStorage) picture.getLayer(LayerRoles.COLOR).getStorage()).copyBytes(frame.getAtlasX(), frame.getAtlasY(), width, height, result, 0);
 
         return result;
     }
@@ -462,7 +462,7 @@ public final class RenderAssets {
      * @throws IOException if the image index is outside the image types or its sprite sheet cannot be loaded
      */
     public int getImageFrameCount(int imageIndex) throws IOException {
-        return this.loadImage(imageIndex).getFrameCount();
+        return this.loadImage(imageIndex).getLayout().getFrameCount();
     }
 
     /**
@@ -510,7 +510,7 @@ public final class RenderAssets {
      * @return the number of frames in the tileset creep-edge GRP
      */
     int getCreepEdgeFrameCount() {
-        return this.creepEdges.getFrameCount();
+        return this.creepEdges.getLayout().getFrameCount();
     }
 
     private int getSdEntryIndex(int imageIndex) throws IOException {
@@ -571,8 +571,8 @@ public final class RenderAssets {
 
         ResourceKey key = ScrResourceKeys.ofPcx(this.tilesetPrefix + "/" + LIGHTING_TABLE_NAMES[tableIndex] + ".pcx");
         SpriteSheet picture = this.resources.load(ResourceTypes.SPRITE_SHEET, key);
-        int width = picture.getWidth();
-        int height = picture.getHeight();
+        int width = picture.getLayout().getBoxWidth();
+        int height = picture.getLayout().getBoxHeight();
 
         if (width != PALETTE_ENTRIES || height > PALETTE_ENTRIES) {
             throw Exceptions.newIOException("Unexpected lighting table dimensions: {0}", LIGHTING_TABLE_NAMES[tableIndex]);
@@ -773,20 +773,20 @@ public final class RenderAssets {
      * @throws IOException if the image or frame is unavailable
      */
     public int getFrameMapOffset(int imageIndex, int frameIndex, boolean flipped) throws IOException {
-        SpriteSheet sprite = this.loadImageForFrame(imageIndex, frameIndex);
-        SpriteFrame frame = sprite.getFrame(frameIndex);
+        SpriteLayout layout = this.loadImageForFrame(imageIndex, frameIndex).getLayout();
+        SpriteFrame frame = layout.getFrame(frameIndex);
 
         int horizontal = flipped
-                         ? sprite.getWidth() / HALF_DIVISOR - (frame.getX() + frame.getWidth())
-                         : frame.getX() - sprite.getWidth() / HALF_DIVISOR;
-        int vertical = frame.getY() - sprite.getHeight() / HALF_DIVISOR;
+                         ? layout.getBoxWidth() / HALF_DIVISOR - (frame.getX() + frame.getWidth())
+                         : frame.getX() - layout.getBoxWidth() / HALF_DIVISOR;
+        int vertical = frame.getY() - layout.getBoxHeight() / HALF_DIVISOR;
 
         return horizontal & FRAME_OFFSET_HORIZONTAL_MASK | vertical << FRAME_OFFSET_VERTICAL_SHIFT;
     }
 
     /**
      * Returns whether a GRP frame repeats the frame before it: both use the same line data, which the sheet stores once
-     * ({@link GrpSheetUtils#isPreviousFrameRepeated}).
+     * ({@link SpriteFrame#hasSamePixels}).
      *
      * @param imageIndex the image type index
      * @param frameIndex the GRP frame index
@@ -794,7 +794,9 @@ public final class RenderAssets {
      * @throws IOException if the image or frame is unavailable
      */
     public boolean isPreviousFrameRepeated(int imageIndex, int frameIndex) throws IOException {
-        return GrpSheetUtils.isPreviousFrameRepeated(this.loadImageForFrame(imageIndex, frameIndex), frameIndex);
+        SpriteLayout layout = this.loadImageForFrame(imageIndex, frameIndex).getLayout();
+
+        return frameIndex > 0 && layout.getFrame(frameIndex - 1).hasSamePixels(layout.getFrame(frameIndex));
     }
 
     /**
@@ -809,15 +811,15 @@ public final class RenderAssets {
      * @throws IOException if the image or frame is unavailable
      */
     int getFrozenCanvasCenterY(int imageIndex, int frameIndex, int frozenMapY) throws IOException {
-        SpriteSheet sprite = this.loadImageForFrame(imageIndex, frameIndex);
+        SpriteLayout layout = this.loadImageForFrame(imageIndex, frameIndex).getLayout();
 
-        return frozenMapY - sprite.getFrame(frameIndex).getY() + sprite.getHeight() / HALF_DIVISOR;
+        return frozenMapY - layout.getFrame(frameIndex).getY() + layout.getBoxHeight() / HALF_DIVISOR;
     }
 
     private @NotNull SpriteSheet loadImageForFrame(int imageIndex, int frameIndex) throws IOException {
         SpriteSheet sprite = this.loadImage(imageIndex);
 
-        if (frameIndex < 0 || frameIndex >= sprite.getFrameCount()) {
+        if (frameIndex < 0 || frameIndex >= sprite.getLayout().getFrameCount()) {
             throw Exceptions.newIOException("Frame {0} is out of bounds for image {1}", frameIndex, imageIndex);
         }
 

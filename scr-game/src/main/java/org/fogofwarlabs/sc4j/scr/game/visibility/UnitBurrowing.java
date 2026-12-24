@@ -279,9 +279,9 @@ public final class UnitBurrowing {
 
             this.game.getOrders().completeOrder(unit, instructionLimit);
         } else if (unit.getComputerRecord() != null && unit.getOrderTimer() == 0) {
-            // The hooks run with the order timer already restarted.
+            // The listeners run with the order timer already restarted.
             unit.setOrderTimer(BURROWED_COMPUTER_DELAY);
-            this.game.getHooks().notifyBurrowedTimer(unit, instructionLimit);
+            this.game.getScrEvents().notifyBurrowedTimer(unit, instructionLimit);
         }
     }
 

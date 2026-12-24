@@ -83,7 +83,7 @@ final class ConsoleArt {
             return 0;
         }
 
-        return picture.getColor().getValue(v * picture.getWidth() + u) >>> PICTURE_ALPHA_SHIFT;
+        return picture.getColor().getValue(u, v) >>> PICTURE_ALPHA_SHIFT;
     }
 
     private final @NotNull InterfaceImage @NotNull [] images;

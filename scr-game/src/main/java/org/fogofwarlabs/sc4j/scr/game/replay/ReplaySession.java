@@ -16,10 +16,7 @@ import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotBuffer;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.engine.timeline.Timeline;
-import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayCommand;
-import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayCommandIds;
-import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayCommandUtils;
-import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayFile;
+import org.fogofwarlabs.sc4j.scr.data.format.replay.*;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameExecutionScope;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
@@ -244,6 +241,19 @@ public final class ReplaySession implements PlaybackInputs, ReplayEnd, TickListe
     private boolean blockPending;
 
     /**
+     * The saves of the live game that replay playback saves at, in order ({@link ReplayFile#getSavePoints()}), empty in a live game.
+     */
+    private final @NotNull List<ReplaySavePoint> savePoints;
+    /**
+     * Saves the game at the save points ({@link #setSaveHandler}), or {@code null} to save at none.
+     */
+    private @Nullable ReplaySaveHandler saveHandler;
+    /**
+     * The index of the next save point to save at.
+     */
+    private int savePointIndex;
+
+    /**
      * The last completed frame; another thread (a client's stall watchdog) reads it while the game thread steps.
      */
     private volatile int lastCompletedFrame;
@@ -335,6 +345,10 @@ public final class ReplaySession implements PlaybackInputs, ReplayEnd, TickListe
         this.blockFrame   = NO_BLOCK;
         this.blockEnd     = 0;
         this.blockPending = false;
+
+        this.savePoints     = game.isReplayPlayback() ? replay.getSavePoints() : List.of();
+        this.saveHandler    = null;
+        this.savePointIndex = 0;
 
         this.lastCompletedFrame = game.getCurrentFrame();
 
@@ -519,6 +533,18 @@ public final class ReplaySession implements PlaybackInputs, ReplayEnd, TickListe
     }
 
     /**
+     * Sets what saves the game of replay playback at the save points of its replay ({@link ReplayFile#getSavePoints()}): in the first game loop
+     * at a save point's frame, before the frame's command at the save point's index runs (before the startup turn step for the index of the
+     * frame's next command), or after the frame's last command when the frame has fewer commands, outside the command dispatch. A live game saves
+     * at none.
+     *
+     * @param saveHandler saves the game, or {@code null} to save at none
+     */
+    public void setSaveHandler(@Nullable ReplaySaveHandler saveHandler) {
+        this.saveHandler = saveHandler;
+    }
+
+    /**
      * Tests whether this part can write and read its state in its game. If any part returns {@code false}, the game takes no snapshot
      * ({@link org.fogofwarlabs.sc4j.engine.game.Game#canSnapshot()}). A part made of other contributors answers for them too. The answer does not
      * change once the game's systems are attached.
@@ -688,8 +714,8 @@ public final class ReplaySession implements PlaybackInputs, ReplayEnd, TickListe
     /**
      * Writes this part of the simulation state.
      * <p>
-     * Writes the command cursor, whether the startup turn step is pending, the latency setting and the last completed frame, then the replay
-     * command buffer ({@link ReplayCommandBuffer#writeSnapshot}); in replay playback the local player's turns in transit
+     * Writes the command cursor, whether the startup turn step is pending, the latency setting, the next save point and the last completed frame,
+     * then the replay command buffer ({@link ReplayCommandBuffer#writeSnapshot}); in replay playback the local player's turns in transit
      * ({@link LoopbackTurns#writeSnapshot}), the outgoing turn ({@link OutgoingTurnBuffer#writeSnapshot}) and its Sync records
      * ({@link SyncRing#writeSnapshot}); then the state of a live game's network session ({@link #setSessionState}).
      *
@@ -704,6 +730,7 @@ public final class ReplaySession implements PlaybackInputs, ReplayEnd, TickListe
         writer.writeBoolean(this.blockPending);
         writer.writeBoolean(this.startupTurnPending);
         writer.writeInt(this.latency);
+        writer.writeInt(this.savePointIndex);
         writer.writeInt(this.lastCompletedFrame);
 
         this.commandBuffer.writeSnapshot(writer);
@@ -743,7 +770,12 @@ public final class ReplaySession implements PlaybackInputs, ReplayEnd, TickListe
         this.blockPending       = reader.readBoolean();
         this.startupTurnPending = reader.readBoolean();
         this.latency            = reader.readInt();
+        this.savePointIndex     = reader.readInt();
         this.lastCompletedFrame = reader.readInt();
+
+        if (this.savePointIndex < 0 || this.savePointIndex > this.savePoints.size()) {
+            throw Exceptions.newIOException("The snapshot saved at {0} of {1} save points.", this.savePointIndex, this.savePoints.size());
+        }
 
         this.dueCommands.clear();
         this.loadedCommands.clear();
@@ -771,6 +803,14 @@ public final class ReplaySession implements PlaybackInputs, ReplayEnd, TickListe
         if (reader.readPresence(session, "network session state")) {
             session.readSnapshot(reader);
         }
+    }
+
+    /**
+     * Takes the frame of the game as the last completed frame, once the game was restored from the saved game it starts from after the session
+     * start and before the first game loop.
+     */
+    void followRestoredGame() {
+        this.lastCompletedFrame = this.game.getCurrentFrame();
     }
 
     /**
@@ -923,8 +963,9 @@ public final class ReplaySession implements PlaybackInputs, ReplayEnd, TickListe
     }
 
     /**
-     * Runs the turn step and the commands of the running game loop: takes the turn-wait budget, selects the due commands, runs the startup
-     * turn step in the first loop, the due commands and the loop's turn step, then the commands-executed call.
+     * Runs the turn step and the commands of the running game loop: takes the turn-wait budget, selects the due commands, saves at the save
+     * points before the next due command ({@link #setSaveHandler}), runs the startup turn step in the first loop, the due commands with the saves
+     * at the save points of the frame and the loop's turn step, then the commands-executed call.
      */
     private void runTurnStep() {
         int currentFrame = this.game.getCurrentFrame();
@@ -940,6 +981,8 @@ public final class ReplaySession implements PlaybackInputs, ReplayEnd, TickListe
             this.dueEnd   = this.commandIndex;
         }
 
+        this.saveAtSavePoints(this.dueIndex);
+
         if (this.startupTurnPending) {
             IntSupplier startupCommandCount = this.startupTurnCommandCount;
             int startupEnd = startupCommandCount == null ? this.dueIndex : this.dueIndex + startupCommandCount.getAsInt();
@@ -953,6 +996,7 @@ public final class ReplaySession implements PlaybackInputs, ReplayEnd, TickListe
         }
 
         this.runDueCommands(this.dueCommands.size());
+        this.saveAtSavePoints(Integer.MAX_VALUE);
 
         this.commandIndex = this.dueEnd;
 
@@ -987,6 +1031,8 @@ public final class ReplaySession implements PlaybackInputs, ReplayEnd, TickListe
 
         try {
             while (this.dueIndex < end) {
+                this.saveAtSavePoints(this.dueIndex);
+
                 ReplayCommand command = this.dueCommands.get(this.dueIndex);
 
                 this.dispatch.open();
@@ -1000,6 +1046,29 @@ public final class ReplaySession implements PlaybackInputs, ReplayEnd, TickListe
         }
     }
 
+
+    /**
+     * Saves the game at the save points that lie at or before the current frame's command at an index ({@link #setSaveHandler}), each outside
+     * the command dispatch, which closes first.
+     *
+     * @param commandIndex the index, among the current frame's commands, of the command about to run
+     */
+    private void saveAtSavePoints(int commandIndex) {
+        ReplaySaveHandler handler = this.saveHandler;
+        int currentFrame = this.game.getCurrentFrame();
+
+        while (handler != null && this.savePointIndex < this.savePoints.size()) {
+            ReplaySavePoint point = this.savePoints.get(this.savePointIndex);
+
+            if (point.getFrame() > currentFrame || point.getFrame() == currentFrame && point.getCommandIndex() > commandIndex) {
+                return;
+            }
+
+            this.dispatch.close();
+            this.savePointIndex++;
+            handler.save(this.game, point);
+        }
+    }
 
     /**
      * Finds the engine player of a recorded command's issuer: the player of the player slot it resolves to, or the neutral player

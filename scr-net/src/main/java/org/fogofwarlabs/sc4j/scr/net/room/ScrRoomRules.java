@@ -30,7 +30,8 @@ import java.util.*;
  * {@link LobbyTable#applyColorRequest}); a slot without faction asks for Random.</li>
  * <li>The host's {@link RoomChange.SetSlotState} is the slot state change ({@link LobbyTable#applySlotState}) and its
  * {@link RoomChange.SwapSlots} the swap ({@link LobbyTable#swapSlots}).</li>
- * <li>{@link RoomChange.SetReady} follows the engine's default check; every other change is refused.</li>
+ * <li>{@link RoomChange.SetReady}, a guest's {@link RoomChange.Join} and a member's {@link RoomChange.Leave} follow the engine's default check
+ * and apply as they are; every other change is refused.</li>
  * </ul>
  * <p>
  * A change the lobby table applies to more slots than the resolved change names (a team game's whole force, a computer's Random race, a
@@ -59,6 +60,13 @@ public final class ScrRoomRules implements RoomRules {
         }
 
         return limited;
+    }
+
+    /**
+     * Checks whether a change is a guest's join or a member's leave, which the host makes for the member.
+     */
+    private static boolean isMembershipChange(@NotNull RoomChange change) {
+        return change instanceof RoomChange.Join || change instanceof RoomChange.Leave;
     }
 
 
@@ -101,11 +109,11 @@ public final class ScrRoomRules implements RoomRules {
      * Checks a change a member asks for. A host change ({@link RoomChange#isHostChange()}) of another member than the host is refused by the
      * lobby before the rules see it.
      * <p>
-     * Allows a follow-up the host took ({@link #pollFollowUp()}) always, any other change when the lobby table of the room with the pending
-     * follow-ups applies it.
+     * Allows a follow-up the host took ({@link #pollFollowUp()}) always, a join or a leave by the engine's default check, any other change
+     * when the lobby table of the room with the pending follow-ups applies it.
      *
      * @param room   the room
-     * @param member the member that asks
+     * @param member the member that asks, or the joining member of a join
      * @param change the change
      * @return {@code true} if the host applies the change, {@code false} otherwise
      */
@@ -115,38 +123,44 @@ public final class ScrRoomRules implements RoomRules {
             return true;
         }
 
+        if (isMembershipChange(change)) {
+            return change.isAllowed(room, member);
+        }
+
         RoomState pending = this.applyFollowUps(room);
 
         return this.applyChange(this.table.createTable(pending), pending, member, change) != null;
     }
 
     /**
-     * Resolves an allowed change into the change the host applies for the member, for example a request of a team into the slot of that team
-     * the host picks, or into a swap of two slots ({@link RoomChange#swapSlots}). The host applies the resolved change without another check.
+     * Resolves an allowed change into the room the host keeps, for example a request of a team into the slot of that team the host picks, or
+     * into a swap of two slots ({@link RoomChange#swapSlots}). The host keeps the resulting room without another check and announces it.
      * <p>
-     * Resolves a follow-up the host took into itself, any other change as the lobby table applies it; its further effects become pending
-     * follow-ups.
+     * Applies a follow-up the host took, a join and a leave as they are; any other change resolves into the change the lobby table applies,
+     * applied to the room, and its further effects become pending follow-ups.
      *
      * @param room   the room
-     * @param member the member that asks
+     * @param member the member that asks, or the joining or leaving member of a join or leave
      * @param change the change, which the rules allow
-     * @return the change the host applies, by default the change itself, or {@code null} to apply none
+     * @return the resulting room, or {@code null} to apply none
      */
     @Override
-    public @Nullable RoomChange resolve(@NotNull RoomState room, @NotNull RoomMember member, @NotNull RoomChange change) {
-        if (this.granted.remove(change)) {
-            return change;
+    public @Nullable RoomState resolve(@NotNull RoomState room, @NotNull RoomMember member, @NotNull RoomChange change) {
+        if (this.granted.remove(change) || isMembershipChange(change)) {
+            return change.apply(room, member);
         }
 
         RoomState pending = this.applyFollowUps(room);
         LobbyTable changedTable = this.table.createTable(pending);
         RoomChange resolved = this.applyChange(changedTable, pending, member, change);
 
-        if (resolved != null) {
-            this.followUps.addAll(this.createFollowUps(resolved.apply(pending, member), changedTable));
+        if (resolved == null) {
+            return null;
         }
 
-        return resolved;
+        this.followUps.addAll(this.createFollowUps(resolved.apply(pending, member), changedTable));
+
+        return resolved.apply(room, member);
     }
 
     /**
@@ -324,7 +338,7 @@ public final class ScrRoomRules implements RoomRules {
         int ownIndex = own == null ? -1 : own.getIndex();
 
         if (change instanceof RoomChange.SetTeam team) {
-            return team.getSlotIndex() == ownIndex ? this.applyForce(changedTable, room, ownIndex, team.getTeam()) : null;
+            return team.getSlotIndex() == ownIndex ? this.applyForce(changedTable, room, ownIndex, team.getTeam().getNumber()) : null;
         }
 
         if (change instanceof RoomChange.Observe) {

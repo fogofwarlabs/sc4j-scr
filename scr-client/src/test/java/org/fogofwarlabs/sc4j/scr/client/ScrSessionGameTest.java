@@ -18,6 +18,10 @@ import org.fogofwarlabs.sc4j.net.*;
 import org.fogofwarlabs.sc4j.net.discovery.*;
 import org.fogofwarlabs.sc4j.net.udp.DatagramEndpoint;
 import org.fogofwarlabs.sc4j.net.udp.LanNetwork;
+import org.fogofwarlabs.sc4j.scr.client.glue.GlueContext;
+import org.fogofwarlabs.sc4j.scr.client.glue.GlueGameRequest;
+import org.fogofwarlabs.sc4j.scr.client.glue.GlueNavigator;
+import org.fogofwarlabs.sc4j.scr.client.glue.GlueScreen;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
@@ -64,7 +68,8 @@ import java.util.function.BooleanSupplier;
 /**
  * Plays SC:R games from the room to the end as headless {@link ClientSession}s on {@link EngineRoomClient}s over a lossy in-memory network
  * and checks that every machine, the native {@link LanReferenceGame} and the replay run the same commands with the same shared state hashes,
- * that chat and a leaving machine reach the others, and that a session game paces its frames by its speed table, one untimed frame per pass.
+ * that chat and a leaving machine reach the others, that a session game paces its frames by its speed table, one untimed frame per pass, and that
+ * the client's scenes start the game of a room.
  */
 @RequiresInstallation
 final class ScrSessionGameTest {
@@ -122,6 +127,7 @@ final class ScrSessionGameTest {
      */
     private static final int LAN_COMMAND_DELAY = 3;
     private static final @NotNull String REPLAY_FILE_NAME = "session.rep";
+    private static final @NotNull String CLIENT_GRAPHICS = "sd";
 
     /**
      * Lists no games and opens no sockets: the test joins the host's room directly.
@@ -331,6 +337,31 @@ final class ScrSessionGameTest {
         @Override
         public boolean isClosed() {
             return false;
+        }
+    }
+
+    /**
+     * Asks for a game as it opens.
+     */
+    private static final class StartScreen extends GlueScreen {
+        private static final @NotNull String NO_DIALOG = "";
+        private static final @NotNull String PALETTE_FOLDER = "glue/palmm";
+
+        private final @NotNull GlueGameRequest request;
+
+        private StartScreen(@NotNull GlueGameRequest request) {
+            super(NO_DIALOG, PALETTE_FOLDER, null);
+
+            this.request = request;
+        }
+
+        @Override
+        protected void onOpen(@NotNull GlueContext glueContext) {
+            glueContext.getNavigator().start(this.request);
+        }
+
+        @Override
+        protected void onActivate(int control) {
         }
     }
 
@@ -625,6 +656,55 @@ final class ScrSessionGameTest {
         }
 
         this.assertSameHashes();
+    }
+
+    @Test
+    void the_client_loads_the_game_of_a_room_and_runs_its_first_step_in_one_pass(@TempDir @NotNull Path folder) throws Exception {
+        Path mapPath = ExternalInput.INSTALLATION.resolveFile(ExternalInput.MAPS_FOLDER, MELEE_MAP);
+
+        this.openRoom(folder, mapPath, MELEE_MAP_NAME, RoomGameOptions.MELEE, 2);
+
+        Machine host = this.machines.getFirst();
+        Path hostMap = host.client.getMapPath();
+
+        Assertions.assertNotNull(hostMap);
+
+        GlueGameRequest request = GlueGameRequest.createNetwork(hostMap, host.name, true, host.client, null, GameSpeed.FASTEST,
+                                                                GlueNavigator.Destination.MAIN_MENU);
+
+        try (ClientSceneScenario scenario = new ClientSceneScenario(folder, Map.of("renderer", CLIENT_GRAPHICS))) {
+            Main main = scenario.getMain();
+
+            scenario.runToMenus();
+
+            GlueState glue = Assertions.assertInstanceOf(GlueState.class, ((GlueScene) scenario.getScene()).getInputState());
+
+            scenario.getClient().getScenes().switchTo(new GlueScene(main, glue, new StartScreen(request)));
+            scenario.runFrame();
+
+            Assertions.assertTrue(main.isLoadPending(), "the room's game waits for the next pass");
+            Assertions.assertNotNull(host.client.getNetworkGame(), "the room still holds its network game");
+
+            int presented = scenario.getPresentedFrames();
+
+            try {
+                scenario.runFrame();
+
+                ClientSession session = main.requireSession();
+
+                Assertions.assertEquals(presented + 1, scenario.getPresentedFrames(), "the pass presents the frame of the load");
+                Assertions.assertInstanceOf(GameScene.class, scenario.getScene(), "the pass of the load goes on in the game scene");
+                Assertions.assertTrue(session.isNetworkGame());
+                Assertions.assertNull(host.client.getNetworkGame(), "the game took the network game over");
+                Assertions.assertTrue(session.canStep(), session.getStatus());
+                Assertions.assertNotNull(session.findSessionPacer(), "the first step of the pass created the network session");
+            } finally {
+                // The client closes the game, whose departure waits for the test's clock.
+                host.session = main.session;
+                this.leaveGames();
+                host.session = null;
+            }
+        }
     }
 
     @Test

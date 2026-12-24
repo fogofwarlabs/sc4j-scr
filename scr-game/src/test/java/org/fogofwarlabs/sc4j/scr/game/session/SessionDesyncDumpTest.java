@@ -54,8 +54,8 @@ final class SessionDesyncDumpTest {
     private static final @NotNull String DUMP_MAP_NAME = "desync.scm";
     private static final @NotNull String DUMP_EXTENSION = ".txt";
     private static final @NotNull String STATE_HASH_PART = "state hash";
-    private static final @NotNull String PLAYERS_PART = "system scr-players";
-    private static final @NotNull String TRIGGER_CONTEXT_PART = "system scr-trigger-context";
+    private static final @NotNull String PLAYERS_PART = "scr-players";
+    private static final @NotNull String TRIGGER_CONTEXT_PART = "scr-trigger-context";
     /**
      * The start of the name of a console area table, a region of the EUD address space that follows the machine, in the full hash parts.
      */

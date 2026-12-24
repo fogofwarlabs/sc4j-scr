@@ -70,7 +70,7 @@ final class GlueInterfaceTest {
      * @return the client audio
      */
     private static @NotNull ClientAudio createAudio(@NotNull AudioMixer mixer) {
-        return FixedVolume.createFullAudio(mixer, new LwjglPlatform(VideoDecoder.NONE).getSoundDecoder());
+        return FixedVolume.createFullAudio(mixer, new LwjglPlatform(VideoDecoder.NONE).getSoundCodecs());
     }
 
 

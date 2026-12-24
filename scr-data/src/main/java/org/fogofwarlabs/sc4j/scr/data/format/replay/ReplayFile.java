@@ -95,10 +95,15 @@ public final class ReplayFile {
      */
     static final int TEAM_SLOT_RACES_TAG = 0x52535458;
     /**
+     * The {@code XSAV} tag of the saved game extension section, which the SC:R mod writes for a game started from a saved game or saved while it
+     * ran.
+     */
+    static final int SAVED_GAMES_TAG = 0x56415358;
+    /**
      * The reserved tags: the tags of the native sections and of the sections the SC:R mod writes. No mod section takes them.
      */
     private static final int @NotNull [] NATIVE_TAGS = {SKIN_TAG, LIMITS_TAG, FIX_FLAGS_TAG, CUSTOM_COLORS_TAG, VERSION_BLOCK_TAG, SPEED_OVERRIDE_TAG,
-                                                        TEAM_SLOT_RACES_TAG};
+                                                        TEAM_SLOT_RACES_TAG, SAVED_GAMES_TAG};
 
     /**
      * The number of characters of a section tag.
@@ -133,6 +138,10 @@ public final class ReplayFile {
      * The decoded size of the speed override section: the selector DWORD.
      */
     private static final int SPEED_OVERRIDE_SECTION_SIZE = Integer.BYTES;
+    /**
+     * The size of a save point in the saved game section: the frame, command index and save ID DWORDs.
+     */
+    static final int SAVE_POINT_SIZE = 3 * Integer.BYTES;
 
     /**
      * The header layout, in the read order of {@link #parseHeader(byte[])}.
@@ -262,7 +271,7 @@ public final class ReplayFile {
 
     /**
      * Checks whether a text is a mod section tag: four printable ASCII characters (code points {@code 0x20} through {@code 0x7E}) other than the
-     * reserved tags ({@code SKIN}, {@code LMTS}, {@code BFIX}, {@code CCLR}, {@code GCFG}, {@code XSPD}, {@code XTSR}).
+     * reserved tags ({@code SKIN}, {@code LMTS}, {@code BFIX}, {@code CCLR}, {@code GCFG}, {@code XSPD}, {@code XTSR}, {@code XSAV}).
      * Mods choose their own tags; the file stores a tag's characters in order.
      *
      * @param tag the text
@@ -442,6 +451,7 @@ public final class ReplayFile {
         int speedOverrideIndex = 0;
         byte[] customColors = null;
         byte[] teamSlotRaces = null;
+        byte[] savedGames = null;
         Map<Integer, ModSectionRange> modSections = Map.of();
 
         // The seRS DWORD is an absolute extension offset, outside the encoded sections.
@@ -458,6 +468,7 @@ public final class ReplayFile {
                 speedOverrideIndex = readSpeedOverrideIndex(new Reader(data, (int) extensionOffset, data.length));
                 customColors       = readCustomColors(new Reader(data, (int) extensionOffset, data.length));
                 teamSlotRaces      = readTeamSlotRaces(new Reader(data, (int) extensionOffset, data.length));
+                savedGames         = readSavedGames(new Reader(data, (int) extensionOffset, data.length));
                 modSections        = findModSections(new Reader(data, (int) extensionOffset, data.length));
                 reader             = new Reader(data, reader.getPosition(), (int) extensionOffset);
             }
@@ -497,6 +508,10 @@ public final class ReplayFile {
         file.speedOverrideIndex = speedOverrideIndex;
         file.customColors       = customColors;
         file.teamSlotRaces      = teamSlotRaces;
+
+        if (savedGames != null) {
+            file.decodeSavedGames(savedGames);
+        }
 
         if (!modSections.isEmpty()) {
             file.modSections    = modSections;
@@ -799,6 +814,52 @@ public final class ReplayFile {
         }
 
         return teamSlotRaces;
+    }
+
+    /**
+     * Reads the data of the tagged {@code XSAV} extension section, whose body has the form of a mod section's ({@link #readModSection}).
+     *
+     * @param reader the reader at the extension sections
+     * @return the section data, or {@code null} when the section is absent
+     * @throws IOException if the section is malformed
+     */
+    private static byte @Nullable [] readSavedGames(@NotNull Reader reader) throws IOException {
+        byte[] savedGames = null;
+
+        while (reader.getRemaining() >= EXTENSION_HEADER_SIZE) {
+            int sectionId = reader.readInt32();
+            int sectionSize = reader.readInt32();
+
+            if (sectionSize < 0 || sectionSize > reader.getRemaining()) {
+                break;
+            }
+
+            if (sectionId == SAVED_GAMES_TAG) {
+                savedGames = readSizedBody(new Reader(reader.data, reader.getPosition(), reader.getPosition() + sectionSize), "XSAV");
+            }
+
+            reader.skip(sectionSize);
+        }
+
+        return savedGames;
+    }
+
+    /**
+     * Reads the body of a tagged section of the mod section form: the data size DWORD and the data, each one section of the replay codec.
+     *
+     * @param reader the reader at the body
+     * @param tag    the section tag for the failure message
+     * @return the data
+     * @throws IOException if the body is malformed or fails its checksum
+     */
+    private static byte @NotNull [] readSizedBody(@NotNull Reader reader, @NotNull String tag) throws IOException {
+        int size = readInt32Section(reader, ReplayContainerFormat.MODERN_121);
+
+        if (size < 0) {
+            throw Exceptions.newIOException("The replay section {0} has a negative size: {1}", tag, size);
+        }
+
+        return readSizedSection(reader, size);
     }
 
     /**
@@ -1141,7 +1202,7 @@ public final class ReplayFile {
      */
     private byte @Nullable [] @NotNull [] playerNames;
     /**
-     * The saved game this in-memory recording starts from instead of initializing a new map, or {@code null} for none.
+     * The saved game this recording starts from instead of initializing a new map, or {@code null} for none.
      */
     private @Nullable SavedGameStart savedGameStart;
     /**
@@ -1156,6 +1217,14 @@ public final class ReplayFile {
      * A team game's room slot races: the {@code XTSR} section's or a live game's, {@code null} for none.
      */
     private byte @Nullable [] teamSlotRaces;
+    /**
+     * The saved game file the game starts from: the {@code XSAV} section's, {@code null} for none.
+     */
+    private byte @Nullable [] savedGame;
+    /**
+     * The saves of the game while it ran, in order: the {@code XSAV} section's, empty for none.
+     */
+    private @NotNull List<ReplaySavePoint> savePoints;
 
     /**
      * The archive of the map file a live game starts from, or {@code null} for a parsed file or a game started otherwise.
@@ -1209,6 +1278,8 @@ public final class ReplayFile {
         this.speedOverrideIndex = 0;
         this.customColors       = null;
         this.teamSlotRaces      = null;
+        this.savedGame          = null;
+        this.savePoints         = List.of();
 
         this.mapArchive = null;
 
@@ -1342,26 +1413,82 @@ public final class ReplayFile {
     }
 
     /**
-     * @return {@code true} if the game starts from a saved game, {@code false} otherwise
+     * @return {@code true} if the game starts from a saved game ({@link #markSavedGameStart}), {@code false} otherwise
      */
     public boolean isSavedGameStart() {
         return this.savedGameStart != null;
     }
 
     /**
-     * @return the saved game the game starts from, kept in memory only and never written, or {@code null} if the game starts otherwise
+     * @return the saved game the game starts from ({@link #markSavedGameStart}), or {@code null} if the game starts otherwise
      */
     public @Nullable SavedGameStart getSavedGameStart() {
         return this.savedGameStart;
     }
 
     /**
-     * Marks the game this recording runs as one that starts from a saved game.
+     * Marks the game this recording runs as one that starts from a saved game: a live game loaded from a saved game, or the playback of a replay
+     * that holds the saved game file ({@link #getSavedGame()}).
      *
-     * @param start the saved game, kept in memory only and never written
+     * @param start the saved game, kept in memory only
      */
     public void markSavedGameStart(@NotNull SavedGameStart start) {
         this.savedGameStart = start;
+    }
+
+    /**
+     * @return a copy of the saved game file the game starts from ({@link ReplayWriter#setSavedGame}), {@code null} for none
+     */
+    public byte @Nullable [] getSavedGame() {
+        return this.savedGame == null ? null : this.savedGame.clone();
+    }
+
+    /**
+     * @return the saves of the game while it ran, in order: the {@code XSAV} section's ({@link ReplayWriter#setSavePoints}), empty for none
+     */
+    public @NotNull List<ReplaySavePoint> getSavePoints() {
+        return this.savePoints;
+    }
+
+    /**
+     * Decodes the data of the {@code XSAV} section: the size DWORD and the bytes of the saved game file the game starts from (size {@code 0} for
+     * none), then the save point count DWORD and the save points ({@link ReplayWriter#encodeSavedGames}).
+     *
+     * @param data the section data
+     * @throws IOException if the data is malformed or the save points are out of order
+     */
+    private void decodeSavedGames(byte @NotNull [] data) throws IOException {
+        Reader reader = new Reader(data);
+        int size = reader.readInt32();
+        byte[] start = size == 0 ? null : reader.readBytes(size);
+        int count = reader.readInt32();
+
+        if (count < 0 || (long) count * SAVE_POINT_SIZE != reader.getRemaining()) {
+            throw Exceptions.newIOException("The replay saved game section holds {0} save points in {1} bytes.", count, reader.getRemaining());
+        }
+
+        List<ReplaySavePoint> points = new ArrayList<>(count);
+
+        for (int index = 0; index < count; index++) {
+            int frame = reader.readInt32();
+            int commandIndex = reader.readInt32();
+            int saveGameId = reader.readInt32();
+
+            if (frame < 0 || commandIndex < 0) {
+                throw Exceptions.newIOException("The replay save point {0} lies at frame {1} before command {2}.", index, frame, commandIndex);
+            }
+
+            ReplaySavePoint point = new ReplaySavePoint(frame, commandIndex, saveGameId);
+
+            if (!points.isEmpty() && point.isBefore(points.getLast())) {
+                throw Exceptions.newIOException("The replay save point {0} lies before the save point before it.", index);
+            }
+
+            points.add(point);
+        }
+
+        this.savedGame  = start;
+        this.savePoints = List.copyOf(points);
     }
 
     /**
@@ -1469,13 +1596,6 @@ public final class ReplayFile {
             return null;
         }
 
-        Reader reader = new Reader(data, range.position, range.endPosition);
-        int size = readInt32Section(reader, ReplayContainerFormat.MODERN_121);
-
-        if (size < 0) {
-            throw Exceptions.newIOException("The replay mod section {0} has a negative size: {1}", tag, size);
-        }
-
-        return readSizedSection(reader, size);
+        return readSizedBody(new Reader(data, range.position, range.endPosition), tag);
     }
 }

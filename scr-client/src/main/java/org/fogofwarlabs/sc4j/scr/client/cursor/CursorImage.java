@@ -2,7 +2,7 @@ package org.fogofwarlabs.sc4j.scr.client.cursor;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.Picture;
-import org.fogofwarlabs.sc4j.engine.resource.graphics.PixelLayer;
+import org.fogofwarlabs.sc4j.engine.resource.graphics.PixelStorage;
 import org.fogofwarlabs.sc4j.scr.render.OverlayPass;
 import org.jetbrains.annotations.NotNull;
 
@@ -101,6 +101,6 @@ public final class CursorImage {
                             this.rgba[offset + OverlayPass.RGBA_BLUE] & BYTE_MASK;
         }
 
-        return new Picture(this.width, this.height, PixelLayer.ofRgba(colors), null, this.hotSpotX, this.hotSpotY, 0, 0, 0, 0);
+        return new Picture(PixelStorage.ofRgba(this.width, this.height, colors), null, this.hotSpotX, this.hotSpotY, 0, 0, 0, 0);
     }
 }

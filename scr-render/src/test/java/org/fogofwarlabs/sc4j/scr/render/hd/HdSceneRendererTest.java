@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.render.hd;
 
 import org.fogofwarlabs.sc4j.engine.client.render.*;
+import org.fogofwarlabs.sc4j.engine.resource.texel.TexelFormat;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
@@ -10,6 +11,7 @@ import org.fogofwarlabs.sc4j.scr.data.format.dat.ImagesDat;
 import org.fogofwarlabs.sc4j.scr.data.format.image.AnimFile;
 import org.fogofwarlabs.sc4j.scr.data.format.image.GrpFile;
 import org.fogofwarlabs.sc4j.scr.data.format.text.TblFile;
+import org.fogofwarlabs.sc4j.scr.data.resource.importer.ScrFrameProperties;
 import org.fogofwarlabs.sc4j.scr.render.HiddenContextScenario;
 import org.fogofwarlabs.sc4j.scr.render.RenderInstallationTestUtils;
 import org.fogofwarlabs.sc4j.scr.render.SceneRenderer;
@@ -130,6 +132,17 @@ final class HdSceneRendererTest {
             return this.device.getWindowTarget();
         }
 
+        /**
+         * Returns the bytes of the GPU data the device created and has not released. A shared context's device counts the data created through
+         * it.
+         *
+         * @return the bytes by kind, read at the call
+         */
+        @Override
+        public @NotNull GraphicsMemory getMemory() {
+            return this.device.getMemory();
+        }
+
 
         /**
          * Creates a {@link DeviceCanvas} instance that draws the device's textures into its targets.
@@ -143,37 +156,43 @@ final class HdSceneRendererTest {
         }
 
         /**
-         * Creates a {@link Texture} instance with undefined texels.
+         * Creates a {@link TextureLayout} instance: how the device stores a texture of a spec.
          *
-         * @param width    the width in texels
-         * @param height   the height in texels
-         * @param format   the texel format
-         * @param sampling the sampling
-         * @return the created {@link Texture} instance, closed by the caller
-         * @throws IllegalArgumentException if a dimension is not positive or above the device's limit, or the device does not take the format
-         * @throws IllegalStateException    if the device fails
+         * @param spec the spec
+         * @return the created {@link TextureLayout} instance
+         * @throws IllegalArgumentException if the size or the layer count is above the device's limits, or the device stores the format in no way
          */
         @Override
-        public @NotNull Texture createTexture(int width, int height, @NotNull TextureFormat format, @NotNull TextureSampling sampling) {
-            return this.device.createTexture(width, height, format, sampling);
+        public @NotNull TextureLayout createLayout(@NotNull TextureSpec spec) {
+            return this.device.createLayout(spec);
         }
 
         /**
-         * Creates a {@link TextureArray} instance with undefined texels.
+         * Creates a {@link Texture} instance of a layout with undefined texels.
          *
-         * @param width      the width of a layer in texels
-         * @param height     the height of a layer in texels
-         * @param layerCount the number of layers
-         * @param format     the texel format
-         * @param sampling   the sampling
-         * @return the created {@link TextureArray} instance, closed by the caller
-         * @throws IllegalArgumentException if a dimension or the layer count is not positive, or the device does not take the format
+         * @param layout   the layout of a spec of one layer
+         * @param sampling the sampling
+         * @return the created {@link Texture} instance, closed by the caller
+         * @throws IllegalArgumentException if the spec has more layers than one or is above the device's limits, or its stored format is not native
          * @throws IllegalStateException    if the device fails
          */
         @Override
-        public @NotNull TextureArray createTextureArray(int width, int height, int layerCount,
-                                                        @NotNull TextureFormat format, @NotNull TextureSampling sampling) {
-            return this.device.createTextureArray(width, height, layerCount, format, sampling);
+        public @NotNull Texture createTexture(@NotNull TextureLayout layout, @NotNull TextureSampling sampling) {
+            return this.device.createTexture(layout, sampling);
+        }
+
+        /**
+         * Creates a {@link TextureArray} instance of a layout with undefined texels.
+         *
+         * @param layout   the layout
+         * @param sampling the sampling
+         * @return the created {@link TextureArray} instance, closed by the caller
+         * @throws IllegalArgumentException if the spec is above the device's limits or the device does not store the stored format natively
+         * @throws IllegalStateException    if the device fails
+         */
+        @Override
+        public @NotNull TextureArray createTextureArray(@NotNull TextureLayout layout, @NotNull TextureSampling sampling) {
+            return this.device.createTextureArray(layout, sampling);
         }
 
         /**
@@ -185,7 +204,7 @@ final class HdSceneRendererTest {
          * @throws IllegalStateException    if the device fails
          */
         @Override
-        public @NotNull TextureBuffer createTextureBuffer(@NotNull TextureFormat format) {
+        public @NotNull TextureBuffer createTextureBuffer(@NotNull TexelFormat format) {
             return this.device.createTextureBuffer(format);
         }
 
@@ -269,6 +288,17 @@ final class HdSceneRendererTest {
         @Override
         public void flush() {
             this.device.flush();
+        }
+
+        /**
+         * Inserts a fence after the commands issued so far and submits them.
+         *
+         * @return the fence, signaled once the commands before it completed, closed by the caller
+         * @throws IllegalStateException if the device fails
+         */
+        @Override
+        public @NotNull GpuFence insertFence() {
+            return this.device.insertFence();
         }
 
 
@@ -509,7 +539,7 @@ final class HdSceneRendererTest {
                 );
 
                 for (int frame = 0; frame < entry.getFrameCount(); frame++) {
-                    if ((entry.getFrameFlags(frame) & HdSceneRenderer.FRAME_CANVAS_PLACED) != 0) {
+                    if (ScrFrameProperties.isCanvasPlaced(entry.getFrameFlags(frame))) {
                         continue;
                     }
 
@@ -641,7 +671,7 @@ final class HdSceneRendererTest {
                         String label = "image " + imageId;
 
                         // The lit path draws the frame from the diffuse layer with the default lighting layers.
-                        Assertions.assertNotEquals(0, entry.getFrameFlags(0) & HdImageLoader.FRAME_UNLIT, label);
+                        Assertions.assertTrue(ScrFrameProperties.isUnlit(entry.getFrameFlags(0)), label);
 
                         recorder.clearDraws();
                         drawScene(world, scene,

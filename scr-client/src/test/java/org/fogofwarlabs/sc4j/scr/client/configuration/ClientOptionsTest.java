@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.client.configuration;
 
 import org.fogofwarlabs.sc4j.manifest.settings.EngineSettings;
+import org.fogofwarlabs.sc4j.manifest.settings.VsyncMode;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesException;
 import org.fogofwarlabs.sc4j.scr.client.audio.SoundSettings;
 import org.fogofwarlabs.sc4j.scr.client.ui.input.HotkeyBindingsUtils;
@@ -418,6 +419,14 @@ final class ClientOptionsTest {
     }
 
     @Test
+    void create_should_skip_the_lan_refusals_under_help() throws SettingValuesException {
+        Assertions.assertTrue(ClientLaunchScenario.createOptions("--help", "--lan").isHelp());
+        Assertions.assertTrue(ClientLaunchScenario.createOptions("--help", "--ums", "b.scx", "--lan", "--slot", "1").isHelp());
+        Assertions.assertTrue(ClientLaunchScenario.createOptions("--help", "--melee", "a.scm", "--lan", "--name", "x").isHelp());
+        Assertions.assertTrue(ClientLaunchScenario.createOptions("--help", "--melee", "a.scm", "--lan", "--computer", "elf").isHelp());
+    }
+
+    @Test
     void create_should_reject_partial_speed_label() {
         Assertions.assertThrows(SettingValuesException.class, () -> ClientLaunchScenario.createOptions("--replay", "a.rep", "--speed", "ax"));
     }
@@ -468,7 +477,7 @@ final class ClientOptionsTest {
         store.getOptions().set(ScrOptions.GAME_SPEED, CHANGED_GAME_SPEED);
         store.getOptions().set(ScrOptions.MOUSE_CONFINE, false);
         store.getOptions().set(ScrOptions.HOTKEYS, HotkeyBindingsUtils.toBindings(keys));
-        store.getEngineSettings().set(EngineSettings.VSYNC, "adaptive");
+        store.getEngineSettings().set(EngineSettings.VSYNC, VsyncMode.ADAPTIVE);
         store.getEngineSettings().set(EngineSettings.WINDOW_MODE, OptionStore.toWindowModeChoice(GraphicsSettings.WINDOWED_FULLSCREEN));
 
         Assertions.assertEquals(CHANGED_SOUND_EFFECTS_VOLUME, options.getSoundSettings().getSoundEffectsVolume());
@@ -477,7 +486,7 @@ final class ClientOptionsTest {
         Assertions.assertEquals(CHANGED_GAME_SPEED, options.getGameSpeed());
         Assertions.assertTrue(options.isNoGrab());
         Assertions.assertEquals(keys, options.getHotkeys());
-        Assertions.assertEquals(GraphicsSettings.Vsync.ADAPTIVE, options.getGraphicsSettings().getVsync());
+        Assertions.assertEquals(VsyncMode.ADAPTIVE, options.getGraphicsSettings().getVsync());
         Assertions.assertEquals(GraphicsSettings.WINDOWED_FULLSCREEN, options.getGraphicsSettings().getWindowMode());
     }
 
@@ -486,11 +495,11 @@ final class ClientOptionsTest {
         OptionStore store = ClientLaunchScenario.createStore(SAVED_OPTIONS);
         InstallLayout layout = ClientLaunchScenario.createLayout(Path.of(""));
 
-        store.getEngineSettings().set(EngineSettings.VSYNC, "adaptive");
+        store.getEngineSettings().set(EngineSettings.VSYNC, VsyncMode.ADAPTIVE);
 
         ClientOptions fromOptions = ClientLaunchScenario.createOptions(layout, store);
 
-        Assertions.assertEquals(GraphicsSettings.Vsync.ADAPTIVE, fromOptions.getGraphicsSettings().getVsync());
+        Assertions.assertEquals(VsyncMode.ADAPTIVE, fromOptions.getGraphicsSettings().getVsync());
         Assertions.assertEquals(144, fromOptions.getGraphicsSettings().getFrameRateLimit());
         Assertions.assertEquals(HdRenderAssets.Quality.HD, fromOptions.getSceneQuality(GraphicsChoice.HD_VIDEO_MEMORY));
         Assertions.assertEquals("Carbot", fromOptions.getHdSkin());
@@ -504,9 +513,9 @@ final class ClientOptionsTest {
                                                                       "--audio", "remastered",
                                                                       "--locale", "enUS");
 
-        Assertions.assertEquals(GraphicsSettings.Vsync.ADAPTIVE, overridden.getGraphicsSettings().getVsync(), "--vsync applies to the run only");
+        Assertions.assertEquals(VsyncMode.ADAPTIVE, overridden.getGraphicsSettings().getVsync(), "--vsync applies to the run only");
         Assertions.assertEquals(144, overridden.getGraphicsSettings().getFrameRateLimit(), "--max-fps applies to the run only");
-        Assertions.assertEquals(GraphicsSettings.Vsync.OFF, overridden.getVsyncOverride());
+        Assertions.assertEquals(VsyncMode.OFF, overridden.getVsyncOverride());
         Assertions.assertEquals(60, overridden.getFrameRateLimitOverride());
         Assertions.assertEquals(60, overridden.getEffectiveFrameRateLimit());
         Assertions.assertNull(overridden.getHdSkin());

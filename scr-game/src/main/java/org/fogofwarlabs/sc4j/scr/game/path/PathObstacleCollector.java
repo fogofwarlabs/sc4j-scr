@@ -553,7 +553,7 @@ public final class PathObstacleCollector {
                         throw Exceptions.newNullPointerException();
                     }
 
-                    if (!isBlockingPath(game.getHooks().getCollisionRules(), game.requireGameData().getUnitTypes(),
+                    if (!isBlockingPath(game.getScrEvents().getCollisionRules(), game.requireGameData().getUnitTypes(),
                                         candidate, incoming,
                                         this.includeMoving ? 1 : 0, this.selectedUnitIndex)) {
                         continue;

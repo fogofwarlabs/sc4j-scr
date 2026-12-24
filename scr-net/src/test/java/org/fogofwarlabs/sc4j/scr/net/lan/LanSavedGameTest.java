@@ -177,16 +177,13 @@ final class LanSavedGameTest {
      * @throws Exception if a file cannot be read or written
      */
     private static @NotNull Path writeSavedGame(@NotNull Path mapPath, @NotNull Path folder) throws Exception {
-        byte[] mapFile = Files.readAllBytes(mapPath);
         byte[] mapData = MpqArchive.open(mapPath).readFile(SCENARIO);
         ChkFile scenario = ChkFile.parseTolerant(mapData);
         RoomGameOptions options = RoomGameOptions.MELEE;
         InMemoryLanScenario network = new InMemoryLanScenario(SAVED_GAME_CLIENTS);
 
         network.latency = LATENCY;
-        network.host(LanLobby.Setup.create(scenario, options, "host", MAP_NAME,
-                                           mapFile.length, LanMapTransfer.calculateChecksum(mapFile, mapFile.length)),
-                     options.encode(), mapPath);
+        network.host(LanLobby.Setup.create(scenario, options, "host"), options.encode(), mapPath);
         network.join(SECOND_PLAYER, mapPath.getParent(), null);
         network.runUntil(LOBBY_LIMIT_MILLISECONDS, lan -> {
             LanLobby host = lan.lobbies[FIRST_PLAYER];
@@ -676,7 +673,7 @@ final class LanSavedGameTest {
         Path file = writeSavedGame(mapPath, folders);
         SavedGame saved = SavedGame.read(file);
         SaveGameInformation information = saved.getInformation();
-        LanLobby.Setup setup = LanLobby.Setup.createSaved(saved, "host", MAP_NAME, 0, 0);
+        LanLobby.Setup setup = LanLobby.Setup.createSaved(saved, "host");
         InMemoryLanScenario network = new InMemoryLanScenario(REFUSAL_CLIENTS);
 
         network.latency = LATENCY;

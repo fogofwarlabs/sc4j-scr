@@ -861,11 +861,8 @@ public final class UnitSelection implements SnapshotContributor {
 
         writer.writeInts(this.scopeTotals);
         writer.writeInts(this.scopeChanges);
-
-        for (int playerIndex = 0; playerIndex < PlayerTable.PLAYABLE_PLAYER_SLOTS; playerIndex++) {
-            writer.writeInt(Float.floatToRawIntBits(this.scopeFloatTotals[playerIndex]));
-            writer.writeInt(Float.floatToRawIntBits(this.scopeFloatChanges[playerIndex]));
-        }
+        writer.writeFloats(this.scopeFloatTotals);
+        writer.writeFloats(this.scopeFloatChanges);
     }
 
     /**
@@ -910,11 +907,8 @@ public final class UnitSelection implements SnapshotContributor {
 
         reader.readInts(this.scopeTotals);
         reader.readInts(this.scopeChanges);
-
-        for (int playerIndex = 0; playerIndex < PlayerTable.PLAYABLE_PLAYER_SLOTS; playerIndex++) {
-            this.scopeFloatTotals[playerIndex]  = Float.intBitsToFloat(reader.readInt());
-            this.scopeFloatChanges[playerIndex] = Float.intBitsToFloat(reader.readInt());
-        }
+        reader.readFloats(this.scopeFloatTotals);
+        reader.readFloats(this.scopeFloatChanges);
 
         this.commandOwner = owner;
         this.commandSlot  = slot;

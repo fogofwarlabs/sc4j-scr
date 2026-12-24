@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.resource;
 
 import org.fogofwarlabs.sc4j.engine.economy.HarvestSystem;
+import org.fogofwarlabs.sc4j.engine.spatial.UnitFilter;
 import org.fogofwarlabs.sc4j.scr.content.ScrResources;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
@@ -92,14 +93,15 @@ final class ScrHarvestSystemTest {
 
             Assertions.assertEquals(CONTAINER_AMOUNT, harvest.getResourceAmount(mineralField));
             Assertions.assertEquals(0, harvest.getResourceAmount(drone));
-            Assertions.assertSame(mineralField, harvest.findResourceContainer(null, sprite.getX(), sprite.getY(), MAP_RANGE));
-            Assertions.assertSame(geyser, harvest.findResourceContainer(ScrResources.GAS, sprite.getX(), sprite.getY(), MAP_RANGE));
-            Assertions.assertNull(harvest.findResourceContainer(null, sprite.getX(), sprite.getY(), SHORT_RANGE));
+            Assertions.assertSame(mineralField, harvest.findResourceContainer(null, sprite.getX(), sprite.getY(), MAP_RANGE, UnitFilter.ANY));
+            Assertions.assertSame(geyser, harvest.findResourceContainer(ScrResources.GAS, sprite.getX(), sprite.getY(), MAP_RANGE, UnitFilter.ANY));
+            Assertions.assertNull(harvest.findResourceContainer(null, sprite.getX(), sprite.getY(), SHORT_RANGE, UnitFilter.ANY));
+            Assertions.assertSame(geyser, harvest.findResourceContainer(null, sprite.getX(), sprite.getY(), MAP_RANGE, unit -> unit != mineralField));
             Assertions.assertNull(harvest.findDropOff(drone));
 
             harvest.setResources(mineralField, ScrResources.MINERALS, 0);
 
-            Assertions.assertSame(geyser, harvest.findResourceContainer(null, sprite.getX(), sprite.getY(), MAP_RANGE));
+            Assertions.assertSame(geyser, harvest.findResourceContainer(null, sprite.getX(), sprite.getY(), MAP_RANGE, UnitFilter.ANY));
         }
     }
 
@@ -132,10 +134,14 @@ final class ScrHarvestSystemTest {
     }
 
     @Test
-    void find_trips_should_return_null_and_require_trips_should_throw() {
+    void trip_steps_should_throw_because_workers_gather_by_their_orders() {
         ScrHarvestSystem harvest = new ScrHarvestSystem();
+        Unit worker = UnitTestUtils.createUnit(1);
+        Unit container = UnitTestUtils.createUnit(2);
 
-        Assertions.assertNull(harvest.findTrips());
-        Assertions.assertThrows(IllegalStateException.class, harvest::requireTrips);
+        Assertions.assertThrows(UnsupportedOperationException.class, () -> harvest.setCarried(worker, ScrResources.MINERALS, CARRIED_AMOUNT));
+        Assertions.assertThrows(UnsupportedOperationException.class, () -> harvest.setGatherTarget(worker, container));
+        Assertions.assertThrows(UnsupportedOperationException.class, () -> harvest.gather(worker, container));
+        Assertions.assertThrows(UnsupportedOperationException.class, () -> harvest.deliver(worker, container));
     }
 }

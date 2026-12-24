@@ -8,7 +8,6 @@ import org.fogofwarlabs.sc4j.base.work.ComputeLane;
 import org.fogofwarlabs.sc4j.base.work.WorkScope;
 import org.fogofwarlabs.sc4j.engine.animation.effect.SoundEffectListener;
 import org.fogofwarlabs.sc4j.engine.client.audio.PlayingSound;
-import org.fogofwarlabs.sc4j.engine.client.audio.SoundDecoder;
 import org.fogofwarlabs.sc4j.engine.client.host.HostTickClock;
 import org.fogofwarlabs.sc4j.engine.client.host.MonotonicHostTickClock;
 import org.fogofwarlabs.sc4j.engine.command.CommandRegistry;
@@ -22,12 +21,14 @@ import org.fogofwarlabs.sc4j.engine.net.game.NetworkGame;
 import org.fogofwarlabs.sc4j.engine.profile.ProfileSection;
 import org.fogofwarlabs.sc4j.engine.profile.ProfileSource;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceTypes;
+import org.fogofwarlabs.sc4j.engine.resource.audio.SoundCodecs;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.Palette;
 import org.fogofwarlabs.sc4j.engine.session.*;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.fogofwarlabs.sc4j.engine.simulation.SimulationDriver;
 import org.fogofwarlabs.sc4j.engine.simulation.TickEffects;
 import org.fogofwarlabs.sc4j.engine.simulation.TickListener;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshot;
 import org.fogofwarlabs.sc4j.scr.client.audio.ClientAudio;
 import org.fogofwarlabs.sc4j.scr.client.audio.ClientSoundPlayback;
 import org.fogofwarlabs.sc4j.scr.client.audio.ScrSoundPlayer;
@@ -59,6 +60,7 @@ import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceKeys;
 import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceProvider;
 import org.fogofwarlabs.sc4j.scr.data.resource.ScrSoundFiles;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
+import org.fogofwarlabs.sc4j.scr.game.extension.ScrSaveRequester;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
 import org.fogofwarlabs.sc4j.scr.game.player.*;
 import org.fogofwarlabs.sc4j.scr.game.presentation.*;
@@ -335,8 +337,9 @@ public final class ClientSession implements AutoCloseable {
         }
 
         /**
-         * Takes the room's network game over to the game thread and attaches the started runtime with its session loop: the next poll creates the
-         * network session on the runtime's simulation. A leave held before leaves now.
+         * Takes the room's network game over to the game thread, adds the live game's desync receiver and the session loop as its listeners and
+         * attaches the started runtime with its session loop: the next poll creates the network session on the runtime's simulation. A leave
+         * held before leaves now.
          *
          * @param runtime the started runtime, in session mode
          * @param live    the runtime's live game
@@ -354,7 +357,9 @@ public final class ClientSession implements AutoCloseable {
             NetworkGame<A> taken = this.client.takeNetworkGame();
             DepartureReason held = this.heldLeave;
 
-            factory.attachGame(runtime, loop, live::onSessionDesync, live.getSessionHashes());
+            taken.addDesyncListener(live::onSessionDesync);
+            taken.addDepartureListener(loop);
+            factory.attachGame(runtime, loop, live.getSessionHashes());
 
             this.game = taken;
 
@@ -675,6 +680,29 @@ public final class ClientSession implements AutoCloseable {
             if (Files.isRegularFile(file)) {
                 ClientSession.this.requestedLoad = file;
             }
+        }
+    }
+
+    /**
+     * Writes saved games of the replay this session plays back ({@link ClientSession#saveReplayGame}).
+     */
+    private final class ReplaySaveRequester implements ScrSaveRequester {
+        /**
+         * Creates a {@link ReplaySaveRequester} instance.
+         */
+        private ReplaySaveRequester() {
+        }
+
+        /**
+         * Writes the running game as a saved game under a name, to be continued as a player.
+         *
+         * @param name       the file name of the saved game without extension
+         * @param playerSlot the player slot the game loaded from the saved game is played as
+         * @return {@code true} if the saved game was written, {@code false} otherwise
+         */
+        @Override
+        public boolean saveGame(@NotNull String name, int playerSlot) {
+            return ClientSession.this.saveReplayGame(name, playerSlot);
         }
     }
 
@@ -1365,9 +1393,9 @@ public final class ClientSession implements AutoCloseable {
      */
     private @NotNull LongSupplier interfaceClock;
     /**
-     * The decoder of the sound files of the client platform, which the sound playback of the next start decodes with ({@link #setSoundDecoder}).
+     * The codecs of the sound files of the client platform, which the sound playback of the next start decodes with ({@link #setSoundCodecs}).
      */
-    private @NotNull SoundDecoder soundDecoder;
+    private @NotNull SoundCodecs soundCodecs;
 
     private @Nullable HostTiming hostTiming;
     /**
@@ -1592,7 +1620,7 @@ public final class ClientSession implements AutoCloseable {
 
         this.hostTickClock  = new MonotonicHostTickClock();
         this.interfaceClock = () -> System.nanoTime() / NANOSECONDS_PER_MILLISECOND;
-        this.soundDecoder   = SoundDecoder.WAVE;
+        this.soundCodecs    = SoundCodecs.WAVE;
 
         this.hostTiming = null;
         this.watchdog   = null;
@@ -2288,13 +2316,13 @@ public final class ClientSession implements AutoCloseable {
     }
 
     /**
-     * Sets the decoder of the sound files of the client platform (WAVE, Ogg Vorbis), which the sound playback of the next replay startup decodes
-     * with. A session that is not given one decodes WAVE files only ({@link SoundDecoder#WAVE}).
+     * Sets the codecs of the sound files of the client platform (WAVE, Ogg Vorbis), which the sound playback of the next replay startup decodes
+     * with. A session that is not given them decodes WAVE files only ({@link SoundCodecs#WAVE}).
      *
-     * @param soundDecoder the platform's sound decoder
+     * @param soundCodecs the platform's sound codecs
      */
-    public void setSoundDecoder(@NotNull SoundDecoder soundDecoder) {
-        this.soundDecoder = soundDecoder;
+    public void setSoundCodecs(@NotNull SoundCodecs soundCodecs) {
+        this.soundCodecs = soundCodecs;
     }
 
     /**
@@ -2332,6 +2360,13 @@ public final class ClientSession implements AutoCloseable {
      */
     public @Nullable ReplayPlayer getReplayPlayer() {
         return this.runtime == null ? null : this.runtime.getPlayer();
+    }
+
+    /**
+     * @return the started game's native command types by type byte ({@link ReplayRuntime#getCommandTypes()}), or {@code null} before a successful start
+     */
+    public @Nullable CommandRegistry<ScrCommandType<?>> getCommandTypes() {
+        return this.runtime == null ? null : this.runtime.getCommandTypes();
     }
 
     /**
@@ -3035,7 +3070,7 @@ public final class ClientSession implements AutoCloseable {
 
             // One set of sound channels per session; a restart reuses it.
             if (this.soundPlayback == null) {
-                this.soundPlayback = new ClientSoundPlayback(this.soundDecoder, this.soundFiles, this.audio);
+                this.soundPlayback = new ClientSoundPlayback(this.soundCodecs, this.soundFiles, this.audio);
                 this.soundPlayback.setSoundSection(this.soundSection);
             }
 
@@ -4480,7 +4515,7 @@ public final class ClientSession implements AutoCloseable {
                 end++;
             }
 
-            int slot = game.findSlot(message.getSender());
+            int slot = game.findChatSlot(message.getSender());
 
             if (end >= data.length || data[end] != 0 || end == CHAT_TEXT_OFFSET || slot < 0) {
                 LOGGER.info(label + " MESSAGE DROPPED (" + (slot < 0 ? "unknown sender" : "no terminated text") + "): " + received);
@@ -4949,6 +4984,107 @@ public final class ClientSession implements AutoCloseable {
                                        gameType,
                                        setup.getScenarioName(),
                                        mapPath == null ? "" : mapPath.toString(),
+                                       triggers == null ? 0 : triggers.getExtendedDeathsMode());
+    }
+
+    /**
+     * Returns the requester of saved games of the replay this session plays back, which writes them into the save folder
+     * ({@link #setSaveDirectory}).
+     *
+     * @return the requester, or {@code null} in a live game and without a save folder
+     */
+    public @Nullable ScrSaveRequester createReplaySaveRequester() {
+        return this.liveGame != null || this.saveDirectory == null ? null : new ReplaySaveRequester();
+    }
+
+    /**
+     * Writes the running game of the replay this session plays back as a single-player saved game in the save folder, through a temporary file
+     * that replaces its destination ({@link AtomicFileUtils#write}), and restores the game as it was before the save
+     * ({@link StateSnapshot#restore}), so the playback goes on unchanged. The save is a copy of the running game, which the simulation plugins do
+     * not hear as a save of the game ({@link SaveGameContext#isGameSave()}). The saved game names the player slot as the saving machine's own
+     * player record ({@link SaveGameContext#getRecordSlot()}), which the native Load Game plays as.
+     * <p>
+     * The save needs a running game that can take a snapshot ({@link org.fogofwarlabs.sc4j.engine.game.Game#canSnapshot()}), a valid saved game
+     * name and a human player slot; a failed write leaves the game restored.
+     *
+     * @param name       the file name of the saved game without extension
+     * @param playerSlot the player slot the game loaded from the saved game is played as
+     * @return {@code true} if the saved game was written, {@code false} otherwise
+     */
+    private boolean saveReplayGame(@NotNull String name, int playerSlot) {
+        Path directory = this.saveDirectory;
+        ReplayRuntime running = this.runtime;
+        byte[] nameBytes = name.getBytes(StandardCharsets.UTF_8);
+
+        if (this.liveGame != null || directory == null || running == null || running.getSession() == null || running.getFailure() != null ||
+            !this.isValidSavedGameName(nameBytes)) {
+            return false;
+        }
+
+        String baseName = FileNameUtils.readFileName(nameBytes);
+
+        if (baseName == null || playerSlot < 0 || playerSlot >= PlayerTable.PLAYABLE_PLAYER_SLOTS) {
+            return false;
+        }
+
+        Player player = this.state.getPlayerTable().getPlayer(playerSlot);
+        org.fogofwarlabs.sc4j.engine.game.Game engineGame = this.state.getEngineGame();
+
+        if (player == null || player.getType() != PlayerTypes.HUMAN || !engineGame.canSnapshot()) {
+            return false;
+        }
+
+        ReplayHeader header = this.replay.getHeader();
+        Path target = directory.resolve(baseName + SaveGameKind.of(header.getEngine() != 0, false).getExtension());
+        StateSnapshot before = StateSnapshot.capture(engineGame);
+        boolean written = false;
+
+        try {
+            int saveGameId = (int) (System.currentTimeMillis() / MILLISECONDS_PER_SECOND);
+            byte[] data = SaveGameUtils.write(new SaveGameContext(running, playerSlot), this.describeReplaySave(nameBytes), saveGameId).toByteArray();
+
+            AtomicFileUtils.write(target, data);
+            LOGGER.info("SAVE GAME: " + target + " (" + data.length + " bytes, frame " + this.state.getCurrentFrame() + ", replay)");
+
+            written = true;
+        } catch (IOException | RuntimeException exception) {
+            LOGGER.warning("SAVE GAME FAILED: " + target + ": " + exception.getMessage());
+        }
+
+        try {
+            before.restore(engineGame);
+        } catch (IOException exception) {
+            throw new UncheckedIOException(exception);
+        }
+
+        return written;
+    }
+
+    /**
+     * Builds the saved game banner of a save of the replay this session plays back from the client version, the human players' names, the map
+     * name and the EUD mode.
+     *
+     * @param name the saved game name bytes without terminator
+     * @return the banner of the saved game
+     */
+    private @NotNull SaveGameDescription describeReplaySave(byte @NotNull [] name) {
+        List<String> humans = new ArrayList<>();
+
+        for (ReplayHeader.ReplayPlayer player : this.replay.getHeader().getPlayers()) {
+            if (player.getType() == PlayerTypes.HUMAN) {
+                humans.add(player.getName());
+            }
+        }
+
+        ScrTriggerContext triggers = this.state.getTriggerContext();
+
+        return new SaveGameDescription(SaveGameDescription.CLIENT_VERSION,
+                                       false,
+                                       name,
+                                       humans,
+                                       SaveGameDescription.CUSTOM_GAME_TYPE,
+                                       this.replay.getHeader().getMap(),
+                                       "",
                                        triggers == null ? 0 : triggers.getExtendedDeathsMode());
     }
 

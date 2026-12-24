@@ -4,9 +4,10 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry;
 import org.fogofwarlabs.sc4j.engine.content.type.WeaponType;
 import org.fogofwarlabs.sc4j.engine.entity.Projectile;
-import org.fogofwarlabs.sc4j.engine.movement.MotionState;
+import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.projectile.ProjectileSystem;
 import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
+import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotBuffer;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
@@ -16,6 +17,7 @@ import org.fogofwarlabs.sc4j.scr.game.frame.GameFrame;
 import org.fogofwarlabs.sc4j.scr.game.movement.FlingyEntity;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
+import org.fogofwarlabs.sc4j.scr.game.unit.UnitPool;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -23,16 +25,27 @@ import java.io.IOException;
 
 /**
  * Serves the bullet list of an SC:R game ({@link ProjectilePhase.Context}) as the engine {@link ProjectileSystem}: the active bullet count, the
- * weapon of a bullet in flight and the launch of a weapon's bullet through the bullet launch of the attack routines ({@link UnitAttack}). The
- * system holds no state and contributes nothing to the state hash: the SC:R game hashes the bullet list with its frame
- * ({@link GameFrame#computeStateHash}). The engine game snapshots the bullets with their pool; this system's snapshot writes the rest of the
- * bullet list, its list state and the references of the bullets ({@link #writeSnapshot}).
+ * weapon, source and target of a bullet in flight and the launch of a weapon's bullet at a unit through the bullet launch of the attack routines
+ * ({@link UnitAttack}). A bullet flies at the order target of its source; a launch at a point and the removal of a bullet without its hit are
+ * not supported. The units of an SC:R game do not enter engine containers ({@link org.fogofwarlabs.sc4j.engine.entity.Unit#isInWorld()}): the
+ * native rules decide which unit launches and which unit is a target. The system holds no state and contributes nothing to the state hash: the
+ * SC:R game hashes the bullet list with its frame ({@link GameFrame#computeStateHash}). The engine game snapshots the bullets with their pool;
+ * this system's snapshot writes the rest of the bullet list, its list state and the references of the bullets ({@link #writeSnapshot}).
  * <p>
  * The bullets move in the bullet step of the world phases ({@link ProjectilePhase#updateBullets}), which the SC:R frame runs in native order;
  * this system is no tick phase of its own. The motion of the bullets is their flingy state ({@link FlingyEntity}), not the engine motion state
- * columns ({@link #getMotionState} is {@code null}).
+ * columns.
  */
 public final class ScrProjectileSystem implements ProjectileSystem, SnapshotContributor {
+    private static @NotNull ProjectilePhase.Bullet requireBullet(@NotNull Projectile projectile) {
+        if (!(projectile instanceof ProjectilePhase.Bullet bullet)) {
+            throw Exceptions.newIllegalArgumentException("Not an SC:R bullet: {0}", projectile);
+        }
+
+        return bullet;
+    }
+
+
     private @Nullable Game game;
 
     /**
@@ -44,12 +57,16 @@ public final class ScrProjectileSystem implements ProjectileSystem, SnapshotCont
 
     /**
      * Resolves what this system uses from the game. Called once, after every system exists.
+     * <p>
+     * Registers this system as a part of the game's state under the name of its key.
      *
      * @param game the game
      */
     @Override
     public void attach(org.fogofwarlabs.sc4j.engine.game.@NotNull Game game) {
         this.game = game.getSystem(Game.SYSTEM_KEY);
+
+        game.addStateContributor(ProjectileSystem.KEY.getName(), this, StateScope.SHARED);
     }
 
     /**
@@ -119,15 +136,7 @@ public final class ScrProjectileSystem implements ProjectileSystem, SnapshotCont
     }
 
     /**
-     * @return {@code null}
-     */
-    @Override
-    public @Nullable MotionState getMotionState() {
-        return null;
-    }
-
-    /**
-     * Returns the weapon that launched a projectile in flight.
+     * Finds the weapon that launched a projectile in flight.
      * <p>
      * A bullet is in flight while it is in the active bullet list; its weapon is the content weapon of its {@code weapons.dat} entry.
      *
@@ -137,16 +146,68 @@ public final class ScrProjectileSystem implements ProjectileSystem, SnapshotCont
      * @throws IllegalStateException    if the system is not attached
      */
     @Override
-    public @Nullable WeaponType getWeapon(@NotNull Projectile projectile) {
-        if (!(projectile instanceof ProjectilePhase.Bullet bullet)) {
-            throw Exceptions.newIllegalArgumentException("Not an SC:R bullet: {0}", projectile);
-        }
+    public @Nullable WeaponType findWeapon(@NotNull Projectile projectile) {
+        ProjectilePhase.Bullet bullet = requireBullet(projectile);
 
         if (!bullet.isActive()) {
             return null;
         }
 
         return this.getWeaponTypes().resolve(ScrNativeIds.fromNativeWeapon(bullet.getWeapon()));
+    }
+
+    /**
+     * Finds the unit that launched a projectile in flight, while it lives.
+     * <p>
+     * The source of a bullet is the unit that fired it ({@link ProjectilePhase.Bullet#getSourceUnit}).
+     *
+     * @param projectile the projectile
+     * @return the source unit, or {@code null} if the projectile is not in flight or the source no longer lives
+     * @throws IllegalArgumentException if the projectile is not an SC:R bullet
+     */
+    @Override
+    public org.fogofwarlabs.sc4j.engine.entity.@Nullable Unit findSourceUnit(@NotNull Projectile projectile) {
+        ProjectilePhase.Bullet bullet = requireBullet(projectile);
+
+        return bullet.isActive() ? bullet.getSourceUnit() : null;
+    }
+
+    /**
+     * Finds the player whose unit launched a projectile in flight: the owner of the source unit at the launch.
+     * <p>
+     * The player is the game's player of the bullet's owner slot ({@link ProjectilePhase.Bullet#getOwner}).
+     *
+     * @param projectile the projectile
+     * @return the source player, or {@code null} if the projectile is not in flight or its source had no owner
+     * @throws IllegalArgumentException if the projectile is not an SC:R bullet
+     * @throws IllegalStateException    if the system is not attached
+     */
+    @Override
+    public @Nullable Player findSourcePlayer(@NotNull Projectile projectile) {
+        ProjectilePhase.Bullet bullet = requireBullet(projectile);
+        UnitPool unitPool = this.requireGame().getUnitSystem().getUnitPool();
+
+        if (!bullet.isActive() || unitPool == null) {
+            return null;
+        }
+
+        return unitPool.getPlayer(bullet.getOwner());
+    }
+
+    /**
+     * Finds the target unit of a projectile in flight, while it is a target: it lives and is in the world.
+     * <p>
+     * The target of a bullet is its target unit ({@link ProjectilePhase.Bullet#getTargetUnit}), which the bullet loses when the unit dies.
+     *
+     * @param projectile the projectile
+     * @return the target unit, or {@code null} if the projectile is not in flight, flies at a point or its target is gone
+     * @throws IllegalArgumentException if the projectile is not an SC:R bullet
+     */
+    @Override
+    public org.fogofwarlabs.sc4j.engine.entity.@Nullable Unit findTargetUnit(@NotNull Projectile projectile) {
+        ProjectilePhase.Bullet bullet = requireBullet(projectile);
+
+        return bullet.isActive() ? bullet.getTargetUnit() : null;
     }
 
 
@@ -158,26 +219,57 @@ public final class ScrProjectileSystem implements ProjectileSystem, SnapshotCont
      * @param weapon     the weapon, which names the projectile's motion profile
      * @param sourceUnit the attacking unit, where the projectile starts
      * @param targetUnit the target unit
-     * @return {@code true} if a projectile was launched, {@code false} if the weapon has no projectile or the projectile pool is full
+     * @return the launched projectile, or {@code null} if the weapon has no projectile, the projectile pool is full or no bullet is created
      * @throws IllegalArgumentException      if a unit is not an SC:R unit or the weapon is not a weapon of the game's content
      * @throws IllegalStateException         if the system is not attached or the source launches from its sprite and has none
      * @throws UnsupportedOperationException if no frame runs
      */
     @Override
-    public boolean launch(@NotNull WeaponType weapon,
-                          org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit sourceUnit,
-                          org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit targetUnit) {
+    public @Nullable Projectile launch(@NotNull WeaponType weapon,
+                                       org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit sourceUnit,
+                                       org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit targetUnit) {
         Unit source = Unit.of(sourceUnit);
         Unit target = Unit.of(targetUnit);
         int nativeWeapon = ScrNativeIds.toNativeWeapon(this.getWeaponTypes().requireIndex(weapon));
 
         if (source.getOrderTargetUnit() != target) {
-            return false;
+            return null;
         }
 
         Game attached = this.requireGame();
 
         return attached.getUnitAttack().launch(source, nativeWeapon, attached.requireFrame().getInstructionLimit());
+    }
+
+    /**
+     * Launches the projectile of a weapon from a unit at a point; it lands there and hits the units its weapon's hit reaches at the point.
+     * <p>
+     * An SC:R bullet flies at the order target of its source; this system launches none at a point.
+     *
+     * @param weapon     the weapon, which names the projectile's motion profile
+     * @param sourceUnit the attacking unit, where the projectile starts
+     * @param targetX    the x coordinate of the target point
+     * @param targetY    the y coordinate of the target point
+     * @return never
+     * @throws UnsupportedOperationException always
+     */
+    @Override
+    public @Nullable Projectile launch(@NotNull WeaponType weapon, org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit sourceUnit,
+                                       int targetX, int targetY) {
+        throw Exceptions.newUnsupportedOperationException("An SC:R bullet launches only at the order target of its source.");
+    }
+
+    /**
+     * Removes a projectile in flight without a hit; it ends and leaves the projectile pool. A projectile that is not in flight is left alone.
+     * <p>
+     * An SC:R bullet ends only through its own order states and image script; this system removes none.
+     *
+     * @param projectile the projectile
+     * @throws UnsupportedOperationException always
+     */
+    @Override
+    public void remove(@NotNull Projectile projectile) {
+        throw Exceptions.newUnsupportedOperationException("An SC:R bullet ends only through its own states.");
     }
 
     private @NotNull TypeRegistry<WeaponType> getWeaponTypes() {

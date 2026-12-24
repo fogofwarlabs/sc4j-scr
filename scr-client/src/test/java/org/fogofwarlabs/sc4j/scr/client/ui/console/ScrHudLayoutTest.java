@@ -276,18 +276,19 @@ final class ScrHudLayoutTest {
 
         Assertions.assertNotNull(controls);
         assertDialogBounds(COMMAND_CARD, region);
-        assertBounds(0, 0, COMMAND_CARD[2] * SCALE, COMMAND_CARD[3] * SCALE, controls.getWidget());
+        assertDialogBounds(COMMAND_CARD, controls.getWidget());
         Assertions.assertFalse(requireWidget(hud.getResourceDisplay()).isVisible(), "the observer console shows no resources");
         assertDialogBounds(SELECTION, requireWidget(hud.getSelectionDisplay()));
     }
 
     @Test
-    void lay_out_should_hide_the_queue_region_at_the_race_console() {
+    void lay_out_should_hide_the_queue_region_and_the_replay_controls_at_the_race_console() {
         HudLayer hud = createHud(new ScrHudLayout(createViewport(), new TestConsole(false, Set.of()), () -> true, () -> true));
 
         hud.layOut(WINDOW_WIDTH, WINDOW_HEIGHT);
 
         Assertions.assertFalse(hud.getQueueRegion().isVisible());
+        Assertions.assertFalse(requireWidget(hud.getReplayControls()).isVisible());
     }
 
     @Test
@@ -311,7 +312,7 @@ final class ScrHudLayoutTest {
         Assertions.assertTrue(requireWidget(hud.getConsolePlate()).isVisible(), "the plate keeps its hit above the hidden console");
 
         for (HudPart part : List.of(requirePart(hud.getResourceDisplay()), requirePart(hud.getSelectionDisplay()),
-                                    requirePart(hud.getMessageDisplay()))) {
+                                    requirePart(hud.getMessageDisplay()), requirePart(hud.getReplayControls()))) {
             Assertions.assertFalse(part.getWidget().isVisible());
         }
     }

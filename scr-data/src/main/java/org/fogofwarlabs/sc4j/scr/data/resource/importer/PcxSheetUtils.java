@@ -2,9 +2,7 @@ package org.fogofwarlabs.sc4j.scr.data.resource.importer;
 
 import org.fogofwarlabs.sc4j.base.binary.LittleEndianUtils;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.resource.graphics.PixelLayer;
-import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteFrame;
-import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet;
+import org.fogofwarlabs.sc4j.engine.resource.graphics.*;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.IOException;
@@ -103,7 +101,11 @@ public final class PcxSheetUtils {
             }
         }
 
-        return new SpriteSheet(width, height, 0, 0, List.of(new SpriteFrame(0, 0, width, height, 0)), PixelLayer.ofIndexed(result), null, null);
+        SpriteLayout layout = SpriteLayout.builder(width, height, width, height)
+                                          .addFrame(new SpriteFrame(0, 0, width, height, 0, 0))
+                                          .build();
+
+        return new SpriteSheet(layout, List.of(SheetLayer.of(LayerRoles.COLOR, PixelStorage.ofIndexed(width, height, result))));
     }
 
     /**

@@ -30,7 +30,7 @@ import java.io.IOException;
  * This is the game's engine {@link ComputerPlayerSystem}: its frame phase is the computer step of the world phases
  * ({@link ScrFramePhase#COMPUTER_PLAYERS}), which runs {@link #update} with the frame of the world step, at the native position of the step
  * in the frame. The controllers are the {@link ScrComputerController}s of the computer-player phase, one per playable slot; the scheduler
- * runs the per-player update of a slot through its controller. The computer players hear the simulation through their hooks
+ * runs the per-player update of a slot through its controller. The computer players hear the simulation through their listeners
  * ({@link ComputerHooks}), outside this step.
  * <p>
  * The engine state hash mixes the state of the computer-player phase through this system ({@link #contributeStateHash}), and the state snapshot
@@ -87,12 +87,16 @@ public final class ScrComputerPlayerSystem implements ComputerPlayerSystem, Stat
 
     /**
      * Resolves what this system uses from the game. Called once, after every system exists.
+     * <p>
+     * Registers this system as a part of the game's state under the name of its key.
      *
      * @param game the game
      */
     @Override
     public void attach(org.fogofwarlabs.sc4j.engine.game.@NotNull Game game) {
         this.game = game.getSystem(Game.SYSTEM_KEY);
+
+        game.addStateContributor(ComputerPlayerSystem.KEY.getName(), this, StateScope.SHARED);
     }
 
     /**

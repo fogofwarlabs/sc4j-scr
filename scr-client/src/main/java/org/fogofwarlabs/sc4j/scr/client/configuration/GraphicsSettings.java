@@ -1,7 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.client.configuration;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.client.host.VsyncMode;
+import org.fogofwarlabs.sc4j.manifest.settings.VsyncMode;
 import org.fogofwarlabs.sc4j.scr.render.OverlayPass;
 import org.jetbrains.annotations.NotNull;
 
@@ -54,35 +54,6 @@ public final class GraphicsSettings {
     private static final int DEFAULT_SD_FILTER_MODE = 1;
 
     /**
-     * The vertical synchronization mode ({@code VSync}).
-     */
-    public enum Vsync {
-        /**
-         * {@code VSync} value {@code 0}: swap immediately.
-         */
-        OFF,
-        /**
-         * {@code VSync} value {@code 1}: wait for the vertical blank (the display refresh rate caps the frame rate).
-         */
-        ON,
-        /**
-         * {@code VSync} value {@code 2}: wait for the vertical blank unless the frame is late (swap interval {@code -1} where supported).
-         */
-        ADAPTIVE;
-
-        /**
-         * @return the window's vertical sync mode of the value
-         */
-        public @NotNull VsyncMode getMode() {
-            return switch (this) {
-                case OFF -> VsyncMode.OFF;
-                case ON -> VsyncMode.ON;
-                case ADAPTIVE -> VsyncMode.ADAPTIVE;
-            };
-        }
-    }
-
-    /**
      * Computes one 16-bit display gamma-ramp entry for all three color channels.
      *
      * @param gamma the display gamma in hundredths
@@ -96,7 +67,7 @@ public final class GraphicsSettings {
         return (int) ((float) Math.pow(index / OverlayPass.CHANNEL_MAXIMUM, exponent) * GAMMA_RAMP_MAXIMUM);
     }
 
-    private @NotNull Vsync vsync;
+    private @NotNull VsyncMode vsync;
     private boolean frameRateLimitEnabled;
     private int frameRateLimit;
 
@@ -113,7 +84,7 @@ public final class GraphicsSettings {
      * Creates a {@link GraphicsSettings} instance with vertical synchronization off and the frame rate limit disabled.
      */
     public GraphicsSettings() {
-        this.vsync                 = Vsync.OFF;
+        this.vsync                 = VsyncMode.OFF;
         this.frameRateLimitEnabled = false;
         this.frameRateLimit        = DEFAULT_FRAME_RATE_LIMIT;
 
@@ -130,7 +101,7 @@ public final class GraphicsSettings {
     /**
      * @return the vertical synchronization mode ({@code VSync})
      */
-    public @NotNull Vsync getVsync() {
+    public @NotNull VsyncMode getVsync() {
         return this.vsync;
     }
 
@@ -139,15 +110,8 @@ public final class GraphicsSettings {
      *
      * @param vsync the vertical synchronization mode ({@code VSync})
      */
-    public void setVsync(@NotNull Vsync vsync) {
+    public void setVsync(@NotNull VsyncMode vsync) {
         this.vsync = vsync;
-    }
-
-    /**
-     * @return the window's vertical sync mode of the VSync option
-     */
-    public @NotNull VsyncMode getVsyncMode() {
-        return this.vsync.getMode();
     }
 
     /**

@@ -3,26 +3,39 @@ package org.fogofwarlabs.sc4j.scr.game.combat;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.combat.CombatSystem;
 import org.fogofwarlabs.sc4j.engine.combat.StandardCombatSystem;
+import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
+import org.fogofwarlabs.sc4j.engine.content.table.GameContent;
+import org.fogofwarlabs.sc4j.engine.content.type.MovementLayer;
+import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.content.type.WeaponType;
+import org.fogofwarlabs.sc4j.engine.lifecycle.DamageCredit;
 import org.fogofwarlabs.sc4j.engine.math.FixedPointUtils;
+import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.rules.combat.DamageLayer;
+import org.fogofwarlabs.sc4j.engine.rules.combat.TargetFilter;
+import org.fogofwarlabs.sc4j.engine.rules.combat.WeaponMount;
 import org.fogofwarlabs.sc4j.scr.content.ScrNativeIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrWeaponIds;
 import org.fogofwarlabs.sc4j.scr.game.movement.FlingyMovementFlags;
+import org.fogofwarlabs.sc4j.scr.game.production.UnitTypeIdUtils;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitStatusFlags;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.List;
+
 /**
  * Serves the SC:R targeting rules ({@link UnitTargeting}) as the engine {@link CombatSystem}: attack gates, weapon range, the weapon of a target
- * kind, target acquisition, the pursuit of an attack target ({@link UnitAttack#tryFollowTarget}), weapon fire ({@link UnitAttack#fireWeapon}) and
- * damage after armor and shields ({@link UnitDamage#dealUnitDamage}). The system holds no state and contributes nothing to the state hash.
+ * kind, target acquisition, weapon fire ({@link UnitAttack#fireWeapon}) and damage after armor and shields ({@link UnitDamage#dealUnitDamage}).
+ * The system holds no state and contributes nothing to the state hash.
  * <p>
- * The weapon mounts of a unit are its {@code units.dat} ground weapon and air weapon, in that order, each present only if the unit has it; a
- * flying target takes the air weapon, any other target the ground weapon. The hit points are the unit's hit points DWORD. The engine
- * operations without an instruction limit run the SC:R routines with the limit of the current frame.
+ * The weapon mounts of a unit are the mounts of the type of its type WORD ({@link UnitProperties#WEAPONS}): the {@code units.dat} ground
+ * weapon against the ground layer and the air weapon against the air layer, in that order, each present only if the type has it. A flying
+ * target takes the air mount, any other target the ground mount, while the unit has that weapon. The ground mount uses the ground weapon
+ * cooldown byte, the air mount the air weapon cooldown byte. The hit points are the unit's hit points DWORD. The engine operations without an
+ * instruction limit run the SC:R routines with the limit of the current frame.
  * <p>
  * A weapon hit (armor, shields, the hit count and the facing of the attacker) stays inside the SC:R weapon rules of {@link UnitDamage}.
  */
@@ -36,8 +49,14 @@ public final class ScrCombatSystem implements CombatSystem {
         return (unit.getStatus() & UnitStatusFlags.FLYING) != 0;
     }
 
-    private static int getCooldown(@NotNull Unit unit, boolean air) {
-        return unit.getCooldownTimers() >>> (air ? Unit.AIR_COOLDOWN_SHIFT : Unit.GROUND_COOLDOWN_SHIFT) & BYTE_MASK;
+    /**
+     * @param mount a mount of a unit type
+     * @return {@code true} if the mount fires at the air layer, {@code false} otherwise
+     */
+    private static boolean isAirMount(@NotNull WeaponMount mount) {
+        TargetFilter targets = mount.getTargets();
+
+        return targets != null && targets.getLayers().contains(MovementLayer.AIR);
     }
 
 
@@ -149,19 +168,21 @@ public final class ScrCombatSystem implements CombatSystem {
     }
 
     /**
-     * Returns the weapon mount a unit attacks a target with.
+     * Finds the weapon mount a unit attacks a target with.
      * <p>
-     * A flying target takes the mount of the air weapon, any other target the mount of the ground weapon.
+     * A flying target takes the mount of the air weapon, any other target the mount of the ground weapon, while the unit has that weapon.
      *
      * @param unit       the attacking unit
      * @param targetUnit the target unit
-     * @return the mount index, or {@code -1} if the unit has no mount for the target
+     * @return the mount, one of the unit's mounts ({@link #getMounts}), or {@code null} if the unit has no mount for the target
      * @throws IllegalArgumentException if a unit is not an SC:R unit
      * @throws IllegalStateException    if the system is not attached
+     * @throws NullPointerException     if the world was built without game data
      */
     @Override
-    public int getTargetMount(org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit unit, org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit targetUnit) {
-        return this.getMountIndex(Unit.of(unit), isFlying(Unit.of(targetUnit)));
+    public @Nullable WeaponMount findTargetMount(org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit unit,
+                                                 org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit targetUnit) {
+        return this.findMount(Unit.of(unit), isFlying(Unit.of(targetUnit)));
     }
 
     /**
@@ -178,81 +199,88 @@ public final class ScrCombatSystem implements CombatSystem {
     }
 
     /**
-     * Returns the number of weapon mounts of a unit.
+     * Returns the weapon mounts of a unit, in the order the unit chooses among them.
      *
      * @param unit the unit
-     * @return the mount count, {@code 0} for a unit without weapons
+     * @return the mounts of the type of the unit's type WORD, unmodifiable, empty for a unit without weapons or content type
      * @throws IllegalArgumentException if the unit is not an SC:R unit
      * @throws IllegalStateException    if the system is not attached
      */
     @Override
-    public int getMountCount(org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit unit) {
-        UnitTargeting targeting = this.requireGame().getUnitTargeting();
-        Unit scrUnit = Unit.of(unit);
+    public @NotNull List<@NotNull WeaponMount> getMounts(org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit unit) {
+        GameContent content = this.requireGame().getEngineGame().getContent();
+        UnitType type = UnitTypeIdUtils.findUnitType(content.getDefinition().getTypes(UnitType.KIND), Unit.of(unit).getUnitId());
 
-        return (targeting.getGroundWeapon(scrUnit) != ScrWeaponIds.NONE ? 1 : 0) + (targeting.getAirWeapon(scrUnit) != ScrWeaponIds.NONE ? 1 : 0);
-    }
-
-    /**
-     * Returns the weapon of one mount of a unit.
-     *
-     * @param unit       the unit
-     * @param mountIndex the mount index
-     * @return the weapon, or {@code null} if the unit has no mount of the index
-     * @throws IllegalArgumentException if the unit is not an SC:R unit
-     * @throws IllegalStateException    if the system is not attached
-     */
-    @Override
-    public @Nullable WeaponType getWeapon(org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit unit, int mountIndex) {
-        int weapon = this.getMountWeapon(Unit.of(unit), mountIndex);
-
-        if (weapon == ScrWeaponIds.NONE) {
-            return null;
+        if (type == null) {
+            return List.of();
         }
 
-        return this.requireGame().getEngineGame().getContent().getDefinition().getTypes(WeaponType.KIND)
-                   .resolve(ScrNativeIds.fromNativeWeapon(weapon));
+        return content.getTable(UnitType.KIND).get(UnitProperties.WEAPONS, type);
     }
 
     /**
      * Returns how many ticks a mount of a unit still needs before it is ready.
      *
-     * @param unit       the unit
-     * @param mountIndex the mount index
+     * @param unit  the unit
+     * @param mount the mount, one of the unit's mounts
      * @return the remaining ticks, {@code 0} if the mount is ready
-     * @throws IllegalArgumentException if the unit is not an SC:R unit
+     * @throws IllegalArgumentException if the mount is not one of the unit's mounts or the unit is not an SC:R unit
      * @throws IllegalStateException    if the system is not attached
      */
     @Override
-    public int getRemainingCooldown(org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit unit, int mountIndex) {
+    public int getRemainingCooldown(org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit unit, @NotNull WeaponMount mount) {
         Unit scrUnit = Unit.of(unit);
 
-        if (this.getMountWeapon(scrUnit, mountIndex) == ScrWeaponIds.NONE) {
-            return 0;
+        return scrUnit.getCooldownTimers() >>> this.requireCooldownShift(scrUnit, mount) & BYTE_MASK;
+    }
+
+
+    /**
+     * Sets how many ticks a mount of a unit still needs before it is ready, for example to share a cooldown between two mounts.
+     * <p>
+     * Writes the ground or air weapon cooldown byte of the unit.
+     *
+     * @param unit  the unit
+     * @param mount the mount, one of the unit's mounts
+     * @param ticks the remaining ticks, {@code 0} to make the mount ready
+     * @throws IllegalArgumentException if the mount is not one of the unit's mounts, the ticks are outside a byte or the unit is not an SC:R unit
+     * @throws IllegalStateException    if the system is not attached
+     */
+    @Override
+    public void setRemainingCooldown(org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit unit, @NotNull WeaponMount mount, int ticks) {
+        Unit scrUnit = Unit.of(unit);
+        int shift = this.requireCooldownShift(scrUnit, mount);
+
+        if (ticks < 0 || ticks > BYTE_MASK) {
+            throw Exceptions.newIllegalArgumentException("Invalid remaining cooldown: {0}", ticks);
         }
 
-        return getCooldown(scrUnit, mountIndex == this.getMountIndex(scrUnit, true));
+        scrUnit.setCooldownTimers(scrUnit.getCooldownTimers() & ~(BYTE_MASK << shift) | ticks << shift);
     }
 
     /**
-     * Fires the mount a unit attacks a target with if the mount is ready and the target can be attacked and is in range; the mount then waits
-     * for its weapon's cooldown.
+     * Fires one mount of a unit at a target if the mount is ready, its weapon selects the target, the target can be attacked and is within the
+     * range of that weapon; the mount then waits for its weapon's cooldown.
      * <p>
-     * Fires only at the unit's order target ({@link UnitAttack#fireWeapon}). The fire starts the attack animation and both weapon cooldowns.
+     * The mount must be the one the target kind takes ({@link #findTargetMount}), and the target the unit's order target
+     * ({@link UnitAttack#fireWeapon}). The fire starts the attack animation and both weapon cooldowns.
      *
      * @param unit       the attacking unit
+     * @param mount      the mount, one of the unit's mounts ({@link #findTargetMount} gives the mount the unit attacks the target with)
      * @param targetUnit the target unit
-     * @return {@code true} if the weapon fired, {@code false} otherwise
+     * @return {@code true} if the weapon fired, {@code false} otherwise, also for a mount that is not one of the unit's mounts
      * @throws IllegalArgumentException      if a unit is not an SC:R unit
      * @throws IllegalStateException         if the system is not attached
      * @throws UnsupportedOperationException if no frame runs
      */
     @Override
-    public boolean fireWeapon(org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit unit, org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit targetUnit) {
+    public boolean fireWeapon(org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit unit, @NotNull WeaponMount mount,
+                              org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit targetUnit) {
         Unit attacker = Unit.of(unit);
         Unit target = Unit.of(targetUnit);
 
-        if (attacker.getOrderTargetUnit() != target || !this.canAttack(attacker, target) || !this.isInRange(attacker, target)) {
+        if (mount != this.findTargetMount(attacker, target) || attacker.getOrderTargetUnit() != target || !this.canAttack(attacker, target) ||
+            !this.isInRange(attacker, target)) {
             return false;
         }
 
@@ -265,64 +293,30 @@ public final class ScrCombatSystem implements CombatSystem {
     }
 
     /**
-     * Fires one mount of a unit at a target if the mount is ready, its weapon selects the target, the target can be attacked and is within the
-     * range of that weapon; the mount then waits for its weapon's cooldown.
-     * <p>
-     * The mount must be the one the target kind takes ({@link #getTargetMount}); the fire is then the fire of the order target.
-     *
-     * @param unit       the attacking unit
-     * @param mountIndex the mount index
-     * @param targetUnit the target unit
-     * @return {@code true} if the weapon fired, {@code false} otherwise, also for a mount index the unit does not have
-     * @throws IllegalArgumentException      if a unit is not an SC:R unit
-     * @throws IllegalStateException         if the system is not attached
-     * @throws UnsupportedOperationException if no frame runs
-     */
-    @Override
-    public boolean fireWeapon(org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit unit, int mountIndex,
-                              org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit targetUnit) {
-        if (mountIndex < 0 || mountIndex != this.getTargetMount(unit, targetUnit)) {
-            return false;
-        }
-
-        return this.fireWeapon(unit, targetUnit);
-    }
-
-    /**
-     * Keeps a unit after the target of its attack: it moves towards the target until the target is in range. The pursuit ends when the unit
-     * arrives without reaching the target or another system takes the unit over.
-     *
-     * @param unit       the attacking unit
-     * @param targetUnit the target unit
-     * @return {@code true} if the pursuit goes on, {@code false} if it ended
-     * @throws IllegalArgumentException      if a unit is not an SC:R unit
-     * @throws IllegalStateException         if the system is not attached
-     * @throws UnsupportedOperationException if no frame runs
-     */
-    @Override
-    public boolean pursueTarget(org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit unit, org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit targetUnit) {
-        Game game = this.requireGame();
-
-        return game.getUnitAttack().tryFollowTarget(Unit.of(unit), Unit.of(targetUnit), game.requireFrame().getInstructionLimit());
-    }
-
-    /**
      * Deals damage to a unit, ignoring armor and damage layers; a unit whose hit points run out dies.
+     * <p>
+     * The credit gives the attacking unit, the attacking player that a death is credited to and the weapon the simulation plugins hear
+     * ({@link UnitDamage#dealUnitDamage}).
      *
-     * @param targetUnit   the damaged unit
-     * @param amount       the damage, in the implementation's fixed-point unit
-     * @param attackerUnit the attacking unit, or {@code null} without attacker
-     * @throws IllegalArgumentException      if a unit is not an SC:R unit
+     * @param targetUnit the damaged unit
+     * @param amount     the damage, in the implementation's fixed-point unit
+     * @param credit     who is credited with the damage and a death it causes, or {@code null} for nobody
+     * @throws IllegalArgumentException      if a unit is not an SC:R unit or the credited weapon is not a weapon of the game's content
      * @throws IllegalStateException         if the system is not attached
      * @throws UnsupportedOperationException if no frame runs
      */
     @Override
-    public void dealDamage(org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit targetUnit, int amount,
-                           org.fogofwarlabs.sc4j.engine.entity.@Nullable Unit attackerUnit) {
+    public void dealDamage(org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit targetUnit, int amount, @Nullable DamageCredit credit) {
         Game game = this.requireGame();
+        org.fogofwarlabs.sc4j.engine.entity.Unit attackerUnit = credit == null ? null : credit.getAttackerUnit();
+        Player attackerPlayer = credit == null ? null : credit.getAttackerPlayer();
+        WeaponType weapon = credit == null ? null : credit.getWeapon();
         Unit attacker = attackerUnit == null ? null : Unit.of(attackerUnit);
+        int attackerOwner = attackerPlayer == null ? -1 : attackerPlayer.getIndex();
+        int nativeWeapon = weapon == null ? -1 : this.toNativeWeapon(weapon);
 
-        game.getUnitDamage().dealUnitDamage(Unit.of(targetUnit), amount, attacker, true, game.requireFrame().getInstructionLimit());
+        game.getUnitDamage().dealUnitDamage(Unit.of(targetUnit), amount, attacker, attackerOwner, nativeWeapon, true,
+                                            game.requireFrame().getInstructionLimit());
     }
 
     /**
@@ -346,49 +340,67 @@ public final class ScrCombatSystem implements CombatSystem {
         }
 
         Game game = this.requireGame();
-        int weaponIndex = ScrNativeIds.toNative(game.getEngineGame().getContent().getDefinition(), weapon);
 
-        game.getUnitDamage().dealWeaponHit(ScrNativeIds.toNativeWeapon(weaponIndex), Unit.of(attackerUnit), Unit.of(targetUnit),
+        game.getUnitDamage().dealWeaponHit(this.toNativeWeapon(weapon), Unit.of(attackerUnit), Unit.of(targetUnit),
                                            game.requireFrame().getInstructionLimit());
     }
 
     /**
-     * Returns the mount of the ground or air weapon of a unit.
+     * Finds the mount of the ground or air weapon of a unit while the unit has that weapon.
      *
      * @param unit the unit
      * @param air  {@code true} for the air weapon, {@code false} for the ground weapon
-     * @return the mount index, or {@code -1} if the unit has no such weapon
+     * @return the mount, or {@code null} if the unit has no such weapon or its type no such mount
      */
-    private int getMountIndex(@NotNull Unit unit, boolean air) {
+    private @Nullable WeaponMount findMount(@NotNull Unit unit, boolean air) {
         UnitTargeting targeting = this.requireGame().getUnitTargeting();
-        boolean ground = targeting.getGroundWeapon(unit) != ScrWeaponIds.NONE;
+        int weapon = air ? targeting.getAirWeapon(unit) : targeting.getGroundWeapon(unit);
 
-        if (!air) {
-            return ground ? 0 : -1;
+        if (weapon == ScrWeaponIds.NONE) {
+            return null;
         }
 
-        if (targeting.getAirWeapon(unit) == ScrWeaponIds.NONE) {
-            return -1;
+        List<WeaponMount> mounts = this.getMounts(unit);
+
+        for (int index = 0; index < mounts.size(); index++) {
+            WeaponMount mount = mounts.get(index);
+
+            if (isAirMount(mount) == air) {
+                return mount;
+            }
         }
 
-        return ground ? 1 : 0;
+        return null;
     }
 
     /**
-     * Returns the native weapon of one mount of a unit.
+     * Returns the position of the cooldown byte of a mount of a unit in its cooldown timers: the air weapon cooldown byte for the air mount, the
+     * ground weapon cooldown byte for the ground mount.
      *
-     * @param unit       the unit
-     * @param mountIndex the mount index
-     * @return the {@code weapons.dat} entry, or {@link ScrWeaponIds#NONE} if the unit has no mount of the index
+     * @param unit  the unit
+     * @param mount the mount
+     * @return the shift of the cooldown byte
+     * @throws IllegalArgumentException if the mount is not one of the unit's mounts
      */
-    private int getMountWeapon(@NotNull Unit unit, int mountIndex) {
-        UnitTargeting targeting = this.requireGame().getUnitTargeting();
+    private int requireCooldownShift(@NotNull Unit unit, @NotNull WeaponMount mount) {
+        List<WeaponMount> mounts = this.getMounts(unit);
 
-        if (mountIndex == this.getMountIndex(unit, false)) {
-            return targeting.getGroundWeapon(unit);
+        for (int index = 0; index < mounts.size(); index++) {
+            if (mounts.get(index) == mount) {
+                return isAirMount(mount) ? Unit.AIR_COOLDOWN_SHIFT : Unit.GROUND_COOLDOWN_SHIFT;
+            }
         }
 
-        return mountIndex == this.getMountIndex(unit, true) ? targeting.getAirWeapon(unit) : ScrWeaponIds.NONE;
+        throw Exceptions.newIllegalArgumentException("{0} is not a mount of {1}.", mount, unit);
+    }
+
+    /**
+     * @param weapon a weapon of the game's content
+     * @return the {@code weapons.dat} entry of the weapon
+     * @throws IllegalArgumentException if the weapon is not a weapon of the game's content
+     */
+    private int toNativeWeapon(@NotNull WeaponType weapon) {
+        return ScrNativeIds.toNativeWeapon(ScrNativeIds.toNative(this.requireGame().getEngineGame().getContent().getDefinition(), weapon));
     }
 
     private @NotNull Game requireGame() {

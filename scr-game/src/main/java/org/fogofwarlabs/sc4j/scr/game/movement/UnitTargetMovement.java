@@ -105,7 +105,7 @@ public final class UnitTargetMovement {
             int positionY = (short) target.requireSprite().getY();
             int positionX = (short) target.requireSprite().getX();
 
-            if (this.game.getHooks().requiresPickup(unit, positionX, positionY)) {
+            if (this.game.getScrEvents().requiresPickup(unit, positionX, positionY)) {
                 return false;
             }
         }

@@ -14,6 +14,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.*;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
  * Holds the interface selection, its count and active unit.
@@ -21,7 +22,8 @@ import java.util.*;
  * <p>
  * It is the engine {@link Selection} of the SC:R input. The selection is shared game state that selection commands change, so the engine
  * translator and other readers see it read-only. The slots keep their native holes; the engine view ({@link #getUnits()}) lists the units in
- * slot order without them. Every change of the slots or the shown player counts as a change ({@link #getChangeCount()}).
+ * slot order without them. Every change of the slots or the shown player counts as a change ({@link #getChangeCount()}), and each call that counts
+ * one tells the listeners once ({@link #addListener}), in the order they were added.
  */
 public final class InterfaceSelection implements Selection {
     /**
@@ -39,6 +41,8 @@ public final class InterfaceSelection implements Selection {
     private int selectionCount;
     private int changeCount;
 
+    private final @NotNull List<@NotNull Listener> listeners;
+
     /**
      * Creates an empty {@link InterfaceSelection} instance for player {@code 0}.
      *
@@ -54,6 +58,8 @@ public final class InterfaceSelection implements Selection {
 
         this.selectionCount = 0;
         this.changeCount    = 0;
+
+        this.listeners = new CopyOnWriteArrayList<>();
     }
 
     /**
@@ -179,6 +185,28 @@ public final class InterfaceSelection implements Selection {
 
 
     /**
+     * Adds a listener of the selection's changes, called after the listeners added before it.
+     *
+     * @param listener the listener
+     */
+    @Override
+    public void addListener(@NotNull Listener listener) {
+        this.listeners.add(listener);
+    }
+
+    /**
+     * Removes a listener of the selection's changes.
+     *
+     * @param listener the listener
+     * @return {@code true} if the selection held the listener, {@code false} otherwise
+     */
+    @Override
+    public boolean removeListener(@NotNull Listener listener) {
+        return this.listeners.remove(listener);
+    }
+
+
+    /**
      * Sets one slot directly, as a raw write to the local selection array does: the other slots keep their units and holes are kept; the count
      * covers the slots up to the last unit, and the active unit is chosen again over all slots.
      *
@@ -193,6 +221,8 @@ public final class InterfaceSelection implements Selection {
 
         this.countSlots();
         this.chooseActiveUnit();
+
+        this.notifyListeners();
     }
 
     /**
@@ -216,6 +246,8 @@ public final class InterfaceSelection implements Selection {
         this.changeCount++;
 
         this.chooseActiveUnit();
+
+        this.notifyListeners();
     }
 
     /**
@@ -301,6 +333,10 @@ public final class InterfaceSelection implements Selection {
         }
 
         this.chooseActiveUnit();
+
+        if (changed) {
+            this.notifyListeners();
+        }
     }
 
     /**
@@ -348,5 +384,13 @@ public final class InterfaceSelection implements Selection {
 
         this.countSlots();
         this.chooseActiveUnit();
+
+        this.notifyListeners();
+    }
+
+    private void notifyListeners() {
+        for (Listener listener : this.listeners) {
+            listener.onSelectionChanged(this);
+        }
     }
 }

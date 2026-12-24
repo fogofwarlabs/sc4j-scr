@@ -1,14 +1,15 @@
 package org.fogofwarlabs.sc4j.scr.client.configuration;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.manifest.settings.DisplayMode;
 import org.fogofwarlabs.sc4j.manifest.settings.EngineSettings;
 import org.fogofwarlabs.sc4j.manifest.settings.SettingsSchema;
+import org.fogofwarlabs.sc4j.manifest.settings.VsyncMode;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesException;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.List;
-import java.util.Locale;
 
 /**
  * Keeps the values the client's option pages and menus choose in the run: the client's options ({@link ScrOptions}) and the run's engine
@@ -42,8 +43,8 @@ public final class OptionStore {
      * @param windowMode the window mode, {@link GraphicsSettings#WINDOWED} to {@link GraphicsSettings#FULLSCREEN}; a value outside is clamped
      * @return the choice of {@link EngineSettings#WINDOW_MODE}
      */
-    public static @NotNull String toWindowModeChoice(int windowMode) {
-        List<String> modes = EngineSettings.WINDOW_MODE_OPTIONS;
+    public static @NotNull DisplayMode toWindowModeChoice(int windowMode) {
+        List<DisplayMode> modes = EngineSettings.WINDOW_MODE_OPTIONS;
 
         return modes.get(Math.clamp(windowMode, 0, modes.size() - 1));
     }
@@ -86,10 +87,10 @@ public final class OptionStore {
     }
 
     /**
-     * @return the client's vertical sync of the engine setting's choice
+     * @return the vertical synchronization mode of the engine settings
      */
-    public GraphicsSettings.@NotNull Vsync getVsync() {
-        return GraphicsSettings.Vsync.valueOf(this.engineSettings.get(EngineSettings.VSYNC).toUpperCase(Locale.ROOT));
+    public @NotNull VsyncMode getVsync() {
+        return this.engineSettings.get(EngineSettings.VSYNC);
     }
 
     /**

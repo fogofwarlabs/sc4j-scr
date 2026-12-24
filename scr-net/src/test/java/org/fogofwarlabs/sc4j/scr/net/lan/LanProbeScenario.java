@@ -249,9 +249,7 @@ public final class LanProbeScenario {
 
                 System.out.println("LAN PROBE: lobby built from " + map);
 
-                return LanLobby.Setup.create(ChkFile.parseTolerant(scenario), RoomGameOptions.TOP_VS_BOTTOM_1,
-                                             toon,
-                                             LanTestResources.CAPTURED_MAP_FILE_NAME, (int) CAPTURED_MAP_SIZE, (int) CAPTURED_MAP_CHECKSUM);
+                return LanLobby.Setup.create(ChkFile.parseTolerant(scenario), RoomGameOptions.TOP_VS_BOTTOM_1, toon);
             }
         } catch (IOException exception) {
             System.out.println("LAN PROBE: map not readable (" + exception.getMessage() + "), captured table used");

@@ -365,7 +365,8 @@ public final class ScrHudLayout implements HudLayout {
     }
 
     /**
-     * Places the queue region with the replay controls at the replay pane of the observer console, its command card dialog, or hides the region.
+     * Places the replay controls and the queue region that backs them at the replay pane of the observer console, its command card dialog, or
+     * hides both.
      *
      * @param hud    the HUD layer
      * @param placed the placed layout, or {@code null} while the console has loaded no dialogs
@@ -381,12 +382,19 @@ public final class ScrHudLayout implements HudLayout {
         if (placed == null || controls == null || pane == null) {
             region.setVisible(false);
 
+            if (controls != null) {
+                controls.getWidget().setVisible(false);
+            }
+
             return;
         }
 
+        Widget widget = controls.getWidget();
+
         setDialogBounds(region, placed, pane);
+        setDialogBounds(widget, placed, pane);
         region.setVisible(true);
-        controls.getWidget().setBounds(0, 0, region.getWidth(), region.getHeight());
+        widget.setVisible(true);
     }
 
     /**

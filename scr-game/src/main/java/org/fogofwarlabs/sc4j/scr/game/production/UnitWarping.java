@@ -7,6 +7,7 @@ import org.fogofwarlabs.sc4j.scr.data.type.constant.UnitTypeFlags;
 import org.fogofwarlabs.sc4j.scr.game.sprite.Sprite;
 import org.fogofwarlabs.sc4j.scr.game.sprite.script.IscriptExecutor;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
+import org.fogofwarlabs.sc4j.scr.game.state.ScrEvents;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitCreationContext;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitStatusFlags;
@@ -50,7 +51,8 @@ public final class UnitWarping {
     /**
      * Executes {@link ScrOrderIds#INCOMPLETE_WARPING} before disabled-state and order-countdown processing: the countdown state plays the warp end
      * sound when the build time has elapsed, the texture and warp-in states wait for the order signal, and the completion state completes the
-     * building once the signal arrives. The countdown state and the completing update also advance the build time and add hit points and shields.
+     * building once the signal arrives, then announces a completed {@code units.dat} building ({@link ScrEvents#notifyConstructionCompleted}). The
+     * countdown state and the completing update also advance the build time and add hit points and shields.
      *
      * @param unit             the incomplete building
      * @param instructionLimit the animation, completion and hit point budget
@@ -109,6 +111,8 @@ public final class UnitWarping {
             if ((unit.getStatus() & UnitStatusFlags.DISABLED) != 0) {
                 this.game.getIscriptExecutor().runSpriteAnimation(sprite, unit, IscriptExecutor.ANIMATION_DISABLE, 1, instructionLimit);
             }
+
+            this.game.getScrEvents().notifyConstructionCompleted(unit);
         } else {
             throw Exceptions.newIllegalStateException("Incomplete warping state is outside its state machine: {0}", phase);
         }

@@ -86,12 +86,16 @@ public final class ScrUnitRegistrySystem implements GameSystem, StateHashContrib
 
     /**
      * Resolves what this system uses from the game. Called once, after every system exists.
+     * <p>
+     * Registers this system as a part of the game's state under the name of its key, with the {@link StateScope#MACHINE} scope.
      *
      * @param game the game
      */
     @Override
     public void attach(org.fogofwarlabs.sc4j.engine.game.@NotNull Game game) {
         this.game = game.getSystem(Game.SYSTEM_KEY);
+
+        game.addStateContributor(KEY.getName(), this, StateScope.MACHINE);
     }
 
     /**

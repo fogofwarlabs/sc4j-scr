@@ -1,7 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.extension;
 
 import org.fogofwarlabs.sc4j.engine.resource.graphics.Picture;
-import org.fogofwarlabs.sc4j.engine.resource.graphics.PixelLayer;
+import org.fogofwarlabs.sc4j.engine.resource.graphics.PixelStorage;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -86,7 +86,7 @@ final class ScrDrawListTest {
     @Test
     void spaces_keep_their_commands_in_order() {
         ScrDrawList list = new ScrDrawList();
-        Picture picture = new Picture(2, 1, PixelLayer.ofRgba(new int[]{RED, TRANSLUCENT_BLUE}));
+        Picture picture = new Picture(PixelStorage.ofRgba(2, 1, new int[]{RED, TRANSLUCENT_BLUE}));
 
         list.fillRectangle(ScrDrawList.Space.SCREEN, 1.5f, 2, 3, 4, RED);
         list.drawText(ScrDrawList.Space.WORLD, "a\nb", 10, 20, ScrDrawList.Font.HUGE, ScrDrawList.Align.RIGHT, TRANSLUCENT_BLUE);

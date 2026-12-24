@@ -161,9 +161,9 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
      * ({@link ScrUnitRegistrySystem}) of the machine scope, as no game rule outside the triggers reads trigger state and none reads the unit
      * registry, the SC:R systems under the engine system keys ({@link ScrOrderSystem}, {@link ScrRequirementSystem}, {@link ScrProjectileSystem},
      * {@link ScrTriggerSystem}, {@link ScrComputerPlayerSystem}, {@link UnitSounds} and the stateless views), the game plugin system
-     * ({@link ScrGamePluginSystem}) and the SC:R hooks ({@link ScrHooks#register}). The tick phases are the steps of the {@link FrameSequence} in
-     * native order, with the trigger system's phase between the foliage and the display clock steps. A setup with a world start runs the world
-     * initialization ({@link WorldStart#INITIALIZER}) and the map objects ({@link WorldStart#POPULATOR}).
+     * ({@link ScrGamePluginSystem}) and the SC:R event listeners ({@link ScrEvents#register}). The tick phases are the steps of the
+     * {@link FrameSequence} in native order, with the trigger system's phase between the foliage and the display clock steps. A setup with a world
+     * start runs the world initialization ({@link WorldStart#INITIALIZER}) and the map objects ({@link WorldStart#POPULATOR}).
      *
      * @param definition the open definition builder
      * @return the definition builder
@@ -177,90 +177,87 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
         ScrStatModifierUtils.register(definition.getContent());
         ScrTerrainLayers.register(definition);
 
-        return ScrHooks.register(definition).setRandomFactory(LcgRandom.FACTORY)
-                       .setTickRate(GameSpeed.getTickRate(GameSpeed.FASTEST))
-                       .setCountingUnits(false)
-                       .setPoolCapacity(org.fogofwarlabs.sc4j.engine.entity.Unit.KIND, UnitPool.MAXIMUM_CAPACITY)
-                       .setPoolLayout(org.fogofwarlabs.sc4j.engine.entity.Unit.KIND, UnitPoolLayout.INSTANCE)
-                       .setScratchSlot(org.fogofwarlabs.sc4j.engine.entity.Unit.KIND, true)
-                       .setPoolCapacity(Projectile.KIND, 0)
-                       .setPoolLayout(Projectile.KIND, BulletPoolLayout.INSTANCE)
-                       .addEntityKind(SpriteImage.KIND)
-                       .setPoolCapacity(SpriteImage.KIND, 0)
-                       .setPoolLayout(SpriteImage.KIND, SpriteImagePoolLayout.INSTANCE)
-                       .setPoolScope(SpriteImage.KIND, StateScope.MACHINE)
-                       .addEntityKind(Sprite.KIND)
-                       .setPoolCapacity(Sprite.KIND, 0)
-                       .setPoolLayout(Sprite.KIND, SpritePoolLayout.INSTANCE)
-                       .setPoolScope(Sprite.KIND, StateScope.MACHINE)
-                       .addEntityKind(SpriteEffect.KIND)
-                       .setPoolCapacity(SpriteEffect.KIND, 0)
-                       .setPoolLayout(SpriteEffect.KIND, SpriteEffectPoolLayout.INSTANCE)
-                       .addEntityKind(OrderPool.Order.KIND)
-                       .setPoolCapacity(OrderPool.Order.KIND, 0)
-                       .setPoolLayout(OrderPool.Order.KIND, OrderPoolLayout.INSTANCE)
-                       .addEntityKind(SpriteEffect.SECONDARY_KIND)
-                       .setPoolCapacity(SpriteEffect.SECONDARY_KIND, 0)
-                       .setPoolLayout(SpriteEffect.SECONDARY_KIND, SpriteEffectPoolLayout.SECONDARY)
-                       .setPoolScope(SpriteEffect.SECONDARY_KIND, StateScope.LOCAL)
-                       .addEntityKind(SpriteImage.SELECTION_CIRCLE_KIND)
-                       .setPoolCapacity(SpriteImage.SELECTION_CIRCLE_KIND, 0)
-                       .setPoolLayout(SpriteImage.SELECTION_CIRCLE_KIND, SelectionImagePoolLayout.CIRCLES)
-                       .setPoolScope(SpriteImage.SELECTION_CIRCLE_KIND, StateScope.LOCAL)
-                       .addEntityKind(SpriteImage.HEALTH_BAR_KIND)
-                       .setPoolCapacity(SpriteImage.HEALTH_BAR_KIND, 0)
-                       .setPoolLayout(SpriteImage.HEALTH_BAR_KIND, SelectionImagePoolLayout.HEALTH_BARS)
-                       .setPoolScope(SpriteImage.HEALTH_BAR_KIND, StateScope.LOCAL)
-                       .setUnitBounds(ScrGameUnitBounds.FACTORY)
-                       .useSystem(SYSTEM_KEY, context -> new Game(context.getSetup().getOptions().get(GameSetup.OPTION)))
-                       .useSystem(PlayerTable.KEY, context -> context.require(SYSTEM_KEY).playerTable)
-                       .useSystem(PathSystem.KEY, context -> context.require(SYSTEM_KEY).pathSystem)
-                       .useSystem(ScrTriggerContextSystem.KEY, context -> context.require(SYSTEM_KEY).triggerContextSystem)
-                       .setSystemScope(ScrTriggerContextSystem.KEY, StateScope.MACHINE)
-                       .useSystem(ScrUnitRegistrySystem.KEY, context -> context.require(SYSTEM_KEY).unitRegistrySystem)
-                       .setSystemScope(ScrUnitRegistrySystem.KEY, StateScope.MACHINE)
-                       .useSystem(UnitSystem.KEY, context -> context.require(SYSTEM_KEY).unitSystem)
-                       .useSystem(GameContext.KEY, context -> context.require(SYSTEM_KEY).gameContext)
-                       .useSystem(ScrResourceAreaSystem.KEY, context -> context.require(SYSTEM_KEY).resourceAreaSystem)
-                       .useSystem(SpriteSystem.KEY, context -> context.require(SYSTEM_KEY).spriteSystem)
-                       .setSystemScope(SpriteSystem.KEY, StateScope.MACHINE)
-                       .useSystem(ScrCreepSystem.KEY, context -> context.require(SYSTEM_KEY).creepSystem)
-                       .useSystem(ScrSightSystem.KEY, context -> context.require(SYSTEM_KEY).sightSystem)
-                       .useSystem(OrderSystem.KEY, context -> new ScrOrderSystem())
-                       .useSystem(RequirementSystem.KEY, context -> new ScrRequirementSystem())
-                       .useSystem(EconomySystem.KEY, context -> new ScrEconomySystem())
-                       .useSystem(HarvestSystem.KEY, context -> new ScrHarvestSystem())
-                       .useSystem(SpatialIndex.KEY, context -> new ScrSpatialIndex())
-                       .useSystem(VisibilitySystem.KEY, context -> new ScrVisibilitySystem())
-                       .useSystem(CollisionSystem.KEY, context -> new ScrCollisionSystem())
-                       .useSystem(PathfindingSystem.KEY, context -> new ScrPathfindingSystem())
-                       .useSystem(MovementSystem.KEY, context -> new ScrMovementSystem())
-                       .useSystem(CombatSystem.KEY, context -> new ScrCombatSystem())
-                       .useSystem(ProjectileSystem.KEY, context -> new ScrProjectileSystem())
-                       .useSystem(ProductionSystem.KEY, context -> new ScrProductionSystem())
-                       .useSystem(ResearchSystem.KEY, context -> new ScrResearchSystem())
-                       .useSystem(RallyPoints.KEY, context -> new ScrRallyPoints())
-                       .useSystem(ConstructionSystem.KEY, context -> new ScrConstructionSystem())
-                       .useSystem(TriggerSystem.KEY, context -> new ScrTriggerSystem())
-                       .useSystem(ComputerPlayerSystem.KEY, context -> new ScrComputerPlayerSystem())
-                       .useSystem(SoundEffects.KEY, context -> context.require(SYSTEM_KEY).unitSounds)
-                       .useSystem(ScrGamePluginSystem.KEY, context -> context.require(SYSTEM_KEY).pluginSystem)
-                       .addTickPhase(SYSTEM_KEY, game -> game.frameSequence.getPhase(FrameSequence.Step.FRAME_START))
-                       .addTickPhase(SYSTEM_KEY, game -> game.frameSequence.getPhase(FrameSequence.Step.PRODUCTION_STATISTICS))
-                       .addTickPhase(SYSTEM_KEY, game -> game.frameSequence.getPhase(FrameSequence.Step.WORLD_BEGIN))
-                       .addTickPhase(SYSTEM_KEY, game -> game.frameSequence.getPhase(FrameSequence.Step.CREEP))
-                       .addTickPhase(SYSTEM_KEY, game -> game.frameSequence.getPhase(FrameSequence.Step.COMPUTER_PLAYERS))
-                       .addTickPhase(SYSTEM_KEY, game -> game.frameSequence.getPhase(FrameSequence.Step.VISIBILITY))
-                       .addTickPhase(SYSTEM_KEY, game -> game.frameSequence.getPhase(FrameSequence.Step.UNITS))
-                       .addTickPhase(SYSTEM_KEY, game -> game.frameSequence.getPhase(FrameSequence.Step.BULLETS))
-                       .addTickPhase(SYSTEM_KEY, game -> game.frameSequence.getPhase(FrameSequence.Step.FLINGIES))
-                       .addTickPhase(SYSTEM_KEY, game -> game.frameSequence.getPhase(FrameSequence.Step.SPRITE_EFFECTS))
-                       .addTickPhase(SYSTEM_KEY, game -> game.frameSequence.getPhase(FrameSequence.Step.WORLD_END))
-                       .addTickPhase(SYSTEM_KEY, game -> game.frameSequence.getPhase(FrameSequence.Step.FOLIAGE))
-                       .addTickPhase(TriggerSystem.KEY)
-                       .addTickPhase(SYSTEM_KEY, game -> game.frameSequence.getPhase(FrameSequence.Step.DISPLAY_CLOCK))
-                       .addInitializer(WorldStart.INITIALIZER)
-                       .setMapPopulator(WorldStart.POPULATOR);
+        return ScrEvents.register(definition).setRandomFactory(LcgRandom.FACTORY)
+                        .setTickRate(GameSpeed.getTickRate(GameSpeed.FASTEST))
+                        .setCountingUnits(false)
+                        .setPoolCapacity(org.fogofwarlabs.sc4j.engine.entity.Unit.KIND, UnitPool.MAXIMUM_CAPACITY)
+                        .setPoolLayout(org.fogofwarlabs.sc4j.engine.entity.Unit.KIND, UnitPoolLayout.INSTANCE)
+                        .setScratchSlot(org.fogofwarlabs.sc4j.engine.entity.Unit.KIND, true)
+                        .setPoolCapacity(Projectile.KIND, 0)
+                        .setPoolLayout(Projectile.KIND, BulletPoolLayout.INSTANCE)
+                        .addEntityKind(SpriteImage.KIND)
+                        .setPoolCapacity(SpriteImage.KIND, 0)
+                        .setPoolLayout(SpriteImage.KIND, SpriteImagePoolLayout.INSTANCE)
+                        .setPoolScope(SpriteImage.KIND, StateScope.MACHINE)
+                        .addEntityKind(Sprite.KIND)
+                        .setPoolCapacity(Sprite.KIND, 0)
+                        .setPoolLayout(Sprite.KIND, SpritePoolLayout.INSTANCE)
+                        .setPoolScope(Sprite.KIND, StateScope.MACHINE)
+                        .addEntityKind(SpriteEffect.KIND)
+                        .setPoolCapacity(SpriteEffect.KIND, 0)
+                        .setPoolLayout(SpriteEffect.KIND, SpriteEffectPoolLayout.INSTANCE)
+                        .addEntityKind(OrderPool.Order.KIND)
+                        .setPoolCapacity(OrderPool.Order.KIND, 0)
+                        .setPoolLayout(OrderPool.Order.KIND, OrderPoolLayout.INSTANCE)
+                        .addEntityKind(SpriteEffect.SECONDARY_KIND)
+                        .setPoolCapacity(SpriteEffect.SECONDARY_KIND, 0)
+                        .setPoolLayout(SpriteEffect.SECONDARY_KIND, SpriteEffectPoolLayout.SECONDARY)
+                        .setPoolScope(SpriteEffect.SECONDARY_KIND, StateScope.LOCAL)
+                        .addEntityKind(SpriteImage.SELECTION_CIRCLE_KIND)
+                        .setPoolCapacity(SpriteImage.SELECTION_CIRCLE_KIND, 0)
+                        .setPoolLayout(SpriteImage.SELECTION_CIRCLE_KIND, SelectionImagePoolLayout.CIRCLES)
+                        .setPoolScope(SpriteImage.SELECTION_CIRCLE_KIND, StateScope.LOCAL)
+                        .addEntityKind(SpriteImage.HEALTH_BAR_KIND)
+                        .setPoolCapacity(SpriteImage.HEALTH_BAR_KIND, 0)
+                        .setPoolLayout(SpriteImage.HEALTH_BAR_KIND, SelectionImagePoolLayout.HEALTH_BARS)
+                        .setPoolScope(SpriteImage.HEALTH_BAR_KIND, StateScope.LOCAL)
+                        .setUnitBounds(ScrGameUnitBounds.FACTORY)
+                        .useSystem(SYSTEM_KEY, context -> new Game(context.getSetup().getOptions().get(GameSetup.OPTION)))
+                        .useSystem(PlayerTable.KEY, context -> context.require(SYSTEM_KEY).playerTable)
+                        .useSystem(PathSystem.KEY, context -> context.require(SYSTEM_KEY).pathSystem)
+                        .useSystem(ScrTriggerContextSystem.KEY, context -> context.require(SYSTEM_KEY).triggerContextSystem)
+                        .useSystem(ScrUnitRegistrySystem.KEY, context -> context.require(SYSTEM_KEY).unitRegistrySystem)
+                        .useSystem(UnitSystem.KEY, context -> context.require(SYSTEM_KEY).unitSystem)
+                        .useSystem(GameContext.KEY, context -> context.require(SYSTEM_KEY).gameContext)
+                        .useSystem(ScrResourceAreaSystem.KEY, context -> context.require(SYSTEM_KEY).resourceAreaSystem)
+                        .useSystem(SpriteSystem.KEY, context -> context.require(SYSTEM_KEY).spriteSystem)
+                        .useSystem(ScrCreepSystem.KEY, context -> context.require(SYSTEM_KEY).creepSystem)
+                        .useSystem(ScrSightSystem.KEY, context -> context.require(SYSTEM_KEY).sightSystem)
+                        .useSystem(OrderSystem.KEY, context -> new ScrOrderSystem())
+                        .useSystem(RequirementSystem.KEY, context -> new ScrRequirementSystem())
+                        .useSystem(EconomySystem.KEY, context -> new ScrEconomySystem())
+                        .useSystem(HarvestSystem.KEY, context -> new ScrHarvestSystem())
+                        .useSystem(SpatialIndex.KEY, context -> new ScrSpatialIndex())
+                        .useSystem(VisibilitySystem.KEY, context -> new ScrVisibilitySystem())
+                        .useSystem(CollisionSystem.KEY, context -> new ScrCollisionSystem())
+                        .useSystem(PathfindingSystem.KEY, context -> new ScrPathfindingSystem())
+                        .useSystem(MovementSystem.KEY, context -> new ScrMovementSystem())
+                        .useSystem(CombatSystem.KEY, context -> new ScrCombatSystem())
+                        .useSystem(ProjectileSystem.KEY, context -> new ScrProjectileSystem())
+                        .useSystem(ProductionSystem.KEY, context -> new ScrProductionSystem())
+                        .useSystem(ResearchSystem.KEY, context -> new ScrResearchSystem())
+                        .useSystem(RallyPoints.KEY, context -> new ScrRallyPoints())
+                        .useSystem(ConstructionSystem.KEY, context -> new ScrConstructionSystem())
+                        .useSystem(TriggerSystem.KEY, context -> new ScrTriggerSystem())
+                        .useSystem(ComputerPlayerSystem.KEY, context -> new ScrComputerPlayerSystem())
+                        .useSystem(SoundEffects.KEY, context -> context.require(SYSTEM_KEY).unitSounds)
+                        .useSystem(ScrGamePluginSystem.KEY, context -> context.require(SYSTEM_KEY).pluginSystem)
+                        .addTickPhase(SYSTEM_KEY, game -> game.frameSequence.getPhase(FrameSequence.Step.FRAME_START))
+                        .addTickPhase(SYSTEM_KEY, game -> game.frameSequence.getPhase(FrameSequence.Step.PRODUCTION_STATISTICS))
+                        .addTickPhase(SYSTEM_KEY, game -> game.frameSequence.getPhase(FrameSequence.Step.WORLD_BEGIN))
+                        .addTickPhase(SYSTEM_KEY, game -> game.frameSequence.getPhase(FrameSequence.Step.CREEP))
+                        .addTickPhase(SYSTEM_KEY, game -> game.frameSequence.getPhase(FrameSequence.Step.COMPUTER_PLAYERS))
+                        .addTickPhase(SYSTEM_KEY, game -> game.frameSequence.getPhase(FrameSequence.Step.VISIBILITY))
+                        .addTickPhase(SYSTEM_KEY, game -> game.frameSequence.getPhase(FrameSequence.Step.UNITS))
+                        .addTickPhase(SYSTEM_KEY, game -> game.frameSequence.getPhase(FrameSequence.Step.BULLETS))
+                        .addTickPhase(SYSTEM_KEY, game -> game.frameSequence.getPhase(FrameSequence.Step.FLINGIES))
+                        .addTickPhase(SYSTEM_KEY, game -> game.frameSequence.getPhase(FrameSequence.Step.SPRITE_EFFECTS))
+                        .addTickPhase(SYSTEM_KEY, game -> game.frameSequence.getPhase(FrameSequence.Step.WORLD_END))
+                        .addTickPhase(SYSTEM_KEY, game -> game.frameSequence.getPhase(FrameSequence.Step.FOLIAGE))
+                        .addTickPhase(TriggerSystem.KEY)
+                        .addTickPhase(SYSTEM_KEY, game -> game.frameSequence.getPhase(FrameSequence.Step.DISPLAY_CLOCK))
+                        .addInitializer(WorldStart.INITIALIZER)
+                        .setMapPopulator(WorldStart.POPULATOR);
     }
 
     /**
@@ -367,7 +364,7 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
     private org.fogofwarlabs.sc4j.engine.game.@Nullable Game engineGame;
     private @Nullable EntityAllocator<Projectile> bulletAllocator;
     private @Nullable OrderPool orderStorage;
-    private @Nullable ScrHooks hooks;
+    private @Nullable ScrEvents scrEvents;
     private @Nullable ScrStatModifiers statModifiers;
 
     private @NotNull ScrGamePlugin @NotNull [] plugins;
@@ -565,7 +562,7 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
         this.engineGame      = null;
         this.bulletAllocator = null;
         this.orderStorage    = null;
-        this.hooks           = null;
+        this.scrEvents       = null;
         this.statModifiers   = null;
 
         this.plugins           = new ScrGamePlugin[0];
@@ -846,6 +843,8 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
      * <p>
      * Replaces the setup's game data with the game's own copy over the engine content ({@link GameData#createGameCopy(GameContent)}) and
      * creates the plugins of the mod's game and simulation extensions.
+     * <p>
+     * Registers this system as a part of the game's state under the name of its key.
      *
      * @param game the game
      * @throws IllegalStateException if the engine game's random generator is not the SC:R generator ({@link LcgRandom#FACTORY})
@@ -860,7 +859,7 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
 
         this.engineGame      = game;
         this.random          = lcgRandom;
-        this.hooks           = new ScrHooks(game);
+        this.scrEvents       = new ScrEvents(this, game.getEvents());
         this.requirements    = ScrRequirementSystem.of(game);
         this.orders          = ScrOrderSystem.of(game);
         this.triggers        = ScrTriggerSystem.of(game);
@@ -879,6 +878,8 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
         this.plugins           = ScrGameExtensionUtils.createPlugins(this);
         this.memorySources     = ScrGameExtensionUtils.createMemorySources(this);
         this.simulationPlugins = ScrSimulationExtensionUtils.createPlugins(this);
+
+        game.addStateContributor(SYSTEM_KEY.getName(), this, StateScope.SHARED);
     }
 
     /**
@@ -1819,11 +1820,11 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
     }
 
     /**
-     * @return the hook points the SC:R systems call, resolved when the game system attached ({@link ScrHooks})
+     * @return the events the SC:R systems publish, with their channels resolved when the game system attached ({@link ScrEvents})
      * @throws IllegalStateException if the game system is not attached yet
      */
-    public @NotNull ScrHooks getHooks() {
-        ScrHooks attached = this.hooks;
+    public @NotNull ScrEvents getScrEvents() {
+        ScrEvents attached = this.scrEvents;
 
         if (attached == null) {
             throw Exceptions.newIllegalStateException("The SC:R game system is not attached to its engine game yet.");

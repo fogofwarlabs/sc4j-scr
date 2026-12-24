@@ -1,9 +1,9 @@
 package org.fogofwarlabs.sc4j.scr.render;
 
 import org.fogofwarlabs.sc4j.engine.client.render.Texture;
-import org.fogofwarlabs.sc4j.engine.client.render.TextureFormat;
 import org.fogofwarlabs.sc4j.engine.client.render.TextureSampling;
 import org.fogofwarlabs.sc4j.engine.client.render.image.ImageGraphicsDevice;
+import org.fogofwarlabs.sc4j.engine.resource.texel.TexelFormat;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
@@ -44,7 +44,7 @@ final class FrameTextureCacheTest {
         for (int image = 0; image < IMAGE_COUNT; image++) {
             for (int frame = 0; frame < FRAME_COUNT; frame++) {
                 for (int relation = 0; relation < RELATION_COUNT; relation++) {
-                    Texture texture = device.createTexture(1, 1, TextureFormat.RGBA8, TextureSampling.NEAREST);
+                    Texture texture = device.createTexture(1, 1, TexelFormat.RGBA8, TextureSampling.NEAREST);
 
                     textures.add(texture);
                     cache.putTexture(createKey(image, frame, relation, frame % 2 == 0), texture);
