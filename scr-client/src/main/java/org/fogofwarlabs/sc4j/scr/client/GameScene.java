@@ -121,7 +121,7 @@ final class GameScene extends ScrClientScene {
 
         this.ensureScreen();
 
-        if (main.prepareLoading()) {
+        if (this.prepareLoading()) {
             // The loading frames show the console of this update; no frame runs while the loading scene covers the game.
             if (main.isConsoleShown()) {
                 main.updateConsole();
