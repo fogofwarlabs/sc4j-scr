@@ -94,8 +94,7 @@ public final class ScrLaunchOptions {
     static final @NotNull BooleanSetting HD_LIGHTING = flag("hd-lighting", "HD lighting");
     static final @NotNull ChoiceSetting HD_SKIN = choice("hd-skin", "HD skin", HD_SKINS);
     static final @NotNull ChoiceSetting HD_CONSOLE = choice("hd-console", "HD console", HD_CONSOLES);
-    static final @NotNull EnumSetting<GraphicsSettings.Vsync> VSYNC = new EnumSetting<>("vsync", label("VSync"), null, false, null, null,
-                                                                                        GraphicsSettings.Vsync.class);
+    static final @NotNull EnumSetting<VsyncMode> VSYNC = new EnumSetting<>("vsync", label("VSync"), null, false, null, null, VsyncMode.class);
     static final @NotNull IntegerSetting MAXIMUM_FPS = number("max-fps", "Frame rate limit (fps)", 0, ClientValuesUtils.MAXIMUM_FRAME_RATE_LIMIT);
     static final @NotNull BooleanSetting SMOOTH_TURNING = flag("smooth-turning", "Smooth turning");
     static final @NotNull BooleanSetting SHADOW_STACKING = flag("shadow-stacking", "Shadow stacking");

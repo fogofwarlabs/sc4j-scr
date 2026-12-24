@@ -743,7 +743,7 @@ public final class ClientOptions {
     private int gameSpeed;
 
     private final @NotNull GraphicsSettings graphics;
-    private GraphicsSettings.@Nullable Vsync vsyncOverride;
+    private @Nullable VsyncMode vsyncOverride;
     private @Nullable Integer frameRateLimitOverride;
 
     private final @NotNull SoundSettings sound;
@@ -1321,7 +1321,7 @@ public final class ClientOptions {
     /**
      * @return the VSync of the {@code --vsync} option for this run only, or {@code null} for the options' VSync
      */
-    public GraphicsSettings.@Nullable Vsync getVsyncOverride() {
+    public @Nullable VsyncMode getVsyncOverride() {
         return this.vsyncOverride;
     }
 
