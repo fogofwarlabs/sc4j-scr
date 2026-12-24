@@ -4,6 +4,7 @@ import org.fogofwarlabs.sc4j.engine.resource.ResourceKey;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceNotFoundException;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceTypes;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet;
+import org.fogofwarlabs.sc4j.engine.resource.texel.ContentReadContext;
 import org.fogofwarlabs.sc4j.scr.content.ScrAddedGraphics;
 import org.fogofwarlabs.sc4j.scr.content.ScrAddedImage;
 import org.fogofwarlabs.sc4j.scr.data.format.dat.ImagesDat;
@@ -73,7 +74,7 @@ public final class HdAnimations {
 
 
     /**
-     * Returns the image whose anim an image shares; {@link #loadSheet(int)} reads the same file for both.
+     * Returns the image whose anim an image shares; {@link #loadSheet} reads the same file for both.
      * An added image without an anim of its own in the quality shares the anim of its base image.
      *
      * @param image the image ID
@@ -103,17 +104,19 @@ public final class HdAnimations {
 
 
     /**
-     * Loads the HD sprite sheet of an image.
+     * Loads the HD sprite sheet of an image in a read context, which shares the read of the anim's file with the reads of the sheet's layers
+     * ({@link ScrResourceProvider#loadAnimationSheet}).
      *
-     * @param image the image ID
+     * @param image   the image ID
+     * @param context the context of the read
      * @return the sprite sheet, or {@code null} if the installation has no anim for the image
      * @throws IOException if the anim cannot be read or is not a single-entry HD anim
      */
-    public @Nullable SpriteSheet loadSheet(int image) throws IOException {
+    @Nullable SpriteSheet loadSheet(int image, @NotNull ContentReadContext context) throws IOException {
         try {
             ResourceKey key = ScrResourceKeys.ofTexture(this.quality.getAssetSet(), this.skin.getName(), image);
 
-            return this.resources.load(ResourceTypes.SPRITE_SHEET, key);
+            return this.resources.loadAnimationSheet(key, context);
         } catch (ResourceNotFoundException exception) {
             return null;
         }

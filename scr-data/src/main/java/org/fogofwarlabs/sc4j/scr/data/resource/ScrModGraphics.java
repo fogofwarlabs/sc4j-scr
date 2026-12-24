@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.scr.data.resource;
 
 import org.fogofwarlabs.sc4j.engine.resource.ResourceFiles;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet;
+import org.fogofwarlabs.sc4j.engine.resource.texel.ContentReadContext;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.AssetResolver;
 import org.fogofwarlabs.sc4j.scr.data.format.image.AnimFile;
 import org.fogofwarlabs.sc4j.scr.data.format.image.GrpFile;
@@ -209,16 +210,18 @@ public final class ScrModGraphics {
     }
 
     /**
-     * Creates the HD sprite sheet of the anim file of a graphics mode ({@link AnimTextureUtils#createSheet(AnimFile, ResourceFiles, String)}):
-     * the levels of its layers are ranges of the file, read again from the mod files when they are read.
+     * Creates the HD sprite sheet of the anim file of a graphics mode
+     * ({@link AnimTextureUtils#createSheet(ResourceFiles, String, ContentReadContext)}): the levels of its layers are ranges of the file, read from
+     * the mod files when they are read, and once with this call when they are read in the same context.
      *
      * @param quality the graphics mode
+     * @param context the context of the read
      * @return the created HD sprite sheet, or {@code null} if the mod gives no frames of the graphics mode
      * @throws IOException if the file cannot be read or is not a single-entry HD anim
      */
-    public @Nullable SpriteSheet createAnimationSheet(AssetResolver.@NotNull AssetSet quality) throws IOException {
+    public @Nullable SpriteSheet createAnimationSheet(AssetResolver.@NotNull AssetSet quality, @NotNull ContentReadContext context) throws IOException {
         String path = this.getAnimationPath(quality);
 
-        return path == null ? null : AnimTextureUtils.createSheet(AnimFile.parse(this.files.readFile(path)), this.animationFiles, path);
+        return path == null ? null : AnimTextureUtils.createSheet(this.animationFiles, path, context);
     }
 }

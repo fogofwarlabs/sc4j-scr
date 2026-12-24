@@ -10,6 +10,7 @@ import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteFrame;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteLayout;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet;
 import org.fogofwarlabs.sc4j.engine.resource.texel.ByteContent;
+import org.fogofwarlabs.sc4j.engine.resource.texel.ContentReadContext;
 import org.fogofwarlabs.sc4j.engine.resource.texel.TexelFormat;
 import org.fogofwarlabs.sc4j.scr.data.format.image.AnimFile;
 import org.fogofwarlabs.sc4j.scr.data.format.image.DdsFile;
@@ -79,16 +80,18 @@ public final class AnimTextureUtils {
     }
 
     /**
-     * Creates a {@link SpriteSheet} instance of the one entry of an HD anim whose levels are ranges of the anim's file, read from the file at
-     * each read.
+     * Reads an HD anim file and creates a {@link SpriteSheet} instance of its one entry whose levels are ranges of the file, read from the file at
+     * each read. The levels read in the given context share its one read of the file; another context reads the file once more.
      *
-     * @param file  the HD anim, parsed from the whole contents of the file
-     * @param files the files that hold the anim's file, open while the levels are read
-     * @param path  the path of the anim's file
+     * @param files   the files that hold the anim's file, open while the levels are read
+     * @param path    the path of the anim's file
+     * @param context the context of the read
      * @return the created {@link SpriteSheet} instance
-     * @throws IOException if the anim is not a single-entry anim of a scale dividing {@value #UNIT_SCALE}, has no layer of a known name, a layer is not a block-compressed DDS texture or the frames or layers do not fit the atlas
+     * @throws IOException if the file cannot be read, the anim is not a single-entry anim of a scale dividing {@value #UNIT_SCALE}, has no layer of a known name, a layer is not a block-compressed DDS texture or the frames or layers do not fit the atlas
      */
-    public static @NotNull SpriteSheet createSheet(@NotNull AnimFile file, @NotNull ResourceFiles files, @NotNull String path) throws IOException {
+    public static @NotNull SpriteSheet createSheet(@NotNull ResourceFiles files, @NotNull String path, @NotNull ContentReadContext context) throws IOException {
+        AnimFile file = AnimFile.parse(context.openShared(files, path).readAllBytes());
+
         return createSheet(file, (texture, level) -> ByteContent.ofResource(files, path, texture.getLevelOffset(level), texture.getLevelSize(level)));
     }
 

@@ -19,9 +19,7 @@ dependencies {
     // The content definition of the installed data, which the renderer reads its image and unit types from (GameData).
     testImplementation project(':scr-game')
 
-    // Native memory of the HD image loader; every GPU call goes through the engine render API.
-    implementation platform("org.lwjgl:lwjgl-bom:$LWJGL_VERSION")
-    implementation 'org.lwjgl:lwjgl'
+    testImplementation platform("org.lwjgl:lwjgl-bom:$LWJGL_VERSION")
     // The character map check of the kern table reader compares with stb_truetype.
     testImplementation 'org.lwjgl:lwjgl-stb'
 

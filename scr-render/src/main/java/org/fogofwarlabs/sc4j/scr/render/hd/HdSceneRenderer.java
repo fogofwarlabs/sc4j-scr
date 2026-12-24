@@ -19,6 +19,7 @@ import org.fogofwarlabs.sc4j.scr.data.format.image.DdsFile;
 import org.fogofwarlabs.sc4j.scr.data.format.image.DdsGrpFile;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
 import org.fogofwarlabs.sc4j.scr.data.resource.ScrImageSheet;
+import org.fogofwarlabs.sc4j.scr.data.resource.importer.AnimTextureUtils;
 import org.fogofwarlabs.sc4j.scr.data.resource.importer.ScrFrameProperties;
 import org.fogofwarlabs.sc4j.scr.render.*;
 import org.jetbrains.annotations.NotNull;
@@ -100,11 +101,6 @@ public final class HdSceneRenderer implements SceneRenderer {
     private static final int FIRST_LIGHTING_UNIT = 3;
     private static final int MASK_UNIT = 7;
 
-    /**
-     * The upload time after which a streaming frame defers further new images to the next frame.
-     */
-    private static final long UPLOAD_BUDGET_NANOSECONDS = 3_000_000;
-
     private static final int MODE_TILE = 0;
     private static final int MODE_SPRITE = 1;
     private static final int MODE_PART_SOLID = 2;
@@ -175,9 +171,9 @@ public final class HdSceneRenderer implements SceneRenderer {
      */
     private static final int @NotNull [] DEFAULT_LIGHTING_COLORS = {0, 0x80000080, 0xFF000000, 0x00FFFFFF};
     /**
-     * The frame units per map pixel ({@link HdFrameGeometry#UNIT_SCALE}) as a float divisor.
+     * The frame units per map pixel ({@link AnimTextureUtils#UNIT_SCALE}) as a float divisor.
      */
-    private static final float FRAME_UNIT_SCALE = HdFrameGeometry.UNIT_SCALE;
+    private static final float FRAME_UNIT_SCALE = AnimTextureUtils.UNIT_SCALE;
     /**
      * The divisor of {@code main.lit} light intensities.
      */
@@ -185,7 +181,7 @@ public final class HdSceneRenderer implements SceneRenderer {
     /**
      * The anim layers bound to texture units {@code 3} through {@code 6} in the deferred path.
      */
-    private static final @NotNull LayerRole @NotNull [] LIGHTING_LAYERS = HdImageLoader.LIGHTING_LAYERS;
+    private static final @NotNull LayerRole @NotNull [] LIGHTING_LAYERS = HdSheetRoles.LIGHTING_LAYERS;
 
     /**
      * The scale of an HD2 foliage anim, whose frame coordinates are doubled to scale-{@code 4} pixels.
@@ -486,9 +482,9 @@ public final class HdSceneRenderer implements SceneRenderer {
         program.getIntUniform("teamcolorTex").set(TEAM_COLOR_UNIT);
         program.getIntUniform("tileTex").set(TILE_UNIT);
         program.getIntUniform("emissiveTex").set(FIRST_LIGHTING_UNIT);
-        program.getIntUniform("normalTex").set(FIRST_LIGHTING_UNIT + HdImageLoader.LIGHTING_NORMAL);
-        program.getIntUniform("specularTex").set(FIRST_LIGHTING_UNIT + HdImageLoader.LIGHTING_SPECULAR);
-        program.getIntUniform("ao_depthTex").set(FIRST_LIGHTING_UNIT + HdImageLoader.LIGHTING_AO_DEPTH);
+        program.getIntUniform("normalTex").set(FIRST_LIGHTING_UNIT + HdSheetRoles.LIGHTING_NORMAL);
+        program.getIntUniform("specularTex").set(FIRST_LIGHTING_UNIT + HdSheetRoles.LIGHTING_SPECULAR);
+        program.getIntUniform("ao_depthTex").set(FIRST_LIGHTING_UNIT + HdSheetRoles.LIGHTING_AO_DEPTH);
         program.getIntUniform("maskTex").set(MASK_UNIT);
 
         return program;
@@ -527,7 +523,7 @@ public final class HdSceneRenderer implements SceneRenderer {
     private final boolean compressedTextures;
 
     /**
-     * Flushes the pending vertices before an image upload ({@link #beforeImageUpload}), shared by every image acquisition.
+     * Flushes the pending vertices before an image upload ({@link #beforeImageUpload}).
      */
     private final @NotNull Runnable imageUploadPreparation;
 
@@ -613,8 +609,8 @@ public final class HdSceneRenderer implements SceneRenderer {
 
     private int batchMode;
     private @Nullable SampledTexture batchTexture;
-    private @Nullable Texture batchSecondTexture;
-    private @Nullable Texture @Nullable [] batchLayers;
+    private @Nullable SampledTexture batchSecondTexture;
+    private @Nullable SampledTexture @Nullable [] batchLayers;
 
     private float vertexFlip;
     private float vertexLighting;
@@ -622,7 +618,6 @@ public final class HdSceneRenderer implements SceneRenderer {
     private long vertexRingOffset;
 
     private long drawCalls;
-    private long frameCounter;
 
     private final @NotNull GraphicsDevice device;
 
@@ -792,8 +787,7 @@ public final class HdSceneRenderer implements SceneRenderer {
 
         this.vertexRingOffset = 0L;
 
-        this.drawCalls    = 0L;
-        this.frameCounter = 0L;
+        this.drawCalls = 0L;
 
         // A failing step closes the renderer, which releases what the steps before it created.
         try {
@@ -1119,8 +1113,8 @@ public final class HdSceneRenderer implements SceneRenderer {
     }
 
     /**
-     * Advances the preload started by {@link #startPreload(IntUnaryOperator)}: images are prepared on the loader threads and uploaded here, in
-     * image order, until the time budget is spent. Call it outside a scene.
+     * Advances the preload started by {@link #startPreload(IntUnaryOperator)}: the image set continues its load
+     * ({@link HdImageSet#continueLoad(long)}), then the megatiles are uploaded until the time budget is spent. Call it outside a scene.
      *
      * @param budgetNanoseconds the upload time after which the call returns
      * @return the preload progress from {@code 0} to {@code 1} ({@code 1} when complete or when no preload was started)
@@ -1895,8 +1889,7 @@ public final class HdSceneRenderer implements SceneRenderer {
         HdImageTextures textures = null;
 
         if (!this.fogRequested && modifier != DRAW_FUNCTION_UPDATE_RECTANGLE) {
-            textures = this.imageSet.acquireSheet(animation,
-                                                  this.streaming, UPLOAD_BUDGET_NANOSECONDS, this.frameCounter, this.imageUploadPreparation);
+            textures = this.imageSet.acquireSheet(animation);
         }
 
         if (textures == null) {
@@ -2165,11 +2158,11 @@ public final class HdSceneRenderer implements SceneRenderer {
 
         if (primaryWarpFrame >= 0) {
             // A streamed set may still be reading the Warp Texture anim; the shadow then draws undimmed for that frame.
-            HdImageTextures warp = this.acquireImage(WARP_TEXTURE_IMAGE);
+            HdImageTextures warp = this.imageSet.acquire(WARP_TEXTURE_IMAGE);
 
             multiplyAlpha = SceneRenderer.getShadowWarpAlpha(this.imageSet.getAnimations().getRelations().getType(imageIndex),
                                                              primaryWarpFrame,
-                                                             warp == null ? 0 : warp.geometry.getFrameCount());
+                                                             warp == null ? 0 : warp.layout.getFrameCount());
         }
 
         this.drawFrame(imageIndex, frameIndex, MODE_SHADOW, Math.clamp(multiplyAlpha, 0, 1), worldX, worldY, flipped, -1);
@@ -2368,41 +2361,40 @@ public final class HdSceneRenderer implements SceneRenderer {
         // Draw function 14 (the placement ghost) is a pass 0 draw that samples the diffuse layer (HdImageSet.acquireDiffuse).
         HdImageTextures textures = animation != null ? animation
                                                      : mode == MODE_GHOST
-                                                       ? this.imageSet.acquireDiffuse(imageIndex,
-                                                                                      this.streaming,
-                                                                                      UPLOAD_BUDGET_NANOSECONDS,
-                                                                                      this.frameCounter,
-                                                                                      this.imageUploadPreparation)
-                                                       : this.acquireImage(imageIndex);
+                                                       ? this.imageSet.acquireDiffuse(imageIndex)
+                                                       : this.imageSet.acquire(imageIndex);
 
         if (textures == null) {
             // Not streamed in yet (no preload): its point light still shines once the image has been read.
-            HdFrameGeometry geometry = this.imageSet.getGeometry(imageIndex);
+            SpriteLayout layout = this.imageSet.findLayout(imageIndex);
 
-            if (geometry != null && this.lightingEnabled && this.lighting != null && frameIndex >= 0 && frameIndex < geometry.getFrameCount() &&
+            if (layout != null && this.lightingEnabled && this.lighting != null && frameIndex >= 0 && frameIndex < layout.getFrameCount() &&
                 (mode == MODE_SPRITE || mode == MODE_PART_SOLID || mode == MODE_TRANSLUCENT)) {
-                long origin = this.getRectangleOrigin(geometry, imageIndex, frameIndex, worldX, worldY, flipped);
+                int frameFlags = layout.getValues(ScrFrameProperties.FLAGS).get(frameIndex);
+                long origin = this.getRectangleOrigin(layout, frameFlags, imageIndex, frameIndex, worldX, worldY, flipped);
 
                 this.addFrameLight(imageIndex,
                                    frameIndex,
                                    (int) (origin >> ORIGIN_LEFT_SHIFT),
                                    (int) origin,
-                                   geometry.getFrameWidth(frameIndex),
+                                   layout.getFrame(frameIndex).getWidth(),
                                    flipped);
             }
 
             return;
         }
 
-        HdFrameGeometry geometry = textures.geometry;
+        SpriteLayout layout = textures.layout;
 
-        if (frameIndex < 0 || frameIndex >= geometry.getFrameCount()) {
+        if (frameIndex < 0 || frameIndex >= layout.getFrameCount()) {
             throw Exceptions.newIOException("Image {0} has no HD frame {1}", imageIndex, frameIndex);
         }
 
-        int frameWidth = geometry.getFrameWidth(frameIndex);
-        int frameHeight = geometry.getFrameHeight(frameIndex);
-        long origin = this.getRectangleOrigin(geometry, imageIndex, frameIndex, worldX, worldY, flipped);
+        SpriteFrame frame = layout.getFrame(frameIndex);
+        int frameFlags = textures.frameFlags.get(frameIndex);
+        int frameWidth = frame.getWidth();
+        int frameHeight = frame.getHeight();
+        long origin = this.getRectangleOrigin(layout, frameFlags, imageIndex, frameIndex, worldX, worldY, flipped);
         int rectangleLeft = (int) (origin >> ORIGIN_LEFT_SHIFT);
         int rectangleTop = (int) origin;
         float left = (rectangleLeft / FRAME_UNIT_SCALE - this.cameraX) * this.scale;
@@ -2414,39 +2406,41 @@ public final class HdSceneRenderer implements SceneRenderer {
             return;
         }
 
-        float textureLeft = geometry.getFrameX(frameIndex) / textures.textureWidth;
-        float textureRight = (geometry.getFrameX(frameIndex) + frameWidth) / textures.textureWidth;
-        float textureTop = geometry.getFrameY(frameIndex) / textures.textureHeight;
-        float textureBottom = (geometry.getFrameY(frameIndex) + frameHeight) / textures.textureHeight;
-        Texture secondTexture = textures.teamColorTexture != null ? textures.teamColorTexture : this.blackTexture;
+        float textureLeft = frame.getAtlasX() / textures.atlasWidth;
+        float textureRight = (frame.getAtlasX() + frameWidth) / textures.atlasWidth;
+        float textureTop = frame.getAtlasY() / textures.atlasHeight;
+        float textureBottom = (frame.getAtlasY() + frameHeight) / textures.atlasHeight;
+        SampledTexture secondTexture = textures.teamColorTexture != null ? textures.teamColorTexture : this.blackTexture;
         float mapLeft = 0;
         float mapTop = 0;
         float mapRight = 0;
         float mapBottom = 0;
 
         if (mode == MODE_MAPPED) {
-            HdImageTextures warp = this.acquireImage(WARP_TEXTURE_IMAGE);
+            HdImageTextures warp = this.imageSet.acquire(WARP_TEXTURE_IMAGE);
 
             if (warp == null) {
                 return;
             }
 
-            if (warpFrame >= warp.geometry.getFrameCount()) {
+            if (warpFrame >= warp.layout.getFrameCount()) {
                 throw Exceptions.newIOException("The HD warp texture has no frame {0}", warpFrame);
             }
 
-            secondTexture = warp.diffuseTexture;
-            mapLeft       = warp.geometry.getFrameX(warpFrame) / warp.textureWidth;
-            mapTop        = warp.geometry.getFrameY(warpFrame) / warp.textureHeight;
-            mapRight      = (warp.geometry.getFrameX(warpFrame) + frameWidth) / warp.textureWidth;
-            mapBottom     = (warp.geometry.getFrameY(warpFrame) + frameHeight) / warp.textureHeight;
+            SpriteFrame mapFrame = warp.layout.getFrame(warpFrame);
+
+            secondTexture = warp.spriteTexture;
+            mapLeft       = mapFrame.getAtlasX() / warp.atlasWidth;
+            mapTop        = mapFrame.getAtlasY() / warp.atlasHeight;
+            mapRight      = (mapFrame.getAtlasX() + frameWidth) / warp.atlasWidth;
+            mapBottom     = (mapFrame.getAtlasY() + frameHeight) / warp.atlasHeight;
         }
 
         boolean litSprite = this.lightingEnabled && (mode == MODE_SPRITE || mode == MODE_PART_SOLID || mode == MODE_TRANSLUCENT);
-        Texture spriteTexture = textures.diffuseTexture;
-        Texture[] lightingLayers = litSprite ? textures.lightingTextures : null;
+        SampledTexture spriteTexture = textures.spriteTexture;
+        SampledTexture[] lightingLayers = litSprite ? textures.lightingTextures : null;
 
-        if (litSprite && (!textures.lightingData || ScrFrameProperties.isUnlit(geometry.getFrameFlags(frameIndex)))) {
+        if (litSprite && (!textures.lightingData || ScrFrameProperties.isUnlit(frameFlags))) {
             // Uses the diffuse texture and default lighting layers when a frame has no complete lighting data; the draw's team colour keeps the
             // frame's team colour mask.
             spriteTexture  = textures.unlitTexture;
@@ -2475,7 +2469,8 @@ public final class HdSceneRenderer implements SceneRenderer {
      * Any other frame is an SD frame scaled by {@code 4}, drawn from the image's map position, the top-left corner of its classic GRP frame
      * rectangle.
      *
-     * @param geometry   the image's HD frame geometry
+     * @param layout     the image's HD frame placement
+     * @param frameFlags the flags of the frame ({@link ScrFrameProperties#FLAGS})
      * @param imageIndex the image ID
      * @param frameIndex the frame
      * @param worldX     the image position (canvas center) in map pixels
@@ -2484,28 +2479,29 @@ public final class HdSceneRenderer implements SceneRenderer {
      * @return the packed corner (left in the high {@code 32} bits, top in the low {@code 32} bits)
      * @throws IOException if the classic frame of a map-placed frame is unavailable
      */
-    private long getRectangleOrigin(@NotNull HdFrameGeometry geometry, int imageIndex, int frameIndex, int worldX, int worldY, boolean flipped) throws IOException {
+    private long getRectangleOrigin(@NotNull SpriteLayout layout, int frameFlags,
+                                    int imageIndex, int frameIndex, int worldX, int worldY, boolean flipped) throws IOException {
         int left;
         int top;
 
-        long sheetOffset = this.animationTextures != null && !ScrFrameProperties.isCanvasPlaced(geometry.getFrameFlags(frameIndex))
+        long sheetOffset = this.animationTextures != null && !ScrFrameProperties.isCanvasPlaced(frameFlags)
                            ? this.findPlacementOffset(frameIndex, flipped)
                            : NO_PLACEMENT;
 
-        if (ScrFrameProperties.isCanvasPlaced(geometry.getFrameFlags(frameIndex)) || this.animationTextures != null && sheetOffset == NO_PLACEMENT) {
-            int canvasWidth = geometry.getCanvasWidth();
-            int canvasLeft = worldX * HdFrameGeometry.UNIT_SCALE - (flipped ? canvasWidth - canvasWidth / RenderAssets.HALF_DIVISOR
+        if (ScrFrameProperties.isCanvasPlaced(frameFlags) || this.animationTextures != null && sheetOffset == NO_PLACEMENT) {
+            SpriteFrame frame = layout.getFrame(frameIndex);
+            int canvasWidth = layout.getBoxWidth();
+            int canvasLeft = worldX * AnimTextureUtils.UNIT_SCALE - (flipped ? canvasWidth - canvasWidth / RenderAssets.HALF_DIVISOR
                                                                             : canvasWidth / RenderAssets.HALF_DIVISOR);
 
-            left = flipped ? canvasLeft + canvasWidth - geometry.getFrameXOffset(frameIndex) - geometry.getFrameWidth(frameIndex)
-                           : canvasLeft + geometry.getFrameXOffset(frameIndex);
-            top  = worldY * HdFrameGeometry.UNIT_SCALE - geometry.getCanvasHeight() / RenderAssets.HALF_DIVISOR +
-                   geometry.getFrameYOffset(frameIndex);
+            left = flipped ? canvasLeft + canvasWidth - frame.getX() - frame.getWidth()
+                           : canvasLeft + frame.getX();
+            top  = worldY * AnimTextureUtils.UNIT_SCALE - layout.getBoxHeight() / RenderAssets.HALF_DIVISOR + frame.getY();
         } else {
             int offset = sheetOffset != NO_PLACEMENT ? (int) sheetOffset : this.world.getFrameMapOffset(imageIndex, frameIndex, flipped);
 
-            left = (worldX + (short) offset) * HdFrameGeometry.UNIT_SCALE;
-            top  = (worldY + (short) (offset >>> PACKED_OFFSET_Y_SHIFT)) * HdFrameGeometry.UNIT_SCALE;
+            left = (worldX + (short) offset) * AnimTextureUtils.UNIT_SCALE;
+            top  = (worldY + (short) (offset >>> PACKED_OFFSET_Y_SHIFT)) * AnimTextureUtils.UNIT_SCALE;
         }
 
         return (long) left << ORIGIN_LEFT_SHIFT | top & DWORD_MASK;
@@ -2669,6 +2665,7 @@ public final class HdSceneRenderer implements SceneRenderer {
         }
 
         this.drawPostFogImages();
+        this.imageSet.endFrame();
         this.world.endExternalWorldPass();
     }
 
@@ -2729,9 +2726,8 @@ public final class HdSceneRenderer implements SceneRenderer {
         this.world.beginExternalWorldPass();
 
         this.sceneActive = true;
-        this.frameCounter++;
 
-        this.imageSet.beginFrame();
+        this.imageSet.beginFrame(this.streaming, this.imageUploadPreparation);
 
         this.fogRequested = false;
 
@@ -2819,17 +2815,6 @@ public final class HdSceneRenderer implements SceneRenderer {
         return target;
     }
 
-    /**
-     * Acquires an image with the scene's streaming budget and flushes pending vertices before an upload.
-     *
-     * @param imageIndex the image ID
-     * @return the prepared texture set, or {@code null} while streaming or when the image is absent
-     * @throws IOException if image preparation or upload fails
-     */
-    private @Nullable HdImageTextures acquireImage(int imageIndex) throws IOException {
-        return this.imageSet.acquire(imageIndex, this.streaming, UPLOAD_BUDGET_NANOSECONDS, this.frameCounter, this.imageUploadPreparation);
-    }
-
     private void beforeImageUpload() {
         this.flush();
 
@@ -2848,7 +2833,7 @@ public final class HdSceneRenderer implements SceneRenderer {
         int arrayIndex = this.megatileCount / ARRAY_LAYERS;
         int layer = this.megatileCount % ARRAY_LAYERS;
         DdsFile texture = this.assets.getMegatiles().getFrame(megatile);
-        TexelFormat format = HdImageLoader.getInternalFormat(texture, this.compressedTextures);
+        TexelFormat format = this.getUploadFormat(texture);
         TextureArray[] arrays = this.megatileArrays;
 
         if (arrays == null) {
@@ -2880,10 +2865,22 @@ public final class HdSceneRenderer implements SceneRenderer {
     }
 
     /**
+     * Returns the format a DDS texture is uploaded in: its S3TC blocks as they are where the device stores them, else decoded RGBA pixels.
+     *
+     * @param texture the texture
+     * @return the compressed format of the texture's blocks, or {@link TexelFormat#RGBA8} for decoded pixels
+     */
+    private @NotNull TexelFormat getUploadFormat(@NotNull DdsFile texture) {
+        TexelFormat format = this.compressedTextures ? AnimTextureUtils.toTexelFormat(texture.getFormat()) : null;
+
+        return format != null ? format : TexelFormat.RGBA8;
+    }
+
+    /**
      * Reads level {@code 0} of a DDS texture in an upload format: its compressed blocks, or its decoded RGBA pixels.
      *
      * @param texture the texture
-     * @param format  the upload format ({@link HdImageLoader#getInternalFormat(DdsFile, boolean)})
+     * @param format  the upload format ({@link #getUploadFormat})
      * @return the texels
      */
     private @NotNull ByteBuffer readLevel(@NotNull DdsFile texture, @NotNull TexelFormat format) {
@@ -2900,7 +2897,7 @@ public final class HdSceneRenderer implements SceneRenderer {
     }
 
     private @NotNull Texture uploadTexture(@NotNull DdsFile texture) {
-        TexelFormat format = HdImageLoader.getInternalFormat(texture, this.compressedTextures);
+        TexelFormat format = this.getUploadFormat(texture);
         Texture uploaded = this.device.createTexture(texture.getWidth(), texture.getHeight(), format, TextureSampling.LINEAR);
 
         uploaded.write(0, 0, texture.getWidth(), texture.getHeight(), this.readLevel(texture, format));
@@ -2910,7 +2907,8 @@ public final class HdSceneRenderer implements SceneRenderer {
         return uploaded;
     }
 
-    private void selectBatch(int mode, @Nullable SampledTexture texture, @Nullable Texture secondTexture, @Nullable Texture @Nullable [] layers) {
+    private void selectBatch(int mode, @Nullable SampledTexture texture, @Nullable SampledTexture secondTexture,
+                             @Nullable SampledTexture @Nullable [] layers) {
         if (this.batchMode == mode && this.batchTexture == texture && this.batchSecondTexture == secondTexture && this.batchLayers == layers) {
             return;
         }
@@ -3018,7 +3016,7 @@ public final class HdSceneRenderer implements SceneRenderer {
 
         if (this.lightingEnabled) {
             for (int layer = 0; layer < LIGHTING_LAYERS.length; layer++) {
-                Texture texture = this.batchLayers != null && layer < this.batchLayers.length ? this.batchLayers[layer] : null;
+                SampledTexture texture = this.batchLayers != null && layer < this.batchLayers.length ? this.batchLayers[layer] : null;
 
                 pass.setTexture(FIRST_LIGHTING_UNIT + layer, texture != null ? texture : this.blackTexture);
             }

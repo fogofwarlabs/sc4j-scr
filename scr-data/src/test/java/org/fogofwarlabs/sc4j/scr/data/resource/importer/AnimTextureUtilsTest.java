@@ -138,10 +138,12 @@ final class AnimTextureUtilsTest {
         diffuse.copyLevel(0, ByteBuffer.wrap(expected));
 
         ByteContent resident = AnimTextureUtils.createSheet(file).getLayer(LayerRoles.COLOR).getStorage().getLevel(0);
-        LayerStorage ranged = AnimTextureUtils.createSheet(file, files, ANIM_PATH).getLayer(LayerRoles.COLOR).getStorage();
+        LayerStorage ranged;
         byte[] read = new byte[expected.length];
 
         try (ContentReadContext context = ContentReadContext.open()) {
+            ranged = AnimTextureUtils.createSheet(files, ANIM_PATH, context).getLayer(LayerRoles.COLOR).getStorage();
+
             ranged.getLevel(0).readInto(context, MemorySegment.ofArray(read));
         }
 

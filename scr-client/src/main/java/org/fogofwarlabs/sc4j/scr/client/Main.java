@@ -34,7 +34,6 @@ import org.fogofwarlabs.sc4j.engine.client.platform.ClientPlatform;
 import org.fogofwarlabs.sc4j.engine.client.platform.GammaControl;
 import org.fogofwarlabs.sc4j.engine.client.render.GraphicsDevice;
 import org.fogofwarlabs.sc4j.engine.client.render.RenderTarget;
-import org.fogofwarlabs.sc4j.engine.client.render.SharedGraphicsContext;
 import org.fogofwarlabs.sc4j.engine.client.render.Texture;
 import org.fogofwarlabs.sc4j.engine.client.scene.LoadingService;
 import org.fogofwarlabs.sc4j.engine.client.ui.UiKey;
@@ -879,11 +878,6 @@ public final class Main implements PresentationSink {
      */
     private final @NotNull TextClipboard clipboard;
 
-    /**
-     * The graphics context of the HD image upload thread, sharing the window's objects, or {@code null} without one.
-     */
-    private @Nullable SharedGraphicsContext uploadContext;
-
     private @Nullable WorldRenderer renderer;
 
     /**
@@ -1380,8 +1374,6 @@ public final class Main implements PresentationSink {
         this.hostWindow  = null;
         this.inputMethod = null;
         this.clipboard   = new WindowClipboard(() -> this.hostWindow);
-
-        this.uploadContext = null;
 
         this.renderer = null;
 
@@ -2429,8 +2421,8 @@ public final class Main implements PresentationSink {
 
     /**
      * Opens the client on the engine client: takes its window, its graphics device and its pointer, selects the starting graphics quality by
-     * the device's video memory ({@link ClientOptions#getSceneQuality}), creates the world renderer, the shared upload context and the SC:R
-     * sections of the frame profile ({@link ClientProfile}), registers the frame profile command in the slash commands ({@link ProfileCommands}),
+     * the device's video memory ({@link ClientOptions#getSceneQuality}), creates the world renderer and the SC:R sections of the frame
+     * profile ({@link ClientProfile}), registers the frame profile command in the slash commands ({@link ProfileCommands}),
      * binds the window's input method to the edit controls ({@link InputMethod#install}) and adds the client-wide input handlers
      * ({@link #inputRecorder}, {@link #clientKeys}, {@link #leadingInput}); compositions and dropped files arrive as input events. The client's
      * scenes run the passes and render the frames ({@link ScrClientScene}); the engine client shell presents them.
@@ -2460,9 +2452,6 @@ public final class Main implements PresentationSink {
 
         this.applyDisplayPacing();
 
-        // A graphics context that shares the window's objects: the HD image set uploads its load there on a thread of its own, overlapping
-        // the render thread's work (null if it cannot be created: uploads stay here).
-        this.uploadContext = device.createSharedContext();
         this.renderer      = new WorldRenderer(device);
         this.clientProfile = new ClientProfile(client.getProfile(), client.getUpdateSection(), client.getDrawSection(), this.worldPass,
                                                this.worldSkin::getHdScene);
@@ -2769,7 +2758,6 @@ public final class Main implements PresentationSink {
                 () -> closeResource(this.clientContext),
                 () -> closeResource(this.openedInstallation),
                 () -> closeResource(this.renderer),
-                () -> closeResource(this.uploadContext),
                 () -> closeResource(this.session),
                 () -> closeResource(this.simulationWatchdog)
         );
@@ -5270,8 +5258,9 @@ public final class Main implements PresentationSink {
             // The client's one storage and one image set (ClientContext), both kept for the whole run.
             ClientContext context = this.requireClientContext();
 
-            images = new HdImageSet(context.getWork(), HdAnimations.load(context.getResources(), quality, this.options.getHdSkin()),
-                                    this.options.isHdLighting(), this.requireHostWindow().getGraphicsDevice(), this.uploadContext);
+            images = new HdImageSet(this.requireSceneClient().getUploads(),
+                                    HdAnimations.load(context.getResources(), quality, this.options.getHdSkin()),
+                                    this.options.isHdLighting());
             context.setHdImages(images);
         } catch (IOException | RuntimeException exception) {
             this.setAssetWarning("HD renderer unavailable: " + exception.getMessage());
