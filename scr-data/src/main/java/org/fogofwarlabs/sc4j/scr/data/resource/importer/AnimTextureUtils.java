@@ -5,6 +5,7 @@ import org.fogofwarlabs.sc4j.engine.resource.ResourceFiles;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.BlockStorage;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.LayerRole;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.LayerRoles;
+import org.fogofwarlabs.sc4j.engine.resource.graphics.LayerStorage;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.SheetLayer;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteFrame;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteLayout;
@@ -25,11 +26,12 @@ import java.util.Map;
 
 /**
  * Imports a single-entry HD anim ({@code anim/main_NNN.anim}) as an engine {@link SpriteSheet}. The entry's canvas is the frame box with the
- * anchor at its center, each frame keeps its rectangle and atlas position, and its flags are the {@link ScrFrameProperties#FLAGS} values. Each
- * DDS layer of a known name becomes a {@link BlockStorage} layer of its role ({@code diffuse} {@link LayerRoles#COLOR}, {@code teamcolor}
- * {@link LayerRoles#TEAM_MASK}, the others {@link ScrLayerRoles}) with all its mip levels and its blocks as they are; layers of other names are
- * left out. The layout is in scale-{@value #UNIT_SCALE} pixels, {@value #UNIT_SCALE} units per pixel; an HD2 anim (scale {@code 2}) holds its
- * textures at half the resolution of the atlas.
+ * anchor at its center, each frame keeps its rectangle and atlas position, and its flags are the {@link ScrFrameProperties#FLAGS} values; a
+ * rectangle that leaves the atlas is cut at the right and bottom edges of the atlas. Each DDS layer of a known name becomes a
+ * {@link BlockStorage} layer of its role ({@code diffuse} {@link LayerRoles#COLOR}, {@code teamcolor} {@link LayerRoles#TEAM_MASK}, the others
+ * {@link ScrLayerRoles}) with all its mip levels and its blocks as they are; layers of other names and layers whose aspect ratio differs from
+ * the atlas's are left out. The layout is in scale-{@value #UNIT_SCALE} pixels, {@value #UNIT_SCALE} units per pixel; an HD2 anim (scale
+ * {@code 2}) holds its textures at half the resolution of the atlas.
  */
 public final class AnimTextureUtils {
     /**
@@ -73,7 +75,7 @@ public final class AnimTextureUtils {
      *
      * @param file the HD anim
      * @return the created {@link SpriteSheet} instance
-     * @throws IOException if the anim is not a single-entry anim of a scale dividing {@value #UNIT_SCALE}, has no layer of a known name, a layer is not a block-compressed DDS texture or the frames or layers do not fit the atlas
+     * @throws IOException if the anim is not a single-entry anim of a scale dividing {@value #UNIT_SCALE}, has no layer of a known name or a layer is not a block-compressed DDS texture
      */
     public static @NotNull SpriteSheet createSheet(@NotNull AnimFile file) throws IOException {
         return createSheet(file, (texture, level) -> ByteContent.wrap(texture.getLevel(level)));
@@ -87,7 +89,7 @@ public final class AnimTextureUtils {
      * @param path    the path of the anim's file
      * @param context the context of the read
      * @return the created {@link SpriteSheet} instance
-     * @throws IOException if the file cannot be read, the anim is not a single-entry anim of a scale dividing {@value #UNIT_SCALE}, has no layer of a known name, a layer is not a block-compressed DDS texture or the frames or layers do not fit the atlas
+     * @throws IOException if the file cannot be read, the anim is not a single-entry anim of a scale dividing {@value #UNIT_SCALE}, has no layer of a known name or a layer is not a block-compressed DDS texture
      */
     public static @NotNull SpriteSheet createSheet(@NotNull ResourceFiles files, @NotNull String path, @NotNull ContentReadContext context) throws IOException {
         AnimFile file = AnimFile.parse(context.openShared(files, path).readAllBytes());
@@ -134,20 +136,26 @@ public final class AnimTextureUtils {
         }
 
         // The atlas covers the colour layer, else the first layer.
-        SheetLayer atlas = layers.containsKey(LayerRoles.COLOR) ? layers.get(LayerRoles.COLOR) : layers.values().iterator().next();
+        LayerStorage atlas = (layers.containsKey(LayerRoles.COLOR) ? layers.get(LayerRoles.COLOR) : layers.values().iterator().next()).getStorage();
         int unitsPerTexel = UNIT_SCALE / file.getScale();
+        int atlasWidth = atlas.getWidth() * unitsPerTexel;
+        int atlasHeight = atlas.getHeight() * unitsPerTexel;
+
+        layers.values().removeIf(layer -> !hasSameAspectRatio(layer.getStorage(), atlas));
 
         try {
-            SpriteLayout.Builder layout = SpriteLayout.builder(entry.getWidth(), entry.getHeight(),
-                                                               atlas.getStorage().getWidth() * unitsPerTexel,
-                                                               atlas.getStorage().getHeight() * unitsPerTexel)
+            SpriteLayout.Builder layout = SpriteLayout.builder(entry.getWidth(), entry.getHeight(), atlasWidth, atlasHeight)
                                                       .setUnitsPerPixel(UNIT_SCALE)
                                                       .setAnchor(entry.getWidth() / HALF_DIVISOR, entry.getHeight() / HALF_DIVISOR);
 
             for (int frame = 0; frame < entry.getFrameCount(); frame++) {
+                int atlasX = Math.min(entry.getFrameX(frame), atlasWidth);
+                int atlasY = Math.min(entry.getFrameY(frame), atlasHeight);
+
                 layout.addFrame(new SpriteFrame(entry.getFrameXOffset(frame), entry.getFrameYOffset(frame),
-                                                entry.getFrameWidth(frame), entry.getFrameHeight(frame),
-                                                entry.getFrameX(frame), entry.getFrameY(frame)));
+                                                Math.min(entry.getFrameWidth(frame), atlasWidth - atlasX),
+                                                Math.min(entry.getFrameHeight(frame), atlasHeight - atlasY),
+                                                atlasX, atlasY));
                 layout.setValue(ScrFrameProperties.FLAGS, frame, entry.getFrameFlags(frame));
             }
 
@@ -155,6 +163,10 @@ public final class AnimTextureUtils {
         } catch (IllegalArgumentException exception) {
             throw Exceptions.newIOException(exception, "Invalid HD anim frames or layers: {0}", exception.getMessage());
         }
+    }
+
+    private static boolean hasSameAspectRatio(@NotNull LayerStorage first, @NotNull LayerStorage second) {
+        return (long) first.getWidth() * second.getHeight() == (long) first.getHeight() * second.getWidth();
     }
 
     private static @NotNull BlockStorage createStorage(@NotNull DdsFile texture, @NotNull String layerName, @NotNull LevelContents contents) throws IOException {

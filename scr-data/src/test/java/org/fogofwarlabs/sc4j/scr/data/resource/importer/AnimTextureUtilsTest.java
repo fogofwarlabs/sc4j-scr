@@ -157,11 +157,33 @@ final class AnimTextureUtilsTest {
     }
 
     @Test
-    void create_sheet_should_reject_a_frame_that_leaves_the_atlas() {
-        List<int[]> frames = List.of(new int[]{ATLAS_WIDTH - 4, 0, 0, 0, 8, 8, 0});
+    void create_sheet_should_cut_a_frame_that_leaves_the_atlas() throws IOException {
+        List<int[]> frames = List.of(new int[]{ATLAS_WIDTH - 4, 2, 1, 3, 8, 8, 0}, new int[]{ATLAS_WIDTH + 4, 0, 0, 0, 8, 8, 0});
+        SpriteLayout layout = AnimTextureUtils.createSheet(AnimFile.parse(encodeAnim(HD_SCALE, frames, ATLAS_WIDTH, ATLAS_HEIGHT))).getLayout();
+        SpriteFrame cut = layout.getFrame(0);
 
-        Assertions.assertThrows(IOException.class,
-                                () -> AnimTextureUtils.createSheet(AnimFile.parse(encodeAnim(HD_SCALE, frames, ATLAS_WIDTH, ATLAS_HEIGHT))));
+        Assertions.assertEquals(ATLAS_WIDTH - 4, cut.getAtlasX());
+        Assertions.assertEquals(2, cut.getAtlasY());
+        Assertions.assertEquals(1, cut.getX());
+        Assertions.assertEquals(3, cut.getY());
+        Assertions.assertEquals(4, cut.getWidth());
+        Assertions.assertEquals(ATLAS_HEIGHT - 2, cut.getHeight());
+        Assertions.assertTrue(layout.getFrame(1).isEmpty());
+    }
+
+    @Test
+    void create_sheet_should_leave_out_a_layer_of_another_aspect_ratio() throws IOException {
+        Map<String, byte[]> layers = new LinkedHashMap<>();
+
+        layers.put("teamcolor", encodeTexture(ATLAS_HEIGHT, ATLAS_HEIGHT, (byte) 0x80));
+        layers.put("diffuse", encodeTexture(ATLAS_WIDTH, ATLAS_HEIGHT, (byte) 0x40));
+        layers.put("normal", encodeTexture(ATLAS_WIDTH / 2, ATLAS_HEIGHT / 2, (byte) 0x10));
+
+        AnimFile file = AnimFile.parse(ImageFileWriterUtils.encodeAnim(HD_SCALE, CANVAS_WIDTH, CANVAS_HEIGHT, FRAMES, layers));
+        SpriteSheet sheet = AnimTextureUtils.createSheet(file);
+
+        Assertions.assertEquals(List.of(LayerRoles.COLOR, ScrLayerRoles.NORMAL), sheet.getLayers().stream().map(SheetLayer::getRole).toList());
+        Assertions.assertEquals(ATLAS_WIDTH, sheet.getLayout().getAtlasWidth());
     }
 
     @Test
