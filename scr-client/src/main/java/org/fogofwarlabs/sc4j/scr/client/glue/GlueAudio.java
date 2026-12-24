@@ -3,6 +3,8 @@ package org.fogofwarlabs.sc4j.scr.client.glue;
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
 import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.engine.client.audio.*;
+import org.fogofwarlabs.sc4j.engine.resource.audio.EncodedSound;
+import org.fogofwarlabs.sc4j.engine.resource.audio.SoundClip;
 import org.fogofwarlabs.sc4j.scr.client.audio.ClientAudio;
 import org.fogofwarlabs.sc4j.scr.client.audio.Music;
 import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceProvider;
@@ -11,6 +13,8 @@ import org.jetbrains.annotations.Nullable;
 
 import java.io.Closeable;
 import java.io.IOException;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -206,7 +210,7 @@ public final class GlueAudio implements AutoCloseable {
      * @throws IllegalStateException if a device operation fails
      */
     private @Nullable PlayingSound playContents(@NotNull ClientAudio output, byte @NotNull [] contents) throws IOException {
-        WaveData wave = output.getSoundDecoder().decode(contents);
+        SoundClip clip = output.getSoundCodecs().decode(EncodedSound.of(contents));
         SoundChannels current = this.channels;
 
         if (current == null) {
@@ -214,7 +218,7 @@ public final class GlueAudio implements AutoCloseable {
             this.channels = current;
         }
 
-        return current.play(GLUE_CUE, output.getMixer().createBuffer(wave.toSoundClip()), true, ClientAudio.getGain(FULL_VOLUME), CENTER);
+        return current.play(GLUE_CUE, output.getMixer().createBuffer(clip), true, ClientAudio.getGain(FULL_VOLUME), CENTER);
     }
 
     /**
@@ -297,7 +301,11 @@ public final class GlueAudio implements AutoCloseable {
             return;
         }
 
-        stream.queue(new WaveData(channels, sampleRate, Short.SIZE, samples).toSoundClip(), ClientAudio.getGain(FULL_VOLUME));
+        short[] pcm = new short[samples.length / Short.BYTES];
+
+        ByteBuffer.wrap(samples).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer().get(pcm);
+
+        stream.queue(new SoundClip(sampleRate, channels, pcm), ClientAudio.getGain(FULL_VOLUME));
     }
 
     /**

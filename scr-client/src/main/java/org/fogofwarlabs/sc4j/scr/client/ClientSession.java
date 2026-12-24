@@ -8,7 +8,6 @@ import org.fogofwarlabs.sc4j.base.work.ComputeLane;
 import org.fogofwarlabs.sc4j.base.work.WorkScope;
 import org.fogofwarlabs.sc4j.engine.animation.effect.SoundEffectListener;
 import org.fogofwarlabs.sc4j.engine.client.audio.PlayingSound;
-import org.fogofwarlabs.sc4j.engine.client.audio.SoundDecoder;
 import org.fogofwarlabs.sc4j.engine.client.host.HostTickClock;
 import org.fogofwarlabs.sc4j.engine.client.host.MonotonicHostTickClock;
 import org.fogofwarlabs.sc4j.engine.command.CommandRegistry;
@@ -22,6 +21,7 @@ import org.fogofwarlabs.sc4j.engine.net.game.NetworkGame;
 import org.fogofwarlabs.sc4j.engine.profile.ProfileSection;
 import org.fogofwarlabs.sc4j.engine.profile.ProfileSource;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceTypes;
+import org.fogofwarlabs.sc4j.engine.resource.audio.SoundCodecs;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.Palette;
 import org.fogofwarlabs.sc4j.engine.session.*;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
@@ -1393,9 +1393,9 @@ public final class ClientSession implements AutoCloseable {
      */
     private @NotNull LongSupplier interfaceClock;
     /**
-     * The decoder of the sound files of the client platform, which the sound playback of the next start decodes with ({@link #setSoundDecoder}).
+     * The codecs of the sound files of the client platform, which the sound playback of the next start decodes with ({@link #setSoundCodecs}).
      */
-    private @NotNull SoundDecoder soundDecoder;
+    private @NotNull SoundCodecs soundCodecs;
 
     private @Nullable HostTiming hostTiming;
     /**
@@ -1620,7 +1620,7 @@ public final class ClientSession implements AutoCloseable {
 
         this.hostTickClock  = new MonotonicHostTickClock();
         this.interfaceClock = () -> System.nanoTime() / NANOSECONDS_PER_MILLISECOND;
-        this.soundDecoder   = SoundDecoder.WAVE;
+        this.soundCodecs    = SoundCodecs.WAVE;
 
         this.hostTiming = null;
         this.watchdog   = null;
@@ -2316,13 +2316,13 @@ public final class ClientSession implements AutoCloseable {
     }
 
     /**
-     * Sets the decoder of the sound files of the client platform (WAVE, Ogg Vorbis), which the sound playback of the next replay startup decodes
-     * with. A session that is not given one decodes WAVE files only ({@link SoundDecoder#WAVE}).
+     * Sets the codecs of the sound files of the client platform (WAVE, Ogg Vorbis), which the sound playback of the next replay startup decodes
+     * with. A session that is not given them decodes WAVE files only ({@link SoundCodecs#WAVE}).
      *
-     * @param soundDecoder the platform's sound decoder
+     * @param soundCodecs the platform's sound codecs
      */
-    public void setSoundDecoder(@NotNull SoundDecoder soundDecoder) {
-        this.soundDecoder = soundDecoder;
+    public void setSoundCodecs(@NotNull SoundCodecs soundCodecs) {
+        this.soundCodecs = soundCodecs;
     }
 
     /**
@@ -3070,7 +3070,7 @@ public final class ClientSession implements AutoCloseable {
 
             // One set of sound channels per session; a restart reuses it.
             if (this.soundPlayback == null) {
-                this.soundPlayback = new ClientSoundPlayback(this.soundDecoder, this.soundFiles, this.audio);
+                this.soundPlayback = new ClientSoundPlayback(this.soundCodecs, this.soundFiles, this.audio);
                 this.soundPlayback.setSoundSection(this.soundSection);
             }
 
