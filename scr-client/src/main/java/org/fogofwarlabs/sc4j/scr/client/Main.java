@@ -3570,7 +3570,7 @@ public final class Main implements PresentationSink {
      * @return the created {@link ClientAudio} instance
      */
     private @NotNull ClientAudio createClientAudio(@NotNull SceneClient client) {
-        return new ClientAudio(client.getAudio(), this.platform.getSoundDecoder(), this.options.getOptionStore().getOptions());
+        return new ClientAudio(client.getAudio(), this.platform.getSoundCodecs(), this.options.getOptionStore().getOptions());
     }
 
     /**
@@ -4180,7 +4180,7 @@ public final class Main implements PresentationSink {
 
                 loadedSession.setHostTickClock(tickClock != null ? tickClock : new MonotonicHostTickClock());
                 loadedSession.setInterfaceClock(this::getSceneTime);
-                loadedSession.setSoundDecoder(this.platform.getSoundDecoder());
+                loadedSession.setSoundCodecs(this.platform.getSoundCodecs());
                 loadedSession.setMessageLayout(MessageAreaUtils.createTextLayout(client.getGameFonts().getFont(InterfaceFonts.NORMAL),
                                                                                  () -> ConsoleLayout.INTERFACE_WIDTH - MESSAGE_TEXT_WIDTH_RESERVE));
 

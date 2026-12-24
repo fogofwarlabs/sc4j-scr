@@ -4,8 +4,8 @@ import org.fogofwarlabs.sc4j.engine.app.SceneClient;
 import org.fogofwarlabs.sc4j.engine.app.SettingVolume;
 import org.fogofwarlabs.sc4j.engine.client.audio.AudioBus;
 import org.fogofwarlabs.sc4j.engine.client.audio.AudioMixer;
-import org.fogofwarlabs.sc4j.engine.client.audio.SoundDecoder;
 import org.fogofwarlabs.sc4j.engine.client.audio.VolumeSource;
+import org.fogofwarlabs.sc4j.engine.resource.audio.SoundCodecs;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues;
 import org.fogofwarlabs.sc4j.scr.client.configuration.ScrOptions;
 import org.jetbrains.annotations.NotNull;
@@ -38,7 +38,7 @@ public final class ClientAudio {
 
 
     private final @NotNull AudioMixer mixer;
-    private final @NotNull SoundDecoder decoder;
+    private final @NotNull SoundCodecs codecs;
 
     private final @NotNull AudioBus musicBus;
     private final @NotNull AudioBus effectsBus;
@@ -53,12 +53,12 @@ public final class ClientAudio {
      * ({@link ScrOptions#SOUND_EFFECTS_ENABLED}).
      *
      * @param mixer   the mixer: the engine client's, or a test's own
-     * @param decoder the decoder of the sound files (WAVE, Ogg Vorbis), the client platform's
+     * @param codecs  the codecs of the sound files (WAVE, Ogg Vorbis), the client platform's
      * @param options the client's options, of {@link ScrOptions#SCHEMA}
      * @throws IllegalArgumentException if the options have no volume or switch option of the music or the sound effects
      */
-    public ClientAudio(@NotNull AudioMixer mixer, @NotNull SoundDecoder decoder, @NotNull SettingValues options) {
-        this(mixer, decoder,
+    public ClientAudio(@NotNull AudioMixer mixer, @NotNull SoundCodecs codecs, @NotNull SettingValues options) {
+        this(mixer, codecs,
              new SettingVolume(options, ScrOptions.MUSIC_VOLUME, ScrOptions.MUSIC_ENABLED),
              new SettingVolume(options, ScrOptions.SOUND_EFFECTS_VOLUME, ScrOptions.SOUND_EFFECTS_ENABLED));
     }
@@ -67,14 +67,14 @@ public final class ClientAudio {
      * Creates a {@link ClientAudio} instance with the music and sound effect buses on a mixer, which stays its owner's, and their volumes.
      *
      * @param mixer         the mixer: the engine client's, or a test's own
-     * @param decoder       the decoder of the sound files (WAVE, Ogg Vorbis), the client platform's
+     * @param codecs        the codecs of the sound files (WAVE, Ogg Vorbis), the client platform's
      * @param musicVolume   the music volume, which the music follows
      * @param effectsVolume the sound effects volume, which the engine client binds the sound effects bus to
      */
-    public ClientAudio(@NotNull AudioMixer mixer, @NotNull SoundDecoder decoder,
+    public ClientAudio(@NotNull AudioMixer mixer, @NotNull SoundCodecs codecs,
                        @NotNull VolumeSource musicVolume, @NotNull VolumeSource effectsVolume) {
-        this.mixer   = mixer;
-        this.decoder = decoder;
+        this.mixer  = mixer;
+        this.codecs = codecs;
 
         this.musicBus   = mixer.createBus();
         this.effectsBus = mixer.createBus();
@@ -91,10 +91,10 @@ public final class ClientAudio {
     }
 
     /**
-     * @return the decoder of the sound files (WAVE, Ogg Vorbis), the client platform's
+     * @return the codecs of the sound files (WAVE, Ogg Vorbis), the client platform's
      */
-    public @NotNull SoundDecoder getSoundDecoder() {
-        return this.decoder;
+    public @NotNull SoundCodecs getSoundCodecs() {
+        return this.codecs;
     }
 
     /**
