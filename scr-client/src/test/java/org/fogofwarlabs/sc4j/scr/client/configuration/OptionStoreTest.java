@@ -1,6 +1,8 @@
 package org.fogofwarlabs.sc4j.scr.client.configuration;
 
+import org.fogofwarlabs.sc4j.manifest.settings.DisplayMode;
 import org.fogofwarlabs.sc4j.manifest.settings.EngineSettings;
+import org.fogofwarlabs.sc4j.manifest.settings.VsyncMode;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesException;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.SoundPathResolver;
@@ -45,7 +47,7 @@ final class OptionStoreTest {
     void create_defaults_should_keep_the_given_engine_settings() {
         SettingValues engineSettings = OptionStore.createDefaults().getEngineSettings();
 
-        engineSettings.set(EngineSettings.WINDOW_MODE, "fullscreen");
+        engineSettings.set(EngineSettings.WINDOW_MODE, DisplayMode.FULLSCREEN);
 
         OptionStore store = OptionStore.createDefaults(engineSettings);
 
@@ -70,7 +72,7 @@ final class OptionStoreTest {
         options.set(ScrOptions.AUDIO_SET, SoundPathResolver.AudioSet.CLASSIC);
         options.set(ScrOptions.SOUND_EFFECTS_VOLUME, WRITTEN_SOUND_EFFECTS_VOLUME);
         options.set(ScrOptions.MUSIC_ENABLED, false);
-        store.getEngineSettings().set(EngineSettings.VSYNC, "adaptive");
+        store.getEngineSettings().set(EngineSettings.VSYNC, VsyncMode.ADAPTIVE);
         store.getEngineSettings().set(EngineSettings.WINDOW_MODE, OptionStore.toWindowModeChoice(GraphicsSettings.WINDOWED_FULLSCREEN));
 
         Assertions.assertEquals(CHANGED_VALUE_COUNT, options.getChangeCount() + store.getEngineSettings().getChangeCount(),
@@ -98,14 +100,14 @@ final class OptionStoreTest {
         OptionStore store = OptionStore.createDefaults();
         SettingValues engineSettings = store.getEngineSettings();
 
-        engineSettings.set(EngineSettings.VSYNC, "adaptive");
-        engineSettings.set(EngineSettings.WINDOW_MODE, "borderless");
+        engineSettings.set(EngineSettings.VSYNC, VsyncMode.ADAPTIVE);
+        engineSettings.set(EngineSettings.WINDOW_MODE, DisplayMode.BORDERLESS);
 
         Assertions.assertEquals(GraphicsSettings.Vsync.ADAPTIVE, store.getVsync());
         Assertions.assertEquals(GraphicsSettings.WINDOWED_FULLSCREEN, store.getWindowMode());
 
-        engineSettings.set(EngineSettings.VSYNC, "on");
-        engineSettings.set(EngineSettings.WINDOW_MODE, "fullscreen");
+        engineSettings.set(EngineSettings.VSYNC, VsyncMode.ON);
+        engineSettings.set(EngineSettings.WINDOW_MODE, DisplayMode.FULLSCREEN);
 
         Assertions.assertEquals(GraphicsSettings.Vsync.ON, store.getVsync());
         Assertions.assertEquals(GraphicsSettings.FULLSCREEN, store.getWindowMode());
@@ -113,8 +115,8 @@ final class OptionStoreTest {
 
     @Test
     void to_window_mode_choice_should_clamp_a_mode_outside_the_choices() {
-        Assertions.assertEquals("borderless", OptionStore.toWindowModeChoice(GraphicsSettings.WINDOWED_FULLSCREEN));
-        Assertions.assertEquals("fullscreen", OptionStore.toWindowModeChoice(WINDOW_MODE_PAST_THE_CHOICES));
-        Assertions.assertEquals("windowed", OptionStore.toWindowModeChoice(-WINDOW_MODE_PAST_THE_CHOICES));
+        Assertions.assertEquals(DisplayMode.BORDERLESS, OptionStore.toWindowModeChoice(GraphicsSettings.WINDOWED_FULLSCREEN));
+        Assertions.assertEquals(DisplayMode.FULLSCREEN, OptionStore.toWindowModeChoice(WINDOW_MODE_PAST_THE_CHOICES));
+        Assertions.assertEquals(DisplayMode.WINDOWED, OptionStore.toWindowModeChoice(-WINDOW_MODE_PAST_THE_CHOICES));
     }
 }

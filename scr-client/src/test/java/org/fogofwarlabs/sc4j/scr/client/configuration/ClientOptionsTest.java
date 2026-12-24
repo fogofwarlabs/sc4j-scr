@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.client.configuration;
 
 import org.fogofwarlabs.sc4j.manifest.settings.EngineSettings;
+import org.fogofwarlabs.sc4j.manifest.settings.VsyncMode;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesException;
 import org.fogofwarlabs.sc4j.scr.client.audio.SoundSettings;
 import org.fogofwarlabs.sc4j.scr.client.ui.input.HotkeyBindingsUtils;
@@ -476,7 +477,7 @@ final class ClientOptionsTest {
         store.getOptions().set(ScrOptions.GAME_SPEED, CHANGED_GAME_SPEED);
         store.getOptions().set(ScrOptions.MOUSE_CONFINE, false);
         store.getOptions().set(ScrOptions.HOTKEYS, HotkeyBindingsUtils.toBindings(keys));
-        store.getEngineSettings().set(EngineSettings.VSYNC, "adaptive");
+        store.getEngineSettings().set(EngineSettings.VSYNC, VsyncMode.ADAPTIVE);
         store.getEngineSettings().set(EngineSettings.WINDOW_MODE, OptionStore.toWindowModeChoice(GraphicsSettings.WINDOWED_FULLSCREEN));
 
         Assertions.assertEquals(CHANGED_SOUND_EFFECTS_VOLUME, options.getSoundSettings().getSoundEffectsVolume());
@@ -494,7 +495,7 @@ final class ClientOptionsTest {
         OptionStore store = ClientLaunchScenario.createStore(SAVED_OPTIONS);
         InstallLayout layout = ClientLaunchScenario.createLayout(Path.of(""));
 
-        store.getEngineSettings().set(EngineSettings.VSYNC, "adaptive");
+        store.getEngineSettings().set(EngineSettings.VSYNC, VsyncMode.ADAPTIVE);
 
         ClientOptions fromOptions = ClientLaunchScenario.createOptions(layout, store);
 
