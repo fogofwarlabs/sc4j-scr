@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.scr.render.hd;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
 import org.fogofwarlabs.sc4j.engine.client.render.*;
+import org.fogofwarlabs.sc4j.engine.resource.texel.TexelFormat;
 import org.fogofwarlabs.sc4j.scr.render.OverlayPass;
 import org.fogofwarlabs.sc4j.scr.render.WorldRenderer;
 import org.jetbrains.annotations.NotNull;
@@ -339,7 +340,7 @@ final class HdLighting implements AutoCloseable {
     }
 
     private static @NotNull Texture createTarget(@NotNull GraphicsDevice device, int width, int height) {
-        return device.createTexture(width, height, TextureFormat.RGBA8, TextureSampling.LINEAR);
+        return device.createTexture(width, height, TexelFormat.RGBA8, TextureSampling.LINEAR);
     }
 
     private static void putTileVertex(@NotNull FloatBuffer vertices, float horizontal, float vertical, float offset, float count) {
@@ -423,7 +424,7 @@ final class HdLighting implements AutoCloseable {
             this.tileVertexBuffer = device.createVertexBuffer(VertexLayout.of(VECTOR_COMPONENTS, VECTOR_COMPONENTS, VECTOR_COMPONENTS),
                                                               VertexBufferUsage.STREAM);
 
-            this.lightTexture = device.createTextureBuffer(TextureFormat.RGBA32F);
+            this.lightTexture = device.createTextureBuffer(TexelFormat.RGBA32F);
 
             this.lights           = new float[INITIAL_LIGHT_CAPACITY * LIGHT_FLOATS];
             this.lightCount       = 0;

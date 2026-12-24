@@ -1,7 +1,10 @@
 package org.fogofwarlabs.sc4j.scr.data.resource.importer;
 
+import org.fogofwarlabs.sc4j.engine.resource.graphics.LayerRoles;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.PixelFormat;
+import org.fogofwarlabs.sc4j.engine.resource.graphics.PixelStorage;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteFrame;
+import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteLayout;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet;
 import org.fogofwarlabs.sc4j.scr.data.format.image.GrpFile;
 import org.junit.jupiter.api.Assertions;
@@ -30,29 +33,27 @@ final class GrpSheetUtilsTest {
         contents.putShort((short) 2).put((byte) 0x42).put((byte) 7).put((byte) 0).put((byte) 0);
 
         SpriteSheet sheet = GrpSheetUtils.createSheet(GrpFile.parse(contents.array()));
-        SpriteFrame first = sheet.getFrame(0);
-        SpriteFrame third = sheet.getFrame(2);
+        SpriteLayout layout = sheet.getLayout();
+        PixelStorage pixels = (PixelStorage) sheet.getLayer(LayerRoles.COLOR).getStorage();
+        SpriteFrame first = layout.getFrame(0);
+        SpriteFrame third = layout.getFrame(2);
 
-        Assertions.assertEquals(5, sheet.getWidth());
-        Assertions.assertEquals(3, sheet.getHeight());
-        Assertions.assertEquals(2, sheet.getAnchorX());
-        Assertions.assertEquals(1, sheet.getAnchorY());
-        Assertions.assertEquals(3, sheet.getFrameCount());
-        Assertions.assertEquals(PixelFormat.INDEXED_8, sheet.getColor().getFormat());
-        Assertions.assertEquals(5, sheet.getColor().getLength());
+        Assertions.assertEquals(5, layout.getBoxWidth());
+        Assertions.assertEquals(3, layout.getBoxHeight());
+        Assertions.assertEquals(2, layout.getAnchorX());
+        Assertions.assertEquals(1, layout.getAnchorY());
+        Assertions.assertEquals(3, layout.getFrameCount());
+        Assertions.assertEquals(PixelFormat.INDEXED_8, pixels.getPixelFormat());
         Assertions.assertEquals(1, first.getX());
         Assertions.assertEquals(1, first.getY());
         Assertions.assertEquals(3, first.getWidth());
-        Assertions.assertEquals(first.getPixelOffset(), sheet.getFrame(1).getPixelOffset());
-        Assertions.assertEquals(3, third.getPixelOffset());
         Assertions.assertEquals(2, third.getY());
-        Assertions.assertEquals(4, sheet.getColor().getValue(first.getPixelOffset()));
-        Assertions.assertEquals(6, sheet.getColor().getValue(first.getPixelOffset() + 2));
-        Assertions.assertEquals(7, sheet.getColor().getValue(third.getPixelOffset() + 1));
-        Assertions.assertFalse(GrpSheetUtils.isPreviousFrameRepeated(sheet, 0));
-        Assertions.assertTrue(GrpSheetUtils.isPreviousFrameRepeated(sheet, 1));
-        Assertions.assertFalse(GrpSheetUtils.isPreviousFrameRepeated(sheet, 2));
-        Assertions.assertNull(sheet.getTeamMask());
-        Assertions.assertNull(sheet.getShadow());
+        Assertions.assertTrue(first.hasSamePixels(layout.getFrame(1)));
+        Assertions.assertFalse(layout.getFrame(1).hasSamePixels(third));
+        Assertions.assertEquals(4, pixels.getValue(first.getAtlasX(), first.getAtlasY()));
+        Assertions.assertEquals(6, pixels.getValue(first.getAtlasX() + 2, first.getAtlasY()));
+        Assertions.assertEquals(7, pixels.getValue(third.getAtlasX(), third.getAtlasY()));
+        Assertions.assertEquals(7, pixels.getValue(third.getAtlasX() + 1, third.getAtlasY()));
+        Assertions.assertEquals(1, sheet.getLayers().size());
     }
 }

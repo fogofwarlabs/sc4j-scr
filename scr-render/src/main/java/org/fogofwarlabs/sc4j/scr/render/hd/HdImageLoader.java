@@ -2,16 +2,26 @@ package org.fogofwarlabs.sc4j.scr.render.hd;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.work.WorkLane;
-import org.fogofwarlabs.sc4j.engine.client.render.TextureFormat;
-import org.fogofwarlabs.sc4j.engine.resource.graphics.CompressedTexture;
-import org.fogofwarlabs.sc4j.engine.resource.graphics.TextureSheet;
+import org.fogofwarlabs.sc4j.engine.resource.graphics.FrameValues;
+import org.fogofwarlabs.sc4j.engine.resource.graphics.LayerRole;
+import org.fogofwarlabs.sc4j.engine.resource.graphics.LayerRoles;
+import org.fogofwarlabs.sc4j.engine.resource.graphics.LayerStorage;
+import org.fogofwarlabs.sc4j.engine.resource.graphics.SheetLayer;
+import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteLayout;
+import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet;
+import org.fogofwarlabs.sc4j.engine.resource.texel.ByteContent;
+import org.fogofwarlabs.sc4j.engine.resource.texel.ContentReadContext;
+import org.fogofwarlabs.sc4j.engine.resource.texel.TexelDecoder;
+import org.fogofwarlabs.sc4j.engine.resource.texel.TexelFormat;
 import org.fogofwarlabs.sc4j.scr.data.format.image.DdsFile;
-import org.fogofwarlabs.sc4j.scr.data.resource.importer.AnimTextureUtils;
+import org.fogofwarlabs.sc4j.scr.data.resource.importer.ScrFrameProperties;
+import org.fogofwarlabs.sc4j.scr.data.resource.importer.ScrLayerRoles;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.lwjgl.system.MemoryUtil;
 
 import java.io.IOException;
+import java.lang.foreign.MemorySegment;
 import java.nio.ByteBuffer;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
@@ -25,15 +35,18 @@ import java.util.concurrent.Future;
  * Reads and prepares HD image textures on a limited view of the background lane for upload on the render thread: the view leaves one thread of
  * the lane to the other background work, so that work never waits behind a whole HD load.
  * <p>
- * Preparing an image reads its {@code .anim} from CASC, parses it and copies the level-{@code 0} data of the diffuse, team-color and (for the lit
- * path) emissive, normal, specular and AO/depth layers into native buffers in their upload format (compressed blocks when the driver supports S3TC,
- * decoded RGBA otherwise). The upload stays on the render thread. Results are keyed by image and lighting path.
+ * Preparing an image loads its sprite sheet from the provider and reads the level-{@code 0} data of the diffuse, team-color and (for the lit path)
+ * emissive, normal, specular and AO/depth layers into native buffers in their upload format (compressed blocks when the driver supports S3TC,
+ * decoded RGBA otherwise), the layers of one anim file in one read of the file. The upload stays on the render thread. Results are keyed by
+ * image and lighting path.
  */
 final class HdImageLoader {
     /**
-     * The emissive, normal, specular and AO/depth layer names of the lit path.
+     * The emissive, normal, specular and AO/depth layer roles of the lit path.
      */
-    static final @NotNull String @NotNull [] LIGHTING_LAYERS = {"emissive", "normal", "specular", "ao_depth"};
+    static final @NotNull LayerRole @NotNull [] LIGHTING_LAYERS = {
+            ScrLayerRoles.EMISSIVE, ScrLayerRoles.NORMAL, ScrLayerRoles.SPECULAR, ScrLayerRoles.AO_DEPTH
+    };
     /**
      * The positions of the normal, specular and AO/depth layers in {@link #LIGHTING_LAYERS}.
      */
@@ -60,20 +73,9 @@ final class HdImageLoader {
     static final int UNLIT_LAYER = FIRST_LIGHTING_LAYER + LIGHTING_LAYERS.length;
 
     /**
-     * The anim frame flag of frames without lighting data.
-     */
-    static final int FRAME_UNLIT = 8;
-
-    /**
      * The layers of the forward path: the sprite and team color layers.
      */
     private static final int FORWARD_LAYER_COUNT = 2;
-    /**
-     * The anim layer names of the diffuse, bright and team color layers.
-     */
-    private static final @NotNull String DIFFUSE_LAYER_NAME = "diffuse";
-    private static final @NotNull String BRIGHT_LAYER_NAME = "bright";
-    private static final @NotNull String TEAM_COLOR_LAYER_NAME = "teamcolor";
 
     /**
      * The name of the loader's view of the background lane.
@@ -98,13 +100,13 @@ final class HdImageLoader {
     private static final int MAXIMUM_PENDING_SHEETS = 16;
 
     /**
-     * One prepared image: the texture sheet and the native upload buffers of its layers.
+     * One prepared image: the sprite sheet and the native upload buffers of its layers.
      */
     static final class Prepared {
-        private final @Nullable TextureSheet sheet;
+        private final @Nullable SpriteSheet sheet;
 
         private final @Nullable ByteBuffer @NotNull [] data;
-        private final @Nullable TextureFormat @NotNull [] formats;
+        private final @Nullable TexelFormat @NotNull [] formats;
         private final int @NotNull [] widths;
         private final int @NotNull [] heights;
 
@@ -118,8 +120,8 @@ final class HdImageLoader {
          */
         private boolean sequenced;
 
-        private Prepared(@Nullable TextureSheet sheet,
-                         @Nullable ByteBuffer @NotNull [] data, @Nullable TextureFormat @NotNull [] formats,
+        private Prepared(@Nullable SpriteSheet sheet,
+                         @Nullable ByteBuffer @NotNull [] data, @Nullable TexelFormat @NotNull [] formats,
                          int @NotNull [] widths, int @NotNull [] heights,
                          float textureWidth, float textureHeight,
                          long byteSize,
@@ -140,9 +142,9 @@ final class HdImageLoader {
         }
 
         /**
-         * @return the texture sheet, or {@code null} when the image has no HD anim
+         * @return the sprite sheet, or {@code null} when the image has no HD anim
          */
-        @Nullable TextureSheet getSheet() {
+        @Nullable SpriteSheet getSheet() {
             return this.sheet;
         }
 
@@ -172,7 +174,7 @@ final class HdImageLoader {
          * @param layer the layer index
          * @return the texture format, or {@code null} when the layer is absent
          */
-        @Nullable TextureFormat getFormat(int layer) {
+        @Nullable TexelFormat getFormat(int layer) {
             return this.formats[layer];
         }
 
@@ -231,69 +233,94 @@ final class HdImageLoader {
      *
      * @param texture            the texture
      * @param compressedTextures whether S3TC blocks can be uploaded compressed
-     * @return the compressed format of the texture's blocks, or {@link TextureFormat#RGBA8} for decoded pixels
+     * @return the compressed format of the texture's blocks, or {@link TexelFormat#RGBA8} for decoded pixels
      */
-    static @NotNull TextureFormat getInternalFormat(@NotNull DdsFile texture, boolean compressedTextures) {
+    static @NotNull TexelFormat getInternalFormat(@NotNull DdsFile texture, boolean compressedTextures) {
         if (!compressedTextures) {
-            return TextureFormat.RGBA8;
+            return TexelFormat.RGBA8;
         }
 
         return switch (texture.getFormat()) {
-            case DXT1 -> TextureFormat.BC1;
-            case DXT3 -> TextureFormat.BC2;
-            case DXT5 -> TextureFormat.BC3;
-            default -> TextureFormat.RGBA8;
+            case DXT1 -> TexelFormat.BC1;
+            case DXT3 -> TexelFormat.BC2;
+            case DXT5 -> TexelFormat.BC3;
+            default -> TexelFormat.RGBA8;
         };
     }
 
     /**
-     * Returns the texture format a texture sheet layer is uploaded in.
+     * Returns the texture format a sprite sheet layer is uploaded in. S3TC blocks are decoded here when they cannot be uploaded compressed;
+     * the blocks of the other formats are uploaded as they are and the device decodes the ones it does not store natively.
      *
-     * @param texture            the layer
+     * @param texture            the texels of the layer
      * @param compressedTextures whether S3TC blocks can be uploaded compressed
-     * @return the compressed format of the layer's blocks, or {@link TextureFormat#RGBA8} for decoded pixels
+     * @return the compressed format of the layer's blocks, or {@link TexelFormat#RGBA8} for decoded pixels
      */
-    static @NotNull TextureFormat getInternalFormat(@NotNull CompressedTexture texture, boolean compressedTextures) {
-        if (!compressedTextures) {
-            return TextureFormat.RGBA8;
+    static @NotNull TexelFormat getInternalFormat(@NotNull LayerStorage texture, boolean compressedTextures) {
+        TexelFormat format = texture.getTexelFormat();
+
+        if (compressedTextures || !isS3tc(format)) {
+            return format;
         }
 
-        return switch (texture.getFormat()) {
-            case BC1 -> TextureFormat.BC1;
-            case BC2 -> TextureFormat.BC2;
-            case BC3 -> TextureFormat.BC3;
-            case BC7 -> TextureFormat.RGBA8;
+        return TexelFormat.RGBA8;
+    }
+
+    /**
+     * Indicates whether a texel format is an S3TC block format.
+     *
+     * @param format the texel format
+     * @return {@code true} for {@link TexelFormat#BC1}, {@link TexelFormat#BC2} and {@link TexelFormat#BC3}
+     */
+    private static boolean isS3tc(@NotNull TexelFormat format) {
+        return switch (format) {
+            case BC1, BC2, BC3 -> true;
+            default -> false;
         };
     }
 
     /**
-     * Decodes level {@code 0} of a layer to RGBA bytes, for drivers that cannot upload S3TC blocks.
+     * Decodes level {@code 0} of an S3TC layer to RGBA bytes ({@link TexelDecoder}), for drivers that cannot upload S3TC blocks.
      *
-     * @param texture the layer
-     * @return the row-major RGBA bytes
-     * @throws IOException if the layer's compression cannot be decoded
+     * @param context     the context of the read
+     * @param texture     the texels of the layer
+     * @param destination receives the row-major RGBA bytes of the layer between its position and limit
+     * @throws IOException if the layer is not an S3TC layer or its bytes cannot be read
      */
-    private static byte @NotNull [] decodeRgba(@NotNull CompressedTexture texture) throws IOException {
-        DdsFile.Format format = AnimTextureUtils.toDdsFormat(texture.getFormat());
+    private static void decodeRgba(@NotNull ContentReadContext context, @NotNull LayerStorage texture, @NotNull ByteBuffer destination) throws IOException {
+        TexelFormat format = texture.getTexelFormat();
 
-        if (format == null) {
-            throw Exceptions.newIOException("The {0} layer cannot be decoded.", texture.getFormat());
+        if (!isS3tc(format)) {
+            throw Exceptions.newIOException("The {0} layer cannot be decoded.", format);
         }
 
-        ByteBuffer blocks = ByteBuffer.allocate(texture.getLevelSize(0));
+        ByteContent level = texture.getLevel(0);
+        MemorySegment blocks = level.findSegment();
 
-        texture.copyLevel(0, blocks);
+        if (blocks == null) {
+            blocks = MemorySegment.ofArray(new byte[Math.toIntExact(level.getByteSize())]);
 
-        return DdsFile.decodeBlocks(format, texture.getWidth(), texture.getHeight(), blocks.array(), 0);
+            level.readInto(context, blocks);
+        }
+
+        TexelDecoder.decode(format, texture.getWidth(), texture.getHeight(), blocks, MemorySegment.ofBuffer(destination));
     }
 
     private static int getRequestKey(int image, boolean lighting) {
         return image << 1 | (lighting ? 1 : 0);
     }
 
-    private static boolean hasUnlitFrame(@NotNull TextureSheet sheet) {
-        for (int frame = 0; frame < sheet.getFrameCount(); frame++) {
-            if ((sheet.getFrame(frame).getFlags() & FRAME_UNLIT) != 0) {
+    private static @Nullable LayerStorage findStorage(@NotNull SpriteSheet sheet, @NotNull LayerRole role) {
+        SheetLayer layer = sheet.findLayer(role);
+
+        return layer != null ? layer.getStorage() : null;
+    }
+
+    private static boolean hasUnlitFrame(@NotNull SpriteSheet sheet) {
+        FrameValues<Integer> flags = sheet.getLayout().getValues(ScrFrameProperties.FLAGS);
+
+        for (int frame = 0; frame < flags.getFrameCount(); frame++) {
+            if (ScrFrameProperties.isUnlit(flags.get(frame))) {
                 return true;
             }
         }
@@ -333,7 +360,7 @@ final class HdImageLoader {
     /**
      * The preparations of override sheets by sheet instance, in the order they were requested; guarded by itself.
      */
-    private final @NotNull Map<TextureSheet, Future<Prepared>> pendingSheets;
+    private final @NotNull Map<SpriteSheet, Future<Prepared>> pendingSheets;
     private volatile int generation;
 
     /**
@@ -516,12 +543,12 @@ final class HdImageLoader {
      * Returns a prepared override sheet if its preparation has finished, without waiting; the first call queues it. Past
      * {@value #MAXIMUM_PENDING_SHEETS} sheets queued or prepared and not taken, the one requested first is dropped and its buffers freed.
      *
-     * @param sheet    the texture sheet of an override anim
+     * @param sheet    the sprite sheet of an override anim
      * @param lighting whether the lighting layers are prepared
      * @return the prepared sheet, or {@code null} while it is still being prepared
      * @throws IOException if the preparation failed
      */
-    @Nullable Prepared pollSheet(@NotNull TextureSheet sheet, boolean lighting) throws IOException {
+    @Nullable Prepared pollSheet(@NotNull SpriteSheet sheet, boolean lighting) throws IOException {
         Future<Prepared> future;
 
         synchronized (this.pendingSheets) {
@@ -587,10 +614,10 @@ final class HdImageLoader {
     }
 
     private @NotNull Prepared prepare(int image, boolean lighting) throws IOException {
-        TextureSheet sheet = this.animations.loadTextureSheet(image);
+        SpriteSheet sheet = this.animations.loadSheet(image);
 
         if (sheet == null) {
-            return new Prepared(null, new ByteBuffer[0], new TextureFormat[0], new int[0], new int[0], 0, 0, 0, false);
+            return new Prepared(null, new ByteBuffer[0], new TexelFormat[0], new int[0], new int[0], 0, 0, 0, false);
         }
 
         this.geometries.putIfAbsent(image, HdFrameGeometry.of(sheet));
@@ -599,36 +626,37 @@ final class HdImageLoader {
     }
 
     /**
-     * Prepares the layers of a texture sheet: the sprite layer (diffuse, or bright in the lit path where the sheet has one), team color and, for
-     * the lit path, the lighting layers and the diffuse layer of frames without lighting data, each level {@code 0} in its upload format.
+     * Prepares the layers of a sprite sheet: the sprite layer (diffuse, or bright in the lit path where the sheet has one), team color and, for
+     * the lit path, the lighting layers and the diffuse layer of frames without lighting data, each level {@code 0} in its upload format. The
+     * layers read their file once.
      *
-     * @param sheet    the texture sheet
+     * @param sheet    the sprite sheet
      * @param lighting whether the lighting layers are prepared
      * @return the prepared sheet
-     * @throws IOException if the sheet has no diffuse layer or a layer cannot be decoded
+     * @throws IOException if the sheet has no diffuse layer or a layer cannot be read or decoded
      */
-    private @NotNull Prepared prepare(@NotNull TextureSheet sheet, boolean lighting) throws IOException {
-        CompressedTexture diffuse = sheet.findLayer(DIFFUSE_LAYER_NAME);
+    private @NotNull Prepared prepare(@NotNull SpriteSheet sheet, boolean lighting) throws IOException {
+        LayerStorage diffuse = findStorage(sheet, LayerRoles.COLOR);
 
         if (diffuse == null) {
-            throw Exceptions.newIOException("The HD texture sheet has no diffuse layer.");
+            throw Exceptions.newIOException("The HD sprite sheet has no diffuse layer.");
         }
 
-        CompressedTexture[] layers = new CompressedTexture[lighting ? UNLIT_LAYER + 1 : FORWARD_LAYER_COUNT];
+        LayerStorage[] layers = new LayerStorage[lighting ? UNLIT_LAYER + 1 : FORWARD_LAYER_COUNT];
 
         layers[SPRITE_LAYER] = diffuse;
 
         // Lit sprites use the bright layer when it exists.
-        CompressedTexture bright = lighting ? sheet.findLayer(BRIGHT_LAYER_NAME) : null;
+        LayerStorage bright = lighting ? findStorage(sheet, ScrLayerRoles.BRIGHT) : null;
 
         if (bright != null) {
             layers[SPRITE_LAYER] = bright;
         }
 
-        layers[TEAM_COLOR_LAYER] = sheet.findLayer(TEAM_COLOR_LAYER_NAME);
+        layers[TEAM_COLOR_LAYER] = findStorage(sheet, LayerRoles.TEAM_MASK);
 
         for (int layer = FIRST_LIGHTING_LAYER; layer < FIRST_LIGHTING_LAYER + (lighting ? LIGHTING_LAYERS.length : 0); layer++) {
-            layers[layer] = sheet.findLayer(LIGHTING_LAYERS[layer - FIRST_LIGHTING_LAYER]);
+            layers[layer] = findStorage(sheet, LIGHTING_LAYERS[layer - FIRST_LIGHTING_LAYER]);
         }
 
         // The lit pass draws a frame without lighting data from the diffuse layer.
@@ -638,14 +666,14 @@ final class HdImageLoader {
         }
 
         ByteBuffer[] data = new ByteBuffer[layers.length];
-        TextureFormat[] formats = new TextureFormat[layers.length];
+        TexelFormat[] formats = new TexelFormat[layers.length];
         int[] widths = new int[layers.length];
         int[] heights = new int[layers.length];
         long byteSize = 0;
 
-        try {
+        try (ContentReadContext context = ContentReadContext.open()) {
             for (int layer = 0; layer < layers.length; layer++) {
-                CompressedTexture texture = layers[layer];
+                LayerStorage texture = layers[layer];
 
                 if (texture == null) {
                     continue;
@@ -655,20 +683,20 @@ final class HdImageLoader {
                 widths[layer]  = texture.getWidth();
                 heights[layer] = texture.getHeight();
 
-                if (formats[layer] != TextureFormat.RGBA8) {
-                    data[layer] = MemoryUtil.memAlloc(texture.getLevelSize(0));
-                    texture.copyLevel(0, data[layer]);
-                } else {
-                    byte[] pixels = decodeRgba(texture);
+                if (formats[layer] != TexelFormat.RGBA8) {
+                    ByteContent level = texture.getLevel(0);
 
-                    data[layer] = MemoryUtil.memAlloc(pixels.length);
-                    data[layer].put(pixels);
+                    data[layer] = MemoryUtil.memAlloc(Math.toIntExact(level.getByteSize()));
+                    level.readInto(context, MemorySegment.ofBuffer(data[layer]));
+                } else {
+                    data[layer] = MemoryUtil.memAlloc(Math.toIntExact(TexelFormat.RGBA8.getDataSize(widths[layer], heights[layer])));
+
+                    decodeRgba(context, texture, data[layer]);
                 }
 
-                data[layer].flip();
                 byteSize += data[layer].remaining();
             }
-        } catch (RuntimeException exception) {
+        } catch (IOException | RuntimeException exception) {
             for (ByteBuffer buffer : data) {
                 if (buffer != null) {
                     MemoryUtil.memFree(buffer);
@@ -678,12 +706,11 @@ final class HdImageLoader {
             throw exception;
         }
 
-        // Frame rectangles are in scale-4 pixels; HD2 textures hold them at half size.
-        float unitsPerTexel = sheet.getUnitsPerTexel();
+        SpriteLayout layout = sheet.getLayout();
 
         return new Prepared(sheet,
                             data, formats, widths, heights,
-                            diffuse.getWidth() * unitsPerTexel, diffuse.getHeight() * unitsPerTexel,
+                            layout.getAtlasWidth(), layout.getAtlasHeight(),
                             byteSize,
                             bright != null);
     }

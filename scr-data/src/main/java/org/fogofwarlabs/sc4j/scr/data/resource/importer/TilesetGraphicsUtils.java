@@ -3,7 +3,7 @@ package org.fogofwarlabs.sc4j.scr.data.resource.importer;
 import org.fogofwarlabs.sc4j.base.binary.LittleEndianUtils;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.Palette;
-import org.fogofwarlabs.sc4j.engine.resource.graphics.PixelLayer;
+import org.fogofwarlabs.sc4j.engine.resource.graphics.PixelStorage;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.TileGraphics;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.TileShape;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
@@ -99,7 +99,8 @@ public final class TilesetGraphicsUtils {
             }
         }
 
-        return new TileGraphics(TerrainTileset.TILE_SIZE, TerrainTileset.TILE_SIZE, TileShape.SQUARE, PixelLayer.ofIndexed(pixels));
+        return new TileGraphics(TerrainTileset.TILE_SIZE, TerrainTileset.TILE_SIZE, TileShape.SQUARE,
+                                PixelStorage.ofIndexed(TerrainTileset.TILE_SIZE, tileCount * TerrainTileset.TILE_SIZE, pixels));
     }
 
     /**

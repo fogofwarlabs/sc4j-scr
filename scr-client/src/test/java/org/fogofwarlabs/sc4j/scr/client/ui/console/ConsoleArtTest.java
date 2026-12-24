@@ -1,7 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.client.ui.console;
 
 import org.fogofwarlabs.sc4j.engine.resource.graphics.Picture;
-import org.fogofwarlabs.sc4j.engine.resource.graphics.PixelLayer;
+import org.fogofwarlabs.sc4j.engine.resource.graphics.PixelStorage;
 import org.fogofwarlabs.sc4j.scr.render.OverlayPass;
 import org.fogofwarlabs.sc4j.scr.render.ui.InterfaceImage;
 import org.jetbrains.annotations.NotNull;
@@ -112,7 +112,7 @@ final class ConsoleArtTest {
     void a_picture_should_keep_the_piece_place_and_size_and_give_the_hit_mask() {
         ConsoleArt art = ConsoleArt.ofStandardDefinition(createImage(STANDARD_WIDTH, STANDARD_HEIGHT, OPAQUE_ALPHA));
         // Four pixels wide: the right half of the piece is transparent.
-        Picture picture = new Picture(4, 1, PixelLayer.ofRgba(new int[]{OPAQUE_ARGB, OPAQUE_ARGB, 0, 0}));
+        Picture picture = new Picture(PixelStorage.ofRgba(4, 1, new int[]{OPAQUE_ARGB, OPAQUE_ARGB, 0, 0}));
         float top = INTERFACE_HEIGHT - STANDARD_HEIGHT;
 
         Assertions.assertFalse(art.hasPicture());
@@ -138,7 +138,7 @@ final class ConsoleArtTest {
         ConsoleArt art = ConsoleArt.ofPieces(new InterfaceImage[]{side, center, side}, HD2_DIVISOR);
 
         art.placePieces(ConsoleLayout.INTERFACE_WIDTH, HdConsoleLayout.Variant.WIDE);
-        art.setPicture(ConsoleArt.RIGHT_PIECE, new Picture(1, 1, PixelLayer.ofRgba(new int[]{0})));
+        art.setPicture(ConsoleArt.RIGHT_PIECE, new Picture(PixelStorage.ofRgba(1, 1, new int[]{0})));
 
         float rightX = art.getLeft(ConsoleArt.RIGHT_PIECE) + art.getWidth(ConsoleArt.RIGHT_PIECE) - PIXEL_CENTER;
 

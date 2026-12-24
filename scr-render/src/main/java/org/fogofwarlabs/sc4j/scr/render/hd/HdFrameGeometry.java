@@ -1,14 +1,17 @@
 package org.fogofwarlabs.sc4j.scr.render.hd;
 
-import org.fogofwarlabs.sc4j.engine.resource.graphics.TextureFrame;
-import org.fogofwarlabs.sc4j.engine.resource.graphics.TextureSheet;
+import org.fogofwarlabs.sc4j.engine.resource.graphics.FrameValues;
+import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteFrame;
+import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteLayout;
+import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet;
+import org.fogofwarlabs.sc4j.scr.data.resource.importer.ScrFrameProperties;
 import org.jetbrains.annotations.NotNull;
 
 /**
  * The frame placement of an HD anim without its textures: canvas size, each frame's rectangle in the canvas (scale-{@code 4} pixels), its
  * position in the texture and its flags.
  * <p>
- * It holds what a drawn image needs of its {@link TextureSheet} after the textures are uploaded and the file bytes are released.
+ * It holds what a drawn image needs of the layout of its {@link SpriteSheet} after the textures are uploaded.
  */
 final class HdFrameGeometry {
     /**
@@ -29,28 +32,30 @@ final class HdFrameGeometry {
     private static final int VALUES = FLAGS + 1;
 
     /**
-     * Creates an {@link HdFrameGeometry} instance by copying the placement of a texture sheet.
+     * Creates an {@link HdFrameGeometry} instance by copying the placement of a sprite sheet's layout.
      *
-     * @param sheet the texture sheet
+     * @param sheet the sprite sheet of an HD anim
      * @return the created {@link HdFrameGeometry} instance
      */
-    static @NotNull HdFrameGeometry of(@NotNull TextureSheet sheet) {
-        int frameCount = sheet.getFrameCount();
+    static @NotNull HdFrameGeometry of(@NotNull SpriteSheet sheet) {
+        SpriteLayout layout = sheet.getLayout();
+        FrameValues<Integer> flags = layout.getValues(ScrFrameProperties.FLAGS);
+        int frameCount = layout.getFrameCount();
         int[] rectangles = new int[frameCount * VALUES];
 
         for (int frame = 0; frame < frameCount; frame++) {
-            TextureFrame stored = sheet.getFrame(frame);
+            SpriteFrame stored = layout.getFrame(frame);
 
             rectangles[frame * VALUES + X_OFFSET]  = stored.getX();
             rectangles[frame * VALUES + Y_OFFSET]  = stored.getY();
             rectangles[frame * VALUES + WIDTH]     = stored.getWidth();
             rectangles[frame * VALUES + HEIGHT]    = stored.getHeight();
-            rectangles[frame * VALUES + TEXTURE_X] = stored.getTextureX();
-            rectangles[frame * VALUES + TEXTURE_Y] = stored.getTextureY();
-            rectangles[frame * VALUES + FLAGS]     = stored.getFlags();
+            rectangles[frame * VALUES + TEXTURE_X] = stored.getAtlasX();
+            rectangles[frame * VALUES + TEXTURE_Y] = stored.getAtlasY();
+            rectangles[frame * VALUES + FLAGS]     = flags.get(frame);
         }
 
-        return new HdFrameGeometry(sheet.getWidth(), sheet.getHeight(), rectangles);
+        return new HdFrameGeometry(layout.getBoxWidth(), layout.getBoxHeight(), rectangles);
     }
 
 
@@ -140,7 +145,7 @@ final class HdFrameGeometry {
 
     /**
      * @param frame the frame index
-     * @return the frame's flags ({@link TextureFrame#getFlags()})
+     * @return the frame's flags ({@link ScrFrameProperties#FLAGS})
      */
     int getFrameFlags(int frame) {
         return this.rectangles[frame * VALUES + FLAGS];

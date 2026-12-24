@@ -1,6 +1,10 @@
 package org.fogofwarlabs.sc4j.scr.render;
 
+import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.resource.graphics.LayerRoles;
+import org.fogofwarlabs.sc4j.engine.resource.graphics.PixelStorage;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteFrame;
+import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteLayout;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet;
 import org.fogofwarlabs.sc4j.scr.data.resource.importer.GrpSheetUtils;
 import org.jetbrains.annotations.NotNull;
@@ -20,25 +24,37 @@ public final class ClassicFrame {
      * @param frameIndex the frame index
      * @return the created {@link ClassicFrame} instance
      * @throws IndexOutOfBoundsException if the sheet has no such frame
-     * @throws IllegalStateException     if the sheet stores packed colours
+     * @throws IllegalArgumentException  if the sheet has no colour layer or the frame leaves the frame box
+     * @throws IllegalStateException     if the colour layer stores packed colours or compressed blocks
      */
     public static @NotNull ClassicFrame of(@NotNull SpriteSheet sheet, int frameIndex) {
-        SpriteFrame frame = sheet.getFrame(frameIndex);
-        int width = sheet.getWidth();
-        byte[] pixels = new byte[width * sheet.getHeight()];
+        SpriteLayout layout = sheet.getLayout();
+        SpriteFrame frame = layout.getFrame(frameIndex);
+        int width = layout.getBoxWidth();
+        int height = layout.getBoxHeight();
+
+        if (!(sheet.getLayer(LayerRoles.COLOR).getStorage() instanceof PixelStorage indices)) {
+            throw Exceptions.newIllegalStateException("The colour layer stores compressed blocks.");
+        }
+
+        if (frame.getX() < 0 || frame.getY() < 0 || frame.getX() + frame.getWidth() > width || frame.getY() + frame.getHeight() > height) {
+            throw Exceptions.newIllegalArgumentException("The frame {0} leaves the {1}x{2} frame box.", frameIndex, width, height);
+        }
+
+        byte[] pixels = new byte[width * height];
         byte[] coverage = new byte[pixels.length];
 
         for (int row = 0; row < frame.getHeight(); row++) {
             int destination = (frame.getY() + row) * width + frame.getX();
 
-            sheet.getColor().copyBytes(frame.getPixelOffset() + row * frame.getWidth(), pixels, destination, frame.getWidth());
+            indices.copyBytes(frame.getAtlasX(), frame.getAtlasY() + row, frame.getWidth(), 1, pixels, destination);
 
             for (int column = 0; column < frame.getWidth(); column++) {
                 coverage[destination + column] = pixels[destination + column] == 0 ? 0 : (byte) 1;
             }
         }
 
-        return new ClassicFrame(frame.getX(), frame.getY(), width, sheet.getHeight(), frame.getWidth(), frame.getHeight(), pixels, coverage);
+        return new ClassicFrame(frame.getX(), frame.getY(), width, height, frame.getWidth(), frame.getHeight(), pixels, coverage);
     }
 
 

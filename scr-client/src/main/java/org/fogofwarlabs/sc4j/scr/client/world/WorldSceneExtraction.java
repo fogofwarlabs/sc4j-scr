@@ -1,6 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.client.world;
 
-import org.fogofwarlabs.sc4j.engine.resource.graphics.TextureSheet;
+import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet;
 import org.fogofwarlabs.sc4j.scr.client.ui.input.PlacementPreview;
 import org.fogofwarlabs.sc4j.scr.client.ui.input.WorldInterface;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
@@ -365,12 +365,12 @@ public final class WorldSceneExtraction {
 
                         ScrImageSheet sheet = plugins ? gameView.findImageSheet(image) : null;
                         ScrImageAnimation animation = plugins && scene.getAssetScale() > 0 ? gameView.findImageAnimation(image) : null;
-                        TextureSheet animationSheet = animation != null ? animation.findSheet(scene.getAssetScale()) : null;
+                        SpriteSheet animationSheet = animation != null ? animation.findSheet(scene.getAssetScale()) : null;
                         int pluginImageType = plugins && sheet == null && animationSheet == null ? gameView.findImageTypeId(image) : -1;
                         int imageType = pluginImageType >= 0 ? pluginImageType : image.getImageTypeId();
 
                         // Skips images whose frame has no drawable rectangle.
-                        if (animationSheet != null ? frame >= animationSheet.getFrameCount()
+                        if (animationSheet != null ? frame >= animationSheet.getLayout().getFrameCount()
                                                    : sheet != null ? frame >= sheet.getFrameCount()
                                                                    : !renderer.isDrawnFrame(imageType, frame)) {
                             continue;
