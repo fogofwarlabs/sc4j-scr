@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.client;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.system.PlatformFonts;
 import org.fogofwarlabs.sc4j.base.work.WorkScope;
 import org.fogofwarlabs.sc4j.catalog.ReleaseStatus;
 import org.fogofwarlabs.sc4j.engine.client.display.UiSurface;
@@ -102,14 +103,15 @@ public final class ClientContext implements AutoCloseable {
                                               @NotNull BeaconLinkAccess beaconLink, @NotNull ScrTextPresenter textPresenter,
                                               @NotNull ReleaseStatus releaseStatus) throws IOException {
         ScrResourceProvider resources = installation.getResources();
+        PlatformFonts systemFonts = PlatformFonts.ofSystem();
         InterfaceRenderer renderer = null;
         InterfaceFonts gameFonts = null;
         InterfaceFonts glueFonts = null;
 
         try {
             renderer  = new InterfaceRenderer(device);
-            gameFonts = new InterfaceFonts(resources, renderer, locale, InterfaceFonts.Set.GAME, installLayout.getFontDirectories());
-            glueFonts = new InterfaceFonts(resources, renderer, locale, InterfaceFonts.Set.GLUE, installLayout.getFontDirectories());
+            gameFonts = new InterfaceFonts(resources, renderer, platform.getOutlineFontReader(), locale, InterfaceFonts.Set.GAME, systemFonts);
+            glueFonts = new InterfaceFonts(resources, renderer, platform.getOutlineFontReader(), locale, InterfaceFonts.Set.GLUE, systemFonts);
 
             renderer.setTextFonts(gameFonts);
 

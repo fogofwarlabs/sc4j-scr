@@ -1,27 +1,26 @@
 package org.fogofwarlabs.sc4j.scr.render.ui;
 
-import org.fogofwarlabs.sc4j.base.binary.BigEndianUtils;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
+import org.fogofwarlabs.sc4j.base.system.PlatformFonts;
 import org.fogofwarlabs.sc4j.engine.client.render.Texture;
 import org.fogofwarlabs.sc4j.engine.client.text.GlyphAtlas;
 import org.fogofwarlabs.sc4j.engine.client.text.TextColorHook;
+import org.fogofwarlabs.sc4j.engine.resource.text.CoverageRendering;
+import org.fogofwarlabs.sc4j.engine.resource.text.DistanceFieldRendering;
+import org.fogofwarlabs.sc4j.engine.resource.text.GlyphBounds;
+import org.fogofwarlabs.sc4j.engine.resource.text.GlyphImage;
+import org.fogofwarlabs.sc4j.engine.resource.text.OutlineFont;
+import org.fogofwarlabs.sc4j.engine.resource.text.OutlineFontReader;
+import org.fogofwarlabs.sc4j.engine.resource.text.OutlineMetrics;
 import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceProvider;
 import org.fogofwarlabs.sc4j.scr.render.OverlayPass;
 import org.fogofwarlabs.sc4j.scr.render.RenderAssets;
 import org.fogofwarlabs.sc4j.scr.render.WorldRenderer;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import org.lwjgl.stb.STBTTBitmap;
-import org.lwjgl.stb.STBTTFontinfo;
-import org.lwjgl.stb.STBTTVertex;
-import org.lwjgl.stb.STBTruetype;
-import org.lwjgl.system.MemoryStack;
-import org.lwjgl.system.MemoryUtil;
 
 import java.io.IOException;
-import java.nio.ByteBuffer;
-import java.nio.IntBuffer;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.*;
@@ -182,13 +181,17 @@ public final class TrueTypeText implements AutoCloseable {
      */
     private static final float SDF_PADDING = 13f;
     /**
-     * The on-edge value of the distance fields ({@code stbtt_GetGlyphSDF} argument {@code 180}).
+     * The on-edge value of the distance fields.
      */
-    private static final byte SDF_ON_EDGE = (byte) 180;
+    private static final int SDF_ON_EDGE = 180;
     /**
-     * The distance scale of the fields ({@code stbtt_GetGlyphSDF} argument {@code 13.0}).
+     * The distance scale of the fields.
      */
     private static final float SDF_DISTANCE_SCALE = 13f;
+    /**
+     * The distance fields of the glyphs: the padding, the on-edge value and the distance scale.
+     */
+    private static final @NotNull DistanceFieldRendering DISTANCE_FIELD = new DistanceFieldRendering((int) SDF_PADDING, SDF_ON_EDGE, SDF_DISTANCE_SCALE);
     /**
      * The drop shadow weight {@code data.z} of the FONT shader.
      */
@@ -199,13 +202,13 @@ public final class TrueTypeText implements AutoCloseable {
     private static final float SHADOW_OFFSET = 1f;
 
     /**
-     * The flatness of the coverage rasterizer ({@code stbtt_GetGlyphBitmap}'s {@code 0.35} pixels).
-     */
-    private static final float COVERAGE_FLATNESS = 0.35f;
-    /**
      * The coverage of a fully covered pixel.
      */
     private static final int FULL_COVERAGE = 0xFF;
+    /**
+     * The coverage rendering of the web glyphs, with raised contrast.
+     */
+    private static final @NotNull CoverageRendering WEB_CONTRAST = new WebContrastRendering();
 
     /**
      * The line gap of a face whose {@code hhea} line gap is {@code 0}, in interface pixels.
@@ -228,58 +231,13 @@ public final class TrueTypeText implements AutoCloseable {
     private static final int BOX_Y_MAX = 1;
     private static final int BOX_UNIT_SCALE = 2;
 
-    /**
-     * The sfnt table directory: table count, records, record size, tag length and table offset field.
-     */
-    private static final int TABLE_COUNT_OFFSET = 4;
-    private static final int TABLE_RECORDS_OFFSET = 12;
-    private static final int TABLE_RECORD_SIZE = 16;
-    private static final int TABLE_TAG_LENGTH = 4;
-    private static final int TABLE_OFFSET_FIELD = 8;
-    /**
-     * The {@code hhea} fields: ascender, descender and line gap.
-     */
-    private static final int HHEA_ASCENDER_OFFSET = 4;
-    private static final int HHEA_DESCENDER_OFFSET = 6;
-    private static final int HHEA_LINE_GAP_OFFSET = 8;
-    /**
-     * The {@code head} field units per em, and the value of a font without {@code head}.
-     */
-    private static final int HEAD_UNITS_PER_EM_OFFSET = 18;
-    private static final int DEFAULT_UNITS_PER_EM = 1000;
-    /**
-     * The {@code OS/2} fields {@code usWinAscent} and {@code usWinDescent}.
-     */
-    private static final int OS2_WIN_ASCENT_OFFSET = 74;
-    private static final int OS2_WIN_DESCENT_OFFSET = 76;
-    /**
-     * The {@code kern} table: version {@code 0} header, subtable header fields and format {@code 0} pairs.
-     */
-    private static final int KERN_TABLE_VERSION = 0;
-    private static final int KERN_PAIR_FORMAT = 0;
-    private static final int KERN_TABLE_COUNT_OFFSET = 2;
-    private static final int KERN_SUBTABLES_OFFSET = 4;
-    private static final int KERN_SUBTABLE_HEADER_SIZE = 6;
-    private static final int KERN_SUBTABLE_LENGTH_OFFSET = 2;
-    private static final int KERN_SUBTABLE_COVERAGE_OFFSET = 4;
-    private static final int KERN_PAIR_COUNT_OFFSET = 6;
-    private static final int KERN_PAIRS_OFFSET = 14;
-    private static final int KERN_PAIR_SIZE = 6;
-    private static final int KERN_PAIR_RIGHT_OFFSET = 2;
-    private static final int KERN_PAIR_VALUE_OFFSET = 4;
-
-    private static final int KERNING_FORMAT_SHIFT = 8;
-    private static final int KERNING_HORIZONTAL_FLAG = 1;
-    private static final int KERNING_GLYPH_INDEX_SHIFT = 16;
-
     private static final int BYTE_MASK = 0xFF;
 
     /**
-     * One parsed font file.
+     * One read font file with its line metrics and its {@code kern} table.
      */
     private static final class Face {
-        private final @NotNull ByteBuffer data;
-        private final @NotNull STBTTFontinfo fontInformation;
+        private final @NotNull OutlineFont font;
 
         private final int ascender;
         private final int descender;
@@ -292,54 +250,34 @@ public final class TrueTypeText implements AutoCloseable {
         private final int winAscent;
         private final int winDescent;
 
-        private final @NotNull Map<Long, Short> kerning;
+        private final @NotNull KernTable kerning;
 
-        private Face(byte @NotNull [] bytes) throws IOException {
-            this.data = MemoryUtil.memAlloc(bytes.length);
-            this.data.put(bytes).flip();
-            this.fontInformation = STBTTFontinfo.malloc();
+        private Face(@NotNull OutlineFontReader fontReader, byte @NotNull [] bytes) throws IOException {
+            this.font = fontReader.read(bytes);
 
-            // A font that cannot be read frees the parser state and the font copy.
+            // A font whose kern table cannot be read closes the read font.
             try {
-                if (!STBTruetype.stbtt_InitFont(this.fontInformation, this.data)) {
-                    throw Exceptions.newIOException("Unparsable TrueType font");
-                }
+                OutlineMetrics metrics = this.font.getMetrics();
 
-                int hhea = findTableOffset(bytes, "hhea");
+                this.ascender   = metrics.getAscender();
+                this.descender  = metrics.getDescender();
+                this.lineGap    = metrics.getLineGap();
+                this.unitsPerEm = metrics.getUnitsPerEm();
 
-                if (hhea < 0) {
-                    throw Exceptions.newIOException("TrueType font without hhea");
-                }
+                this.winAscent  = metrics.getWindowsAscent();
+                this.winDescent = metrics.getWindowsDescent();
 
-                this.ascender  = (short) BigEndianUtils.readUnsigned16(bytes, hhea + HHEA_ASCENDER_OFFSET);
-                this.descender = (short) BigEndianUtils.readUnsigned16(bytes, hhea + HHEA_DESCENDER_OFFSET);
-                this.lineGap   = (short) BigEndianUtils.readUnsigned16(bytes, hhea + HHEA_LINE_GAP_OFFSET);
-
-                int head = findTableOffset(bytes, "head");
-
-                this.unitsPerEm = head < 0 ? DEFAULT_UNITS_PER_EM : BigEndianUtils.readUnsigned16(bytes, head + HEAD_UNITS_PER_EM_OFFSET);
-
-                int os2 = findTableOffset(bytes, "OS/2");
-
-                this.winAscent  = os2 < 0 ? this.ascender : BigEndianUtils.readUnsigned16(bytes, os2 + OS2_WIN_ASCENT_OFFSET);
-                this.winDescent = os2 < 0 ? -this.descender : BigEndianUtils.readUnsigned16(bytes, os2 + OS2_WIN_DESCENT_OFFSET);
-
-                this.kerning = readKern(bytes);
-            } catch (IOException | RuntimeException exception) {
+                this.kerning = KernTable.read(bytes);
+            } catch (RuntimeException exception) {
                 this.close();
 
                 throw exception;
             }
         }
 
-        private int findGlyphIndex(int codePoint) {
-            return STBTruetype.stbtt_FindGlyphIndex(this.fontInformation, codePoint);
-        }
-
         private void close() {
             IgnoreException.execute(
-                    this.fontInformation::free,
-                    () -> MemoryUtil.memFree(this.data)
+                    this.font::close
             );
         }
     }
@@ -410,6 +348,22 @@ public final class TrueTypeText implements AutoCloseable {
     }
 
     /**
+     * Raises the coverage contrast of the web glyphs: {@code 255 - (255 - coverage)^2 / 255}, in integers.
+     */
+    private static final class WebContrastRendering extends CoverageRendering {
+        /**
+         * Maps the coverage of one pixel.
+         *
+         * @param coverage the covered share of the pixel, {@code 0} to {@code 255}
+         * @return {@code 255 - (255 - coverage)^2 / 255}
+         */
+        @Override
+        protected int transfer(int coverage) {
+            return FULL_COVERAGE - (FULL_COVERAGE - coverage) * (FULL_COVERAGE - coverage) / FULL_COVERAGE;
+        }
+    }
+
+    /**
      * Returns the render scale {@code k = clamp(ceil(A / 480), 1, 4)}, where {@code A = 480 * renderScale} is the height of the world render
      * target with the world render scale of {@link WorldRenderer#getRenderScale}. SD text keeps the {@code k} of the HD render scale; its glyphs
      * are drawn on the {@code 1280x960} compose target.
@@ -442,163 +396,40 @@ public final class TrueTypeText implements AutoCloseable {
     }
 
     /**
-     * Rasterizes a glyph's coverage over the bounds of its outline points rather than the box of its glyph header, which can miss the lowest
-     * contours.
+     * Makes a coverage glyph texture: white, with the rendered coverage as alpha.
      *
-     * @param fontInformation the face
-     * @param glyph           the glyph index
-     * @param pixelScale      the device pixels per font unit
-     * @param contrast        whether the coverage contrast of the web glyphs is applied
-     * @param renderer        the interface renderer that owns the glyph texture
+     * @param font       the face
+     * @param codePoint  the code point
+     * @param pixelScale the device pixels per font unit
+     * @param rendering  the coverage rendering, with the web glyph contrast or without
+     * @param renderer   the interface renderer that owns the glyph texture
      * @return the coverage glyph, without a texture for a glyph without an outline
      */
-    private static @NotNull CoverageGlyph rasterize(@NotNull STBTTFontinfo fontInformation, int glyph,
+    private static @NotNull CoverageGlyph rasterize(@NotNull OutlineFont font, int codePoint,
                                                     float pixelScale,
-                                                    boolean contrast,
+                                                    @NotNull CoverageRendering rendering,
                                                     @NotNull InterfaceRenderer renderer) {
-        STBTTVertex.Buffer shape = STBTruetype.stbtt_GetGlyphShape(fontInformation, glyph);
+        GlyphImage coverage = rendering.render(font, codePoint, pixelScale);
 
-        if (shape == null) {
+        if (coverage.isEmpty()) {
             return new CoverageGlyph(null, 0, 0, 0, 0);
         }
 
-        try {
-            int minimumX = Integer.MAX_VALUE;
-            int minimumY = Integer.MAX_VALUE;
-            int maximumX = Integer.MIN_VALUE;
-            int maximumY = Integer.MIN_VALUE;
+        int width = coverage.getWidth();
+        int height = coverage.getHeight();
+        byte[] texels = coverage.getTexels();
+        byte[] rgbaPixels = new byte[width * height * OverlayPass.RGBA_BYTES];
 
-            for (int index = 0; index < shape.remaining(); index++) {
-                STBTTVertex vertex = shape.get(index);
-                boolean curve = vertex.type() >= STBTruetype.STBTT_vcurve;
+        for (int pixel = 0; pixel < width * height; pixel++) {
+            int offset = pixel * OverlayPass.RGBA_BYTES;
 
-                minimumX = Math.min(minimumX, Math.min(vertex.x(), curve ? vertex.cx() : vertex.x()));
-                maximumX = Math.max(maximumX, Math.max(vertex.x(), curve ? vertex.cx() : vertex.x()));
-                minimumY = Math.min(minimumY, Math.min(vertex.y(), curve ? vertex.cy() : vertex.y()));
-                maximumY = Math.max(maximumY, Math.max(vertex.y(), curve ? vertex.cy() : vertex.y()));
-            }
-
-            if (minimumX > maximumX) {
-                return new CoverageGlyph(null, 0, 0, 0, 0);
-            }
-
-            int left = (int) Math.floor(minimumX * pixelScale);
-            int top = (int) Math.floor(-maximumY * pixelScale);
-            int width = Math.max(1, (int) Math.ceil(maximumX * pixelScale) - left);
-            int height = Math.max(1, (int) Math.ceil(-minimumY * pixelScale) - top);
-            ByteBuffer pixels = MemoryUtil.memCalloc(width * height);
-
-            try (STBTTBitmap target = STBTTBitmap.malloc()) {
-                target.set(width, height, width, pixels);
-                STBTruetype.stbtt_Rasterize(target, COVERAGE_FLATNESS, shape, pixelScale, pixelScale, 0, 0, left, top, true);
-
-                byte[] rgbaPixels = new byte[width * height * OverlayPass.RGBA_BYTES];
-
-                for (int pixel = 0; pixel < width * height; pixel++) {
-                    int offset = pixel * OverlayPass.RGBA_BYTES;
-                    int coverage = pixels.get(pixel) & BYTE_MASK;
-
-                    rgbaPixels[offset]                          = InterfaceImage.FULL_CHANNEL;
-                    rgbaPixels[offset + OverlayPass.RGBA_GREEN] = InterfaceImage.FULL_CHANNEL;
-                    rgbaPixels[offset + OverlayPass.RGBA_BLUE]  = InterfaceImage.FULL_CHANNEL;
-
-                    // Increase web glyph contrast with the squared coverage complement.
-                    if (contrast) {
-                        coverage = FULL_COVERAGE - (FULL_COVERAGE - coverage) * (FULL_COVERAGE - coverage) / FULL_COVERAGE;
-                    }
-
-                    rgbaPixels[offset + OverlayPass.RGBA_ALPHA] = (byte) coverage;
-                }
-
-                return new CoverageGlyph(renderer.createTexture(width, height, rgbaPixels), left, top, width, height);
-            } finally {
-                MemoryUtil.memFree(pixels);
-            }
-        } finally {
-            // The unchecked call also frees the shape of a glyph without vertices.
-            STBTruetype.nstbtt_FreeShape(fontInformation.address(), shape.address());
-        }
-    }
-
-    /**
-     * Returns the offset of an sfnt table.
-     *
-     * @param font the font file
-     * @param tag  the four-character table tag
-     * @return the table offset, or {@code -1} when the font has no such table
-     */
-    private static int findTableOffset(byte @NotNull [] font, @NotNull String tag) {
-        int count = BigEndianUtils.readUnsigned16(font, TABLE_COUNT_OFFSET);
-
-        for (int index = 0; index < count; index++) {
-            int record = TABLE_RECORDS_OFFSET + index * TABLE_RECORD_SIZE;
-            boolean matches = true;
-
-            for (int character = 0; character < TABLE_TAG_LENGTH && matches; character++) {
-                matches = font[record + character] == tag.charAt(character);
-            }
-
-            if (matches) {
-                return (int) BigEndianUtils.readUnsigned32(font, record + TABLE_OFFSET_FIELD);
-            }
+            rgbaPixels[offset]                          = InterfaceImage.FULL_CHANNEL;
+            rgbaPixels[offset + OverlayPass.RGBA_GREEN] = InterfaceImage.FULL_CHANNEL;
+            rgbaPixels[offset + OverlayPass.RGBA_BLUE]  = InterfaceImage.FULL_CHANNEL;
+            rgbaPixels[offset + OverlayPass.RGBA_ALPHA] = texels[pixel];
         }
 
-        return -1;
-    }
-
-    /**
-     * Reads the legacy {@code kern} table: version {@code 0} subtables of format {@code 0} with horizontal kerning.
-     *
-     * @param font the font file
-     * @return the kerning values by left and right glyph index, empty without a readable table
-     */
-    private static @NotNull Map<Long, Short> readKern(byte @NotNull [] font) {
-        Map<Long, Short> pairs = new HashMap<>();
-        int kern = findTableOffset(font, "kern");
-
-        if (kern < 0 || BigEndianUtils.readUnsigned16(font, kern) != KERN_TABLE_VERSION) {
-            return pairs;
-        }
-
-        int tables = BigEndianUtils.readUnsigned16(font, kern + KERN_TABLE_COUNT_OFFSET);
-        int offset = kern + KERN_SUBTABLES_OFFSET;
-
-        for (int index = 0; index < tables && offset + KERN_SUBTABLE_HEADER_SIZE <= font.length; index++) {
-            int length = BigEndianUtils.readUnsigned16(font, offset + KERN_SUBTABLE_LENGTH_OFFSET);
-            int coverage = BigEndianUtils.readUnsigned16(font, offset + KERN_SUBTABLE_COVERAGE_OFFSET);
-
-            if ((coverage >> KERNING_FORMAT_SHIFT) == KERN_PAIR_FORMAT && (coverage & KERNING_HORIZONTAL_FLAG) != 0) {
-                int count = BigEndianUtils.readUnsigned16(font, offset + KERN_PAIR_COUNT_OFFSET);
-
-                for (int pair = 0; pair < count; pair++) {
-                    int record = offset + KERN_PAIRS_OFFSET + pair * KERN_PAIR_SIZE;
-
-                    if (record + KERN_PAIR_SIZE > font.length) {
-                        break;
-                    }
-
-                    pairs.put((long) BigEndianUtils.readUnsigned16(font, record) << KERNING_GLYPH_INDEX_SHIFT |
-                              BigEndianUtils.readUnsigned16(font, record + KERN_PAIR_RIGHT_OFFSET),
-                              (short) BigEndianUtils.readUnsigned16(font, record + KERN_PAIR_VALUE_OFFSET));
-                }
-            }
-
-            offset += length;
-        }
-
-        return pairs;
-    }
-
-    private static @Nullable Path findFont(@NotNull List<Path> directories, @NotNull String name) {
-        for (Path directory : directories) {
-            Path candidate = directory.resolve(name);
-
-            if (Files.isRegularFile(candidate)) {
-                return candidate;
-            }
-        }
-
-        return null;
+        return new CoverageGlyph(renderer.createTexture(width, height, rgbaPixels), coverage.getOffsetX(), coverage.getOffsetY(), width, height);
     }
 
     private final @NotNull InterfaceRenderer renderer;
@@ -654,26 +485,28 @@ public final class TrueTypeText implements AutoCloseable {
     /**
      * Creates a {@link TrueTypeText} instance with the face chains of the four font slots of the game set.
      *
-     * @param resources the resource provider of the installation, which the faces and the {@code .fnt} files are read from
-     * @param renderer  the interface renderer that owns glyph textures
+     * @param resources  the resource provider of the installation, which the faces and the {@code .fnt} files are read from
+     * @param renderer   the interface renderer that owns glyph textures
+     * @param fontReader the reader of the face files
      * @throws IOException if a Latin face or a {@code .fnt} file is missing, or a face cannot be read or parsed
      */
-    public TrueTypeText(@NotNull ScrResourceProvider resources, @NotNull InterfaceRenderer renderer) throws IOException {
-        this(resources, renderer, false, List.of());
+    public TrueTypeText(@NotNull ScrResourceProvider resources, @NotNull InterfaceRenderer renderer, @NotNull OutlineFontReader fontReader) throws IOException {
+        this(resources, renderer, fontReader, false, new PlatformFonts(List.of()));
     }
 
     /**
      * Creates a {@link TrueTypeText} instance with the face chains of the four font slots of the game set or the glue set. The glue set also
      * loads the web faces.
      *
-     * @param resources       the resource provider of the installation, which the faces and the {@code .fnt} files are read from
-     * @param renderer        the interface renderer that owns glyph textures
-     * @param glue            whether the glue (menu) set is loaded
-     * @param fontDirectories the permitted machine-wide font directories in search order
+     * @param resources   the resource provider of the installation, which the faces and the {@code .fnt} files are read from
+     * @param renderer    the interface renderer that owns glyph textures
+     * @param fontReader  the reader of the face files
+     * @param glue        whether the glue (menu) set is loaded
+     * @param systemFonts the operating system's fonts, which the web Hangul and Arial faces are read from
      * @throws IOException if a Latin face or a {@code .fnt} file is missing, or a face cannot be read or parsed
      */
-    public TrueTypeText(@NotNull ScrResourceProvider resources, @NotNull InterfaceRenderer renderer, boolean glue,
-                        @NotNull List<Path> fontDirectories) throws IOException {
+    public TrueTypeText(@NotNull ScrResourceProvider resources, @NotNull InterfaceRenderer renderer, @NotNull OutlineFontReader fontReader,
+                        boolean glue, @NotNull PlatformFonts systemFonts) throws IOException {
         this.renderer = renderer;
 
         this.atlas = new GlyphAtlas(renderer.getDevice());
@@ -698,10 +531,10 @@ public final class TrueTypeText implements AutoCloseable {
 
         // A face that cannot be loaded closes the text, which releases the faces loaded before it.
         try {
-            this.loadChains(resources, glue);
+            this.loadChains(resources, fontReader, glue);
 
             if (glue) {
-                this.loadWebFaces(resources, List.copyOf(fontDirectories));
+                this.loadWebFaces(resources, fontReader, systemFonts);
             }
         } catch (IOException | RuntimeException exception) {
             this.close();
@@ -815,18 +648,13 @@ public final class TrueTypeText implements AutoCloseable {
             return null;
         }
 
-        try (MemoryStack stack = MemoryStack.stackPush()) {
-            IntBuffer left = stack.mallocInt(1);
-            IntBuffer bottom = stack.mallocInt(1);
-            IntBuffer right = stack.mallocInt(1);
-            IntBuffer top = stack.mallocInt(1);
+        GlyphBounds bounds = entry.face.font.findBounds(codePoint);
 
-            if (!STBTruetype.stbtt_GetCodepointBox(entry.face.fontInformation, codePoint, left, bottom, right, top)) {
-                return null;
-            }
-
-            return new float[]{bottom.get(0), top.get(0), entry.getUnitScale()};
+        if (bounds == null) {
+            return null;
         }
+
+        return new float[]{bounds.getBottom(), bounds.getTop(), entry.getUnitScale()};
     }
 
     /**
@@ -840,12 +668,12 @@ public final class TrueTypeText implements AutoCloseable {
     private @Nullable Entry findEntry(int slot, int codePoint) {
         Entry[] chain = this.chains.get(slot);
 
-        if (isHangul(codePoint) && chain[KOREAN] != null && chain[KOREAN].face.findGlyphIndex(codePoint) != 0) {
+        if (isHangul(codePoint) && chain[KOREAN] != null && chain[KOREAN].face.font.hasGlyph(codePoint)) {
             return chain[KOREAN];
         }
 
         for (int index : slot >= FIRST_WEB_SLOT ? WEB_ORDER : this.order) {
-            if (chain[index] != null && chain[index].face.findGlyphIndex(codePoint) != 0) {
+            if (chain[index] != null && chain[index].face.font.hasGlyph(codePoint)) {
                 return chain[index];
             }
         }
@@ -1029,40 +857,31 @@ public final class TrueTypeText implements AutoCloseable {
         }
 
         float scale = entry.getUnitScale();
+        float value = entry.face.font.getAdvance(codePoint) * scale;
 
-        try (MemoryStack stack = MemoryStack.stackPush()) {
-            IntBuffer advance = stack.mallocInt(1);
-            IntBuffer bearing = stack.mallocInt(1);
-
-            STBTruetype.stbtt_GetCodepointHMetrics(entry.face.fontInformation, codePoint, advance, bearing);
-
-            float value = advance.get(0) * scale;
-
-            if (renderScale == SD_ASSET_SCALE) {
-                return (float) Math.ceil(value);
-            }
-
-            int next = -1;
-
-            for (int following = index + 1; following < codePoints.length; following++) {
-                if (codePoints[following] >= InterfaceFont.CONTROL_CODE_COUNT) {
-                    next = codePoints[following];
-
-                    break;
-                }
-            }
-
-            if (next >= 0 && entry.face.findGlyphIndex(next) != 0) {
-                Short pair = entry.face.kerning.get((long) entry.face.findGlyphIndex(codePoint) << KERNING_GLYPH_INDEX_SHIFT |
-                                                    entry.face.findGlyphIndex(next));
-
-                if (pair != null) {
-                    value += pair * scale;
-                }
-            }
-
-            return value;
+        if (renderScale == SD_ASSET_SCALE) {
+            return (float) Math.ceil(value);
         }
+
+        int next = -1;
+
+        for (int following = index + 1; following < codePoints.length; following++) {
+            if (codePoints[following] >= InterfaceFont.CONTROL_CODE_COUNT) {
+                next = codePoints[following];
+
+                break;
+            }
+        }
+
+        if (next >= 0 && entry.face.font.hasGlyph(next)) {
+            int kerning = entry.face.kerning.getKerning(codePoint, next);
+
+            if (kerning != 0) {
+                value += kerning * scale;
+            }
+        }
+
+        return value;
     }
 
 
@@ -1261,9 +1080,9 @@ public final class TrueTypeText implements AutoCloseable {
             return cached;
         }
 
-        CoverageGlyph made = rasterize(entry.face.fontInformation, entry.face.findGlyphIndex(codePoint),
+        CoverageGlyph made = rasterize(entry.face.font, codePoint,
                                        entry.getUnitScale() * scale,
-                                       contrast,
+                                       contrast ? WEB_CONTRAST : CoverageRendering.PLAIN,
                                        this.renderer);
 
         this.coverageGlyphs.put(key, made);
@@ -1272,10 +1091,10 @@ public final class TrueTypeText implements AutoCloseable {
     }
 
     /**
-     * Returns the glyph entry of a code point at the render scale, making its distance field on first use:
-     * {@code stbtt_GetGlyphSDF(face, s, glyph, 13, 180, 13.0)} with the device scale {@code s = unitScale * k}; {@code xoff = (lsb * s - 13) / k}
-     * (ceiled when {@code k == 1}), {@code yoff = (floor(-yMaxHeader * s) + asc0px - 13) / k} with the Latin face's ascender {@code asc0px} in device
-     * pixels, and the quad {@code w / k} by {@code h / k}.
+     * Returns the glyph entry of a code point at the render scale, making its distance field on first use: padding {@code 13}, on-edge value
+     * {@code 180} and distance scale {@code 13} at the device scale {@code s = unitScale * k}; {@code xoff = (lsb * s - 13) / k} (ceiled when
+     * {@code k == 1}), {@code yoff = (floor(-yMaxHeader * s) + asc0px - 13) / k} with the Latin face's ascender {@code asc0px} in device pixels,
+     * and the quad {@code w / k} by {@code h / k}.
      *
      * @param slot        the font slot
      * @param entry       the chain entry of the code point
@@ -1299,67 +1118,34 @@ public final class TrueTypeText implements AutoCloseable {
     }
 
     private @NotNull Glyph createDistanceFieldGlyph(int slot, @NotNull Entry entry, int codePoint, int renderScale) {
-        STBTTFontinfo fontInformation = entry.face.fontInformation;
-        int glyph = entry.face.findGlyphIndex(codePoint);
+        OutlineFont font = entry.face.font;
         float scale = entry.getUnitScale() * renderScale;
+        GlyphBounds bounds = font.findBounds(codePoint);
 
-        try (MemoryStack stack = MemoryStack.stackPush()) {
-            IntBuffer width = stack.mallocInt(1);
-            IntBuffer height = stack.mallocInt(1);
-            IntBuffer fieldX = stack.mallocInt(1);
-            IntBuffer fieldY = stack.mallocInt(1);
-            ByteBuffer field = STBTruetype.stbtt_GetGlyphSDF(fontInformation,
-                                                             scale,
-                                                             glyph,
-                                                             (int) SDF_PADDING,
-                                                             SDF_ON_EDGE,
-                                                             SDF_DISTANCE_SCALE,
-                                                             width,
-                                                             height,
-                                                             fieldX,
-                                                             fieldY);
-
-            if (field == null) {
-                return new Glyph(null, 0, 0, 0, 0);
-            }
-
-            GlyphAtlas.Slot placed;
-
-            try {
-                byte[] texels = new byte[width.get(0) * height.get(0)];
-
-                field.get(0, texels);
-                placed = this.atlas.add(texels, width.get(0), height.get(0));
-            } finally {
-                STBTruetype.stbtt_FreeSDF(field);
-            }
-
-            IntBuffer advance = stack.mallocInt(1);
-            IntBuffer bearing = stack.mallocInt(1);
-
-            STBTruetype.stbtt_GetGlyphHMetrics(fontInformation, glyph, advance, bearing);
-
-            float offsetX = (bearing.get(0) * scale - SDF_PADDING) / renderScale;
-
-            if (renderScale == SD_ASSET_SCALE) {
-                offsetX = (float) Math.ceil(offsetX);
-            }
-
-            IntBuffer left = stack.mallocInt(1);
-            IntBuffer bottom = stack.mallocInt(1);
-            IntBuffer right = stack.mallocInt(1);
-            IntBuffer top = stack.mallocInt(1);
-
-            STBTruetype.stbtt_GetGlyphBox(fontInformation, glyph, left, bottom, right, top);
-
-            float offsetY = ((float) Math.floor(-top.get(0) * scale) + this.getBaseline(slot) * renderScale - SDF_PADDING) / renderScale;
-
-            return new Glyph(placed, offsetX, offsetY, (float) width.get(0) / renderScale, (float) height.get(0) / renderScale);
+        if (bounds == null) {
+            return new Glyph(null, 0, 0, 0, 0);
         }
+
+        GlyphImage field = DISTANCE_FIELD.render(font, codePoint, scale);
+
+        if (field.isEmpty()) {
+            return new Glyph(null, 0, 0, 0, 0);
+        }
+
+        GlyphAtlas.Slot placed = this.atlas.add(field.getTexels(), field.getWidth(), field.getHeight());
+        float offsetX = (font.getLeftBearing(codePoint) * scale - SDF_PADDING) / renderScale;
+
+        if (renderScale == SD_ASSET_SCALE) {
+            offsetX = (float) Math.ceil(offsetX);
+        }
+
+        float offsetY = ((float) Math.floor(-bounds.getTop() * scale) + this.getBaseline(slot) * renderScale - SDF_PADDING) / renderScale;
+
+        return new Glyph(placed, offsetX, offsetY, (float) field.getWidth() / renderScale, (float) field.getHeight() / renderScale);
     }
 
 
-    private void loadChains(@NotNull ScrResourceProvider resources, boolean glue) throws IOException {
+    private void loadChains(@NotNull ScrResourceProvider resources, @NotNull OutlineFontReader fontReader, boolean glue) throws IOException {
         Map<String, Face> loaded = new HashMap<>();
         String[] fonts = glue ? GLUE_FNT : GAME_FNT;
         int[][] points = glue ? GLUE_POINTS : GAME_POINTS;
@@ -1383,7 +1169,7 @@ public final class TrueTypeText implements AutoCloseable {
                         continue;
                     }
 
-                    face = new Face(resources.readFile(file));
+                    face = new Face(fontReader, resources.readFile(file));
                     loaded.put(file, face);
                     this.faces.add(face);
                 }
@@ -1398,7 +1184,7 @@ public final class TrueTypeText implements AutoCloseable {
         }
     }
 
-    private void loadWebFaces(@NotNull ScrResourceProvider resources, @NotNull List<Path> fontDirectories) throws IOException {
+    private void loadWebFaces(@NotNull ScrResourceProvider resources, @NotNull OutlineFontReader fontReader, @NotNull PlatformFonts systemFonts) throws IOException {
         String[] webFiles = {WEB_REGULAR, WEB_EXTENDED};
 
         for (int index = 0; index < webFiles.length; index++) {
@@ -1406,26 +1192,26 @@ public final class TrueTypeText implements AutoCloseable {
                 continue;
             }
 
-            this.webFaces[index] = new Face(resources.readFile(webFiles[index]));
+            this.webFaces[index] = new Face(fontReader, resources.readFile(webFiles[index]));
             this.faces.add(this.webFaces[index]);
         }
 
-        Path system = findFont(fontDirectories, SYSTEM_HANGUL);
+        Path system = systemFonts.findFont(List.of(SYSTEM_HANGUL));
 
         if (system != null) {
-            this.webFaces[WEB_HANGUL_FACE] = new Face(Files.readAllBytes(system));
+            this.webFaces[WEB_HANGUL_FACE] = new Face(fontReader, Files.readAllBytes(system));
         } else if (resources.containsFile(WEB_GLOBAL)) {
-            this.webFaces[WEB_HANGUL_FACE] = new Face(resources.readFile(WEB_GLOBAL));
+            this.webFaces[WEB_HANGUL_FACE] = new Face(fontReader, resources.readFile(WEB_GLOBAL));
         }
 
         if (this.webFaces[WEB_HANGUL_FACE] != null) {
             this.faces.add(this.webFaces[WEB_HANGUL_FACE]);
         }
 
-        Path arial = findFont(fontDirectories, SYSTEM_ARIAL);
+        Path arial = systemFonts.findFont(List.of(SYSTEM_ARIAL));
 
         if (arial != null) {
-            this.webFaces[WEB_ARIAL_FAMILY] = new Face(Files.readAllBytes(arial));
+            this.webFaces[WEB_ARIAL_FAMILY] = new Face(fontReader, Files.readAllBytes(arial));
             this.faces.add(this.webFaces[WEB_ARIAL_FAMILY]);
         } else {
             this.webFaces[WEB_ARIAL_FAMILY] = this.webFaces[WEB_REGULAR_FAMILY];
