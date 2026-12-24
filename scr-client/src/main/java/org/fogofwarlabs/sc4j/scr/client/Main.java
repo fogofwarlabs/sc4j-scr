@@ -11,6 +11,7 @@ import org.fogofwarlabs.sc4j.catalog.ReleaseStatus;
 import org.fogofwarlabs.sc4j.engine.app.ClientDisplay;
 import org.fogofwarlabs.sc4j.engine.app.ClientScene;
 import org.fogofwarlabs.sc4j.engine.app.FrameContext;
+import org.fogofwarlabs.sc4j.engine.app.ReplayLibrary;
 import org.fogofwarlabs.sc4j.engine.app.SceneClient;
 import org.fogofwarlabs.sc4j.engine.client.audio.MasterFade;
 import org.fogofwarlabs.sc4j.engine.client.audio.PlayingSound;
@@ -52,7 +53,6 @@ import org.fogofwarlabs.sc4j.engine.command.CommandRegistry;
 import org.fogofwarlabs.sc4j.engine.command.CommandSink;
 import org.fogofwarlabs.sc4j.engine.mod.ModRun;
 import org.fogofwarlabs.sc4j.engine.profile.ProfileReport;
-import org.fogofwarlabs.sc4j.engine.replay.ReplayAutosave;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet;
 import org.fogofwarlabs.sc4j.engine.session.GameSession;
 import org.fogofwarlabs.sc4j.engine.session.SimulationWatchdog;
@@ -1344,10 +1344,9 @@ public final class Main implements PresentationSink {
     private long windowModeTime;
 
     /**
-     * The client's slash commands with those of the shown game screen, created again whenever a game screen closes
-     * ({@link #resetCommandRegistry}).
+     * The client's slash commands for the client's lifetime, with those of the shown game screen while it is open ({@link GameScene}).
      */
-    private @NotNull ConsoleCommandRegistry commands;
+    private final @NotNull ConsoleCommandRegistry commands;
 
     /**
      * Creates a {@link Main} instance.
@@ -6318,14 +6317,6 @@ public final class Main implements PresentationSink {
     }
 
     /**
-     * Creates the registry of the client's slash commands again ({@link #createCommandRegistry}), without the commands a closed game screen
-     * registered in it.
-     */
-    void resetCommandRegistry() {
-        this.commands = this.createCommandRegistry();
-    }
-
-    /**
      * Runs one command line through the command registry ({@link #createCommandRegistry}).
      *
      * @param line the typed line
@@ -6359,24 +6350,19 @@ public final class Main implements PresentationSink {
     }
 
     /**
-     * Creates a {@link ConsoleCommandRegistry} instance for debug, replay, console, preview, capture and LAN cheat commands, and the frame profile
-     * command ({@link ProfileCommands}) once the client opened; the camera commands come with each game screen
+     * Creates a {@link ConsoleCommandRegistry} instance for debug, replay, console, preview, capture and LAN cheat commands; the frame profile
+     * command ({@link ProfileCommands}) joins it when the client opens and the camera commands come with each game screen
      * ({@link ScrCameraDriver#registerCommands}).
      *
      * @return the created {@link ConsoleCommandRegistry} instance
      */
     private @NotNull ConsoleCommandRegistry createCommandRegistry() {
         ConsoleCommandRegistry registry = DebugCommands.createRegistry();
-        SceneClient client = this.sceneClient;
 
         DebugCommands.register(registry, this.createDebugTarget());
         ReplayCommands.register(registry, this.commandTarget);
         ConsoleCommands.register(registry, this.commandTarget);
         PreviewCommands.register(registry, this.commandTarget);
-
-        if (client != null) {
-            new ProfileCommands(client.getProfile()).register(registry);
-        }
 
         ConsoleCommand graphics = ConsoleCommand.of("/graphics", "sd|hd2|hd [file.png]", "select the graphics at an exact resolution")
                                                 .describe("The image set of the chosen graphics loads. F5 and the options toggle SD " +
@@ -8703,7 +8689,7 @@ public final class Main implements PresentationSink {
 
                                             Path target = this.getDirectory().resolve(fileName + this.getExtension());
 
-                                            return ReplayAutosave.saveCopy(written, target);
+                                            return ReplayLibrary.saveCopy(written, target);
                                         }
                                     })
                                     .withNextScenario(multiplayer ? null : this.getNextScenario()));

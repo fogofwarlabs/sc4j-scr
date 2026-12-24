@@ -1,6 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.client;
 
-import org.fogofwarlabs.sc4j.engine.replay.ReplayAutosave;
+import org.fogofwarlabs.sc4j.engine.app.ReplayLibrary;
 import org.fogofwarlabs.sc4j.engine.session.SimulationWatchdog;
 import org.fogofwarlabs.sc4j.scr.client.configuration.ClientOptions;
 import org.fogofwarlabs.sc4j.scr.client.configuration.InstallLayout;
@@ -9,14 +9,15 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.nio.file.Path;
+import java.util.List;
 
 /**
- * Chooses the replay files of the client's live games and writes them through the engine {@link ReplayAutosave}.
+ * Chooses the replay files of the client's live games and writes them through an engine {@link ReplayLibrary} of the replay folder.
  * <p>
  * The automatic file (the launch's explicit save file, else {@value #LAST_REPLAY_FILE} in the replay folder; none for a campaign mission) is
  * written at the end of a game and from the stall watchdog's thread while a frame stalls ({@link SimulationWatchdog}); a game whose replay is not
  * recorded ({@link ClientSession#isReplayRecorded()}) writes none. The replays are written in the SC:R mod's replay format
- * ({@link ClientSession#saveReplay}); the score screen's Save Replay copies the written file ({@link ReplayAutosave#saveCopy}).
+ * ({@link ClientSession#saveReplay}); the score screen's Save Replay copies the file written in the game ({@link ReplayLibrary#saveCopy}).
  */
 final class LiveReplayWriter {
     /**
@@ -25,7 +26,7 @@ final class LiveReplayWriter {
     static final @NotNull String LAST_REPLAY_FILE = "LastReplay." + ScrReplayFormat.FILE_EXTENSION;
 
     private final @NotNull ClientOptions options;
-    private final @NotNull ReplayAutosave autosave;
+    private final @NotNull ReplayLibrary library;
 
     /**
      * Creates a {@link LiveReplayWriter} instance.
@@ -33,15 +34,15 @@ final class LiveReplayWriter {
      * @param options the launch options: the explicit save file, the campaign and the install layout's replay folder
      */
     LiveReplayWriter(@NotNull ClientOptions options) {
-        this.options  = options;
-        this.autosave = new ReplayAutosave();
+        this.options = options;
+        this.library = new ReplayLibrary(options.getInstallLayout().getReplayDirectory(), List.of());
     }
 
     /**
-     * @return the replay file written at the end of the last live game, or {@code null} if none was written
+     * @return the replay file written at the end of the running live game, or {@code null} if none was written since its session started
      */
     @Nullable Path getLastWritten() {
-        return this.autosave.getLastWritten();
+        return this.library.getLastWritten();
     }
 
     /**
@@ -76,10 +77,10 @@ final class LiveReplayWriter {
 
 
     /**
-     * Marks a new session's game as not yet written.
+     * Marks a new session's game as not yet written and forgets the file written in the last game.
      */
     void startSession() {
-        this.autosave.startGame();
+        this.library.startGame();
     }
 
     /**
@@ -92,7 +93,7 @@ final class LiveReplayWriter {
             return;
         }
 
-        this.autosave.saveAtEnd(this.getAutomaticFile(), session::saveReplay);
+        this.library.saveAtEnd(this.getAutomaticFile(), session::saveReplay);
     }
 
     /**
@@ -106,6 +107,6 @@ final class LiveReplayWriter {
             return;
         }
 
-        this.autosave.saveStalled(this.getAutomaticFile(), running::saveReplay);
+        this.library.saveStalled(this.getAutomaticFile(), running::saveReplay);
     }
 }
