@@ -13,7 +13,7 @@ import java.io.IOException;
  * Provides sheet frames, text metrics and drawing operations for shared dialog controls. Glue and console painters supply their asset and coordinate
  * systems; default methods compose bars, frames and text.
  */
-public interface DialogPainter {
+public interface DialogPainter extends RectanglePainter {
     /**
      * The channels per decoded colour pixel.
      */
@@ -593,15 +593,4 @@ public interface DialogPainter {
     default void drawColorText(int slot, @NotNull String text, float left, float top, float width, float height, int format, int color) {
         this.drawCodeText(slot, text, left, top, width, height, format, CODE_BUTTON);
     }
-
-    /**
-     * Fills an interface rectangle with a colour.
-     *
-     * @param positionX the interface left
-     * @param positionY the interface top
-     * @param width     the interface width
-     * @param height    the interface height
-     * @param color     the packed {@code 0xRRGGBBAA} colour
-     */
-    void fillRectangle(float positionX, float positionY, float width, float height, int color);
 }

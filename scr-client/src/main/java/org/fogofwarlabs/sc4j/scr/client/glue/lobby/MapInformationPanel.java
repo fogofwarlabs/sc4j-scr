@@ -5,7 +5,7 @@ import org.fogofwarlabs.sc4j.scr.client.glue.GlueCanvas;
 import org.fogofwarlabs.sc4j.scr.client.glue.GlueContext;
 import org.fogofwarlabs.sc4j.scr.client.glue.GlueTooltip;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.WebPanelStyleUtils;
-import org.fogofwarlabs.sc4j.scr.client.ui.dialog.WebTooltip;
+import org.fogofwarlabs.sc4j.scr.client.ui.dialog.WebTooltipStyle;
 import org.fogofwarlabs.sc4j.scr.client.ui.text.GluText;
 import org.fogofwarlabs.sc4j.scr.client.ui.text.StatText;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
@@ -639,7 +639,7 @@ public final class MapInformationPanel {
     private static void showOriginal(@NotNull GlueTooltip tooltip, @NotNull String original, @NotNull String shown,
                                      float left, float top, float width, float height) {
         if (!original.equals(shown) && tooltip.isPointerIn(left, top, width, height)) {
-            tooltip.show(original, WebTooltip.FONT, left, top, top + height, width);
+            tooltip.show(original, WebTooltipStyle.FONT, left, top, top + height, width);
         }
     }
 

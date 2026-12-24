@@ -2,7 +2,8 @@ package org.fogofwarlabs.sc4j.scr.client.ui.observer;
 
 import org.fogofwarlabs.sc4j.engine.client.input.Key;
 import org.fogofwarlabs.sc4j.engine.client.input.KeyModifier;
-import org.fogofwarlabs.sc4j.scr.client.ui.dialog.WebTooltip;
+import org.fogofwarlabs.sc4j.scr.client.ui.dialog.WebPanelStyleUtils;
+import org.fogofwarlabs.sc4j.scr.client.ui.dialog.WebTooltipStyle;
 import org.fogofwarlabs.sc4j.scr.client.ui.text.GluText;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -52,7 +53,7 @@ public final class ReplaySideBar {
     public static final @NotNull String BACKGROUND_IMAGE = "NavigationBar.png";
 
     /**
-     * The tooltip's content width ({@code min-width} and {@code max-width: 150px}); its box is the pages' tooltip ({@link WebTooltip}).
+     * The tooltip's content width ({@code min-width} and {@code max-width: 150px}); its box is the pages' tooltip box ({@link WebTooltipStyle}).
      */
     public static final float TOOLTIP_WIDTH = 150;
     /**
@@ -68,9 +69,9 @@ public final class ReplaySideBar {
      */
     public static final float TOOLTIP_HEADER_GAP = 2;
     /**
-     * The header and connective colour: the tooltip's text colour ({@link WebTooltip#TEXT}).
+     * The header and connective colour: the pages' text colour ({@link WebPanelStyleUtils#TEXT}).
      */
-    public static final int TOOLTIP_TEXT = WebTooltip.TEXT;
+    public static final int TOOLTIP_TEXT = WebPanelStyleUtils.TEXT;
     /**
      * The hotkey colour ({@code .tooltip_hotkey} {@code color: #fff}).
      */

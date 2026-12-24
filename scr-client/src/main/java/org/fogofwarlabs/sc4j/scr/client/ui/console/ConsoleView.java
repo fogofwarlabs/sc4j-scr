@@ -5728,7 +5728,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
 
         // The tooltip is laid out in interface pixels: one CSS pixel is pageScale screen pixels.
         float css = pageScale / console.getScale();
-        int slot = WebTooltip.getFontSlot(css);
+        int slot = WebTooltipStyle.getFontSlot(css);
         float contentWidth = ReplaySideBar.TOOLTIP_WIDTH * css;
         float headerGap = ReplaySideBar.TOOLTIP_HEADER_GAP * css;
 
@@ -5739,7 +5739,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
                                                                             contentWidth,
                                                                             headerGap);
         float lineHeight = this.painter.getLineHeight(slot);
-        float inset = WebTooltip.getInset(css);
+        float inset = WebTooltipStyle.getInset(css);
         float boxWidth = contentWidth + 2 * inset;
         float boxHeight = lines.size() * lineHeight + 2 * inset;
         float boxLeft = console.toInterfaceX(bar[SIDEBAR_LEFT_INDEX] + ReplaySideBar.WIDTH * pageScale) - ReplaySideBar.TOOLTIP_RIGHT * css -
@@ -5749,7 +5749,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
                                 (ReplaySideBar.getButtonTop(hovered) + ReplaySideBar.TOOLTIP_TOP) * css,
                                 ConsoleLayout.INTERFACE_HEIGHT - boxHeight);
 
-        WebTooltip.drawBox(this.painter, boxLeft, boxTop, boxWidth, boxHeight, css);
+        new WebTooltipStyle(css).draw(this.painter, boxLeft, boxTop, boxWidth, boxHeight);
 
         for (int line = 0; line < lines.size(); line++) {
             float x = boxLeft + inset + (contentWidth - lines.get(line).getWidth()) / 2;

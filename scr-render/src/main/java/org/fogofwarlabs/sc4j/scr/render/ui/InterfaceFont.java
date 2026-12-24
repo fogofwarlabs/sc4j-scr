@@ -268,6 +268,18 @@ public final class InterfaceFont implements Font {
     }
 
     /**
+     * Returns the height of a line that holds a text, which can depend on the faces the text takes its glyphs from: the step to the next line of a
+     * layout ({@link #getLineStep}).
+     *
+     * @param text the line, without line breaks
+     * @return the distance from the top of the line to the top of the next one in font units (times the style's scale on the canvas)
+     */
+    @Override
+    public float getLineHeight(@NotNull CharSequence text) {
+        return this.getLineStep(text.toString(), InterfaceText.LINE_GAP);
+    }
+
+    /**
      * @return the style of the forms without one: the font's own colour codes and kerning at one canvas unit per font unit
      */
     @Override
