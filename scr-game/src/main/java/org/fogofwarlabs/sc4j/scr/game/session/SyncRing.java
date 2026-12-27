@@ -19,9 +19,9 @@ import java.io.IOException;
  * keeps the state it hashed ({@link SyncState}), for the mismatch report and the desync dump.
  * <p>
  * Each record combines the hash of its kind with drawing values; the outgoing turn sends the newest record.
- * Drawing values are sampled before the frame, and the hash is computed after the frame's commands execute. The first drawn row,
- * the visibility block and its fold are those of the first drawing after the previous turn step ({@link #updateDrawing}):
- * below 24 turns per second the drawings of frames without a turn step keep them.
+ * The hash uses the state after the frame's commands execute. The minimap count and visibility parity come from that same point
+ * in the previous turn step. The first drawn row, visibility block and fold come from the first drawing after that step
+ * ({@link #updateDrawing}): below 24 turns per second the drawings of frames without a turn step keep them.
  * <p>
  * Only a multiplayer game alternates the unit and resource kinds and takes drawing values. Outside one (a single-player
  * game and replay playback) every record has kind {@code 0}, whose hash is the record index, and its drawing values stay clear.
@@ -211,9 +211,9 @@ public final class SyncRing implements SnapshotContributor {
 
     /**
      * Takes the drawing's values for the next record in a turn step: the first drawn row, the visibility block and its fold
-     * of the first drawing after the previous turn step ({@link #updateDrawing}), and the parity and minimap count of the
-     * drawing before the frame's. The records made at load find them clear. The turn step makes the next drawing take new
-     * drawing values. Outside a multiplayer game the turn step takes none: the drawing values stay clear.
+     * of the first drawing after the previous turn step ({@link #updateDrawing}), and the minimap count and visibility parity
+     * saved by the previous {@link #update}. The records made at load find them clear. The turn step makes the next drawing
+     * take new drawing values. Outside a multiplayer game the drawing values stay clear.
      *
      * @param game the game state
      * @throws IllegalStateException if the values sampled for the next record were not used yet
@@ -237,15 +237,14 @@ public final class SyncRing implements SnapshotContributor {
         this.sampledCount      = drawn ? this.previousCount : 0;
         this.sampledParity     = drawn ? this.previousParity : 0;
 
-        this.previousCount  = SyncChecksumUtils.countMinimapUnits(game, this.localSlot) & BYTE_MASK;
-        this.previousParity = SyncChecksumUtils.calculateUnitVisibilityParity(game);
-        this.sampled        = true;
-        this.drawingDue     = true;
+        this.sampled    = true;
+        this.drawingDue = true;
     }
 
     /**
      * Makes the next record: the WORD of its kind from the current state and the drawing values of the last
-     * {@link #sampleDrawing}. Outside a multiplayer game the kind is {@code 0} and its hash the record index.
+     * {@link #sampleDrawing}. Saves the minimap count and visibility parity after command execution for the following
+     * record. Outside a multiplayer game the kind is {@code 0} and its hash the record index.
      *
      * @param game the game state
      * @throws IllegalStateException if the drawing values were not sampled for this record
@@ -262,6 +261,10 @@ public final class SyncRing implements SnapshotContributor {
         int kind = KIND_NONE;
 
         if (this.multiplayer) {
+            // Commands such as unloading a bunker can change sprite visibility before the simulation advances.
+            this.previousCount  = SyncChecksumUtils.countMinimapUnits(game, this.localSlot) & BYTE_MASK;
+            this.previousParity = SyncChecksumUtils.calculateUnitVisibilityParity(game);
+
             kind = this.updates % KIND_COUNT == 1 ? KIND_RESOURCES : KIND_UNITS;
         }
 
