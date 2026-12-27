@@ -2469,6 +2469,9 @@ public final class Main implements PresentationSink {
         this.applyWindowMode();
         this.placeOpeningPointer();
 
+        // A double press needs the second press on the same pixel, as in the native client.
+        client.getDoublePresses().setDistanceLimit(0);
+
         client.addInputHandler(this.inputRecorder);
         client.addInputHandler(this.clientKeys);
         client.addInputHandler(this.leadingInput);

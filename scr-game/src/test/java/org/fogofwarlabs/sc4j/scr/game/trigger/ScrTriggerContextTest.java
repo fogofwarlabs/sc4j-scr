@@ -6,6 +6,7 @@ import org.fogofwarlabs.sc4j.engine.state.StateHashBreakdown;
 import org.fogofwarlabs.sc4j.engine.state.StateHashParts;
 import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.fogofwarlabs.sc4j.engine.trigger.*;
+import org.fogofwarlabs.sc4j.engine.trigger.action.PauseTimerAction;
 import org.fogofwarlabs.sc4j.engine.trigger.action.SetTimerAction;
 import org.fogofwarlabs.sc4j.engine.trigger.condition.TimerCondition;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
@@ -328,10 +329,17 @@ final class ScrTriggerContextTest {
         timers.countDown(COUNTDOWN_SECONDS);
 
         Assertions.assertEquals(COUNTDOWN_SECONDS, context.getCountdownTimer());
-        Assertions.assertTrue(new SetTimerAction(0, Integer.MAX_VALUE).execute(context, running));
+        Assertions.assertTrue(new SetTimerAction(0, ValueOperation.SET, Integer.MAX_VALUE).execute(context, running));
         Assertions.assertEquals(ScrTriggerContext.COUNTDOWN_MAXIMUM, context.getCountdownTimer());
-        Assertions.assertTrue(new SetTimerAction(0, -1).execute(context, running));
+        Assertions.assertTrue(new SetTimerAction(0, ValueOperation.SET, -1).execute(context, running));
         Assertions.assertEquals(0, context.getCountdownTimer());
+
+        Assertions.assertTrue(new PauseTimerAction(0, true).execute(context, running));
+        Assertions.assertTrue(context.isCountdownPaused());
+        Assertions.assertTrue(timers.isPaused(0));
+
+        Assertions.assertTrue(new PauseTimerAction(0, false).execute(context, running));
+        Assertions.assertFalse(context.isCountdownPaused());
     }
 
     @Test
