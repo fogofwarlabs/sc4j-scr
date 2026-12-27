@@ -1971,7 +1971,7 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
         Game game = this.syncGame;
 
         if (ring != null && game != null) {
-            ring.sampleDrawing(game);
+            ring.sampleDrawing();
             ring.update(game);
         }
     }
@@ -2070,7 +2070,7 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
         // The frame's record is made after its commands executed (onCommandsExecuted); its drawing values are those of the
         // first drawing after the previous turn step (updateSyncDrawing).
         if (ring != null && this.syncGame != null) {
-            ring.sampleDrawing(this.syncGame);
+            ring.sampleDrawing();
         }
 
         for (PeerTurn turn : turns) {
@@ -2478,7 +2478,7 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
         // The turn step's record is made after its commands executed (onCommandsExecuted); without that call the records
         // stay those of the game start.
         if (ring != null && state != null && !ring.isSampled()) {
-            ring.sampleDrawing(state);
+            ring.sampleDrawing();
         }
 
         this.record(received, HUMAN_PLAYER_ID, currentFrame);

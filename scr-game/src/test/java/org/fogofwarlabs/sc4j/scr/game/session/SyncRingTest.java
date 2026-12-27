@@ -54,35 +54,39 @@ final class SyncRingTest {
         return Game.create(null, new GameMap(MAP_SIZE, MAP_SIZE, TILESET_INDEX, new int[tileFlags.length], tileFlags), RANDOM_SEED);
     }
 
+    private static void makeRecord(@NotNull SyncRing ring, @NotNull Game game) {
+        ring.sampleDrawing();
+        ring.update(game);
+    }
+
 
     @Test
     @RequiresInstallation
     @ExtendWith(GameResourcesExtension.class)
-    void sample_visibility_after_commands_for_the_following_record(@NotNull InstallationTestResources resources) throws IOException {
+    void update_should_save_the_visibility_after_commands_for_the_following_record(@NotNull InstallationTestResources resources) throws IOException {
         try (ReplayRuntime runtime = RunningGameScenario.startLiveGame(resources.getGameData())) {
             RunningGameScenario.runInCommandDispatch(runtime, () -> {
                 Game game = runtime.getGame();
                 int local = RunningGameScenario.HUMAN;
                 int peer = RunningGameScenario.COMPUTER;
                 Sprite sprite = RunningGameScenario.findSelectableUnits(game, local)[0].requireSprite();
+
                 SyncRing ring = new SyncRing(local, true);
                 SyncRing control = new SyncRing(local, true);
 
                 sprite.setVisibilityFlags(0);
+
                 int localCount = SyncChecksumUtils.countMinimapUnits(game, local);
                 int peerCount = SyncChecksumUtils.countMinimapUnits(game, peer);
 
                 for (int record = 0; record < LOAD_RECORDS; record++) {
-                    ring.sampleDrawing(game);
-                    control.sampleDrawing(game);
-                    ring.update(game);
-                    control.update(game);
+                    makeRecord(ring, game);
+                    makeRecord(control, game);
                 }
 
                 // Only one ring sees the visibility change of an unload during command execution.
-                ring.sampleDrawing(game);
-                control.sampleDrawing(game);
-                control.update(game);
+                ring.sampleDrawing();
+                makeRecord(control, game);
                 sprite.setVisibilityFlags(1 << local | 1 << peer);
                 ring.update(game);
 
@@ -90,35 +94,40 @@ final class SyncRingTest {
 
                 Assertions.assertArrayEquals(control.createCommand(), command);
                 Assertions.assertEquals((byte) localCount, command[MINIMAP_COUNT_BYTE]);
+
                 command[MINIMAP_COUNT_BYTE] = (byte) peerCount;
+
                 Assertions.assertNull(ring.check(command, peer));
 
                 // Hide the unit before the next drawing so only the previous post-command sample saw it.
                 sprite.setVisibilityFlags(0);
-                ring.sampleDrawing(game);
-                control.sampleDrawing(game);
-                ring.update(game);
-                control.update(game);
+                makeRecord(ring, game);
+                makeRecord(control, game);
 
                 byte[] expected = control.createCommand();
+
                 expected[MINIMAP_COUNT_BYTE] = (byte) (localCount + 1);
 
-                Assertions.assertArrayEquals(expected, ring.createCommand(),
-                                             "The count changes, but the kind, index, WORD, fold and row stay the same.");
+                Assertions.assertArrayEquals(expected, ring.createCommand(), "The kind, index, WORD, fold and row stay the same.");
+
                 expected[MINIMAP_COUNT_BYTE] = (byte) peerCount;
+
                 Assertions.assertNotNull(ring.check(expected, peer));
+
                 expected[MINIMAP_COUNT_BYTE] = (byte) (peerCount + 1);
+
                 Assertions.assertNull(ring.check(expected, peer));
 
-                ring.sampleDrawing(game);
-                control.sampleDrawing(game);
-                ring.update(game);
-                control.update(game);
+                makeRecord(ring, game);
+                makeRecord(control, game);
 
-                Assertions.assertArrayEquals(control.createCommand(), ring.createCommand());
-                Assertions.assertNull(ring.check(expected, peer), "The earlier record retains its own parity.");
                 command = ring.createCommand();
+
+                Assertions.assertArrayEquals(control.createCommand(), command);
+                Assertions.assertNull(ring.check(expected, peer), "The earlier record retains its own parity.");
+
                 command[MINIMAP_COUNT_BYTE] = (byte) peerCount;
+
                 Assertions.assertNull(ring.check(command, peer));
             });
         }
@@ -131,11 +140,10 @@ final class SyncRingTest {
         SyncRing target = new SyncRing(LOCAL_SLOT, false);
 
         for (int record = 0; record < RECORDS_BEFORE_CAPTURE; record++) {
-            source.sampleDrawing(game);
-            source.update(game);
+            makeRecord(source, game);
         }
 
-        source.sampleDrawing(game);
+        source.sampleDrawing();
 
         SystemSnapshotScenario.copySnapshot(source, target);
 
