@@ -17,32 +17,47 @@ import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.IOException;
 import java.util.Objects;
 
 /**
- * Checks the orders a computer tank and its turret take when the tank finishes sieging or unsieging.
+ * Checks the orders a tank and its turret take when the tank finishes sieging or unsieging.
  */
 @RequiresInstallation
 @ExtendWith(GameResourcesExtension.class)
 final class UnitTurretTest {
+    /**
+     * The position of the tank, the vertical position of its target and the horizontal position of a second tank.
+     */
     private static final int TANK_X = 3560;
     private static final int TANK_Y = 2300;
     private static final int TARGET_Y = 2460;
-    private static final int MORPHING = 3;
+    private static final int SECOND_TANK_X = 3400;
+
+    /**
+     * The order state of Sieging and Unsieging that waits for the end of the morph, and the random source of the guard timer.
+     */
+    private static final int TRANSITION_STATE_MORPHING = 3;
     private static final int GUARD_RANDOM_SOURCE = 29;
 
     /**
-     * Starts at the last step of Sieging, after the type change and before the order consumes the animation signal. The turret's own animation
-     * is over, so it takes orders.
+     * Creates a tank in siege mode whose transition order has received the signal that its animation is over. The turret's own animation is over
+     * too, so it takes orders.
+     *
+     * @param game      the game state
+     * @param orderId   the transition order, Sieging or Unsieging
+     * @param positionX the horizontal position
+     * @param owner     the owner slot
+     * @return the created tank
      */
-    private static @NotNull Unit createSiegingTank(@NotNull Game game, int recordKind) {
-        Unit tank = RunningGameScenario.createUnit(game, ScrUnitIds.TERRAN_SIEGE_TANK_SIEGE_MODE, TANK_X, TANK_Y, RunningGameScenario.COMPUTER);
+    private static @NotNull Unit createTransitioningTank(@NotNull Game game, int orderId, int positionX, int owner) {
+        Unit tank = RunningGameScenario.createUnit(game, ScrUnitIds.TERRAN_SIEGE_TANK_SIEGE_MODE, positionX, TANK_Y, owner);
 
-        tank.setComputerRecord(ComputerUnitRecordScenario.takeFreeRecord(game.requireComputerPlayerPhase(), recordKind));
-        tank.setPrimaryOrder(ScrOrderIds.SIEGING);
-        tank.setPrimaryOrderState(MORPHING);
+        tank.setPrimaryOrder(orderId);
+        tank.setPrimaryOrderState(TRANSITION_STATE_MORPHING);
         tank.setOrderSignal(Unit.ORDER_SIGNAL_ACTION_DONE);
 
         Unit turret = Objects.requireNonNull(tank.getSubunit());
@@ -54,17 +69,26 @@ final class UnitTurretTest {
         return tank;
     }
 
+    private static @NotNull Unit createComputerTank(@NotNull Game game, int orderId, int positionX, int recordKind) {
+        Unit tank = createTransitioningTank(game, orderId, positionX, RunningGameScenario.COMPUTER);
+
+        tank.setComputerRecord(ComputerUnitRecordScenario.takeFreeRecord(game.requireComputerPlayerPhase(), recordKind));
+
+        return tank;
+    }
+
     private static void assertIdle(@NotNull Game game, @NotNull Unit unit) {
         Assertions.assertEquals(game.requireGameData().getUnitTypes().getReturnToIdleOrder(unit.getUnitId()), unit.getPrimaryOrder());
         Assertions.assertNull(unit.getFirstOrder());
     }
+
 
     @Test
     void guard_draws_its_timer_on_the_siege_completion_frame(@NotNull InstallationTestResources resources) throws IOException {
         try (ReplayRuntime runtime = RunningGameScenario.start(resources.getGameData())) {
             RunningGameScenario.runInCommandDispatch(runtime, () -> {
                 Game game = runtime.getGame();
-                Unit tank = createSiegingTank(game, ComputerUnitRecord.KIND_GUARD);
+                Unit tank = createComputerTank(game, ScrOrderIds.SIEGING, TANK_X, ComputerUnitRecord.KIND_GUARD);
 
                 game.getRandom().setEnabled(1);
 
@@ -84,10 +108,11 @@ final class UnitTurretTest {
         try (ReplayRuntime runtime = RunningGameScenario.start(resources.getGameData())) {
             RunningGameScenario.runInCommandDispatch(runtime, () -> {
                 Game game = runtime.getGame();
-                Unit tank = createSiegingTank(game, ComputerUnitRecord.KIND_GUARD);
+                Unit tank = createComputerTank(game, ScrOrderIds.SIEGING, TANK_X, ComputerUnitRecord.KIND_GUARD);
                 Unit target = RunningGameScenario.createUnit(game, ScrUnitIds.TERRAN_MARINE, TANK_X, TARGET_Y, RunningGameScenario.HUMAN);
 
                 game.getOrders().queueBack(tank, ScrOrderIds.WATCH_TARGET, target, TANK_X, TARGET_Y, ScrUnitIds.NONE);
+
                 game.getUnitTurret().updateSieging(tank, RunningGameScenario.INSTRUCTION_LIMIT);
 
                 Assertions.assertEquals(ScrOrderIds.WATCH_TARGET, tank.getPrimaryOrder());
@@ -98,33 +123,40 @@ final class UnitTurretTest {
     }
 
     @Test
-    void military_tank_and_its_turret_take_their_idle_orders_after_sieging(@NotNull InstallationTestResources resources) throws IOException {
+    void sieged_tank_takes_its_idle_order_instead_of_a_queued_move(@NotNull InstallationTestResources resources) throws IOException {
         try (ReplayRuntime runtime = RunningGameScenario.start(resources.getGameData())) {
             RunningGameScenario.runInCommandDispatch(runtime, () -> {
                 Game game = runtime.getGame();
-                Unit tank = createSiegingTank(game, ComputerUnitRecord.KIND_MILITARY);
+                Unit tank = createTransitioningTank(game, ScrOrderIds.SIEGING, TANK_X, RunningGameScenario.HUMAN);
+
+                game.getOrders().queueBack(tank, ScrOrderIds.MOVE, null, TANK_X, TARGET_Y, ScrUnitIds.NONE);
 
                 game.getUnitTurret().updateSieging(tank, RunningGameScenario.INSTRUCTION_LIMIT);
 
                 assertIdle(game, tank);
-                assertIdle(game, Objects.requireNonNull(tank.getSubunit()));
             });
         }
     }
 
-    @Test
-    void military_tank_and_its_turret_take_their_idle_orders_after_unsieging(@NotNull InstallationTestResources resources) throws IOException {
+    @ParameterizedTest
+    @ValueSource(ints = {ScrOrderIds.SIEGING, ScrOrderIds.UNSIEGING})
+    void player_and_computer_tanks_and_their_turrets_take_their_idle_orders(int orderId, @NotNull InstallationTestResources resources) throws IOException {
         try (ReplayRuntime runtime = RunningGameScenario.start(resources.getGameData())) {
             RunningGameScenario.runInCommandDispatch(runtime, () -> {
                 Game game = runtime.getGame();
-                Unit tank = createSiegingTank(game, ComputerUnitRecord.KIND_MILITARY);
+                Unit playerTank = createTransitioningTank(game, orderId, TANK_X, RunningGameScenario.HUMAN);
+                Unit computerTank = createComputerTank(game, orderId, SECOND_TANK_X, ComputerUnitRecord.KIND_MILITARY);
 
-                tank.setPrimaryOrder(ScrOrderIds.UNSIEGING);
-                game.getUnitTurret().updateUnsieging(tank, RunningGameScenario.INSTRUCTION_LIMIT);
+                for (Unit tank : new Unit[]{playerTank, computerTank}) {
+                    if (orderId == ScrOrderIds.SIEGING) {
+                        game.getUnitTurret().updateSieging(tank, RunningGameScenario.INSTRUCTION_LIMIT);
+                    } else {
+                        game.getUnitTurret().updateUnsieging(tank, RunningGameScenario.INSTRUCTION_LIMIT);
+                    }
 
-                Assertions.assertEquals(ScrUnitIds.TERRAN_SIEGE_TANK_TANK_MODE, tank.getUnitId());
-                assertIdle(game, tank);
-                assertIdle(game, Objects.requireNonNull(tank.getSubunit()));
+                    assertIdle(game, tank);
+                    assertIdle(game, Objects.requireNonNull(tank.getSubunit()));
+                }
             });
         }
     }

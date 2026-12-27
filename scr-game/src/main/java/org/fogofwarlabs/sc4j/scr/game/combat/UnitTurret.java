@@ -303,8 +303,9 @@ public final class UnitTurret {
     }
 
     /**
-     * Stops and turns the tank and turret, then morphs the tank to siege mode. When the morph ends, the tank and its turret take their next
-     * queued order, or their idle order when none is queued.
+     * Stops and turns the tank and turret, then morphs the tank to siege mode. When the morph ends, the tank keeps only a queued
+     * {@link ScrOrderIds#WATCH_TARGET} and otherwise takes its idle order; the turret takes its next queued order, or its idle order when none is
+     * queued.
      *
      * @param unit             the tank
      * @param instructionLimit the order and script budget
