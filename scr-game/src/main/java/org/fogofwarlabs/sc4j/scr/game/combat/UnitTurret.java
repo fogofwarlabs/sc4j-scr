@@ -303,7 +303,9 @@ public final class UnitTurret {
     }
 
     /**
-     * Stops and turns the tank and turret, then morphs the tank to siege mode.
+     * Stops and turns the tank and turret, then morphs the tank to siege mode. When the morph ends, the tank keeps only a queued
+     * {@link ScrOrderIds#WATCH_TARGET} and otherwise takes its idle order; the turret takes its next queued order, or its idle order when none is
+     * queued.
      *
      * @param unit             the tank
      * @param instructionLimit the order and script budget
@@ -385,14 +387,18 @@ public final class UnitTurret {
                 int idleOrder = this.game.requireGameData().getUnitTypes().getReturnToIdleOrder(unit.getUnitId());
 
                 this.game.getOrders().issueUntargeted(unit, idleOrder, instructionLimit);
+                this.game.getOrders().completeOrder(unit, instructionLimit);
+            } else {
+                this.game.getOrders().completeOrderToIdle(unit, instructionLimit);
             }
 
-            this.finishSiegeTransition(unit, this.requireTurret(unit), instructionLimit);
+            this.game.getOrders().completeOrderToIdle(this.requireTurret(unit), instructionLimit);
         }
     }
 
     /**
-     * Turns the turret and waits for its animation before morphing the tank to tank mode.
+     * Turns the turret and waits for its animation before morphing the tank to tank mode. The tank and its turret then take their next queued
+     * order, or their idle order when none is queued.
      *
      * @param unit             the sieged tank
      * @param instructionLimit the order and script budget
@@ -451,7 +457,8 @@ public final class UnitTurret {
                 this.game.getUnitMorphing().morph(unit, ScrUnitIds.HERO_EDMUND_DUKE_TANK_MODE, instructionLimit);
             }
 
-            this.finishSiegeTransition(unit, this.requireTurret(unit), instructionLimit);
+            this.game.getOrders().completeOrderToIdle(unit, instructionLimit);
+            this.game.getOrders().completeOrderToIdle(this.requireTurret(unit), instructionLimit);
         }
     }
 
@@ -497,11 +504,6 @@ public final class UnitTurret {
                                         false,
                                         instructionLimit);
         }
-    }
-
-    private void finishSiegeTransition(@NotNull Unit unit, @NotNull Unit turret, int instructionLimit) {
-        this.game.getOrders().completeOrder(unit, instructionLimit);
-        this.game.getOrders().completeOrder(turret, instructionLimit);
     }
 
     /**

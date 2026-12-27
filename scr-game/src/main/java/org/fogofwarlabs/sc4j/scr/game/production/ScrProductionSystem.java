@@ -8,8 +8,10 @@ import org.fogofwarlabs.sc4j.engine.content.economy.ResourceCost;
 import org.fogofwarlabs.sc4j.engine.content.economy.TypeAmounts;
 import org.fogofwarlabs.sc4j.engine.content.type.CapacityKind;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
-import org.fogofwarlabs.sc4j.engine.production.ConstructionSystem;
-import org.fogofwarlabs.sc4j.engine.production.ProductionSystem;
+import org.fogofwarlabs.sc4j.engine.order.OrderTarget;
+import org.fogofwarlabs.sc4j.engine.production.*;
+import org.fogofwarlabs.sc4j.engine.rules.requirement.RequirementAction;
+import org.fogofwarlabs.sc4j.engine.rules.requirement.RequirementSystem;
 import org.fogofwarlabs.sc4j.scr.content.*;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayCommandIds;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
@@ -24,11 +26,22 @@ import org.fogofwarlabs.sc4j.scr.game.unit.UnitTypeTraitsUtils;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+
 /**
  * Serves the SC:R production as the engine {@link ProductionSystem}: the five unit type slots of a producer's build queue, read from its current
  * queue index ({@link Unit#getBuildQueueIndex()}, wrapping at {@link Unit#BUILD_QUEUE_SLOTS}), where {@link ScrUnits#NATIVE_NONE} marks an empty
- * slot; the queue push of the computer players and abilities ({@link UnitProduction#pushBuildQueue}), which tests and spends the cost, and the
- * entry cancellation ({@link UnitLifecycle#cancelBuildQueueEntry}). The system holds no state and contributes nothing to the state hash.
+ * slot, each read as an entry aimed at nothing ({@link #getQueueEntries}); the queue push of the computer players and abilities
+ * ({@link UnitProduction#pushBuildQueue}), which tests and spends the cost, and the entry cancellation ({@link UnitLifecycle#cancelBuildQueueEntry}).
+ * The system holds no state and contributes nothing to the state hash.
+ * <p>
+ * The native routines announce the queue events, with the slots counted from the current entry: the push an added entry
+ * ({@link QueueEntryAddedEvent}), the cancellation the cancelled entry after its refund ({@link QueueEntryClearedEvent},
+ * {@link ClearCause#CANCELLED}) and then each moved entry ({@link QueueEntryMovedEvent}), and the training the current entry once its unit is made
+ * ({@link ClearCause#PRODUCED}) and the made unit after the entry left the queue ({@link UnitProducedEvent}). A made unit that cannot be placed is
+ * cancelled and its entry announced as {@link ScrClearCauses#PLACEMENT_FAILED}.
  * <p>
  * The checks are the native tests without their side effects: the production requirements ({@link ScrRequirementSystem#checkBuild}), whether the
  * type is a queue type, the free queue slot, the minerals and gas of the owner and, for an entry that would start at once, the supply
@@ -38,11 +51,12 @@ import org.jetbrains.annotations.Nullable;
  * <p>
  * The native Train, Unit Morph, Building Morph and Cancel Train commands reach this system through the player actions with their request, which
  * the request forms tell apart by the command's type byte ({@link ScrCommandType#findId}): a request of one of them gets the form of the command
- * for the unit ({@link #enqueueUnit(ActionRequest, org.fogofwarlabs.sc4j.engine.entity.Unit, UnitType)},
- * {@link #cancel(ActionRequest, org.fogofwarlabs.sc4j.engine.entity.Unit, int)}), with the instruction limit of the current frame; its preview
- * runs the tests of the form without their side effects, so it gets the verdict of the execution. Cancel Build and Cancel Morph are cancellations
- * of the construction system ({@link ConstructionSystem#cancelConstruction(ActionRequest, org.fogofwarlabs.sc4j.engine.entity.Unit)}). A request
- * without native command gets the forms of the engine.
+ * for the unit ({@link #enqueue}, {@link #cancelTraining}), with the instruction limit of the current frame; its preview runs the tests of the
+ * form without their side effects, so it gets the verdict of the execution. The recorded slot of a Cancel Train command names its entry, where
+ * {@code 254} names the last occupied one. Cancel Build and Cancel Morph are cancellations of the construction system
+ * ({@link ConstructionSystem#cancelConstruction(ActionRequest, org.fogofwarlabs.sc4j.engine.entity.Unit)}). A request without native command
+ * gets the checks and the queue push without the order of a command. The queue keeps the order of its entries
+ * ({@link ProductionSystem#moveQueueEntry}).
  */
 public final class ScrProductionSystem implements ProductionSystem {
     /**
@@ -53,6 +67,10 @@ public final class ScrProductionSystem implements ProductionSystem {
      * The mask of the unsigned WORD slot of the Cancel Train command.
      */
     private static final int WORD_MASK = 0xFFFF;
+    /**
+     * The largest remaining build time of a unit, a WORD.
+     */
+    private static final int WORD_MAXIMUM = 0xFFFF;
 
     /**
      * Checks whether Cancel Train leaves the queue of a base type alone: the Zerg types whose queue holds their morph.
@@ -63,6 +81,21 @@ public final class ScrProductionSystem implements ProductionSystem {
                  ScrUnitIds.ZERG_SPIRE, ScrUnitIds.ZERG_CREEP_COLONY -> true;
             default -> false;
         };
+    }
+
+    /**
+     * Returns the SC:R production system of an engine game.
+     *
+     * @param game the engine game of the SC:R definition
+     * @return the production system
+     * @throws IllegalStateException if the game's production system is not the SC:R one
+     */
+    static @NotNull ScrProductionSystem of(org.fogofwarlabs.sc4j.engine.game.@NotNull Game game) {
+        if (!(game.getSystem(ProductionSystem.KEY) instanceof ScrProductionSystem production)) {
+            throw Exceptions.newIllegalStateException("The game has no SC:R production system.");
+        }
+
+        return production;
     }
 
 
@@ -121,28 +154,24 @@ public final class ScrProductionSystem implements ProductionSystem {
     }
 
     /**
-     * Returns the unit type of one queue entry.
+     * Returns the entries of a producer's queue, front to back. The list is a new read-only list; its entries are valid until the producer's
+     * queue changes.
      *
      * @param producer the producing unit
-     * @param slot     the queue slot, below the queue length
-     * @return the unit type
-     * @throws IndexOutOfBoundsException if the slot is not below the queue length
-     * @throws IllegalArgumentException  if the producer is not an SC:R unit
-     * @throws IllegalStateException     if the system is not attached
+     * @return the entries, empty if the queue is
+     * @throws IllegalArgumentException if the producer is not an SC:R unit
      */
     @Override
-    public @NotNull UnitType getQueuedType(org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit producer, int slot) {
-        int length = this.getQueueLength(producer);
+    public @NotNull List<@NotNull QueueEntry> getQueueEntries(org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit producer) {
+        Unit unit = Unit.of(producer);
+        int length = this.getQueueLength(unit);
+        List<QueueEntry> queued = new ArrayList<>(length);
 
-        if (slot < 0 || slot >= length) {
-            throw Exceptions.newIndexOutOfBoundsException("No build queue entry {0}; the queue holds {1}.", slot, length);
+        for (int slot = 0; slot < length; slot++) {
+            queued.add(new ScrQueueEntry(this, unit, slot));
         }
 
-        Unit unit = Unit.of(producer);
-        int unitType = unit.getBuildQueueUnitType((unit.getBuildQueueIndex() + slot) % Unit.BUILD_QUEUE_SLOTS);
-        int index = unitType >= ScrAddedUnitTypes.FIRST_ID ? ScrAddedUnitTypes.toContentIndex(unitType) : unitType;
-
-        return this.requireGame().getEngineGame().getContent().getDefinition().getTypes(UnitType.KIND).get(index);
+        return Collections.unmodifiableList(queued);
     }
 
     /**
@@ -169,6 +198,28 @@ public final class ScrProductionSystem implements ProductionSystem {
         Unit built = this.isQueueStarted(producer) ? Unit.of(producer).getCurrentBuildUnit() : null;
 
         return built != null ? built.getRemainingBuildTime() : 0;
+    }
+
+    /**
+     * Sets the ticks the started front entry of a producer's queue still needs. Changes nothing for a producer whose front entry has not started.
+     * <p>
+     * The ticks are the native remaining build time of the unit in training.
+     *
+     * @param producer the producing unit
+     * @param time     the remaining ticks, {@code 0} to {@code 65535}
+     * @throws IllegalArgumentException if the ticks are negative or above {@code 65535}, or the producer is not an SC:R unit
+     */
+    @Override
+    public void setQueueRemainingTime(org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit producer, int time) {
+        if (time < 0 || time > WORD_MAXIMUM) {
+            throw Exceptions.newIllegalArgumentException("Invalid remaining time of a queue entry: {0}", time);
+        }
+
+        Unit built = this.isQueueStarted(producer) ? Unit.of(producer).getCurrentBuildUnit() : null;
+
+        if (built != null) {
+            built.setRemainingBuildTime(time);
+        }
     }
 
     /**
@@ -246,7 +297,31 @@ public final class ScrProductionSystem implements ProductionSystem {
 
 
     /**
-     * Checks whether a producer may queue a unit type for its owner, by the rules {@link #enqueueUnit} applies.
+     * Checks whether a producer offers the training of a unit type, now or once its requirement is met: it has an owner, its type lists the type
+     * ({@link PlayerActions#getTrainingOffers}) and the requirement system's result for {@link RequirementAction#BUILD_UNIT} can be met. Every
+     * unit has a queue.
+     *
+     * @param producer the producing unit
+     * @param type     the unit type to make
+     * @return {@code true} if the producer offers the type, {@code false} otherwise
+     * @throws IllegalStateException if the system is not attached
+     */
+    @Override
+    public boolean isOffered(org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit producer, @NotNull UnitType type) {
+        org.fogofwarlabs.sc4j.engine.player.Player owner = producer.getOwner();
+
+        if (owner == null || this.getQueueCapacity(producer) <= 0) {
+            return false;
+        }
+
+        org.fogofwarlabs.sc4j.engine.game.Game engineGame = this.requireGame().getEngineGame();
+
+        return engineGame.getPlayerActions().getTrainingOffers(producer).contains(type) &&
+               engineGame.getSystem(RequirementSystem.KEY).check(RequirementAction.BUILD_UNIT, type, owner, producer).isAttainable();
+    }
+
+    /**
+     * Checks whether a producer may queue a unit type for its owner, by the rules {@link #enqueue} applies.
      *
      * @param producer the producing unit
      * @param type     the unit type to make
@@ -275,40 +350,20 @@ public final class ScrProductionSystem implements ProductionSystem {
     }
 
     /**
-     * Adds a unit type to make at the end of a producer's queue after checking it ({@link #checkTraining}); its cost is spent at once.
-     *
-     * @param producer the producing unit
-     * @param type     the unit type to make
-     * @return {@link ActionVerdict#ALLOWED} if the entry was added at the end of the queue, else why not, and nothing changed
-     * @throws IllegalArgumentException if the producer is not an SC:R unit
-     * @throws IllegalStateException    if the system is not attached
-     * @throws NullPointerException     if the world was built without game data
-     */
-    @Override
-    public @NotNull ActionVerdict enqueueUnit(org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit producer, @NotNull UnitType type) {
-        Unit unit = Unit.of(producer);
-        int unitType = this.toUnitType(type);
-        ActionVerdict verdict = this.checkEntry(unit, unitType);
-
-        return verdict.isAllowed() ? this.pushEntry(unit, unitType) : verdict;
-    }
-
-    /**
-     * Adds a unit type to make at the end of a producer's queue for the request of an action
-     * ({@link PlayerActions#train}), which has checked that the request's player owns the producer. A preview
-     * request ({@link ActionRequest#isPreview()}) is only checked and changes nothing. A game whose production rules depend on the command that
-     * carries the request overrides this method.
+     * Adds an entry that makes a unit type at the end of a producer's queue for the request of an action after checking it
+     * ({@link #checkTraining}); its cost is spent at once. The player actions ({@link PlayerActions#train}) have checked that the request's
+     * player owns the producer. A preview request ({@link ActionRequest#isPreview()}) is only checked and changes nothing.
      * <p>
-     * The default checks a preview ({@link #checkTraining}) and adds the entry of an executing request ({@link #enqueueUnit(org.fogofwarlabs.sc4j.engine.entity.Unit, UnitType)}).
-     * <p>
+     * The native queue keeps no target: a target that names a point, a unit or an operand is refused with {@link ActionVerdict#UNSUPPORTED}.
      * A request of the native Train, Unit Morph or Building Morph command is checked by the rules of the command; an executing one pushes the
      * type ({@link UnitProduction#pushBuildQueue}) and gives the producer the order of the command, and a refused push shows the text of its
      * failed cost test. The cost of a Building Morph is spent when the morph starts ({@link UnitConstruction#startZergBuildingMorph}). A request
-     * without a native command is handled as the default does.
+     * without native command is checked ({@link #checkTraining}), and an executing one pushes the type.
      *
      * @param request  the request of the action: the issuing player, the command that carries it and whether it is a preview
      * @param producer the producing unit
      * @param type     the unit type to make
+     * @param target   what the entry is aimed at, {@link OrderTarget#NONE} for nothing
      * @return {@link ActionVerdict#ALLOWED} if the entry was added (or would be, for a preview), else why not, and nothing changed
      * @throws IllegalArgumentException      if the producer is not an SC:R unit
      * @throws IllegalStateException         if the system is not attached
@@ -316,78 +371,105 @@ public final class ScrProductionSystem implements ProductionSystem {
      * @throws UnsupportedOperationException if no frame runs for an executing morph command
      */
     @Override
-    public @NotNull ActionVerdict enqueueUnit(@NotNull ActionRequest request, org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit producer,
-                                              @NotNull UnitType type) {
+    public @NotNull ActionVerdict enqueue(@NotNull ActionRequest request, org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit producer,
+                                          @NotNull UnitType type, @NotNull OrderTarget target) {
+        if (!target.isNone() || target.getOperand() != null) {
+            return ActionVerdict.UNSUPPORTED;
+        }
+
         return switch (ScrCommandType.findId(request)) {
             case ReplayCommandIds.TRAIN -> this.train(request, Unit.of(producer), this.toUnitType(type));
             case ReplayCommandIds.UNIT_MORPH -> this.morph(request, Unit.of(producer), this.toUnitType(type));
             case ReplayCommandIds.BUILDING_MORPH -> this.morphBuilding(request, Unit.of(producer), this.toUnitType(type));
-            default -> ProductionSystem.super.enqueueUnit(request, producer, type);
+            default -> this.enqueueEntry(request, Unit.of(producer), this.toUnitType(type));
         };
     }
 
     /**
-     * Cancels one entry of a producer's queue; the later entries move up.
-     *
-     * @param producer the producing unit
-     * @param slot     the queue slot
-     * @return {@code true} if an entry was cancelled, {@code false} if the slot is empty
-     * @throws IllegalArgumentException      if the producer is not an SC:R unit
-     * @throws IllegalStateException         if the system is not attached
-     * @throws UnsupportedOperationException if no frame runs
-     */
-    @Override
-    public boolean cancel(org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit producer, int slot) {
-        Unit unit = Unit.of(producer);
-
-        if (slot < 0 || slot >= Unit.BUILD_QUEUE_SLOTS ||
-            unit.getBuildQueueUnitType((unit.getBuildQueueIndex() + slot) % Unit.BUILD_QUEUE_SLOTS) == ScrUnits.NATIVE_NONE) {
-            return false;
-        }
-
-        Game game = this.requireGame();
-
-        game.getUnitLifecycle().cancelBuildQueueEntry(unit, slot, game.requireFrame().getInstructionLimit());
-
-        return true;
-    }
-
-    /**
-     * Cancels one entry of a producer's queue for the request of an action ({@link PlayerActions#cancel}
-     * for a producer that is not under construction), which has checked that the request's player owns the producer; the later entries move up.
-     * A preview request ({@link ActionRequest#isPreview()}) is only checked and changes nothing. A game whose production rules depend on the
-     * command that carries the request overrides this method.
+     * Cancels an entry of a producer's queue for the request of an action ({@link PlayerActions#cancelTraining}), which has checked that the
+     * request's player owns the producer; the later entries move up. A preview request ({@link ActionRequest#isPreview()}) is only checked and
+     * changes nothing.
      * <p>
-     * The default answers a preview by whether the slot holds an entry ({@link #getQueueLength}) and cancels the entry of an executing request
-     * ({@link #cancel(org.fogofwarlabs.sc4j.engine.entity.Unit, int)}).
-     * <p>
-     * A request of the native Cancel Train command is checked by the rules of the command, whose slot {@code 254} names the last occupied entry;
-     * a slot outside the queue or an empty one cancels nothing. Cancel Build and Cancel Morph go to the construction system
-     * ({@link ConstructionSystem#cancelConstruction(ActionRequest, org.fogofwarlabs.sc4j.engine.entity.Unit)}). A request without a native command is
-     * handled as the default does.
+     * A request of the native Cancel Train command is checked by the rules of the command; an entry whose slot is outside the queue or empty
+     * cancels nothing. Cancel Build and Cancel Morph go to the construction system
+     * ({@link ConstructionSystem#cancelConstruction(ActionRequest, org.fogofwarlabs.sc4j.engine.entity.Unit)}) with the entry's producer. A
+     * request without native command answers a preview by whether the entry's slot is below the queue length ({@link #getQueueLength}) and
+     * cancels the entry of an executing request if its slot holds one.
      *
-     * @param request  the request of the action: the issuing player, the command that carries it and whether it is a preview
-     * @param producer the producing unit
-     * @param slot     the queue slot
-     * @return {@link ActionVerdict#ALLOWED} if the entry was cancelled (or would be), {@link ActionVerdict#INVALID_TARGET} for an empty slot, else why not
-     * @throws IllegalArgumentException      if the producer is not an SC:R unit or the base type of a Cancel Train unit is no unit type
+     * @param request the request of the action: the issuing player, the command that carries it and whether it is a preview
+     * @param entry   the entry, read from this system
+     * @return {@link ActionVerdict#ALLOWED} if the entry was cancelled (or would be), {@link ActionVerdict#INVALID_TARGET} for an entry that is not in the queue, else why not
+     * @throws IllegalArgumentException      if the base type of a Cancel Train unit is no unit type
      * @throws IllegalStateException         if the system is not attached
      * @throws UnsupportedOperationException if no frame runs for an executing request
      */
     @Override
-    public @NotNull ActionVerdict cancel(@NotNull ActionRequest request, org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit producer, int slot) {
+    public @NotNull ActionVerdict cancelTraining(@NotNull ActionRequest request, @NotNull QueueEntry entry) {
+        if (!(entry instanceof ScrQueueEntry own) || !own.isOf(this)) {
+            return ActionVerdict.INVALID_TARGET;
+        }
+
+        Unit producer = own.getProducer();
+        int slot = own.getSlot();
+
         return switch (ScrCommandType.findId(request)) {
-            case ReplayCommandIds.CANCEL_TRAIN -> this.cancelEntry(request, Unit.of(producer), slot);
+            case ReplayCommandIds.CANCEL_TRAIN -> this.cancelEntry(request, producer, slot);
             case ReplayCommandIds.CANCEL_BUILD,
                  ReplayCommandIds.CANCEL_MORPH -> this.requireGame().getEngineGame().getSystem(ConstructionSystem.KEY).cancelConstruction(request, producer);
-            default -> ProductionSystem.super.cancel(request, producer, slot);
+            default -> this.cancelEntryWithoutCommand(request, producer, slot);
         };
     }
 
 
     /**
-     * Queues a unit type in the form of the native Train command
-     * ({@link #enqueueUnit(ActionRequest, org.fogofwarlabs.sc4j.engine.entity.Unit, UnitType)}); a preview only checks.
+     * Returns the unit type of one queue entry.
+     *
+     * @param producer the producing unit
+     * @param slot     the queue slot, below the queue length
+     * @return the unit type
+     * @throws IndexOutOfBoundsException if the slot is not below the queue length
+     * @throws IllegalStateException     if the system is not attached
+     */
+    @NotNull UnitType getQueuedType(@NotNull Unit producer, int slot) {
+        int length = this.getQueueLength(producer);
+
+        if (slot < 0 || slot >= length) {
+            throw Exceptions.newIndexOutOfBoundsException("No build queue entry {0}; the queue holds {1}.", slot, length);
+        }
+
+        int unitType = producer.getBuildQueueUnitType((producer.getBuildQueueIndex() + slot) % Unit.BUILD_QUEUE_SLOTS);
+        int index = unitType >= ScrAddedUnitTypes.FIRST_ID ? ScrAddedUnitTypes.toContentIndex(unitType) : unitType;
+
+        return this.requireGame().getEngineGame().getContent().getDefinition().getTypes(UnitType.KIND).get(index);
+    }
+
+    /**
+     * Creates the entry of a producer's queue that the slot of the native Cancel Train command names: the unsigned WORD slot, where {@code 254}
+     * names the last occupied entry. The entry may name an empty slot or one outside the queue, which the cancellation refuses
+     * ({@link #cancelTraining}).
+     *
+     * @param producer    the producing unit
+     * @param commandSlot the recorded slot of the command
+     * @return the entry the slot names
+     */
+    @NotNull QueueEntry createCommandEntry(@NotNull Unit producer, int commandSlot) {
+        int slot = commandSlot & WORD_MASK;
+
+        if (slot == LAST_OCCUPIED_SLOT) {
+            // The last occupied circular slot, searched from the last entry down.
+            slot = Unit.BUILD_QUEUE_SLOTS - 1;
+
+            while (slot >= 0 && producer.getBuildQueueUnitType((producer.getBuildQueueIndex() + slot) % Unit.BUILD_QUEUE_SLOTS) == ScrUnitIds.NONE) {
+                slot--;
+            }
+        }
+
+        return new ScrQueueEntry(this, producer, slot);
+    }
+
+
+    /**
+     * Queues a unit type in the form of the native Train command ({@link #enqueue}); a preview only checks.
      */
     private @NotNull ActionVerdict train(@NotNull ActionRequest request, @NotNull Unit producer, int unitType) {
         if (request.isPreview()) {
@@ -408,8 +490,7 @@ public final class ScrProductionSystem implements ProductionSystem {
     }
 
     /**
-     * Queues a unit type in the form of the native Unit Morph command
-     * ({@link #enqueueUnit(ActionRequest, org.fogofwarlabs.sc4j.engine.entity.Unit, UnitType)}); a preview only checks.
+     * Queues a unit type in the form of the native Unit Morph command ({@link #enqueue}); a preview only checks.
      */
     private @NotNull ActionVerdict morph(@NotNull ActionRequest request, @NotNull Unit producer, int unitType) {
         Game game = this.requireGame();
@@ -447,8 +528,7 @@ public final class ScrProductionSystem implements ProductionSystem {
     }
 
     /**
-     * Queues a building type in the form of the native Building Morph command
-     * ({@link #enqueueUnit(ActionRequest, org.fogofwarlabs.sc4j.engine.entity.Unit, UnitType)}); a preview only checks.
+     * Queues a building type in the form of the native Building Morph command ({@link #enqueue}); a preview only checks.
      */
     private @NotNull ActionVerdict morphBuilding(@NotNull ActionRequest request, @NotNull Unit building, int unitType) {
         Game game = this.requireGame();
@@ -482,8 +562,17 @@ public final class ScrProductionSystem implements ProductionSystem {
     }
 
     /**
-     * Cancels a queue entry in the form of the native Cancel Train command
-     * ({@link #cancel(ActionRequest, org.fogofwarlabs.sc4j.engine.entity.Unit, int)}); a preview only checks.
+     * Queues a unit type for a request without native command ({@link #enqueue}): checks the entry and pushes an accepted one of an executing
+     * request; a preview only checks.
+     */
+    private @NotNull ActionVerdict enqueueEntry(@NotNull ActionRequest request, @NotNull Unit unit, int unitType) {
+        ActionVerdict verdict = this.checkEntry(unit, unitType);
+
+        return verdict.isAllowed() && !request.isPreview() ? this.pushEntry(unit, unitType) : verdict;
+    }
+
+    /**
+     * Cancels a queue entry in the form of the native Cancel Train command ({@link #cancelTraining}); a preview only checks.
      */
     private @NotNull ActionVerdict cancelEntry(@NotNull ActionRequest request, @NotNull Unit unit, int slot) {
         if ((unit.getStatus() & UnitStatusFlags.COMPLETED) == 0) {
@@ -496,20 +585,9 @@ public final class ScrProductionSystem implements ProductionSystem {
             return ActionVerdict.UNSUPPORTED;
         }
 
-        int index = slot & WORD_MASK;
-
-        if (index == LAST_OCCUPIED_SLOT) {
-            // The last occupied circular slot, searched from the last entry down.
-            index = Unit.BUILD_QUEUE_SLOTS - 1;
-
-            while (index >= 0 && unit.getBuildQueueUnitType((unit.getBuildQueueIndex() + index) % Unit.BUILD_QUEUE_SLOTS) == ScrUnitIds.NONE) {
-                index--;
-            }
-        }
-
         // The native cancellation leaves the queue alone for an entry outside it or an empty one.
-        if (index < 0 || index >= Unit.BUILD_QUEUE_SLOTS ||
-            unit.getBuildQueueUnitType((unit.getBuildQueueIndex() + index) % Unit.BUILD_QUEUE_SLOTS) == ScrUnitIds.NONE) {
+        if (slot < 0 || slot >= Unit.BUILD_QUEUE_SLOTS ||
+            unit.getBuildQueueUnitType((unit.getBuildQueueIndex() + slot) % Unit.BUILD_QUEUE_SLOTS) == ScrUnitIds.NONE) {
             return ActionVerdict.INVALID_TARGET;
         }
 
@@ -517,7 +595,28 @@ public final class ScrProductionSystem implements ProductionSystem {
             return ActionVerdict.ALLOWED;
         }
 
-        game.getUnitLifecycle().cancelBuildQueueEntry(unit, index, game.requireFrame().getInstructionLimit());
+        game.getUnitLifecycle().cancelBuildQueueEntry(unit, slot, game.requireFrame().getInstructionLimit());
+
+        return ActionVerdict.ALLOWED;
+    }
+
+    /**
+     * Cancels a queue entry for a request without native command ({@link #cancelTraining}): a preview is answered by whether the slot is below
+     * the queue length; an executing request cancels the entry if the slot holds one.
+     */
+    private @NotNull ActionVerdict cancelEntryWithoutCommand(@NotNull ActionRequest request, @NotNull Unit unit, int slot) {
+        if (request.isPreview()) {
+            return slot >= 0 && slot < this.getQueueLength(unit) ? ActionVerdict.ALLOWED : ActionVerdict.INVALID_TARGET;
+        }
+
+        if (slot < 0 || slot >= Unit.BUILD_QUEUE_SLOTS ||
+            unit.getBuildQueueUnitType((unit.getBuildQueueIndex() + slot) % Unit.BUILD_QUEUE_SLOTS) == ScrUnits.NATIVE_NONE) {
+            return ActionVerdict.INVALID_TARGET;
+        }
+
+        Game game = this.requireGame();
+
+        game.getUnitLifecycle().cancelBuildQueueEntry(unit, slot, game.requireFrame().getInstructionLimit());
 
         return ActionVerdict.ALLOWED;
     }

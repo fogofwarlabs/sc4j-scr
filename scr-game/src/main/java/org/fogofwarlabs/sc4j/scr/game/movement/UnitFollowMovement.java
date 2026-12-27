@@ -1,8 +1,10 @@
 package org.fogofwarlabs.sc4j.scr.game.movement;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.order.OrderSystem;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
+import org.fogofwarlabs.sc4j.scr.game.ability.FollowTargetHook;
+import org.fogofwarlabs.sc4j.scr.game.ability.NydusFollowHook;
+import org.fogofwarlabs.sc4j.scr.game.ability.ShieldBatteryFollowHook;
 import org.fogofwarlabs.sc4j.scr.game.player.Player;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerRelations;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTypes;
@@ -42,19 +44,24 @@ public final class UnitFollowMovement {
 
     private final @NotNull Game game;
 
+    private final @NotNull FollowTargetHook @NotNull [] targetHooks;
+
     /**
-     * Creates a {@link UnitFollowMovement} instance for one game.
+     * Creates a {@link UnitFollowMovement} instance for one game, with the follow target hooks in native order ({@link NydusFollowHook},
+     * {@link ShieldBatteryFollowHook}).
      *
      * @param game the game this system belongs to
      */
     public UnitFollowMovement(@NotNull Game game) {
         this.game = game;
+
+        this.targetHooks = new FollowTargetHook[]{new NydusFollowHook(game), new ShieldBatteryFollowHook(game)};
     }
 
     /**
      * Updates the Follow order of a unit: a unit with a computer record stops following once it is at full hit points; a target it can use (the
-     * follow target hooks, {@link OrderSystem#FOLLOW_TARGET}: EnterNydusCanal, RechargeShieldsUnit) or an enemy it can attack turns the order
-     * into the order that uses the target or Guard; otherwise the unit moves after its target until it is in range.
+     * follow target hooks, {@link FollowTargetHook}: EnterNydusCanal, RechargeShieldsUnit) or an enemy it can attack turns the order into the
+     * order that uses the target or Guard; otherwise the unit moves after its target until it is in range.
      * <p>
      * A pickup keeps its order and queue changes before returning.
      *
@@ -84,8 +91,10 @@ public final class UnitFollowMovement {
             }
 
             // A target the unit can use (a Nydus Canal it can enter, a Shield Battery it can recharge at) turns Follow into the order that uses it.
-            if (this.game.getHooks().useFollowTarget(unit, target)) {
-                return;
+            for (FollowTargetHook hook : this.targetHooks) {
+                if (hook.useTarget(unit, target)) {
+                    return;
+                }
             }
 
             unit.setPrimaryOrderState(FOLLOW_STATE_FOLLOWING);

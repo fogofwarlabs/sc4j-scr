@@ -3,11 +3,10 @@ package org.fogofwarlabs.sc4j.scr.data.resource;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceLoader;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.Palette;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet;
-import org.fogofwarlabs.sc4j.engine.resource.graphics.TextureSheet;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.TileGraphics;
+import org.fogofwarlabs.sc4j.engine.resource.texel.ContentReadContext;
 import org.fogofwarlabs.sc4j.engine.resource.text.FontFace;
 import org.fogofwarlabs.sc4j.engine.resource.text.StringTable;
-import org.fogofwarlabs.sc4j.scr.data.format.image.AnimFile;
 import org.fogofwarlabs.sc4j.scr.data.format.image.DdsFile;
 import org.fogofwarlabs.sc4j.scr.data.format.image.GrpFile;
 import org.fogofwarlabs.sc4j.scr.data.format.text.TblFile;
@@ -49,11 +48,13 @@ public final class ScrResourceLoaders {
      */
     public static final @NotNull ResourceLoader<SpriteSheet> PCX_SHEET = (files, path) -> PcxSheetUtils.createSheet(files.read(path));
     /**
-     * Reads the texture sheet of a single-entry HD anim file, its layers as block-compressed textures.
+     * Reads the sprite sheet of a single-entry HD anim file, its layers as block-compressed ranges of the file.
      */
-    public static final @NotNull ResourceLoader<TextureSheet> ANIM_SHEET = (files, path) -> AnimTextureUtils.createSheet(
-            AnimFile.parse(files.read(path))
-    );
+    public static final @NotNull ResourceLoader<SpriteSheet> ANIM_SHEET = (files, path) -> {
+        try (ContentReadContext context = ContentReadContext.open()) {
+            return AnimTextureUtils.createSheet(files, path, context);
+        }
+    };
     /**
      * Reads the {@code 256} opaque colours of a {@code .wpe} file.
      */

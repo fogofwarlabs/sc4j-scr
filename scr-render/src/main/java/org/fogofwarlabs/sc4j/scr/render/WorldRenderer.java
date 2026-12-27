@@ -5,6 +5,7 @@ import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
 import org.fogofwarlabs.sc4j.engine.client.render.*;
 import org.fogofwarlabs.sc4j.engine.content.registry.ContentDefinition;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet;
+import org.fogofwarlabs.sc4j.engine.resource.texel.TexelFormat;
 import org.fogofwarlabs.sc4j.scr.content.ScrAddedGraphics;
 import org.fogofwarlabs.sc4j.scr.data.format.image.AnimFile;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
@@ -615,7 +616,7 @@ public final class WorldRenderer implements AutoCloseable {
      * @throws IOException if the sheet has no such frame
      */
     private static @NotNull ClassicFrame decodeSheetFrame(@NotNull SpriteSheet sheet, int frameIndex) throws IOException {
-        if (frameIndex < 0 || frameIndex >= sheet.getFrameCount()) {
+        if (frameIndex < 0 || frameIndex >= sheet.getLayout().getFrameCount()) {
             throw Exceptions.newIOException("The image sheet has no frame {0}.", frameIndex);
         }
 
@@ -1009,7 +1010,7 @@ public final class WorldRenderer implements AutoCloseable {
 
         this.textureSlots.add(null);
 
-        Texture white = device.createTexture(1, 1, TextureFormat.RGBA8, TextureSampling.NEAREST);
+        Texture white = device.createTexture(1, 1, TexelFormat.RGBA8, TextureSampling.NEAREST);
 
         white.write(0, 0, 1, 1, ByteBuffer.wrap(OPAQUE_WHITE_TEXEL));
 
@@ -1568,7 +1569,7 @@ public final class WorldRenderer implements AutoCloseable {
         }
 
         int paletteRows = PLAYER_PALETTE_ROW + SceneRenderer.PLAYER_COLOR_ROWS;
-        Texture palette = this.device.createTexture(RenderAssets.PALETTE_ENTRIES, paletteRows, TextureFormat.RGBA8, TextureSampling.NEAREST);
+        Texture palette = this.device.createTexture(RenderAssets.PALETTE_ENTRIES, paletteRows, TexelFormat.RGBA8, TextureSampling.NEAREST);
 
         this.paletteTexture     = palette;
         this.paletteUnitTexture = palette;
@@ -1601,7 +1602,7 @@ public final class WorldRenderer implements AutoCloseable {
             lightingOffset += lightingTable.length;
         }
 
-        Texture texture = this.device.createTexture(RenderAssets.PALETTE_ENTRIES, lightingRows, TextureFormat.R8, TextureSampling.NEAREST);
+        Texture texture = this.device.createTexture(RenderAssets.PALETTE_ENTRIES, lightingRows, TexelFormat.R8, TextureSampling.NEAREST);
 
         this.lightingTexture = texture;
         texture.write(0, 0, RenderAssets.PALETTE_ENTRIES, lightingRows, ByteBuffer.wrap(lighting));
@@ -1727,15 +1728,15 @@ public final class WorldRenderer implements AutoCloseable {
 
         this.closeWorldTextures();
 
-        Texture color = this.device.createTexture(targetWidth, targetHeight, TextureFormat.RGBA8, TextureSampling.NEAREST);
-        Texture effect = this.device.createTexture(targetWidth, targetHeight, TextureFormat.R8, TextureSampling.NEAREST);
-        Texture index = this.device.createTexture(targetWidth, targetHeight, TextureFormat.RGBA8, TextureSampling.NEAREST);
+        Texture color = this.device.createTexture(targetWidth, targetHeight, TexelFormat.RGBA8, TextureSampling.NEAREST);
+        Texture effect = this.device.createTexture(targetWidth, targetHeight, TexelFormat.R8, TextureSampling.NEAREST);
+        Texture index = this.device.createTexture(targetWidth, targetHeight, TexelFormat.RGBA8, TextureSampling.NEAREST);
 
         this.worldColorTexture       = color;
         this.worldColorSlot          = this.addTextureSlot(color);
         this.worldEffectTexture      = effect;
         this.worldIndexTexture       = index;
-        this.destinationIndexTexture = this.device.createTexture(targetWidth, targetHeight, TextureFormat.R8, TextureSampling.NEAREST);
+        this.destinationIndexTexture = this.device.createTexture(targetWidth, targetHeight, TexelFormat.R8, TextureSampling.NEAREST);
 
         // The color targets of one target share one size: the old ones go before the resized ones are attached.
         target.setColorTarget(INDEX_TARGET, null);
@@ -2378,7 +2379,7 @@ public final class WorldRenderer implements AutoCloseable {
 
             ClassicFrame frame = this.assets.decodeImage(imageIndex, frameIndex);
             byte[] pixels = this.assets.createWarpPixels(imageIndex, frameIndex, textureFrame, flipped);
-            Texture warp = this.device.createTexture(frame.getWidth(), frame.getHeight(), TextureFormat.RG8, WARP_SAMPLING);
+            Texture warp = this.device.createTexture(frame.getWidth(), frame.getHeight(), TexelFormat.RG8, WARP_SAMPLING);
 
             warp.write(0, 0, frame.getWidth(), frame.getHeight(), ByteBuffer.wrap(pixels));
 
@@ -3199,7 +3200,7 @@ public final class WorldRenderer implements AutoCloseable {
 
         if (this.sdTargetWidth != width || this.sdTargetHeight != height) {
             int previousSlot = this.sdSlot;
-            Texture texture = this.device.createTexture(width, height, TextureFormat.RGBA8, TextureSampling.NEAREST);
+            Texture texture = this.device.createTexture(width, height, TexelFormat.RGBA8, TextureSampling.NEAREST);
 
             target.setColorTarget(COLOR_TARGET, texture);
             this.closeTextureSlot(previousSlot);
@@ -3239,7 +3240,7 @@ public final class WorldRenderer implements AutoCloseable {
 
         if (this.sdSourceWidth != width || this.sdSourceHeight != height) {
             int previousSlot = this.sdSourceSlot;
-            Texture texture = this.device.createTexture(width, height, TextureFormat.RGBA8, TextureSampling.NEAREST);
+            Texture texture = this.device.createTexture(width, height, TexelFormat.RGBA8, TextureSampling.NEAREST);
 
             target.setColorTarget(COLOR_TARGET, texture);
             this.closeTextureSlot(previousSlot);
@@ -3326,7 +3327,7 @@ public final class WorldRenderer implements AutoCloseable {
         }
 
         if (this.atlasTextures.isEmpty() || this.atlasVertical + height > ATLAS_SIZE) {
-            Texture page = this.device.createTexture(ATLAS_SIZE, ATLAS_SIZE, TextureFormat.R8, TextureSampling.NEAREST);
+            Texture page = this.device.createTexture(ATLAS_SIZE, ATLAS_SIZE, TexelFormat.R8, TextureSampling.NEAREST);
 
             this.atlasTextures.add(this.addTextureSlot(page));
             this.atlasHorizontal = 0;

@@ -480,16 +480,19 @@ public final class CreateGameScreen extends FileBrowserScreen {
     private @Nullable ScrControl subtypeTitle;
 
     /**
-     * The Beacon.Link pages' state: the game name, whether the game is private and its password, the map drop-down, its files
-     * and the recently hosted maps, the search field, the chat, and whether the map browser shows; the selected file, and the one the create
-     * page had when the browser opened.
+     * The recently hosted maps, which a hosted map leads.
+     */
+    private @Nullable RecentMapFiles recentMaps;
+
+    /**
+     * The Beacon.Link pages' state: the game name, whether the game is private and its password, the map drop-down and its files, the search
+     * field, the chat, and whether the map browser shows; the selected file, and the one the create page had when the browser opened.
      */
     private @Nullable EditControl gameName;
     private boolean privateGame;
     private @Nullable EditControl password;
 
     private @Nullable ComboBox mapChoice;
-    private @Nullable RecentMapFiles recentMaps;
     private @NotNull List<Path> mapFiles;
     private @Nullable EditControl mapSearch;
 
@@ -525,14 +528,15 @@ public final class CreateGameScreen extends FileBrowserScreen {
         this.turnRateLabel = null;
         this.subtypeTitle  = null;
 
+        this.recentMaps = null;
+
         this.gameName    = null;
         this.privateGame = false;
         this.password    = null;
 
-        this.mapChoice  = null;
-        this.recentMaps = null;
-        this.mapFiles   = List.of();
-        this.mapSearch  = null;
+        this.mapChoice = null;
+        this.mapFiles  = List.of();
+        this.mapSearch = null;
 
         this.chatLog   = LobbyChatLog.createChatPageLog(LobbyChatLog.Page.GLOBAL);
         this.chat      = null;
@@ -632,9 +636,9 @@ public final class CreateGameScreen extends FileBrowserScreen {
     /**
      * Called after the dialog is loaded: hide, disable or fill controls here.
      * <p>
-     * Loads the templates and the remembered creation settings, fills the type, subtype, speed and turn rate controls and opens the map list. Over
-     * Beacon.Link also prepares the game name, the map drop-down, the radio buttons, the search field and the chat, and shows the create
-     * page. The turn rate row shows only while the room client offers the turn rate ({@link ScrRoomClient#isTurnRateChosen()}).
+     * Loads the templates, the remembered creation settings and the recently hosted maps, fills the type, subtype, speed and turn rate controls
+     * and opens the map list. Over Beacon.Link also prepares the game name, the map drop-down, the radio buttons, the search field and the chat,
+     * and shows the create page. The turn rate row shows only while the room client offers the turn rate ({@link ScrRoomClient#isTurnRateChosen()}).
      *
      * @param glueContext the shared services
      */
@@ -690,6 +694,8 @@ public final class CreateGameScreen extends FileBrowserScreen {
         rates.setValue(findTurnRateStep(rememberedRate));
         this.turnRate = rates;
 
+        this.recentMaps = RecentMapFiles.read(glueContext.getFolders().getRecentMapsFile(), this.getRoot(glueContext));
+
         super.onOpen(glueContext);
         this.updateSpeed();
         this.updateTurnRate();
@@ -705,16 +711,15 @@ public final class CreateGameScreen extends FileBrowserScreen {
     }
 
     /**
-     * Prepares the Beacon.Link pages: the radio buttons' labels and states, the map drop-down and the recently hosted maps, the inputs, the
-     * selected map, the chat and the create page.
+     * Prepares the Beacon.Link pages: the radio buttons' labels and states, the map drop-down, the inputs, the selected map, the chat and the
+     * create page.
      *
      * @param glueContext the shared services
      */
     private void openPages(@NotNull GlueContext glueContext) {
         GluText text = glueContext.getGluText();
 
-        this.mapChoice  = this.addComboBox(MAP_CHOICE);
-        this.recentMaps = RecentMapFiles.read(glueContext.getFolders().getRecentMapsFile(), this.getRoot(glueContext));
+        this.mapChoice = this.addComboBox(MAP_CHOICE);
         this.bindControl(PRIVACY_PUBLIC).setReplacedText(text.get("createGameScreen_public"));
         this.bindControl(PRIVACY_PRIVATE).setReplacedText(text.get("createGameScreen_private"));
         this.bindControl(HOTKEYS_ENABLED).setReplacedText(text.get("createGameScreen_enabled"));
@@ -909,7 +914,7 @@ public final class CreateGameScreen extends FileBrowserScreen {
 
     /**
      * Lists the recently hosted map files of the map folder in the map drop-down ({@link RecentMapFiles#getFiles}), newest first, with the
-     * selected file first when it is not one of them, and selects the selected file.
+     * selected file first when it is not one of them, under their labels ({@link RecentMapFiles#getLabels}), and selects the selected file.
      */
     private void updateMapChoice() {
         ComboBox maps = this.mapChoice;
@@ -927,10 +932,12 @@ public final class CreateGameScreen extends FileBrowserScreen {
             files.addFirst(chosen);
         }
 
+        List<String> labels = recent.getLabels(files);
+
         maps.clear();
 
         for (int index = 0; index < files.size(); index++) {
-            maps.addItem(String.valueOf(files.get(index).getFileName()), index);
+            maps.addItem(labels.get(index), index);
 
             if (files.get(index).equals(chosen)) {
                 selected = index;
@@ -1295,8 +1302,8 @@ public final class CreateGameScreen extends FileBrowserScreen {
      * <p>
      * Over Beacon.Link the folder button opens the map browser and the radio buttons set the privacy, the custom hotkeys and the unit limits; Ok
      * hosts the selected file from the create page, and in the map browser opens a folder or takes the file back to the create page; Cancel in the
-     * map browser returns to the create page with the file it had. Otherwise as the file list: Ok opens the selected folder or chooses the
-     * selected file, Cancel leaves.
+     * map browser returns to the create page with the file it had, or with no file selected when it had none. Otherwise as the file list: Ok
+     * opens the selected folder or chooses the selected file, Cancel leaves.
      *
      * @param control the control id
      */
@@ -1338,6 +1345,8 @@ public final class CreateGameScreen extends FileBrowserScreen {
 
                 if (file != null) {
                     this.showMapFile(file);
+                } else {
+                    this.clearSelection();
                 }
 
                 this.showBrowser(false);

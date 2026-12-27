@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.scr.render.hd;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.scr.data.format.image.AnimFile;
 import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceProvider;
+import org.fogofwarlabs.sc4j.scr.data.resource.importer.AnimTextureUtils;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -565,7 +566,7 @@ final class HdFoliage {
 
             AnimFile.Entry entry = this.animations.getEntry(this.typeInts[type * TYPE_INTS + ANIMATION_ENTRY]);
             int frame = this.typeInts[type * TYPE_INTS + FIRST_FRAME];
-            int scaleDivisor = this.animations.getScale() == 0 ? HdFrameGeometry.UNIT_SCALE : this.animations.getScale();
+            int scaleDivisor = this.animations.getScale() == 0 ? AnimTextureUtils.UNIT_SCALE : this.animations.getScale();
             int frameWidth = entry.getFrameWidth(frame) / scaleDivisor;
             int frameHeight = entry.getFrameHeight(frame) / scaleDivisor;
             float scale = this.scales[tile];

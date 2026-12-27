@@ -14,6 +14,7 @@ import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitInitializer;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitQueries;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitStatusFlags;
+import org.fogofwarlabs.sc4j.scr.game.unit.finder.UnitCollisionRules;
 import org.fogofwarlabs.sc4j.scr.game.unit.finder.UnitPositioning;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -269,7 +270,7 @@ public final class UnitUnstacking {
 
     private static boolean isBlocked(@NotNull Game game, @NotNull Unit unit, int horizontal, int vertical) {
         return !isInsideBounds(game, unit, horizontal, vertical) ||
-               game.getUnitSystem().requireUnitSpatialIndex().findMovementBlocker(game.getHooks().getCollisionRules(),
+               game.getUnitSystem().requireUnitSpatialIndex().findMovementBlocker(game.getScrEvents().getCollisionRules(),
                                                                                   unit, game.requireGameData().getUnitTypes(),
                                                                                   horizontal, vertical) != null ||
                !game.getUnitPositioning().isTerrainPlacementWalkable(unit.getUnitId(), horizontal, vertical);
@@ -387,8 +388,8 @@ public final class UnitUnstacking {
                                                                       destinationX, destinationY);
 
                         if (!reject && isBlocked(game, unit, destinationX, destinationY)) {
-                            Unit candidate = game.getUnitSystem().requireUnitSpatialIndex().findMovementBlocker(game.getHooks().getCollisionRules(),
-                                                                                                                unit, unitTypes,
+                            UnitCollisionRules rules = game.getScrEvents().getCollisionRules();
+                            Unit candidate = game.getUnitSystem().requireUnitSpatialIndex().findMovementBlocker(rules, unit, unitTypes,
                                                                                                                 destinationX, destinationY);
 
                             reject = candidate == null || (movingBlocker && (candidate.getStatus() & UnitStatusFlags.CAN_MOVE) == 0);
@@ -694,7 +695,7 @@ public final class UnitUnstacking {
         for (int index = 0; index < candidateCount; index++) {
             Unit candidate = game.getUnitSystem().requireUnitPool().getUnit(this.candidates[index]);
 
-            if (PathObstacleCollector.isBlockingPath(game.getHooks().getCollisionRules(), unitTypes,
+            if (PathObstacleCollector.isBlockingPath(game.getScrEvents().getCollisionRules(), unitTypes,
                                                      candidate, unit,
                                                      INCLUDE_MOVING_BLOCKERS, NO_SELECTED_UNIT)) {
                 count = this.clipSegments(count, calculateExpandedBounds(unitTypes, candidate, unit));

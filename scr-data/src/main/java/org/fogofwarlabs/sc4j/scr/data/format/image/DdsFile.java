@@ -5,6 +5,7 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.IOException;
+import java.lang.foreign.MemorySegment;
 import java.nio.ByteBuffer;
 
 /**
@@ -456,6 +457,14 @@ public final class DdsFile {
         return this.levelSizes[level];
     }
 
+    /**
+     * @param level the mipmap level
+     * @return the offset of the level's first byte in the source array
+     */
+    public int getLevelOffset(int level) {
+        return this.levelOffsets[level];
+    }
+
 
     /**
      * Copies a stored level's raw bytes into a buffer, for example for a compressed GPU upload.
@@ -465,6 +474,16 @@ public final class DdsFile {
      */
     public void copyLevel(int level, @NotNull ByteBuffer destination) {
         destination.put(this.data, this.levelOffsets[level], this.levelSizes[level]);
+    }
+
+    /**
+     * Returns a stored level's raw bytes as a read-only view of the source array, without a copy.
+     *
+     * @param level the mipmap level
+     * @return the read-only segment of {@link #getLevelSize(int)} bytes
+     */
+    public @NotNull MemorySegment getLevel(int level) {
+        return MemorySegment.ofArray(this.data).asSlice(this.levelOffsets[level], this.levelSizes[level]).asReadOnly();
     }
 
     /**

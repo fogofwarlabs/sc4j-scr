@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.client;
 
+import org.fogofwarlabs.sc4j.engine.client.console.ConsoleCommand;
 import org.fogofwarlabs.sc4j.engine.client.console.ConsoleCommandRegistry;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.input.Key;
@@ -8,6 +9,7 @@ import org.fogofwarlabs.sc4j.engine.client.platform.HeadlessPlatform;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesException;
 import org.fogofwarlabs.sc4j.scr.client.configuration.ClientLaunchScenario;
 import org.fogofwarlabs.sc4j.scr.client.debug.CameraCommands;
+import org.fogofwarlabs.sc4j.scr.client.debug.DebugCommands;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -113,7 +115,13 @@ final class ClientKeyBindingsTest {
 
         Assertions.assertEquals(ConsoleCommandRegistry.UNKNOWN_COMMAND, client.runPromptCommand("/zoom on"), "no game screen, no camera commands");
 
-        CameraCommands.register(client.getCommandRegistry(), new ClientCommandTarget(client));
+        ConsoleCommandRegistry screenCommands = DebugCommands.createRegistry();
+
+        CameraCommands.register(screenCommands, new ClientCommandTarget(client));
+
+        for (ConsoleCommand command : screenCommands.getCommands()) {
+            client.getCommandRegistry().register(command);
+        }
 
         Assertions.assertFalse(state.isWheelZoom());
         Assertions.assertFalse(state.isDragPan());
@@ -124,7 +132,9 @@ final class ClientKeyBindingsTest {
         Assertions.assertEquals("Wheel zoom off.", client.runPromptCommand("/zoom off"), "without a game view there is no zoom to reset");
         Assertions.assertFalse(state.isWheelZoom());
 
-        client.resetCommandRegistry();
+        for (ConsoleCommand command : screenCommands.getCommands()) {
+            Assertions.assertTrue(client.getCommandRegistry().unregister(command));
+        }
 
         Assertions.assertEquals(ConsoleCommandRegistry.UNKNOWN_COMMAND, client.runPromptCommand("/pan off"), "a closed screen drops its commands");
         Assertions.assertEquals("Debug view shown.", client.runPromptCommand("/debug"), "the client's own commands stay");

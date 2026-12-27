@@ -201,10 +201,7 @@ final class LanTeamMeleeGameTest {
         Assertions.assertTrue(options.isTeamGame());
 
         InMemoryLanScenario network = new InMemoryLanScenario(players);
-        LanLobby.Setup setup = LanLobby.Setup.create(scenario, options,
-                                                     "host",
-                                                     MAP_NAME,
-                                                     mapFile.length, LanMapTransfer.calculateChecksum(mapFile, mapFile.length));
+        LanLobby.Setup setup = LanLobby.Setup.create(scenario, options, "host");
         LanLobby[] lobbies = network.lobbies;
 
         network.latency = LATENCY;

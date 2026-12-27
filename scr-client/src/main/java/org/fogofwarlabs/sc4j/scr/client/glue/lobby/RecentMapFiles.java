@@ -7,9 +7,7 @@ import org.jetbrains.annotations.Nullable;
 import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.StringJoiner;
+import java.util.*;
 
 /**
  * Holds the map files a client hosted last, newest first, for the map drop-down of the create game page: a {@link RecentMaps} list that names
@@ -60,6 +58,31 @@ final class RecentMapFiles {
         return files;
     }
 
+    /**
+     * Names map files for the map drop-down: a file by its file name, a file whose file name another of the files has by its name relative to
+     * the map folder (a file outside the map folder by its file name).
+     *
+     * @param files the map files, as the map browser lists them
+     * @return the names in the order of the files, in a new list
+     */
+    @NotNull List<@NotNull String> getLabels(@NotNull List<@NotNull Path> files) {
+        Map<String, Integer> counts = new HashMap<>();
+        List<String> labels = new ArrayList<>();
+
+        for (Path file : files) {
+            counts.merge(String.valueOf(file.getFileName()), 1, Integer::sum);
+        }
+
+        for (Path file : files) {
+            String fileName = String.valueOf(file.getFileName());
+            String name = counts.get(fileName) > 1 ? this.findName(file) : null;
+
+            labels.add(name == null ? fileName : name);
+        }
+
+        return labels;
+    }
+
 
     /**
      * Puts a hosted map file first under its name relative to the map folder and writes the list; a file outside the map folder is not kept.
@@ -67,8 +90,20 @@ final class RecentMapFiles {
      * @param file the hosted map file, as the map browser lists it
      */
     void add(@NotNull Path file) {
+        String name = this.findName(file);
+
+        if (name != null) {
+            this.maps.add(name);
+        }
+    }
+
+    /**
+     * @param file a map file, as the map browser lists it
+     * @return the file's name relative to the map folder, or {@code null} if the file is not below the map folder
+     */
+    private @Nullable String findName(@NotNull Path file) {
         if (!file.startsWith(this.mapDirectory) || file.equals(this.mapDirectory)) {
-            return;
+            return null;
         }
 
         StringJoiner name = new StringJoiner(NAME_SEPARATOR);
@@ -77,7 +112,7 @@ final class RecentMapFiles {
             name.add(part.toString());
         }
 
-        this.maps.add(name.toString());
+        return name.toString();
     }
 
     /**

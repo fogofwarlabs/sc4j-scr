@@ -1,36 +1,25 @@
 package org.fogofwarlabs.sc4j.scr.game.ability;
 
-import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.game.system.GameSystem;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
-import org.fogofwarlabs.sc4j.scr.game.hook.UnitDyingHook;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
+import org.fogofwarlabs.sc4j.scr.game.unit.UnitDeathStartedEvent;
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
 
 /**
- * Removes a dying Pylon from the psi providers ({@link UnitPsi#removeProvider}): the SC:R implementation of the unit
- * dying point. The hook holds no state of its own; it finds the SC:R game when it is attached.
+ * Removes a dying Pylon from the psi providers ({@link UnitPsi#removeProvider}): the SC:R listener of {@link UnitDeathStartedEvent}. The
+ * listener holds no state of its own.
  */
-public final class PsiProviderHook implements UnitDyingHook, GameSystem {
-    private @Nullable Game game;
+public final class PsiProviderHook {
+    private final @NotNull Game game;
 
     /**
-     * Creates a {@link PsiProviderHook} instance; it calls the SC:R game it finds when it is attached.
-     */
-    public PsiProviderHook() {
-        this.game = null;
-    }
-
-    /**
-     * Resolves what this system uses from the game. Called once, after every system exists.
+     * Creates a {@link PsiProviderHook} instance for one game.
      *
-     * @param game the game
+     * @param game the SC:R game
      */
-    @Override
-    public void attach(org.fogofwarlabs.sc4j.engine.game.@NotNull Game game) {
-        this.game = game.getSystem(Game.SYSTEM_KEY);
+    public PsiProviderHook(@NotNull Game game) {
+        this.game = game;
     }
 
     /**
@@ -38,23 +27,13 @@ public final class PsiProviderHook implements UnitDyingHook, GameSystem {
      * <p>
      * A Pylon leaves the psi providers with its psi field sprite.
      *
-     * @param unit the dying unit
-     * @throws IllegalStateException if the hook is not attached
+     * @param event the event
      */
-    @Override
-    public void onUnitDying(@NotNull Unit unit) {
+    public void onUnitDeathStarted(@NotNull UnitDeathStartedEvent event) {
+        Unit unit = event.getUnit();
+
         if (unit.getUnitId() == ScrUnitIds.PROTOSS_PYLON) {
-            this.requireGame().getPsi().removeProvider(unit);
+            this.game.getPsi().removeProvider(unit);
         }
-    }
-
-    private @NotNull Game requireGame() {
-        Game attached = this.game;
-
-        if (attached == null) {
-            throw Exceptions.newIllegalStateException("The SC:R psi provider hook is not attached.");
-        }
-
-        return attached;
     }
 }

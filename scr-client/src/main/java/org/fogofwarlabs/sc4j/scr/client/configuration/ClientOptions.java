@@ -368,7 +368,7 @@ public final class ClientOptions {
             throw Exceptions.newIllegalArgumentException("--lan requires --melee or --ums.");
         }
 
-        if (lan && (isGiven(launchOptions, ScrLaunchOptions.SLOT) || isGiven(launchOptions, ScrLaunchOptions.NAME))) {
+        if (lan && (isGiven(launchOptions, ScrLaunchOptions.SLOT) || isGiven(launchOptions, ScrLaunchOptions.NAME)) && !help) {
             throw Exceptions.newIllegalArgumentException("--lan excludes --slot and --name.");
         }
 
@@ -501,7 +501,7 @@ public final class ClientOptions {
                                                               save == null ? null : layout.resolveUserPath(Path.of(save)));
 
         // Check the races of a LAN game before its room opens.
-        if (meleeGame != null && meleeGame.isLan()) {
+        if (meleeGame != null && meleeGame.isLan() && !help) {
             MeleeGameSetup.parseRace(meleeGame.getRace());
             meleeGame.parseComputerRaces();
         }
@@ -743,7 +743,7 @@ public final class ClientOptions {
     private int gameSpeed;
 
     private final @NotNull GraphicsSettings graphics;
-    private GraphicsSettings.@Nullable Vsync vsyncOverride;
+    private @Nullable VsyncMode vsyncOverride;
     private @Nullable Integer frameRateLimitOverride;
 
     private final @NotNull SoundSettings sound;
@@ -1321,7 +1321,7 @@ public final class ClientOptions {
     /**
      * @return the VSync of the {@code --vsync} option for this run only, or {@code null} for the options' VSync
      */
-    public GraphicsSettings.@Nullable Vsync getVsyncOverride() {
+    public @Nullable VsyncMode getVsyncOverride() {
         return this.vsyncOverride;
     }
 

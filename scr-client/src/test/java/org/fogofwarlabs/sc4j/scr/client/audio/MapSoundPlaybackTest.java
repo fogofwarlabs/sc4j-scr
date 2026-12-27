@@ -3,13 +3,13 @@ package org.fogofwarlabs.sc4j.scr.client.audio;
 import org.fogofwarlabs.sc4j.engine.client.audio.AudioMixer;
 import org.fogofwarlabs.sc4j.engine.client.audio.PlayingSound;
 import org.fogofwarlabs.sc4j.engine.client.audio.SilentAudioDevice;
-import org.fogofwarlabs.sc4j.engine.client.audio.SoundDecoder;
 import org.fogofwarlabs.sc4j.engine.client.lwjgl.LwjglPlatform;
 import org.fogofwarlabs.sc4j.engine.client.video.VideoDecoder;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceKey;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceNotFoundException;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceProvider;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceType;
+import org.fogofwarlabs.sc4j.engine.resource.audio.SoundCodecs;
 import org.fogofwarlabs.sc4j.scr.data.resource.ScrSoundFiles;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
@@ -79,11 +79,11 @@ final class MapSoundPlaybackTest {
     void play_data_should_not_replace_a_playing_map_sound_when_every_channel_plays() {
         byte[] wave = createWave();
         List<PlayingSound> sounds = new ArrayList<>();
-        SoundDecoder decoder = new LwjglPlatform(VideoDecoder.NONE).getSoundDecoder();
+        SoundCodecs codecs = new LwjglPlatform(VideoDecoder.NONE).getSoundCodecs();
 
         // The clock stands still, so every started sound keeps playing.
         try (AudioMixer mixer = new AudioMixer(new SilentAudioDevice(() -> 0L));
-             ClientSoundPlayback playback = new ClientSoundPlayback(decoder, createEmptySoundFiles(), FixedVolume.createFullAudio(mixer, decoder))) {
+             ClientSoundPlayback playback = new ClientSoundPlayback(codecs, createEmptySoundFiles(), FixedVolume.createFullAudio(mixer, codecs))) {
             for (int channel = 0; channel < ClientSoundPlayback.DATA_CHANNEL_COUNT; channel++) {
                 PlayingSound sound = playback.playData(wave, VOLUME);
 

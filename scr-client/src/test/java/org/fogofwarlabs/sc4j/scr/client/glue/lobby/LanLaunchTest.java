@@ -154,8 +154,7 @@ final class LanLaunchTest {
                                   HexFormat.of().parseHex(TEMPLATE), HexFormat.of().parseHex(TEMPLATE), HexFormat.of().parseHex(TEMPLATE),
                                   new byte[LobbyTable.RECORDS], new byte[FORCE_FLAGS_SIZE],
                                   lobbyData,
-                                  records,
-                                  "melee.scm", 1, 1);
+                                  records);
     }
 
     private int now;

@@ -92,12 +92,10 @@ public final class LanReferenceGame {
                                                  int frames) throws IOException {
         int players = setups.size();
         byte[] mapFile = Files.readAllBytes(mapPath);
-        String mapName = mapPath.getFileName().toString();
         ChkFile scenario = ChkFile.parseTolerant(MpqArchive.open(mapPath).readFile(ChkFile.ARCHIVE_ENTRY));
         RoomGameOptions options = RoomGameOptions.MELEE;
         InMemoryLanScenario network = new InMemoryLanScenario(players);
-        LanLobby.Setup setup = LanLobby.Setup.create(scenario, options, "host", mapName, mapFile.length,
-                                                     LanMapTransfer.calculateChecksum(mapFile, mapFile.length));
+        LanLobby.Setup setup = LanLobby.Setup.create(scenario, options, "host");
 
         network.host(setup, options.encode(), mapPath);
 

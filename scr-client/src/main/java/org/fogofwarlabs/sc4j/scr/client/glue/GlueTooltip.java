@@ -1,19 +1,71 @@
 package org.fogofwarlabs.sc4j.scr.client.glue;
 
-import org.fogofwarlabs.sc4j.scr.client.ui.dialog.WebTooltip;
+import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
+import org.fogofwarlabs.sc4j.engine.client.ui.Tooltip;
+import org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme;
+import org.fogofwarlabs.sc4j.scr.client.ui.dialog.WebPanelStyleUtils;
+import org.fogofwarlabs.sc4j.scr.client.ui.dialog.WebTooltipStyle;
+import org.fogofwarlabs.sc4j.scr.render.ui.InterfaceText;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.List;
+import java.util.regex.Pattern;
 
 /**
- * Draws the tooltip of a glue screen or popup ({@link GlueScreen#getTooltip}): a plain text tooltip of the web pages ({@link WebTooltip}) that the
- * screen's controls ask for while they draw, drawn over them once they are drawn. A tooltip shows only in the frame that asked for it, and
- * only while the screen takes the pointer: it takes input, no popup or open combo box is over it and the pointer is over the window.
+ * Draws the tooltip of a glue screen or popup ({@link GlueScreen#getTooltip}): a {@link Tooltip} in the look of the web pages
+ * ({@link WebTooltipStyle}) that the screen's controls ask for while they draw, drawn over them once they are drawn. A tooltip shows only in
+ * the frame that asked for it, and only while the screen takes the pointer: it takes input, no popup or open combo box is over it and the
+ * pointer is over the window.
  * <p>
  * Every method runs on the client's user interface thread.
  */
 public final class GlueTooltip {
+    /**
+     * The gap between a tooltip and the text it belongs to.
+     */
+    private static final float GAP = 2;
+    private static final int TEXT_WIDTH_PADDING = 1;
+
+    private static final @NotNull Pattern LEADING_SPACES = Pattern.compile("(?dm)^ +");
+    private static final @NotNull Theme THEME = Theme.builder()
+                                                     .set(Tooltip.STYLE, new WebTooltipStyle(1))
+                                                     .set(Tooltip.PADDING, WebTooltipStyle.getInset(1))
+                                                     .set(Tooltip.GAP, GAP)
+                                                     .build();
+
+    /**
+     * Draws the rows as the web pages draw text: with the pages' text shadow, the inline alignment codes of a row aligned in the widest row.
+     */
+    private static final class PageTooltip extends Tooltip {
+        private final @NotNull GlueCanvas canvas;
+        private final int slot;
+
+        private PageTooltip(@NotNull GlueCanvas canvas, int slot) {
+            super(canvas.getFont(slot));
+
+            this.canvas = canvas;
+            this.slot   = slot;
+        }
+
+        /**
+         * Draws a row of a text in one colour, left-aligned with its shadow.
+         *
+         * @param canvas the canvas, between its begin and end
+         * @param text   the text of the row, without line breaks
+         * @param x      the left coordinate of the tooltip's text
+         * @param y      the top coordinate of the row
+         * @param width  the width of the tooltip's widest row
+         * @param color  the packed {@code 0xRRGGBBAA} colour of the text
+         */
+        @Override
+        protected void drawRow(@NotNull Canvas canvas, @NotNull CharSequence text, float x, float y, float width, int color) {
+            String row = text.toString();
+
+            WebPanelStyleUtils.drawText(this.canvas, this.slot, row, x, y, width + TEXT_WIDTH_PADDING, this.canvas.getLineHeight(this.slot, row),
+                                        InterfaceText.LEFT | InterfaceText.TOP, color);
+        }
+    }
+
     private float pointerX;
     private float pointerY;
     private boolean pointerTaken;
@@ -24,14 +76,6 @@ public final class GlueTooltip {
     private float anchorTop;
     private float anchorBottom;
     private float maximumWidth;
-
-    /**
-     * The lines of the last drawn text, kept while the text, its font and its width stay.
-     */
-    private @Nullable String wrappedText;
-    private int wrappedSlot;
-    private float wrappedWidth;
-    private @NotNull List<@NotNull String> wrappedLines;
 
     /**
      * Creates a {@link GlueTooltip} instance that shows nothing and has no pointer.
@@ -47,11 +91,6 @@ public final class GlueTooltip {
         this.anchorTop    = 0;
         this.anchorBottom = 0;
         this.maximumWidth = 0;
-
-        this.wrappedText  = null;
-        this.wrappedSlot  = 0;
-        this.wrappedWidth = 0;
-        this.wrappedLines = List.of();
     }
 
     /**
@@ -78,7 +117,7 @@ public final class GlueTooltip {
     /**
      * Shows a text in this frame, in place of a text an earlier control asked for in it.
      *
-     * @param text         the text; line feeds break lines
+     * @param text         the text; line feeds break lines, and the spaces a line starts with do not show
      * @param slot         the font slot of the text
      * @param anchorLeft   the left of the text the tooltip belongs to, in interface pixels
      * @param anchorTop    the top of that text
@@ -121,17 +160,12 @@ public final class GlueTooltip {
             return;
         }
 
-        int font = this.slot;
+        Tooltip tooltip = new PageTooltip(canvas, this.slot);
+        Theme theme = THEME.toBuilder().set(Tooltip.MAXIMUM_WIDTH, this.maximumWidth).build();
 
-        if (!shown.equals(this.wrappedText) || font != this.wrappedSlot || this.maximumWidth != this.wrappedWidth) {
-            this.wrappedText  = shown;
-            this.wrappedSlot  = font;
-            this.wrappedWidth = this.maximumWidth;
-            this.wrappedLines = WebTooltip.wrap(shown, line -> canvas.measure(font, line), this.maximumWidth);
-        }
+        tooltip.addLine(LEADING_SPACES.matcher(shown).replaceAll(""), WebPanelStyleUtils.TEXT);
 
         canvas.setClip(0, 0, GlueCanvas.NO_CLIP_SIZE, 0);
-        WebTooltip.draw(canvas, font, this.wrappedLines, this.anchorLeft, this.anchorTop, this.anchorBottom, canvas.getInterfaceWidth(),
-                        GlueCanvas.INTERFACE_HEIGHT);
+        tooltip.draw(canvas, theme, this.anchorLeft, this.anchorTop, this.anchorBottom);
     }
 }

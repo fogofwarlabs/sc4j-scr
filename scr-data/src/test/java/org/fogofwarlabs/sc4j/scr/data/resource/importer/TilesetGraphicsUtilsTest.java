@@ -36,10 +36,10 @@ final class TilesetGraphicsUtilsTest {
 
         Assertions.assertEquals(2, graphics.getTileCount());
         Assertions.assertEquals(32, graphics.getTileWidth());
-        Assertions.assertEquals(9, graphics.getPixels().getValue(9 * 32 + 1));
-        Assertions.assertEquals(7, graphics.getPixels().getValue(8));
-        Assertions.assertEquals(0, graphics.getPixels().getValue(15));
-        Assertions.assertEquals(100, graphics.getPixels().getValue(graphics.getTileOffset(1)));
+        Assertions.assertEquals(9, graphics.getPixels().getValue(1, 9));
+        Assertions.assertEquals(7, graphics.getPixels().getValue(8, 0));
+        Assertions.assertEquals(0, graphics.getPixels().getValue(15, 0));
+        Assertions.assertEquals(100, graphics.getPixels().getValue(0, graphics.getTileY(1)));
         Assertions.assertThrows(IOException.class, () -> TilesetGraphicsUtils.createTileGraphics(megatiles.array(), new byte[64]));
     }
 

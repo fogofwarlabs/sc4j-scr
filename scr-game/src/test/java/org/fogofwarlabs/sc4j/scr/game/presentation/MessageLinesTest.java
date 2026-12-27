@@ -10,6 +10,7 @@ import org.fogofwarlabs.sc4j.scr.game.test.PlayerProgressTestUtils;
 import org.fogofwarlabs.sc4j.scr.game.test.SystemSnapshotScenario;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicAddressSpace;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
@@ -131,6 +132,14 @@ final class MessageLinesTest {
      * A player slot without a name.
      */
     private static final int UNNAMED_PLAYER = 9;
+    /**
+     * The first observer slot.
+     */
+    private static final int FIRST_OBSERVER = 0x80;
+    /**
+     * The second observer slot.
+     */
+    private static final int SECOND_OBSERVER = 0x81;
 
     /**
      * The screens that show a chat line: the sender's and a receiver's.
@@ -305,6 +314,20 @@ final class MessageLinesTest {
         }
 
         lines.writeByte(line * MessageLines.LINE_SIZE, value);
+    }
+
+    private static MessageLines.@NotNull StatusTexts createObserverTexts() {
+        return new MessageLines.StatusTexts() {
+            @Override
+            public byte @Nullable [] resolveKeyedText(@NotNull String key) {
+                return key.equals("strOBSERVER") ? "Observer".getBytes(StandardCharsets.US_ASCII) : null;
+            }
+
+            @Override
+            public byte @Nullable [] resolveNumberedText(int textId) {
+                return null;
+            }
+        };
     }
 
     private static byte @NotNull [] @NotNull [] encodeNames(@NotNull String @NotNull ... names) {
@@ -514,6 +537,21 @@ final class MessageLinesTest {
     }
 
     /**
+     * Checks that a received whisper of an observer names the observer.
+     */
+    @Test
+    void write_whisper_should_name_the_observer_sender() {
+        MessageLines lines = createChatLines();
+
+        lines.setObserverNames(encodeNames("Watcher", "Viewer"));
+
+        lines.writeWhisper("<%s>", SECOND_OBSERVER, "psst".getBytes(StandardCharsets.UTF_8));
+
+        Assertions.assertEquals("<Viewer> psst", new String(lines.getLine(FIRST_LINE), StandardCharsets.UTF_8));
+        Assertions.assertEquals(WHISPER_STYLE, lines.getStyle(FIRST_LINE));
+    }
+
+    /**
      * Checks that a whisper with a named player shows the formatted prefix, a space and the text, all yellow, and reaches the chat listener.
      */
     @Test
@@ -640,6 +678,54 @@ final class MessageLinesTest {
 
         Assertions.assertEquals("Alpha: gg", new String(lines.getLine(FIRST_LINE), StandardCharsets.US_ASCII));
         Assertions.assertEquals("x".repeat(REPLAY_CHAT_NAME_LIMIT) + ": gg", new String(lines.getLine(WRAPPED_LINE), StandardCharsets.US_ASCII));
+    }
+
+    @Test
+    void write_chat_should_prefix_the_observer_text_and_keep_the_text_code_colour_for_observers() {
+        MessageLines lines = createChatLines();
+
+        lines.setObserverNames(encodeNames("Watcher", "Viewer"));
+        lines.setStatusTexts(createObserverTexts());
+        lines.setTeamForceNames(slot -> "1팀");
+        lines.setLocalPlayer(FIRST_OBSERVER);
+
+        lines.writeChat(FIRST_OBSERVER, "hi".getBytes(StandardCharsets.US_ASCII));
+        lines.writeChat(SECOND_OBSERVER, "yo".getBytes(StandardCharsets.US_ASCII));
+
+        Assertions.assertArrayEquals(new byte[]{'[', 'O', 'b', 's', 'e', 'r', 'v', 'e', 'r', ']', 'W', 'a', 't', 'c', 'h', 'e', 'r', ':',
+                                                OWN_CHAT_TEXT_STYLE, ' ', 'h', 'i'},
+                                     lines.getLine(FIRST_LINE));
+        Assertions.assertEquals(OWN_CHAT_TEXT_STYLE, lines.getStyle(FIRST_LINE));
+        Assertions.assertEquals(NO_PLAYER_COLOR, lines.getColor(FIRST_LINE), "An observer's name has no player colour.");
+        Assertions.assertArrayEquals(new byte[]{'[', 'O', 'b', 's', 'e', 'r', 'v', 'e', 'r', ']', 'V', 'i', 'e', 'w', 'e', 'r', ':',
+                                                CHAT_TEXT_STYLE, ' ', 'y', 'o'},
+                                     lines.getLine(WRAPPED_LINE));
+        Assertions.assertEquals(CHAT_TEXT_STYLE, lines.getStyle(WRAPPED_LINE));
+
+        lines.requireObservable();
+    }
+
+    @Test
+    void write_chat_should_name_the_observer_in_replay_playback() {
+        MessageLines lines = createChatLines();
+
+        lines.setObserverNames(encodeNames("Watcher"));
+        lines.setReplayPlayback(true);
+
+        lines.writeChat(FIRST_OBSERVER, "gg".getBytes(StandardCharsets.US_ASCII));
+
+        Assertions.assertEquals("Watcher: gg", new String(lines.getLine(FIRST_LINE), StandardCharsets.US_ASCII));
+
+        lines.requireObservable();
+    }
+
+    @Test
+    void write_chat_should_make_lines_unknown_for_observer_chat_without_localized_texts() {
+        MessageLines lines = createChatLines();
+
+        lines.writeChat(FIRST_OBSERVER, "gg".getBytes(StandardCharsets.US_ASCII));
+
+        Assertions.assertThrows(UnsupportedOperationException.class, lines::requireObservable);
     }
 
     @Test

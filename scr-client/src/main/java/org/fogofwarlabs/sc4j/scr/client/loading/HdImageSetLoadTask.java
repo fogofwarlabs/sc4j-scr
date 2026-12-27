@@ -74,14 +74,13 @@ public final class HdImageSetLoadTask implements LoadingTask {
         if (!this.images.isLoading()) {
             // Collects the .anim file buffers the load read (up to 90 MB each).
             System.gc();
-            LOGGER.debug("HD PRELOAD: {0}{1}, {2} images in {3} ms, {4} MB textures (uploads {5} ms, waiting for reads {6} ms)",
+            LOGGER.debug("HD PRELOAD: {0}{1}, {2} images in {3} ms, {4} MB textures (uploads {5} ms)",
                          this.images.getQuality().name(),
                          this.images.isLighting() ? " lit" : "",
                          this.images.getLoadImageCount(),
                          (System.nanoTime() - this.startedNanoseconds) / NANOSECONDS_PER_MILLISECOND,
                          this.images.getTextureBytes() >> HdImageSet.MEBIBYTE_SHIFT,
-                         this.images.getLoadUploadNanoseconds() / NANOSECONDS_PER_MILLISECOND,
-                         this.images.getLoadWaitNanoseconds() / NANOSECONDS_PER_MILLISECOND);
+                         this.images.getLoadUploadNanoseconds() / NANOSECONDS_PER_MILLISECOND);
         }
 
         return progress;

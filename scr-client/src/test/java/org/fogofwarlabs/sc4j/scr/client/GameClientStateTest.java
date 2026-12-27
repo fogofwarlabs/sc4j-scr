@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.client;
 
 import org.fogofwarlabs.sc4j.engine.client.game.ScreenInput;
+import org.fogofwarlabs.sc4j.engine.client.host.PointerClip;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.input.Key;
 import org.fogofwarlabs.sc4j.engine.client.platform.HeadlessPlatform;
@@ -15,7 +16,7 @@ import java.util.List;
 
 /**
  * Tests the input route of the game interface: a step takes the events it used and leaves the others to the handlers after it, and the chat
- * line holds a key it took until the key's release or next press.
+ * line holds a key it took until the key's release or next press. The drags of a hidden run never clip the pointer.
  */
 final class GameClientStateTest {
     private static final int NO_MODIFIERS = 0;
@@ -26,6 +27,14 @@ final class GameClientStateTest {
      * The launch options of a hidden replay client that never finds its replay.
      */
     private static final @NotNull String @NotNull [] HIDDEN_CLIENT_ARGUMENTS = {"--replay", "absent.rep", "--hidden", "--frames", "1"};
+    /**
+     * The launch options of a client with a window, which the test never opens.
+     */
+    private static final @NotNull String @NotNull [] SHOWN_CLIENT_ARGUMENTS = {"--replay", "absent.rep"};
+    /**
+     * The width and height of a drag's area in framebuffer pixels.
+     */
+    private static final float AREA_SIZE = 100.0f;
 
     @Test
     void input_route_leaves_unused_events_to_later_handlers() throws SettingValuesException {
@@ -47,6 +56,16 @@ final class GameClientStateTest {
         Assertions.assertTrue(route.handleInput(enter), "Enter opens the typed line");
         Assertions.assertTrue(client.gameClientState.getChatPrompt().isOpen());
         Assertions.assertEquals(List.of(unboundKey, wheel), followed);
+    }
+
+    @Test
+    void hidden_run_never_clips_the_pointer_during_a_drag() throws SettingValuesException {
+        PointerClip area = PointerClip.of(0.0f, 0.0f, AREA_SIZE, AREA_SIZE);
+        Main hidden = new Main(new HeadlessPlatform(), ClientLaunchScenario.createOptions(HIDDEN_CLIENT_ARGUMENTS), null);
+        Main shown = new Main(new HeadlessPlatform(), ClientLaunchScenario.createOptions(SHOWN_CLIENT_ARGUMENTS), null);
+
+        Assertions.assertNull(hidden.findDragClip(area));
+        Assertions.assertEquals(area, shown.findDragClip(area));
     }
 
     @Test

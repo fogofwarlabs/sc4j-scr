@@ -27,6 +27,7 @@ import org.fogofwarlabs.sc4j.scr.game.unit.UnitInitializer;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitQueries;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitStatusFlags;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * Executes attack orders, target acquisition, weapon cooldowns and script weapon launches.
@@ -1110,11 +1111,11 @@ public final class UnitAttack {
      * @param unit             the attacking unit, whose order target the bullet takes
      * @param weapon           the {@code weapons.dat} index
      * @param instructionLimit the bullet sprite budget
-     * @return {@code true} if a bullet was created, {@code false} otherwise
+     * @return the created bullet, or {@code null} if none was created
      * @throws IllegalStateException if the weapon launches from the unit and the unit has no sprite
      * @throws NullPointerException  if the world was built without game data
      */
-    boolean launch(@NotNull Unit unit, int weapon, int instructionLimit) {
+    @Nullable ProjectilePhase.Bullet launch(@NotNull Unit unit, int weapon, int instructionLimit) {
         return this.launch(unit, weapon, WEAPON_FORWARD_OFFSET, instructionLimit);
     }
 
@@ -1127,11 +1128,11 @@ public final class UnitAttack {
      * @param weapon           the {@code weapons.dat} index
      * @param forwardOffset    the launch offset, or {@code -1} for the weapon's own offset
      * @param instructionLimit the bullet sprite budget
-     * @return {@code true} if a bullet was created, {@code false} otherwise
+     * @return the created bullet, or {@code null} if none was created
      * @throws IllegalStateException if the weapon launches from the unit and the unit has no sprite
      * @throws NullPointerException  if the world was built without game data
      */
-    private boolean launch(@NotNull Unit unit, int weapon, int forwardOffset, int instructionLimit) {
+    private @Nullable ProjectilePhase.Bullet launch(@NotNull Unit unit, int weapon, int forwardOffset, int instructionLimit) {
         ScrWeaponTypeView weapons = this.game.requireGameData().getWeaponTypes();
         int behavior = weapons.getBehavior(weapon);
         int positionX;
@@ -1141,7 +1142,7 @@ public final class UnitAttack {
             Unit target = unit.getOrderTargetUnit();
 
             if (target == null) {
-                return false;
+                return null;
             }
 
             long position = this.getTargetAppearancePosition(unit, target);
@@ -1161,10 +1162,10 @@ public final class UnitAttack {
         }
 
         if (!this.game.getProjectilePhase().launchesBullets(weapon)) {
-            return false;
+            return null;
         }
 
-        return this.game.getProjectilePhase().create(unit, weapon, positionX, positionY, instructionLimit) != null;
+        return this.game.getProjectilePhase().create(unit, weapon, positionX, positionY, instructionLimit);
     }
 
 

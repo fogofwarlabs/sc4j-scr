@@ -255,10 +255,6 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
      * The offset of the WORD record counts in the saved trigger header.
      */
     private static final int SAVED_RECORD_COUNTS = 0x08;
-    /**
-     * The most running records of one trigger player, the largest WORD record count a saved game holds.
-     */
-    private static final int MAXIMUM_RECORD_COUNT = 0xFFFF;
 
     /**
      * The DWORD of the first leaderboard pair after the all-units type counts of the count cache: the mode and location BYTEs and the gap bytes
@@ -2985,8 +2981,8 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
     }
 
     /**
-     * Replaces the running records with the trigger section of a saved game, each record a new execution of its own decoded definition, bound to
-     * this context and the player whose list holds it ({@link ScrRunningTrigger#bind}).
+     * Replaces the running records with the trigger section of a saved game, each record a new execution bound to this context and the player
+     * whose list holds it ({@link ScrRunningTrigger#bind}). Records with equal definition bytes share one decoded definition.
      *
      * @param section the section bytes ({@link #writeSaveRecords})
      * @throws IllegalStateException if the classic players have not been bound
@@ -3005,10 +3001,12 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
 
         this.playerRecords = new ScrRunningTrigger[PlayerTable.PLAYABLE_PLAYER_SLOTS][];
 
+        SharedTriggerDefinitions definitions = new SharedTriggerDefinitions();
+
         for (int player = 0; player < PlayerTable.PLAYABLE_PLAYER_SLOTS; player++) {
             int count = buffer.getShort(SAVED_RECORD_COUNTS + player * Short.BYTES) & WORD_MASK;
 
-            this.playerRecords[player] = this.decodeSavedRecords(player, section, offset, count);
+            this.playerRecords[player] = this.decodeSavedRecords(player, section, offset, count, definitions);
 
             offset += count * TriggerRecordCodec.RECORD_SIZE;
         }
@@ -3040,7 +3038,8 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
 
     /**
      * Appends saved running records to a trigger player's running records, each complete {@link TriggerRecordCodec#RECORD_SIZE}-byte record a
-     * new execution of its own decoded definition, bound to this context and the player ({@link ScrRunningTrigger#bind}).
+     * new execution bound to this context and the player ({@link ScrRunningTrigger#bind}). Appended records with equal definition bytes share one
+     * decoded definition.
      *
      * @param player  the trigger player
      * @param records the classic bytes of the records in evaluation order ({@link #getPlayerRecord})
@@ -3055,7 +3054,8 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
         }
 
         ScrRunningTrigger[] current = this.playerRecords[player];
-        ScrRunningTrigger[] appended = this.decodeSavedRecords(player, records, 0, records.length / TriggerRecordCodec.RECORD_SIZE);
+        ScrRunningTrigger[] appended = this.decodeSavedRecords(player, records, 0, records.length / TriggerRecordCodec.RECORD_SIZE,
+                                                               new SharedTriggerDefinitions());
         ScrRunningTrigger[] combined = Arrays.copyOf(current, current.length + appended.length);
 
         System.arraycopy(appended, 0, combined, current.length, appended.length);
@@ -3064,15 +3064,18 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
     }
 
     /**
-     * Decodes saved running records, each a new execution of its own decoded definition, bound to this context and a trigger player.
+     * Decodes saved running records, each a new execution bound to this context and a trigger player, with the shared definition of its
+     * definition bytes.
      *
-     * @param player  the trigger player
-     * @param records the bytes holding the records
-     * @param offset  the offset of the first record
-     * @param count   the number of records
+     * @param player      the trigger player
+     * @param records     the bytes holding the records
+     * @param offset      the offset of the first record
+     * @param count       the number of records
+     * @param definitions the definitions of the records decoded so far, shared by equal definition bytes
      * @return the executions in record order
      */
-    private @NotNull ScrRunningTrigger @NotNull [] decodeSavedRecords(int player, byte @NotNull [] records, int offset, int count) {
+    private @NotNull ScrRunningTrigger @NotNull [] decodeSavedRecords(int player, byte @NotNull [] records, int offset, int count,
+                                                                      @NotNull SharedTriggerDefinitions definitions) {
         ScrRunningTrigger[] executions = new ScrRunningTrigger[count];
 
         for (int index = 0; index < count; index++) {
@@ -3080,8 +3083,7 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
 
             this.extendedDeathsMode |= TriggerRecordCodec.scanExtendedDeaths(records, recordOffset);
 
-            ScrRunningTrigger execution = TriggerRecordCodec.createExecution(TriggerRecordCodec.decodeDefinition(records, recordOffset),
-                                                                             records, recordOffset);
+            ScrRunningTrigger execution = TriggerRecordCodec.createExecution(definitions.decode(records, recordOffset), records, recordOffset);
 
             execution.bind(this, player);
 
@@ -3343,9 +3345,10 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
 
     /**
      * Reads the record lists written by {@link #writeRecordSnapshot}, each execution bound to this context and the player whose list holds it.
+     * A record count is limited only by the bytes left in the snapshot; the records read with equal definition bytes share one definition.
      *
      * @param reader the reader of the snapshot
-     * @throws IOException if the snapshot ends early or holds an invalid record count
+     * @throws IOException if the snapshot ends early or holds a record count its bytes cannot hold
      */
     private void readRecordSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
         if (!reader.readBoolean()) {
@@ -3359,13 +3362,10 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
         }
 
         byte[] scratch = new byte[TriggerRecordCodec.RECORD_SIZE];
+        SharedTriggerDefinitions definitions = new SharedTriggerDefinitions();
 
         for (int player = 0; player < PlayerTable.PLAYABLE_PLAYER_SLOTS; player++) {
-            int count = reader.readInt();
-
-            if (count < 0 || count > MAXIMUM_RECORD_COUNT) {
-                throw Exceptions.newIOException("Invalid trigger record count {0} in the state snapshot.", count);
-            }
+            int count = reader.readCount(TriggerRecordCodec.RECORD_SIZE);
 
             ScrRunningTrigger[] playerList = this.playerRecords[player];
 
@@ -3380,7 +3380,7 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
             }
 
             for (ScrRunningTrigger record : playerList) {
-                record.readSnapshot(reader, scratch);
+                record.readSnapshot(reader, scratch, definitions);
             }
         }
     }
@@ -3485,7 +3485,7 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
         }
 
         if (reader.readBoolean()) {
-            this.requireFallbackTrigger().readSnapshot(reader, new byte[TriggerRecordCodec.RECORD_SIZE]);
+            this.requireFallbackTrigger().readSnapshot(reader, new byte[TriggerRecordCodec.RECORD_SIZE], new SharedTriggerDefinitions());
         } else {
             this.emptyTrigger = null;
         }

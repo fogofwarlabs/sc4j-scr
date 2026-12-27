@@ -17,6 +17,7 @@ import org.fogofwarlabs.sc4j.scr.game.presentation.NotificationEvents;
 import org.fogofwarlabs.sc4j.scr.game.sprite.Sprite;
 import org.fogofwarlabs.sc4j.scr.game.sprite.script.IscriptExecutor;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
+import org.fogofwarlabs.sc4j.scr.game.state.ScrEvents;
 import org.fogofwarlabs.sc4j.scr.game.terrain.RegionPathSearch;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitCreationContext;
@@ -138,7 +139,8 @@ public final class UnitAddons {
      * <p>
      * A grounded building elsewhere lifts off first and a flying building lands first, each followed by a queued {@link ScrOrderIds#PLACE_ADDON}. The
      * order target is converted from the building center to the add-on center before supply, resources and placement are checked. A start move
-     * that starts a computer transport pickup keeps the start state.
+     * that starts a computer transport pickup keeps the start state. The placed add-on is announced last
+     * ({@link ScrEvents#notifyConstructionStarted}).
      *
      * @param building         the building executing {@link ScrOrderIds#PLACE_ADDON}
      * @param instructionLimit the order and unit creation budget
@@ -246,6 +248,7 @@ public final class UnitAddons {
         this.game.getOrders().issueUntargeted(addon, ScrOrderIds.INCOMPLETE_BUILDING, instructionLimit);
         this.game.getComputerUnits().notifyCreated(building, addon, instructionLimit);
         addon.setParentUnit(building);
+        this.game.getScrEvents().notifyConstructionStarted(building, addon);
     }
 
     /**

@@ -12,6 +12,7 @@ import org.fogofwarlabs.sc4j.scr.data.type.constant.UnitTypeFlags;
 import org.fogofwarlabs.sc4j.scr.game.order.UnitSelection;
 import org.fogofwarlabs.sc4j.scr.game.replay.ScrCommandType;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
+import org.fogofwarlabs.sc4j.scr.game.state.ScrEvents;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitQueries;
 import org.jetbrains.annotations.NotNull;
@@ -21,7 +22,7 @@ import org.jetbrains.annotations.NotNull;
  * <p>
  * The commands pick their units from the selection of the request's player and queue the type through the player actions
  * ({@link PlayerActions#train}) with the command's request: the player actions test the owner, and the production system's form of the command
- * tests and queues the entry ({@link ScrProductionSystem#enqueueUnit(ActionRequest, org.fogofwarlabs.sc4j.engine.entity.Unit, UnitType)}).
+ * tests and queues the entry ({@link ScrProductionSystem#enqueue}).
  * {@link ScrRequirementSystem#checkBuild} tests production requirements. Accepted entries of a type that is no building and no added building
  * morph result are charged at once.
  */
@@ -120,7 +121,8 @@ public final class UnitProduction {
     /**
      * Pushes a unit type into a producer's build queue: the first empty slot from the current queue index receives the type, supply is checked only
      * when that slot is the current one, and the cost is charged immediately unless the type is a building or an added building morph result, whose
-     * cost the start of the construction or morph charges. Used by the production system and the computer players, which bypass selection.
+     * cost the start of the construction or morph charges. Used by the production system and the computer players, which bypass selection. The
+     * added entry is announced with its slot counted from the current entry ({@link ScrEvents#notifyQueueEntryAdded}).
      *
      * @param producer the producing unit
      * @param unitType the queued {@code units.dat} type
@@ -161,6 +163,8 @@ public final class UnitProduction {
         if ((units.getFlags(unitType) & UnitTypeFlags.BUILDING) == 0 && !this.isAddedBuildingMorphType(unitType)) {
             costs.spend(this.game, owner);
         }
+
+        this.game.getScrEvents().notifyQueueEntryAdded(producer, queueSize);
 
         return (firstSlot + queueSize) % Unit.BUILD_QUEUE_SLOTS;
     }

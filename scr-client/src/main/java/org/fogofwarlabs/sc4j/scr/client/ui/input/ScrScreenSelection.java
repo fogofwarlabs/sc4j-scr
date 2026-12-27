@@ -90,6 +90,29 @@ public final class ScrScreenSelection implements ScreenSelection {
 
 
         /**
+         * Adds a listener of the selection's changes, called after the listeners added before it. The listener receives the console's native
+         * selection as the changed selection.
+         *
+         * @param listener the listener
+         */
+        @Override
+        public void addListener(@NotNull Listener listener) {
+            ScrScreenSelection.this.shown.addListener(listener);
+        }
+
+        /**
+         * Removes a listener of the selection's changes.
+         *
+         * @param listener the listener
+         * @return {@code true} if the selection held the listener, {@code false} otherwise
+         */
+        @Override
+        public boolean removeListener(@NotNull Listener listener) {
+            return ScrScreenSelection.this.shown.removeListener(listener);
+        }
+
+
+        /**
          * Selects one unit alone.
          *
          * @param unit the unit

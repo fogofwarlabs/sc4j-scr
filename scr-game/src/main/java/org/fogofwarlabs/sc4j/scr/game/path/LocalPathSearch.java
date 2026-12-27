@@ -595,7 +595,7 @@ public final class LocalPathSearch {
                     throw Exceptions.newUnsupportedOperationException("Native path target query requires explicit movement collision controls.");
                 }
 
-                target = spatial.findPathTarget(game.getHooks().getCollisionRules(),
+                target = spatial.findPathTarget(game.getScrEvents().getCollisionRules(),
                                                 unit,
                                                 units,
                                                 (short) request.adjustedDestination, (short) (request.adjustedDestination >>> WORD_BITS),

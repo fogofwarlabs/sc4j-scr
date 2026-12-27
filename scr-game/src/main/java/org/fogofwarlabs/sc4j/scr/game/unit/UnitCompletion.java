@@ -17,7 +17,7 @@ import org.jetbrains.annotations.NotNull;
 
 /**
  * Completes a unit in two steps: before placement it fills the completed unit's vitals, button set and building image or direction; after
- * placement it applies the completed-unit accounting, cloaking and visibility, notifies the hooks and issues the initial order.
+ * placement it applies the completed-unit accounting, cloaking and visibility, publishes its event and issues the initial order.
  */
 public final class UnitCompletion {
     /**
@@ -125,8 +125,8 @@ public final class UnitCompletion {
     }
 
     /**
-     * Completes a placed unit: updates the unit accounting, cloaks and shows the unit, notifies the hooks and the simulation plugins, issues the
-     * initial order for the owner's player type and updates the strength tables.
+     * Completes a placed unit: updates the unit accounting, cloaks and shows the unit, notifies the event listeners and the simulation plugins,
+     * issues the initial order for the owner's player type and updates the strength tables.
      *
      * @param creation         the unit creation inputs
      * @param unit             the constructed and placed unit
@@ -177,7 +177,7 @@ public final class UnitCompletion {
             this.game.getUnitVisibility().show(unit, creation.isFoliageEnabled());
         }
 
-        this.game.getHooks().notifyCompleted(unit);
+        this.game.getScrEvents().notifyCompleted(unit);
 
         ScrSimulationPlugins simulation = this.game.getSimulationPlugins();
 

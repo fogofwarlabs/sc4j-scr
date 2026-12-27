@@ -32,7 +32,7 @@ import java.util.List;
 final class LocalPlayerSharedHashTest {
     private static final int GAME_PLAYERS = 8;
 
-    private static final @NotNull String TRIGGER_CONTEXT_PART = "system scr-trigger-context";
+    private static final @NotNull String TRIGGER_CONTEXT_PART = "scr-trigger-context";
 
     /**
      * The ticks two live games of a recording ran, the ticks whose full state hashes differ, and the parts of the first of them that differ.

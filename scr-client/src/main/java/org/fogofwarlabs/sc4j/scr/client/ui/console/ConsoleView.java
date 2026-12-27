@@ -7,13 +7,12 @@ import org.fogofwarlabs.sc4j.engine.client.host.PointerClip;
 import org.fogofwarlabs.sc4j.engine.client.hud.MinimapPingKind;
 import org.fogofwarlabs.sc4j.engine.client.hud.MinimapPings;
 import org.fogofwarlabs.sc4j.engine.client.render.Texture;
+import org.fogofwarlabs.sc4j.engine.client.render.TextureSampling;
 import org.fogofwarlabs.sc4j.engine.client.ui.UiKey;
 import org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition;
 import org.fogofwarlabs.sc4j.engine.client.ui.definition.DialogDefinition;
 import org.fogofwarlabs.sc4j.engine.player.Player;
-import org.fogofwarlabs.sc4j.engine.resource.graphics.Picture;
-import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteFrame;
-import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet;
+import org.fogofwarlabs.sc4j.engine.resource.graphics.*;
 import org.fogofwarlabs.sc4j.scr.client.ChatPrompt;
 import org.fogofwarlabs.sc4j.scr.client.cursor.GameCursor;
 import org.fogofwarlabs.sc4j.scr.client.cursor.ScrCursorUtils;
@@ -1558,7 +1557,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         System.arraycopy(palette, 0, this.resourceIconPalette, 0, count);
 
         this.resourceIcons        = icons;
-        this.resourceIconTextures = new Texture[icons == null ? 0 : icons.getFrameCount()];
+        this.resourceIconTextures = new Texture[icons == null ? 0 : icons.getLayout().getFrameCount()];
     }
 
     /**
@@ -1570,7 +1569,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
     private @Nullable SpriteFrame findResourceIcon(int icon) {
         SpriteSheet icons = this.resourceIcons;
 
-        return icons == null || icon < 0 || icon >= icons.getFrameCount() ? null : icons.getFrame(icon);
+        return icons == null || icon < 0 || icon >= icons.getLayout().getFrameCount() ? null : icons.getLayout().getFrame(icon);
     }
 
     /**
@@ -1593,9 +1592,12 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
 
         if (texture == null) {
             int[] colors = new int[frame.getWidth() * frame.getHeight()];
+            PixelStorage pixels = (PixelStorage) icons.getLayer(LayerRoles.COLOR).getStorage();
+
+            pixels.copyValues(frame.getAtlasX(), frame.getAtlasY(), frame.getWidth(), frame.getHeight(), colors, 0);
 
             for (int offset = 0; offset < colors.length; offset++) {
-                int index = icons.getColor().getValue(frame.getPixelOffset() + offset);
+                int index = colors[offset];
                 int color = this.resourceIconPalette[index];
                 int red = color & COLOR_CHANNEL_MASK;
                 int green = color >>> Byte.SIZE & COLOR_CHANNEL_MASK;
@@ -1605,7 +1607,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
                 colors[offset] = index == 0 ? 0 : RESOURCE_ICON_ALPHA | red << Short.SIZE | green << Byte.SIZE | blue;
             }
 
-            texture                         = this.painter.uploadTexture(frame.getWidth(), frame.getHeight(), colors);
+            texture                         = this.painter.uploadTexture(frame.getWidth(), frame.getHeight(), colors, TextureSampling.PICTURE);
             this.resourceIconTextures[icon] = texture;
         }
 
@@ -5252,7 +5254,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         int[] terrain = image.getTerrainLayer();
 
         if (terrain != null && (created || image.isTerrainChanged() || this.minimapTerrainStale)) {
-            terrainTexture.writePixels(terrain);
+            terrainTexture.writeArgb(terrain);
 
             this.minimapTerrainStale = false;
         } else if (terrain == null && created) {
@@ -5262,16 +5264,16 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         int[] fog = image.getFogLayer();
 
         if (fog != null) {
-            fogTexture.writePixels(fog);
+            fogTexture.writeArgb(fog);
         }
 
         int[] dots = image.getDotLayer();
 
         if (dots != null) {
             if (created) {
-                dotTexture.writePixels(dots);
+                dotTexture.writeArgb(dots);
             } else if (image.getChangedDotTop() >= 0) {
-                dotTexture.writeRows(image.getChangedDotTop(), Math.min(image.getChangedDotBottom(), height - 1), dots);
+                dotTexture.writeArgbRows(image.getChangedDotTop(), Math.min(image.getChangedDotBottom(), height - 1), dots);
             }
         }
     }
@@ -5722,7 +5724,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
 
         // The tooltip is laid out in interface pixels: one CSS pixel is pageScale screen pixels.
         float css = pageScale / console.getScale();
-        int slot = WebTooltip.getFontSlot(css);
+        int slot = WebTooltipStyle.getFontSlot(css);
         float contentWidth = ReplaySideBar.TOOLTIP_WIDTH * css;
         float headerGap = ReplaySideBar.TOOLTIP_HEADER_GAP * css;
 
@@ -5733,7 +5735,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
                                                                             contentWidth,
                                                                             headerGap);
         float lineHeight = this.painter.getLineHeight(slot);
-        float inset = WebTooltip.getInset(css);
+        float inset = WebTooltipStyle.getInset(css);
         float boxWidth = contentWidth + 2 * inset;
         float boxHeight = lines.size() * lineHeight + 2 * inset;
         float boxLeft = console.toInterfaceX(bar[SIDEBAR_LEFT_INDEX] + ReplaySideBar.WIDTH * pageScale) - ReplaySideBar.TOOLTIP_RIGHT * css -
@@ -5743,7 +5745,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
                                 (ReplaySideBar.getButtonTop(hovered) + ReplaySideBar.TOOLTIP_TOP) * css,
                                 ConsoleLayout.INTERFACE_HEIGHT - boxHeight);
 
-        WebTooltip.drawBox(this.painter, boxLeft, boxTop, boxWidth, boxHeight, css);
+        new WebTooltipStyle(css).draw(this.painter, boxLeft, boxTop, boxWidth, boxHeight);
 
         for (int line = 0; line < lines.size(); line++) {
             float x = boxLeft + inset + (contentWidth - lines.get(line).getWidth()) / 2;

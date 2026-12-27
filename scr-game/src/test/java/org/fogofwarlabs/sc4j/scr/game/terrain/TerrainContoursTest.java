@@ -16,6 +16,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
+import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.security.MessageDigest;
@@ -24,7 +25,7 @@ import java.util.Objects;
 import java.util.stream.Stream;
 
 /**
- * Checks contour storage and placement queries.
+ * Checks contour storage, contours restored from saved data and placement queries.
  */
 final class TerrainContoursTest {
     /**
@@ -53,11 +54,8 @@ final class TerrainContoursTest {
      */
     private static final int CONTROL_COUNT = 12;
 
-    private static void verifyContours(int width, int height,
-                                       @NotNull String encodedMiniatureFlags,
-                                       @NotNull String encodedTileIds,
-                                       @NotNull String expectedBoundaryDigest,
-                                       @NotNull String expectedPlacementDigest) throws Exception {
+    private static @NotNull TerrainContours createContours(int width, int height, @NotNull String encodedMiniatureFlags,
+                                                           @NotNull String encodedTileIds) throws IOException {
         ByteBuffer groups = ByteBuffer.allocate(TILESET_GROUP_COUNT * TerrainTileset.CV5_RECORD_SIZE).order(ByteOrder.LITTLE_ENDIAN);
 
         for (int tileId = 0; tileId < LISTED_TILE_COUNT; tileId++) {
@@ -76,7 +74,16 @@ final class TerrainContoursTest {
 
         TerrainTileset tileset = TerrainTileset.parse(groups.array(), HexFormat.of().parseHex(encodedMiniatureFlags));
         GameMap map = new GameMap(width, height, 0, tileIds, tileset.expandTileFlags(tileIds));
-        TerrainContours collision = TerrainContours.create(map, tileset);
+
+        return TerrainContours.create(map, tileset);
+    }
+
+    private static void verifyContours(int width, int height,
+                                       @NotNull String encodedMiniatureFlags,
+                                       @NotNull String encodedTileIds,
+                                       @NotNull String expectedBoundaryDigest,
+                                       @NotNull String expectedPlacementDigest) throws Exception {
+        TerrainContours collision = createContours(width, height, encodedMiniatureFlags, encodedTileIds);
         MessageDigest digest = MessageDigest.getInstance(TerrainRegionCheck.DIGEST_ALGORITHM);
 
         updateBoundaryDigest(digest, collision);
@@ -285,5 +292,41 @@ final class TerrainContoursTest {
                                                                   @NotNull String expectedBoundaryDigest,
                                                                   @NotNull String expectedPlacementDigest) throws Exception {
         verifyContours(width, height, encodedMiniatureFlags, encodedTileIds, expectedBoundaryDigest, expectedPlacementDigest);
+    }
+
+    @ParameterizedTest
+    @MethodSource("getContourCases")
+    void create_saved_should_restore_the_saved_regions_boundaries_and_controls(int width, int height,
+                                                                               @NotNull String encodedMiniatureFlags,
+                                                                               @NotNull String encodedTileIds,
+                                                                               @NotNull String expectedBoundaryDigest,
+                                                                               @NotNull String expectedPlacementDigest) throws IOException {
+        TerrainContours contours = createContours(width, height, encodedMiniatureFlags, encodedTileIds);
+        ByteBuffer regionData = ByteBuffer.allocate(TerrainRegions.SAVED_SIZE).order(ByteOrder.LITTLE_ENDIAN);
+        ByteBuffer contourData = ByteBuffer.allocate(contours.getSavedSize()).order(ByteOrder.LITTLE_ENDIAN);
+
+        contours.getRegions().writeSaveData(regionData);
+        contours.writeSaveData(contourData);
+
+        TerrainContours restored = TerrainContours.createSaved(regionData.duplicate().order(ByteOrder.LITTLE_ENDIAN).rewind(),
+                                                               contourData.duplicate().order(ByteOrder.LITTLE_ENDIAN).rewind());
+        ByteBuffer restoredRegionData = ByteBuffer.allocate(TerrainRegions.SAVED_SIZE).order(ByteOrder.LITTLE_ENDIAN);
+
+        restored.getRegions().writeSaveData(restoredRegionData);
+
+        Assertions.assertNotSame(contours.getRegions(), restored.getRegions());
+        Assertions.assertEquals(regionData.rewind(), restoredRegionData.rewind());
+
+        for (int direction = 0; direction < TerrainContours.DIRECTION_COUNT; direction++) {
+            Assertions.assertEquals(contours.getBoundaryCount(direction), restored.getBoundaryCount(direction));
+
+            for (int boundaryIndex = 0; boundaryIndex < contours.getBoundaryCount(direction); boundaryIndex++) {
+                Assertions.assertEquals(contours.getBoundary(direction, boundaryIndex), restored.getBoundary(direction, boundaryIndex));
+            }
+        }
+
+        for (int controlIndex = 0; controlIndex < CONTROL_COUNT; controlIndex++) {
+            Assertions.assertEquals(contours.getControl(controlIndex), restored.getControl(controlIndex));
+        }
     }
 }

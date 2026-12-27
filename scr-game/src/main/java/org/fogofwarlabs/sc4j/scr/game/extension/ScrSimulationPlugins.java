@@ -653,6 +653,15 @@ public final class ScrSimulationPlugins implements SnapshotContributor, StateHas
         this.report(new PlayerResultEvent(playerIndex, victoryState));
     }
 
+    /**
+     * Reports a save of the game ({@link GameSavedEvent}).
+     *
+     * @param saveGameId the save ID of the saved game
+     */
+    public void reportGameSaved(int saveGameId) {
+        this.report(new GameSavedEvent(saveGameId));
+    }
+
     private void report(@NotNull SimulationEvent event) {
         for (ScrSimulationPlugin plugin : this.plugins) {
             plugin.onEvent(event);

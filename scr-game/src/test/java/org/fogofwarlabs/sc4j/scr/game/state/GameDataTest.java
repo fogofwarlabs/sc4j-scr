@@ -530,7 +530,7 @@ final class GameDataTest {
 
                 SpriteSheet sheet = resources.load(ResourceTypes.SPRITE_SHEET, VisualProperties.getSpriteSheetKey(type, sheetName));
 
-                Assertions.assertTrue(sheet.getFrameCount() > 0, "image " + image);
+                Assertions.assertTrue(sheet.getLayout().getFrameCount() > 0, "image " + image);
             }
         }
     }

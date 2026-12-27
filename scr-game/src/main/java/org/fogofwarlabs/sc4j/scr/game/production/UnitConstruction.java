@@ -27,6 +27,7 @@ import org.fogofwarlabs.sc4j.scr.game.sprite.SpriteEffect;
 import org.fogofwarlabs.sc4j.scr.game.sprite.SpriteImage;
 import org.fogofwarlabs.sc4j.scr.game.sprite.script.IscriptExecutor;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
+import org.fogofwarlabs.sc4j.scr.game.state.ScrEvents;
 import org.fogofwarlabs.sc4j.scr.game.terrain.RegionPathSearch;
 import org.fogofwarlabs.sc4j.scr.game.unit.*;
 import org.fogofwarlabs.sc4j.scr.game.unit.finder.UnitSpatialIndex;
@@ -114,11 +115,6 @@ public final class UnitConstruction {
      */
     private static final int MINIMUM_MORPH_HIT_POINTS = 1 << HIT_POINT_FRACTION_BITS;
 
-    /**
-     * The queue slot the cancel commands name in the cancel of the player actions; the cancellation of a unit takes no slot.
-     */
-    private static final int CANCEL_SLOT = 0;
-
     private final @NotNull Game game;
 
     /**
@@ -131,11 +127,11 @@ public final class UnitConstruction {
     }
 
     /**
-     * Applies the Cancel Build and Cancel Morph commands through the player actions ({@link PlayerActions#cancel}) with the command's request,
-     * whose construction form runs the native cancellation of each unit ({@link ScrConstructionSystem#cancelConstruction(ActionRequest,
-     * org.fogofwarlabs.sc4j.engine.entity.Unit)}). Cancel Build cancels the single selected unit of the request's player and reports success once
-     * the player owns it; Cancel Morph cancels every selected unit that is not destroyed and stops at the first unit of another player, returning
-     * {@code false} even after earlier cancellations.
+     * Applies the Cancel Build and Cancel Morph commands through the player actions ({@link PlayerActions#cancelConstruction}) with the
+     * command's request, whose construction form runs the native cancellation of each unit
+     * ({@link ScrConstructionSystem#cancelConstruction(ActionRequest, org.fogofwarlabs.sc4j.engine.entity.Unit)}). Cancel Build cancels the
+     * single selected unit of the request's player and reports success once the player owns it; Cancel Morph cancels every selected unit that is
+     * not destroyed and stops at the first unit of another player, returning {@code false} even after earlier cancellations.
      *
      * @param request     the request of the command
      * @param allSelected whether every selected unit is cancelled rather than only a single selection
@@ -157,7 +153,7 @@ public final class UnitConstruction {
                 return false;
             }
 
-            return actions.cancel(request, unit, CANCEL_SLOT) != ActionVerdict.NOT_OWNED;
+            return actions.cancelConstruction(request, unit) != ActionVerdict.NOT_OWNED;
         }
 
         boolean canceled = false;
@@ -173,7 +169,7 @@ public final class UnitConstruction {
                 continue;
             }
 
-            ActionVerdict verdict = actions.cancel(request, unit, CANCEL_SLOT);
+            ActionVerdict verdict = actions.cancelConstruction(request, unit);
 
             if (verdict == ActionVerdict.NOT_OWNED) {
                 return false;
@@ -243,7 +239,8 @@ public final class UnitConstruction {
      * ({@link UnitQueries#getQueueSlotType}), the empty type {@code 228} included; a Cocoon or Lurker Egg reverts to its previous unit through a
      * {@link ScrOrderIds#ZERG_BIRTH} order. An incomplete Zerg building morph reverts to its completed previous building with its hit points
      * retained; a Drone-built Zerg building refunds {@code 3/4}, restores the Drone with its hit points before construction and removes the
-     * building's creep provider, and a cancelled Extractor instead creates a new Drone and dies.
+     * building's creep provider, and a cancelled Extractor instead creates a new Drone and dies. A cancelled building is announced after its
+     * refund ({@link ScrEvents#notifyConstructionCancelled}).
      *
      * @param unit             the incomplete unit
      * @param instructionLimit the order, morph, creation, completion, animation, sprite and hit point budget
@@ -270,6 +267,7 @@ public final class UnitConstruction {
 
             player.setMinerals(player.getMinerals() + units.getMineralCost(unitType) * REFUND_QUARTERS / QUARTER_DIVISOR);
             player.setGas(player.getGas() + units.getGasCost(unitType) * REFUND_QUARTERS / QUARTER_DIVISOR);
+            this.game.getScrEvents().notifyConstructionCancelled(unit);
         } else {
             int refundType = unitType;
 
@@ -352,6 +350,7 @@ public final class UnitConstruction {
             building.setStatus(building.getStatus() | UnitStatusFlags.COMPLETED);
             accounting.updateCompleted(building, units, -1, false, this.game.getPlayerTable().getProductionStatistics());
             building.setStatus(building.getStatus() & ~UnitStatusFlags.COMPLETED);
+            this.game.getScrEvents().notifyConstructionCancelled(building);
 
             int hitPoints = building.getHitPoints();
 
@@ -373,6 +372,7 @@ public final class UnitConstruction {
         player.setMinerals(player.getMinerals() + units.getMineralCost(unitType) * REFUND_QUARTERS / QUARTER_DIVISOR);
         player.setGas(player.getGas() + units.getGasCost(unitType) * REFUND_QUARTERS / QUARTER_DIVISOR);
         accounting.revokeUnitProduction(building.getOwnerIndex(), units.getBuildScore(unitType));
+        this.game.getScrEvents().notifyConstructionCancelled(building);
 
         int previousHitPoints = building.getPreviousVisibleHitPoints() << HIT_POINT_FRACTION_BITS;
 
@@ -495,7 +495,8 @@ public final class UnitConstruction {
     }
 
     /**
-     * Advances Probe approach, braking and building creation before the primary order timer.
+     * Advances Probe approach, braking and building creation before the primary order timer. The created building is announced last
+     * ({@link ScrEvents#notifyConstructionStarted}).
      *
      * @param builder          the Probe
      * @param instructionLimit the order, creation, ownership, morph, image and animation budget
@@ -627,6 +628,7 @@ public final class UnitConstruction {
         builder.setPrimaryOrderState(PROBE_STATE_WARPING);
 
         this.game.getUnitSounds().play(SoundIds.PROTOSS_BUILDING_WARP_START, builder);
+        this.game.getScrEvents().notifyConstructionStarted(builder, building);
     }
 
     /**
@@ -781,6 +783,7 @@ public final class UnitConstruction {
     /**
      * Spends the building cost and transforms the landed Drone into the incomplete building. An Extractor converts the geyser and removes the Drone;
      * every other building morphs the Drone itself. A Drone off its target, or a placement, supply or resource failure, restores ground collision.
+     * The started building is announced last ({@link ScrEvents#notifyConstructionStarted}).
      *
      * @param drone            the landed Drone
      * @param instructionLimit the order, ownership, morph, image and construction image budget
@@ -845,6 +848,7 @@ public final class UnitConstruction {
             this.game.getUnitLifecycle().kill(drone, instructionLimit);
             this.startZergConstruction(extractor, instructionLimit);
             this.game.getIscriptExecutor().createImageBelowMain(extractor, ImageIds.VESPENE_GEYSER2, instructionLimit);
+            this.game.getScrEvents().notifyConstructionStarted(drone, extractor);
         } else {
             UnitAccounting accounting = this.game.getPlayerTable().requireUnitAccounting();
 
@@ -853,6 +857,7 @@ public final class UnitConstruction {
             this.game.getUnitMorphing().morph(drone, buildType, instructionLimit);
             this.game.getComputerUnits().notifyWorkerTransformed(drone, instructionLimit);
             this.startZergConstruction(drone, instructionLimit);
+            this.game.getScrEvents().notifyConstructionStarted(drone, drone);
         }
     }
 
@@ -936,7 +941,8 @@ public final class UnitConstruction {
 
     /**
      * Charges a queued Zerg building morph and starts its incomplete state. The building stays counted as completed until the morph finishes.
-     * Insufficient supply or resources append the idle order without completing the current order.
+     * Insufficient supply or resources append the idle order without completing the current order. The started morph is announced last, with the
+     * building as its builder ({@link ScrEvents#notifyConstructionStarted}).
      *
      * @param building         the morphing building
      * @param instructionLimit the construction image, animation and order budget
@@ -966,6 +972,7 @@ public final class UnitConstruction {
                                                           1,
                                                           instructionLimit);
         this.game.getOrders().issueUntargeted(building, ScrOrderIds.INCOMPLETE_MORPHING, instructionLimit);
+        this.game.getScrEvents().notifyConstructionStarted(building, building);
     }
 
     /**
@@ -973,7 +980,8 @@ public final class UnitConstruction {
      * {@link IscriptExecutor#ANIMATION_SPECIAL_STATE_2} animations once the remaining build time falls below {@code 3/4} and {@code 1/2} of the
      * build time, {@link IscriptExecutor#ANIMATION_ALMOST_BUILT} at completion, and completion when the script signals.
      * <p>
-     * A building morph into an added unit type that is no building completes as a unit: the building's creep and Larvae are left behind.
+     * A building morph into an added unit type that is no building completes as a unit: the building's creep and Larvae are left behind. A
+     * completed {@code units.dat} building is announced last ({@link ScrEvents#notifyConstructionCompleted}).
      *
      * @param building         the incomplete building
      * @param instructionLimit the animation, morph, hit point and completion budget
@@ -1092,6 +1100,7 @@ public final class UnitConstruction {
                 creep.addProvider(this.game, building.getUnitId(), (short) sprite.getX(), (short) sprite.getY(), true);
                 this.game.getIscriptExecutor().runSpriteAnimation(sprite, building, IscriptExecutor.ANIMATION_ALMOST_BUILT, 1, instructionLimit);
                 creep.spreadUnderBuilding(this.game, buildType, (short) sprite.getX(), (short) sprite.getY());
+                this.game.getScrEvents().notifyConstructionCompleted(building);
 
                 return;
             }

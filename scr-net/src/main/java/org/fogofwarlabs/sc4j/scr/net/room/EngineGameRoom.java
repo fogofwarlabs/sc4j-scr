@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.scr.net.room;
 import org.fogofwarlabs.sc4j.base.log.LogLevel;
 import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.engine.content.type.Faction;
+import org.fogofwarlabs.sc4j.engine.game.Team;
 import org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer;
 import org.fogofwarlabs.sc4j.engine.net.lobby.*;
 import org.fogofwarlabs.sc4j.net.NetworkClock;
@@ -429,7 +430,7 @@ public final class EngineGameRoom implements ScrGameRoom {
         RoomSlot own = this.findSlot(this.getLocalPlayerSlot());
 
         if (own != null) {
-            this.request(RoomChange.team(own, force));
+            this.request(RoomChange.team(own, Team.of(force)));
         }
     }
 

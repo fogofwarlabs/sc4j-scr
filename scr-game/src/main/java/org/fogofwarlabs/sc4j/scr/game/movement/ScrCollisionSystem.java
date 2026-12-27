@@ -12,10 +12,9 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Serves the SC:R movement collision as the engine {@link CollisionSystem}: the blocking test ({@link UnitCollisionRules#isBlockingMovement}), the
- * placement search of a unit ({@link UnitPositioning#find} in its default rectangle) and the immovable state
- * ({@link UnitMovementCollision#setImmovable}). The view holds no simulation state and is no state hash contributor; it keeps one scratch array
- * for the search result.
+ * Serves the SC:R movement collision as the engine {@link CollisionSystem}: the blocking test ({@link UnitCollisionRules#isBlockingMovement}) and
+ * the placement search of a unit ({@link UnitPositioning#find} in its default rectangle). The view holds no simulation state and is no state hash
+ * contributor; it keeps one scratch array for the search result.
  * <p>
  * The SC:R unstacking runs inside the movement states ({@link UnitMovement#update}).
  */
@@ -55,7 +54,7 @@ public final class ScrCollisionSystem implements CollisionSystem {
      */
     @Override
     public boolean isBlocking(org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit unit, org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit otherUnit) {
-        return this.requireGame().getHooks().getCollisionRules().isBlockingMovement(Unit.of(otherUnit), Unit.of(unit));
+        return this.requireGame().getScrEvents().getCollisionRules().isBlockingMovement(Unit.of(otherUnit), Unit.of(unit));
     }
 
     /**
@@ -87,18 +86,6 @@ public final class ScrCollisionSystem implements CollisionSystem {
         position.set(found[UnitPositioning.X_INDEX], found[UnitPositioning.Y_INDEX]);
 
         return true;
-    }
-
-    /**
-     * Makes a unit immovable for other units: pushing does not move it until it moves again by itself.
-     *
-     * @param unit the unit
-     * @throws IllegalArgumentException if the unit is not an SC:R unit
-     * @throws IllegalStateException    if the system is not attached
-     */
-    @Override
-    public void makeImmovable(org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit unit) {
-        this.requireGame().getUnitMovementCollision().setImmovable(Unit.of(unit));
     }
 
     private @NotNull Game requireGame() {

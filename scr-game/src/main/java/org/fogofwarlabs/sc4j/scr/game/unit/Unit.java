@@ -32,7 +32,7 @@ import java.util.Objects;
  * Holds one game unit: its identity, position and vitals, status, movement, orders, production, resources, transport
  * and hangar state, status effects and its links to other game objects.
  * <p>
- * The SC:R unit is the engine {@link org.fogofwarlabs.sc4j.engine.entity.Unit} of its slot, so the engine systems and hooks take it as
+ * The SC:R unit is the engine {@link org.fogofwarlabs.sc4j.engine.entity.Unit} of its slot, so the engine systems and events take it as
  * an engine unit. The position is the engine position. The native owner BYTE and unit type WORD are the stores that EUD and the native
  * tables address ({@link #getOwnerIndex()}, {@link #getUnitId()}); each of their setters also sets the engine owner and type, the
  * game's player of the owner BYTE ({@link UnitPool#getPlayer(int)}) and the SC:R identity of the unit type WORD, so the engine fields
@@ -213,7 +213,7 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit impleme
     private static final int MINIMUM_UPGRADED_SPEED = 0x355;
 
     /**
-     * Returns the SC:R unit an engine system or hook was given: the SC:R mod pools its units itself, so every engine unit of an SC:R game is one.
+     * Returns the SC:R unit an engine system or event gave: the SC:R mod pools its units itself, so every engine unit of an SC:R game is one.
      *
      * @param unit the engine unit
      * @return the same unit as an SC:R unit

@@ -333,18 +333,13 @@ public final class LanLobby implements ScrGameRoom {
          * ({@link LobbyTable#create}) in which the host takes a slot like every joining player ({@link LobbyTable#placePlayer}), and under
          * Use Map Settings the map's force names ({@link LobbyTable#readForceNames}).
          *
-         * @param map         the scenario
-         * @param options     the game options
-         * @param hostName    the host's name
-         * @param mapFileName the map file name
-         * @param mapFileSize the map file size
-         * @param mapChecksum the map checksum
+         * @param map      the scenario
+         * @param options  the game options
+         * @param hostName the host's name
          * @return the created {@link Setup} instance
          * @throws IllegalArgumentException if the map has no open slot for the host
          */
-        public static @NotNull Setup create(@NotNull ChkFile map, @NotNull RoomGameOptions options,
-                                            @NotNull String hostName,
-                                            @NotNull String mapFileName, int mapFileSize, int mapChecksum) {
+        public static @NotNull Setup create(@NotNull ChkFile map, @NotNull RoomGameOptions options, @NotNull String hostName) {
             LobbyTable table = LobbyTable.create(map, options);
             int hostSlot = table.placePlayer(options, new boolean[LobbyTable.RECORDS], null, null, LobbyTable.HOST_PLAYER_ID, hostName, 0, 0);
 
@@ -352,7 +347,7 @@ public final class LanLobby implements ScrGameRoom {
                 throw Exceptions.newIllegalArgumentException("The map has no open slot for the host in this game type.");
             }
 
-            Setup setup = new Setup(table, mapFileName, mapFileSize, mapChecksum);
+            Setup setup = new Setup(table);
 
             // The force names go out when Use Map Settings holds.
             if (options.isUseMapSettings()) {
@@ -376,22 +371,17 @@ public final class LanLobby implements ScrGameRoom {
          * Every record has no network player ID; the template is the table ({@link LobbyTable#createWithTemplate}); the observer slots are
          * closed. The host then takes its slot like every joining player of the saved game ({@link LobbyTable#placePlayer}).
          *
-         * @param savedGame   the host's saved game
-         * @param hostName    the host's name
-         * @param mapFileName the map file name
-         * @param mapFileSize the map file size, {@code 0} without the file
-         * @param mapChecksum the map checksum, {@code 0} without the file
+         * @param savedGame the host's saved game
+         * @param hostName  the host's name
          * @return the created {@link Setup} instance
          * @throws IllegalArgumentException if the host has no slot
          */
-        public static @NotNull Setup createSaved(@NotNull SavedGame savedGame,
-                                                 @NotNull String hostName,
-                                                 @NotNull String mapFileName, int mapFileSize, int mapChecksum) {
+        public static @NotNull Setup createSaved(@NotNull SavedGame savedGame, @NotNull String hostName) {
             MeleeGameSetup saved = savedGame.getSetup();
             RoomGameOptions options = savedGame.getOptions();
             MeleeGameSetup.PlayerRecord[] resolved = savedGame.getRecords();
             SaveGameInformation information = savedGame.getInformation();
-            Setup base = create(saved.getMap(), options, hostName, mapFileName, mapFileSize, mapChecksum);
+            Setup base = create(saved.getMap(), options, hostName);
             int[] lobbyTypes = saved.getLobbyTypes();
             int[] slotRaces = saved.getResolvedSlotRaces();
             MeleeGameSetup.PlayerRecord[] records = new MeleeGameSetup.PlayerRecord[LobbyTable.RECORDS];
@@ -468,7 +458,7 @@ public final class LanLobby implements ScrGameRoom {
                                                              information.getRecordSlot());
             }
 
-            Setup setup = new Setup(table, mapFileName, mapFileSize, mapChecksum);
+            Setup setup = new Setup(table);
 
             if (base.forceNames != null) {
                 setup = setup.withForceNames(base.forceNames);
@@ -482,10 +472,6 @@ public final class LanLobby implements ScrGameRoom {
          * The lobby table the host's lobby starts from; a lobby takes a copy.
          */
         private final @NotNull LobbyTable table;
-
-        private final @NotNull String mapFileName;
-        private final int mapFileSize;
-        private final int mapChecksum;
 
         private byte @Nullable [] @NotNull [] forceNames;
 
@@ -515,30 +501,21 @@ public final class LanLobby implements ScrGameRoom {
          * @param settings       the eight settings bytes (the selectable races)
          * @param lobbyData      the {@code 0x69} command's {@code 153} bytes after its id: the custom color flag, eight bytes that keep the map colors, the eight color locks, the eight slot colors, {@code 128} more bytes
          * @param records        the records of the twelve room slots, the host in its slot
-         * @param mapFileName    the map file name
-         * @param mapFileSize    the map file size
-         * @param mapChecksum    the map checksum ({@code map_crc})
          */
         public Setup(int tileset,
                      int width, int height,
                      byte @NotNull [] templateTypes, byte @NotNull [] templateRaces, byte @NotNull [] templateOwners,
                      byte @NotNull [] forces, byte @NotNull [] settings,
                      byte @NotNull [] lobbyData,
-                     @NotNull MeleeGameSetup.PlayerRecord @NotNull [] records,
-                     @NotNull String mapFileName, int mapFileSize, int mapChecksum) {
+                     @NotNull MeleeGameSetup.PlayerRecord @NotNull [] records) {
             this(new LobbyTable(tileset,
                                 records,
                                 LobbyTable.createGameSettings(tileset, width, height, templateTypes, templateRaces, templateOwners, forces, settings),
-                                lobbyData),
-                 mapFileName, mapFileSize, mapChecksum);
+                                lobbyData));
         }
 
-        private Setup(@NotNull LobbyTable table, @NotNull String mapFileName, int mapFileSize, int mapChecksum) {
+        private Setup(@NotNull LobbyTable table) {
             this.table = table;
-
-            this.mapFileName = mapFileName;
-            this.mapFileSize = mapFileSize;
-            this.mapChecksum = mapChecksum;
 
             this.forceNames = null;
 
@@ -550,7 +527,7 @@ public final class LanLobby implements ScrGameRoom {
         }
 
         private Setup(@NotNull Setup base, byte @NotNull [] @NotNull [] forceNames) {
-            this(base.table, base.mapFileName, base.mapFileSize, base.mapChecksum);
+            this(base.table);
 
             this.forceNames = new byte[LobbyTable.FORCES][];
 
@@ -564,7 +541,7 @@ public final class LanLobby implements ScrGameRoom {
         }
 
         private Setup(@NotNull Setup base, @NotNull SaveGameInformation savedGame, byte @NotNull [] savedSlots, byte @NotNull [] savedRaces) {
-            this(base.table, base.mapFileName, base.mapFileSize, base.mapChecksum);
+            this(base.table);
 
             this.forceNames = base.forceNames;
 
@@ -1895,8 +1872,8 @@ public final class LanLobby implements ScrGameRoom {
 
     /**
      * Updates the provider session with the host's slot counts ({@link ProviderSession#setSlotCounts}) after lobby creation, player
-     * changes, slot state changes or swaps. Over the eight player slots the computers (types {@code 1} and {@code 5}) are the reserved slots,
-     * the humans ({@code 2}) the human players and the closed ones ({@code 8}) the closed slots; over the four observer slots the
+     * changes, slot state changes, swaps or moves. Over the eight player slots the computers (types {@code 1} and {@code 5}) are the reserved
+     * slots, the humans ({@code 2}) the human players and the closed ones ({@code 8}) the closed slots; over the four observer slots the
      * observers present ({@code 9}), and the observer limit is four less the observer slots that are closed ({@code 8}) or none
      * ({@code 0}), or {@code 0} for a replay or a saved game.
      * <p>
@@ -2825,7 +2802,8 @@ public final class LanLobby implements ScrGameRoom {
     /**
      * Moves a player's record to another slot: the target takes the record with its own race and force; the source
      * returns to its released type ({@link LobbyTable#moveSlot}) keeping its race and force. Between a player slot and an observer slot the type
-     * follows the slot kind (human {@code 2} and observer {@code 9}). Both slots' changes {@code 0x3e} are queued.
+     * follows the slot kind (human {@code 2} and observer {@code 9}). Both slots' changes {@code 0x3e} are queued and the slot counts updated
+     * ({@link #updateSlotCounts}).
      *
      * @param sourceIndex      the record index of the moving player
      * @param destinationIndex the record index of the target slot
@@ -2836,6 +2814,7 @@ public final class LanLobby implements ScrGameRoom {
 
         this.slotCommands[sourceIndex]      = createSlotCommand(sourceIndex, this.table.getRecord(sourceIndex));
         this.slotCommands[destinationIndex] = createSlotCommand(destinationIndex, this.table.getRecord(destinationIndex));
+        this.updateSlotCounts();
     }
 
 

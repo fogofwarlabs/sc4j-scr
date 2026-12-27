@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.net.room;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.game.Team;
 import org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer;
 import org.fogofwarlabs.sc4j.engine.net.lobby.RoomMember;
 import org.fogofwarlabs.sc4j.engine.net.lobby.RoomSlot;
@@ -225,7 +226,7 @@ public final class ScrRoomResolution {
             LockstepPeer peer = record.getType() == PlayerTypes.HUMAN ? this.findPeer(record.getPlayerId()) : null;
             SlotState state = peer != null ? SlotState.HUMAN : getResolvedState(record.getType());
 
-            slots.add(new RoomSlot(index, state, peer, record.getTeam(), colors[index], ScrRoomTable.findFaction(record.getRace())));
+            slots.add(new RoomSlot(index, state, peer, Team.of(record.getTeam()), colors[index], ScrRoomTable.findFaction(record.getRace())));
         }
 
         return new RoomState(this.room.getMap(), slots, this.room.getMembers(), this.room.getCapacity(), this.room.getOptions(),

@@ -654,7 +654,7 @@ public final class UnitTransport implements TransportCargo {
             transport.setLoadedUnitHandleExtensionBits(bits);
         }
 
-        this.game.getHooks().notifyTransportLoaded(target);
+        this.game.getScrEvents().notifyTransportLoaded(target);
         target.setParentUnit(transport);
         target.setStatus(target.getStatus() | UnitStatusFlags.LOADED);
         this.game.getUnitLifecycle().hide(target, true);

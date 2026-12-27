@@ -161,7 +161,7 @@ final class LanUseMapSettingsEudTest {
         byte[] mapData = MpqArchive.open(mapPath).readFile("staredit\\scenario.chk");
         ChkFile scenario = ChkFile.parseTolerant(mapData);
         RoomGameOptions options = RoomGameOptions.parse(HexFormat.of().parseHex(OPTIONS));
-        LanLobby.Setup setup = LanLobby.Setup.create(scenario, options, "host", mapPath.getFileName().toString(), mapFile.length, 0);
+        LanLobby.Setup setup = LanLobby.Setup.create(scenario, options, "host");
         MeleeGameSetup.PlayerRecord[] records = new MeleeGameSetup.PlayerRecord[LobbyTable.RECORDS];
         byte[] lobbyData = new byte[LobbyTable.LOBBY_DATA_SIZE];
 

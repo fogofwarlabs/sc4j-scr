@@ -111,14 +111,13 @@ final class LanLobbyLossTest {
         new Random(MAP_SEED).nextBytes(contents);
 
         Path source = Files.write(Files.createDirectories(folder.resolve("host")).resolve(MAP_NAME), contents);
-        int checksum = LanMapTransfer.calculateChecksum(contents, contents.length);
         InMemoryLanScenario network = new InMemoryLanScenario(clients);
 
         network.latency     = LATENCY;
         network.jitter      = JITTER;
         network.lossPercent = LOSS_PERCENT;
         network.random      = new Random(seed);
-        network.host(LanMapTransferTest.createOpenLobbySetup(clients, MAP_NAME, contents.length, checksum), RoomGameOptions.MELEE.encode(), source);
+        network.host(LanMapTransferTest.createOpenLobbySetup(clients), RoomGameOptions.MELEE.encode(), source);
 
         return network;
     }

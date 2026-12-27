@@ -2,10 +2,7 @@ package org.fogofwarlabs.sc4j.scr.client.glue;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.manifest.ManifestException;
-import org.fogofwarlabs.sc4j.manifest.settings.EngineSettings;
-import org.fogofwarlabs.sc4j.manifest.settings.SettingDefinition;
-import org.fogofwarlabs.sc4j.manifest.settings.SettingKey;
-import org.fogofwarlabs.sc4j.manifest.settings.SettingsSchema;
+import org.fogofwarlabs.sc4j.manifest.settings.*;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesException;
 import org.fogofwarlabs.sc4j.scr.ScrMod;
@@ -52,12 +49,12 @@ final class GlueSettingsTest {
         GlueSettings settings = new GlueSettings(store);
 
         settings.setOption(ScrOptions.SHOW_FRAME_RATE, true);
-        settings.setOption(EngineSettings.VSYNC, "on");
+        settings.setOption(EngineSettings.VSYNC, VsyncMode.ON);
 
         Assertions.assertTrue(store.getOptions().get(ScrOptions.SHOW_FRAME_RATE));
-        Assertions.assertEquals("on", store.getEngineSettings().get(EngineSettings.VSYNC));
+        Assertions.assertEquals(VsyncMode.ON, store.getEngineSettings().get(EngineSettings.VSYNC));
         Assertions.assertEquals(Boolean.TRUE, settings.findOption(ScrOptions.SHOW_FRAME_RATE));
-        Assertions.assertEquals("on", settings.findOption(EngineSettings.VSYNC));
+        Assertions.assertEquals(VsyncMode.ON, settings.findOption(EngineSettings.VSYNC));
     }
 
     @Test

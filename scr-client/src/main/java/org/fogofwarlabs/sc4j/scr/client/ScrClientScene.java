@@ -10,6 +10,8 @@ import org.fogofwarlabs.sc4j.engine.client.display.UiSurface;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.render.GraphicsDevice;
+import org.fogofwarlabs.sc4j.engine.client.scene.LoadingService;
+import org.fogofwarlabs.sc4j.engine.client.scene.LoadingTask;
 import org.fogofwarlabs.sc4j.engine.client.scene.SceneSwitcher;
 import org.fogofwarlabs.sc4j.engine.client.ui.UiLayer;
 import org.fogofwarlabs.sc4j.engine.mod.LaunchRequest;
@@ -36,9 +38,10 @@ import java.util.Map;
  * ({@link #getInputState}) and renders its frame with the client's own passes straight into the window's target ({@link #findFrameRenderer}).
  * <p>
  * Each glue screen is a scene of its own ({@link GlueScene}); the game, or the client while no glue screen shows, is the game scene
- * ({@link GameScene}); while the client's loading runs, the loading scene covers the scene it interrupts ({@link LoadingScene}). A scene that
- * makes another scene current within its pass hands the rest of the pass over to it ({@link #handOver}). The scenes share one SC:R client,
- * which opens with the first scene and ends with the last ({@link Main#openScene}, {@link Main#closeScene}).
+ * ({@link GameScene}). A scene queues what it loads as it is prepared ({@link #prepare}): a loading scene covers it while a waiting game loads
+ * ({@link GameLoadingScene}) and while the client's loading runs ({@link LoadingScene}). A scene that makes another scene current within its pass
+ * hands the rest of the pass over to it ({@link #handOver}). The scenes share one SC:R client, which opens with the first scene and ends with the
+ * last ({@link Main#openScene}, {@link Main#closeScene}).
  */
 public abstract class ScrClientScene implements ClientScene {
     private static final @NotNull Logger LOGGER = Logger.of(ScrClientScene.class);
@@ -113,9 +116,8 @@ public abstract class ScrClientScene implements ClientScene {
      * default is none: the client draws a black background and then the scene on the canvas.
      *
      * @return the renderer, or {@code null} if the scene draws only on the canvas
-     * @implSpec Renders the loading caption of a pending replay on the frame {@link Main#beginPass} presents for it ({@link Main#renderCaption}),
-     *         else the scene's frame ({@link #renderFrame}) while the window's framebuffer has a size; the frame that ends the run asks the engine
-     *         client to end.
+     * @implSpec Renders the scene's frame ({@link Main#renderFrame}) while the window's framebuffer has a size; the frame that ends the run asks
+     *         the engine client to end.
      */
     @Override
     public @NotNull FrameRenderer findFrameRenderer() {
@@ -153,13 +155,35 @@ public abstract class ScrClientScene implements ClientScene {
      */
     abstract boolean isShowingMenus();
 
+
     /**
-     * @return the scene the window shows: the scene itself, or the scene the loading scene covers ({@link LoadingScene})
+     * Prepares what the scene shows before a loading scene switches to it or while one covers it ({@link SceneSwitcher#cover}): queues the
+     * {@link LoadingTask}s of what the scene still has to load, which the loading scene advances every frame and hands over to the scene once they
+     * finished. The scene's next {@link #open} uses what its tasks loaded, and loads it itself when the scene was not prepared. A covered scene
+     * stays open and uses it from its next {@link #update}; it is prepared again each time its tasks finished until it queues none. A
+     * {@link SceneSwitcher} does not call it. The default queues none.
+     *
+     * @param loading the loading service of the loading scene
+     * @implSpec Queues the load of the game that waits for it, else what the client's graphics and the shown game still have to load
+     *         ({@link Main#prepareLoading}).
      */
-    @NotNull ScrClientScene getShownScene() {
-        return this;
+    @Override
+    public final void prepare(@NotNull LoadingService loading) {
+        this.main.prepareLoading(loading);
     }
 
+    /**
+     * Prepares the scene on the client's loading service ({@link Main#getLoading}).
+     *
+     * @return {@code true} if a loading task runs, {@code false} otherwise or while the window's framebuffer has no size
+     */
+    final boolean prepareLoading() {
+        LoadingService loading = this.main.getLoading();
+
+        this.prepare(loading);
+
+        return this.main.hasFramebuffer() && loading.isLoading();
+    }
 
     /**
      * Opens the scene and loads what it shows. A switcher calls it before the next {@link #update} each time it switches to the scene or covers a
@@ -194,18 +218,13 @@ public abstract class ScrClientScene implements ClientScene {
      * Updates the scene at the supplied time.
      *
      * @param time the client time in milliseconds
-     * @implSpec Begins the SC:R client's pass at the time ({@link Main#beginPass}), which may start a pending game, and runs the scene's pass
-     *         ({@link #runPass}).
+     * @implSpec Begins the SC:R client's pass at the time ({@link Main#beginPass}) and continues it ({@link #continuePass}).
      */
     @Override
     public final void update(long time) {
-        try {
-            this.main.beginPass(time);
-        } catch (IOException exception) {
-            throw Exceptions.newUncheckedIOException(exception);
-        }
+        this.main.beginPass(time);
 
-        this.runPass(time);
+        this.continuePass(time);
     }
 
     /**
@@ -266,6 +285,20 @@ public abstract class ScrClientScene implements ClientScene {
     abstract void runPass(long time);
 
     /**
+     * Continues the pass the SC:R client began: runs the scene's pass ({@link #runPass}), after the load of the game that waits for it
+     * ({@link Main#isLoadPending}), which a loading scene over this scene runs ({@link GameLoadingScene}).
+     *
+     * @param time the scene time in milliseconds
+     */
+    final void continuePass(long time) {
+        if (this.main.isLoadPending()) {
+            this.coverWith(new GameLoadingScene(this.main), time);
+        } else {
+            this.runPass(time);
+        }
+    }
+
+    /**
      * Hands the rest of the pass over to the scene that became current in it, when another scene of the client did.
      *
      * @param time the scene time in milliseconds
@@ -284,28 +317,21 @@ public abstract class ScrClientScene implements ClientScene {
     }
 
     /**
-     * Covers this scene with the loading scene while the client's loading runs ({@link LoadingScene}, {@link SceneSwitcher#cover}) and hands the
-     * rest of the pass over to it. This scene stays open under it as the covered scene.
+     * Covers this scene with the loading scene while the client's loading runs ({@link LoadingScene}) and hands the rest of the pass over to it.
      *
      * @param time the scene time in milliseconds
      */
     final void showLoading(long time) {
-        LoadingScene loading = new LoadingScene(this.main);
-
-        if (this.requireClient().getScenes().cover(loading)) {
-            loading.runPass(time);
-        }
+        this.coverWith(new LoadingScene(this.main, this.main.getLoading()), time);
     }
 
     /**
-     * Renders the scene's frame of the pass into the window's target, completed with the status overlay and the cursor.
-     *
-     * @return {@code true} for the frame that ends the run, {@code false} otherwise
-     * @throws IOException if a screenshot cannot be written
-     * @implSpec Renders the frame the scene draws ({@link #drawFrame}) with the screenshots due on it ({@link Main#renderFrame}).
+     * Covers this scene with a loading scene ({@link SceneSwitcher#cover}), which runs the rest of the pass. This scene stays open under it.
      */
-    boolean renderFrame() throws IOException {
-        return this.main.renderFrame(this);
+    private void coverWith(@NotNull LoadingScene loading, long time) {
+        if (this.requireClient().getScenes().cover(loading)) {
+            loading.runPass(time);
+        }
     }
 
     /**
@@ -320,13 +346,13 @@ public abstract class ScrClientScene implements ClientScene {
     abstract void drawLoadingFrame();
 
     private void render(@NotNull GraphicsDevice device, @NotNull UiSurface surface) throws IOException {
-        if (this.main.renderCaption() || !this.main.hasFramebuffer()) {
+        if (!this.main.hasFramebuffer()) {
             return;
         }
 
         SceneClient current = this.client;
 
-        if (this.renderFrame() && current != null) {
+        if (this.main.renderFrame(this) && current != null) {
             current.requestQuit();
         }
     }

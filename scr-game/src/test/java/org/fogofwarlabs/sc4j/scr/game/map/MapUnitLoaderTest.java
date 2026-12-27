@@ -681,7 +681,7 @@ final class MapUnitLoaderTest {
 
             Assertions.assertNotNull(targetIndex);
 
-            Unit target = targetIndex.findPathTarget(game.getHooks().getCollisionRules(),
+            Unit target = targetIndex.findPathTarget(game.getScrEvents().getCollisionRules(),
                                                      searchingLarva, gameData.getUnitTypes(),
                                                      positionX, positionY, 0, 0);
 

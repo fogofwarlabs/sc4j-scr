@@ -748,6 +748,16 @@ public final class UnitAccounting {
     }
 
     /**
+     * Sets a half-supply cap DWORD, as the engine economy view does for a capacity limit it is told about.
+     *
+     * @param counterIndex the race base (Zerg {@code 0}, Terran {@link PlayerTable#PLAYER_SLOTS}, Protoss {@code 2 * PLAYER_SLOTS}) plus the player
+     * @param cap          the half-supply cap DWORD
+     */
+    public void setSupplyCap(int counterIndex, int cap) {
+        this.supplyCaps[counterIndex] = cap;
+    }
+
+    /**
      * Changes a provided half-supply DWORD, as the engine economy view does for a supply provider it is told about.
      *
      * @param counterIndex the race base (Zerg {@code 0}, Terran {@link PlayerTable#PLAYER_SLOTS}, Protoss {@code 2 * PLAYER_SLOTS}) plus the player

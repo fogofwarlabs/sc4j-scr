@@ -69,6 +69,38 @@ final class ScrTriggerTimers implements TriggerTimers {
     }
 
     /**
+     * Checks whether a timer is paused.
+     * <p>
+     * Checks the native pause state of the countdown, which Pause Timer and Unpause Timer change.
+     *
+     * @param timer the timer index, {@code 0} up to the count minus one
+     * @return {@code true} if the timer keeps its remaining time, {@code false} if it counts down
+     * @throws IndexOutOfBoundsException if the timer index is out of range
+     */
+    @Override
+    public boolean isPaused(int timer) {
+        Objects.checkIndex(timer, TIMER_COUNT);
+
+        return this.context.isCountdownPaused();
+    }
+
+    /**
+     * Pauses or resumes a timer.
+     * <p>
+     * Sets the native pause state of the countdown, as Pause Timer and Unpause Timer do.
+     *
+     * @param timer  the timer index, {@code 0} up to the count minus one
+     * @param paused {@code true} to keep the remaining time, {@code false} to count it down
+     * @throws IndexOutOfBoundsException if the timer index is out of range
+     */
+    @Override
+    public void setPaused(int timer, boolean paused) {
+        Objects.checkIndex(timer, TIMER_COUNT);
+
+        this.context.setCountdownPaused(paused);
+    }
+
+    /**
      * Returns the elapsed time of a game in the time unit of the timers
      * ({@link ElapsedTimeCondition}).
      * <p>

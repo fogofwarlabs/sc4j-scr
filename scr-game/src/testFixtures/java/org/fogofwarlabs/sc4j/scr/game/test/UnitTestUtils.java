@@ -37,7 +37,7 @@ public final class UnitTestUtils {
      * @return the created {@link UnitCollisionRules} instance
      */
     public static @NotNull UnitCollisionRules createCollisionRules() {
-        return Game.create(null, new GameMap(1, 1, 0, new int[1]), 0).getHooks().getCollisionRules();
+        return Game.create(null, new GameMap(1, 1, 0, new int[1]), 0).getScrEvents().getCollisionRules();
     }
 
 

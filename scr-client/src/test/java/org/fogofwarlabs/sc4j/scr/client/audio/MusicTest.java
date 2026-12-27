@@ -4,6 +4,7 @@ import org.fogofwarlabs.sc4j.engine.client.audio.*;
 import org.fogofwarlabs.sc4j.engine.client.lwjgl.LwjglPlatform;
 import org.fogofwarlabs.sc4j.engine.client.video.VideoDecoder;
 import org.fogofwarlabs.sc4j.engine.resource.audio.SoundClip;
+import org.fogofwarlabs.sc4j.engine.resource.audio.SoundCodecs;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesException;
 import org.fogofwarlabs.sc4j.scr.client.configuration.ScrOptions;
@@ -140,9 +141,9 @@ final class MusicTest {
      * @return the created {@link ClientAudio} instance
      */
     private static @NotNull ClientAudio createAudio(@NotNull AudioMixer mixer, @NotNull SettingValues options) {
-        SoundDecoder decoder = new LwjglPlatform(VideoDecoder.NONE).getSoundDecoder();
+        SoundCodecs codecs = new LwjglPlatform(VideoDecoder.NONE).getSoundCodecs();
 
-        return new ClientAudio(mixer, decoder, options);
+        return new ClientAudio(mixer, codecs, options);
     }
 
     /**

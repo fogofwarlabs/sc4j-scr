@@ -279,9 +279,9 @@ public final class UnitBurrowing {
 
             this.game.getOrders().completeOrder(unit, instructionLimit);
         } else if (unit.getComputerRecord() != null && unit.getOrderTimer() == 0) {
-            // The hooks run with the order timer already restarted.
+            // The listeners run with the order timer already restarted.
             unit.setOrderTimer(BURROWED_COMPUTER_DELAY);
-            this.game.getHooks().notifyBurrowedTimer(unit, instructionLimit);
+            this.game.getScrEvents().notifyBurrowedTimer(unit, instructionLimit);
         }
     }
 
@@ -342,11 +342,7 @@ public final class UnitBurrowing {
                 unit.setPrimaryOrderState(UNBURROWING_STATE_FINISHED);
             }
         } else if (unit.getPrimaryOrderState() == UNBURROWING_STATE_FINISHED) {
-            if (unit.getFirstOrder() == null) {
-                this.game.getOrders().queueReplacingSameOrders(unit, units.getReturnToIdleOrder(unit.getUnitId()), null, 0, 0, ScrUnitIds.NONE);
-            }
-
-            this.game.getOrders().completeOrder(unit, instructionLimit);
+            this.game.getOrders().completeOrderToIdle(unit, instructionLimit);
         }
     }
 

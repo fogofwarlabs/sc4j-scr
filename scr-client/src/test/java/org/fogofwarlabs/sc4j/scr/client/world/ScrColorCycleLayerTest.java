@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.client.world;
 
+import org.fogofwarlabs.sc4j.engine.client.world.layer.FrameTime;
 import org.fogofwarlabs.sc4j.engine.client.world.layer.WorldView;
 import org.fogofwarlabs.sc4j.scr.game.presentation.PaletteAnimation;
 import org.jetbrains.annotations.NotNull;
@@ -123,6 +124,15 @@ final class ScrColorCycleLayerTest {
         return new ScrColorCycleLayer(() -> context.hostTicks, context);
     }
 
+    private static @NotNull FrameTime createFrameTime() {
+        FrameTime time = new FrameTime();
+
+        time.setMilliseconds(FRAME_MILLISECONDS);
+        time.setInterfaceTicks(INTERFACE_TICKS);
+
+        return time;
+    }
+
     private static int @NotNull [] copyColors(@NotNull PaletteAnimation palette) {
         int[] colors = new int[PaletteAnimation.COLOR_COUNT];
 
@@ -135,7 +145,7 @@ final class ScrColorCycleLayerTest {
 
     private static void updateAt(@NotNull ScrColorCycleLayer layer, @NotNull TestContext context, int hostTicks) {
         context.hostTicks = hostTicks;
-        layer.update(FRAME_MILLISECONDS, INTERFACE_TICKS);
+        layer.update(createFrameTime());
     }
 
     @Test
@@ -230,7 +240,7 @@ final class ScrColorCycleLayerTest {
         WorldView view = new WorldView(List.of(createLayer(context)));
 
         context.hostTicks = FIRST_HOST_TICK;
-        view.update(FRAME_MILLISECONDS, INTERFACE_TICKS);
+        view.update(createFrameTime());
 
         Assertions.assertEquals(1, context.shownColors.size());
     }

@@ -6,6 +6,7 @@ import org.fogofwarlabs.sc4j.engine.command.CommandSink;
 import org.fogofwarlabs.sc4j.engine.command.CommandType;
 import org.fogofwarlabs.sc4j.engine.lockstep.*;
 import org.fogofwarlabs.sc4j.engine.player.Player;
+import org.fogofwarlabs.sc4j.engine.session.DepartureCommandType;
 import org.fogofwarlabs.sc4j.engine.session.SessionInputsWrapper;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.fogofwarlabs.sc4j.engine.simulation.TickInputs;
@@ -134,11 +135,14 @@ public final class ScrSessionLoop implements SessionInputsWrapper, PeerDeparture
     }
 
     /**
-     * Holds each command of the session as a command of its issuer's network player ID: the type byte and the payload.
+     * Holds each command of the session as a command of its issuer's network player ID: the type byte and the payload. A player's departure
+     * ({@link DepartureCommandType}) is not held: the departure listener records the departed player's Leave Game command ({@link #onDeparture}).
      */
     private final class CommandCollector implements CommandSink {
         /**
          * Submits one command of a player.
+         * <p>
+         * Holds the command for the player's network player ID; does nothing for a departure.
          *
          * @param <C>     the command class
          * @param player  the issuing player
@@ -148,6 +152,10 @@ public final class ScrSessionLoop implements SessionInputsWrapper, PeerDeparture
          */
         @Override
         public <C> void submit(@NotNull Player player, @NotNull CommandType<C> type, @NotNull C command) {
+            if (type == DepartureCommandType.INSTANCE) {
+                return;
+            }
+
             int playerId = ScrSessionLoop.this.liveGame.getPlayerId(player.getIndex());
 
             if (playerId < 0 || playerId >= PlayerTable.PLAYABLE_PLAYER_SLOTS) {

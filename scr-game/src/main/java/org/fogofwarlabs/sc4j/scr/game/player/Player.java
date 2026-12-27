@@ -1,10 +1,15 @@
 package org.fogofwarlabs.sc4j.scr.game.player;
 
+import org.fogofwarlabs.sc4j.engine.content.type.ResourceKind;
+import org.fogofwarlabs.sc4j.engine.economy.ResourceAmountChangedEvent;
+import org.fogofwarlabs.sc4j.engine.event.EventChannel;
 import org.fogofwarlabs.sc4j.engine.game.GameOutcome;
 import org.fogofwarlabs.sc4j.engine.game.PlayerOutcome;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
+import org.fogofwarlabs.sc4j.scr.content.ScrResources;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
 
@@ -13,6 +18,10 @@ import java.io.IOException;
  * <p>
  * Command identity is independent of the slot's position in the game. Resource writes preserve Java integer overflow and do not clamp negative
  * values.
+ * <p>
+ * A player bound to an engine player ({@link #setAmountChannel}) publishes a {@link ResourceAmountChangedEvent} right after each write that
+ * changes its minerals ({@link ScrResources#MINERALS}) or gas ({@link ScrResources#GAS}), while the event has a listener; a write of both
+ * ({@link #addResources}) publishes after both are written.
  */
 public final class Player {
     /**
@@ -86,6 +95,9 @@ public final class Player {
 
     private int color;
 
+    private org.fogofwarlabs.sc4j.engine.player.@Nullable Player enginePlayer;
+    private @Nullable EventChannel<ResourceAmountChangedEvent> amountChanged;
+
     /**
      * Creates a {@link Player} instance whose record stores the command player index as its slot index ({@link #setSlotIndex}).
      *
@@ -109,6 +121,9 @@ public final class Player {
         this.gatheredGas      = 0;
 
         this.color = 0;
+
+        this.enginePlayer  = null;
+        this.amountChanged = null;
     }
 
     /**
@@ -201,7 +216,11 @@ public final class Player {
      * @param minerals the new minerals
      */
     public void setMinerals(int minerals) {
+        int previousMinerals = this.minerals;
+
         this.minerals = minerals;
+
+        this.announceAmount(ScrResources.MINERALS, previousMinerals, minerals);
     }
 
     /**
@@ -217,7 +236,30 @@ public final class Player {
      * @param gas the new gas
      */
     public void setGas(int gas) {
+        int previousGas = this.gas;
+
         this.gas = gas;
+
+        this.announceAmount(ScrResources.GAS, previousGas, gas);
+    }
+
+    /**
+     * Adds to the minerals and the gas, then announces the change of the minerals before the change of the gas.
+     *
+     * @param minerals the minerals to add, negative to take them
+     * @param gas      the gas to add, negative to take it
+     */
+    void addResources(int minerals, int gas) {
+        int previousMinerals = this.minerals;
+        int previousGas = this.gas;
+        int newMinerals = previousMinerals + minerals;
+        int newGas = previousGas + gas;
+
+        this.minerals = newMinerals;
+        this.gas      = newGas;
+
+        this.announceAmount(ScrResources.MINERALS, previousMinerals, newMinerals);
+        this.announceAmount(ScrResources.GAS, previousGas, newGas);
     }
 
     /**
@@ -286,6 +328,19 @@ public final class Player {
         this.type               = type & BYTE_MASK;
         this.race               = race & BYTE_MASK;
         this.team               = team & BYTE_MASK;
+    }
+
+    /**
+     * Sets the engine player and the event channel that announce the changes of the minerals and the gas; the player table of a game calls this
+     * for the player of each slot the engine game has.
+     *
+     * @param enginePlayer  the engine player of the slot, or {@code null} to announce nothing
+     * @param amountChanged the channel of {@link ResourceAmountChangedEvent}, or {@code null} to announce nothing
+     */
+    void setAmountChannel(org.fogofwarlabs.sc4j.engine.player.@Nullable Player enginePlayer,
+                          @Nullable EventChannel<ResourceAmountChangedEvent> amountChanged) {
+        this.enginePlayer  = enginePlayer;
+        this.amountChanged = amountChanged;
     }
 
 
@@ -365,5 +420,26 @@ public final class Player {
         this.gatheredGas      = reader.readInt();
 
         this.color = reader.readInt();
+    }
+
+    /**
+     * Publishes a {@link ResourceAmountChangedEvent} if the amount changed, the player is bound to an engine player and the event has a listener.
+     *
+     * @param resourceKind   the resource kind whose amount was written
+     * @param previousAmount the amount before the write
+     * @param amount         the written amount
+     */
+    private void announceAmount(@NotNull ResourceKind resourceKind, int previousAmount, int amount) {
+        EventChannel<ResourceAmountChangedEvent> channel = this.amountChanged;
+        org.fogofwarlabs.sc4j.engine.player.Player owner = this.enginePlayer;
+
+        if (previousAmount == amount || channel == null || owner == null || !channel.isListened()) {
+            return;
+        }
+
+        ResourceAmountChangedEvent event = channel.prepare();
+
+        event.set(owner, resourceKind, previousAmount, amount);
+        channel.publish(event);
     }
 }

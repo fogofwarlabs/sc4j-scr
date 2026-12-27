@@ -23,8 +23,9 @@ import org.jetbrains.annotations.Nullable;
  * drop-off is the depot of a returning worker ({@link UnitResourceSearch#findDepot}) and the reach follows the mining and return trips
  * ({@link #isInReach}).
  * <p>
- * SC:R workers gather and deliver through their orders, so the system runs no gathering trips ({@link #findTrips()} is {@code null}). The view
- * holds no game state except the kind of the running container search and is no state hash contributor; the SC:R game mixes the stores.
+ * SC:R workers gather and deliver through their orders, so the system runs no gathering trips: the trip steps ({@link #setCarried},
+ * {@link #setGatherTarget}, {@link #gather}, {@link #deliver}) throw {@link UnsupportedOperationException}. The view holds no game state except the
+ * kind and the filter of the running container search and is no state hash contributor; the SC:R game mixes the stores.
  */
 public final class ScrHarvestSystem implements HarvestSystem {
     /**
@@ -52,6 +53,7 @@ public final class ScrHarvestSystem implements HarvestSystem {
 
     private @Nullable Game game;
     private @Nullable ResourceKind searchedKind;
+    private @NotNull UnitFilter searchedFilter;
 
     /**
      * Creates a {@link ScrHarvestSystem} instance; it serves the SC:R game it finds when it is attached.
@@ -59,8 +61,9 @@ public final class ScrHarvestSystem implements HarvestSystem {
     public ScrHarvestSystem() {
         this.containerFilter = this::isSearchedContainer;
 
-        this.game         = null;
-        this.searchedKind = null;
+        this.game           = null;
+        this.searchedKind   = null;
+        this.searchedFilter = UnitFilter.ANY;
     }
 
     /**
@@ -91,6 +94,19 @@ public final class ScrHarvestSystem implements HarvestSystem {
         }
 
         Unit.of(container).setResources(amount);
+    }
+
+    /**
+     * Sets what a worker carries; SC:R workers carry what their orders gather.
+     *
+     * @param worker the worker unit
+     * @param kind   the kind of resource it carries, or {@code null} for none
+     * @param amount the amount it carries, at least {@code 0}; {@code 0} or no kind carries nothing
+     * @throws UnsupportedOperationException always
+     */
+    @Override
+    public void setCarried(org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit worker, @Nullable ResourceKind kind, int amount) {
+        throw Exceptions.newUnsupportedOperationException("SC:R workers carry what their orders gather.");
     }
 
     /**
@@ -150,23 +166,26 @@ public final class ScrHarvestSystem implements HarvestSystem {
     }
 
     /**
-     * Finds the resource container nearest to a point that holds resources.
+     * Finds the resource container nearest to a point that holds resources and that a filter accepts.
      * <p>
      * The search is the nearest search of the SC:R unit finder ({@link SpatialIndex#findNearest}): it measures to the unit bounds and visits
-     * the units outward from the point, not in slot order.
+     * the units outward from the point, not in slot order. The filter is asked only about containers of the kind that hold resources.
      *
-     * @param kind  the kind of resource, or {@code null} for any
-     * @param x     the x coordinate of the point
-     * @param y     the y coordinate of the point
-     * @param range the largest distance in world units from the point
+     * @param kind   the kind of resource, or {@code null} for any
+     * @param x      the x coordinate of the point
+     * @param y      the y coordinate of the point
+     * @param range  the largest distance in world units from the point
+     * @param filter selects the candidate containers, {@link UnitFilter#ANY} for every container
      * @return the container, the first the search visits among equally near ones, or {@code null} if none is within the range
      * @throws IllegalStateException if the system is not attached or the unit finder does not exist yet
      */
     @Override
-    public org.fogofwarlabs.sc4j.engine.entity.@Nullable Unit findResourceContainer(@Nullable ResourceKind kind, int x, int y, int range) {
+    public org.fogofwarlabs.sc4j.engine.entity.@Nullable Unit findResourceContainer(@Nullable ResourceKind kind, int x, int y, int range,
+                                                                                    @NotNull UnitFilter filter) {
         SpatialIndex index = this.requireGame().getEngineGame().getSystem(SpatialIndex.KEY);
 
-        this.searchedKind = kind;
+        this.searchedKind   = kind;
+        this.searchedFilter = filter;
 
         return index.findNearest(x, y, range, this.containerFilter);
     }
@@ -191,7 +210,7 @@ public final class ScrHarvestSystem implements HarvestSystem {
      * Returns the container a worker gathers from.
      *
      * @param worker the worker
-     * @return the container, or {@code null} if the worker has none, or its container left the game or holds nothing
+     * @return the container, or {@code null} if the worker has none, or its container left the game or the map, or holds nothing
      * @throws IllegalArgumentException if the unit is not an SC:R unit
      * @throws IllegalStateException    if the system is not attached
      */
@@ -200,6 +219,19 @@ public final class ScrHarvestSystem implements HarvestSystem {
         Unit container = Unit.of(worker).getGatherTarget();
 
         return container != null && container.isInGame() && this.getResourceAmount(container) > 0 ? container : null;
+    }
+
+    /**
+     * Sets the container a worker gathers from; SC:R workers take their containers by their orders.
+     *
+     * @param worker    the worker
+     * @param container the container, or {@code null} for none
+     * @throws UnsupportedOperationException always
+     */
+    @Override
+    public void setGatherTarget(org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit worker,
+                                org.fogofwarlabs.sc4j.engine.entity.@Nullable Unit container) {
+        throw Exceptions.newUnsupportedOperationException("SC:R workers take their containers by their orders.");
     }
 
 
@@ -229,17 +261,45 @@ public final class ScrHarvestSystem implements HarvestSystem {
         return scrWorker.getMovementTargetUnit() == scrTarget && attached.getEngineGame().getSystem(MovementSystem.KEY).isAtDestination(scrWorker);
     }
 
+
     /**
-     * Checks whether a unit the container search visits is a container of the searched kind that holds resources.
+     * Runs one tick of a worker's gathering at a container in reach; SC:R workers gather by their orders.
+     *
+     * @param worker    the worker, which carries nothing of another kind
+     * @param container the container, which holds resources
+     * @return never
+     * @throws UnsupportedOperationException always
+     */
+    @Override
+    public boolean gather(org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit worker, org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit container) {
+        throw Exceptions.newUnsupportedOperationException("SC:R workers gather by their orders.");
+    }
+
+    /**
+     * Delivers what a worker carries to its owner at a drop-off; SC:R workers deliver by their orders.
+     *
+     * @param worker  the worker
+     * @param dropOff the drop-off the worker delivers to
+     * @return never
+     * @throws UnsupportedOperationException always
+     */
+    @Override
+    public int deliver(org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit worker, org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit dropOff) {
+        throw Exceptions.newUnsupportedOperationException("SC:R workers deliver by their orders.");
+    }
+
+    /**
+     * Checks whether a unit the container search visits is a container of the searched kind that holds resources and that the searched filter
+     * accepts.
      *
      * @param candidate the visited unit
-     * @return {@code true} if the unit is a container of the searched kind with resources, {@code false} otherwise
+     * @return {@code true} if the unit is a container of the searched kind with resources that the filter accepts, {@code false} otherwise
      */
     private boolean isSearchedContainer(org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit candidate) {
         ResourceKind held = this.getResourceKind(candidate);
         ResourceKind kind = this.searchedKind;
 
-        return held != null && (kind == null || held == kind) && Unit.of(candidate).getResources() > 0;
+        return held != null && (kind == null || held == kind) && Unit.of(candidate).getResources() > 0 && this.searchedFilter.accepts(candidate);
     }
 
     private @NotNull Game requireGame() {

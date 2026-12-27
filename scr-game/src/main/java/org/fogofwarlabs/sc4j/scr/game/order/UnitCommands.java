@@ -437,7 +437,8 @@ public final class UnitCommands {
     /**
      * Validates a building command of the single selected builder of the request's player: landing, Nydus exit and flag beacon orders are issued
      * at the site directly. The other construction orders go through the player actions with the command's request and order at the footprint
-     * center of the tiles ({@link PlayerActions#build(ActionRequest, org.fogofwarlabs.sc4j.engine.entity.Unit, UnitType, int, int, OrderType)}),
+     * center of the tiles, not queued
+     * ({@link PlayerActions#build(ActionRequest, org.fogofwarlabs.sc4j.engine.entity.Unit, UnitType, int, int, OrderType, boolean)}),
      * and the construction system gives them in the command's form with the instruction limit of the current frame
      * ({@link ScrConstructionSystem#orderConstruction(Unit, int, int, int, int, int)}). A building type without engine type, a unit type id
      * without content type, takes the construction in the command's form directly, with the command's instruction limit.
@@ -499,7 +500,7 @@ public final class UnitCommands {
         int positionX = ScrPlacementRules.toFootprintCenter(tileX, unitTypes.getPlacementWidth(unitType));
         int positionY = ScrPlacementRules.toFootprintCenter(tileY, unitTypes.getPlacementHeight(unitType));
 
-        this.game.getEngineGame().getPlayerActions().build(request, builder, type, positionX, positionY, ScrOrders.get(orderId));
+        this.game.getEngineGame().getPlayerActions().build(request, builder, type, positionX, positionY, ScrOrders.get(orderId), false);
 
         return true;
     }

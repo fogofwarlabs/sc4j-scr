@@ -6,6 +6,7 @@ import org.fogofwarlabs.sc4j.engine.client.audio.AudioBuffer;
 import org.fogofwarlabs.sc4j.engine.client.audio.MusicChannel;
 import org.fogofwarlabs.sc4j.engine.client.audio.MusicPlayer;
 import org.fogofwarlabs.sc4j.engine.client.audio.VolumeSource;
+import org.fogofwarlabs.sc4j.engine.resource.audio.EncodedSound;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.SoundPathResolver;
 import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceProvider;
 import org.jetbrains.annotations.NotNull;
@@ -419,7 +420,7 @@ public final class Music implements AutoCloseable {
         }
 
         try {
-            AudioBuffer track = current.getMixer().createBuffer(current.getSoundDecoder().decode(this.resources.readFile(path)).toSoundClip());
+            AudioBuffer track = current.getMixer().createBuffer(current.getSoundCodecs().decode(EncodedSound.of(this.resources.readFile(path))));
 
             this.player.play(track, entry.type == TrackType.LOOP);
         } catch (IOException | RuntimeException exception) {

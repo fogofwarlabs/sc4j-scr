@@ -152,13 +152,10 @@ final class LanMapTransferTest {
     /**
      * Creates a {@link LanLobby.Setup} instance with open slots {@code 0..players-1} and a {@code 128x128} Melee map.
      *
-     * @param players     the open slots, the host's included
-     * @param mapName     the map file name
-     * @param mapSize     the map file size
-     * @param mapChecksum the map file checksum
+     * @param players the open slots, the host's included
      * @return the created {@link LanLobby.Setup} instance
      */
-    static @NotNull LanLobby.Setup createOpenLobbySetup(int players, @NotNull String mapName, int mapSize, int mapChecksum) {
+    static @NotNull LanLobby.Setup createOpenLobbySetup(int players) {
         MeleeGameSetup.PlayerRecord[] records = new MeleeGameSetup.PlayerRecord[LobbyTable.RECORDS];
         byte[] types = new byte[LobbyTable.RECORDS];
         byte[] lobbyData = new byte[LobbyTable.LOBBY_DATA_SIZE];
@@ -184,8 +181,7 @@ final class LanMapTransferTest {
                                   types, new byte[LobbyTable.RECORDS], types.clone(),
                                   new byte[LobbyTable.RECORDS], new byte[FORCE_FLAGS_SIZE],
                                   lobbyData,
-                                  records,
-                                  mapName, mapSize, mapChecksum);
+                                  records);
     }
 
     /**
@@ -201,9 +197,7 @@ final class LanMapTransferTest {
         InMemoryLanScenario network = new InMemoryLanScenario(DOWNLOAD_CLIENTS);
 
         network.latency = LATENCY;
-        network.host(createOpenLobbySetup(DOWNLOAD_CLIENTS, source.getFileName().toString(),
-                                          contents.length, LanMapTransfer.calculateChecksum(contents, contents.length)),
-                     GAME_DATA, source);
+        network.host(createOpenLobbySetup(DOWNLOAD_CLIENTS), GAME_DATA, source);
 
         Path maps = Files.createDirectories(folder.resolve("joiner"));
         List<Integer> percents = new ArrayList<>();
@@ -526,8 +520,7 @@ final class LanMapTransferTest {
 
         InMemoryLanScenario network = new InMemoryLanScenario(DOWNLOAD_CLIENTS);
 
-        network.host(createOpenLobbySetup(DOWNLOAD_CLIENTS, RANDOM_MAP, contents.length, LanMapTransfer.calculateChecksum(contents, contents.length)),
-                     GAME_DATA, source);
+        network.host(createOpenLobbySetup(DOWNLOAD_CLIENTS), GAME_DATA, source);
         network.join(JOINER_PLAYER, maps, maps.resolve("Download"));
         network.runUntil(MAP_CHECK_LIMIT_MILLISECONDS, lan -> {
             LanLobby host = lan.lobbies[HOST_PLAYER];
@@ -569,9 +562,7 @@ final class LanMapTransferTest {
         InMemoryLanScenario network = new InMemoryLanScenario(FEEDING_CLIENTS);
 
         network.latency = LATENCY;
-        network.host(createOpenLobbySetup(FEEDING_CLIENTS, "big map.scm",
-                                          contents.length, LanMapTransfer.calculateChecksum(contents, contents.length)),
-                     GAME_DATA, source);
+        network.host(createOpenLobbySetup(FEEDING_CLIENTS), GAME_DATA, source);
         network.join(JOINER_PLAYER, feederMaps, feederMaps.resolve("Download"));
         network.runUntil(MAP_CHECK_LIMIT_MILLISECONDS, lan -> {
             LanLobby host = lan.lobbies[HOST_PLAYER];

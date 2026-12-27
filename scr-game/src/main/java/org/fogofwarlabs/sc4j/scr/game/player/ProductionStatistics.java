@@ -341,11 +341,7 @@ public final class ProductionStatistics {
     public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
         writer.writeBoolean(this.samplePresent);
         writer.writeInts(this.sampleValues);
-
-        for (float value : this.accumulatedValues) {
-            writer.writeInt(Float.floatToRawIntBits(value));
-        }
-
+        writer.writeFloats(this.accumulatedValues);
         writer.writeInt(this.sampleCount);
 
         for (int sampleIndex = 0; sampleIndex < this.sampleCount; sampleIndex++) {
@@ -366,10 +362,7 @@ public final class ProductionStatistics {
     public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
         this.samplePresent = reader.readBoolean();
         reader.readInts(this.sampleValues);
-
-        for (int valueIndex = 0; valueIndex < VALUE_COUNT; valueIndex++) {
-            this.accumulatedValues[valueIndex] = Float.intBitsToFloat(reader.readInt());
-        }
+        reader.readFloats(this.accumulatedValues);
 
         int count = reader.readInt();
 

@@ -221,8 +221,7 @@ final class LanTestResources {
                                   HexFormat.of().parseHex("060600000000000000000000"),
                                   HexFormat.of().parseHex("010100000000000001000000"), HexFormat.of().parseHex("0101000000000000"),
                                   lobbyData,
-                                  records,
-                                  CAPTURED_MAP_FILE_NAME, CAPTURED_MAP_FILE_SIZE, CAPTURED_MAP_CHECKSUM);
+                                  records);
     }
 
     /**

@@ -1,10 +1,13 @@
 package org.fogofwarlabs.sc4j.scr.game.ability;
 
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
+import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
+import org.fogofwarlabs.sc4j.scr.game.ai.ComputerUnitRecord;
+import org.fogofwarlabs.sc4j.scr.game.ai.ComputerUnitRecordScenario;
 import org.fogofwarlabs.sc4j.scr.game.creep.CreepField;
 import org.fogofwarlabs.sc4j.scr.game.creep.CreepRecession;
 import org.fogofwarlabs.sc4j.scr.game.replay.ReplayRuntime;
@@ -25,7 +28,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Verifies building liftoff without free creep recession records and the top speed of a non-building that finishes lifting off.
+ * Verifies building liftoff without free creep recession records, the liftoff order of a unit that cannot lift off and the top speed of a
+ * non-building that finishes lifting off.
  */
 @RequiresInstallation
 final class UnitBuildingFlightTest {
@@ -107,6 +111,25 @@ final class UnitBuildingFlightTest {
 
             Assertions.assertEquals(LIFTING_OFF_ORDER, building.getPrimaryOrder(), "Liftoff goes on without a free creep recession record.");
             Assertions.assertNotEquals(0, building.getStatus() & UnitStatusFlags.FLYING);
+        });
+    }
+
+    @Test
+    void update_liftoff_should_return_a_computer_unit_that_cannot_lift_off_to_its_idle_order() {
+        RunningGameScenario.runInCommandDispatch(runtime, () -> {
+            Assertions.assertNotNull(runtime);
+            Assertions.assertNotNull(gameData);
+
+            Game game = runtime.getGame();
+            Unit unit = RunningGameScenario.createUnit(game, ScrUnitIds.ZERG_DEVOURER, UNIT_X, UNIT_Y, RunningGameScenario.COMPUTER);
+
+            unit.setComputerRecord(ComputerUnitRecordScenario.takeFreeRecord(game.requireComputerPlayerPhase(), ComputerUnitRecord.KIND_MILITARY));
+            unit.setPrimaryOrder(ScrOrderIds.BUILDING_LIFTOFF);
+
+            game.getUnitBuildingFlight().updateLiftoff(unit, RunningGameScenario.INSTRUCTION_LIMIT);
+
+            Assertions.assertEquals(gameData.getUnitTypes().getReturnToIdleOrder(unit.getUnitId()), unit.getPrimaryOrder());
+            Assertions.assertNull(unit.getFirstOrder());
         });
     }
 

@@ -511,12 +511,12 @@ public final class UnitDamage {
      * @param instructionLimit the image and order instruction budget
      * @throws NullPointerException if the world was built without game data
      */
-    private void dealUnitDamage(@NotNull Unit target,
-                                int damage,
-                                @Nullable Unit source, int sourceOwner,
-                                int weapon,
-                                boolean revealSource,
-                                int instructionLimit) {
+    void dealUnitDamage(@NotNull Unit target,
+                        int damage,
+                        @Nullable Unit source, int sourceOwner,
+                        int weapon,
+                        boolean revealSource,
+                        int instructionLimit) {
         if (target.getHitPoints() == 0) {
             return;
         }

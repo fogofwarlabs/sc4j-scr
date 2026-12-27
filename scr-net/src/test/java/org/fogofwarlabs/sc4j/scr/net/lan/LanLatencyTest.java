@@ -49,7 +49,7 @@ final class LanLatencyTest {
         InMemoryLanScenario network = new InMemoryLanScenario(TWO_CLIENTS);
 
         network.latency = LATENCY;
-        network.host(LanMapTransferTest.createOpenLobbySetup(TWO_CLIENTS, "map.scm", 0, 0), RoomGameOptions.MELEE.encode(), null);
+        network.host(LanMapTransferTest.createOpenLobbySetup(TWO_CLIENTS), RoomGameOptions.MELEE.encode(), null);
         network.sessions[JOINER_CLIENT].beginJoin(network.addresses[HOST_CLIENT], "joiner", "", "");
 
         Assertions.assertEquals(0, NetworkTimingUtils.getLatencyBars(network.sessions[HOST_CLIENT], JOINER_PLAYER, TURN_RATE), "no player 1 yet");
@@ -81,7 +81,7 @@ final class LanLatencyTest {
         int[] players = new int[clients];
 
         network.latency = LATENCY;
-        network.host(LanMapTransferTest.createOpenLobbySetup(clients, "map.scm", 0, 0), RoomGameOptions.MELEE.encode(), null);
+        network.host(LanMapTransferTest.createOpenLobbySetup(clients), RoomGameOptions.MELEE.encode(), null);
         network.join(JOINER_CLIENT, null, null);
         network.join(SECOND_JOINER_CLIENT, null, null);
 

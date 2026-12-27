@@ -19,7 +19,6 @@ import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
-import java.nio.file.Files;
 import java.nio.file.Path;
 
 /**
@@ -191,15 +190,10 @@ final class LanObserverGameTest {
     @Test
     void observer_joins_with_an_observer_id_watches_and_leaves() throws Exception {
         Path mapPath = ExternalInput.INSTALLATION.resolveFile(ExternalInput.MAPS_FOLDER, MAP_NAME);
-
-        byte[] mapFile = Files.readAllBytes(mapPath);
         byte[] mapData = MpqArchive.open(mapPath).readFile("staredit\\scenario.chk");
         ChkFile scenario = ChkFile.parseTolerant(mapData);
         RoomGameOptions options = RoomGameOptions.MELEE;
-        LanLobby.Setup setup = LanLobby.Setup.create(scenario, options,
-                                                     "host",
-                                                     MAP_NAME,
-                                                     mapFile.length, LanMapTransfer.calculateChecksum(mapFile, mapFile.length));
+        LanLobby.Setup setup = LanLobby.Setup.create(scenario, options, "host");
         InMemoryLanScenario network = new InMemoryLanScenario(CLIENTS);
 
         network.latency = LATENCY;
@@ -267,15 +261,10 @@ final class LanObserverGameTest {
     @Test
     void player_moved_to_the_observers_leaves_without_stopping_the_game() throws Exception {
         Path mapPath = ExternalInput.INSTALLATION.resolveFile(ExternalInput.MAPS_FOLDER, MAP_NAME);
-
-        byte[] mapFile = Files.readAllBytes(mapPath);
         byte[] mapData = MpqArchive.open(mapPath).readFile("staredit\\scenario.chk");
         ChkFile scenario = ChkFile.parseTolerant(mapData);
         RoomGameOptions options = RoomGameOptions.MELEE;
-        LanLobby.Setup setup = LanLobby.Setup.create(scenario, options,
-                                                     "host",
-                                                     MAP_NAME,
-                                                     mapFile.length, LanMapTransfer.calculateChecksum(mapFile, mapFile.length));
+        LanLobby.Setup setup = LanLobby.Setup.create(scenario, options, "host");
         InMemoryLanScenario network = new InMemoryLanScenario(CLIENTS);
         int joinerPlayer = 1;
 

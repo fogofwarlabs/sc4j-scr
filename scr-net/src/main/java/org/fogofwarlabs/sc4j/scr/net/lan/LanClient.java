@@ -491,9 +491,7 @@ public final class LanClient implements ScrRoomClient {
     public void host(@NotNull String gameName, @NotNull HostedMap map, @NotNull RoomGameOptions options, int speed, int port) throws IOException {
         this.leave();
 
-        LanLobby.Setup setup = LanLobby.Setup.create(map.getScenario(), options,
-                                                     this.playerName,
-                                                     getFileName(map.getPath()), (int) map.getFileSize(), (int) map.getCrc());
+        LanLobby.Setup setup = LanLobby.Setup.create(map.getScenario(), options, this.playerName);
         GameProxySocket opened = this.network.openGameSocket(port);
         ProviderSession created = this.createSession(opened);
         int slots = 0;
@@ -586,7 +584,7 @@ public final class LanClient implements ScrRoomClient {
         long mapCrc = map == null ? 0 : map.getCrc();
         String mapMd5 = map == null ? "" : map.getMd5();
         int saveGameId = saved.getInformation().getSaveGameId();
-        LanLobby.Setup lobbySetup = LanLobby.Setup.createSaved(saved, this.playerName, mapFileName, (int) mapFileSize, (int) mapCrc);
+        LanLobby.Setup lobbySetup = LanLobby.Setup.createSaved(saved, this.playerName);
         GameProxySocket opened = this.network.openGameSocket(port);
         ProviderSession created = this.createSession(opened);
 

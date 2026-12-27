@@ -154,7 +154,8 @@ public final class InterfaceFont implements Font {
      */
     public static @NotNull InterfaceFont load(@NotNull ScrResourceProvider resources, @NotNull InterfaceRenderer renderer, @NotNull String name) throws IOException {
         FontFace face = resources.load(ResourceTypes.FONT, ScrResourceKeys.ofFont(name));
-        int pixelCount = face.getImageWidth() * face.getImageHeight();
+        int imageWidth = face.getImageWidth();
+        int pixelCount = imageWidth * face.getImageHeight();
         byte[] rgbaPixels = new byte[pixelCount * OverlayPass.RGBA_BYTES];
 
         for (int pixel = 0; pixel < pixelCount; pixel++) {
@@ -163,7 +164,7 @@ public final class InterfaceFont implements Font {
             rgbaPixels[offset]                          = InterfaceImage.FULL_CHANNEL;
             rgbaPixels[offset + OverlayPass.RGBA_GREEN] = InterfaceImage.FULL_CHANNEL;
             rgbaPixels[offset + OverlayPass.RGBA_BLUE]  = InterfaceImage.FULL_CHANNEL;
-            rgbaPixels[offset + OverlayPass.RGBA_ALPHA] = (byte) face.getPixels().getValue(pixel);
+            rgbaPixels[offset + OverlayPass.RGBA_ALPHA] = (byte) face.getPixels().getValue(pixel % imageWidth, pixel / imageWidth);
         }
 
         Texture texture = renderer.createTexture(face.getImageWidth(), face.getImageHeight(), rgbaPixels);
@@ -264,6 +265,18 @@ public final class InterfaceFont implements Font {
     @Override
     public int getLineHeight() {
         return this.maximumHeight + InterfaceText.LINE_GAP;
+    }
+
+    /**
+     * Returns the height of a line that holds a text, which can depend on the faces the text takes its glyphs from: the step to the next line of a
+     * layout ({@link #getLineStep}).
+     *
+     * @param text the line, without line breaks
+     * @return the distance from the top of the line to the top of the next one in font units (times the style's scale on the canvas)
+     */
+    @Override
+    public float getLineHeight(@NotNull CharSequence text) {
+        return this.getLineStep(text.toString(), InterfaceText.LINE_GAP);
     }
 
     /**

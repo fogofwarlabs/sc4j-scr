@@ -240,8 +240,8 @@ final class GameClientState implements ClientState {
         this.chatPrompt  = new ChatPrompt(chatCaretKeys, main::isComposing);
         this.pluginInput = new GamePluginInput();
 
-        this.minimapDrag      = new MinimapDrag(this::followMinimapDrag);
-        this.selectionBoxDrag = new SelectionBoxDrag(this::selectWithBox, this::closeSelectionBox);
+        this.minimapDrag      = new MinimapDrag(this::followMinimapDrag, this::findMinimapDragClip);
+        this.selectionBoxDrag = new SelectionBoxDrag(this::selectWithBox, this::closeSelectionBox, this::findSelectionBoxClip);
         this.cameraPanDrag    = new CameraPanDrag(this::panCamera, new ClientPointer(main));
 
         this.route = this.createRoute(null);
@@ -1037,7 +1037,7 @@ final class GameClientState implements ClientState {
     }
 
     /**
-     * Updates the camera from the minimap drag; the pointer clip keeps the pointer on the minimap bitmap ({@link #getPointerClip}).
+     * Updates the camera from the minimap drag; the pointer clip keeps the pointer on the minimap bitmap ({@link #findMinimapDragClip}).
      */
     private void followMinimapDrag() {
         if (this.main.consoleView == null || this.main.session == null) {
@@ -1045,6 +1045,27 @@ final class GameClientState implements ClientState {
         }
 
         this.followMinimap();
+    }
+
+    /**
+     * Finds the clip of a minimap drag: the minimap bitmap of the drawn console, also while the MouseConfine option is off.
+     *
+     * @return the clip in the logical units of the client's surface, or {@code null} in a hidden run or without a drawn console or minimap
+     */
+    private @Nullable PointerClip findMinimapDragClip() {
+        ConsoleView console = this.main.consoleView;
+        PointerClip minimap = console != null && this.main.isConsoleDrawn() ? console.getMinimapClip() : null;
+
+        return minimap != null ? this.main.findDragClip(minimap) : null;
+    }
+
+    /**
+     * Finds the clip of a selection box: the play view of the game screen, also while the MouseConfine option is off.
+     *
+     * @return the clip in the logical units of the client's surface, or {@code null} in a hidden run
+     */
+    private @Nullable PointerClip findSelectionBoxClip() {
+        return this.main.findDragClip(this.main.gameViewport.getPlayClip());
     }
 
     /**
@@ -1068,26 +1089,6 @@ final class GameClientState implements ClientState {
         }
 
         session.getCamera().pan(horizontal, vertical);
-    }
-
-    /**
-     * Returns the clip of the captured pointer: the minimap bitmap of the drawn console during a minimap drag, the play view of the game screen
-     * during a selection box, the game screen otherwise.
-     *
-     * @param screenClip the game screen's clip
-     * @return the clip in screen pixels
-     */
-    @NotNull PointerClip getPointerClip(@NotNull PointerClip screenClip) {
-        PointerCapture capture = this.findCapture();
-        PointerDrag drag = capture == null ? null : capture.getDrag();
-        ConsoleView console = this.main.consoleView;
-        PointerClip minimapClip = drag == this.minimapDrag && console != null && this.main.isConsoleDrawn() ? console.getMinimapClip() : null;
-
-        if (minimapClip != null) {
-            return minimapClip;
-        }
-
-        return drag == this.selectionBoxDrag ? this.main.gameViewport.getPlayClip() : screenClip;
     }
 
     /**
@@ -1219,7 +1220,7 @@ final class GameClientState implements ClientState {
 
     /**
      * Follows the map pointer while the console is shown: an open selection box follows the pointer over the console too, held inside the play
-     * view ({@link #getPointerClip}), else the pointer on the map view.
+     * view ({@link GameViewport#getPlayClip}), else the pointer on the map view.
      */
     private void moveMapPointer() {
         WorldInterface world = this.main.worldInterface;

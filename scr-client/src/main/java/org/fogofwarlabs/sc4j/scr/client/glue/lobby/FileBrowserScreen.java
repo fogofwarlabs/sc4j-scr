@@ -281,6 +281,16 @@ public abstract class FileBrowserScreen extends GlueScreen {
     }
 
     /**
+     * Clears the list's selection: no file and no folder is selected, and the open folder stays.
+     */
+    protected final void clearSelection() {
+        ListBox names = this.requireList();
+
+        names.select(ListBox.NO_SELECTION, names.getVisibleRows(this.getContext().getCanvas()));
+        this.updateSelection();
+    }
+
+    /**
      * @param glueContext the shared services
      * @return the root folder of the list
      */

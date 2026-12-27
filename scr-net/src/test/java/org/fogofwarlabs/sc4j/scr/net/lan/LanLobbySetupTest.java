@@ -70,10 +70,7 @@ final class LanLobbySetupTest {
     }
 
     private static @NotNull LanLobby.Setup createLobbySetup(@NotNull ChkFile scenario, @NotNull RoomGameOptions options) {
-        return LanLobby.Setup.create(scenario, options,
-                                     HOST_NAME,
-                                     LanTestResources.CAPTURED_MAP_FILE_NAME,
-                                     LanTestResources.CAPTURED_MAP_FILE_SIZE, LanTestResources.CAPTURED_MAP_CHECKSUM);
+        return LanLobby.Setup.create(scenario, options, HOST_NAME);
     }
 
 

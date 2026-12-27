@@ -1,8 +1,8 @@
 package org.fogofwarlabs.sc4j.scr.client.audio;
 
 import org.fogofwarlabs.sc4j.engine.client.audio.AudioMixer;
-import org.fogofwarlabs.sc4j.engine.client.audio.SoundDecoder;
 import org.fogofwarlabs.sc4j.engine.client.audio.VolumeSource;
+import org.fogofwarlabs.sc4j.engine.resource.audio.SoundCodecs;
 import org.jetbrains.annotations.NotNull;
 
 /**
@@ -15,14 +15,14 @@ public final class FixedVolume implements VolumeSource {
     public static final @NotNull FixedVolume FULL = new FixedVolume(1.0f);
 
     /**
-     * Creates a {@link ClientAudio} instance of a test on a mixer and a decoder, with the full music and sound effects volumes.
+     * Creates a {@link ClientAudio} instance of a test on a mixer and sound codecs, with the full music and sound effects volumes.
      *
-     * @param mixer   the test's mixer
-     * @param decoder the decoder of the sound files
+     * @param mixer  the test's mixer
+     * @param codecs the codecs of the sound files
      * @return the created {@link ClientAudio} instance
      */
-    public static @NotNull ClientAudio createFullAudio(@NotNull AudioMixer mixer, @NotNull SoundDecoder decoder) {
-        return new ClientAudio(mixer, decoder, FULL, FULL);
+    public static @NotNull ClientAudio createFullAudio(@NotNull AudioMixer mixer, @NotNull SoundCodecs codecs) {
+        return new ClientAudio(mixer, codecs, FULL, FULL);
     }
 
     private final float gain;

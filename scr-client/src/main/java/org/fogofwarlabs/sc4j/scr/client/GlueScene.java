@@ -79,7 +79,7 @@ final class GlueScene extends ScrClientScene {
             }
         }
 
-        if (main.prepareLoading()) {
+        if (this.prepareLoading()) {
             this.showLoading(time);
 
             return;

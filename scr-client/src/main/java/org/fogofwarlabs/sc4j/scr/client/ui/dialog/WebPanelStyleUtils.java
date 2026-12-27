@@ -199,7 +199,7 @@ public final class WebPanelStyleUtils {
      * @param topEdge     whether the top border is drawn
      * @param bottomEdge  whether the bottom border is drawn
      */
-    public static void drawBox(@NotNull DialogPainter painter,
+    public static void drawBox(@NotNull RectanglePainter painter,
                                float positionX, float positionY, float width, float height,
                                int border, int fill,
                                boolean roundTop, boolean roundBottom,
@@ -209,8 +209,8 @@ public final class WebPanelStyleUtils {
 
     /**
      * Draws a box with a {@code 1} px border and corners of a radius
-     * ({@link #drawBox(DialogPainter, float, float, float, float, int, int, boolean, boolean, boolean, boolean)} with the radius of its own, such as
-     * the scroll thumb's {@code 1} px).
+     * ({@link #drawBox(RectanglePainter, float, float, float, float, int, int, boolean, boolean, boolean, boolean)} with the radius of its own,
+     * such as the scroll thumb's {@code 1} px).
      *
      * @param painter      the painter
      * @param positionX    the left
@@ -225,7 +225,7 @@ public final class WebPanelStyleUtils {
      * @param topEdge      whether the top border is drawn
      * @param bottomEdge   whether the bottom border is drawn
      */
-    public static void drawBox(@NotNull DialogPainter painter,
+    public static void drawBox(@NotNull RectanglePainter painter,
                                float positionX, float positionY, float width, float height,
                                float cornerRadius,
                                int border, int fill,
@@ -275,7 +275,7 @@ public final class WebPanelStyleUtils {
      * @param border    the packed border colour
      * @param fill      the packed fill colour, or {@code 0} for none
      */
-    private static void drawBoxRow(@NotNull DialogPainter painter,
+    private static void drawBoxRow(@NotNull RectanglePainter painter,
                                    float positionX, float positionY,
                                    float width,
                                    float distance,

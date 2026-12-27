@@ -237,26 +237,29 @@ public final class BeaconLinkProvider implements NetworkProvider {
          *
          * @param room    the published room the participant joined
          * @param channel the participant's open channel, naming the participant ({@link ParticipantChannel#getPeer})
-         * @return {@code true} to admit the participant, {@code false} to refuse it
-         * @implSpec Admits a member that joins again; records a new member with a free Storm address, or refuses it past the member cap, in a
-         *         started game or without a free address.
+         * @return why the participant is refused, for example {@link JoinRefusal#ROOM_FULL}, or {@code null} to admit it
+         * @implSpec Admits a member that joins again; records a new member with a free Storm address, or refuses it in a started game
+         *         ({@link JoinRefusal#GAME_STARTED}), past the member cap or without a free address ({@link JoinRefusal#ROOM_FULL}).
          */
         @Override
-        public boolean admit(@NotNull HostedRoom room, @NotNull ParticipantChannel channel) {
+        public @Nullable JoinRefusal findRefusal(@NotNull HostedRoom room, @NotNull ParticipantChannel channel) {
             BeaconLinkProvider provider = BeaconLinkProvider.this;
             LinkParticipant peer = channel.getPeer();
 
             if (provider.members.contains(peer)) {
-                return true;
+                return null;
             }
 
             // A started game takes no new member.
-            InetSocketAddress address = provider.gameRunning ? null
-                                                             : provider.book.findFreeAddress(peer, getAddress(provider.session.getParticipant()));
+            if (provider.gameRunning) {
+                return JoinRefusal.GAME_STARTED;
+            }
+
+            InetSocketAddress address = provider.book.findFreeAddress(peer, getAddress(provider.session.getParticipant()));
             LinkParticipant holder = address == null ? null : provider.book.findParticipant(address);
 
             if (provider.members.size() >= StormRoomMessage.MAXIMUM_MEMBERS || address == null || holder != null && !holder.equals(peer)) {
-                return false;
+                return JoinRefusal.ROOM_FULL;
             }
 
             LOGGER.info("BEACON.LINK MEMBER JOINED: " + peer);
@@ -265,13 +268,13 @@ public final class BeaconLinkProvider implements NetworkProvider {
 
             provider.membersAdmitted = true;
 
-            return true;
+            return null;
         }
 
         /**
          * Called when a participant this admission admitted cannot join the overlay, for example because the session holds the most channels it
-         * allows: the directory has closed its channel. A game that assigned data to the participant in {@link #admit} releases it here. The default
-         * does nothing.
+         * allows: the directory has closed its channel. A game that assigned data to the participant in {@link #findRefusal} releases it here. The
+         * default does nothing.
          *
          * @param room    the published room the participant joined
          * @param channel the participant's closed channel

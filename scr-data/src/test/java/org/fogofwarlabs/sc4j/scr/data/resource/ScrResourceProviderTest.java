@@ -9,6 +9,8 @@ import org.fogofwarlabs.sc4j.engine.resource.ResourceKey;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceNotFoundException;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceTypes;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.*;
+import org.fogofwarlabs.sc4j.engine.resource.texel.ContentReadContext;
+import org.fogofwarlabs.sc4j.engine.resource.texel.TexelFormat;
 import org.fogofwarlabs.sc4j.engine.resource.text.FontFace;
 import org.fogofwarlabs.sc4j.engine.resource.text.FontGlyph;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
@@ -29,11 +31,12 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
+import java.lang.foreign.MemorySegment;
 import java.nio.ByteBuffer;
 import java.util.List;
 
 /**
- * Checks the installed resources {@link ScrResourceProvider} loads and contains: sprite and texture sheets, tilesets, fonts, dialogs and files.
+ * Checks the installed resources {@link ScrResourceProvider} loads and contains: SD and HD sprite sheets, tilesets, fonts, dialogs and files.
  */
 @RequiresInstallation
 final class ScrResourceProviderTest {
@@ -86,13 +89,16 @@ final class ScrResourceProviderTest {
     }
 
     private static void assertSheet(@NotNull GrpFile file, @NotNull SpriteSheet sheet, @NotNull String path) throws IOException {
-        Assertions.assertEquals(file.getFrameCount(), sheet.getFrameCount(), path);
-        Assertions.assertEquals(file.getWidth(), sheet.getWidth(), path);
-        Assertions.assertEquals(file.getHeight(), sheet.getHeight(), path);
+        SpriteLayout layout = sheet.getLayout();
+        PixelStorage pixels = (PixelStorage) sheet.getLayer(LayerRoles.COLOR).getStorage();
+
+        Assertions.assertEquals(file.getFrameCount(), layout.getFrameCount(), path);
+        Assertions.assertEquals(file.getWidth(), layout.getBoxWidth(), path);
+        Assertions.assertEquals(file.getHeight(), layout.getBoxHeight(), path);
 
         for (int frameIndex = 0; frameIndex < file.getFrameCount(); frameIndex++) {
             GrpFile.Frame frame = file.decodeFrame(frameIndex);
-            SpriteFrame stored = sheet.getFrame(frameIndex);
+            SpriteFrame stored = layout.getFrame(frameIndex);
 
             Assertions.assertEquals(frame.getXOffset(), stored.getX(), path);
             Assertions.assertEquals(frame.getYOffset(), stored.getY(), path);
@@ -103,7 +109,7 @@ final class ScrResourceProviderTest {
                 int column = pixel % frame.getWidth() - stored.getX();
                 int row = pixel / frame.getWidth() - stored.getY();
                 boolean inside = column >= 0 && row >= 0 && column < stored.getWidth() && row < stored.getHeight();
-                int value = inside ? sheet.getColor().getValue(stored.getPixelOffset() + row * stored.getWidth() + column) : 0;
+                int value = inside ? pixels.getValue(stored.getAtlasX() + column, stored.getAtlasY() + row) : 0;
 
                 Assertions.assertEquals(frame.getPixels()[pixel] & 0xFF, value, path);
                 Assertions.assertEquals(frame.getCoverage()[pixel] != 0, value != 0, path);
@@ -190,11 +196,11 @@ final class ScrResourceProviderTest {
             ResourceKey unknownSkinTexture = ScrResourceKeys.ofTexture(AssetResolver.AssetSet.HD, UNKNOWN_SKIN, MARINE_IMAGE);
 
             Assertions.assertTrue(provider.contains(ResourceTypes.SPRITE_SHEET, ScrResourceKeys.ofGrp(MARINE_GRP)));
-            Assertions.assertTrue(provider.contains(ResourceTypes.TEXTURE_SHEET,
+            Assertions.assertTrue(provider.contains(ResourceTypes.SPRITE_SHEET,
                                                     ScrResourceKeys.ofTexture(AssetResolver.AssetSet.HD, null, MARINE_IMAGE)));
-            Assertions.assertTrue(provider.contains(ResourceTypes.TEXTURE_SHEET,
+            Assertions.assertTrue(provider.contains(ResourceTypes.SPRITE_SHEET,
                                                     ScrResourceKeys.ofTexture(AssetResolver.AssetSet.HD2, null, MARINE_IMAGE)));
-            Assertions.assertTrue(provider.contains(ResourceTypes.TEXTURE_SHEET,
+            Assertions.assertTrue(provider.contains(ResourceTypes.SPRITE_SHEET,
                                                     ScrResourceKeys.ofTexture(AssetResolver.AssetSet.HD, CARBOT_SKIN, MARINE_IMAGE)));
             Assertions.assertTrue(provider.contains(ResourceTypes.PALETTE, ScrResourceKeys.ofPalette("tileset/" + JUNGLE_TILESET + ".wpe")));
             Assertions.assertTrue(provider.contains(ResourceTypes.TILE_GRAPHICS, ScrResourceKeys.ofTileset(JUNGLE_TILESET)));
@@ -208,10 +214,10 @@ final class ScrResourceProviderTest {
 
             Assertions.assertFalse(provider.contains(ResourceTypes.SPRITE_SHEET, ScrResourceKeys.ofImage(0)));
             Assertions.assertFalse(provider.contains(ResourceTypes.SPRITE_SHEET, ScrResourceKeys.ofGrp("unit/terran/none.grp")));
-            Assertions.assertFalse(provider.contains(ResourceTypes.TEXTURE_SHEET,
+            Assertions.assertFalse(provider.contains(ResourceTypes.SPRITE_SHEET,
                                                      ScrResourceKeys.ofTexture(AssetResolver.AssetSet.HD, null, ImagesDat.IMAGE_COUNT + 1)));
-            Assertions.assertFalse(provider.contains(ResourceTypes.TEXTURE_SHEET, unknownSkinTexture));
-            Assertions.assertFalse(provider.contains(ResourceTypes.TEXTURE_SHEET, ScrResourceKeys.ofImage(MARINE_IMAGE)));
+            Assertions.assertFalse(provider.contains(ResourceTypes.SPRITE_SHEET, unknownSkinTexture));
+            Assertions.assertFalse(provider.contains(ResourceTypes.SPRITE_SHEET, ScrResourceKeys.ofImage(MARINE_IMAGE)));
             Assertions.assertFalse(provider.contains(ResourceTypes.PALETTE, ScrResourceKeys.ofPalette("tileset/none.wpe")));
             Assertions.assertFalse(provider.contains(ResourceTypes.TILE_GRAPHICS, ScrResourceKeys.ofTileset("none")));
             Assertions.assertFalse(provider.contains(ResourceTypes.STRING_TABLE, ScrResourceKeys.ofTable("arr/none.tbl")));
@@ -220,7 +226,7 @@ final class ScrResourceProviderTest {
             Assertions.assertFalse(provider.contains(ScrResourceTypes.SKIN, ScrResourceKeys.ofSkin(AssetResolver.AssetSet.SD, null)));
             Assertions.assertFalse(provider.contains(ScrResourceTypes.SKIN, ScrResourceKeys.ofSkin(AssetResolver.AssetSet.HD, UNKNOWN_SKIN)));
             Assertions.assertFalse(provider.contains(ResourceTypes.SOUND, ScrResourceKeys.ofFile(IMAGES_DAT)));
-            Assertions.assertThrows(ResourceNotFoundException.class, () -> provider.load(ResourceTypes.TEXTURE_SHEET, unknownSkinTexture));
+            Assertions.assertThrows(ResourceNotFoundException.class, () -> provider.load(ResourceTypes.SPRITE_SHEET, unknownSkinTexture));
             Assertions.assertThrows(ResourceNotFoundException.class,
                                     () -> provider.load(ScrResourceTypes.SKIN, ScrResourceKeys.ofSkin(AssetResolver.AssetSet.HD, UNKNOWN_SKIN)));
         }
@@ -299,40 +305,45 @@ final class ScrResourceProviderTest {
     }
 
     @Test
-    void texture_sheets_hold_the_compressed_layers_of_the_hd_anims_of_each_quality_and_skin() throws IOException {
+    void hd_sprite_sheets_hold_the_compressed_layers_of_the_hd_anims_of_each_quality_and_skin() throws IOException {
         try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
             ScrResourceProvider provider = ScrResourceProvider.borrow(storage);
-            TextureSheet hd = provider.load(ResourceTypes.TEXTURE_SHEET, ScrResourceKeys.ofTexture(AssetResolver.AssetSet.HD, null, MARINE_IMAGE));
-            TextureSheet half = provider.load(ResourceTypes.TEXTURE_SHEET, ScrResourceKeys.ofTexture(AssetResolver.AssetSet.HD2, null, MARINE_IMAGE));
-            TextureSheet skinned = provider.load(ResourceTypes.TEXTURE_SHEET,
-                                                 ScrResourceKeys.ofTexture(AssetResolver.AssetSet.HD, CARBOT_SKIN, MARINE_IMAGE));
-            CompressedTexture diffuse = hd.findLayer("diffuse");
+            ResourceKey hdKey = ScrResourceKeys.ofTexture(AssetResolver.AssetSet.HD, null, MARINE_IMAGE);
+            SpriteSheet hd = provider.load(ResourceTypes.SPRITE_SHEET, hdKey);
+            SpriteSheet half = provider.load(ResourceTypes.SPRITE_SHEET, ScrResourceKeys.ofTexture(AssetResolver.AssetSet.HD2, null, MARINE_IMAGE));
+            SpriteSheet skinned = provider.load(ResourceTypes.SPRITE_SHEET,
+                                                ScrResourceKeys.ofTexture(AssetResolver.AssetSet.HD, CARBOT_SKIN, MARINE_IMAGE));
+            LayerStorage diffuse = hd.getLayer(LayerRoles.COLOR).getStorage();
             AnimFile file = AnimFile.parse(storage.readFile("anim/main_" + MARINE_IMAGE_FILE + ".anim"));
             DdsFile expected = file.getEntry(0).getLayerTexture(file.findLayer("diffuse"));
 
-            Assertions.assertNotNull(diffuse);
             Assertions.assertNotNull(expected);
-            Assertions.assertEquals(1, hd.getUnitsPerTexel());
-            Assertions.assertEquals(2, half.getUnitsPerTexel());
-            Assertions.assertEquals(file.getEntry(0).getFrameCount(), hd.getFrameCount());
-            Assertions.assertEquals(file.getEntry(0).getFrameX(1), hd.getFrame(1).getTextureX());
-            Assertions.assertEquals(CompressionFormat.BC3, diffuse.getFormat());
-            Assertions.assertTrue(hd.getLayerNames().contains("teamcolor"));
-            Assertions.assertNotNull(skinned.findLayer("diffuse"));
+            Assertions.assertSame(hd, provider.load(ResourceTypes.SPRITE_SHEET, hdKey));
+            Assertions.assertEquals(4.0, hd.getTexelsPerPixel(LayerRoles.COLOR));
+            Assertions.assertEquals(2.0, half.getTexelsPerPixel(LayerRoles.COLOR));
+            Assertions.assertEquals(file.getEntry(0).getFrameCount(), hd.getLayout().getFrameCount());
+            Assertions.assertEquals(file.getEntry(0).getFrameX(1), hd.getLayout().getFrame(1).getAtlasX());
+            Assertions.assertEquals(TexelFormat.BC3, diffuse.getTexelFormat());
+            Assertions.assertTrue(hd.hasLayer(LayerRoles.TEAM_MASK));
+            Assertions.assertTrue(skinned.hasLayer(LayerRoles.COLOR));
 
-            ByteBuffer blocks = ByteBuffer.allocate(diffuse.getLevelSize(0));
+            byte[] blocks = new byte[Math.toIntExact(diffuse.getLevel(0).getByteSize())];
+            byte[] stored = new byte[expected.getLevelSize(0)];
 
-            diffuse.copyLevel(0, blocks);
+            try (ContentReadContext context = ContentReadContext.open()) {
+                diffuse.getLevel(0).readInto(context, MemorySegment.ofArray(blocks));
+            }
 
-            Assertions.assertArrayEquals(expected.decodeRgba(),
-                                         DdsFile.decodeBlocks(DdsFile.Format.DXT5, diffuse.getWidth(), diffuse.getHeight(), blocks.array(), 0));
+            expected.copyLevel(0, ByteBuffer.wrap(stored));
+
+            Assertions.assertArrayEquals(stored, blocks);
             Assertions.assertSame(provider.load(ScrResourceTypes.SKIN, ScrResourceKeys.ofSkin(AssetResolver.AssetSet.HD, null)),
                                   provider.load(ScrResourceTypes.SKIN, ScrResourceKeys.ofSkin(AssetResolver.AssetSet.HD, null)));
             Assertions.assertThrows(ResourceNotFoundException.class,
-                                    () -> provider.load(ResourceTypes.TEXTURE_SHEET,
+                                    () -> provider.load(ResourceTypes.SPRITE_SHEET,
                                                         ScrResourceKeys.ofTexture(AssetResolver.AssetSet.HD, null, ImagesDat.IMAGE_COUNT + 1)));
             Assertions.assertThrows(ResourceNotFoundException.class,
-                                    () -> provider.load(ResourceTypes.TEXTURE_SHEET, ScrResourceKeys.ofImage(MARINE_IMAGE)));
+                                    () -> provider.load(ResourceTypes.SPRITE_SHEET, ScrResourceKeys.ofImage(MARINE_IMAGE)));
         }
     }
 }

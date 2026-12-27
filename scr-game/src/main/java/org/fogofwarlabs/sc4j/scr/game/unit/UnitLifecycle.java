@@ -1,12 +1,14 @@
 package org.fogofwarlabs.sc4j.scr.game.unit;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.production.ClearCause;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
 import org.fogofwarlabs.sc4j.scr.data.type.constant.SoundIds;
 import org.fogofwarlabs.sc4j.scr.data.type.constant.SpriteIds;
 import org.fogofwarlabs.sc4j.scr.data.type.constant.UnitTypeFlags;
+import org.fogofwarlabs.sc4j.scr.game.ai.ComputerPlayerPhase;
 import org.fogofwarlabs.sc4j.scr.game.creep.CreepField;
 import org.fogofwarlabs.sc4j.scr.game.extension.ScrSimulationPlugins;
 import org.fogofwarlabs.sc4j.scr.game.movement.MovementStates;
@@ -102,7 +104,9 @@ public final class UnitLifecycle {
      * entries are refunded unless they are buildings; then, from the canceled slot onward, each circular slot takes the following slot's type
      * until an empty slot is met or the fifth slot is reached, and the final slot becomes empty.
      * <p>
-     * Each move notifies the queue slot hooks, so a computer player's building record moves its per-slot request kind and target too.
+     * The cancelled entry is announced after its refund, before the later entries move ({@link ClearCause#CANCELLED}). Each move of a slot moves
+     * the per-slot request kind and target of a computer player's building record too ({@link ComputerPlayerPhase#notifyQueueSlotMoved}), and a
+     * moved entry is announced; the announced slots are counted from the queue head.
      *
      * @param unit             the producing unit
      * @param index            the zero-based entry from the queue head
@@ -134,18 +138,28 @@ public final class UnitLifecycle {
             player.setGas(player.getGas() + refundTypes.getGasCost(queuedType));
         }
 
+        this.game.getScrEvents().notifyQueueSlotCleared(unit, index, ClearCause.CANCELLED);
+
+        int position = index;
+
         for (int remaining = Unit.BUILD_QUEUE_SLOTS - 1 - index; remaining > 0; remaining--) {
             if (unit.getBuildQueueUnitType(slot) == ScrUnitIds.NONE) {
                 break;
             }
 
             int next = (slot + 1) % Unit.BUILD_QUEUE_SLOTS;
+            int movedType = unit.getBuildQueueUnitType(next);
 
-            // A computer player's building record moves its per-slot request kind and target with the queue entry.
-            this.game.getHooks().notifyQueueSlotMoved(unit, slot, next);
-            unit.setBuildQueueUnitType(slot, unit.getBuildQueueUnitType(next));
+            ComputerPlayerPhase.notifyQueueSlotMoved(unit, slot, next);
+
+            if (movedType != ScrUnitIds.NONE) {
+                this.game.getScrEvents().notifyQueueSlotMoved(unit, position, position + 1);
+            }
+
+            unit.setBuildQueueUnitType(slot, movedType);
 
             slot = next;
+            position++;
         }
 
         unit.setBuildQueueUnitType(slot, ScrUnitIds.NONE);
@@ -168,8 +182,8 @@ public final class UnitLifecycle {
     }
 
     /**
-     * Kills a unit without a killer: drops its carried power-up, removes its queued orders, issues the Die order and notifies the removal hooks.
-     * The unit pool keeps the slot until the dead unit is released. The simulation plugins hear the death of a unit that is not dying yet.
+     * Kills a unit without a killer: drops its carried power-up, removes its queued orders, issues the Die order and announces that the unit leaves
+     * its owner. The unit pool keeps the slot until the dead unit is released. The simulation plugins hear the death of a unit that is not dying yet.
      *
      * @param unit             the dying unit
      * @param instructionLimit the order transition instruction budget
@@ -181,9 +195,9 @@ public final class UnitLifecycle {
     }
 
     /**
-     * Kills a unit: drops its carried power-up, removes its queued orders, issues the Die order and notifies the removal hooks. The unit pool keeps
-     * the slot until the dead unit is released. The simulation plugins hear the death of a unit that is not dying yet, with the damage that caused
-     * it.
+     * Kills a unit: drops its carried power-up, removes its queued orders, issues the Die order and announces that the unit leaves its owner. The
+     * unit pool keeps the slot until the dead unit is released. The simulation plugins hear the death of a unit that is not dying yet, with the
+     * damage that caused it.
      *
      * @param unit             the dying unit
      * @param killer           the attacking unit of the lethal damage, or {@code null} for none
@@ -211,7 +225,7 @@ public final class UnitLifecycle {
                                     null, unit.getOrderTargetX(), unit.getOrderTargetY(), ScrUnitIds.NONE,
                                     false,
                                     instructionLimit);
-        this.game.getHooks().notifyRemoved(unit, true);
+        this.game.getScrEvents().notifyRemoved(unit, true);
     }
 
     /**
@@ -280,7 +294,7 @@ public final class UnitLifecycle {
 
         // The destruction of a building requests the computer unit-status refresh that clears every claimed-target mark.
         if ((abilities & UnitTypeFlags.BUILDING) != 0) {
-            this.game.getHooks().notifyBuildingDestroyed(unit);
+            this.game.getScrEvents().notifyBuildingDestroyed(unit);
         }
 
         this.game.getUnitHangar().destroy(unit, instructionLimit);
@@ -290,7 +304,7 @@ public final class UnitLifecycle {
         this.game.getUnitNydus().destroy(unit, instructionLimit);
 
         // The unit leaves the systems it provides for (a Pylon its psi field).
-        this.game.getHooks().notifyDying(unit);
+        this.game.getScrEvents().notifyDying(unit);
 
         if ((abilities & UnitTypeFlags.RESOURCE_CONTAINER) != 0) {
             unit.setResourceBeingGathered(false);
@@ -315,11 +329,11 @@ public final class UnitLifecycle {
             }
         }
 
-        this.game.getHooks().notifyRemoved(unit, true);
+        this.game.getScrEvents().notifyRemoved(unit, true);
 
         // A unit that is not hidden may remain as something else, which ends its death (a refinery turns back into its geyser, after an
         // Extractor released its creep); a removed one (hidden first by Remove Unit) dies like any other unit and leaves the hidden list.
-        if (!hidden && this.game.getHooks().notifyRemains(unit, instructionLimit)) {
+        if (!hidden && this.game.getScrEvents().notifyRemains(unit, instructionLimit)) {
             return;
         }
 
@@ -360,7 +374,7 @@ public final class UnitLifecycle {
 
         // The unit stops changing the terrain after leaving the finder (a grounded Zerg building its creep). When a release must be retried (the
         // creep recession records ran out), status FLAG_4000 makes the dead-list update retry the removal before the unit is released.
-        if (!this.game.getHooks().notifyTerrainRelease(unit)) {
+        if (!this.game.getScrEvents().notifyTerrainRelease(unit)) {
             unit.setStatus(unit.getStatus() | UnitStatusFlags.FLAG_4000);
         }
 

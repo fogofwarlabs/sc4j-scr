@@ -16,7 +16,17 @@ final class ScreenOverlayTexture {
     /**
      * The alpha of a shown texel.
      */
-    private static final int OPAQUE = 0xFF;
+    private static final int OPAQUE = 0xFF000000;
+
+    /**
+     * Converts a palette colour to the texel of a shown pixel.
+     *
+     * @param color the palette colour, packed {@code 0x00BBGGRR}
+     * @return the opaque texel, packed {@code 0xAARRGGBB}
+     */
+    static int toTexel(int color) {
+        return OPAQUE | Integer.reverseBytes(color) >>> Byte.SIZE;
+    }
 
     private @Nullable Texture texture;
 
@@ -69,11 +79,10 @@ final class ScreenOverlayTexture {
             System.arraycopy(palette, 0, this.palette, 0, this.palette.length);
 
             for (int offset = 0; offset < this.texels.length; offset++) {
-                // Palette colors are packed 0x00BBGGRR; texels are packed 0xRRGGBBAA.
-                this.texels[offset] = overlay.isShown(offset) ? Integer.reverseBytes(this.palette[overlay.getPixel(offset)]) | OPAQUE : 0;
+                this.texels[offset] = overlay.isShown(offset) ? toTexel(this.palette[overlay.getPixel(offset)]) : 0;
             }
 
-            texture.writePixels(this.texels);
+            texture.writeArgb(this.texels);
 
             this.drawn  = overlay;
             this.change = overlay.getChangeCount();

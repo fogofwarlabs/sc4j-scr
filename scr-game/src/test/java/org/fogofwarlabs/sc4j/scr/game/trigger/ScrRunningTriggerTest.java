@@ -87,7 +87,7 @@ final class ScrRunningTriggerTest {
          */
         @Override
         public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
-            this.running.readSnapshot(reader, new byte[TriggerRecordCodec.RECORD_SIZE]);
+            this.running.readSnapshot(reader, new byte[TriggerRecordCodec.RECORD_SIZE], new SharedTriggerDefinitions());
         }
     }
 
@@ -119,7 +119,7 @@ final class ScrRunningTriggerTest {
          */
         @Override
         public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
-            this.running.readSnapshot(reader, new byte[TriggerRecordCodec.RECORD_SIZE]);
+            this.running.readSnapshot(reader, new byte[TriggerRecordCodec.RECORD_SIZE], new SharedTriggerDefinitions());
         }
     }
 

@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.scr.client.world;
 
 import org.fogofwarlabs.sc4j.engine.client.camera.ViewTransform;
 import org.fogofwarlabs.sc4j.engine.client.host.HostTickClock;
+import org.fogofwarlabs.sc4j.engine.client.world.layer.FrameTime;
 import org.fogofwarlabs.sc4j.engine.client.world.layer.WorldLayer;
 import org.fogofwarlabs.sc4j.scr.game.presentation.PaletteAnimation;
 import org.jetbrains.annotations.NotNull;
@@ -72,11 +73,10 @@ public final class ScrColorCycleLayer implements WorldLayer {
      * <p>
      * Advances the palette at most once per {@value #PALETTE_PERIOD} host ticks and shows its colours.
      *
-     * @param milliseconds   the time since the last frame in milliseconds
-     * @param interfaceTicks the number of interface ticks due since the last frame
+     * @param time the time of the frame, filled again for the next frame
      */
     @Override
-    public void update(long milliseconds, int interfaceTicks) {
+    public void update(@NotNull FrameTime time) {
         PaletteAnimation palette = this.context.findCyclingPalette();
 
         if (palette == null || this.context.isMinimized() || !this.context.isColorCycling() || this.context.isGamePaused()) {

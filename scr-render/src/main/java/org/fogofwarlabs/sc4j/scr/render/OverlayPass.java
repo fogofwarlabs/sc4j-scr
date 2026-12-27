@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.scr.render;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
 import org.fogofwarlabs.sc4j.engine.client.render.*;
+import org.fogofwarlabs.sc4j.engine.resource.texel.TexelFormat;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -162,7 +163,7 @@ public final class OverlayPass implements AutoCloseable {
      * @return the created {@link Texture} instance, closed by the caller
      */
     static @NotNull Texture uploadRgba(@NotNull GraphicsDevice device, byte @NotNull [] pixels, int width, int height) {
-        Texture texture = device.createTexture(width, height, TextureFormat.RGBA8, TextureSampling.NEAREST);
+        Texture texture = device.createTexture(width, height, TexelFormat.RGBA8, TextureSampling.NEAREST);
 
         texture.write(0, 0, width, height, ByteBuffer.wrap(pixels));
 
@@ -211,7 +212,7 @@ public final class OverlayPass implements AutoCloseable {
         this.vertexBuffer = WorldRenderer.createVertexBuffer(device, MAXIMUM_VERTICES);
         this.vertices     = WorldRenderer.allocateVertices(MAXIMUM_VERTICES);
 
-        this.whiteTexture = device.createTexture(1, 1, TextureFormat.RGBA8, TextureSampling.NEAREST);
+        this.whiteTexture = device.createTexture(1, 1, TexelFormat.RGBA8, TextureSampling.NEAREST);
         this.whiteTexture.write(0, 0, 1, 1, ByteBuffer.wrap(WHITE_TEXEL));
 
         this.fogGrid    = new FogCellGrid();
@@ -390,7 +391,7 @@ public final class OverlayPass implements AutoCloseable {
                 fog.close();
             }
 
-            fog             = this.world.getDevice().createTexture(textureWidth, textureHeight, TextureFormat.R8, TextureSampling.LINEAR);
+            fog             = this.world.getDevice().createTexture(textureWidth, textureHeight, TexelFormat.R8, TextureSampling.LINEAR);
             this.fogTexture = fog;
             this.fogWidth   = textureWidth;
             this.fogHeight  = textureHeight;

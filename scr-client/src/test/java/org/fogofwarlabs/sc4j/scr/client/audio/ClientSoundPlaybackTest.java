@@ -5,6 +5,7 @@ import org.fogofwarlabs.sc4j.engine.client.audio.*;
 import org.fogofwarlabs.sc4j.engine.client.lwjgl.LwjglPlatform;
 import org.fogofwarlabs.sc4j.engine.client.video.VideoDecoder;
 import org.fogofwarlabs.sc4j.engine.resource.audio.SoundClip;
+import org.fogofwarlabs.sc4j.engine.resource.audio.SoundCodecs;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.fogofwarlabs.sc4j.engine.simulation.TickEffects;
 import org.fogofwarlabs.sc4j.engine.simulation.TickListener;
@@ -424,7 +425,7 @@ final class ClientSoundPlaybackTest {
      * @return the created {@link ClientSoundPlayback} instance
      */
     private static @NotNull ClientSoundPlayback createPlayback(@NotNull ScrSoundFiles files) {
-        return new ClientSoundPlayback(new LwjglPlatform(VideoDecoder.NONE).getSoundDecoder(), files, null);
+        return new ClientSoundPlayback(new LwjglPlatform(VideoDecoder.NONE).getSoundCodecs(), files, null);
     }
 
     /**
@@ -516,11 +517,11 @@ final class ClientSoundPlaybackTest {
         camera.centerOn(map.getWidth() * TILE_SIZE / 2.0f, map.getHeight() * TILE_SIZE / 2.0f);
 
         TraceDevice device = new TraceDevice(new SilentAudioDevice(() -> time[0]), deviceTrace);
-        SoundDecoder decoder = new LwjglPlatform(VideoDecoder.NONE).getSoundDecoder();
+        SoundCodecs codecs = new LwjglPlatform(VideoDecoder.NONE).getSoundCodecs();
 
         // Keeps the sound effects bus at full gain; the traces record the gains of the playback itself.
         try (AudioMixer mixer = new AudioMixer(device);
-             ClientSoundPlayback playback = new ClientSoundPlayback(decoder, files, FixedVolume.createFullAudio(mixer, decoder))) {
+             ClientSoundPlayback playback = new ClientSoundPlayback(codecs, files, FixedVolume.createFullAudio(mixer, codecs))) {
             TickEffects effects = runtime.getSimulation().getEffects();
 
             // Takes the position of the first sound of each loop before the sound listener drops the loop's sounds.

@@ -2,7 +2,7 @@ package org.fogofwarlabs.sc4j.scr.data.resource.importer;
 
 import org.fogofwarlabs.sc4j.base.binary.LittleEndianUtils;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.resource.graphics.PixelLayer;
+import org.fogofwarlabs.sc4j.engine.resource.graphics.PixelStorage;
 import org.fogofwarlabs.sc4j.engine.resource.text.FontFace;
 import org.fogofwarlabs.sc4j.engine.resource.text.FontGlyph;
 import org.fogofwarlabs.sc4j.scr.data.format.image.DdsFile;
@@ -114,7 +114,7 @@ public final class FontFaceUtils {
         }
 
         try {
-            return new FontFace(maximumHeight, atlas.getWidth(), PixelLayer.ofAlpha(coverage), glyphs);
+            return new FontFace(maximumHeight, PixelStorage.ofAlpha(atlas.getWidth(), atlas.getHeight(), coverage), glyphs);
         } catch (IllegalArgumentException exception) {
             throw Exceptions.newIOException(exception, "Invalid font {0}: {1}", name, exception.getMessage());
         }

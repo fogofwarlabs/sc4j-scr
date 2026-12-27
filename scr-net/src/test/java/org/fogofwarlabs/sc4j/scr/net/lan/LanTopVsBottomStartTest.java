@@ -37,8 +37,6 @@ final class LanTopVsBottomStartTest {
     );
 
     private static final @NotNull String MAP_NAME = "(8)The Hunters.scm";
-    private static final int MAP_SIZE = 71818;
-    private static final int MAP_CHECKSUM = 0xC2ED13D0;
 
     private static final int HOST_ROOM_SLOT = 0;
     /**
@@ -116,7 +114,7 @@ final class LanTopVsBottomStartTest {
 
         byte[] mapData = MpqArchive.open(mapPath).readFile("staredit\\scenario.chk");
         ChkFile map = ChkFile.parseTolerant(mapData);
-        LanLobby.Setup setup = LanLobby.Setup.create(map, TOP_VS_BOTTOM_4, "host", MAP_NAME, MAP_SIZE, MAP_CHECKSUM);
+        LanLobby.Setup setup = LanLobby.Setup.create(map, TOP_VS_BOTTOM_4, "host");
         MeleeGameSetup.PlayerRecord[] lobby = new MeleeGameSetup.PlayerRecord[LobbyTable.RECORDS];
         byte[] lobbyData = new byte[LobbyTable.LOBBY_DATA_SIZE];
 

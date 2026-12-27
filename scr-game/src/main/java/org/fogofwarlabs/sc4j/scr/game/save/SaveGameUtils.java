@@ -4,6 +4,7 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayHeaderBuilder;
 import org.fogofwarlabs.sc4j.scr.game.ability.UnitPsi;
 import org.fogofwarlabs.sc4j.scr.game.extension.ScrSimulationExtensionUtils;
+import org.fogofwarlabs.sc4j.scr.game.extension.ScrSimulationPlugins;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTypes;
 import org.fogofwarlabs.sc4j.scr.game.save.pool.*;
@@ -43,9 +44,9 @@ public final class SaveGameUtils {
 
     /**
      * Writes the state of a running game in file order: the banner, the format mark of the game's layout, the game information, the trailer
-     * offset, the player records, the game structure, the record slot, the pool parts ({@link #createPoolParts()}), the remaining game parts of
-     * the layout ({@link SaveLayout#createWorldParts()}) and the trailer. The layout is the one a simulation extension creates for the game
-     * ({@link ScrSimulationExtensionUtils#createSaveLayout}), otherwise the native layout.
+     * offset, the player records, the game structure, the record slot ({@link SaveGameContext#getRecordSlot()}), the pool parts
+     * ({@link #createPoolParts()}), the remaining game parts of the layout ({@link SaveLayout#createWorldParts()}) and the trailer. The layout is
+     * the one a simulation extension creates for the game ({@link ScrSimulationExtensionUtils#createSaveLayout}), otherwise the native layout.
      * <p>
      * Writing changes the running game: the completed Pylons leave the provider list and lose their psi field sprites
      * before the pool parts ({@link UnitPsi#releaseProviders}) and are added again, with new sprites and their idle order,
@@ -57,6 +58,10 @@ public final class SaveGameUtils {
      * or changed, and are written after the trailer's own parts. The native layout adds none, and a layout of the native format mark may add none.
      * When the layout cannot create its parts, the file is written without them and the save then fails, so the game changes as on every save,
      * the same on every machine that saves at one Save Game command.
+     * <p>
+     * Once the checks passed, a live game records the save, which its replay holds ({@link LiveGame#recordSavePoint}); after the game changed,
+     * the simulation plugins hear a save of the game ({@link SaveGameContext#isGameSave()}, {@link ScrSimulationPlugins#reportGameSaved}), also
+     * when the save then fails. A copy of the running game is not reported.
      * <p>
      * A game whose simulation plugins do not allow a save ({@link Game#isSaveAllowed()}) is refused before anything is written or changed.
      *
@@ -95,6 +100,12 @@ public final class SaveGameUtils {
             }
         }
 
+        LiveGame liveGame = context.getLiveGame();
+
+        if (liveGame != null) {
+            liveGame.recordSavePoint(game.getCurrentFrame(), saveGameId);
+        }
+
         SaveFileWriter output = new SaveFileWriter();
 
         output.writeBytes(description.toBannerBytes());
@@ -112,10 +123,7 @@ public final class SaveGameUtils {
                                                ReplayHeaderBuilder.PLAYERS_OFFSET,
                                                ReplayHeaderBuilder.PLAYERS_OFFSET + SaveGameFile.PLAYERS_SIZE));
         new GameStructureSection().write(context, output);
-
-        LiveGame liveGame = context.getLiveGame();
-
-        output.writeDword(liveGame == null ? 0 : liveGame.getLocalSlot());
+        output.writeDword(context.getRecordSlot());
 
         game.getPsi().releaseProviders();
         game.getSelectionImages().detachBeforeSave();
@@ -133,6 +141,12 @@ public final class SaveGameUtils {
 
         output.patchDword(trailerOffset, output.getPosition());
         new TrailerSection().write(context, output, modParts);
+
+        ScrSimulationPlugins plugins = game.getSimulationPlugins();
+
+        if (plugins != null && context.isGameSave()) {
+            plugins.reportGameSaved(saveGameId);
+        }
 
         if (refusal != null) {
             throw refusal;

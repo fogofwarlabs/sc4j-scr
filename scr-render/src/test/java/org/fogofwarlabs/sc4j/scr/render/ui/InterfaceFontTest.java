@@ -1,5 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.render.ui;
 
+import org.fogofwarlabs.sc4j.engine.client.platform.HeadlessPlatform;
+import org.fogofwarlabs.sc4j.engine.client.render.image.ImageGraphicsDevice;
 import org.fogofwarlabs.sc4j.engine.client.text.Font;
 import org.fogofwarlabs.sc4j.engine.client.text.TextStyle;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
@@ -16,8 +18,8 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 
 /**
- * Checks the text colour codes of {@link InterfaceFont} and that its measures as an engine {@link Font} and with a scaled {@link TextStyle}
- * without kerning equal its own measures.
+ * Checks the text colour codes of {@link InterfaceFont}, that its measures as an engine {@link Font} and with a scaled {@link TextStyle}
+ * without kerning equal its own measures, and that the height of a line depends on the face the line takes.
  */
 final class InterfaceFontTest {
     /**
@@ -40,6 +42,13 @@ final class InterfaceFontTest {
      * The screen pixels per font pixel of the styled measure.
      */
     private static final float STYLE_SCALE = 2;
+
+    private static final @NotNull String LOCALE = "enUS";
+    private static final @NotNull String BITMAP_TEXT = "Ag";
+    /**
+     * A line outside the bitmap font, which takes the TrueType chain.
+     */
+    private static final @NotNull String TRUE_TYPE_TEXT = "\uD55C\uAE00";
 
     @Test
     void is_color_code_should_not_accept_alignment_and_control_codes() {
@@ -80,5 +89,21 @@ final class InterfaceFontTest {
                 }
             }
         });
+    }
+
+    @RequiresInstallation
+    @Test
+    void get_line_height_should_follow_the_face_the_line_takes() throws IOException {
+        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute());
+             InterfaceRenderer renderer = new InterfaceRenderer(new ImageGraphicsDevice(SIZE, SIZE));
+             InterfaceFonts fonts = new InterfaceFonts(ScrResourceProvider.borrow(storage), renderer,
+                                                       new HeadlessPlatform().getOutlineFontReader(),
+                                                       LOCALE)) {
+            InterfaceFont font = fonts.getFont(InterfaceFonts.SMALL);
+
+            Assertions.assertEquals(font.getLineHeight(), font.getLineHeight(BITMAP_TEXT));
+            Assertions.assertEquals(font.getLineStep(TRUE_TYPE_TEXT, InterfaceText.LINE_GAP), font.getLineHeight(TRUE_TYPE_TEXT));
+            Assertions.assertNotEquals(font.getLineHeight(BITMAP_TEXT), font.getLineHeight(TRUE_TYPE_TEXT));
+        }
     }
 }

@@ -54,6 +54,16 @@ final class ReplayWriterTest {
     private static final int INVALID_RACE = 0x100;
 
     /**
+     * The bytes that stand for a saved game file, which the replay holds without reading them.
+     */
+    private static final byte @NotNull [] SAVED_GAME = "saved game".getBytes(StandardCharsets.US_ASCII);
+    private static final int FIRST_SAVE_FRAME = 40;
+    private static final int SECOND_SAVE_FRAME = 75;
+    private static final int SAVE_COMMAND_INDEX = 2;
+    private static final int FIRST_SAVE_GAME_ID = 0x5A0001;
+    private static final int SECOND_SAVE_GAME_ID = 0x5A0002;
+
+    /**
      * The size of the large mod section: many chunks, the last one partly filled, half of them random and half compressible.
      */
     private static final int LARGE_MOD_SECTION_SIZE = 8 * 1024 * 1024 + 123;
@@ -430,6 +440,67 @@ final class ReplayWriterTest {
     }
 
     @Test
+    void set_saved_game_should_keep_the_start_and_the_save_points_in_their_section() throws IOException {
+        byte[] plain = createSyntheticWriter().write();
+        ReplayWriter writer = createSyntheticWriter();
+        List<ReplaySavePoint> points = List.of(new ReplaySavePoint(FIRST_SAVE_FRAME, 0, FIRST_SAVE_GAME_ID),
+                                               new ReplaySavePoint(FIRST_SAVE_FRAME, 0, FIRST_SAVE_GAME_ID),
+                                               new ReplaySavePoint(SECOND_SAVE_FRAME, SAVE_COMMAND_INDEX, SECOND_SAVE_GAME_ID));
+
+        writer.setSavedGame(SAVED_GAME);
+        writer.setSavePoints(points);
+        writer.addModSection(SMALL_MOD_SECTION_TAG, new byte[]{1});
+
+        byte[] file = writer.write();
+        ReplayFile parsed = ReplayFile.parse(file);
+        ReplayFile parsedPlain = ReplayFile.parse(plain);
+
+        Assertions.assertArrayEquals(Arrays.copyOf(file, plain.length), plain, "the section follows the native sections");
+        Assertions.assertArrayEquals(SAVED_GAME, parsed.getSavedGame());
+        Assertions.assertEquals(points.size(), parsed.getSavePoints().size());
+
+        for (int index = 0; index < points.size(); index++) {
+            Assertions.assertEquals(points.get(index).getFrame(), parsed.getSavePoints().get(index).getFrame());
+            Assertions.assertEquals(points.get(index).getCommandIndex(), parsed.getSavePoints().get(index).getCommandIndex());
+            Assertions.assertEquals(points.get(index).getSaveGameId(), parsed.getSavePoints().get(index).getSaveGameId());
+        }
+
+        Assertions.assertArrayEquals(new byte[]{1}, parsed.readModSection(SMALL_MOD_SECTION_TAG));
+        Assertions.assertFalse(parsed.isSavedGameStart(), "the replay holds the file; the game that plays it back marks the start");
+        Assertions.assertNull(parsedPlain.getSavedGame());
+        Assertions.assertTrue(parsedPlain.getSavePoints().isEmpty());
+        Assertions.assertFalse(ReplayFile.isModSectionTag("XSAV"), "no mod section takes the tag");
+    }
+
+    @Test
+    void set_save_points_should_keep_the_save_points_of_a_game_that_did_not_start_from_a_saved_game() throws IOException {
+        ReplayWriter writer = createSyntheticWriter();
+
+        writer.setSavePoints(List.of(new ReplaySavePoint(FIRST_SAVE_FRAME, SAVE_COMMAND_INDEX, FIRST_SAVE_GAME_ID)));
+
+        ReplayFile parsed = ReplayFile.parse(writer.write());
+
+        Assertions.assertNull(parsed.getSavedGame());
+        Assertions.assertEquals(1, parsed.getSavePoints().size());
+        Assertions.assertEquals(SAVE_COMMAND_INDEX, parsed.getSavePoints().getFirst().getCommandIndex());
+    }
+
+    @Test
+    void set_save_points_should_reject_save_points_out_of_order() throws IOException {
+        ReplayWriter writer = createSyntheticWriter();
+        List<ReplaySavePoint> earlierFrame = List.of(new ReplaySavePoint(SECOND_SAVE_FRAME, 0, FIRST_SAVE_GAME_ID),
+                                                     new ReplaySavePoint(FIRST_SAVE_FRAME, 0, SECOND_SAVE_GAME_ID));
+        List<ReplaySavePoint> earlierCommand = List.of(new ReplaySavePoint(FIRST_SAVE_FRAME, SAVE_COMMAND_INDEX, FIRST_SAVE_GAME_ID),
+                                                       new ReplaySavePoint(FIRST_SAVE_FRAME, 0, SECOND_SAVE_GAME_ID));
+
+        Assertions.assertThrows(IllegalArgumentException.class, () -> writer.setSavePoints(earlierFrame));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> writer.setSavePoints(earlierCommand));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> writer.setSavedGame(new byte[0]));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> new ReplaySavePoint(-1, 0, FIRST_SAVE_GAME_ID));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> new ReplaySavePoint(FIRST_SAVE_FRAME, -1, FIRST_SAVE_GAME_ID));
+    }
+
+    @Test
     void add_mod_section_should_write_sections_that_read_back_after_the_native_sections() throws IOException {
         byte[] large = createLargeModSection();
         byte[] small = "main.js".getBytes(StandardCharsets.US_ASCII);
@@ -465,6 +536,7 @@ final class ReplayWriterTest {
 
         Assertions.assertThrows(IllegalArgumentException.class, () -> writer.addModSection(SKIN_TAG, new byte[0]));
         Assertions.assertThrows(IllegalArgumentException.class, () -> writer.addModSection("XSPD", new byte[0]));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> writer.addModSection("XSAV", new byte[0]));
         Assertions.assertThrows(IllegalArgumentException.class, () -> writer.addModSection("ABC", new byte[0]));
         Assertions.assertThrows(IllegalArgumentException.class, () -> writer.addModSection("ABéD", new byte[0]));
         Assertions.assertThrows(IllegalArgumentException.class, () -> writer.addModSection(SMALL_MOD_SECTION_TAG, new byte[1]));

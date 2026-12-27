@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.scr.game.save;
 
 import org.fogofwarlabs.sc4j.base.binary.LittleEndianUtils;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayFile;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayHeaderBuilder;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.SavedGameStart;
 import org.fogofwarlabs.sc4j.scr.game.extension.ScrSimulationExtensionUtils;
@@ -132,6 +133,34 @@ public final class SaveGameFile implements SavedGameStart {
         } catch (UncheckedIOException exception) {
             throw exception.getCause();
         }
+    }
+
+    /**
+     * Finds the saved game file a replay's game starts from: the saved game the replay is marked with ({@link ReplayFile#markSavedGameStart}),
+     * or else the saved game file the replay holds ({@link ReplayFile#getSavedGame()}), which then marks the replay.
+     *
+     * @param replay the replay
+     * @return the saved game file, or {@code null} if the game starts from no saved game file
+     * @throws IOException if the saved game file the replay holds is malformed
+     */
+    public static @Nullable SaveGameFile findReplayStart(@NotNull ReplayFile replay) throws IOException {
+        SavedGameStart marked = replay.getSavedGameStart();
+
+        if (marked != null) {
+            return marked instanceof SaveGameFile file ? file : null;
+        }
+
+        byte[] data = replay.getSavedGame();
+
+        if (data == null) {
+            return null;
+        }
+
+        SaveGameFile file = parse(data);
+
+        replay.markSavedGameStart(file);
+
+        return file;
     }
 
     /**

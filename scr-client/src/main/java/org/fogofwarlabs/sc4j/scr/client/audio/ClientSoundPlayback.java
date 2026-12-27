@@ -4,7 +4,9 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.engine.client.audio.*;
 import org.fogofwarlabs.sc4j.engine.profile.ProfileSection;
+import org.fogofwarlabs.sc4j.engine.resource.audio.EncodedSound;
 import org.fogofwarlabs.sc4j.engine.resource.audio.SoundClip;
+import org.fogofwarlabs.sc4j.engine.resource.audio.SoundCodecs;
 import org.fogofwarlabs.sc4j.scr.client.world.ClientCamera;
 import org.fogofwarlabs.sc4j.scr.client.world.GameViewport;
 import org.fogofwarlabs.sc4j.scr.client.world.ScrGameView;
@@ -191,15 +193,13 @@ public final class ClientSoundPlayback implements AutoCloseable {
     }
 
     /**
-     * Computes the playing time of decoded samples from their byte rate.
+     * Computes the playing time of decoded samples from their frame count and sample rate.
      *
-     * @param wave the decoded samples
-     * @return the length in milliseconds, or {@code 0} if the byte rate is {@code 0}
+     * @param clip the decoded samples
+     * @return the length in milliseconds
      */
-    private static int computeLength(@NotNull WaveData wave) {
-        long byteRate = (long) wave.getSampleRate() * wave.getChannels() * Math.max(1, wave.getSampleBits() / Byte.SIZE);
-
-        return byteRate == 0 ? 0 : (int) (wave.getSamples().length * MILLISECONDS_PER_SECOND / byteRate);
+    private static int computeLength(@NotNull SoundClip clip) {
+        return (int) (clip.getFrameCount() * MILLISECONDS_PER_SECOND / clip.getSampleRate());
     }
 
     /**
@@ -244,9 +244,9 @@ public final class ClientSoundPlayback implements AutoCloseable {
 
 
     /**
-     * The decoder of the sound files (WAVE, Ogg Vorbis), which also gives the lengths without an output.
+     * The codecs of the sound files (WAVE, Ogg Vorbis), which also give the lengths without an output.
      */
-    private final @NotNull SoundDecoder decoder;
+    private final @NotNull SoundCodecs codecs;
     /**
      * The installed sound files of the sound types.
      */
@@ -292,13 +292,13 @@ public final class ClientSoundPlayback implements AutoCloseable {
     /**
      * Creates a {@link ClientSoundPlayback} instance that plays through the client audio and creates its sound effect channels.
      *
-     * @param decoder the decoder of the sound files (WAVE, Ogg Vorbis), the client platform's
-     * @param files   the installed sound files of the sound types
-     * @param audio   the client audio, or {@code null} to play nothing (sound events are still observed)
+     * @param codecs the codecs of the sound files (WAVE, Ogg Vorbis), the client platform's
+     * @param files  the installed sound files of the sound types
+     * @param audio  the client audio, or {@code null} to play nothing (sound events are still observed)
      */
-    public ClientSoundPlayback(@NotNull SoundDecoder decoder, @NotNull ScrSoundFiles files, @Nullable ClientAudio audio) {
-        this.decoder = decoder;
-        this.files   = files;
+    public ClientSoundPlayback(@NotNull SoundCodecs codecs, @NotNull ScrSoundFiles files, @Nullable ClientAudio audio) {
+        this.codecs = codecs;
+        this.files  = files;
 
         this.soundSection = null;
 
@@ -398,7 +398,7 @@ public final class ClientSoundPlayback implements AutoCloseable {
      */
     private int readFileLength(byte @NotNull [] contents) {
         try {
-            return computeLength(this.decoder.decode(contents));
+            return computeLength(this.codecs.decode(EncodedSound.of(contents)));
         } catch (IOException | RuntimeException exception) {
             return 0;
         }
@@ -658,7 +658,7 @@ public final class ClientSoundPlayback implements AutoCloseable {
         if (this.buffers[soundId] == null) {
             byte[] contents = this.files.read(sounds, soundId);
 
-            this.buffers[soundId] = output.getMixer().createBuffer(this.decoder.decode(contents).toSoundClip());
+            this.buffers[soundId] = output.getMixer().createBuffer(this.codecs.decode(EncodedSound.of(contents)));
         }
     }
 
@@ -717,7 +717,7 @@ public final class ClientSoundPlayback implements AutoCloseable {
             SoundClip clip = this.decodedClip;
 
             if (clip == null || !Arrays.equals(contents, this.decodedContents)) {
-                clip = this.decoder.decode(contents).toSoundClip();
+                clip = this.codecs.decode(EncodedSound.of(contents));
 
                 this.decodedContents = contents;
                 this.decodedClip     = clip;

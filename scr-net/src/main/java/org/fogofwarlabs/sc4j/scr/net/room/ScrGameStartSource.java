@@ -98,8 +98,7 @@ public final class ScrGameStartSource<A> implements GameStartSource<A> {
         ScrRoomResolution resolved = new ScrRoomResolution(started.getRoom(), table, (int) started.getSetup().getSeed());
 
         this.resolution = resolved;
-        this.start      = new NetworkGameStart<>(started.getSessionId(), null, started.getRules(), started.getSetup(), resolved.createResolvedRoom(),
-                                                 started.getRoutes(), started.getLocalPeer());
+        this.start      = started.withRoom(resolved.createResolvedRoom());
 
         return this.start;
     }

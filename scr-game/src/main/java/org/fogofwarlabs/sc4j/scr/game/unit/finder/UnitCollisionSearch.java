@@ -1,7 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.unit.finder;
 
-import org.fogofwarlabs.sc4j.engine.collision.CollisionSystem;
-import org.fogofwarlabs.sc4j.scr.game.hook.ScrHookPoints;
+import org.fogofwarlabs.sc4j.engine.collision.UnitBlockingEvent;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -9,8 +8,8 @@ import org.jetbrains.annotations.Nullable;
 /**
  * Finds the units that block a unit, over the sorted edges of the SC:R unit finder ({@link SortedEdgeIndex}): the first unit a step runs
  * into, the largest unit that overlaps a rectangle, and the first unit that blocks a placement. Which units block is the caller's
- * {@link BlockingTest}; the SC:R blocking rules and their hooks ({@link CollisionSystem#BLOCKING}, {@link ScrHookPoints#PLACEMENT_EXEMPTION})
- * are such tests.
+ * {@link BlockingTest}; the SC:R blocking rules and their events ({@link UnitBlockingEvent}, {@link PlacementExemptingEvent}) are such
+ * tests.
  * <p>
  * Coordinates are signed 16-bit pixel values, as in the index. Determinism contract: candidates are visited in edge order, the searches draw no
  * random value and allocate nothing; the rectangle searches collect into the shared results of the index, so a test does not start another

@@ -70,6 +70,13 @@ final class MinimapPlayerColorTest {
      * The mask of the byte-sized placement sizes of {@code units.dat}.
      */
     private static final int PLACEMENT_SIZE_MASK = 0xFF;
+    private static final int CHANNEL_MASK = 0xFF;
+    private static final int ALPHA_SHIFT = 24;
+    private static final int RGB_MASK = 0xFFFFFF;
+    /**
+     * The fog alphas of a visible tile, an explored tile and an unexplored tile (in a replay or observer view {@code 0xDA}).
+     */
+    private static final @NotNull List<Integer> FOG_ALPHAS = List.of(0x00, 0xAA, 0xDA, 0xFF);
     private static final LobbyResolution.@NotNull Options FIXED_START_MELEE = new LobbyResolution.Options(true, false, 0, true, false);
 
     /**
@@ -90,6 +97,13 @@ final class MinimapPlayerColorTest {
         game.getLocalVision().setComparisonMask(LocalVision.ALL_PLAYERS);
 
         return game;
+    }
+
+    /**
+     * Returns a palette colour packed {@code 0xRRGGBBAA} as the minimap layers hold it, packed {@code 0xAARRGGBB}.
+     */
+    private static int toArgb(int rgba) {
+        return (rgba & CHANNEL_MASK) << ALPHA_SHIFT | rgba >>> Byte.SIZE;
     }
 
     /**
@@ -196,11 +210,20 @@ final class MinimapPlayerColorTest {
             InterfaceAssets assets = loadAssets(storage, game);
             PlayerColorRows rows = game.getPlayerTable().getPlayerColorRows();
             int[][] tables = gameData.getPlayerColorTables();
-            int[] dots = readDotColors(game, draw(game, assets));
+            MinimapImage image = draw(game, assets);
+            int[] dots = readDotColors(game, image);
+            int[] fog = image.getFogLayer();
             int computers = 0;
 
             Assertions.assertNotNull(rows);
             Assertions.assertFalse(rows.isCustomColorsActive(), "a single-player game keeps no custom colors");
+            Assertions.assertNotNull(fog);
+
+            // The fog texels are black with the fog alpha in the high byte.
+            for (int texel : fog) {
+                Assertions.assertEquals(0, texel & RGB_MASK);
+                Assertions.assertTrue(FOG_ALPHAS.contains(texel >>> ALPHA_SHIFT), Integer.toHexString(texel));
+            }
 
             for (int slot = 0; slot < PlayerTable.PLAYABLE_PLAYER_SLOTS; slot++) {
                 Player player = game.getPlayerTable().getPlayer(slot);
@@ -212,7 +235,7 @@ final class MinimapPlayerColorTest {
                 int color = player.getColor();
 
                 Assertions.assertEquals(tables[color][0], rows.getUnitColor(slot, 0), "slot " + slot + " units use the row of its color");
-                Assertions.assertEquals(assets.getPaletteColor(tables[color][PlayerColorRows.UNIT_ROW]), dots[slot],
+                Assertions.assertEquals(toArgb(assets.getPaletteColor(tables[color][PlayerColorRows.UNIT_ROW])), dots[slot],
                                         "slot " + slot + " dots use the minimap color of the same color");
 
                 computers += slot == live.getLocalPlayer() ? 0 : 1;
@@ -247,8 +270,8 @@ final class MinimapPlayerColorTest {
                 }
 
                 // The dots take the slot's custom colour.
-                Assertions.assertEquals(rows.getPlayerColor(slot, assets::getPaletteColor), dots[slot], "slot " + slot);
-                Assertions.assertEquals(rows.getCustomColor(slot), dots[slot], "slot " + slot);
+                Assertions.assertEquals(toArgb(rows.getPlayerColor(slot, assets::getPaletteColor)), dots[slot], "slot " + slot);
+                Assertions.assertEquals(toArgb(rows.getCustomColor(slot)), dots[slot], "slot " + slot);
 
                 // The leaderboard box takes the minimap index of the row.
                 Assertions.assertEquals(assets.getPaletteColor(rows.getMinimapColor(slot)),
@@ -264,7 +287,7 @@ final class MinimapPlayerColorTest {
                 Assertions.assertEquals(0, rows.getMinimapPlayerColor(slot, assets::getPaletteColor), "slot " + slot);
             }
 
-            int resourceColor = assets.getNearestPaletteColor(RESOURCE_TARGET);
+            int resourceColor = toArgb(assets.getNearestPaletteColor(RESOURCE_TARGET));
             int[] layer = image.getDotLayer();
 
             Assertions.assertNotNull(layer);

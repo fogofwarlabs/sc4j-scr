@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.player;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.economy.ResourceAmountChangedEvent;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.system.GameSystem;
 import org.fogofwarlabs.sc4j.engine.game.system.SystemKey;
@@ -136,7 +137,8 @@ public final class PlayerTable implements GameSystem, StateHashContributor, Snap
     private final @NotNull List<StartLocation> startLocations;
 
     /**
-     * The engine game of the table, whose relations mirror the player relations ({@link #attach}), or {@code null} before it attaches.
+     * The engine game of the table, whose relations mirror the player relations and whose players announce the resource changes of the
+     * slots ({@link #attach}), or {@code null} before it attaches.
      */
     private @Nullable Game engineGame;
 
@@ -218,13 +220,22 @@ public final class PlayerTable implements GameSystem, StateHashContributor, Snap
     }
 
     /**
-     * Sets the player of the given slot.
+     * Sets the player of the given slot. Once the table is attached, the player announces its resource changes as the engine player of the slot
+     * ({@link Player#setMinerals}, {@link Player#setGas}), and a player it replaces stops announcing.
      *
      * @param slotId the slot ID
      * @param player the player
      */
     public void setPlayer(int slotId, @NotNull Player player) {
+        Player replaced = this.players[slotId];
+
+        if (replaced != null && replaced != player) {
+            replaced.setAmountChannel(null, null);
+        }
+
         this.players[slotId] = player;
+
+        this.bindAmountChannel(slotId, player);
     }
 
     /**
@@ -253,7 +264,10 @@ public final class PlayerTable implements GameSystem, StateHashContributor, Snap
      * Resolves what this system uses from the game. Called once, after every system exists.
      * <p>
      * Binds the engine game of the table: the engine relations ({@link Game#getRelations()}) mirror the player relations, those installed now and
-     * those installed later ({@link #setPlayerRelations}).
+     * those installed later ({@link #setPlayerRelations}), and the player of each slot the engine game has announces its resource changes as the
+     * engine player of the slot ({@link ResourceAmountChangedEvent}), the players set now and those set later ({@link #setPlayer}).
+     * <p>
+     * Registers this system as a part of the game's state under the name of its key.
      *
      * @param game the game
      */
@@ -266,6 +280,16 @@ public final class PlayerTable implements GameSystem, StateHashContributor, Snap
         if (relations != null) {
             relations.setMirror(game);
         }
+
+        for (int slotId = 0; slotId < PLAYER_SLOTS; slotId++) {
+            Player player = this.players[slotId];
+
+            if (player != null) {
+                this.bindAmountChannel(slotId, player);
+            }
+        }
+
+        game.addStateContributor(KEY.getName(), this, StateScope.SHARED);
     }
 
     /**
@@ -826,6 +850,21 @@ public final class PlayerTable implements GameSystem, StateHashContributor, Snap
         }
 
         rows.readSnapshot(reader);
+    }
+
+    /**
+     * Binds a player to the engine player of its slot and the channel of {@link ResourceAmountChangedEvent}, if the table is attached and the
+     * engine game has a player of the slot.
+     *
+     * @param slotId the slot ID
+     * @param player the player of the slot
+     */
+    private void bindAmountChannel(int slotId, @NotNull Player player) {
+        Game game = this.engineGame;
+
+        if (game != null && slotId < game.getPlayerCount()) {
+            player.setAmountChannel(game.getPlayer(slotId), game.getEvents().getChannel(ResourceAmountChangedEvent.TYPE));
+        }
     }
 
     /**

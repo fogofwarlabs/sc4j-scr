@@ -6,6 +6,7 @@ import org.fogofwarlabs.sc4j.engine.client.ui.definition.DialogDefinition;
 import org.fogofwarlabs.sc4j.manifest.settings.EngineSettings;
 import org.fogofwarlabs.sc4j.manifest.settings.IntegerSetting;
 import org.fogofwarlabs.sc4j.manifest.settings.SettingKey;
+import org.fogofwarlabs.sc4j.manifest.settings.VsyncMode;
 import org.fogofwarlabs.sc4j.scr.ScrMod;
 import org.fogofwarlabs.sc4j.scr.client.configuration.GraphicsChoice;
 import org.fogofwarlabs.sc4j.scr.client.configuration.GraphicsSettings;
@@ -187,12 +188,6 @@ public final class OptionsPopup extends GluePopup {
     private static final @NotNull String LANGUAGE_TEXT_PREFIX = PREFIX + "language_";
     private static final @NotNull String LOCALE_FOLDER = "locales/";
     private static final @NotNull String LOCALE_TEXT_FILE = "/Assets/rez/gluAll.json";
-
-    /**
-     * The vertical sync choices of the check box: off, and on for a checked box.
-     */
-    private static final @NotNull String VSYNC_ON = "on";
-    private static final @NotNull String VSYNC_OFF = "off";
 
     /**
      * The options Restore to Default keeps as they are.
@@ -522,7 +517,7 @@ public final class OptionsPopup extends GluePopup {
         }
 
         private void addComboBoxControl(@NotNull String label,
-                                        @NotNull SettingKey<String> key,
+                                        @NotNull SettingKey<?> key,
                                         @NotNull List<String> items,
                                         @NotNull List<Object> values,
                                         int defaultIndex) {
@@ -581,7 +576,7 @@ public final class OptionsPopup extends GluePopup {
         }
 
         if (key.equals(EngineSettings.VSYNC)) {
-            return !VSYNC_OFF.equals(value);
+            return value != VsyncMode.OFF;
         }
 
         if (key.equals(ScrOptions.RENDERER)) {
@@ -1125,7 +1120,7 @@ public final class OptionsPopup extends GluePopup {
         if (key == null) {
             settings.setLatency((Integer) value);
         } else if (key.equals(EngineSettings.VSYNC)) {
-            settings.setOption(EngineSettings.VSYNC, (Boolean) value ? VSYNC_ON : VSYNC_OFF);
+            settings.setOption(EngineSettings.VSYNC, (Boolean) value ? VsyncMode.ON : VsyncMode.OFF);
         } else if (key.equals(ScrOptions.RENDERER)) {
             settings.setOption(ScrOptions.RENDERER, (Boolean) value ? GraphicsChoice.HD : GraphicsChoice.SD);
         } else if (key.equals(ScrOptions.AUDIO_SET)) {

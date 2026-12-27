@@ -6,8 +6,8 @@ import org.fogofwarlabs.sc4j.engine.client.ui.definition.DialogDefinition;
 import org.fogofwarlabs.sc4j.engine.resource.*;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.Palette;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet;
-import org.fogofwarlabs.sc4j.engine.resource.graphics.TextureSheet;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.TileGraphics;
+import org.fogofwarlabs.sc4j.engine.resource.texel.ContentReadContext;
 import org.fogofwarlabs.sc4j.engine.resource.text.FontFace;
 import org.fogofwarlabs.sc4j.engine.resource.text.StringTable;
 import org.fogofwarlabs.sc4j.scr.content.ScrAddedGraphics;
@@ -16,7 +16,6 @@ import org.fogofwarlabs.sc4j.scr.data.format.casc.AssetResolver;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.CascStorage;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.GameLocaleUtils;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.SoundPathResolver;
-import org.fogofwarlabs.sc4j.scr.data.format.image.AnimFile;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrControlKinds;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrDialogFormat;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrDialogImportUtils;
@@ -28,26 +27,28 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Provides the resources of a StarCraft: Remastered installation as model objects. It reads the CASC storage and imports GRP, PCX,
  * {@code .wpe}, tileset, {@code .tbl}, font and interface files and the HD anims through the SC:R loaders ({@link ScrResourceLoaders});
  * {@link ScrResourceKeys} names the keys.
  * <p>
- * It offers the engine types {@link ResourceTypes#SPRITE_SHEET}, {@link ResourceTypes#TEXTURE_SHEET}, {@link ResourceTypes#PALETTE},
+ * It offers the engine types {@link ResourceTypes#SPRITE_SHEET} (SD sheets and the HD sprite sheets of the anims), {@link ResourceTypes#PALETTE},
  * {@link ResourceTypes#TILE_GRAPHICS}, {@link ResourceTypes#STRING_TABLE}, {@link ResourceTypes#FONT} and {@link ResourceTypes#FILE} (interface
  * files read by {@link ScrDialogFormat}, storage files and assets of a quality, skin and locale), and the SC:R type
- * {@link ScrResourceTypes#SKIN}; sounds are not offered. A texture sheet or asset key names the quality (SD, HD or HD2) and the skin (such as
- * Carbot); the provider keeps the {@link ScrSkin} of a texture sheet key. {@link #contains} answers from the storage index and the added
+ * {@link ScrResourceTypes#SKIN}; sounds are not offered. An HD sprite sheet or asset key names the quality (SD, HD or HD2) and the skin (such
+ * as Carbot); the provider keeps the {@link ScrSkin} of an HD sprite sheet key. {@link #contains} answers from the storage index and the added
  * graphics without reading the resource. Read contents are handed to a {@link RawFile} without a copy.
  * <p>
  * The SC:R loaders read raw files without a {@link RawFile} ({@link #readFile(ResourceKey)}), parse them once per storage
  * ({@link #readParsed}), test them without reading ({@link #containsFile}), read interface files as dialog definitions
  * ({@link #readDialog(String)}) and find sounds through a resolver over the storage ({@link #createSoundPaths}).
  * <p>
- * A provider reads an open storage that its owner closes. Loader threads may share the provider: the loads are synchronized, except the
- * texture sheet, storage file and asset loads, which run in parallel on the thread-safe storage. Imported objects are kept by key and returned
- * again, except texture sheets, storage files and assets.
+ * A provider reads an open storage that its owner closes. Loader threads may share the provider: the loads are synchronized, except the HD
+ * sprite sheet, storage file and asset loads, which run in parallel on the thread-safe storage. Imported objects are kept by key and returned
+ * again, except storage files and assets. The levels of an HD sprite sheet are ranges of its anim file, read again from the storage or the
+ * mod files when they are read.
  */
 public final class ScrResourceProvider implements ResourceProvider {
     /**
@@ -69,7 +70,7 @@ public final class ScrResourceProvider implements ResourceProvider {
     private static final @NotNull String SKIN_FOLDER_SUFFIX = "/";
 
     /**
-     * The segments of a texture sheet key after its prefix: quality, skin and image.
+     * The segments of an HD sprite sheet key after its prefix: quality, skin and image.
      */
     private static final int TEXTURE_KEY_SEGMENTS = 3;
     /**
@@ -123,16 +124,16 @@ public final class ScrResourceProvider implements ResourceProvider {
     }
 
     /**
-     * Holds the quality and skin that a texture sheet key ({@link ScrResourceKeys#ofTexture}) or a skin key ({@link ScrResourceKeys#ofSkin})
-     * names, and the image of a texture sheet key.
+     * Holds the quality and skin that an HD sprite sheet key ({@link ScrResourceKeys#ofTexture}) or a skin key ({@link ScrResourceKeys#ofSkin})
+     * names, and the image of an HD sprite sheet key.
      */
     private static final class SkinnedKey {
         /**
-         * Reads a texture sheet or skin key.
+         * Reads an HD sprite sheet or skin key.
          *
          * @param key          the key
          * @param prefix       the prefix of the key kind
-         * @param segmentCount the segments of the key kind after its prefix: quality, skin and, for a texture sheet key, image
+         * @param segmentCount the segments of the key kind after its prefix: quality, skin and, for an HD sprite sheet key, image
          * @return the read key, or {@code null} if the key has another prefix or segment count, or names no HD quality or no image number
          */
         private static @Nullable SkinnedKey parse(@NotNull ResourceKey key, @NotNull String prefix, int segmentCount) {
@@ -279,6 +280,7 @@ public final class ScrResourceProvider implements ResourceProvider {
     private final @NotNull Map<@NotNull ResourceType<?>, @NotNull KeyCheck> checks;
 
     private final @NotNull Map<ResourceKey, SpriteSheet> spriteSheets;
+    private final @NotNull Map<ResourceKey, SpriteSheet> animationSheets;
     private final @NotNull Map<ResourceKey, Palette> palettes;
     private final @NotNull Map<ResourceKey, TileGraphics> tileGraphics;
     private final @NotNull Map<ResourceKey, StringTable> stringTables;
@@ -292,7 +294,6 @@ public final class ScrResourceProvider implements ResourceProvider {
         this.addedGraphics = new ScrAddedGraphics(0);
 
         this.loaders = Map.of(ResourceTypes.SPRITE_SHEET, this::loadSpriteSheet,
-                              ResourceTypes.TEXTURE_SHEET, this::loadTextureSheet,
                               ResourceTypes.PALETTE, this::loadPalette,
                               ResourceTypes.TILE_GRAPHICS, this::loadTileGraphics,
                               ResourceTypes.STRING_TABLE, this::loadStringTable,
@@ -300,7 +301,6 @@ public final class ScrResourceProvider implements ResourceProvider {
                               ResourceTypes.FILE, this::loadFile,
                               ScrResourceTypes.SKIN, this::loadSkin);
         this.checks  = Map.of(ResourceTypes.SPRITE_SHEET, this::containsSpriteSheet,
-                              ResourceTypes.TEXTURE_SHEET, this::containsTextureSheet,
                               ResourceTypes.PALETTE, this::containsPalette,
                               ResourceTypes.TILE_GRAPHICS, this::containsTileGraphics,
                               ResourceTypes.STRING_TABLE, this::containsStringTable,
@@ -308,13 +308,14 @@ public final class ScrResourceProvider implements ResourceProvider {
                               ResourceTypes.FILE, this::containsFile,
                               ScrResourceTypes.SKIN, this::containsSkin);
 
-        this.spriteSheets = new HashMap<>();
-        this.palettes     = new HashMap<>();
-        this.tileGraphics = new HashMap<>();
-        this.stringTables = new HashMap<>();
-        this.fonts        = new HashMap<>();
-        this.files        = new HashMap<>();
-        this.skins        = new HashMap<>();
+        this.spriteSheets    = new HashMap<>();
+        this.animationSheets = new ConcurrentHashMap<>();
+        this.palettes        = new HashMap<>();
+        this.tileGraphics    = new HashMap<>();
+        this.stringTables    = new HashMap<>();
+        this.fonts           = new HashMap<>();
+        this.files           = new HashMap<>();
+        this.skins           = new HashMap<>();
     }
 
     /**
@@ -326,8 +327,8 @@ public final class ScrResourceProvider implements ResourceProvider {
 
     /**
      * Sets the added graphics whose images the provider loads: an image key ({@link ScrResourceKeys#ofImage}) of an added image reads the SD
-     * GRP of the mod files ({@link ScrModGraphics}), and a texture key ({@link ScrResourceKeys#ofTexture}) the anim file of the quality, or the
-     * base image's installed anim when the mod gives none.
+     * GRP of the mod files ({@link ScrModGraphics}), and an HD sprite sheet key ({@link ScrResourceKeys#ofTexture}) the anim file of the quality,
+     * or the base image's installed anim when the mod gives none.
      *
      * @param addedGraphics the added graphics, shared and read when an image is loaded
      */
@@ -502,15 +503,26 @@ public final class ScrResourceProvider implements ResourceProvider {
     }
 
     /**
-     * Loads a sprite sheet: an added image ({@link ScrResourceKeys#ofImage}, its mod frames), a GRP file or an indexed PCX picture. A native
-     * image names its GRP file through its {@code VisualProperties.SPRITE_SHEET} value, and so does an added image without mod frames.
+     * Loads a sprite sheet: an added image ({@link ScrResourceKeys#ofImage}, its mod frames), a GRP file, an indexed PCX picture or the HD anim
+     * of an image ({@link ScrResourceKeys#ofTexture}). A native image names its GRP file through its {@code VisualProperties.SPRITE_SHEET}
+     * value, and so does an added image without mod frames.
      *
      * @param key the key of the sprite sheet
      * @return the sprite sheet
-     * @throws ResourceNotFoundException if the key has another prefix, names no added image with mod frames or no file of the storage
+     * @throws ResourceNotFoundException if the key has another prefix, names no added image with mod frames, no file of the storage or no anim
      * @throws IOException               if the sprite sheet cannot be read
      */
-    private synchronized @NotNull SpriteSheet loadSpriteSheet(@NotNull ResourceKey key) throws IOException {
+    private @NotNull SpriteSheet loadSpriteSheet(@NotNull ResourceKey key) throws IOException {
+        if (key.getName().startsWith(ScrResourceKeys.TEXTURE_PREFIX)) {
+            try (ContentReadContext context = ContentReadContext.open()) {
+                return this.loadAnimationSheet(key, context);
+            }
+        }
+
+        return this.loadClassicSheet(key);
+    }
+
+    private synchronized @NotNull SpriteSheet loadClassicSheet(@NotNull ResourceKey key) throws IOException {
         SpriteSheet sheet = this.spriteSheets.get(key);
 
         if (sheet != null) {
@@ -540,8 +552,12 @@ public final class ScrResourceProvider implements ResourceProvider {
         return sheet;
     }
 
-    private boolean containsSpriteSheet(@NotNull ResourceKey key) {
+    private boolean containsSpriteSheet(@NotNull ResourceKey key) throws IOException {
         String name = key.getName();
+
+        if (name.startsWith(ScrResourceKeys.TEXTURE_PREFIX)) {
+            return this.containsAnimationSheet(key);
+        }
 
         if (name.startsWith(ScrResourceKeys.IMAGE_PREFIX)) {
             return this.findAddedGraphics(key) != null;
@@ -573,40 +589,55 @@ public final class ScrResourceProvider implements ResourceProvider {
     }
 
     /**
-     * Loads a texture sheet: the HD anim of an image in a quality and skin ({@link ScrResourceKeys#ofTexture}), its layers as
-     * block-compressed textures.
+     * Loads an HD sprite sheet: the HD anim of an image in a quality and skin ({@link ScrResourceKeys#ofTexture}), its layers as
+     * block-compressed textures, kept by key. A sheet not kept yet is read in the given context, outside the provider's lock; the levels of its
+     * layers read in the same context share that read of the anim's file.
      *
-     * @param key the key of the texture sheet
-     * @return the texture sheet, a new one per call
-     * @throws ResourceNotFoundException if the key is not a texture sheet key, names a skin the storage does not have, or the installation has no anim for the image
+     * @param key     the key of the HD sprite sheet
+     * @param context the context of the read
+     * @return the HD sprite sheet
+     * @throws ResourceNotFoundException if the key is not an HD sprite sheet key, names a skin the storage does not have, or the installation has no anim for the image
      * @throws IOException               if the lists of the skin or the anim cannot be read, or the anim is not a single-entry HD anim
      */
-    private @NotNull TextureSheet loadTextureSheet(@NotNull ResourceKey key) throws IOException {
+    public @NotNull SpriteSheet loadAnimationSheet(@NotNull ResourceKey key, @NotNull ContentReadContext context) throws IOException {
+        SpriteSheet sheet = this.animationSheets.get(key);
+
+        if (sheet != null) {
+            return sheet;
+        }
+
+        sheet = this.readAnimationSheet(key, context);
+
+        SpriteSheet loaded = this.animationSheets.putIfAbsent(key, sheet);
+
+        return loaded != null ? loaded : sheet;
+    }
+
+    private @NotNull SpriteSheet readAnimationSheet(@NotNull ResourceKey key, @NotNull ContentReadContext context) throws IOException {
         SkinnedKey texture = SkinnedKey.parse(key, ScrResourceKeys.TEXTURE_PREFIX, TEXTURE_KEY_SEGMENTS);
 
         if (texture == null) {
-            throw ResourceNotFoundException.create(ResourceTypes.TEXTURE_SHEET, key);
+            throw ResourceNotFoundException.create(ResourceTypes.SPRITE_SHEET, key);
         }
 
         ScrAddedGraphics added = this.getAddedGraphics();
 
         if (added.containsImage(texture.imageId)) {
             ScrAddedImage image = added.getImage(texture.imageId);
-            AnimFile animation = image.getGraphics() == null ? null : image.getGraphics().readAnimation(texture.quality);
+            SpriteSheet sheet = image.getGraphics() == null ? null : image.getGraphics().createAnimationSheet(texture.quality, context);
+            ResourceKey baseKey = ScrResourceKeys.ofTexture(texture.quality, texture.skin, image.getBaseImage());
 
-            return animation == null
-                   ? this.loadTextureSheet(ScrResourceKeys.ofTexture(texture.quality, texture.skin, image.getBaseImage()))
-                   : AnimTextureUtils.createSheet(animation);
+            return sheet != null ? sheet : this.loadAnimationSheet(baseKey, context);
         }
 
         String path = this.findAnimationPath(texture);
 
         if (path == null) {
-            throw ResourceNotFoundException.create(ResourceTypes.TEXTURE_SHEET, key);
+            throw ResourceNotFoundException.create(ResourceTypes.SPRITE_SHEET, key);
         }
 
         try {
-            return ScrResourceLoaders.ANIM_SHEET.load(this.createFiles(ResourceTypes.TEXTURE_SHEET, key), path);
+            return AnimTextureUtils.createSheet(this.createFiles(ResourceTypes.SPRITE_SHEET, key), path, context);
         } catch (ResourceNotFoundException exception) {
             throw exception;
         } catch (IOException exception) {
@@ -614,7 +645,7 @@ public final class ScrResourceProvider implements ResourceProvider {
         }
     }
 
-    private boolean containsTextureSheet(@NotNull ResourceKey key) throws IOException {
+    private boolean containsAnimationSheet(@NotNull ResourceKey key) throws IOException {
         SkinnedKey texture = SkinnedKey.parse(key, ScrResourceKeys.TEXTURE_PREFIX, TEXTURE_KEY_SEGMENTS);
 
         if (texture == null) {
@@ -628,17 +659,17 @@ public final class ScrResourceProvider implements ResourceProvider {
             ScrModGraphics graphics = image.getGraphics();
 
             return graphics != null && graphics.getAnimationPath(texture.quality) != null ||
-                   this.containsTextureSheet(ScrResourceKeys.ofTexture(texture.quality, texture.skin, image.getBaseImage()));
+                   this.containsAnimationSheet(ScrResourceKeys.ofTexture(texture.quality, texture.skin, image.getBaseImage()));
         }
 
         return this.findAnimationPath(texture) != null;
     }
 
     /**
-     * Finds the installed anim of a texture sheet key that names no added image: the anim of the image in the key's skin, when the storage has
-     * the skin.
+     * Finds the installed anim of an HD sprite sheet key that names no added image: the anim of the image in the key's skin, when the storage
+     * has the skin.
      *
-     * @param texture the texture sheet key
+     * @param texture the HD sprite sheet key
      * @return the storage path of the anim, or {@code null} if the storage has no such skin or no anim for the image
      * @throws IOException if {@code images.rel} is missing, or {@code images.rel} or the skin list is malformed
      */

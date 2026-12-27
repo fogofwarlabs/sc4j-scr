@@ -243,11 +243,34 @@ public final class MeleeGameSetup {
                                                int humanSlot,
                                                int speed,
                                                boolean mapCompatibility) throws IOException {
+        return load(mapPath, humanName, parseRace(humanRace), parseRaces(computerRaces), humanSlot, speed, mapCompatibility);
+    }
+
+    /**
+     * Creates a {@link MeleeGameSetup} instance from race bytes, optionally in the map compatibility mode.
+     *
+     * @param mapPath          a map file or a raw {@code .chk} scenario
+     * @param humanName        the local player name
+     * @param humanRace        the human race byte
+     * @param computerRaces    the computer race bytes, in lobby order after the human
+     * @param humanSlot        the human's index among the map's start slots
+     * @param speed            the game speed, {@code 0} (Slowest) through {@code 6} (Fastest)
+     * @param mapCompatibility whether the map loads with the 1.16-era relaxed rules ({@link ChkValidatorUtils#validate(ChkFile, boolean, boolean, boolean)}) instead of the strict rules
+     * @return the created {@link MeleeGameSetup} instance
+     * @throws IOException              if the map cannot be read or the rules reject it
+     * @throws IllegalArgumentException if no computer plays ({@link #hasComputerOpponent}) or a value is invalid for the map
+     */
+    public static @NotNull MeleeGameSetup load(@NotNull Path mapPath,
+                                               @NotNull String humanName, int humanRace,
+                                               int @NotNull [] computerRaces,
+                                               int humanSlot,
+                                               int speed,
+                                               boolean mapCompatibility) throws IOException {
         MpqArchive mapArchive = openMapArchive(mapPath, mapCompatibility);
         byte[] mapData = readScenario(mapPath, mapArchive);
         MeleeGameSetup setup = new MeleeGameSetup(mapData,
-                                                  humanName, parseRace(humanRace), humanSlot,
-                                                  parseRaces(computerRaces),
+                                                  humanName, humanRace, humanSlot,
+                                                  computerRaces,
                                                   speed,
                                                   false,
                                                   0,
@@ -296,9 +319,30 @@ public final class MeleeGameSetup {
                                                              @NotNull String humanName, @NotNull String humanRace, int humanSlot,
                                                              int speed,
                                                              boolean mapCompatibility) throws IOException {
+        return loadUseMapSettings(mapPath, humanName, parseRace(humanRace), humanSlot, speed, mapCompatibility);
+    }
+
+    /**
+     * Creates a {@link MeleeGameSetup} instance for a single-player Use Map Settings game from the human race byte, optionally in the map
+     * compatibility mode.
+     *
+     * @param mapPath          a map file or a raw {@code .chk} scenario
+     * @param humanName        the local player name
+     * @param humanRace        the human race byte, used for a selectable slot race
+     * @param humanSlot        the human's index among the map's human slots
+     * @param speed            the game speed, {@code 0} (Slowest) through {@code 6} (Fastest)
+     * @param mapCompatibility whether the map loads with the 1.16-era relaxed rules instead of the strict rules
+     * @return the created {@link MeleeGameSetup} instance
+     * @throws IOException              if the map cannot be read or the rules reject it
+     * @throws IllegalArgumentException if a value is invalid for the map
+     */
+    public static @NotNull MeleeGameSetup loadUseMapSettings(@NotNull Path mapPath,
+                                                             @NotNull String humanName, int humanRace, int humanSlot,
+                                                             int speed,
+                                                             boolean mapCompatibility) throws IOException {
         MpqArchive mapArchive = openMapArchive(mapPath, mapCompatibility);
         MeleeGameSetup setup = new MeleeGameSetup(readScenario(mapPath, mapArchive),
-                                                  humanName, parseRace(humanRace), humanSlot,
+                                                  humanName, humanRace, humanSlot,
                                                   new int[0],
                                                   speed,
                                                   true,
