@@ -169,7 +169,8 @@ public final class UnitBuildingFlight {
     }
 
     /**
-     * Turns a grounded flying-capable building into a flying unit and continues with {@link ScrOrderIds#LIFTING_OFF}.
+     * Turns a grounded flying-capable building into a flying unit and continues with {@link ScrOrderIds#LIFTING_OFF}. Any other unit takes its next
+     * queued order, or its idle order when none is queued.
      *
      * @param building         the building executing {@link ScrOrderIds#BUILDING_LIFTOFF}
      * @param instructionLimit the ownership, order and animation budget
@@ -183,7 +184,7 @@ public final class UnitBuildingFlight {
         int abilities = units.getFlags(type);
 
         if (!UnitQueries.isGroundedBuilding(building) || (abilities & UnitTypeFlags.FLYING_BUILDING) == 0) {
-            this.game.getOrders().completeOrder(building, instructionLimit);
+            this.game.getOrders().completeOrderToIdle(building, instructionLimit);
 
             return;
         }

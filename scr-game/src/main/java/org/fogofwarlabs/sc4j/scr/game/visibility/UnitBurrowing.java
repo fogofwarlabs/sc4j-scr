@@ -342,11 +342,7 @@ public final class UnitBurrowing {
                 unit.setPrimaryOrderState(UNBURROWING_STATE_FINISHED);
             }
         } else if (unit.getPrimaryOrderState() == UNBURROWING_STATE_FINISHED) {
-            if (unit.getFirstOrder() == null) {
-                this.game.getOrders().queueReplacingSameOrders(unit, units.getReturnToIdleOrder(unit.getUnitId()), null, 0, 0, ScrUnitIds.NONE);
-            }
-
-            this.game.getOrders().completeOrder(unit, instructionLimit);
+            this.game.getOrders().completeOrderToIdle(unit, instructionLimit);
         }
     }
 
