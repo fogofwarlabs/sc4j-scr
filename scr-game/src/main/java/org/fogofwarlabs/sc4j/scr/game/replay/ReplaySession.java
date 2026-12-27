@@ -1146,7 +1146,7 @@ public final class ReplaySession implements PlaybackInputs, ReplayEnd, TickListe
             return;
         }
 
-        ring.sampleDrawing(this.game);
+        ring.sampleDrawing();
         ring.update(this.game);
     }
 
