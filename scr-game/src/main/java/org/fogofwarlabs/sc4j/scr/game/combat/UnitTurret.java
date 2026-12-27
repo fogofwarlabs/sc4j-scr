@@ -6,6 +6,7 @@ import org.fogofwarlabs.sc4j.scr.content.ScrTechIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
 import org.fogofwarlabs.sc4j.scr.game.ai.ComputerPlayerPhase;
+import org.fogofwarlabs.sc4j.scr.game.ai.ComputerUnitRecord;
 import org.fogofwarlabs.sc4j.scr.game.frame.UnitPhase;
 import org.fogofwarlabs.sc4j.scr.game.movement.FlingyMotionUtils;
 import org.fogofwarlabs.sc4j.scr.game.movement.FlingyMovementFlags;
@@ -500,7 +501,16 @@ public final class UnitTurret {
     }
 
     private void finishSiegeTransition(@NotNull Unit unit, @NotNull Unit turret, int instructionLimit) {
-        this.game.getOrders().completeOrder(unit, instructionLimit);
+        ComputerUnitRecord record = unit.getComputerRecord();
+
+        // A newly sieged guard draws its Guard timer on this frame. Returning through ComputerAI delays that draw until the next frame.
+        if (unit.getUnitId() == ScrUnitIds.TERRAN_SIEGE_TANK_SIEGE_MODE && record != null &&
+            record.getKind() == ComputerUnitRecord.KIND_GUARD && unit.getFirstOrder() == null) {
+            this.game.getOrders().completeOrderToIdle(unit, instructionLimit);
+        } else {
+            this.game.getOrders().completeOrder(unit, instructionLimit);
+        }
+
         this.game.getOrders().completeOrder(turret, instructionLimit);
     }
 
