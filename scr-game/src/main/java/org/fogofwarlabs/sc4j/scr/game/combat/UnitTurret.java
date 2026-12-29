@@ -6,6 +6,7 @@ import org.fogofwarlabs.sc4j.scr.content.ScrTechIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
 import org.fogofwarlabs.sc4j.scr.game.ai.ComputerPlayerPhase;
+import org.fogofwarlabs.sc4j.scr.game.ai.ComputerUnitRecord;
 import org.fogofwarlabs.sc4j.scr.game.frame.UnitPhase;
 import org.fogofwarlabs.sc4j.scr.game.movement.FlingyMotionUtils;
 import org.fogofwarlabs.sc4j.scr.game.movement.FlingyMovementFlags;
@@ -485,7 +486,7 @@ public final class UnitTurret {
     }
 
     /**
-     * Continues the queued order or returns to idle at the current target position.
+     * Continues the queued order, resumes the military AI, or returns to idle at the current target position.
      *
      * @param unit             the sieged tank
      * @param instructionLimit the order budget
@@ -495,6 +496,11 @@ public final class UnitTurret {
         if (unit.getFirstOrder() != null) {
             unit.setUserActionFlags(unit.getUserActionFlags() | Unit.USER_ACTION_ORDER_DONE);
             this.game.getOrders().activateNext(unit, instructionLimit);
+        } else if (unit.getUnitId() == ScrUnitIds.TERRAN_SIEGE_TANK_SIEGE_MODE &&
+                   unit.getComputerRecord() != null && unit.getComputerRecord().getKind() == ComputerUnitRecord.KIND_MILITARY) {
+            // When Watch Target ends, resume the military AI directly. Guard would
+            // roll an idle timer before the tank can choose its next region order.
+            this.game.getOrders().completeOrder(unit, instructionLimit);
         } else {
             this.game.getOrders().issue(unit,
                                         this.game.requireGameData().getUnitTypes().getReturnToIdleOrder(unit.getUnitId()),
