@@ -464,8 +464,7 @@ public final class UnitTurret {
     }
 
     /**
-     * Runs the sieged tank's attack order while its turret fires: stops watching a target that cannot be attacked, or one out of sight or range,
-     * returning to idle at the target position.
+     * Stops watching a target the sieged tank can no longer attack or reach.
      *
      * @param unit             the sieged tank
      * @param instructionLimit the order budget
@@ -486,20 +485,21 @@ public final class UnitTurret {
     }
 
     /**
-     * Continues the queued order, resumes the military AI, or returns to idle at the current target position.
+     * Continues the queued order, resumes computer control, or returns to idle at the last target position.
      *
      * @param unit             the sieged tank
      * @param instructionLimit the order budget
      * @throws NullPointerException if the world was built without game data
      */
     private void finishOrderAtTarget(@NotNull Unit unit, int instructionLimit) {
+        ComputerUnitRecord record = unit.getComputerRecord();
+
         if (unit.getFirstOrder() != null) {
             unit.setUserActionFlags(unit.getUserActionFlags() | Unit.USER_ACTION_ORDER_DONE);
             this.game.getOrders().activateNext(unit, instructionLimit);
-        } else if (unit.getUnitId() == ScrUnitIds.TERRAN_SIEGE_TANK_SIEGE_MODE &&
-                   unit.getComputerRecord() != null && unit.getComputerRecord().getKind() == ComputerUnitRecord.KIND_MILITARY) {
-            // When Watch Target ends, resume the military AI directly. Guard would
-            // roll an idle timer before the tank can choose its next region order.
+        } else if (unit.getUnitId() == ScrUnitIds.TERRAN_SIEGE_TANK_SIEGE_MODE && record != null &&
+                   (record.getKind() == ComputerUnitRecord.KIND_MILITARY || record.getKind() == ComputerUnitRecord.KIND_GUARD)) {
+            // Let ComputerAI choose the next order. Entering Guard here draws its random timer too early.
             this.game.getOrders().completeOrder(unit, instructionLimit);
         } else {
             this.game.getOrders().issue(unit,

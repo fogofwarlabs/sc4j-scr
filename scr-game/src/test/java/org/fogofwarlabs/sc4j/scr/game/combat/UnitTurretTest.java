@@ -80,11 +80,11 @@ final class UnitTurretTest {
     /**
      * Creates a sieged tank whose watched target has disappeared, leaving its last position.
      */
-    private static @NotNull Unit createWatchingTank(@NotNull Game game, int positionX, int owner) {
-        Unit tank = RunningGameScenario.createUnit(game, ScrUnitIds.TERRAN_SIEGE_TANK_SIEGE_MODE, positionX, TANK_Y, owner);
+    private static @NotNull Unit createWatchingTank(@NotNull Game game, int owner) {
+        Unit tank = RunningGameScenario.createUnit(game, ScrUnitIds.TERRAN_SIEGE_TANK_SIEGE_MODE, TANK_X, TANK_Y, owner);
 
         tank.setPrimaryOrder(ScrOrderIds.WATCH_TARGET);
-        tank.setOrderTargetX(positionX);
+        tank.setOrderTargetX(TANK_X);
         tank.setOrderTargetY(TARGET_Y);
         Assertions.assertNull(tank.getOrderTargetUnit());
         Assertions.assertNull(tank.getFirstOrder());
@@ -92,8 +92,8 @@ final class UnitTurretTest {
         return tank;
     }
 
-    private static @NotNull Unit createWatchingComputerTank(@NotNull Game game, int positionX, int recordKind) {
-        Unit tank = createWatchingTank(game, positionX, RunningGameScenario.COMPUTER);
+    private static @NotNull Unit createWatchingComputerTank(@NotNull Game game, int recordKind) {
+        Unit tank = createWatchingTank(game, RunningGameScenario.COMPUTER);
 
         tank.setComputerRecord(ComputerUnitRecordScenario.takeFreeRecord(game.requireComputerPlayerPhase(), recordKind));
 
@@ -145,12 +145,13 @@ final class UnitTurretTest {
         }
     }
 
-    @Test
-    void military_tank_resumes_computer_ai_as_soon_as_it_loses_its_target(@NotNull InstallationTestResources resources) throws IOException {
+    @ParameterizedTest
+    @ValueSource(ints = {ComputerUnitRecord.KIND_MILITARY, ComputerUnitRecord.KIND_GUARD})
+    void tank_resumes_computer_ai_when_it_loses_its_target(int recordKind, @NotNull InstallationTestResources resources) throws IOException {
         try (ReplayRuntime runtime = RunningGameScenario.start(resources.getGameData())) {
             RunningGameScenario.runInCommandDispatch(runtime, () -> {
                 Game game = runtime.getGame();
-                Unit tank = createWatchingComputerTank(game, TANK_X, ComputerUnitRecord.KIND_MILITARY);
+                Unit tank = createWatchingComputerTank(game, recordKind);
 
                 game.getUnitTurret().updateWatchTarget(tank, RunningGameScenario.INSTRUCTION_LIMIT);
 
@@ -160,12 +161,13 @@ final class UnitTurretTest {
         }
     }
 
-    @Test
-    void military_tank_takes_a_queued_order_before_resuming_computer_ai(@NotNull InstallationTestResources resources) throws IOException {
+    @ParameterizedTest
+    @ValueSource(ints = {ComputerUnitRecord.KIND_MILITARY, ComputerUnitRecord.KIND_GUARD})
+    void queued_unsiege_precedes_computer_ai(int recordKind, @NotNull InstallationTestResources resources) throws IOException {
         try (ReplayRuntime runtime = RunningGameScenario.start(resources.getGameData())) {
             RunningGameScenario.runInCommandDispatch(runtime, () -> {
                 Game game = runtime.getGame();
-                Unit tank = createWatchingComputerTank(game, TANK_X, ComputerUnitRecord.KIND_MILITARY);
+                Unit tank = createWatchingComputerTank(game, recordKind);
 
                 game.getOrders().queueBack(tank, ScrOrderIds.UNSIEGING, null, TANK_X, TANK_Y, ScrUnitIds.NONE);
 
@@ -178,20 +180,17 @@ final class UnitTurretTest {
     }
 
     @Test
-    void player_and_guard_tanks_return_to_idle_at_the_last_target_position(@NotNull InstallationTestResources resources) throws IOException {
+    void player_tank_returns_to_idle_at_the_last_target_position(@NotNull InstallationTestResources resources) throws IOException {
         try (ReplayRuntime runtime = RunningGameScenario.start(resources.getGameData())) {
             RunningGameScenario.runInCommandDispatch(runtime, () -> {
                 Game game = runtime.getGame();
-                Unit player = createWatchingTank(game, TANK_X, RunningGameScenario.HUMAN);
-                Unit guard = createWatchingComputerTank(game, SECOND_TANK_X, ComputerUnitRecord.KIND_GUARD);
+                Unit tank = createWatchingTank(game, RunningGameScenario.HUMAN);
 
-                for (Unit tank : new Unit[]{player, guard}) {
-                    game.getUnitTurret().updateWatchTarget(tank, RunningGameScenario.INSTRUCTION_LIMIT);
+                game.getUnitTurret().updateWatchTarget(tank, RunningGameScenario.INSTRUCTION_LIMIT);
 
-                    assertIdle(game, tank);
-                    Assertions.assertEquals(tank.getPositionX(), tank.getOrderTargetX());
-                    Assertions.assertEquals(TARGET_Y, tank.getOrderTargetY());
-                }
+                assertIdle(game, tank);
+                Assertions.assertEquals(TANK_X, tank.getOrderTargetX());
+                Assertions.assertEquals(TARGET_Y, tank.getOrderTargetY());
             });
         }
     }
