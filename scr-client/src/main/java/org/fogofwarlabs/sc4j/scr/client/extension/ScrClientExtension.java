@@ -3,18 +3,22 @@ package org.fogofwarlabs.sc4j.scr.client.extension;
 import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.engine.client.console.ConsoleCommandRegistry;
 import org.fogofwarlabs.sc4j.engine.mod.ModContext;
+import org.fogofwarlabs.sc4j.manifest.settings.SettingDefinition;
+import org.fogofwarlabs.sc4j.scr.client.configuration.ScrLaunchOptions;
 import org.fogofwarlabs.sc4j.scr.client.world.ScrPresentation;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrDialogControlUtils;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrDialogImportUtils;
+import org.fogofwarlabs.sc4j.scr.game.extension.ScrRunListener;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.List;
 import java.util.Locale;
 import java.util.function.Supplier;
 
 /**
  * Extends the client of the SC:R mod: how it shows map texts and the texts of other players, the texts of the mod's own dialog controls, the
- * slots its single-player create screen offers, the keys its chat line takes, and its slash commands.
+ * slots its single-player create screen offers, the keys its chat line takes, its slash commands and its launch options.
  * <p>
  * A mod built from the SC:R mod's sources adds an implementation with a public no-argument constructor and names it in the resource
  * {@code META-INF/services/org.fogofwarlabs.sc4j.scr.client.extension.ScrClientExtension} of its jar; {@link ScrClientExtensionUtils} asks
@@ -79,5 +83,15 @@ public interface ScrClientExtension {
      * @param game     supplies the presentation state of the running game, live or a replay, or {@code null} while none runs
      */
     default void registerCommands(@NotNull ConsoleCommandRegistry registry, @NotNull Supplier<@Nullable ScrPresentation> game) {
+    }
+
+    /**
+     * Declares launch options of the mod behind the client's own ({@link ScrLaunchOptions#SCHEMA}), once, when the mod registers its client. The
+     * game and simulation extensions get their values when the client starts ({@link ScrRunListener#onClientStarted}).
+     *
+     * @return the launch options, whose names differ from those of the client and of the other extensions
+     */
+    default @NotNull List<@NotNull SettingDefinition<?>> getLaunchOptions() {
+        return List.of();
     }
 }

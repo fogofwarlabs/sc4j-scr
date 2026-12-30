@@ -262,15 +262,15 @@ public final class ClientOptions {
      * @param launchOptions the values of the launch options, of {@link ScrLaunchOptions#SCHEMA}
      * @param replayPath    the replay of the launch request, or {@code null} for none
      * @param inputScripted whether an input script of the launch request feeds the client's input, which ends a hidden run as a player would
+     * @param hidden        whether the launch request hides the client's window
      * @param layout        the client root and its folders
      * @param run           the store of the run's options ({@link ScrOptions}) and engine settings (vertical sync, window mode) that the client starts from and keeps the menus' choices in, or {@code null} for a client without a run
      * @return the created {@link ClientOptions} instance
      * @throws IllegalArgumentException if a launch option needs or excludes another one, or a value of a composite form is out of its range
      */
     public static @NotNull ClientOptions create(@NotNull SettingValues launchOptions, @Nullable LocalFile replayPath, boolean inputScripted,
-                                                @NotNull InstallLayout layout,
+                                                boolean hidden, @NotNull InstallLayout layout,
                                                 @Nullable OptionStore run) {
-        boolean hidden = isSet(launchOptions, ScrLaunchOptions.HIDDEN);
         boolean help = isSet(launchOptions, ScrLaunchOptions.HELP);
         Integer frames = launchOptions.find(ScrLaunchOptions.FRAMES.getKey());
         int frameLimit = frames != null ? frames : isSet(launchOptions, ScrLaunchOptions.SMOKE) ? SMOKE_FRAME_LIMIT : 0;

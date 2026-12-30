@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.scr.game.extension;
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
 import org.fogofwarlabs.sc4j.engine.mod.ModContext;
 import org.fogofwarlabs.sc4j.engine.mod.ModRun;
+import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.ArrayList;
@@ -65,11 +66,12 @@ public final class ScrExtensionRunUtils {
     /**
      * Tells every extension that the client of the run starts ({@link ScrRunListener#onClientStarted}), in list order.
      *
-     * @param run the run
+     * @param run           the run
+     * @param launchOptions the values of the launch options, those of the client extensions included
      */
-    public static void startClient(@NotNull ModRun run) {
+    public static void startClient(@NotNull ModRun run, @NotNull SettingValues launchOptions) {
         for (ScrRunListener listener : LISTENERS) {
-            listener.onClientStarted(run);
+            listener.onClientStarted(run, launchOptions);
         }
     }
 

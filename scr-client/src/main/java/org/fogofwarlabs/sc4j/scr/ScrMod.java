@@ -17,7 +17,6 @@ import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.BuildInfo;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.GameLocaleUtils;
 import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceProvider;
-import org.fogofwarlabs.sc4j.scr.extension.ScrToolExtensionUtils;
 import org.fogofwarlabs.sc4j.scr.game.extension.ScrExtensionRunUtils;
 import org.fogofwarlabs.sc4j.scr.game.replay.ScrReplayFormat;
 import org.fogofwarlabs.sc4j.scr.game.save.SaveGameKind;
@@ -51,9 +50,8 @@ import java.util.HexFormat;
  * <p>
  * The text language is the locale of the setting {@value #LOCALE_SETTING} when the installation has it, else English; the setting's default is
  * the option of the user's locale ({@link ModContext#getLocale}), else English. The client shows map texts and the texts of other players as
- * the client extensions of the mod's jar choose ({@link ScrClientExtensionUtils}); the mod's command line tools are those of its tool
- * extensions ({@link ScrToolExtensionUtils}). The game and simulation extensions of the mod's jar hear the run open with the run's context,
- * the client start and the run close ({@link ScrExtensionRunUtils}).
+ * the client extensions of the mod's jar choose ({@link ScrClientExtensionUtils}). The game and simulation extensions of the mod's jar hear the
+ * run open with the run's context, the client start and the run close ({@link ScrExtensionRunUtils}).
  */
 public final class ScrMod implements Mod {
     /**
@@ -122,13 +120,10 @@ public final class ScrMod implements Mod {
 
         registration.addIdentityData(buildInfo.getVersion().getBytes(StandardCharsets.UTF_8));
         registration.registerResourceProvider(installation.getResources());
-        registration.registerClient(client -> {
-            ScrExtensionRunUtils.startClient(client.getRun());
-
-            return ScrClientScene.create(client, installation, locale, textPresenter, describeBuild(client.getRun().getIdentity()));
-        });
+        registration.registerClient(client -> ScrClientScene.create(client, installation, locale, textPresenter,
+                                                                    describeBuild(client.getRun().getIdentity())));
         registration.registerOptions(ScrOptions.SCHEMA);
-        registration.registerLaunchOptions(ScrLaunchOptions.SCHEMA, ScrLaunchOptions.ALIASES);
+        registration.registerLaunchOptions(ScrClientExtensionUtils.createLaunchSchema(), ScrLaunchOptions.ALIASES);
 
         Game.register(registration.getGameDefinition());
         data.registerContent(registration.getGameDefinition());
@@ -147,8 +142,6 @@ public final class ScrMod implements Mod {
         for (SaveGameKind kind : SaveGameKind.values()) {
             registration.registerSaveFormat(identity -> new ScrSaveFormat(kind));
         }
-
-        ScrToolExtensionUtils.registerTools(registration);
     }
 
 
@@ -173,9 +166,9 @@ public final class ScrMod implements Mod {
      * @implSpec Reads the {@code .build.info} of the installation and refuses every build other than {@value #SUPPORTED_BUILD}; then opens the
      *         installation and its data, adds the installation's build version to the identity, registers the installation's resource provider,
      *         the client scene with the text presenter of the mod's client extensions, the client's options ({@link ScrOptions}), the SC:R
-     *         simulation and the content of the installation's data, the playback games, the native replay format, the native save format
-     *         of each {@link SaveGameKind} and the tools of the mod's tool extensions ({@link ScrToolExtensionUtils}); then tells the game and the
-     *         simulation extensions that the run opens. The installation is closed again if the registration or an extension fails.
+     *         simulation and the content of the installation's data, the playback games, the native replay format and the native save format
+     *         of each {@link SaveGameKind}; then tells the game and the simulation extensions that the run opens. The installation is closed
+     *         again if the registration or an extension fails.
      */
     @Override
     public void load(@NotNull ModContext context, @NotNull ModRegistration registration) throws ModException {

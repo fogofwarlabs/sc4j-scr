@@ -2,18 +2,25 @@ package org.fogofwarlabs.sc4j.scr.client.extension;
 
 import org.fogofwarlabs.sc4j.engine.client.console.ConsoleCommand;
 import org.fogofwarlabs.sc4j.engine.client.console.ConsoleCommandRegistry;
+import org.fogofwarlabs.sc4j.manifest.settings.SettingDefinition;
+import org.fogofwarlabs.sc4j.manifest.settings.StringSetting;
+import org.fogofwarlabs.sc4j.manifest.text.LocalizedText;
+import org.fogofwarlabs.sc4j.scr.client.configuration.ScrLaunchOptions;
 import org.fogofwarlabs.sc4j.scr.client.world.ScrPresentation;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrDialogControlUtils;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrDialogImportUtils;
+import org.fogofwarlabs.sc4j.scr.game.extension.ScrRunListener;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.function.Supplier;
 
 /**
- * A client extension of the tests, named by the service file of the tests, that gives one keyed text in English and Korean, registers one command
- * and creates no text presenter.
+ * A client extension of the tests, named by the service file of the tests, that gives one keyed text in English and Korean, registers one command,
+ * declares one launch option and creates no text presenter.
  */
 public final class TextGivingClientExtension implements ScrClientExtension {
     /**
@@ -37,6 +44,12 @@ public final class TextGivingClientExtension implements ScrClientExtension {
      * The reply of the command while no game runs.
      */
     public static final @NotNull String NO_GAME_REPLY = "No game.";
+
+    /**
+     * The launch option the extension declares.
+     */
+    public static final @NotNull StringSetting LAUNCH_OPTION = new StringSetting("test-option", LocalizedText.of(Map.of("en", "Test option")), null,
+                                                                                 false, null, null, null);
 
     private static final @NotNull String GAME_REPLY = "A game.";
     private static final @NotNull String KOREAN_LANGUAGE = "ko";
@@ -84,5 +97,16 @@ public final class TextGivingClientExtension implements ScrClientExtension {
     public void registerCommands(@NotNull ConsoleCommandRegistry registry, @NotNull Supplier<@Nullable ScrPresentation> game) {
         registry.register(ConsoleCommand.of(COMMAND_NAME, "", "tell whether a game runs")
                                         .whenEmpty("tell whether a game runs", arguments -> game.get() == null ? NO_GAME_REPLY : GAME_REPLY));
+    }
+
+    /**
+     * Declares launch options of the mod behind the client's own ({@link ScrLaunchOptions#SCHEMA}), once, when the mod registers its client. The
+     * game and simulation extensions get their values when the client starts ({@link ScrRunListener#onClientStarted}).
+     *
+     * @return {@link #LAUNCH_OPTION}
+     */
+    @Override
+    public @NotNull List<@NotNull SettingDefinition<?>> getLaunchOptions() {
+        return List.of(LAUNCH_OPTION);
     }
 }

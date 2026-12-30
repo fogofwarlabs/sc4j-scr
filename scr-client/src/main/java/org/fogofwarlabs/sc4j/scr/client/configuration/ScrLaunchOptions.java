@@ -54,7 +54,6 @@ public final class ScrLaunchOptions {
     private static final @NotNull DecimalPair MINIMUM_POINTER = new DecimalPair(0, 0);
 
     static final @NotNull BooleanSetting SMOKE = flag("smoke", "Smoke run (120 frames)");
-    static final @NotNull BooleanSetting HIDDEN = flag("hidden", "Hidden window");
     static final @NotNull DecimalSetting CONTENT_SCALE = decimal("content-scale", "Content scale of the hidden window");
     static final @NotNull IntegerSetting FRAMES = number("frames", "Frames to run", 1, null);
     static final @NotNull BooleanSetting HELP = flag("help", "Help");
@@ -129,7 +128,7 @@ public final class ScrLaunchOptions {
      * The launch options schema of the SC:R client.
      */
     public static final @NotNull SettingsSchema SCHEMA = SettingsSchema.of(List.of(
-            SMOKE, HIDDEN, CONTENT_SCALE, FRAMES, HELP,
+            SMOKE, CONTENT_SCALE, FRAMES, HELP,
             DATA, LOCALE, SCREENSHOT, LOG_LEVEL,
             PREVIEW_STEPS, FOCUS_UNIT, UNIT_FRAME, MIRROR_UNIT, IMAGE_ANIMATION, IMAGE_STEPS, INSPECT_MAP, MAP_COMPATIBILITY,
             PLAY, SPEED, SEEK, CAMERA, ZOOM, CONSOLE,

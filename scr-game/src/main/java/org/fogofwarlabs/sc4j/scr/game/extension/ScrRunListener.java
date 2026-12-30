@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.scr.game.extension;
 
 import org.fogofwarlabs.sc4j.engine.mod.ModContext;
 import org.fogofwarlabs.sc4j.engine.mod.ModRun;
+import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues;
 import org.jetbrains.annotations.NotNull;
 
 /**
@@ -21,11 +22,12 @@ public interface ScrRunListener {
     }
 
     /**
-     * Called once when the client of the run starts, before it creates a game. A headless task and a tool start no client.
+     * Called once when the client of the run starts, before it creates a game. A task starts no client.
      *
-     * @param run the run
+     * @param run           the run
+     * @param launchOptions the values of the launch options, those of the client extensions included
      */
-    default void onClientStarted(@NotNull ModRun run) {
+    default void onClientStarted(@NotNull ModRun run, @NotNull SettingValues launchOptions) {
     }
 
     /**

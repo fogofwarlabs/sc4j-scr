@@ -24,9 +24,11 @@ import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesException;
 import org.fogofwarlabs.sc4j.scr.client.configuration.ClientOptions;
 import org.fogofwarlabs.sc4j.scr.client.configuration.InstallLayout;
 import org.fogofwarlabs.sc4j.scr.client.configuration.ScrLaunchOptions;
+import org.fogofwarlabs.sc4j.scr.client.extension.ScrClientExtensionUtils;
 import org.fogofwarlabs.sc4j.scr.client.extension.ScrTextPresenter;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.InputMethod;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.ScrDialog;
+import org.fogofwarlabs.sc4j.scr.game.extension.ScrExtensionRunUtils;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -78,7 +80,7 @@ public abstract class ScrClientScene implements ClientScene {
         savedValues.putAll(request.getOptions().toSavedValues());
 
         try {
-            launchOptions = SettingValues.resolve(ScrLaunchOptions.SCHEMA, savedValues);
+            launchOptions = SettingValues.resolve(ScrClientExtensionUtils.createLaunchSchema(), savedValues);
         } catch (SettingValuesException exception) {
             throw ModException.create(exception, "The SC:R client cannot start with the launch options {0}: {1}",
                                       savedValues, exception.getMessage());
@@ -87,12 +89,13 @@ public abstract class ScrClientScene implements ClientScene {
         ModContext context = client.getRun().getContext();
 
         ClientOptions.settlePermissions(launchOptions, context);
+        ScrExtensionRunUtils.startClient(client.getRun(), launchOptions);
 
         ReplayRequest replay = request.findReplay();
         BeaconLink beaconLink = client.getRun().getServices().findBeaconLink();
         InstallLayout layout = InstallLayout.of(context.getFiles());
         Main main = Main.create(client.getPlatform(), client.getRun(), layout, installation, beaconLink, textPresenter, build, launchOptions,
-                                replay == null ? null : replay.getFile(), request.isInputScripted());
+                                replay == null ? null : replay.getFile(), request.isInputScripted(), request.isHidden());
 
         return new GameScene(main);
     }

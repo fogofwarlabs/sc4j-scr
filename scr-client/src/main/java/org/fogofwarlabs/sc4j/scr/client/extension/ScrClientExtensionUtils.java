@@ -3,17 +3,21 @@ package org.fogofwarlabs.sc4j.scr.client.extension;
 import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.engine.client.console.ConsoleCommandRegistry;
 import org.fogofwarlabs.sc4j.engine.mod.ModContext;
+import org.fogofwarlabs.sc4j.manifest.settings.SettingDefinition;
+import org.fogofwarlabs.sc4j.manifest.settings.SettingsSchema;
+import org.fogofwarlabs.sc4j.scr.client.configuration.ScrLaunchOptions;
 import org.fogofwarlabs.sc4j.scr.client.world.ScrPresentation;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.ServiceLoader;
 import java.util.function.Supplier;
 
 /**
- * Creates the text presenter, finds the texts, asks the slot and chat key rules and registers the slash commands of the
+ * Creates the text presenter, finds the texts, asks the slot and chat key rules, registers the slash commands and lists the launch options of the
  * {@link ScrClientExtension} implementations that the jar of the running mod names. They are found once per class loader, with the class
  * loader of {@link ScrClientExtension}; a mod jar in its own class loader finds its own implementations.
  */
@@ -91,6 +95,23 @@ public final class ScrClientExtensionUtils {
         for (ScrClientExtension extension : EXTENSIONS) {
             extension.registerCommands(registry, game);
         }
+    }
+
+    /**
+     * Creates the launch options schema of the running mod: the client's own options ({@link ScrLaunchOptions#SCHEMA}), then those of every
+     * extension in extension order ({@link ScrClientExtension#getLaunchOptions()}).
+     *
+     * @return the created schema
+     * @throws IllegalArgumentException if two options have the same name
+     */
+    public static @NotNull SettingsSchema createLaunchSchema() {
+        List<SettingDefinition<?>> definitions = new ArrayList<>(ScrLaunchOptions.SCHEMA.getDefinitions());
+
+        for (ScrClientExtension extension : EXTENSIONS) {
+            definitions.addAll(extension.getLaunchOptions());
+        }
+
+        return SettingsSchema.of(definitions);
     }
 
     private ScrClientExtensionUtils() {

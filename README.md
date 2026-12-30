@@ -73,11 +73,10 @@ Mod arguments follow `--` on the runtime command line, for example `.\gradlew.ba
 | `--computer <races>` | races of the computer slots, comma-separated |
 | `--game-speed <speed>` | game speed, `0` (Slowest) to `6` (Fastest) |
 | `--lan` | hosts the map as a LAN game on UDP port 6118 and starts it once the lobby's start checks pass; excludes `--slot` and `--name` |
-| `--hidden` | runs the client without a window; needs `--smoke`, `--frames <count>` or the runtime's `--input-script <file>` |
 
 A game started with `--lan` runs with the rules of a multiplayer game. The lobby takes the local race and, in melee, the computer slots of `--computer`. A map the client cannot host shows the create game error, then the LAN game list.
 
-A hidden run with an input script plays on as a player's game does, through the end of the game and the score screen.
+The runtime's `--hidden`, before `--`, runs the client without showing its window and without sound; it needs `--smoke`, `--frames <count>` or the runtime's `--input-script <file>`. A hidden run with an input script plays on as a player's game does, through the end of the game and the score screen.
 
 ## Tests
 
