@@ -6,7 +6,6 @@ import org.fogofwarlabs.sc4j.scr.content.ScrTechIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
 import org.fogofwarlabs.sc4j.scr.game.ai.ComputerPlayerPhase;
-import org.fogofwarlabs.sc4j.scr.game.ai.ComputerUnitRecord;
 import org.fogofwarlabs.sc4j.scr.game.frame.UnitPhase;
 import org.fogofwarlabs.sc4j.scr.game.movement.FlingyMotionUtils;
 import org.fogofwarlabs.sc4j.scr.game.movement.FlingyMovementFlags;
@@ -464,7 +463,7 @@ public final class UnitTurret {
     }
 
     /**
-     * Stops watching a target the sieged tank can no longer attack or reach.
+     * Runs the sieged tank's attack order while its turret fires: stops watching a target that cannot be attacked, or one out of sight or range.
      *
      * @param unit             the sieged tank
      * @param instructionLimit the order budget
@@ -485,22 +484,18 @@ public final class UnitTurret {
     }
 
     /**
-     * Continues the queued order, resumes computer control, or returns to idle at the last target position.
+     * Activates the queued order. With an empty queue, a unit with a computer record returns to {@link ScrOrderIds#COMPUTER_AI} and any other unit
+     * returns to idle at the last target position.
      *
      * @param unit             the sieged tank
      * @param instructionLimit the order budget
      * @throws NullPointerException if the world was built without game data
      */
     private void finishOrderAtTarget(@NotNull Unit unit, int instructionLimit) {
-        ComputerUnitRecord record = unit.getComputerRecord();
-
         if (unit.getFirstOrder() != null) {
-            unit.setUserActionFlags(unit.getUserActionFlags() | Unit.USER_ACTION_ORDER_DONE);
             this.game.getOrders().activateNext(unit, instructionLimit);
-        } else if (unit.getUnitId() == ScrUnitIds.TERRAN_SIEGE_TANK_SIEGE_MODE && record != null &&
-                   (record.getKind() == ComputerUnitRecord.KIND_MILITARY || record.getKind() == ComputerUnitRecord.KIND_GUARD)) {
-            // Let ComputerAI choose the next order. Entering Guard here draws its random timer too early.
-            this.game.getOrders().completeOrder(unit, instructionLimit);
+        } else if (unit.getComputerRecord() != null) {
+            this.game.getOrders().returnToIdle(unit, instructionLimit);
         } else {
             this.game.getOrders().issue(unit,
                                         this.game.requireGameData().getUnitTypes().getReturnToIdleOrder(unit.getUnitId()),
