@@ -251,7 +251,7 @@ final class CommandInputTest {
 
             Assertions.assertEquals(MOVE_UNLOAD_ORDER, mode.getUnitTargetOrder());
             Assertions.assertEquals(MOVE_UNLOAD_ORDER, mode.getGroundTargetOrder());
-            Assertions.assertEquals(MOVE_UNLOAD_ORDER, mode.getAlternateOrder());
+            Assertions.assertEquals(MOVE_UNLOAD_ORDER, mode.getObscuredTargetOrder());
 
             if (clickUnit) {
                 targetHandle[0] = pool.getHandle(target.getIndex());

@@ -79,6 +79,7 @@ final class WorldInterfaceTest {
     private static final int RIGHT_CLICK_PAYLOAD_BYTES = 11;
     private static final int TARGET_HANDLE_OFFSET = 4;
     private static final int TARGET_TYPE_OFFSET = 8;
+    private static final int TARGET_ORDER_OFFSET = 10;
 
     /**
      * The offset of the first unit handle in a selection payload, after the unit count byte.
@@ -116,7 +117,13 @@ final class WorldInterfaceTest {
     private static final int WORKER_BUTTON_SET = 7;
 
     private static final int BYTE_MASK = 0xFF;
+    private static final int FIRST_PLAYER_VISION_MASK = 1;
     private static final int ALL_PLAYER_VISION_MASK = 0xFF;
+
+    /**
+     * 250 energy in 1/256 points.
+     */
+    private static final int FULL_ENERGY = 250 << Byte.SIZE;
 
     private static final int PLACEMENT_HALF_DIVISOR = 2;
     private static final int SUPPLY_DEPOT_TYPE = 109;
@@ -178,6 +185,42 @@ final class WorldInterfaceTest {
 
     private static @NotNull ClientSession startAtInteractionFrame() throws IOException {
         return ClientReplayScenario.start(GameTestResources.REPLAY_TVT_BAEKDUDAEGAN, INTERACTION_FRAME);
+    }
+
+    /**
+     * Takes player 1's Command Center out of player 0's vision, which leaves a remembered building at its position.
+     */
+    private static @NotNull SpriteEffect rememberCommandCenter(@NotNull Game game) {
+        GameFrame frame = game.getFrame();
+
+        Assertions.assertNotNull(frame);
+
+        SpriteEffectPool remembered = frame.getSecondarySpriteEffects();
+        int rememberedCount = remembered.getAllocatedCount();
+        Unit enemy = ClientReplayScenario.findCompletedUnits(game, 1, COMMAND_CENTER).getFirst();
+        Sprite enemySprite = enemy.getSpriteOrNull();
+
+        Assertions.assertNotNull(enemySprite);
+
+        enemySprite.setVisibilityFlags(ALL_PLAYER_VISION_MASK);
+        game.getSpriteVisibility().update(enemy, game.getMap(), 1, Integer.MAX_VALUE);
+
+        Assertions.assertEquals(rememberedCount + 1, remembered.getAllocatedCount(), "the Command Center is remembered");
+
+        SpriteEffect ghost = null;
+
+        for (int index = remembered.getFirstActiveIndex(); index != -1; index = remembered.getNextIndex(index)) {
+            SpriteEffect candidate = remembered.getSpriteEffect(index);
+
+            if (candidate.getRememberedUnitTypeId() == COMMAND_CENTER && candidate.getSprite().getX() == enemySprite.getX() &&
+                candidate.getSprite().getY() == enemySprite.getY()) {
+                ghost = candidate;
+            }
+        }
+
+        Assertions.assertNotNull(ghost, "the remembered Command Center lies at its position");
+
+        return ghost;
     }
 
     /**
@@ -758,36 +801,7 @@ final class WorldInterfaceTest {
     void right_click_on_remembered_building_flashes_it_and_sends_its_type() throws IOException {
         try (ClientSession session = startAtInteractionFrame()) {
             Game game = session.getGame();
-            GameFrame frame = game.getFrame();
-
-            Assertions.assertNotNull(frame);
-
-            SpriteEffectPool remembered = frame.getSecondarySpriteEffects();
-            int rememberedCount = remembered.getAllocatedCount();
-            // Player 1's Command Center leaves player 0's vision and creates a remembered fog sprite at its position.
-            Unit enemy = ClientReplayScenario.findCompletedUnits(game, 1, COMMAND_CENTER).getFirst();
-            Sprite enemySprite = enemy.getSpriteOrNull();
-
-            Assertions.assertNotNull(enemySprite);
-
-            enemySprite.setVisibilityFlags(ALL_PLAYER_VISION_MASK);
-            game.getSpriteVisibility().update(enemy, game.getMap(), 1, Integer.MAX_VALUE);
-
-            Assertions.assertEquals(rememberedCount + 1, remembered.getAllocatedCount(), "the Command Center is remembered");
-
-            SpriteEffect ghost = null;
-
-            for (int index = remembered.getFirstActiveIndex(); index != -1; index = remembered.getNextIndex(index)) {
-                SpriteEffect candidate = remembered.getSpriteEffect(index);
-
-                if (candidate.getRememberedUnitTypeId() == COMMAND_CENTER && candidate.getSprite().getX() == enemySprite.getX() &&
-                    candidate.getSprite().getY() == enemySprite.getY()) {
-                    ghost = candidate;
-                }
-            }
-
-            Assertions.assertNotNull(ghost, "the remembered Command Center lies at its position");
-
+            SpriteEffect ghost = rememberCommandCenter(game);
             int type = ghost.getRememberedUnitTypeId();
             Sprite sprite = ghost.getSprite();
             DatTable units = game.requireGameData().getUnits();
@@ -828,6 +842,58 @@ final class WorldInterfaceTest {
             world.expireMarkers(game.getCurrentFrame() + WorldInterface.MARKER_LIFETIME, WorldInterface.MARKER_LIFETIME);
 
             Assertions.assertEquals(1, world.getMarkerCount(), "the flash outlives the move marker");
+        }
+    }
+
+    @Test
+    void target_click_on_remembered_building_sends_the_obscured_order() throws IOException {
+        try (ClientSession session = startAtInteractionFrame()) {
+            Game game = session.getGame();
+            SpriteEffect ghost = rememberCommandCenter(game);
+
+            game.getLocalVision().acceptDialog(FIRST_PLAYER_VISION_MASK, false);
+
+            int mapX = ghost.getSprite().getX();
+            int mapY = ghost.getSprite().getY();
+            ConsoleModel console = new ConsoleModel(new ScrGameView(game), new ScrPresentation(game));
+
+            console.update(0, CommandCard.Perspective.PLAYER, true, GAME_SPEED_SETTING, REPLAY_SPEED);
+
+            RecordingCommandSink sink = new RecordingCommandSink();
+            List<RecordingCommandSink.Command> submitted = sink.getCommands();
+            WorldInterface world = new WorldInterface(console, sink, sink.getCommandTypes(), true, () -> CLOCK_TIME);
+            InterfaceMode mode = console.getMode();
+            Unit worker = ClientReplayScenario.findCompletedUnits(game, 0, TERRAN_WORKER).getFirst();
+
+            worker.setEnergy(FULL_ENERGY);
+            select(console, 0, worker);
+
+            int[][] sentOrders = {
+                    {ScrOrderIds.ATTACK_DEFAULT, ScrOrderIds.ATTACK_MOVE, ScrOrderIds.MOVE_TO_ATTACK},
+                    {ScrOrderIds.REPAIR, ScrOrderIds.MOVE, ScrOrderIds.MOVE_TO_REPAIR},
+                    {ScrOrderIds.FIRE_YAMATO_GUN, ScrOrderIds.FIRE_YAMATO_GUN, ScrOrderIds.MOVE_TO_FIRE_YAMATO_GUN}
+            };
+
+            for (int[] orders : sentOrders) {
+                int obscuredOrder = orders[2];
+
+                mode.startTargeting(orders[0], orders[1], obscuredOrder);
+
+                Assertions.assertEquals(CommandInput.Result.COMMAND, world.handleLeftPress(mapX, mapY, false), "order " + obscuredOrder);
+
+                RecordingCommandSink.Command click = submitted.getLast();
+
+                Assertions.assertEquals(TARGETED_ORDER_OPCODE, click.getOpcode());
+                Assertions.assertEquals(obscuredOrder, click.getPayload()[TARGET_ORDER_OFFSET] & BYTE_MASK);
+                Assertions.assertEquals(COMMAND_CENTER, click.getPayload()[TARGET_TYPE_OFFSET] & BYTE_MASK, "order " + obscuredOrder);
+                Assertions.assertFalse(mode.isTargeting());
+            }
+
+            mode.startTargeting(ScrOrderIds.HARVEST1, ScrOrderIds.MOVE, ScrOrderIds.HARVEST2);
+
+            Assertions.assertEquals(CommandInput.Result.INTERFACE, world.handleLeftPress(mapX, mapY, false));
+            Assertions.assertEquals(sentOrders.length, submitted.size(), "a Command Center cannot be gathered from");
+            Assertions.assertFalse(mode.isTargeting(), "a refused target ends the mode");
         }
     }
 

@@ -263,20 +263,18 @@ public final class WorldInterface implements WorldOverlayState, LocalSelection, 
         }
 
         /**
-         * Issues the targeting mode's order at a pressed point.
+         * Issues the targeting mode's order at a pressed point. A refused target ends the mode without an order.
          *
          * @param issuer the map input's issuer, which submits the order
          * @param target the pressed map point and the unit picked there
          * @param queued whether Shift is held
-         * @return {@code true} if the order was sent and the mode ended, {@code false} if the mode stays (for example a refused target)
+         * @return {@code true} if the mode ended, {@code false} if the mode stays (for example a target a game plugin consumed)
          */
         @Override
         public boolean clickTarget(@NotNull CommandIssuer issuer, @NotNull CommandTarget target, boolean queued) {
-            CommandInput.Result result = WorldInterface.this.clickTarget(issuer, target, queued);
+            WorldInterface.this.pressResult = WorldInterface.this.clickTarget(issuer, target, queued);
 
-            WorldInterface.this.pressResult = result;
-
-            return result == CommandInput.Result.COMMAND;
+            return !WorldInterface.this.console.getMode().isTargeting();
         }
 
         /**
@@ -1030,8 +1028,7 @@ public final class WorldInterface implements WorldOverlayState, LocalSelection, 
     }
 
     /**
-     * Sends the targeting mode's order at a pressed point: the marker or flash first, then with the remembered building's type; an error that
-     * blocks the order keeps the targeting mode, otherwise the order is sent, acknowledged when there was no error.
+     * Places the marker or flash of a pressed point, then sends the targeting mode's order with the type of the remembered building there.
      *
      * @param issuer the issuer of the click
      * @param target the pressed map point and the unit picked there
@@ -1039,16 +1036,36 @@ public final class WorldInterface implements WorldOverlayState, LocalSelection, 
      * @return the effect of the click
      */
     private @NotNull CommandInput.Result clickTarget(@NotNull CommandIssuer issuer, @NotNull CommandTarget target, boolean queued) {
-        InterfaceMode mode = this.console.getMode();
         Unit unit = (Unit) target.findUnit();
         int mapX = target.getX();
         int mapY = target.getY();
-        int order = unit != null ? mode.getUnitTargetOrder() : mode.getGroundTargetOrder();
-        SpriteEffect remembered = this.markClick(mapX, mapY, unit, order);
+        SpriteEffect remembered = this.picker.pickRememberedBuilding(mapX, mapY);
         int fogType = remembered != null ? remembered.getRememberedUnitTypeId() : CommandInput.NO_UNIT_TYPE;
+
+        this.markClick(mapX, mapY, unit, remembered, this.console.getMode().getTargetOrder(unit, fogType));
+
+        return this.sendTargetOrder(issuer, mapX, mapY, unit, fogType, queued);
+    }
+
+    /**
+     * Sends the targeting mode's order at a map point and ends the mode. An error that blocks the order ends the mode without a command; a sent
+     * order is acknowledged when there was no error.
+     *
+     * @param issuer  the issuer of the click
+     * @param mapX    the map x
+     * @param mapY    the map y
+     * @param unit    the clicked unit, or {@code null}
+     * @param fogType the type of the remembered building under the click, or {@link CommandInput#NO_UNIT_TYPE}
+     * @param queued  whether Shift is held
+     * @return the effect of the click
+     */
+    private @NotNull CommandInput.Result sendTargetOrder(@NotNull CommandIssuer issuer,
+                                                         int mapX, int mapY, @Nullable Unit unit, int fogType, boolean queued) {
         TargetValidation.Click click = this.input.checkTargetClick(unit, fogType, mapX, mapY);
 
         if (!click.isSent()) {
+            this.console.getMode().clear();
+
             return CommandInput.Result.INTERFACE;
         }
 
@@ -1298,8 +1315,11 @@ public final class WorldInterface implements WorldOverlayState, LocalSelection, 
         Unit unit = (Unit) target.findUnit();
         int mapX = target.getX();
         int mapY = target.getY();
-        SpriteEffect remembered = this.markClick(mapX, mapY, unit, -1);
+        SpriteEffect remembered = this.picker.pickRememberedBuilding(mapX, mapY);
         int fogType = remembered != null ? remembered.getRememberedUnitTypeId() : CommandInput.NO_UNIT_TYPE;
+
+        this.markClick(mapX, mapY, unit, remembered, -1);
+
         CommandInput.Result result = this.input.rightClick(issuer, mapX, mapY, unit, fogType, queued);
 
         if (result == CommandInput.Result.COMMAND && this.input.checkRightClick(unit)) {
@@ -1355,19 +1375,9 @@ public final class WorldInterface implements WorldOverlayState, LocalSelection, 
      */
     public @NotNull CommandInput.Result handleMinimapTarget(int mapX, int mapY, boolean queued) {
         int order = this.console.getMode().getGroundTargetOrder();
-        TargetValidation.Click click = this.input.checkTargetClick(null, CommandInput.NO_UNIT_TYPE, mapX, mapY);
-
-        if (!click.isSent()) {
-            return CommandInput.Result.INTERFACE;
-        }
-
-        CommandInput.Result result = this.input.clickTarget(this.issuer, mapX, mapY, null, CommandInput.NO_UNIT_TYPE, queued);
+        CommandInput.Result result = this.sendTargetOrder(this.issuer, mapX, mapY, null, CommandInput.NO_UNIT_TYPE, queued);
 
         this.addMarker(mapX, mapY, null, null, order);
-
-        if (result == CommandInput.Result.COMMAND && click.getError() == CommandErrorEvents.NO_ERROR_TEXT) {
-            this.acknowledge();
-        }
 
         return result;
     }
@@ -2047,7 +2057,7 @@ public final class WorldInterface implements WorldOverlayState, LocalSelection, 
             return;
         }
 
-        this.markClick(rallyMapX, rallyMapY, null, -1);
+        this.markClick(rallyMapX, rallyMapY, null, this.picker.pickRememberedBuilding(rallyMapX, rallyMapY), -1);
     }
 
     private @NotNull CommandInput.Result submitSelection(int opcode, @NotNull List<Unit> units) {
@@ -2150,14 +2160,13 @@ public final class WorldInterface implements WorldOverlayState, LocalSelection, 
      * Flashes a remembered building under the point before considering a clicked unit, otherwise creates a ground marker. A flash sets the sprite's
      * flash timer to {@link #FLASH_TIMER}; the game's flash update shows its solid circle.
      *
-     * @param mapX   the map x
-     * @param mapY   the map y
-     * @param target the clicked unit, or {@code null}
-     * @param order  the order the click issued, or {@code -1}
-     * @return the remembered building under the point, or {@code null}
+     * @param mapX       the map x
+     * @param mapY       the map y
+     * @param target     the clicked unit, or {@code null}
+     * @param remembered the remembered building under the point, or {@code null}
+     * @param order      the order the click issued, or {@code -1}
      */
-    private @Nullable SpriteEffect markClick(int mapX, int mapY, @Nullable Unit target, int order) {
-        SpriteEffect remembered = this.picker.pickRememberedBuilding(mapX, mapY);
+    private void markClick(int mapX, int mapY, @Nullable Unit target, @Nullable SpriteEffect remembered, int order) {
         Sprite flashed = remembered != null ? remembered.getSprite() : target != null ? target.getSpriteOrNull() : null;
 
         if (flashed != null) {
@@ -2165,8 +2174,6 @@ public final class WorldInterface implements WorldOverlayState, LocalSelection, 
         }
 
         this.addMarker(mapX, mapY, remembered == null ? target : null, remembered, order);
-
-        return remembered;
     }
 
     private void addMarker(int mapX, int mapY, @Nullable Unit target, @Nullable SpriteEffect remembered, int order) {

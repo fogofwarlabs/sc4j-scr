@@ -431,7 +431,7 @@ public final class CommandInput {
             return Result.COMMAND;
         }
 
-        int order = target != null ? mode.getUnitTargetOrder() : mode.getGroundTargetOrder();
+        int order = mode.getTargetOrder(target, fogType);
 
         if (order < 0) {
             return Result.IGNORED;
@@ -662,7 +662,7 @@ public final class CommandInput {
      */
     public TargetValidation.@NotNull Click checkTargetClick(@Nullable Unit target, int fogType, int positionX, int positionY) {
         InterfaceMode mode = this.console.getMode();
-        int order = target != null ? mode.getUnitTargetOrder() : mode.getGroundTargetOrder();
+        int order = mode.getTargetOrder(target, fogType);
 
         if (order < 0) {
             return new TargetValidation.Click(CommandErrorEvents.NO_ERROR_TEXT, "", 0, true);
