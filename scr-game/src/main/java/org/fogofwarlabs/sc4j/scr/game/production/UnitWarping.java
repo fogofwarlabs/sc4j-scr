@@ -52,11 +52,11 @@ public final class UnitWarping {
      * Executes {@link ScrOrderIds#INCOMPLETE_WARPING} before disabled-state and order-countdown processing: the countdown state plays the warp end
      * sound when the build time has elapsed, the texture and warp-in states wait for the order signal, and the completion state completes the
      * building once the signal arrives, then announces a completed {@code units.dat} building ({@link ScrEvents#notifyConstructionCompleted}). The
-     * countdown state and the completing update also advance the build time and add hit points and shields.
+     * countdown state, the completing update and a state value outside the states also advance the build time and add hit points and shields.
      *
      * @param unit             the incomplete building
      * @param instructionLimit the animation, completion and hit point budget
-     * @throws IllegalStateException         if the unit has no sprite, the creation context is missing or the state is outside its state machine
+     * @throws IllegalStateException         if the unit has no sprite or the creation context is missing
      * @throws NullPointerException          if the world was built without game data
      * @throws UnsupportedOperationException if the unit spatial index is not initialized
      */
@@ -113,8 +113,6 @@ public final class UnitWarping {
             }
 
             this.game.getScrEvents().notifyConstructionCompleted(unit);
-        } else {
-            throw Exceptions.newIllegalStateException("Incomplete warping state is outside its state machine: {0}", phase);
         }
 
         if (unit.getRemainingBuildTime() != 0) {

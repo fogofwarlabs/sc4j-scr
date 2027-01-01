@@ -9,14 +9,9 @@ import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Runs {@code attkshiftproj}: attacks with the ground weapon at the forward offset of the operand.
+ * Runs {@code attkshiftproj}: stores the operand as the forward offset of the ground weapon and attacks with it.
  */
 public final class ScrAttackShiftedProjectile extends ScrInstruction {
-    /**
-     * The weapon number of the ground weapon, which {@code attkshiftproj} launches.
-     */
-    private static final int GROUND_WEAPON_NUMBER = 1;
-
     private final int forwardOffset;
 
     /**
@@ -44,7 +39,7 @@ public final class ScrAttackShiftedProjectile extends ScrInstruction {
         Unit unit = target.getUnit();
 
         if (unit != null) {
-            target.getGame().getUnitAttack().attackWith(unit, GROUND_WEAPON_NUMBER, this.forwardOffset, getRemainingInstructions(context));
+            target.getGame().getUnitAttack().attackShifted(unit, this.forwardOffset, getRemainingInstructions(context));
         }
 
         return AnimationStep.CONTINUE;

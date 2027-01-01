@@ -396,13 +396,13 @@ public final class ScrContentImporter {
         }
 
         if (image < 0 || image >= ScrImages.COUNT) {
-            return VisualProperties.SPRITE_SHEET.getDefaultValue();
+            return VisualProperties.SPRITE_SHEET.findDefaultValue();
         }
 
         int stringIndex = read(ScrDatKind.IMAGES, this.images, ImagesDat.GRAPHICS_FILE, image) - 1;
 
         if (stringIndex < 0 || stringIndex >= this.imageNames.getStringCount()) {
-            return VisualProperties.SPRITE_SHEET.getDefaultValue();
+            return VisualProperties.SPRITE_SHEET.findDefaultValue();
         }
 
         String path = ScrResourceKeys.toImageFilePath(this.imageNames.getString(stringIndex));
@@ -410,7 +410,7 @@ public final class ScrContentImporter {
         try {
             return ScrResourceKeys.ofGrp(path).getName();
         } catch (IllegalArgumentException exception) {
-            return VisualProperties.SPRITE_SHEET.getDefaultValue();
+            return VisualProperties.SPRITE_SHEET.findDefaultValue();
         }
     }
 

@@ -173,7 +173,7 @@ final class FlyerRepulsion {
      *
      * @param unit   the unit
      * @param random the game random generator
-     * @throws IllegalStateException if the grid is not allocated or the unit's cell lies outside it
+     * @throws IllegalStateException if the grid is not allocated
      */
     void register(@NotNull Unit unit, @NotNull LcgRandom random) {
         if (!this.rules.isRepulsionFlyer(unit)) {
@@ -202,17 +202,10 @@ final class FlyerRepulsion {
 
         unit.setRepulsionCellY(verticalCell);
 
-        int cellIndex = verticalCell * this.gridDimension + horizontalCell;
-        byte[] counts = this.cellCounts;
-
-        if (counts == null || cellIndex >= counts.length) {
-            throw Exceptions.newIllegalStateException("The flyer repulsion grid does not contain the cell of the unit: {0}", cellIndex);
-        }
-
-        int cellCount = Byte.toUnsignedInt(counts[cellIndex]);
+        int cellCount = this.getCellCount(unit);
 
         if (cellCount < CELL_COUNT_LIMIT) {
-            counts[cellIndex] = (byte) (cellCount + 1);
+            this.setCellCount(unit, cellCount + 1);
         }
     }
 
@@ -220,25 +213,14 @@ final class FlyerRepulsion {
      * Removes a repulsion flyer's count from its cell. Other units are ignored.
      *
      * @param unit the unit
-     * @throws IllegalStateException if the grid is not allocated or the unit's cell lies outside it
+     * @throws IllegalStateException if the grid is not allocated
      */
     void unregister(@NotNull Unit unit) {
         if (!this.rules.isRepulsionFlyer(unit)) {
             return;
         }
 
-        int cellIndex = unit.getRepulsionCellY() * this.gridDimension + unit.getRepulsionCellX();
-        byte[] counts = this.cellCounts;
-
-        if (counts == null || cellIndex < 0 || cellIndex >= counts.length) {
-            throw Exceptions.newIllegalStateException("The flyer repulsion grid does not contain the cell of the unit: {0}", cellIndex);
-        }
-
-        int cellCount = Byte.toUnsignedInt(counts[cellIndex]);
-
-        if (cellCount > 0) {
-            counts[cellIndex] = (byte) (cellCount - 1);
-        }
+        this.leaveCell(unit);
     }
 
     /**
@@ -252,21 +234,14 @@ final class FlyerRepulsion {
      * @param mapWidth  the map width in pixels
      * @param mapHeight the map height in pixels
      * @return {@code true} if crowding displaced the step, {@code false} otherwise
-     * @throws IllegalStateException if the grid is not allocated or the unit's cell lies outside it
+     * @throws IllegalStateException if the grid is not allocated
      */
     boolean apply(@NotNull FlingyMotionStep step, @NotNull Unit unit, int mapWidth, int mapHeight) {
         if (!this.rules.isRepulsionFlyer(unit) || this.rules.isRepulsionHeld(unit)) {
             return false;
         }
 
-        int cellIndex = unit.getRepulsionCellY() * this.gridDimension + unit.getRepulsionCellX();
-        byte[] counts = this.cellCounts;
-
-        if (counts == null || cellIndex >= counts.length) {
-            throw Exceptions.newIllegalStateException("The flyer repulsion grid does not contain the cell of the unit: {0}", cellIndex);
-        }
-
-        int strength = Byte.toUnsignedInt(counts[cellIndex]);
+        int strength = this.getCellCount(unit);
 
         if (strength <= 1) {
             unit.setRepulsionFlags(unit.getRepulsionFlags() & ~COUNTDOWN_MASK);
@@ -314,7 +289,7 @@ final class FlyerRepulsion {
      * @param displaced the result of the preceding {@link #apply}
      * @param positionX the next horizontal sixteen-bit coordinate
      * @param positionY the next vertical sixteen-bit coordinate
-     * @throws IllegalStateException if the grid is not allocated or the unit's previous or new cell lies outside it
+     * @throws IllegalStateException if the grid is not allocated
      */
     void updateCell(@NotNull Unit unit, @NotNull LcgRandom random, boolean displaced, int positionX, int positionY) {
         if (!this.rules.isRepulsionFlyer(unit)) {
@@ -323,19 +298,7 @@ final class FlyerRepulsion {
 
         if (unit.getRepulsionCellX() != (short) this.rules.getShownX(unit) / this.cellSize ||
             unit.getRepulsionCellY() != (short) this.rules.getShownY(unit) / this.cellSize) {
-            int cellIndex = unit.getRepulsionCellY() * this.gridDimension + unit.getRepulsionCellX();
-            byte[] counts = this.cellCounts;
-
-            if (counts == null || cellIndex >= counts.length) {
-                throw Exceptions.newIllegalStateException("The flyer repulsion grid does not contain the previous cell of the unit: {0}", cellIndex);
-            }
-
-            int cellCount = Byte.toUnsignedInt(counts[cellIndex]);
-
-            if (cellCount != 0) {
-                counts[cellIndex] = (byte) (cellCount - 1);
-            }
-
+            this.leaveCell(unit);
             this.register(unit, random);
         }
 
@@ -346,6 +309,45 @@ final class FlyerRepulsion {
             unit.setMovementDestinationY(positionY);
             unit.setMovementWaypointY(positionY);
         }
+    }
+
+    private void leaveCell(@NotNull Unit unit) {
+        int cellCount = this.getCellCount(unit);
+
+        if (cellCount > 0) {
+            this.setCellCount(unit, cellCount - 1);
+        }
+    }
+
+    /**
+     * Returns the count of the cell a flyer names; a cell outside the grid reads as empty.
+     */
+    private int getCellCount(@NotNull Unit unit) {
+        byte[] counts = this.cellCounts;
+
+        if (counts == null) {
+            throw Exceptions.newIllegalStateException("The flyer repulsion grid is not allocated.");
+        }
+
+        int cellIndex = this.getCellIndex(unit);
+
+        return cellIndex >= 0 && cellIndex < counts.length ? Byte.toUnsignedInt(counts[cellIndex]) : 0;
+    }
+
+    /**
+     * Stores the count of the cell a flyer names; a count of a cell outside the grid is lost.
+     */
+    private void setCellCount(@NotNull Unit unit, int cellCount) {
+        byte[] counts = this.cellCounts;
+        int cellIndex = this.getCellIndex(unit);
+
+        if (counts != null && cellIndex >= 0 && cellIndex < counts.length) {
+            counts[cellIndex] = (byte) cellCount;
+        }
+    }
+
+    private int getCellIndex(@NotNull Unit unit) {
+        return unit.getRepulsionCellY() * this.gridDimension + unit.getRepulsionCellX();
     }
 
     /**

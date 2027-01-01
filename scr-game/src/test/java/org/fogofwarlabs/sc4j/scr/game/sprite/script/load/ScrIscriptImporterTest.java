@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.sprite.script.load;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.engine.animation.*;
 import org.fogofwarlabs.sc4j.engine.animation.instruction.Jump;
 import org.fogofwarlabs.sc4j.engine.animation.instruction.ShowFrame;
@@ -130,7 +131,7 @@ final class ScrIscriptImporterTest {
 
     @Test
     void import_library_should_hold_the_decoded_instruction_of_every_iscript_offset() throws IOException {
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             IscriptFile iscript = gameData.getIscript();
             AnimationProgram program = gameData.getIscriptProgram();
             ScrIscriptOffsets offsets = gameData.getIscriptOffsets();
@@ -197,7 +198,7 @@ final class ScrIscriptImporterTest {
 
     @Test
     void create_should_place_the_reachable_offsets_first_in_ascending_order() throws IOException {
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             ScrIscriptOffsets offsets = gameData.getIscriptOffsets();
             int reachable = offsets.getReachableCount();
 
@@ -219,7 +220,7 @@ final class ScrIscriptImporterTest {
 
     @Test
     void import_library_should_start_each_declared_animation_at_its_native_offset() throws IOException {
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             IscriptFile iscript = gameData.getIscript();
             AnimationLibrary library = gameData.getIscriptLibrary();
 
@@ -237,7 +238,7 @@ final class ScrIscriptImporterTest {
                     if (offset == 0) {
                         Assertions.assertFalse(set.contains(kind), context);
                     } else {
-                        Assertions.assertSame(gameData.getIscriptProgram(), set.getProgram(kind), context);
+                        Assertions.assertSame(gameData.getIscriptProgram(), set.findProgram(kind), context);
                         Assertions.assertEquals(gameData.getIscriptOffsets().getPosition(offset), set.getStartPosition(kind), context);
                     }
                 }

@@ -1,11 +1,10 @@
 package org.fogofwarlabs.sc4j.scr.client;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.beaconlink.api.BeaconLink;
 import org.fogofwarlabs.sc4j.beaconlink.api.LinkAccount;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-
-import java.nio.file.Path;
 
 /**
  * Names the player of the run: the run's account, a local ID chosen on the ID screen of a run without an account, or a guest account.
@@ -101,17 +100,17 @@ public final class ClientPlayer {
      * @param directory the character folder or the save folder
      * @return the folder's {@value #LOCAL_ID_FOLDER} subfolder for a local ID, the folder itself otherwise
      */
-    public @NotNull Path getDirectory(@NotNull Path directory) {
-        return this.localId ? directory.resolve(LOCAL_ID_FOLDER) : directory;
+    public @NotNull LocalFolder getDirectory(@NotNull LocalFolder directory) {
+        return this.localId ? directory.getFolder(LOCAL_ID_FOLDER) : directory;
     }
 
     /**
      * Returns the player's saved-game folder inside the save folder.
      *
      * @param saveDirectory the save folder
-     * @return the folder named {@link #getFolderName()} in {@link #getDirectory(Path)} of the save folder
+     * @return the folder named {@link #getFolderName()} in {@link #getDirectory(LocalFolder)} of the save folder
      */
-    public @NotNull Path getSaveDirectory(@NotNull Path saveDirectory) {
-        return this.getDirectory(saveDirectory).resolve(this.folderName);
+    public @NotNull LocalFolder getSaveDirectory(@NotNull LocalFolder saveDirectory) {
+        return this.getDirectory(saveDirectory).getFolder(this.folderName);
     }
 }

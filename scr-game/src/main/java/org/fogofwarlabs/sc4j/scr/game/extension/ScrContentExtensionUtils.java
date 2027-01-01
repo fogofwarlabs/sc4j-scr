@@ -1,24 +1,20 @@
 package org.fogofwarlabs.sc4j.scr.game.extension;
 
+import org.fogofwarlabs.sc4j.scr.data.extension.ScrExtensionUtils;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.IOException;
 import java.util.List;
-import java.util.ServiceLoader;
 
 /**
- * Calls the {@link ScrContentExtension} implementations that the jar of the running mod names. They are found once per class loader, with
- * the class loader of {@link ScrContentExtension}, so a mod jar in its own class loader finds its own implementations.
+ * Calls the {@link ScrContentExtension} implementations that the jar of the running mod names ({@link ScrExtensionUtils#load}).
  */
 public final class ScrContentExtensionUtils {
-    private static final @NotNull List<@NotNull ScrContentExtension> EXTENSIONS = ServiceLoader.load(ScrContentExtension.class, ScrContentExtension.class.getClassLoader())
-                                                                                               .stream()
-                                                                                               .map(ServiceLoader.Provider::get)
-                                                                                               .toList();
+    private static final @NotNull List<@NotNull ScrContentExtension> EXTENSIONS = ScrExtensionUtils.load(ScrContentExtension.class);
 
     /**
-     * Lets every extension extend the installed data ({@link ScrContentExtension#extendInstalledData}).
+     * Extends the installed data with every extension in extension order ({@link ScrContentExtension#extendInstalledData}).
      *
      * @param installed the installed data, right after it is loaded
      * @throws IOException if a file an extension reads cannot be read
@@ -30,7 +26,7 @@ public final class ScrContentExtensionUtils {
     }
 
     /**
-     * Lets every extension extend a game's own tables ({@link ScrContentExtension#extendGameData}).
+     * Extends a game's own tables with every extension in extension order ({@link ScrContentExtension#extendGameData}).
      *
      * @param game the game's own data, right after the game is created
      */

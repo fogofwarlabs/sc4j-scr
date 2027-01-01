@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.golden;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.core.test.TestResourceUtils;
@@ -183,7 +184,7 @@ final class MapDetectionTest {
                                @NotNull KnownProblemsAssert known,
                                @NotNull Path results) throws Exception {
         boolean rawScenario = map.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(RAW_SCENARIO_EXTENSION);
-        byte[] scenario = rawScenario ? Files.readAllBytes(map) : MpqArchive.open(map).readFile(SCENARIO_ENTRY);
+        byte[] scenario = rawScenario ? Files.readAllBytes(map) : MpqArchive.open(LocalFile.of(map)).readFile(SCENARIO_ENTRY);
         ByteBuffer buffer = ByteBuffer.wrap(scenario).order(ByteOrder.LITTLE_ENDIAN);
         ChkFile chk = ChkFile.parseTolerant(scenario);
         SectionWalk walk = walkSections(scenario);

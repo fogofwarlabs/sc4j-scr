@@ -281,11 +281,11 @@ public final class CommandCardButtons {
 
             boolean enabled = this.slotStates[slot] == CommandCard.ENABLED;
             Hotkey hotkey = string.isEmpty() ? null : findHotkey(string.charAt(0));
-            CommandButton shown = CommandButton.builder(StatText.toButtonText(string), this.actions[slot])
-                                               .setHotkey(hotkey)
-                                               .setCell(slot % CommandCard.COLUMNS, slot / CommandCard.COLUMNS)
-                                               .setEnabled(enabled)
-                                               .build();
+            CommandButton shown = new CommandButton.Builder(StatText.toButtonText(string), this.actions[slot])
+                    .setHotkey(hotkey)
+                    .setCell(slot % CommandCard.COLUMNS, slot / CommandCard.COLUMNS)
+                    .setEnabled(enabled)
+                    .build();
 
             // A later slot with the same hotkey leaves the first one bound.
             if (hotkey != null && enabled && this.hotkeys.find(hotkey) == null) {

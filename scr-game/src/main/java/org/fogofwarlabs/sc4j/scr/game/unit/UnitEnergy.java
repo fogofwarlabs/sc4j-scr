@@ -1,15 +1,45 @@
 package org.fogofwarlabs.sc4j.scr.game.unit;
 
+import org.fogofwarlabs.sc4j.scr.content.ScrTechIds;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameCheats;
+import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Tests and spends unit energy, honoring {@link GameCheats#THE_GATHERING}.
+ * Holds the energy cost of the technologies, and tests and spends unit energy, honoring {@link GameCheats#THE_GATHERING}.
  * <p>
  * The cheat bypasses the sufficiency comparison and energy subtraction.
  */
 public final class UnitEnergy {
+    /**
+     * The mask of the WORD an energy cost is truncated to.
+     */
+    private static final int WORD_MASK = 0xFFFF;
+
+    /**
+     * Returns the energy cost of using a technology: its {@code techdata.dat} energy with eight fractional bits, truncated to a WORD.
+     *
+     * @param data       the game data
+     * @param technology the {@code techdata.dat} index
+     * @return the energy cost with eight fractional bits, {@code 0} from {@link ScrTechIds#NONE} on
+     */
+    public static int getTechnologyCost(@NotNull GameData data, int technology) {
+        return technology >= ScrTechIds.NONE ? 0 : UnitQueries.toStoredPoints(data.getTechTypes().getEnergyCost(technology)) & WORD_MASK;
+    }
+
+    /**
+     * Returns the energy cost of an order: the cost of its {@code orders.dat} technology ({@link #getTechnologyCost}).
+     *
+     * @param data  the game data
+     * @param order the {@code orders.dat} index
+     * @return the energy cost with eight fractional bits, {@code 0} for an order without a technology
+     */
+    public static int getOrderCost(@NotNull GameData data, int order) {
+        return getTechnologyCost(data, data.getOrderTypes().getTechnology(order));
+    }
+
+
     private final @NotNull Game game;
 
     /**

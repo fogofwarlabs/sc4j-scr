@@ -13,8 +13,6 @@ import org.lwjgl.system.MemoryUtil;
 
 import java.io.IOException;
 import java.nio.ByteBuffer;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -31,11 +29,11 @@ final class KernTableTest {
     private static final int GLYPH_INDEX_SHIFT = 16;
 
     private static byte @NotNull [] readSystemFont(@NotNull String fileName) throws IOException {
-        Path file = PlatformFonts.ofSystem().findFont(List.of(fileName));
+        byte[] font = PlatformFonts.ofSystem().findFont(List.of(fileName));
 
-        Assumptions.assumeTrue(file != null, "The system has no " + fileName);
+        Assumptions.assumeTrue(font != null, "The system has no " + fileName);
 
-        return Files.readAllBytes(file);
+        return font;
     }
 
     @ParameterizedTest

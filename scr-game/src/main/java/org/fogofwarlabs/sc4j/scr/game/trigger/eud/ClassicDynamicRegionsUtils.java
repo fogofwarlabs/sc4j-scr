@@ -2,11 +2,14 @@ package org.fogofwarlabs.sc4j.scr.game.trigger.eud;
 
 import org.fogofwarlabs.sc4j.base.binary.LittleEndianUtils;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.state.StateHash;
+import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.game.map.MapStringSection;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.ClassicStorageRegion;
+import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.ClassicWireframeRegion;
 import org.fogofwarlabs.sc4j.scr.game.unit.finder.UnitSpatialIndex;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -16,13 +19,12 @@ import java.io.UncheckedIOException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 
 /**
  * Creates classic pointer regions, their storage and the optional map string, count-grid and script regions.
  * Unbound buffers read zero and ignore writes; unsupported host buffers reject access. Map-dependent regions follow
- * the string section at aligned addresses. Available game data supplies the three converted wireframe buffers.
+ * the string section at aligned addresses. Available game data supplies the three wireframe buffers.
  */
 public final class ClassicDynamicRegionsUtils {
     /**
@@ -138,42 +140,16 @@ public final class ClassicDynamicRegionsUtils {
 
     /**
      * The regions of flags {@code 0x0006} without a host (reads give {@code 0} and writes are ignored: the bound length is
-     * {@code 0}), {base, size} rows (each region covers up to the next region's base).
+     * {@code 0}), {base, size, reach} rows: each region covers up to the next region's base and reaches ({@link ClassicRegion#getReach()}) to the
+     * end of its native range.
      */
     private static final int @NotNull [] HOSTLESS = {
-            0x0050CDC0, 0x101, 0x00512708, 0x4C, 0x006CEFF8, 0x4B0, 0x006D1200, 0x34, 0x1505E670, 0x400
+            0x0050CDC0, 0x101, 0x101, 0x00512708, 0x4C, 0x4C, 0x006CEFF8, 0x4B0, 0x4B0, 0x006D1200, 0x34, 0x9E22, 0x1505E670, 0x400, 0x400
     };
-
     /**
-     * The wireframe files of the buffers of types {@code 0x13}, {@code 0x14} and {@code 0x15} (the last three fixed pointers).
+     * The number of values per row of {@link #HOSTLESS}.
      */
-    private static final @NotNull String @NotNull [] WIREFRAME_FILES = {
-            "unit/wirefram/wirefram.grp", "unit/wirefram/grpwire.grp", "unit/wirefram/tranwire.grp"
-    };
-    private static final int @NotNull [] WIREFRAME_SIZES = {0x4AED5, 0xBE4A, 0xC807};
-    private static final int @NotNull [] WIREFRAME_BASES = {0x190913E0, 0x190DC2C0, 0x190E8110};
-
-    /**
-     * The size of a GRP header: the frame count, width and height WORDs.
-     */
-    private static final int GRP_HEADER_SIZE = 6;
-    /**
-     * The size of a GRP frame entry: x, y, width and height bytes and the data offset DWORD.
-     */
-    private static final int GRP_FRAME_ENTRY_SIZE = 8;
-    /**
-     * The offset of the data offset DWORD of a GRP frame entry, after the four position and size bytes.
-     */
-    private static final int GRP_FRAME_DATA_OFFSET = 4;
-    /**
-     * The bytes each frame entry grows by when its data offset becomes a QWORD.
-     */
-    private static final int FRAME_ENTRY_GROWTH = Long.BYTES - Integer.BYTES;
-
-    /**
-     * The multiplier that combines state values into a hash.
-     */
-    private static final int HASH_MULTIPLIER = 31;
+    private static final int HOSTLESS_ROW_SIZE = 3;
 
     /**
      * A four-byte region over its own DWORD.
@@ -230,16 +206,16 @@ public final class ClassicDynamicRegionsUtils {
         }
 
         /**
-         * Adds the region's own state, which {@link #writeSnapshot} writes, to a diagnostic hash.
+         * Mixes the region's own state, which {@link #writeSnapshot} writes, into the state hash, as the pass of a scope holds it.
          * <p>
-         * Adds the DWORD.
+         * Mixes the DWORD.
          *
-         * @param hash the hash so far
-         * @return the hash with the region's own state mixed in
+         * @param hash  the hash being computed
+         * @param scope the scope of the pass, {@link StateScope#SHARED} for the shared state hash or {@link StateScope#MACHINE} for the full one
          */
         @Override
-        public int computeStateHash(int hash) {
-            return HASH_MULTIPLIER * hash + this.value;
+        public void contributeStateHash(@NotNull StateHash hash, @NotNull StateScope scope) {
+            hash.mix(this.value);
         }
 
         /**
@@ -335,10 +311,12 @@ public final class ClassicDynamicRegionsUtils {
     private static final class Unbound implements ClassicRegion {
         private final int base;
         private final int size;
+        private final int reach;
 
-        Unbound(int base, int size) {
-            this.base = base;
-            this.size = size;
+        Unbound(int base, int size, int reach) {
+            this.base  = base;
+            this.size  = size;
+            this.reach = reach;
         }
 
         /**
@@ -355,6 +333,18 @@ public final class ClassicDynamicRegionsUtils {
         @Override
         public int getSize() {
             return this.size;
+        }
+
+        /**
+         * Returns the size of the range the region serves to the access after one it served: an address in that range stays with the region
+         * although another region starts there ({@link ClassicAddressSpace}). Past {@link #getSize()} the region reads {@code 0} and drops writes.
+         * The answer stays the same for the life of the region; the address space reads it when the region is added.
+         *
+         * @return the size in bytes, {@link #getSize()} for a region that no other region starts in
+         */
+        @Override
+        public int getReach() {
+            return this.reach;
         }
 
 
@@ -380,7 +370,18 @@ public final class ClassicDynamicRegionsUtils {
         }
 
         /**
-         * Tells whether the region is served from the emulation's own storage: zero-initialized memory, a write-protected value or the
+         * Returns whether the address space accepts writes without calling the region or changing its state. The answer stays the same for the
+         * life of the region; the address space reads it when the region is added.
+         *
+         * @return {@code true} if writes are ignored, {@code false} otherwise; always {@code true} for an unbound buffer
+         */
+        @Override
+        public boolean isWriteIgnored() {
+            return true;
+        }
+
+        /**
+         * Returns whether the region is served from the emulation's own storage: zero-initialized memory, a write-protected value or the
          * emulation's own node bytes, which no game state holds and a memory source may serve instead ({@link ClassicMemorySource}).
          *
          * @return {@code true} if the region is emulation storage, {@code false} otherwise; always {@code true} for an unbound buffer
@@ -398,7 +399,7 @@ public final class ClassicDynamicRegionsUtils {
         private final @NotNull MapStringSection strings;
 
         /**
-         * The digest of the section bytes ({@link #computeStateHash}), current while the change count of the section is
+         * The digest of the section bytes ({@link #contributeStateHash}), current while the change count of the section is
          * {@link #digestChangeCount}.
          */
         private int digest;
@@ -436,7 +437,7 @@ public final class ClassicDynamicRegionsUtils {
         }
 
         /**
-         * Tells whether the region's bytes are plain memory: reading them has no effect, and a DWORD read at any offset
+         * Returns whether the region's bytes are plain memory: reading them has no effect, and a DWORD read at any offset
          * and a range read give what the byte reads give.
          *
          * @return {@code true} if the region's bytes are plain memory, {@code false} otherwise; always {@code true} for the string section
@@ -542,14 +543,16 @@ public final class ClassicDynamicRegionsUtils {
         }
 
         /**
-         * Adds a digest of the section bytes, which the snapshot of the map string section holds, to a diagnostic hash. The digest is computed
-         * again only after a write changed a byte ({@link #getChangeCount()}).
+         * Mixes the region's own state, which {@link #writeSnapshot} writes, into the state hash, as the pass of a scope holds it.
+         * <p>
+         * Mixes the hash of the section bytes, which the snapshot of the map string section holds. It is computed again only after a write changed a
+         * byte ({@link #getChangeCount()}).
          *
-         * @param hash the hash so far
-         * @return the hash with the digest of the section bytes mixed in
+         * @param hash  the hash being computed
+         * @param scope the scope of the pass, {@link StateScope#SHARED} for the shared state hash or {@link StateScope#MACHINE} for the full one
          */
         @Override
-        public int computeStateHash(int hash) {
+        public void contributeStateHash(@NotNull StateHash hash, @NotNull StateScope scope) {
             long changeCount = this.strings.getChangeCount();
 
             if (changeCount != this.digestChangeCount) {
@@ -557,7 +560,7 @@ public final class ClassicDynamicRegionsUtils {
                 this.digestChangeCount = changeCount;
             }
 
-            return HASH_MULTIPLIER * hash + this.digest;
+            hash.mix(this.digest);
         }
     }
 
@@ -572,7 +575,7 @@ public final class ClassicDynamicRegionsUtils {
     }
 
     /**
-     * Tells whether a region is the map string section (type {@code 0x02}), the only region the free-list commits accept
+     * Returns whether a region is the map string section (type {@code 0x02}), the only region the free-list commits accept
      * links in.
      *
      * @param region a region
@@ -594,8 +597,7 @@ public final class ClassicDynamicRegionsUtils {
 
     /**
      * Creates the pointer regions, the unbound pointee buffers, the map string section region and, with the game data,
-     * the three wireframe buffers, the GRP files with 64-bit frame offsets cut at the descriptor's size
-     * ({@link #createWireframeCanvas}).
+     * the three wireframe buffers in the memory layout of the game data, copies of the GRP files ({@link ClassicWireframeRegion}).
      *
      * @param strings  the map string section, or {@code null}
      * @param gameData the installed game data, or {@code null} to leave the wireframe copies unrepresented
@@ -656,11 +658,11 @@ public final class ClassicDynamicRegionsUtils {
         regions.add(new StorageDword(TYPE_19_POINTER, getTypeNineteenBase(stringSize)));
 
         for (int index = 0; index < UNBOUND.length; index += NativeRegionLayout.REGION_ROW_SIZE) {
-            regions.add(new Unbound(UNBOUND[index], UNBOUND[index + 1]));
+            regions.add(new Unbound(UNBOUND[index], UNBOUND[index + 1], UNBOUND[index + 1]));
         }
 
-        for (int index = 0; index < HOSTLESS.length; index += NativeRegionLayout.REGION_ROW_SIZE) {
-            regions.add(new Unbound(HOSTLESS[index], HOSTLESS[index + 1]));
+        for (int index = 0; index < HOSTLESS.length; index += HOSTLESS_ROW_SIZE) {
+            regions.add(new Unbound(HOSTLESS[index], HOSTLESS[index + 1], HOSTLESS[index + 2]));
         }
 
         for (int index = 0; index < NODE_LISTS.length; index += NODE_LIST_ROW_SIZE) {
@@ -700,59 +702,12 @@ public final class ClassicDynamicRegionsUtils {
         }
 
         if (gameData != null) {
-            for (int index = 0; index < WIREFRAME_FILES.length; index++) {
-                byte[] copy;
-
-                try {
-                    copy = createWireframeCanvas(gameData.readInstalledFile(WIREFRAME_FILES[index]), WIREFRAME_SIZES[index]);
-                } catch (IOException exception) {
-                    throw Exceptions.newUncheckedIOException(exception, "The EUD wireframe copy needs {0}.", WIREFRAME_FILES[index]);
-                }
-
-                regions.add(new ClassicStorageRegion(WIREFRAME_BASES[index], copy));
+            for (ClassicWireframeRegion.Sheet sheet : ClassicWireframeRegion.Sheet.values()) {
+                regions.add(ClassicWireframeRegion.load(gameData, sheet));
             }
         }
 
         return regions;
-    }
-
-    /**
-     * Creates wireframe bytes from a GRP header, frame entries widened to 12 bytes and their frame data.
-     * Each data offset becomes a QWORD adjusted by the table growth. The result is cut or padded to the descriptor size.
-     *
-     * @param file the installed GRP file
-     * @param size the buffer size
-     * @return the buffer
-     * @throws IOException if the file is not a GRP whose frame table fits
-     */
-    static byte @NotNull [] createWireframeCanvas(byte @NotNull [] file, int size) throws IOException {
-        if (file.length < GRP_HEADER_SIZE) {
-            throw Exceptions.newIOException("A wireframe GRP needs its 6-byte header.");
-        }
-
-        int frames = LittleEndianUtils.readUnsigned16(file, 0);
-        int table = GRP_HEADER_SIZE + frames * GRP_FRAME_ENTRY_SIZE;
-
-        if (table > file.length) {
-            throw Exceptions.newIOException("The wireframe GRP frame table exceeds the file.");
-        }
-
-        ByteBuffer destination = ByteBuffer.allocate(file.length + frames * FRAME_ENTRY_GROWTH).order(ByteOrder.LITTLE_ENDIAN);
-
-        destination.put(file, 0, GRP_HEADER_SIZE);
-
-        ByteBuffer source = ByteBuffer.wrap(file).order(ByteOrder.LITTLE_ENDIAN);
-
-        for (int frame = 0; frame < frames; frame++) {
-            int entry = GRP_HEADER_SIZE + frame * GRP_FRAME_ENTRY_SIZE;
-
-            destination.put(file, entry, GRP_FRAME_DATA_OFFSET);
-            destination.putLong(Integer.toUnsignedLong(source.getInt(entry + GRP_FRAME_DATA_OFFSET)) + frames * (long) FRAME_ENTRY_GROWTH);
-        }
-
-        destination.put(file, table, file.length - table);
-
-        return Arrays.copyOf(destination.array(), size);
     }
 
     /**

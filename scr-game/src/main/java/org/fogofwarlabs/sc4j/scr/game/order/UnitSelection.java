@@ -11,10 +11,7 @@ import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.SelectionRequest;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
 import org.fogofwarlabs.sc4j.scr.data.type.constant.UnitTypeFlags;
-import org.fogofwarlabs.sc4j.scr.game.player.Player;
-import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
-import org.fogofwarlabs.sc4j.scr.game.player.PlayerTypes;
-import org.fogofwarlabs.sc4j.scr.game.player.ProductionStatistics;
+import org.fogofwarlabs.sc4j.scr.game.player.*;
 import org.fogofwarlabs.sc4j.scr.game.sprite.SelectionImages;
 import org.fogofwarlabs.sc4j.scr.game.sprite.Sprite;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
@@ -191,19 +188,11 @@ public final class UnitSelection implements SnapshotContributor {
         return index;
     }
 
-    private static long mix(long hash, int @NotNull [] values) {
-        for (int value : values) {
-            hash = (hash ^ Integer.toUnsignedLong(value)) * StateHash.PRIME;
-        }
-
-        return hash;
-    }
-
 
     private final @NotNull UnitPool unitPool;
     private final boolean scopeAccountingEnabled;
-    private final int teamSize;
-    private final int localPlayerIndex;
+    private int teamSize;
+    private final @NotNull LocalPlayerIds localPlayerIds;
 
     private final int @NotNull [] @NotNull [] selections;
     private final int @NotNull [] records;
@@ -220,7 +209,7 @@ public final class UnitSelection implements SnapshotContributor {
     private @Nullable ProductionStatistics statistics;
 
     /**
-     * Creates a {@link UnitSelection} instance with zeroed selections, hotkey records and accounting.
+     * Creates a {@link UnitSelection} instance with zeroed selections, hotkey records and accounting, and player IDs of its own.
      *
      * @param unitPool               the persistent unit slots
      * @param scopeAccountingEnabled whether the scope accounting is active
@@ -228,10 +217,22 @@ public final class UnitSelection implements SnapshotContributor {
      * @param localPlayerIndex       the local selection slot the team predicate compares
      */
     public UnitSelection(@NotNull UnitPool unitPool, boolean scopeAccountingEnabled, int teamSize, int localPlayerIndex) {
+        this(unitPool, scopeAccountingEnabled, teamSize, new LocalPlayerIds(localPlayerIndex, localPlayerIndex));
+    }
+
+    /**
+     * Creates a {@link UnitSelection} instance with zeroed selections, hotkey records and accounting.
+     *
+     * @param unitPool               the persistent unit slots
+     * @param scopeAccountingEnabled whether the scope accounting is active
+     * @param teamSize               the slots of a team in a team game, or {@code 0} outside a team game
+     * @param localPlayerIds         the player IDs of the local machine, whose local human is the slot the team predicate compares
+     */
+    public UnitSelection(@NotNull UnitPool unitPool, boolean scopeAccountingEnabled, int teamSize, @NotNull LocalPlayerIds localPlayerIds) {
         this.unitPool               = unitPool;
         this.scopeAccountingEnabled = scopeAccountingEnabled;
         this.teamSize               = teamSize;
-        this.localPlayerIndex       = localPlayerIndex;
+        this.localPlayerIds         = localPlayerIds;
 
         this.selections = new int[PlayerTable.PLAYABLE_PLAYER_SLOTS][MAXIMUM_SELECTED];
         this.records    = new int[RECORD_COUNT * RECORD_SIZE];
@@ -256,10 +257,19 @@ public final class UnitSelection implements SnapshotContributor {
     }
 
     /**
-     * @return the local selection slot the team predicate compares
+     * Sets the team size. The stored selections stay in their slots.
+     *
+     * @param teamSize the slots of a team in a team game, or {@code 0} outside a team game
+     */
+    public void setTeamSize(int teamSize) {
+        this.teamSize = teamSize;
+    }
+
+    /**
+     * @return the local selection slot the team predicate compares, the local human
      */
     public int getLocalPlayerIndex() {
-        return this.localPlayerIndex;
+        return this.localPlayerIds.getLocalHuman();
     }
 
     /**
@@ -779,67 +789,49 @@ public final class UnitSelection implements SnapshotContributor {
     }
 
     /**
-     * Computes a diagnostic hash of the selection context and storage, as the pass of a scope holds it; the local player index differs between
+     * Mixes the selection context and storage into the state hash, as the pass of a scope holds it; the local player index differs between
      * machines and stays out. The production statistics and the selection scope totals and changes are machine state, which only the full pass
      * mixes.
      *
+     * @param hash  the hash being computed
      * @param scope the scope of the pass, {@link StateScope#SHARED} for the shared state hash or {@link StateScope#MACHINE} for the full one
-     * @return the diagnostic hash
      */
-    public long computeStateHash(@NotNull StateScope scope) {
-        long hash = StateHash.OFFSET_BASIS;
-
-        hash = (hash ^ this.unitPool.getCapacity()) * StateHash.PRIME;
-        hash = (hash ^ (this.scopeAccountingEnabled ? 1 : 0)) * StateHash.PRIME;
-        hash = (hash ^ this.teamSize) * StateHash.PRIME;
+    public void contributeStateHash(@NotNull StateHash hash, @NotNull StateScope scope) {
+        hash.mix(this.unitPool.getCapacity());
+        hash.mixBoolean(this.scopeAccountingEnabled);
+        hash.mix(this.teamSize);
 
         if (scope == StateScope.MACHINE && this.statistics != null) {
-            hash = (hash ^ Integer.toUnsignedLong(this.statistics.computeStateHash(1))) * StateHash.PRIME;
+            this.statistics.contributeStateHash(hash);
         }
 
         for (int[] selection : this.selections) {
-            hash = mix(hash, selection);
+            hash.mixArray(selection);
         }
+
+        hash.mixInts(this.records, 0, this.records.length);
 
         for (int playerIndex = 0; playerIndex < PlayerTable.PLAYABLE_PLAYER_SLOTS; playerIndex++) {
             for (int groupIndex = 0; groupIndex < CONTROL_GROUP_COUNT; groupIndex++) {
-                int base = (playerIndex * RECORDS_PER_PLAYER + groupIndex) * RECORD_SIZE;
-
-                hash = mix(hash, Arrays.copyOfRange(this.records, base, base + RECORD_SIZE));
+                hash.mix(this.countRecordHandles(playerIndex * RECORDS_PER_PLAYER + groupIndex));
             }
         }
 
-        for (int playerIndex = 0; playerIndex < PlayerTable.PLAYABLE_PLAYER_SLOTS; playerIndex++) {
-            for (int groupIndex = 0; groupIndex < CONTROL_GROUP_COUNT; groupIndex++) {
-                hash = (hash ^ this.countRecordHandles(playerIndex * RECORDS_PER_PLAYER + groupIndex)) * StateHash.PRIME;
-            }
-        }
-
-        for (int playerIndex = 0; playerIndex < PlayerTable.PLAYABLE_PLAYER_SLOTS; playerIndex++) {
-            int base = (playerIndex * RECORDS_PER_PLAYER + CONTROL_GROUP_COUNT) * RECORD_SIZE;
-
-            hash = mix(hash, Arrays.copyOfRange(this.records, base, base + HISTORY_COUNT * RECORD_SIZE));
-        }
-
-        hash = mix(hash, this.timestamps);
+        hash.mixArray(this.timestamps);
 
         if (scope == StateScope.MACHINE) {
-            hash = mix(hash, this.scopeTotals);
-            hash = mix(hash, this.scopeChanges);
+            hash.mixArray(this.scopeTotals);
+            hash.mixArray(this.scopeChanges);
 
-            for (int playerIndex = 0; playerIndex < PlayerTable.PLAYABLE_PLAYER_SLOTS; playerIndex++) {
-                hash = (hash ^ Float.floatToRawIntBits(this.scopeFloatTotals[playerIndex])) * StateHash.PRIME;
-                hash = (hash ^ Float.floatToRawIntBits(this.scopeFloatChanges[playerIndex])) * StateHash.PRIME;
-            }
+            hash.mixFloats(this.scopeFloatTotals, 0, this.scopeFloatTotals.length);
+            hash.mixFloats(this.scopeFloatChanges, 0, this.scopeFloatChanges.length);
         }
-
-        return hash;
     }
 
     /**
      * Writes this part of the simulation state.
      * <p>
-     * Writes the command identities ({@link #beginCommand}), whether the scope accounting is bound to the production statistics
+     * Writes the team size, the command identities ({@link #beginCommand}), whether the scope accounting is bound to the production statistics
      * ({@link #bindStatistics}), the selections of the eight player slots as one-based pool indexes, the hotkey records, the history timestamps and
      * the scope accounting kept here. The bound production statistics are the player table's part. Writing changes nothing: no team mark, sprite
      * or selection image.
@@ -848,6 +840,7 @@ public final class UnitSelection implements SnapshotContributor {
      */
     @Override
     public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
+        writer.writeInt(this.teamSize);
         writer.writeInt(this.commandOwner);
         writer.writeInt(this.commandSlot);
         writer.writePresence(this.statistics);
@@ -875,12 +868,13 @@ public final class UnitSelection implements SnapshotContributor {
      */
     @Override
     public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+        int size = reader.readInt();
         int owner = reader.readInt();
         int slot = reader.readInt();
 
         if ((owner == NO_COMMAND) != (slot == NO_COMMAND) ||
             (slot != NO_COMMAND && (slot < 0 || slot >= PlayerTable.PLAYABLE_PLAYER_SLOTS)) ||
-            (this.teamSize == 0 && slot != owner)) {
+            (size == 0 && slot != owner)) {
             throw Exceptions.newIOException("Invalid command identities {0}, {1} in the state snapshot.", owner, slot);
         }
 
@@ -910,13 +904,14 @@ public final class UnitSelection implements SnapshotContributor {
         reader.readFloats(this.scopeFloatTotals);
         reader.readFloats(this.scopeFloatChanges);
 
+        this.teamSize     = size;
         this.commandOwner = owner;
         this.commandSlot  = slot;
     }
 
     /**
      * Checks whether the selection of a slot marks its units for the local player: in a team game, for a slot other than the local one whose record
-     * and the local record are humans of one force.
+     * and the local record are humans of one force. Replay playback marks no units.
      *
      * @param game the game whose player records are compared
      * @param slot the selection slot
@@ -924,7 +919,9 @@ public final class UnitSelection implements SnapshotContributor {
      * @throws UnsupportedOperationException if the local slot names no represented player record
      */
     private boolean isTeamSelection(@NotNull Game game, int slot) {
-        if (this.teamSize == 0 || slot == this.localPlayerIndex || slot >= PlayerTable.PLAYABLE_PLAYER_SLOTS) {
+        int localSlot = this.getLocalPlayerIndex();
+
+        if (this.teamSize == 0 || game.isReplayPlayback() || slot == localSlot || slot >= PlayerTable.PLAYABLE_PLAYER_SLOTS) {
             return false;
         }
 
@@ -934,13 +931,10 @@ public final class UnitSelection implements SnapshotContributor {
             return false;
         }
 
-        Player localPlayer = this.localPlayerIndex >= 0 && this.localPlayerIndex < PlayerTable.PLAYER_SLOTS
-                             ? game.getPlayerTable().getPlayer(this.localPlayerIndex)
-                             : null;
+        Player localPlayer = localSlot >= 0 && localSlot < PlayerTable.PLAYER_SLOTS ? game.getPlayerTable().getPlayer(localSlot) : null;
 
         if (localPlayer == null) {
-            throw Exceptions.newUnsupportedOperationException("The team selection predicate reads the unrepresented local record {0}.",
-                                                              this.localPlayerIndex);
+            throw Exceptions.newUnsupportedOperationException("The team selection predicate reads the unrepresented local record {0}.", localSlot);
         }
 
         return localPlayer.getType() == PlayerTypes.HUMAN && player.getTeam() == localPlayer.getTeam();

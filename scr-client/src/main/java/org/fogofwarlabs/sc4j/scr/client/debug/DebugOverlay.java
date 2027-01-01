@@ -357,14 +357,14 @@ public final class DebugOverlay {
 
         float size = TerrainTileset.TILE_SIZE * view.getZoom();
 
-        for (int tileY = 0; tileY < map.getHeight(); tileY++) {
+        for (int tileY = 0; tileY < Math.min(map.getHeight(), GameMap.MAXIMUM_DIMENSION); tileY++) {
             float top = view.toScreenY(tileY * TerrainTileset.TILE_SIZE);
 
             if (top > viewHeight || top + size < 0) {
                 continue;
             }
 
-            for (int tileX = 0; tileX < map.getWidth(); tileX++) {
+            for (int tileX = 0; tileX < Math.min(map.getWidth(), GameMap.MAXIMUM_DIMENSION); tileX++) {
                 float left = view.toScreenX(tileX * TerrainTileset.TILE_SIZE);
 
                 if (left > viewWidth || left + size < 0) {

@@ -3,7 +3,7 @@ package org.fogofwarlabs.sc4j.scr.game.extension;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.LocalView;
 
 /**
- * A kind of the local player's camera input that a game plugin can block ({@link ScrGamePlugin#isCameraInputBlocked}). A blocked input does not
+ * A kind of the local player's camera input that a game plugin can block ({@link ScrInputPlugin#isCameraInputBlocked}). A blocked input does not
  * move the camera; the trigger camera moves, the plugins' own moves ({@link LocalView#moveScreen}) and zooms ({@link ScrCameraZoom#setZoom}) and
  * the camera placement at the game start still do.
  */

@@ -669,11 +669,11 @@ public final class TriggerUnitActions {
     private boolean findCreateCenter(@NotNull ScrUnitTypeView units, int unitType, int positionX, int positionY, int owner, int @NotNull [] center) {
         int horizontal = UnitPositioning.clampCoordinate(positionX,
                                                          units.getDimensionLeft(unitType), units.getDimensionRight(unitType),
-                                                         this.game.getMap().getWidth() * TerrainTileset.TILE_SIZE,
+                                                         this.game.getMap().getPixelWidth(),
                                                          0);
         int vertical = UnitPositioning.clampCoordinate(positionY,
                                                        units.getDimensionUp(unitType), units.getDimensionDown(unitType),
-                                                       this.game.getMap().getHeight() * TerrainTileset.TILE_SIZE,
+                                                       this.game.getMap().getPixelHeight(),
                                                        EXCLUDED_BOTTOM_EXTENT);
         boolean building = (units.getFlags(unitType) & UnitTypeFlags.BUILDING) != 0;
 
@@ -682,9 +682,9 @@ public final class TriggerUnitActions {
             int width = units.getPlacementWidth(unitType);
             int height = units.getPlacementHeight(unitType);
             int left = Math.max(0, Math.min(horizontal - width / POSITION_CENTER_DIVISOR,
-                                            this.game.getMap().getWidth() * TerrainTileset.TILE_SIZE - 1));
+                                            this.game.getMap().getPixelWidth() - 1));
             int top = Math.max(0, Math.min(vertical - height / POSITION_CENTER_DIVISOR,
-                                           this.game.getMap().getHeight() * TerrainTileset.TILE_SIZE - 1));
+                                           this.game.getMap().getPixelHeight() - 1));
 
             horizontal = left / TerrainTileset.TILE_SIZE * TerrainTileset.TILE_SIZE + width / POSITION_CENTER_DIVISOR;
             vertical   = top / TerrainTileset.TILE_SIZE * TerrainTileset.TILE_SIZE + height / POSITION_CENTER_DIVISOR;
@@ -982,6 +982,8 @@ public final class TriggerUnitActions {
 
             added++;
         }
+
+        this.game.getInterfaceLink().requestDisplayRefresh();
 
         return added != 0;
     }

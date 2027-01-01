@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.production;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.engine.column.IntColumn;
 import org.fogofwarlabs.sc4j.engine.content.property.IntProperty;
 import org.fogofwarlabs.sc4j.engine.content.table.TypeTable;
@@ -91,7 +92,7 @@ final class RequirementIndexStateHashTest {
     void an_upgrade_test_of_one_machine_keeps_the_shared_state_hash() throws IOException {
         ReplayFile replay = ReplayFile.parse(Files.readAllBytes(GameTestResources.getPath(GameTestResources.REPLAY_TVT_PYTHON)));
 
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             Game tested = start(replay, gameData).getGame();
             Game other = start(replay, gameData).getGame();
             IntColumn testedIndices = getUpgradeIndices(tested);

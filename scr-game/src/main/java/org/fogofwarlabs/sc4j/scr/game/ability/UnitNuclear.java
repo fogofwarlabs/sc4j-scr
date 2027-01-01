@@ -186,6 +186,7 @@ public final class UnitNuclear {
             if ((silo.getSiloNuke().getStatus() & UnitStatusFlags.COMPLETED) != 0) {
                 silo.setSiloReady(true);
                 silo.setPrimaryOrderState(TRAIN_STATE_WAITING);
+                this.game.getInterfaceLink().requestDisplayRefresh();
 
                 if (silo.getComputerRecord() != null) {
                     this.game.getOrders().issueUntargeted(silo, ScrOrderIds.COMPUTER_AI, instructionLimit);
@@ -347,6 +348,7 @@ public final class UnitNuclear {
                                     false,
                                     instructionLimit);
         UnitMorphing.writeButtonSet(this.game.requireGameData().getUnitTypes(), ghost, ButtonSetIds.CANCEL_NUCLEAR_STRIKE);
+        this.game.getInterfaceLink().requestDisplayRefresh();
     }
 
     /**
@@ -383,7 +385,8 @@ public final class UnitNuclear {
             case LAUNCH_STATE_RISING -> {
                 if (missile.getOrderTimer() <= LAUNCH_ALERT_TIMER ||
                     this.game.getEngineGame().getSystem(MovementSystem.KEY).isAtDestination(missile)) {
-                    this.game.getUnitSounds().playWithoutPosition(SoundIds.ZERG_ADVISOR_UPDATE_4, sprite);
+                    this.game.getUnitSounds().playWithoutPosition(SoundIds.ZERG_ADVISOR_UPDATE_4 + this.game.getGameContext().getConsoleRace(),
+                                                                  sprite);
                     this.game.getInterfaceLink().getCommandErrorEvents().raiseNuclearLaunchDetected();
                     missile.setPrimaryOrderState(LAUNCH_STATE_ALERTED);
                 }
@@ -489,6 +492,7 @@ public final class UnitNuclear {
                 UnitMorphing.writeButtonSet(this.game.requireGameData().getUnitTypes(),
                                             ghost,
                                             this.game.requireGameData().getButtonSet(ghost.getUnitId()));
+                this.game.getInterfaceLink().requestDisplayRefresh();
                 this.game.getIscriptExecutor().runSpriteAnimation(sprite, ghost, IscriptExecutor.ANIMATION_WALKING_TO_IDLE, 0, instructionLimit);
                 this.removeDot(ghost, instructionLimit);
 

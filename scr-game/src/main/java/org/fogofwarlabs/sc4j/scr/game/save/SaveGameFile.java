@@ -19,8 +19,6 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
-import java.nio.file.InvalidPathException;
-import java.nio.file.Path;
 import java.util.Arrays;
 
 /**
@@ -346,21 +344,13 @@ public final class SaveGameFile implements SavedGameStart {
     }
 
     /**
-     * @return the path of the map the saved game was played on, as its banner holds it, or {@code null} if the banner holds none or no valid path
+     * @return the path of the map the saved game was played on, as its banner holds it, or {@code null} if the banner holds none
      */
     @Override
-    public @Nullable Path getMapPath() {
+    public @Nullable String getMapPath() {
         String mapPath = this.description.getMapPath();
 
-        if (mapPath.isEmpty()) {
-            return null;
-        }
-
-        try {
-            return Path.of(mapPath);
-        } catch (InvalidPathException exception) {
-            return null;
-        }
+        return mapPath.isEmpty() ? null : mapPath;
     }
 
     /**

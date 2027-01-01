@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.path;
 
+import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.jetbrains.annotations.NotNull;
@@ -21,11 +22,6 @@ final class PathRequest {
      * The waypoint slots of a path request (slots {@code 0} through {@code 49}).
      */
     static final int WAYPOINT_CAPACITY = 50;
-
-    /**
-     * The multiplier that combines the fields of {@link #computeStateHash(int)}.
-     */
-    private static final int HASH_MULTIPLIER = 31;
 
     int sourcePosition;
     int destinationPosition;
@@ -216,46 +212,44 @@ final class PathRequest {
     }
 
     /**
-     * Adds every field written by {@link #writeSnapshot} to a diagnostic hash, in the same order.
+     * Mixes every field written by {@link #writeSnapshot} into the state hash, in the same order.
      *
-     * @param hash the previous hash
-     * @return the updated hash
+     * @param hash the hash being computed
      */
-    int computeStateHash(int hash) {
-        hash = HASH_MULTIPLIER * hash + this.sourcePosition;
-        hash = HASH_MULTIPLIER * hash + this.destinationPosition;
-        hash = HASH_MULTIPLIER * hash + Long.hashCode(this.targetUnitIndex);
-        hash = HASH_MULTIPLIER * hash + Long.hashCode(this.exclusionRectangle);
-        hash = HASH_MULTIPLIER * hash + this.adjustedDestination;
+    void contributeStateHash(@NotNull StateHash hash) {
+        hash.mix(this.sourcePosition);
+        hash.mix(this.destinationPosition);
+        hash.mixLong(this.targetUnitIndex);
+        hash.mixLong(this.exclusionRectangle);
+        hash.mix(this.adjustedDestination);
 
-        hash = HASH_MULTIPLIER * hash + this.incompleteRegionRoute;
-        hash = HASH_MULTIPLIER * hash + this.limitedLocalSearch;
-        hash = HASH_MULTIPLIER * hash + this.destinationReached;
-        hash = HASH_MULTIPLIER * hash + this.destinationAdjusted;
+        hash.mix(this.incompleteRegionRoute);
+        hash.mix(this.limitedLocalSearch);
+        hash.mix(this.destinationReached);
+        hash.mix(this.destinationAdjusted);
 
-        hash = HASH_MULTIPLIER * hash + this.collisionLeft;
-        hash = HASH_MULTIPLIER * hash + this.collisionTop;
-        hash = HASH_MULTIPLIER * hash + this.collisionRight;
-        hash = HASH_MULTIPLIER * hash + this.collisionBottom;
+        hash.mix(this.collisionLeft);
+        hash.mix(this.collisionTop);
+        hash.mix(this.collisionRight);
+        hash.mix(this.collisionBottom);
 
-        hash = HASH_MULTIPLIER * hash + this.sourceRegion;
-        hash = HASH_MULTIPLIER * hash + this.destinationRegion;
-        hash = HASH_MULTIPLIER * hash + this.regionIndex;
-        hash = HASH_MULTIPLIER * hash + this.regionCount;
-        hash = HASH_MULTIPLIER * hash + this.fullRegionCount;
+        hash.mix(this.sourceRegion);
+        hash.mix(this.destinationRegion);
+        hash.mix(this.regionIndex);
+        hash.mix(this.regionCount);
+        hash.mix(this.fullRegionCount);
 
         for (short region : this.regions) {
-            hash = HASH_MULTIPLIER * hash + region;
+            hash.mix(region);
         }
 
-        hash = HASH_MULTIPLIER * hash + this.waypointIndex;
-        hash = HASH_MULTIPLIER * hash + this.waypointCount;
-        hash = LocalPathSearch.hashInts(hash, this.waypoints);
+        hash.mix(this.waypointIndex);
+        hash.mix(this.waypointCount);
+        hash.mixInts(this.waypoints, 0, this.waypoints.length);
 
-        hash = HASH_MULTIPLIER * hash + this.regionNodeCount;
-        hash = HASH_MULTIPLIER * hash + this.localNodeCount;
-        hash = HASH_MULTIPLIER * hash + this.regionMaximumHeapCount;
-
-        return HASH_MULTIPLIER * hash + this.localMaximumHeapCount;
+        hash.mix(this.regionNodeCount);
+        hash.mix(this.localNodeCount);
+        hash.mix(this.regionMaximumHeapCount);
+        hash.mix(this.localMaximumHeapCount);
     }
 }

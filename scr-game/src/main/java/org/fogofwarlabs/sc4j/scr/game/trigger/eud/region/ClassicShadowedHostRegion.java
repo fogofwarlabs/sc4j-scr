@@ -1,30 +1,32 @@
 package org.fogofwarlabs.sc4j.scr.game.trigger.eud.region;
 
-import org.fogofwarlabs.sc4j.base.binary.LittleEndianUtils;
+import org.fogofwarlabs.sc4j.engine.state.StateHash;
+import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
+import org.fogofwarlabs.sc4j.scr.game.player.LocalPlayerIds;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicRegion;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.IOException;
 import java.util.List;
+import java.util.function.IntConsumer;
 import java.util.function.IntSupplier;
 
 /**
- * A four-byte shadowed host region: a read returns the host DWORD until the first write; a write copies the host DWORD
- * into the region's shadow, marks it and changes only the shadow, so the host value itself never changes. The four such
- * regions serve the local player identities: two game-start copies, the local player and the local human, which the
- * loaders set to the same player.
+ * A four-byte shadowed host region. A read returns the shadow while the region is shadowed, else the host DWORD. A write changes the DWORD a read
+ * returns: a result below {@value #HOST_VALUE_LIMIT} goes to the host and ends the shadowing, any other result stays in the shadow, and the host
+ * keeps its value. The four such regions serve the player IDs of the local machine ({@link LocalPlayerIds}).
  */
 public final class ClassicShadowedHostRegion implements ClassicRegion {
     /**
-     * The classic address of the first game-start copy of the local player.
+     * The classic address of the active player.
      */
-    private static final int FIRST_GAME_START_PLAYER = 0x512678;
+    private static final int ACTIVE_PLAYER = 0x512678;
     /**
-     * The classic address of the second game-start copy of the local player.
+     * The classic address of the active human.
      */
-    private static final int SECOND_GAME_START_PLAYER = 0x51267C;
+    private static final int ACTIVE_HUMAN = 0x51267C;
     /**
      * The classic address of the local player.
      */
@@ -35,27 +37,28 @@ public final class ClassicShadowedHostRegion implements ClassicRegion {
     private static final int LOCAL_HUMAN = 0x512688;
 
     /**
-     * The multiplier that combines state values into a hash.
+     * The first unsigned value that a write keeps from the host.
      */
-    private static final int HASH_MULTIPLIER = 31;
+    private static final int HOST_VALUE_LIMIT = 8;
 
 
     /**
-     * Creates {@link ClassicRegion} instances for the four local player regions.
+     * Creates {@link ClassicRegion} instances for the four player IDs of the local machine.
      *
-     * @param localPlayer the local player the four identities hold
-     * @return the four local player regions
+     * @param ids the player IDs the regions read and write
+     * @return the four player ID regions
      */
-    public static @NotNull List<ClassicRegion> createLocalPlayerRegions(@NotNull IntSupplier localPlayer) {
-        return List.of(new ClassicShadowedHostRegion(FIRST_GAME_START_PLAYER, localPlayer),
-                       new ClassicShadowedHostRegion(SECOND_GAME_START_PLAYER, localPlayer),
-                       new ClassicShadowedHostRegion(LOCAL_PLAYER, localPlayer),
-                       new ClassicShadowedHostRegion(LOCAL_HUMAN, localPlayer));
+    public static @NotNull List<ClassicRegion> createLocalPlayerRegions(@NotNull LocalPlayerIds ids) {
+        return List.of(new ClassicShadowedHostRegion(ACTIVE_PLAYER, ids::getActivePlayer, ids::setActivePlayer),
+                       new ClassicShadowedHostRegion(ACTIVE_HUMAN, ids::getActiveHuman, ids::setActiveHuman),
+                       new ClassicShadowedHostRegion(LOCAL_PLAYER, ids::getLocalPlayer, ids::setLocalPlayer),
+                       new ClassicShadowedHostRegion(LOCAL_HUMAN, ids::getLocalHuman, ids::setLocalHuman));
     }
 
 
     private final int base;
     private final @NotNull IntSupplier host;
+    private final @NotNull IntConsumer hostWriter;
 
     private boolean shadowed;
     private int shadow;
@@ -64,12 +67,14 @@ public final class ClassicShadowedHostRegion implements ClassicRegion {
     /**
      * Creates a {@link ClassicShadowedHostRegion} instance.
      *
-     * @param base the classic base
-     * @param host the host DWORD
+     * @param base       the classic base
+     * @param host       the host DWORD
+     * @param hostWriter the writer of the host DWORD
      */
-    public ClassicShadowedHostRegion(int base, @NotNull IntSupplier host) {
-        this.base = base;
-        this.host = host;
+    public ClassicShadowedHostRegion(int base, @NotNull IntSupplier host, @NotNull IntConsumer hostWriter) {
+        this.base       = base;
+        this.host       = host;
+        this.hostWriter = hostWriter;
 
         this.shadowed = false;
         this.shadow   = 0;
@@ -101,9 +106,18 @@ public final class ClassicShadowedHostRegion implements ClassicRegion {
      */
     @Override
     public int readByte(int offset) {
-        int value = this.shadowed ? this.shadow : this.host.getAsInt();
+        return this.readByteFromDword(offset);
+    }
 
-        return value >>> offset * Byte.SIZE & BYTE_MASK;
+    /**
+     * Reads an aligned little-endian DWORD; regions whose domain values are DWORDs override it to read them whole.
+     *
+     * @param offset the byte offset of the DWORD, with four bytes inside the region
+     * @return the DWORD
+     */
+    @Override
+    public int readDword(int offset) {
+        return this.shadowed ? this.shadow : this.host.getAsInt();
     }
 
     /**
@@ -114,45 +128,45 @@ public final class ClassicShadowedHostRegion implements ClassicRegion {
      */
     @Override
     public void writeByte(int offset, int value) {
-        int shift = offset * Byte.SIZE;
-        int previous = this.shadowed ? this.shadow : this.host.getAsInt();
-
-        this.shadow   = LittleEndianUtils.replaceByte(previous, shift, value);
-        this.shadowed = true;
+        this.writeByteToDword(offset, value);
     }
 
     /**
-     * Adds the region's own state, which {@link #writeSnapshot} writes, to a diagnostic hash.
-     * <p>
-     * Adds whether a write shadowed the host DWORD. The shadow starts from the host DWORD, the local player, so it follows the machine
-     * ({@link #computeMachineStateHash}).
+     * Stores a little-endian DWORD; regions whose domain values are DWORDs override it to store them whole.
      *
-     * @param hash the hash so far
-     * @return the hash with the region's own state mixed in
+     * @param offset the byte offset of the DWORD, with four bytes inside the region
+     * @param value  the DWORD
      */
     @Override
-    public int computeStateHash(int hash) {
-        return HASH_MULTIPLIER * hash + (this.shadowed ? 1 : 0);
+    public void writeDword(int offset, int value) {
+        this.shadow   = value;
+        this.shadowed = Integer.compareUnsigned(value, HOST_VALUE_LIMIT) >= 0;
+
+        if (!this.shadowed) {
+            this.hostWriter.accept(value);
+        }
     }
 
     /**
-     * Adds the region's own state that follows the machine, which {@link #writeSnapshot} also writes, to a diagnostic hash: state that each
-     * machine fills from its own local player or game information and that {@link #computeStateHash} leaves out.
+     * Mixes the region's own state, which {@link #writeSnapshot} writes, into the state hash, as the pass of a scope holds it.
      * <p>
-     * Adds the shadow.
+     * Mixes whether the region is shadowed and the shadow, which start from the host DWORD of the machine, so only the full pass mixes them.
      *
-     * @param hash the hash so far
-     * @return the hash with the region's machine state mixed in
+     * @param hash  the hash being computed
+     * @param scope the scope of the pass, {@link StateScope#SHARED} for the shared state hash or {@link StateScope#MACHINE} for the full one
      */
     @Override
-    public int computeMachineStateHash(int hash) {
-        return HASH_MULTIPLIER * hash + this.shadow;
+    public void contributeStateHash(@NotNull StateHash hash, @NotNull StateScope scope) {
+        if (scope == StateScope.MACHINE) {
+            hash.mixBoolean(this.shadowed);
+            hash.mix(this.shadow);
+        }
     }
 
     /**
      * Writes this part of the simulation state.
      * <p>
-     * Writes whether a write shadowed the host DWORD and the shadow.
+     * Writes whether the region is shadowed and the shadow; the host DWORD belongs to the player IDs.
      *
      * @param writer the writer of the snapshot
      */

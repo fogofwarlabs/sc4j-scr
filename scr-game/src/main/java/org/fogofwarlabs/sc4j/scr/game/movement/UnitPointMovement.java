@@ -1,6 +1,5 @@
 package org.fogofwarlabs.sc4j.scr.game.movement;
 
-import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrFlingyTypeView;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
@@ -141,11 +140,11 @@ public final class UnitPointMovement {
         ScrUnitTypeView unitTypes = this.game.requireGameData().getUnitTypes();
         int horizontal = UnitPositioning.clampCoordinate(unit.getMovementDestinationX(),
                                                          unitTypes.getDimensionLeft(unitType), unitTypes.getDimensionRight(unitType),
-                                                         this.game.getMap().getWidth() * TerrainTileset.TILE_SIZE,
+                                                         this.game.getMap().getPixelWidth(),
                                                          0);
         int vertical = UnitPositioning.clampCoordinate(unit.getMovementDestinationY(),
                                                        unitTypes.getDimensionUp(unitType), unitTypes.getDimensionDown(unitType),
-                                                       this.game.getMap().getHeight() * TerrainTileset.TILE_SIZE,
+                                                       this.game.getMap().getPixelHeight(),
                                                        UnitPositioning.MAP_BOTTOM_MARGIN);
 
         if (horizontal != unit.getMovementDestinationX() || vertical != unit.getMovementDestinationY()) {

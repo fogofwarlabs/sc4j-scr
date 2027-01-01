@@ -6,6 +6,7 @@ import org.fogofwarlabs.sc4j.scr.game.state.ContextExpansion;
 import org.fogofwarlabs.sc4j.scr.game.state.GameContext;
 import org.fogofwarlabs.sc4j.scr.game.state.GameContextBytes;
 import org.fogofwarlabs.sc4j.scr.game.test.PlayerProgressTestUtils;
+import org.fogofwarlabs.sc4j.scr.game.test.StateHashTestUtils;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -116,10 +117,6 @@ final class PlayerUpgradesTest {
      * The level that is set before the rejected sections.
      */
     private static final int CHANGED_LEVEL = 250;
-    /**
-     * The initial state hash of the hash comparison.
-     */
-    private static final int INITIAL_HASH = 1;
 
     /**
      * The first player past the player slots, whose classic levels lie on the legacy upgrading bits of player {@code 0}.
@@ -362,13 +359,13 @@ final class PlayerUpgradesTest {
 
         upgrades.setLevel(CHANGED_PLAYER, ScrUpgradeIds.PROTOSS_GROUND_ARMOR, CHANGED_LEVEL);
 
-        int previousHash = upgrades.computeStateHash(INITIAL_HASH);
+        long previousHash = StateHashTestUtils.compute(upgrades::contributeStateHash);
 
         Assertions.assertFalse(upgrades.applySection(createPayload(UpgradesDat.UPGRADE_COUNT), true, false));
         Assertions.assertFalse(upgrades.applySection(new byte[UpgradesDat.UPGRADE_COUNT * PlayerTable.SETTINGS_ROWS - 1], true, true));
         Assertions.assertFalse(upgrades.applySection(new byte[CLASSIC_UPGRADE_COUNT * PlayerTable.SETTINGS_ROWS + 1], false, true));
         Assertions.assertFalse(upgrades.applySection(createPayload(CLASSIC_UPGRADE_COUNT), true, true));
-        Assertions.assertEquals(previousHash, upgrades.computeStateHash(INITIAL_HASH));
+        Assertions.assertEquals(previousHash, StateHashTestUtils.compute(upgrades::contributeStateHash));
     }
 
     @Test

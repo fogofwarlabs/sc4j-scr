@@ -27,7 +27,10 @@ final class StormCrypt {
      */
     private static final int BYTE_MASK = 0xFF;
 
-    private static final int TABLE_SIZE = 0x500;
+    /**
+     * The number of DWORDs of the table.
+     */
+    static final int TABLE_SIZE = 0x500;
     private static final int GROUPS = 5;
     private static final int GROUP_SIZE = 0x100;
     private static final int GROUP_SHIFT = 8;
@@ -68,6 +71,17 @@ final class StormCrypt {
             }
         }
     }
+
+    /**
+     * Returns a DWORD of the crypt table.
+     *
+     * @param index the DWORD index, below {@link #TABLE_SIZE}
+     * @return the DWORD
+     */
+    int getTableDword(int index) {
+        return this.table[index];
+    }
+
 
     /**
      * Computes the table-key hash of an ASCII string, ignoring case.

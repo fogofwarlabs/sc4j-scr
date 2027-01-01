@@ -129,7 +129,7 @@ public final class RoomFilter {
      * @return the worst latency to show, or {@code null} for every latency
      */
     @Nullable LatencyClass getWorstLatency() {
-        return this.general.getWorstLatency();
+        return this.general.findWorstLatency();
     }
 
     /**

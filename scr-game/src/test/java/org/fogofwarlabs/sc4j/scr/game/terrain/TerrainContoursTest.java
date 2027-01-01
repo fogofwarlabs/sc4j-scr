@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.terrain;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
@@ -271,7 +272,7 @@ final class TerrainContoursTest {
         String[] expected = {"c087695e0fab95897465e7db5e511a2c1a17a28f419c89830aace51a715e03d7",
                              "9519cf3c91d5a4e501501a54f0c97481eca7ba0b4fad9f17d23785c6c87a3081"};
 
-        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (CascStorage storage = CascStorage.open(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             for (int caseIndex = 0; caseIndex < replayFiles.length; caseIndex++) {
                 ReplayMapScenario replayMap = ReplayMapScenario.load(storage, replayFiles[caseIndex]);
                 TerrainContours collision = TerrainContours.create(replayMap.getMap(), replayMap.getTerrain());

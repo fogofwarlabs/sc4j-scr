@@ -28,13 +28,6 @@ final class StatIconTooltipUtilsTest {
     private static final int FIRST_PLAYER = 0;
     private static final int ICON_FRAME = 0;
     /**
-     * The classic unit table, the size of its entries, the entry offset of the owner byte and its mask in the DWORD there.
-     */
-    private static final int CLASSIC_UNIT_TABLE = 0x59CCA8;
-    private static final int CLASSIC_UNIT_SIZE = 336;
-    private static final int CLASSIC_UNIT_OWNER = 0x4C;
-    private static final int OWNER_MASK = 0xFF;
-    /**
      * The game-data block, the offset of its classic upgrade levels in it and the classic upgrades of a level row.
      */
     private static final int GAME_DATA = 0x57F0F0;
@@ -114,10 +107,9 @@ final class StatIconTooltipUtilsTest {
             Assertions.assertNotNull(upgrades);
 
             ClassicAddressSpace space = ClassicAddressSpace.create(game);
-            int ownerAddress = CLASSIC_UNIT_TABLE + (marine.getIndex() - 1) * CLASSIC_UNIT_SIZE + CLASSIC_UNIT_OWNER;
             int armorUpgrade = gameData.getUnitTypes().getArmorUpgrade(marine.getUnitId());
 
-            space.writeDword(ownerAddress, space.readDword(ownerAddress) & ~OWNER_MASK | WRITTEN_OWNER);
+            marine.setOwnerIndex(WRITTEN_OWNER);
             space.writeDword(GAME_DATA + CLASSIC_LEVELS + WRITTEN_OWNER * CLASSIC_UPGRADES + armorUpgrade, WRITTEN_LEVEL);
 
             String armor = StatIconTooltipUtils.build(new ScrGameView(game), text, marine,

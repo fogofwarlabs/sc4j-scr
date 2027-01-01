@@ -388,7 +388,8 @@ public final class ChannelChatScreen extends GlueScreen {
                 WorkScope work = glueContext.getWork();
                 MapFolders mapFolders = glueContext.getFolders().getLanMapFolders();
 
-                glueContext.setRoomClient(ScrRoomClients.open(work, glueContext.getPlayerName(), glueContext.getBeaconLink().open(), mapFolders));
+                glueContext.setRoomClient(ScrRoomClients.open(work, glueContext.getPlayerName(), glueContext.getBeaconLink().open(), mapFolders,
+                                                              glueContext.getInstallLayout().getFiles()));
             } catch (IOException | IllegalArgumentException exception) {
                 LOGGER.warning("BEACON.LINK UNAVAILABLE: " + exception.getMessage());
                 this.fail(text.get(NETWORK_ERROR_KEY));
@@ -494,7 +495,7 @@ public final class ChannelChatScreen extends GlueScreen {
 
     private void openChat(@NotNull BeaconLinkSession session) {
         GlueContext glueContext = this.getContext();
-        LinkFailure failure = session.getFailure();
+        LinkFailure failure = session.findFailure();
 
         if (failure != null) {
             this.fail(failure.get(glueContext.getTextLocale()));
@@ -1161,7 +1162,7 @@ public final class ChannelChatScreen extends GlueScreen {
 
         if (player == null) {
             GluText text = this.getContext().getGluText();
-            ChatChannel channel = current.getChannel();
+            ChatChannel channel = current.findChannel();
             String name = switch (row.group) {
                 case CHANNEL -> channel == null ? CommunityText.NO_CHANNEL.get(this.getContext().getTextLocale()) : channel.getName();
                 case ONLINE -> text.get(ONLINE_KEY);
@@ -1257,7 +1258,7 @@ public final class ChannelChatScreen extends GlueScreen {
     }
 
     /**
-     * Closes the open popup and releases the screen's timers, text input and videos.
+     * Closes the open popup and releases the screen's timers and videos.
      * <p>
      * Detaches the screen's log from the chat first; the chat keeps listening and the player stays in the channel.
      */

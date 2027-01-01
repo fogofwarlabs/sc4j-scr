@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.unit;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
@@ -53,10 +54,6 @@ public final class UnitRegistry {
      */
     private static final int WORD_MASK = 0xFFFF;
 
-    /**
-     * The multiplier of the state hash.
-     */
-    private static final int HASH_MULTIPLIER = 31;
     /**
      * The number of values a production event is written as in the state snapshot.
      */
@@ -149,10 +146,6 @@ public final class UnitRegistry {
          * The number of bytes of a sealed block.
          */
         private static final int BLOCK_BYTES = BLOCK_VALUES * Integer.BYTES;
-        /**
-         * The factor of the hash preceding a sealed block: {@link #HASH_MULTIPLIER} to the power of {@link #BLOCK_VALUES}.
-         */
-        private static final int BLOCK_HASH_FACTOR = computePower(HASH_MULTIPLIER, BLOCK_VALUES);
 
         /**
          * Big-endian {@code int} access to the values of a sealed block.
@@ -160,36 +153,13 @@ public final class UnitRegistry {
         private static final @NotNull VarHandle INTS = MethodHandles.byteArrayViewVarHandle(int[].class, ByteOrder.BIG_ENDIAN);
 
         /**
-         * Computes a power in {@code int} arithmetic, which wraps as the state hash does.
-         *
-         * @param base     the base
-         * @param exponent the exponent, {@code 0} or more
-         * @return the base to the power of the exponent
-         */
-        private static int computePower(int base, int exponent) {
-            int power = 1;
-
-            for (int step = 0; step < exponent; step++) {
-                power *= base;
-            }
-
-            return power;
-        }
-
-        /**
-         * Computes the hash of the values of a sealed block as {@link #mixInto} mixes them into a hash of {@code 0}.
+         * Computes the hash of the values of a sealed block.
          *
          * @param values the values of the block
          * @return the hash of the values
          */
-        private static int computeBlockHash(byte @NotNull [] values) {
-            int hash = 0;
-
-            for (int offset = 0; offset < values.length; offset += Integer.BYTES) {
-                hash = HASH_MULTIPLIER * hash + (int) INTS.get(values, offset);
-            }
-
-            return hash;
+        private static long computeBlockHash(byte @NotNull [] values) {
+            return new StateHash().mixBytes(values, 0, values.length).getValue();
         }
 
 
@@ -197,7 +167,7 @@ public final class UnitRegistry {
          * The sealed blocks, {@link #BLOCK_BYTES} bytes of values each, and the hash of the values of each ({@link #computeBlockHash}).
          */
         private final @NotNull List<byte @NotNull []> blocks;
-        private int @NotNull [] blockHashes;
+        private long @NotNull [] blockHashes;
 
         /**
          * The values of the open block and the number of them in use.
@@ -210,7 +180,7 @@ public final class UnitRegistry {
          */
         ProductionEventSequence() {
             this.blocks      = new ArrayList<>();
-            this.blockHashes = new int[0];
+            this.blockHashes = new long[0];
 
             this.openValues = new int[BLOCK_VALUES];
             this.openLength = 0;
@@ -281,21 +251,13 @@ public final class UnitRegistry {
         }
 
         /**
-         * Mixes the values of the events in order into a hash, each as {@code HASH_MULTIPLIER * hash + value}.
+         * Mixes the events in order into the state hash: the number of sealed blocks and the hash of each, then the values of the open block.
          *
-         * @param hash the preceding hash
-         * @return the hash including the events
+         * @param hash the hash being computed
          */
-        int mixInto(int hash) {
-            for (int block = 0; block < this.blocks.size(); block++) {
-                hash = BLOCK_HASH_FACTOR * hash + this.blockHashes[block];
-            }
-
-            for (int offset = 0; offset < this.openLength; offset++) {
-                hash = HASH_MULTIPLIER * hash + this.openValues[offset];
-            }
-
-            return hash;
+        void contributeStateHash(@NotNull StateHash hash) {
+            hash.mixLongs(this.blockHashes, 0, this.blockHashes.length);
+            hash.mixInts(this.openValues, 0, this.openLength);
         }
 
         /**
@@ -332,7 +294,7 @@ public final class UnitRegistry {
             }
 
             List<byte[]> readBlocks = new ArrayList<>();
-            int[] readHashes = new int[blockCount];
+            long[] readHashes = new long[blockCount];
 
             for (int block = 0; block < blockCount; block++) {
                 byte[] values = reader.readConstantBytes();
@@ -785,34 +747,33 @@ public final class UnitRegistry {
     }
 
     /**
-     * Mixes the registry phase, the subscriber state, the owner flags and the production records into a state hash.
+     * Mixes the registry phase, the subscriber state, the owner flags and the production records into the state hash.
      * <p>
      * The records are mixed with their build times in frames. The frame duration, which depends on the game speed or the playback speed, stays
      * out.
      *
-     * @param hash the preceding state hash
-     * @return the hash including the registry state
+     * @param hash the hash being computed
      */
-    public int computeStateHash(int hash) {
-        hash = HASH_MULTIPLIER * (HASH_MULTIPLIER * (HASH_MULTIPLIER * hash)) + (this.initializationActive ? 1 : 0);
-        hash = HASH_MULTIPLIER * hash + (this.replayOwnersInitialized ? 1 : 0);
-        hash = HASH_MULTIPLIER * hash + (this.pendingSubscriberEffects ? 1 : 0);
-        hash = HASH_MULTIPLIER * hash + (this.replaySubscriberBound ? 1 : 0);
-        hash = HASH_MULTIPLIER * hash + this.subscriberRecordFlags;
-        hash = HASH_MULTIPLIER * hash + this.subscriberRecordType;
+    public void contributeStateHash(@NotNull StateHash hash) {
+        hash.mixBoolean(this.initializationActive);
+        hash.mixBoolean(this.replayOwnersInitialized);
+        hash.mixBoolean(this.pendingSubscriberEffects);
+        hash.mixBoolean(this.replaySubscriberBound);
+        hash.mix(this.subscriberRecordFlags);
+        hash.mix(this.subscriberRecordType);
 
         for (int owner = 0; owner < this.owners.length; owner++) {
-            hash = HASH_MULTIPLIER * hash + (this.owners[owner] ? 1 : 0);
-            hash = HASH_MULTIPLIER * hash + this.pendingUnits.get(owner).size();
+            hash.mixBoolean(this.owners[owner]);
+            hash.mix(this.pendingUnits.get(owner).size());
 
             for (ProductionEvent pending : this.pendingUnits.get(owner)) {
-                hash = HASH_MULTIPLIER * hash + pending.handle;
-                hash = HASH_MULTIPLIER * hash + pending.totalFrames;
-                hash = HASH_MULTIPLIER * hash + pending.remainingFrames;
-                hash = HASH_MULTIPLIER * hash + pending.unitType;
+                hash.mix(pending.handle);
+                hash.mix(pending.totalFrames);
+                hash.mix(pending.remainingFrames);
+                hash.mix(pending.unitType);
             }
         }
 
-        return this.productionEvents.mixInto(hash);
+        this.productionEvents.contributeStateHash(hash);
     }
 }

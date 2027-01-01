@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.trigger;
 
 import org.fogofwarlabs.sc4j.scr.data.type.constant.TriggerUnitGroups;
+import org.fogofwarlabs.sc4j.scr.game.extension.ScrTriggerPlugin;
 import org.fogofwarlabs.sc4j.scr.game.map.MapStringSection;
 import org.fogofwarlabs.sc4j.scr.game.player.*;
 import org.fogofwarlabs.sc4j.scr.game.presentation.MessageLines;
@@ -15,11 +16,13 @@ import org.junit.jupiter.api.Test;
 
 import java.nio.ByteBuffer;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Random;
 
 /**
- * Checks that in-place and decoded execution of random string-section records leave the same state, that decoded execution leaves the
- * same state over plain memory as over byte writes, and that a Set Deaths action reaches a record only through the DWORDs it writes.
+ * Checks that in-place and decoded execution of random string-section records leave the same state and report the same executed actions, that
+ * decoded execution leaves the same state over plain memory as over byte writes, and that a Set Deaths action reaches a record only through the
+ * DWORDs it writes.
  */
 final class RegionRecordPathsTest {
     private static final int STRINGS_SIZE = 0x4000;
@@ -306,6 +309,7 @@ final class RegionRecordPathsTest {
     void fast_and_decoded_region_record_paths_leave_same_state() {
         Random random = new Random(RANDOM_SEED);
         int changed = 0;
+        int reported = 0;
 
         for (int index = 0; index < CASE_COUNT; index++) {
             byte[] strings = new byte[STRINGS_SIZE];
@@ -324,6 +328,12 @@ final class RegionRecordPathsTest {
 
             Run fast = new Run(strings, deaths, true);
             Run decoded = new Run(strings, deaths, true);
+            RecordingTriggerPlugin fastPlugin = new RecordingTriggerPlugin();
+            RecordingTriggerPlugin decodedPlugin = new RecordingTriggerPlugin();
+
+            fast.context.triggerPlugins    = new ScrTriggerPlugin[]{fastPlugin};
+            decoded.context.triggerPlugins = new ScrTriggerPlugin[]{decodedPlugin};
+
             String fastBoundary = runToBoundary(() -> RegionRecordRunnerUtils.runRegionRecord(fast.context, fast.region, RECORD_OFFSET, 0, 0));
             String decodedBoundary = runToBoundary(() -> RegionRecordRunnerUtils.executeDecoded(decoded.context, decoded.region,
                                                                                                 RECORD_OFFSET, 0, 0, -1));
@@ -331,6 +341,12 @@ final class RegionRecordPathsTest {
 
             Assertions.assertEquals(decodedBoundary, fastBoundary, label + ": unrepresented boundary");
             Assertions.assertArrayEquals(decoded.readBytes(), fast.readBytes(), label + ": string section");
+
+            List<String> fastCalls = fastPlugin.takeCalls();
+
+            Assertions.assertEquals(decodedPlugin.takeCalls(), fastCalls, label + ": reported actions");
+
+            reported += fastCalls.size();
 
             for (int player = 0; player < PlayerTable.PLAYER_SLOTS; player++) {
                 for (int unitType = 0; unitType < TriggerUnitGroups.NONE; unitType++) {
@@ -352,6 +368,7 @@ final class RegionRecordPathsTest {
         }
 
         Assertions.assertTrue(changed > CASE_COUNT / 4, "The cases change the string section: " + changed);
+        Assertions.assertTrue(reported > CASE_COUNT / 4, "The cases execute actions: " + reported);
     }
 
     @Test

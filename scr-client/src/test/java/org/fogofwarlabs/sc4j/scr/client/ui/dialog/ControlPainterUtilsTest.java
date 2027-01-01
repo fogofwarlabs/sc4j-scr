@@ -89,6 +89,8 @@ final class ControlPainterUtilsTest {
         ControlPainterUtils.drawEditText(painter,
                                          NORMAL_FONT,
                                          edit,
+                                         new InputMethod(() -> null, event -> {
+                                         }),
                                          EditText.ScrollMode.CARET,
                                          LINE_LEFT, LINE_TOP,
                                          EDIT_RIGHT, EDIT_HEIGHT,

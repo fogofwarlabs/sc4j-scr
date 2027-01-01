@@ -62,12 +62,14 @@ public final class ScrDisplayPanels implements DisplayRefreshListener {
 
     /**
      * Refreshes the display state: the panels redraw, the portrait and the statistics refresh, and the tooltip clears.
-     *
-     * @throws UnsupportedOperationException if the panels have not started
+     * <p>
+     * Nothing happens before the panels start.
      */
     @Override
     public void onDisplayRefresh() {
-        this.displayState.refreshDisplayState();
+        if (this.displayState.isDisplayRefreshInitialized()) {
+            this.displayState.refreshDisplayState();
+        }
     }
 
     /**

@@ -16,6 +16,8 @@ import org.fogofwarlabs.sc4j.scr.data.format.iscript.IscriptInstruction;
 import org.fogofwarlabs.sc4j.scr.data.format.iscript.IscriptOpcodes;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.*;
 import org.fogofwarlabs.sc4j.scr.data.resource.*;
+import org.fogofwarlabs.sc4j.scr.data.resource.importer.AnimTextureUtils;
+import org.fogofwarlabs.sc4j.scr.data.resource.importer.ScrFrameProperties;
 import org.fogofwarlabs.sc4j.scr.game.replay.ReplayRuntime;
 import org.fogofwarlabs.sc4j.scr.game.sprite.Sprite;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
@@ -222,7 +224,7 @@ public final class AddedGraphicsScenario {
         return register(gameData, false);
     }
 
-    private static @NotNull AddedGraphicsScenario register(@NotNull GameData gameData, boolean interfaceArt) {
+    private static @NotNull AddedGraphicsScenario register(@NotNull GameData gameData, boolean interfaceArt) throws IOException {
         int baseFlingy = gameData.getUnitTypes().getFlingyType(ScrUnitIds.TERRAN_MARINE);
         int baseSprite = gameData.getFlingyTypes().getSprite(baseFlingy);
         int baseImage = gameData.getSpriteTypes().getImage(baseSprite);
@@ -517,10 +519,10 @@ public final class AddedGraphicsScenario {
      * Creates an anim file of the SD frames scaled up: one atlas row per frame set, a {@code diffuse} layer with fixed colours per palette index
      * group and a {@code teamcolor} layer over the team colour indices; each frame covers the whole canvas, placed by its canvas offset.
      */
-    private static byte @NotNull [] createAnimation(@NotNull List<byte @NotNull []> canvases, int scale, boolean shadow) {
+    private static byte @NotNull [] createAnimation(@NotNull List<byte @NotNull []> canvases, int scale, boolean shadow) throws IOException {
         int cell = CANVAS_SIZE * scale;
-        int unitsPerTexel = ImageFileWriterUtils.ANIM_UNIT_SCALE / scale;
-        int canvasUnits = CANVAS_SIZE * ImageFileWriterUtils.ANIM_UNIT_SCALE;
+        int unitsPerTexel = AnimTextureUtils.UNIT_SCALE / scale;
+        int canvasUnits = CANVAS_SIZE * AnimTextureUtils.UNIT_SCALE;
         int rows = (canvases.size() + HD_FRAMES_PER_ROW - 1) / HD_FRAMES_PER_ROW;
         int atlasWidth = HD_FRAMES_PER_ROW * cell;
         int atlasHeight = rows * cell;
@@ -549,7 +551,7 @@ public final class AddedGraphicsScenario {
             }
 
             frames.add(new int[]{atlasX * unitsPerTexel, atlasY * unitsPerTexel, 0, 0, canvasUnits, canvasUnits,
-                                 ImageFileWriterUtils.ANIM_FRAME_CANVAS_PLACED});
+                                 ScrFrameProperties.CANVAS_PLACED});
         }
 
         Map<String, byte[]> layers = new LinkedHashMap<>();

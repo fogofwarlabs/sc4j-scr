@@ -1,11 +1,17 @@
 package org.fogofwarlabs.sc4j.scr.client.glue;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
+import org.fogofwarlabs.sc4j.base.permission.Permissions;
 import org.fogofwarlabs.sc4j.base.work.WorkScope;
 import org.fogofwarlabs.sc4j.beaconlink.chat.ChannelChat;
-import org.fogofwarlabs.sc4j.catalog.ReleaseStatus;
 import org.fogofwarlabs.sc4j.engine.client.host.HostWindow;
 import org.fogofwarlabs.sc4j.engine.client.ui.ScaledUiSpace;
 import org.fogofwarlabs.sc4j.engine.client.ui.model.TextClipboard;
+import org.fogofwarlabs.sc4j.manifest.settings.EngineSettings;
+import org.fogofwarlabs.sc4j.manifest.version.ReleaseStatus;
+import org.fogofwarlabs.sc4j.net.NetworkAddress;
+import org.fogofwarlabs.sc4j.net.access.NetworkAccess;
 import org.fogofwarlabs.sc4j.scr.client.BeaconLinkAccess;
 import org.fogofwarlabs.sc4j.scr.client.ClientContext;
 import org.fogofwarlabs.sc4j.scr.client.ClientPlayer;
@@ -15,6 +21,7 @@ import org.fogofwarlabs.sc4j.scr.client.glue.campaign.CampaignMissionNames;
 import org.fogofwarlabs.sc4j.scr.client.glue.lobby.ChannelChatTexts;
 import org.fogofwarlabs.sc4j.scr.client.glue.lobby.LanLaunch;
 import org.fogofwarlabs.sc4j.scr.client.glue.lobby.RoomFilter;
+import org.fogofwarlabs.sc4j.scr.client.ui.dialog.InputMethod;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.ScrDialog;
 import org.fogofwarlabs.sc4j.scr.client.ui.portrait.PortraitTables;
 import org.fogofwarlabs.sc4j.scr.client.ui.text.GluText;
@@ -24,13 +31,14 @@ import org.fogofwarlabs.sc4j.scr.data.format.casc.GameLocaleUtils;
 import org.fogofwarlabs.sc4j.scr.game.presentation.InterfaceTimers;
 import org.fogofwarlabs.sc4j.scr.game.state.GameCheats;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
+import org.fogofwarlabs.sc4j.scr.net.lan.LocalNetworkProvider;
 import org.fogofwarlabs.sc4j.scr.net.room.ScrRoomClient;
+import org.fogofwarlabs.sc4j.scr.net.room.ScrRoomClients;
 import org.fogofwarlabs.sc4j.scr.render.ui.InterfaceAssets;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
-import java.nio.file.Path;
 import java.util.Locale;
 
 /**
@@ -59,7 +67,7 @@ public final class GlueContext {
     private boolean pointerInside;
 
     private boolean expansion;
-    private @Nullable Path lastMap;
+    private @Nullable LocalFile lastMap;
     private boolean mapCompatibility;
 
     private @Nullable CharacterFile character;
@@ -155,10 +163,31 @@ public final class GlueContext {
     }
 
     /**
+     * @return the client's input method, which shows compositions in the edit controls
+     */
+    public @NotNull InputMethod getInputMethod() {
+        return this.client.getInputMethod();
+    }
+
+    /**
      * @return the selected client directories
      */
     public @NotNull InstallLayout getInstallLayout() {
         return this.client.getInstallLayout();
+    }
+
+    /**
+     * @return the permissions of the run, for asking ahead of a use
+     */
+    public @NotNull Permissions getPermissions() {
+        return this.client.getPermissions();
+    }
+
+    /**
+     * @return the network of the run, for the LAN
+     */
+    public @NotNull NetworkAccess getNetwork() {
+        return this.client.getNetwork();
     }
 
     /**
@@ -323,7 +352,7 @@ public final class GlueContext {
     /**
      * @return the folder of the local IDs ({@link GlueFolders#getLocalIdDirectory()})
      */
-    public @NotNull Path getLocalIdDirectory() {
+    public @NotNull LocalFolder getLocalIdDirectory() {
         return this.folders.getLocalIdDirectory();
     }
 
@@ -369,7 +398,7 @@ public final class GlueContext {
     /**
      * @return the map last selected on the create screen in this run, or {@code null}
      */
-    public @Nullable Path getLastMap() {
+    public @Nullable LocalFile getLastMap() {
         return this.lastMap;
     }
 
@@ -378,7 +407,7 @@ public final class GlueContext {
      *
      * @param map the map, or {@code null} to clear the selection
      */
-    public void setLastMap(@Nullable Path map) {
+    public void setLastMap(@Nullable LocalFile map) {
         this.lastMap = map;
     }
 
@@ -548,20 +577,58 @@ public final class GlueContext {
     }
 
     /**
-     * @return the LAN game of the launch options that the lobby screen hosts and starts, or {@code null} for none
+     * @return the LAN game that the launch options host or join and that has not started yet, or {@code null} for none
      */
     public @Nullable LanLaunch getLanLaunch() {
         return this.lanLaunch;
     }
 
     /**
-     * Sets the LAN game of the launch options that the lobby screen hosts and starts ({@code --lan}); the lobby screen clears it when the game
-     * starts or the lobby fails.
+     * Sets the LAN game that the launch options host ({@code --lan}) or join ({@code --join}). The screens clear it when the game starts or
+     * the player chooses something else, and before a failure of the launch ends the run.
      *
      * @param lanLaunch the launched game, or {@code null} for none
      */
     public void setLanLaunch(@Nullable LanLaunch lanLaunch) {
         this.lanLaunch = lanLaunch;
+    }
+
+    /**
+     * Returns the local address of the LAN games: that of the engine setting {@link EngineSettings#LAN_BIND_ADDRESS}, or that of every interface
+     * while the setting is empty.
+     *
+     * @return the address, at any port
+     */
+    public @NotNull NetworkAddress getLanAddress() {
+        String address = this.settings.findOption(EngineSettings.LAN_BIND_ADDRESS);
+
+        return address == null || address.isEmpty()
+               ? NetworkAddress.ofEveryInterface(NetworkAddress.ANY_PORT)
+               : NetworkAddress.parse(address, NetworkAddress.ANY_PORT);
+    }
+
+    /**
+     * Opens a room client on the local network at the address of the LAN games ({@link #getLanAddress()}) and sets it as the room client
+     * ({@link #setRoomClient}). It is named after the player of the launched LAN game ({@link LanLaunch#findPlayerName}), or after the client's
+     * player if the launch has no name.
+     *
+     * @return the opened client
+     * @throws IOException              if the network cannot be opened or no interface of this machine has the address
+     * @throws IllegalArgumentException if the network does not accept the name of the player
+     */
+    public @NotNull ScrRoomClient openLanClient() throws IOException {
+        LanLaunch launch = this.lanLaunch;
+        String launchedName = launch == null ? null : launch.findPlayerName();
+        WorkScope work = this.getWork();
+        ScrRoomClient opened = ScrRoomClients.open(work,
+                                                   launchedName != null ? launchedName : this.getPlayerName(),
+                                                   LocalNetworkProvider.open(work, this.getNetwork(), this.getLanAddress()),
+                                                   this.folders.getLanMapFolders(),
+                                                   this.getInstallLayout().getFiles());
+
+        this.setRoomClient(opened);
+
+        return opened;
     }
 
     /**
@@ -616,7 +683,7 @@ public final class GlueContext {
     /**
      * @return the folder of the run player's single-player saved games
      */
-    public @NotNull Path getSaveDirectory() {
+    public @NotNull LocalFolder getSaveDirectory() {
         return this.folders.getSaveDirectory(this.client.getPlayer());
     }
 }

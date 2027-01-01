@@ -134,10 +134,10 @@ final class TriggerOutOfRangePlayerTest {
 
         context.writeCurrentPlayerDword(OUT_OF_RANGE_PLAYER);
 
-        int first = TriggerPlayersUtils.getNextSelectedPlayer(context, TriggerPlayerSelectors.FOES, ScrTriggerContext.WALK_START);
+        int first = TriggerPlayersUtils.getNextSelectedPosition(context, TriggerPlayerSelectors.FOES, ScrTriggerContext.WALK_START);
 
         Assertions.assertEquals(0, first, "Switch byte 24 is 0: player 0 is a foe.");
-        Assertions.assertEquals(PlayerTable.PLAYER_SLOTS, TriggerPlayersUtils.getNextSelectedPlayer(context, TriggerPlayerSelectors.FOES, first),
+        Assertions.assertEquals(PlayerTable.PLAYER_SLOTS, TriggerPlayersUtils.getNextSelectedPosition(context, TriggerPlayerSelectors.FOES, first),
                                 "Switch byte 25 is 1: player 1 is not.");
     }
 
@@ -165,7 +165,7 @@ final class TriggerOutOfRangePlayerTest {
         Assertions.assertTrue(context.isWaiting(0), "The result byte of player 8 is the waiting byte of player 0.");
         Assertions.assertThrows(UnsupportedOperationException.class, () -> context.getPlayerResult(CURRENT_RECORD_RESULT),
                                 "The current-record pointer is not represented.");
-        Assertions.assertThrows(UnsupportedOperationException.class, () -> context.getPlayerResult(PAST_FALLBACK_RECORD_RESULT));
+        Assertions.assertEquals(0, context.getPlayerResult(PAST_FALLBACK_RECORD_RESULT), "The memory after the trigger globals is storage.");
     }
 
     @Test

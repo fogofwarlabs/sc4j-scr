@@ -70,10 +70,10 @@ public final class ScrGameStartSource<A> implements GameStartSource<A> {
     }
 
     /**
-     * @return the native start of the started room, or {@code null} before the start of the game and its resolution ({@link #getStart()})
+     * @return the native start of the started room, or {@code null} before the start of the game and its resolution ({@link #findStart()})
      */
     public @Nullable ScrRoomResolution getResolution() {
-        this.getStart();
+        this.findStart();
 
         return this.resolution;
     }
@@ -83,8 +83,8 @@ public final class ScrGameStartSource<A> implements GameStartSource<A> {
      * @throws IllegalStateException if the lobby's start carries a room key
      */
     @Override
-    public @Nullable NetworkGameStart<A> getStart() {
-        NetworkGameStart<A> started = this.lobby.getStart();
+    public @Nullable NetworkGameStart<A> findStart() {
+        NetworkGameStart<A> started = this.lobby.findStart();
         ScrRoomTable table = this.room.getTable();
 
         if (this.start != null || started == null || !table.isMapKnown()) {
@@ -110,7 +110,7 @@ public final class ScrGameStartSource<A> implements GameStartSource<A> {
      * @throws IllegalStateException if the game has not started
      */
     public @NotNull NativePeerIds createPeerIds() {
-        NetworkGameStart<A> started = this.getStart();
+        NetworkGameStart<A> started = this.findStart();
         ScrRoomResolution resolved = this.resolution;
 
         if (started == null || resolved == null) {

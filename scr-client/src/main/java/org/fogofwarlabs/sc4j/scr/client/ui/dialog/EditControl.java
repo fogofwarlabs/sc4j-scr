@@ -12,16 +12,21 @@ import org.jetbrains.annotations.NotNull;
  * input method, which {@link InputMethod} types into the focused edit.
  */
 public final class EditControl extends ScrControl {
+    private final @NotNull InputMethod inputMethod;
+
     private @NotNull EditText editText;
 
     /**
      * Creates a {@link EditControl} instance.
      *
-     * @param definition the {@code EDITTEXT} definition
-     * @param editText   the text the control edits
+     * @param definition  the {@code EDITTEXT} definition
+     * @param editText    the text the control edits
+     * @param inputMethod the client's input method, which shows a composition in the control's text
      */
-    public EditControl(@NotNull ControlDefinition definition, @NotNull EditText editText) {
+    public EditControl(@NotNull ControlDefinition definition, @NotNull EditText editText, @NotNull InputMethod inputMethod) {
         super(definition);
+
+        this.inputMethod = inputMethod;
 
         this.editText = editText;
     }
@@ -66,7 +71,9 @@ public final class EditControl extends ScrControl {
      */
     @Override
     public boolean handleCompositionChanged(@NotNull TextComposition composition) {
-        return InputMethod.showComposition(composition);
+        this.inputMethod.showComposition(this.editText, composition);
+
+        return true;
     }
 
     /**
@@ -77,7 +84,9 @@ public final class EditControl extends ScrControl {
      */
     @Override
     public boolean handleCompositionCommitted(@NotNull String text) {
-        return InputMethod.commitComposition(text);
+        this.inputMethod.commitComposition(this.editText, text);
+
+        return true;
     }
 
     /**
@@ -86,7 +95,9 @@ public final class EditControl extends ScrControl {
      * @return {@code true} if the widget used the cancel, {@code false} to let the layer handle it
      */
     @Override
-    public boolean handleCompositionCanceled() {
-        return InputMethod.cancelComposition();
+    public boolean handleCompositionCancelled() {
+        this.inputMethod.endComposition(this.editText);
+
+        return true;
     }
 }

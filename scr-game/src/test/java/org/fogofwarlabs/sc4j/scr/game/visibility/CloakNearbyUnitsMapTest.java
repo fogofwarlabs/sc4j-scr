@@ -1,5 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.visibility;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrWeaponIds;
@@ -66,10 +68,10 @@ final class CloakNearbyUnitsMapTest {
     @Test
     void play_should_run_the_cloak_nearby_order_of_units_without_an_air_weapon() throws Exception {
         Path mapPath = ExternalInput.MAPS.resolveFile(MAP_NAME);
-        byte[] mapData = MpqArchive.open(mapPath).readFile(SCENARIO_FILE);
+        byte[] mapData = MpqArchive.open(LocalFile.of(mapPath)).readFile(SCENARIO_FILE);
         MeleeGameSetup setup = MeleeGameSetup.createUseMapSettings(mapData, PLAYER_NAME, ScrRaceIds.PROTOSS, HUMAN_ROOM_SLOT, GameSpeed.FASTEST);
 
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             LiveGame live = new LiveGame(setup, GAME_SEED);
             ReplayRuntime runtime = LiveMapGameScenario.startLive(gameData, live, mapPath);
             Game game = runtime.getGame();

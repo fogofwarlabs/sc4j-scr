@@ -71,7 +71,7 @@ public final class ScrComputerPlayerSystem implements ComputerPlayerSystem, Stat
      * @return the controller that plays the player, or {@code null} if no computer plays it
      */
     @Override
-    public @Nullable ComputerController getController(org.fogofwarlabs.sc4j.engine.player.@NotNull Player player) {
+    public @Nullable ComputerController findController(org.fogofwarlabs.sc4j.engine.player.@NotNull Player player) {
         Game attached = this.requireGame();
         ComputerPlayerPhase phase = attached.getComputerPlayerPhase();
         int index = player.getIndex();
@@ -187,7 +187,7 @@ public final class ScrComputerPlayerSystem implements ComputerPlayerSystem, Stat
     /**
      * Mixes this part of the simulation state into the hash, as the pass of a scope holds it.
      * <p>
-     * Mixes whether the computer-player phase is installed and its state ({@link ComputerPlayerPhase#computeStateHash}).
+     * Mixes whether the computer-player phase is installed and its state ({@link ComputerPlayerPhase#contributeStateHash}).
      *
      * @param hash  the hash being computed
      * @param scope the scope of the pass, {@link StateScope#SHARED} for the shared state hash or {@link StateScope#MACHINE} for the full one
@@ -200,7 +200,7 @@ public final class ScrComputerPlayerSystem implements ComputerPlayerSystem, Stat
         hash.mixBoolean(computerPhase != null);
 
         if (computerPhase != null) {
-            hash.mix(computerPhase.computeStateHash(0));
+            computerPhase.contributeStateHash(hash);
         }
     }
 

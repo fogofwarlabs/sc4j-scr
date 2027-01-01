@@ -122,6 +122,7 @@ public final class RecorderCli {
                                --dense-frames 2400, --stride 24 and --playback-speed X4; explicit options override it.
                                A launched game runs without sound (--sound off) unless --sound on is given; an attached game keeps its own setting.
                                The default polls the frame counter in a busy loop (--poll-us 0).
+                               --mock-base gives the module base of the test process scr-recorder-mock.exe (--process-id).
                                validate exits 0 for a valid complete file, 3 for a valid partial file, 1 otherwise.
                                """);
 

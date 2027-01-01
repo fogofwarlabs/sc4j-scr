@@ -1,5 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.net.lan;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
@@ -112,7 +114,7 @@ final class LanTopVsBottomStartTest {
     private int @NotNull [] resolveLobbyAndPlay(int seed, int joinerSlot, int hostSlot) throws Exception {
         Path mapPath = ExternalInput.INSTALLATION.resolveFile(ExternalInput.MAPS_FOLDER, MAP_NAME);
 
-        byte[] mapData = MpqArchive.open(mapPath).readFile("staredit\\scenario.chk");
+        byte[] mapData = MpqArchive.open(LocalFile.of(mapPath)).readFile("staredit\\scenario.chk");
         ChkFile map = ChkFile.parseTolerant(mapData);
         LanLobby.Setup setup = LanLobby.Setup.create(map, TOP_VS_BOTTOM_4, "host");
         MeleeGameSetup.PlayerRecord[] lobby = new MeleeGameSetup.PlayerRecord[LobbyTable.RECORDS];
@@ -148,7 +150,7 @@ final class LanTopVsBottomStartTest {
         LiveGame live = new LiveGame(gameSetup, seed, HOST_PLAYER);
         int[] words = new int[RECORDS];
 
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             ReplayRuntime runtime = ReplayRuntime.createLiveGame(live.getReplay(), map,
                                                                  gameData,
                                                                  live.getLocalPlayer(),

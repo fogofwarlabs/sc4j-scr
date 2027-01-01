@@ -123,10 +123,11 @@ public final class ScrDialogControlUtils {
             default -> flags.contains(CENTER_TEXT_FLAG) ? TextAlignment.CENTER
                                                         : flags.contains(RIGHT_TEXT_FLAG) ? TextAlignment.RIGHT : TextAlignment.LEFT;
         };
-        ControlDefinition.Builder control = ControlDefinition.builder(kind).setId(id).setBounds(x, y, width, height)
-                                                             .setText(content.isEmpty() ? null : content).setTextAlignment(alignment)
-                                                             .set(ScrControlProperties.FLAGS, ScrControlFlags.of(flags))
-                                                             .set(ScrControlProperties.FLAG_BITS, toBits(flags));
+        ControlDefinition.Builder control = new ControlDefinition.Builder(kind).setId(id).setBounds(x, y, width, height)
+                                                                               .setText(content.isEmpty() ? null : content)
+                                                                               .setTextAlignment(alignment)
+                                                                               .set(ScrControlProperties.FLAGS, ScrControlFlags.of(flags))
+                                                                               .set(ScrControlProperties.FLAG_BITS, toBits(flags));
 
         if (modTextKey != null) {
             control.set(ScrControlProperties.MOD_TEXT, modTextKey);
@@ -187,7 +188,7 @@ public final class ScrDialogControlUtils {
      * @return the content: a string key, an image or video path, or an empty string
      */
     public static @NotNull String getContent(@NotNull ControlDefinition control) {
-        String text = control.getText();
+        String text = control.findText();
 
         return text == null ? "" : text;
     }

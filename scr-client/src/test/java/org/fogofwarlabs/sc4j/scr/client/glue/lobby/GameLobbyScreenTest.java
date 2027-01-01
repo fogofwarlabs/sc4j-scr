@@ -14,6 +14,7 @@ import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.LobbyResolution;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.MeleeGameSetup;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.MeleeGameSetup.PlayerRecord;
+import org.fogofwarlabs.sc4j.scr.net.lan.LanLobby;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
@@ -28,7 +29,7 @@ import java.util.Locale;
 
 /**
  * Verifies that the lobby screen of a LAN room disables Start while an occupied slot has an unchosen race, that a lobby screen without a joined
- * game shows the join error, and which room chat lines the text presenter shows.
+ * game shows the join error, the first seconds of the start countdown, and which room chat lines the text presenter shows.
  */
 final class GameLobbyScreenTest {
     private static final @NotNull String RENDER_SMOKE_PROPERTY = "sc4j.render.smoke";
@@ -132,6 +133,14 @@ final class GameLobbyScreenTest {
                                                     new PlayerRecord(JOINER_PLAYER, MeleeGameSetup.TYPE_HUMAN, ZERG_RACE, NO_TEAM, ""));
 
         Assertions.assertTrue(GameLobbyScreen.areRacesChosen(slot -> records[slot]));
+    }
+
+    @Test
+    void get_countdown_seconds_should_end_at_zero_in_the_last_second() {
+        Assertions.assertEquals(5, GameLobbyScreen.getCountdownSeconds((long) LanLobby.START_COUNTDOWN * LanLobby.STEP_INTERVAL));
+        Assertions.assertEquals(1, GameLobbyScreen.getCountdownSeconds(2000L));
+        Assertions.assertEquals(0, GameLobbyScreen.getCountdownSeconds(1000L));
+        Assertions.assertEquals(0, GameLobbyScreen.getCountdownSeconds(400L));
     }
 
     @Test

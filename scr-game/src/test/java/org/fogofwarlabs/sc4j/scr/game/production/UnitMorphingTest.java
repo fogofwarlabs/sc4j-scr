@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.production;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
@@ -212,7 +213,7 @@ final class UnitMorphingTest {
 
     @BeforeAll
     static void loadGameData() throws IOException {
-        gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute());
+        gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute());
     }
 
     @AfterAll
@@ -809,7 +810,7 @@ final class UnitMorphingTest {
 
     @Test
     void write_button_set_should_skip_only_disabled_non_buildings_with_non_empty_set() throws IOException {
-        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData data = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             DatTable units = data.getUnits();
             ScrUnitTypeView types = UnitsDat.createTypeTable(units);
             UnitPool unitPool = new UnitPool(HATCHERY_POOL_INDEX);

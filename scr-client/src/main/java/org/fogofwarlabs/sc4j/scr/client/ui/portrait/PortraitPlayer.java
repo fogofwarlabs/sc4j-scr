@@ -16,14 +16,13 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
-import java.util.HashMap;
-import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 
 /**
  * Chooses and times portrait clips with the private portrait generator shared by static noise.
- * Clip reads and decoding run one at a time on a serial view of the background lane of a work scope and are cached by path.
+ * Clip reads and decoding run one at a time on a serial view of the background lane of a work scope. The clips used last stay decoded
+ * ({@link PortraitClipCache}); another clip is read and decoded again.
  * Changing the shown unit or portrait restarts its clip and static; talking clips continue until their deadline.
  * <p>
  * A portrait id after the native {@code portdata.dat} entries names an added portrait ({@link ScrAddedGraphics#addPortrait}) of the graphics set
@@ -42,23 +41,11 @@ public final class PortraitPlayer {
     private static final @NotNull String PORTRAIT_FOLDER = "portrait/";
     private static final @NotNull String CLIP_EXTENSION = ".webm";
     private static final @NotNull String LOADER_LANE_NAME = "portrait-loader";
+    /**
+     * The bytes of decoded clips to keep.
+     */
+    private static final long CLIP_BYTE_LIMIT = 64L << 20;
 
-
-    private static final class Loaded {
-        private final @NotNull VideoClip clip;
-        private final @NotNull String path;
-
-        /**
-         * Creates a {@link Loaded} instance with a decoded clip and the path it was read from.
-         *
-         * @param clip the decoded clip
-         * @param path the clip path
-         */
-        Loaded(@NotNull VideoClip clip, @NotNull String path) {
-            this.clip = clip;
-            this.path = path;
-        }
-    }
 
     /**
      * A portrait frame to show.
@@ -108,7 +95,7 @@ public final class PortraitPlayer {
     private final @NotNull StringTable paths;
     private final @NotNull VideoClipDecoder decoder;
 
-    private final @NotNull Map<String, CompletableFuture<Loaded>> clips;
+    private final @NotNull PortraitClipCache clips;
     private final @NotNull WorkLane loader;
 
     private final @NotNull PortraitGenerator generator;
@@ -123,7 +110,7 @@ public final class PortraitPlayer {
     private int shownPortrait;
 
     private int portrait;
-    private @Nullable CompletableFuture<Loaded> pending;
+    private @Nullable CompletableFuture<PortraitClipCache.@Nullable Entry> pending;
     private @Nullable VideoClip clip;
     private @Nullable String clipPath;
     private long clipStart;
@@ -150,7 +137,7 @@ public final class PortraitPlayer {
         this.paths     = tables.getPaths();
         this.decoder   = decoder;
 
-        this.clips  = new HashMap<>();
+        this.clips  = new PortraitClipCache(CLIP_BYTE_LIMIT);
         this.loader = work.getBackground().createSerial(LOADER_LANE_NAME);
 
         this.generator = new PortraitGenerator();
@@ -308,25 +295,27 @@ public final class PortraitPlayer {
                 return this.clip == null ? null : this.createFrameAt(this.clip, now);
             }
 
-            CompletableFuture<Loaded> done = this.pending;
+            CompletableFuture<PortraitClipCache.@Nullable Entry> done = this.pending;
 
             this.pending = null;
 
-            Loaded loaded;
+            PortraitClipCache.Entry loaded;
 
             try {
                 loaded = done.join();
             } catch (CompletionException exception) {
-                this.clips.values().remove(done);
+                this.clips.remove(done);
 
                 this.clip = null;
 
                 throw Exceptions.newIOException(exception.getCause(), "Portrait clip: {0}", exception.getCause());
             }
 
-            this.clip      = loaded != null ? loaded.clip : null;
-            this.clipPath  = loaded != null ? loaded.path : null;
+            this.clip      = loaded != null ? loaded.getClip() : null;
+            this.clipPath  = loaded != null ? loaded.getPath() : null;
             this.clipStart = now;
+
+            this.clips.trim();
         }
 
         VideoClip current = this.clip;
@@ -469,23 +458,14 @@ public final class PortraitPlayer {
     }
 
     /**
-     * Schedules the chosen path when no successful cached load exists.
+     * Schedules the chosen path unless its clip is kept or loads already.
      *
      * @param base   the clip path prefix
      * @param choice the chosen clip number
      * @param added  the added portrait whose files hold the clips, or {@code null} for an installed portrait
      */
     private void startClip(@NotNull String base, int choice, @Nullable ScrModPortrait added) {
-        String key = base + choice;
-        CompletableFuture<Loaded> future = this.clips.get(key);
-
-        if (future == null || future.isCompletedExceptionally()) {
-            future = this.loader.supply(LOADER_LANE_NAME, () -> this.loadClip(base, choice, added));
-
-            this.clips.put(key, future);
-        }
-
-        this.pending = future;
+        this.pending = this.clips.load(base + choice, () -> this.loader.supply(LOADER_LANE_NAME, () -> this.loadClip(base, choice, added)));
     }
 
     /**
@@ -496,7 +476,7 @@ public final class PortraitPlayer {
      * @param added  the added portrait whose files hold the clips, or {@code null} for an installed portrait
      * @return the decoded clip and path, or {@code null} if every candidate is missing
      */
-    private @Nullable Loaded loadClip(@NotNull String base, int choice, @Nullable ScrModPortrait added) {
+    private PortraitClipCache.@Nullable Entry loadClip(@NotNull String base, int choice, @Nullable ScrModPortrait added) {
         for (int number = choice; number >= 0; number--) {
             String path = base + number + CLIP_EXTENSION;
             // The resolver: the skinned file of the set when installed, else the unskinned one; a mod's clips have no skins.
@@ -517,7 +497,7 @@ public final class PortraitPlayer {
             }
 
             try {
-                return new Loaded(this.decoder.decode(webm), path);
+                return new PortraitClipCache.Entry(this.decoder.decode(webm), path);
             } catch (IOException exception) {
                 throw Exceptions.newUncheckedIOException(exception);
             }

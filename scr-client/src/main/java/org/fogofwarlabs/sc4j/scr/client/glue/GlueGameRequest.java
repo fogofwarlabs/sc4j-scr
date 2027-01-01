@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.client.glue;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
 import org.fogofwarlabs.sc4j.scr.client.GameCommunityChat;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.GameTemplate;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.MeleeGameSetup;
@@ -7,8 +8,6 @@ import org.fogofwarlabs.sc4j.scr.net.lan.LanClient;
 import org.fogofwarlabs.sc4j.scr.net.room.ScrRoomClient;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-
-import java.nio.file.Path;
 
 /**
  * Describes a game the glue asks the window to start, and the glue screen to return to after it.
@@ -34,6 +33,10 @@ public final class GlueGameRequest {
          * A Use Map Settings game of the custom game screen.
          */
         USE_MAP_SETTINGS,
+        /**
+         * The single-player Use Map Settings game of the launch options, whose briefing the ready room shows. The launch options hold its setup.
+         */
+        LAUNCH,
         /**
          * A network game whose room counted down ({@link GlueGameRequest#getRoomClient()}).
          */
@@ -64,7 +67,7 @@ public final class GlueGameRequest {
      * @param expansion  whether Brood War was chosen
      * @return the created {@link GlueGameRequest} instance
      */
-    public static @NotNull GlueGameRequest createReplay(@NotNull Path replay, @NotNull String playerName, boolean expansion) {
+    public static @NotNull GlueGameRequest createReplay(@NotNull LocalFile replay, @NotNull String playerName, boolean expansion) {
         return new GlueGameRequest(Kind.REPLAY, replay, playerName, expansion, 0, null, 0, new int[0]);
     }
 
@@ -77,7 +80,7 @@ public final class GlueGameRequest {
      * @param returnDestination the screen to continue at after the replay
      * @return the created {@link GlueGameRequest} instance
      */
-    public static @NotNull GlueGameRequest createReplayWithReturnDestination(@NotNull Path replay,
+    public static @NotNull GlueGameRequest createReplayWithReturnDestination(@NotNull LocalFile replay,
                                                                              @NotNull String playerName,
                                                                              boolean expansion,
                                                                              GlueNavigator.@NotNull Destination returnDestination) {
@@ -99,7 +102,7 @@ public final class GlueGameRequest {
      * @param computerRaces the computer race bytes: melee in slot order, Use Map Settings by the map's human slots ({@link MeleeGameSetup#setHumanSlotComputers})
      * @return the created {@link GlueGameRequest} instance
      */
-    public static @NotNull GlueGameRequest createCustom(@NotNull Path map,
+    public static @NotNull GlueGameRequest createCustom(@NotNull LocalFile map,
                                                         @NotNull String playerName,
                                                         boolean expansion,
                                                         @NotNull GameTemplate template,
@@ -116,6 +119,49 @@ public final class GlueGameRequest {
     }
 
     /**
+     * Creates a {@link GlueGameRequest} instance for a custom game with the races its lobby showed.
+     *
+     * @param map           the map file
+     * @param playerName    the name of the single-player ID
+     * @param expansion     whether Brood War was chosen
+     * @param template      the game type template of the create screen
+     * @param race          the player's race byte
+     * @param computerRaces the computer race bytes ({@link #createCustom(LocalFile, String, boolean, GameTemplate, int, int[])})
+     * @param raceChoices   the race choice of each lobby row ({@link MeleeGameSetup#setRaceChoices}), copied
+     * @return the created {@link GlueGameRequest} instance
+     */
+    public static @NotNull GlueGameRequest createCustom(@NotNull LocalFile map,
+                                                        @NotNull String playerName,
+                                                        boolean expansion,
+                                                        @NotNull GameTemplate template,
+                                                        int race,
+                                                        int @NotNull [] computerRaces,
+                                                        byte @NotNull [] raceChoices) {
+        GlueGameRequest request = createCustom(map, playerName, expansion, template, race, computerRaces);
+
+        request.raceChoices = raceChoices.clone();
+
+        return request;
+    }
+
+    /**
+     * Creates a {@link GlueGameRequest} instance for the single-player Use Map Settings game of the launch options.
+     *
+     * @param map        the map file
+     * @param playerName the player's name
+     * @param race       the player's race byte
+     * @param humanSlot  the player's index among the map's human slots
+     * @return the created {@link GlueGameRequest} instance
+     */
+    public static @NotNull GlueGameRequest createLaunch(@NotNull LocalFile map, @NotNull String playerName, int race, int humanSlot) {
+        GlueGameRequest request = new GlueGameRequest(Kind.LAUNCH, map, playerName, true, 0, null, race, new int[0]);
+
+        request.humanSlot = humanSlot;
+
+        return request;
+    }
+
+    /**
      * Creates a {@link GlueGameRequest} instance for a network game whose room reached the game start.
      *
      * @param map               the local copy of the lobby's map
@@ -124,21 +170,25 @@ public final class GlueGameRequest {
      * @param roomClient        the room client with the room and the session
      * @param communityChat     the Beacon.Link community part of the game, or {@code null} for a game without the channel chat
      * @param speed             the game speed, {@code 0..6}
+     * @param briefingSkipped   whether the ready room reports the local player ready as soon as the briefing is open
      * @param returnDestination the screen to continue at after the game: the multiplayer screens' home
      * @return the created {@link GlueGameRequest} instance
      */
-    public static @NotNull GlueGameRequest createNetwork(@NotNull Path map,
+    public static @NotNull GlueGameRequest createNetwork(@NotNull LocalFile map,
                                                          @NotNull String playerName,
                                                          boolean expansion,
                                                          @NotNull ScrRoomClient roomClient,
                                                          @Nullable GameCommunityChat communityChat,
                                                          int speed,
+                                                         boolean briefingSkipped,
                                                          GlueNavigator.@NotNull Destination returnDestination) {
         GlueGameRequest request = new GlueGameRequest(Kind.NETWORK, map, playerName, expansion, 0, null, 0, new int[0]);
 
         request.roomClient    = roomClient;
         request.communityChat = communityChat;
         request.speed         = speed;
+
+        request.briefingSkipped = briefingSkipped;
 
         request.returnDestination = returnDestination;
 
@@ -154,7 +204,8 @@ public final class GlueGameRequest {
      * @param campaignMission the saved game's campaign mission index, {@code 0} for none
      * @return the created {@link GlueGameRequest} instance
      */
-    public static @NotNull GlueGameRequest createSavedGame(@NotNull Path file, @NotNull String playerName, boolean expansion, int campaignMission) {
+    public static @NotNull GlueGameRequest createSavedGame(@NotNull LocalFile file, @NotNull String playerName, boolean expansion,
+                                                           int campaignMission) {
         GlueGameRequest request = new GlueGameRequest(Kind.SAVED_GAME, file, playerName, expansion, campaignMission, null, 0, new int[0]);
 
         request.returnDestination = GlueNavigator.Destination.CAMPAIGN;
@@ -163,7 +214,7 @@ public final class GlueGameRequest {
     }
 
     private final @NotNull Kind kind;
-    private final @Nullable Path path;
+    private final @Nullable LocalFile path;
 
     private final @NotNull String playerName;
     private final boolean expansion;
@@ -173,15 +224,22 @@ public final class GlueGameRequest {
     private final @Nullable GameTemplate template;
     private final int race;
     private final int @NotNull [] computerRaces;
+    /**
+     * The race choice of each row of the custom game lobby, or {@code null} without them.
+     */
+    private byte @Nullable [] raceChoices;
+    private int humanSlot;
 
     private @Nullable ScrRoomClient roomClient;
     private @Nullable GameCommunityChat communityChat;
     private int speed;
 
+    private boolean briefingSkipped;
+
     private GlueNavigator.@Nullable Destination returnDestination;
 
     private GlueGameRequest(@NotNull Kind kind,
-                            @Nullable Path path,
+                            @Nullable LocalFile path,
                             @NotNull String playerName,
                             boolean expansion,
                             int campaignMission,
@@ -199,10 +257,14 @@ public final class GlueGameRequest {
         this.template      = template;
         this.race          = race;
         this.computerRaces = computerRaces.clone();
+        this.raceChoices   = null;
+        this.humanSlot     = 0;
 
         this.roomClient    = null;
         this.communityChat = null;
         this.speed         = 0;
+
+        this.briefingSkipped = false;
 
         this.returnDestination = null;
     }
@@ -217,7 +279,7 @@ public final class GlueGameRequest {
     /**
      * @return the replay, map or saved-game file, or {@code null} for a campaign mission
      */
-    public @Nullable Path getPath() {
+    public @Nullable LocalFile getPath() {
         return this.path;
     }
 
@@ -250,7 +312,7 @@ public final class GlueGameRequest {
     }
 
     /**
-     * @return the player's race byte ({@link Kind#MELEE}, {@link Kind#USE_MAP_SETTINGS})
+     * @return the player's race byte ({@link Kind#MELEE}, {@link Kind#USE_MAP_SETTINGS}, {@link Kind#LAUNCH})
      */
     public int getRace() {
         return this.race;
@@ -261,6 +323,20 @@ public final class GlueGameRequest {
      */
     public int @NotNull [] getComputerRaces() {
         return this.computerRaces.clone();
+    }
+
+    /**
+     * @return a copy of the race choice of each row of the custom game lobby, or {@code null} for a request without them
+     */
+    public byte @Nullable [] getRaceChoices() {
+        return this.raceChoices == null ? null : this.raceChoices.clone();
+    }
+
+    /**
+     * @return the player's index among the map's human slots
+     */
+    public int getHumanSlot() {
+        return this.humanSlot;
     }
 
     /**
@@ -292,6 +368,13 @@ public final class GlueGameRequest {
     }
 
     /**
+     * @return {@code true} if the ready room of a {@link Kind#NETWORK} game reports the local player ready as soon as the briefing is open, {@code false} if the player does
+     */
+    public boolean isBriefingSkipped() {
+        return this.briefingSkipped;
+    }
+
+    /**
      * @return the screen to continue at after the game, or {@code null} for the screen of the request's kind
      */
     public GlueNavigator.@Nullable Destination getReturnDestination() {
@@ -305,14 +388,18 @@ public final class GlueGameRequest {
      * @param map the map file
      * @return the created {@link GlueGameRequest} instance
      */
-    public @NotNull GlueGameRequest createWithMap(@NotNull Path map) {
-        return new GlueGameRequest(this.kind,
-                                   map,
-                                   this.playerName,
-                                   this.expansion,
-                                   this.campaignMission,
-                                   this.template,
-                                   this.race,
-                                   this.computerRaces);
+    public @NotNull GlueGameRequest createWithMap(@NotNull LocalFile map) {
+        GlueGameRequest request = new GlueGameRequest(this.kind,
+                                                      map,
+                                                      this.playerName,
+                                                      this.expansion,
+                                                      this.campaignMission,
+                                                      this.template,
+                                                      this.race,
+                                                      this.computerRaces);
+
+        request.raceChoices = this.raceChoices;
+
+        return request;
     }
 }

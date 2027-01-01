@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.client.glue.lobby;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
@@ -14,10 +15,10 @@ final class FileBrowserScreenTest {
     void is_map_file_should_take_the_native_map_extensions_in_any_case() {
         Assertions.assertEquals(List.of(FileBrowserScreen.ORIGINAL_MAP_EXTENSION, FileBrowserScreen.EXPANSION_MAP_EXTENSION),
                                 FileBrowserScreen.MAP_EXTENSIONS);
-        Assertions.assertTrue(FileBrowserScreen.isMapFile(Path.of("maps", "Lost Temple.scm")));
-        Assertions.assertTrue(FileBrowserScreen.isMapFile(Path.of("Python.SCX")));
-        Assertions.assertFalse(FileBrowserScreen.isMapFile(Path.of("Python.sce")));
-        Assertions.assertFalse(FileBrowserScreen.isMapFile(Path.of("Python.rep")));
-        Assertions.assertFalse(FileBrowserScreen.isMapFile(Path.of("scx")));
+        Assertions.assertTrue(FileBrowserScreen.isMapFile(LocalFile.of(Path.of("maps", "Lost Temple.scm"))));
+        Assertions.assertTrue(FileBrowserScreen.isMapFile(LocalFile.of(Path.of("Python.SCX"))));
+        Assertions.assertFalse(FileBrowserScreen.isMapFile(LocalFile.of(Path.of("Python.sce"))));
+        Assertions.assertFalse(FileBrowserScreen.isMapFile(LocalFile.of(Path.of("Python.rep"))));
+        Assertions.assertFalse(FileBrowserScreen.isMapFile(LocalFile.of(Path.of("scx"))));
     }
 }

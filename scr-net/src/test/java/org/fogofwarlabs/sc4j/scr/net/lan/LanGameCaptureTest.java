@@ -1,5 +1,8 @@
 package org.fogofwarlabs.sc4j.scr.net.lan;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
+import org.fogofwarlabs.sc4j.net.NetworkAddress;
 import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
@@ -22,7 +25,6 @@ import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
-import java.net.InetSocketAddress;
 import java.nio.file.Path;
 import java.util.*;
 
@@ -40,7 +42,7 @@ import java.util.*;
 final class LanGameCaptureTest {
     private static final int CLOCK_BASE = 10_000_000;
 
-    private static final @NotNull InetSocketAddress JOINER = new InetSocketAddress("192.168.0.2", GameProxySocket.GAME_PORT);
+    private static final @NotNull NetworkAddress JOINER = NetworkAddress.parse("192.168.0.2", GameProxySocket.GAME_PORT);
 
     private static final @NotNull String GAME_STATISTICS = ",44,12,6,1,f,,1,18,1,,B\rBottleneck\r\rfeedda7a,0,,18,";
     private static final byte @NotNull [] GAME_DATA = HexFormat.of().parseHex("0f00010001000000010101020200010100010000000000320000000000000000");
@@ -213,7 +215,7 @@ final class LanGameCaptureTest {
     void host_game_start_sends_the_packets_of_the_captured_native_host() throws Exception {
         Path mapPath = ExternalInput.INSTALLATION.resolveFile(ExternalInput.MAPS_FOLDER, MAP_NAME);
 
-        byte[] mapData = MpqArchive.open(mapPath).readFile(SCENARIO_FILE);
+        byte[] mapData = MpqArchive.open(LocalFile.of(mapPath)).readFile(SCENARIO_FILE);
         List<ProviderTestResources.CapturedPacket> capture = ProviderTestResources.readGameStart();
         Map<Integer, Integer> turnTimes = findGameTurnTimes(capture);
         byte[] commandTurn = findRecordedTurn(capture, HOST_COMMAND_TURN);
@@ -234,7 +236,7 @@ final class LanGameCaptureTest {
 
         lobby.setSeedSource(() -> SEED);
 
-        Assertions.assertTrue(lobby.shareMap(mapPath));
+        Assertions.assertTrue(lobby.shareMap(LocalFile.of(mapPath)));
 
         // The host's recorded turn window before the join.
         for (int time = -HOST_ALONE_MILLISECONDS; time < 0; time++) {
@@ -243,7 +245,7 @@ final class LanGameCaptureTest {
             lobby.update();
         }
 
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             LiveGame live = null;
             ReplayRuntime runtime = null;
             boolean raceRequested = false;
@@ -333,7 +335,7 @@ final class LanGameCaptureTest {
             }
 
             Assertions.assertNotNull(live);
-            Assertions.assertEquals(0, live.getSyncMismatches());
+            Assertions.assertEquals(0, live.getNetworkEvents().getDesyncCount());
         }
 
         List<ProviderPacket> nativePackets = new ArrayList<>();

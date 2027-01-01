@@ -4,6 +4,7 @@ import org.fogofwarlabs.sc4j.base.binary.LittleEndianUtils;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.player.Player;
+import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.engine.trigger.*;
@@ -38,10 +39,6 @@ public final class ScrRunningTrigger implements RunningTrigger {
      * The mask of the low BYTE.
      */
     private static final int BYTE_MASK = 0xFF;
-    /**
-     * The multiplier that combines the fields of {@link #computeStateHash(int)}.
-     */
-    private static final int HASH_MULTIPLIER = 31;
 
     /**
      * Holds the conditions and actions of an execution: those of its current definition, read on every call.
@@ -173,7 +170,7 @@ public final class ScrRunningTrigger implements RunningTrigger {
     private boolean recordBytesWritten;
 
     /**
-     * The hash of the written {@link #recordBytes} ({@link #computeStateHash}), current while {@link #recordHashCurrent} is set.
+     * The hash of the written {@link #recordBytes} ({@link #contributeStateHash}), current while {@link #recordHashCurrent} is set.
      */
     private int recordHash;
     /**
@@ -586,27 +583,26 @@ public final class ScrRunningTrigger implements RunningTrigger {
     }
 
     /**
-     * Adds what {@link #writeSnapshot} writes to a diagnostic hash: the definition of this execution, its execution state, the player it runs for,
+     * Mixes what {@link #writeSnapshot} writes into the state hash: the definition of this execution, its execution state, the player it runs for,
      * whether it keeps record bytes, whether a write changed them and the written record bytes. Kept record bytes that no write changed are the
      * bytes the definition was decoded from and add only their presence. The hash of the written record bytes is kept until the next write or
      * snapshot read.
      *
-     * @param hash the preceding hash
-     * @return the hash including this execution
+     * @param hash the hash being computed
      */
-    int computeStateHash(int hash) {
+    void contributeStateHash(@NotNull StateHash hash) {
         byte[] bytes = this.recordBytes;
 
-        hash = this.definition.computeStateHash(hash);
-        hash = HASH_MULTIPLIER * hash + this.executionFlags;
-        hash = HASH_MULTIPLIER * hash + this.currentActionIndex;
-        hash = HASH_MULTIPLIER * hash + Long.hashCode(this.startedActions);
-        hash = HASH_MULTIPLIER * hash + this.player;
-        hash = HASH_MULTIPLIER * hash + (bytes == null ? 0 : 1);
-        hash = HASH_MULTIPLIER * hash + (this.recordBytesWritten ? 1 : 0);
+        this.definition.contributeStateHash(hash);
+        hash.mix(this.executionFlags);
+        hash.mix(this.currentActionIndex);
+        hash.mixLong(this.startedActions);
+        hash.mix(this.player);
+        hash.mixBoolean(bytes != null);
+        hash.mixBoolean(this.recordBytesWritten);
 
         if (bytes == null || !this.recordBytesWritten) {
-            return hash;
+            return;
         }
 
         if (!this.recordHashCurrent) {
@@ -614,7 +610,7 @@ public final class ScrRunningTrigger implements RunningTrigger {
             this.recordHashCurrent = true;
         }
 
-        return HASH_MULTIPLIER * hash + this.recordHash;
+        hash.mix(this.recordHash);
     }
 
     /**

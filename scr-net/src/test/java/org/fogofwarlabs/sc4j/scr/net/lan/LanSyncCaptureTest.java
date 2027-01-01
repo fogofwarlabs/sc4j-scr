@@ -1,5 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.net.lan;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.engine.lockstep.LockstepTransport;
 import org.fogofwarlabs.sc4j.engine.lockstep.PeerTurn;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
@@ -131,10 +133,10 @@ final class LanSyncCaptureTest {
     void kind_2_and_kind_1_sync_words_equal_the_captured_host_syncs() throws Exception {
         Path mapPath = ExternalInput.INSTALLATION.resolveFile(ExternalInput.MAPS_FOLDER, MAP_NAME);
 
-        byte[] mapData = MpqArchive.open(mapPath).readFile("staredit\\scenario.chk");
+        byte[] mapData = MpqArchive.open(LocalFile.of(mapPath)).readFile("staredit\\scenario.chk");
         LiveGame live = new LiveGame(LanTestResources.createCapturedGameSetup(mapData), SEED, HOST_PLAYER);
 
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             ReplayRuntime runtime = ReplayRuntime.createLiveGame(live.getReplay(), ChkFile.parseTolerant(mapData),
                                                                  gameData,
                                                                  live.getLocalPlayer(),
@@ -210,7 +212,7 @@ final class LanSyncCaptureTest {
     private int assertSyncCommands(int localPlayerId, int cameraRow, @NotNull String @NotNull [] expected, @NotNull String @NotNull [] other) throws Exception {
         Path mapPath = ExternalInput.INSTALLATION.resolveFile(ExternalInput.MAPS_FOLDER, MAP_NAME);
 
-        byte[] mapData = MpqArchive.open(mapPath).readFile("staredit\\scenario.chk");
+        byte[] mapData = MpqArchive.open(LocalFile.of(mapPath)).readFile("staredit\\scenario.chk");
         LiveGame live = new LiveGame(LanTestResources.createCapturedGameSetup(mapData), SEED, localPlayerId);
         List<byte[]> sent = new ArrayList<>();
         // The lobby ended with its turns 320 and 321 in transit: the game start step consumes 320, the first frame 321.
@@ -258,7 +260,7 @@ final class LanSyncCaptureTest {
             }
         }, TURNS_IN_TRANSIT);
 
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             ReplayRuntime runtime = ReplayRuntime.createLiveGame(live.getReplay(), ChkFile.parseTolerant(mapData),
                                                                  gameData,
                                                                  live.getLocalPlayer(),
@@ -288,6 +290,6 @@ final class LanSyncCaptureTest {
                                     "turn " + (FIRST_GAME_TURN + turn));
         }
 
-        return live.getSyncMismatches();
+        return live.getNetworkEvents().getDesyncCount();
     }
 }

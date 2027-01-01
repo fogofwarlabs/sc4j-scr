@@ -1,5 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.session.setup;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
@@ -161,11 +163,11 @@ final class GameTypeSetupTest {
     @Test
     void every_single_player_game_type_starts_runs_and_replays() throws IOException {
         Path mapPath = ExternalInput.INSTALLATION.resolveFile(ExternalInput.MAPS_FOLDER, MAP);
-        byte[] mapData = MpqArchive.open(mapPath).readFile(SCENARIO_FILE);
+        byte[] mapData = MpqArchive.open(LocalFile.of(mapPath)).readFile(SCENARIO_FILE);
         ChkFile map = ChkFile.parseTolerant(mapData);
 
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute());
-             CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute());
+             CascStorage storage = CascStorage.open(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             for (String name : TEMPLATES) {
                 GameTemplate template = readTemplate(storage, name);
                 LiveGame game = createGame(mapData, template);
@@ -218,11 +220,11 @@ final class GameTypeSetupTest {
     @Test
     void departure_kills_the_units_only_in_capture_the_flag_and_sudden_death() throws IOException {
         Path mapPath = ExternalInput.INSTALLATION.resolveFile(ExternalInput.MAPS_FOLDER, MAP);
-        byte[] mapData = MpqArchive.open(mapPath).readFile(SCENARIO_FILE);
+        byte[] mapData = MpqArchive.open(LocalFile.of(mapPath)).readFile(SCENARIO_FILE);
         ChkFile map = ChkFile.parseTolerant(mapData);
 
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute());
-             CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute());
+             CascStorage storage = CascStorage.open(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             for (String name : new String[]{"Melee(1).got", "Capture The Flag(1).got", "Sudden Death(1).got"}) {
                 GameTemplate template = readTemplate(storage, name);
                 LiveGame game = createGame(mapData, template);

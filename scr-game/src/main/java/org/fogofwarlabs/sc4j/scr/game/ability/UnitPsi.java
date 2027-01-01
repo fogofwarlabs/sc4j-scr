@@ -118,32 +118,28 @@ public final class UnitPsi implements SnapshotContributor {
 
 
     /**
-     * Adds a Pylon to the provider list unless it is already in it, then issues its {@code units.dat} Return to Idle order and completes its
-     * order.
+     * Adds a unit to the provider list unless it is already in it, then issues the {@code units.dat} Return to Idle order of its type and completes
+     * its order. The unit may have any type: a map can give the Pylon's order to another unit.
      *
-     * @param unit             the completed Pylon
+     * @param unit             the unit
      * @param instructionLimit the image and order instruction budget
-     * @throws IllegalStateException if the unit is not a Pylon, has no sprite or the psi field graphics cannot be read
+     * @throws IllegalStateException if the unit has no sprite or the psi field graphics cannot be read
      * @throws NullPointerException  if the world was built without game data
      */
     public void initializeProvider(@NotNull Unit unit, int instructionLimit) {
-        if (unit.getUnitId() != ScrUnitIds.PROTOSS_PYLON) {
-            throw Exceptions.newIllegalStateException("Psi provider initialization requires a Pylon.");
-        }
-
         this.addProvider(unit, instructionLimit);
         this.game.getOrders().issueUntargeted(
                 unit,
-                this.game.requireGameData().getUnitTypes().getReturnToIdleOrder(ScrUnitIds.PROTOSS_PYLON),
+                this.game.requireGameData().getUnitTypes().getReturnToIdleOrder(unit.getUnitId()),
                 instructionLimit
         );
         this.game.getOrders().completeOrder(unit, instructionLimit);
     }
 
     /**
-     * Links a Pylon outside the provider list in front of it and creates its hidden psi field sprite.
+     * Links a unit outside the provider list in front of it and creates its hidden psi field sprite.
      *
-     * @param unit             the Pylon
+     * @param unit             the unit
      * @param instructionLimit the image instruction budget
      * @throws IllegalStateException if the unit has no sprite or the psi field graphics cannot be read
      */
@@ -332,9 +328,7 @@ public final class UnitPsi implements SnapshotContributor {
 
         sprite.clearImages();
 
-        if (!this.game.getSpriteSystem().requireSpritePool().recycleEmptySprite(sprite, this.game.getMap().getHeight())) {
-            throw Exceptions.newIllegalStateException("Psi field removal could not unlink its sprite row.");
-        }
+        this.game.getSpriteSystem().requireSpritePool().recycleEmptySprite(sprite);
 
         unit.setPsiFieldSprite(null);
     }

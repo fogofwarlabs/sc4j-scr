@@ -30,7 +30,8 @@ public final class GameStructureSection implements SaveSection {
 
     /**
      * Stores a saved game structure into the started game through its owners: the bounds of the trigger locations as whole DWORDs, every other
-     * byte on its own.
+     * byte on its own. The active player count is the one of the start, and the music track is the first one of the restored console race with
+     * the music rotation of the start. A game that is no network game also keeps the local player and the lobby types and races of the start.
      *
      * @param context   the started game
      * @param structure the game structure bytes
@@ -40,9 +41,13 @@ public final class GameStructureSection implements SaveSection {
         ByteBuffer fields = ByteBuffer.wrap(structure).order(ByteOrder.LITTLE_ENDIAN);
         ScrTriggerContext triggers = game.getTriggerContext();
 
-        game.getGameContext().markContextSnapshotsTaken();
-
         GameStructureView view = new GameStructureView(game, triggers);
+        int[] startLobby = new int[GameStructureView.TEAM_LEADERS_OFFSET - GameStructureView.LOCAL_PLAYER_OFFSET];
+
+        for (int index = 0; index < startLobby.length; index++) {
+            startLobby[index] = view.readContextByte(GameStructureView.LOCAL_PLAYER_OFFSET + index);
+        }
+
         int offset = 0;
 
         while (offset < structure.length) {
@@ -57,6 +62,14 @@ public final class GameStructureSection implements SaveSection {
             }
         }
 
+        if (!game.isNetworkGame()) {
+            for (int index = 0; index < startLobby.length; index++) {
+                view.writeContextByte(GameStructureView.LOCAL_PLAYER_OFFSET + index, startLobby[index]);
+            }
+        }
+
+        game.getGameContext().setMusicTrack(context.getRuntime().getInitialization().findMusicTrack(game));
+        game.getGameContext().storeActivePlayerCount();
         game.getGameContext().setElapsedBase(fields.getInt(ELAPSED_SECONDS), fields.getInt(GameStructureView.FRAME_OFFSET));
     }
 

@@ -1,5 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.trigger.eud;
 
+import org.fogofwarlabs.sc4j.engine.state.StateScope;
+import org.fogofwarlabs.sc4j.scr.game.test.StateHashTestUtils;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -91,11 +93,16 @@ final class ClassicStormArchivesTest {
 
         Assertions.assertEquals(mapNode, second.readDword(ClassicStormArchives.HEAD_BASE + Integer.BYTES), "both lists have the same layout");
         Assertions.assertNotEquals(first.readDword(mapNode + NODE_OBJECT), second.readDword(mapNode + NODE_OBJECT), "the nodes hold their paths");
-        Assertions.assertEquals(first.computeStateHash(0), second.computeStateHash(0));
-        Assertions.assertNotEquals(first.computeMachineStateHash(0), second.computeMachineStateHash(0), "the machine state hash holds the path");
+        Assertions.assertEquals(StateHashTestUtils.compute(first::contributeStateHash, StateScope.SHARED),
+                                StateHashTestUtils.compute(second::contributeStateHash, StateScope.SHARED));
+        Assertions.assertNotEquals(StateHashTestUtils.compute(first::contributeStateHash, StateScope.MACHINE),
+                                   StateHashTestUtils.compute(second::contributeStateHash, StateScope.MACHINE),
+                                   "the machine state hash holds the path");
 
         first.writeDword(mapNode + NODE_OBJECT + OBJECT_SECTOR_SIZE, WRITTEN_VALUE);
 
-        Assertions.assertNotEquals(first.computeStateHash(0), second.computeStateHash(0), "the bytes after the path stay in the state hash");
+        Assertions.assertNotEquals(StateHashTestUtils.compute(first::contributeStateHash, StateScope.SHARED),
+                                   StateHashTestUtils.compute(second::contributeStateHash, StateScope.SHARED),
+                                   "the bytes after the path stay in the state hash");
     }
 }

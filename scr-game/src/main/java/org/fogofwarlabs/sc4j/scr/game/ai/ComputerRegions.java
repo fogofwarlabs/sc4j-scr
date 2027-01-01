@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.ai;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrders;
 import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
@@ -187,10 +188,6 @@ final class ComputerRegions {
      * The low WORD of a packed position: its horizontal coordinate.
      */
     private static final int WORD_MASK = 0xFFFF;
-    /**
-     * The multiplier of each state-hash step.
-     */
-    private static final int HASH_MULTIPLIER = 31;
 
     /**
      * Tests whether a region state keeps its patrol unit: the states {@code 1}, {@code 2} and {@code 7..9}.
@@ -2424,35 +2421,32 @@ final class ComputerRegions {
     }
 
     /**
-     * Includes every region record in the state hash.
+     * Mixes every region record into the state hash.
      *
-     * @param hash the preceding diagnostic hash
-     * @return the hash including these records
+     * @param hash the hash being computed
      */
-    int computeStateHash(int hash) {
+    void contributeStateHash(@NotNull StateHash hash) {
         for (int index = 0; index < this.states.length; index++) {
-            hash = HASH_MULTIPLIER * hash + Short.toUnsignedInt(this.linkedRegions[index]);
-            hash = HASH_MULTIPLIER * hash + Byte.toUnsignedInt(this.states[index]);
-            hash = HASH_MULTIPLIER * hash + Byte.toUnsignedInt(this.stateTimers[index]);
-            hash = HASH_MULTIPLIER * hash + Byte.toUnsignedInt(this.cooldowns[index]);
-            hash = HASH_MULTIPLIER * hash + Byte.toUnsignedInt(this.flags[index]);
-            hash = HASH_MULTIPLIER * hash + Byte.toUnsignedInt(this.retries[index]);
-            hash = HASH_MULTIPLIER * hash + Short.toUnsignedInt(this.requiredGroundStrength[index]);
-            hash = HASH_MULTIPLIER * hash + Short.toUnsignedInt(this.requiredAirStrength[index]);
-            hash = HASH_MULTIPLIER * hash + Short.toUnsignedInt(this.regionGroundStrength[index]);
-            hash = HASH_MULTIPLIER * hash + Short.toUnsignedInt(this.regionAirStrength[index]);
-            hash = HASH_MULTIPLIER * hash + Short.toUnsignedInt(this.assignedGroundStrength[index]);
-            hash = HASH_MULTIPLIER * hash + Short.toUnsignedInt(this.assignedAirStrength[index]);
-            hash = HASH_MULTIPLIER * hash + Short.toUnsignedInt(this.enemyAirStrength[index]);
-            hash = HASH_MULTIPLIER * hash + Short.toUnsignedInt(this.enemyGroundStrength[index]);
-            hash = HASH_MULTIPLIER * hash + (this.airTargets[index] == null ? 0 : this.airTargets[index].getIndex());
-            hash = HASH_MULTIPLIER * hash + (this.groundTargets[index] == null ? 0 : this.groundTargets[index].getIndex());
-            hash = HASH_MULTIPLIER * hash + (this.patrolUnits[index] == null ? 0 : this.patrolUnits[index].getIndex());
-            hash = HASH_MULTIPLIER * hash + (this.leaders[index] == null ? 0 : this.leaders[index].getIndex());
-            hash = HASH_MULTIPLIER * hash + (this.firstMilitaryRecords[index] == null ? -1 : this.firstMilitaryRecords[index].getPoolIndex());
-            hash = HASH_MULTIPLIER * hash + this.militaryCounts[index];
+            hash.mix(Short.toUnsignedInt(this.linkedRegions[index]));
+            hash.mix(Byte.toUnsignedInt(this.states[index]));
+            hash.mix(Byte.toUnsignedInt(this.stateTimers[index]));
+            hash.mix(Byte.toUnsignedInt(this.cooldowns[index]));
+            hash.mix(Byte.toUnsignedInt(this.flags[index]));
+            hash.mix(Byte.toUnsignedInt(this.retries[index]));
+            hash.mix(Short.toUnsignedInt(this.requiredGroundStrength[index]));
+            hash.mix(Short.toUnsignedInt(this.requiredAirStrength[index]));
+            hash.mix(Short.toUnsignedInt(this.regionGroundStrength[index]));
+            hash.mix(Short.toUnsignedInt(this.regionAirStrength[index]));
+            hash.mix(Short.toUnsignedInt(this.assignedGroundStrength[index]));
+            hash.mix(Short.toUnsignedInt(this.assignedAirStrength[index]));
+            hash.mix(Short.toUnsignedInt(this.enemyAirStrength[index]));
+            hash.mix(Short.toUnsignedInt(this.enemyGroundStrength[index]));
+            hash.mix(this.airTargets[index] == null ? 0 : this.airTargets[index].getIndex());
+            hash.mix(this.groundTargets[index] == null ? 0 : this.groundTargets[index].getIndex());
+            hash.mix(this.patrolUnits[index] == null ? 0 : this.patrolUnits[index].getIndex());
+            hash.mix(this.leaders[index] == null ? 0 : this.leaders[index].getIndex());
+            hash.mix(this.firstMilitaryRecords[index] == null ? -1 : this.firstMilitaryRecords[index].getPoolIndex());
+            hash.mix(this.militaryCounts[index]);
         }
-
-        return hash;
     }
 }

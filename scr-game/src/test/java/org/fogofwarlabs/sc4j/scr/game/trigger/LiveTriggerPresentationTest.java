@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.trigger;
 
+import org.fogofwarlabs.sc4j.scr.core.GameSettings;
 import org.fogofwarlabs.sc4j.scr.data.type.constant.TriggerUnitGroups;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
 import org.fogofwarlabs.sc4j.scr.game.map.MapStringSection;
@@ -8,6 +9,7 @@ import org.fogofwarlabs.sc4j.scr.game.player.PlayerRelations;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTypes;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
+import org.fogofwarlabs.sc4j.scr.game.state.VictoryCondition;
 import org.fogofwarlabs.sc4j.scr.game.terrain.GameMap;
 import org.fogofwarlabs.sc4j.scr.game.test.PlayerProgressTestUtils;
 import org.jetbrains.annotations.NotNull;
@@ -16,6 +18,7 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 import java.io.ByteArrayOutputStream;
+import java.io.UnsupportedEncodingException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
@@ -79,6 +82,11 @@ final class LiveTriggerPresentationTest {
     private static final int SECOND_MEMBER = 3;
     private static final int NO_LEADER = -1;
     private static final int @NotNull [] TEAM_LEADERS = {FIRST_LEADER, SECOND_LEADER, NO_LEADER, NO_LEADER};
+    /**
+     * Leaders that name slot 0 for three forces, and the number of these forces.
+     */
+    private static final int @NotNull [] REPEATED_LEADERS = {FIRST_LEADER, SECOND_LEADER, FIRST_LEADER, FIRST_LEADER};
+    private static final int FIRST_LEADER_FORCES = 3;
     /**
      * The opponents of a team leader when only the other leader counts.
      */
@@ -398,10 +406,39 @@ final class LiveTriggerPresentationTest {
                                                   0,
                                                   0);
 
-        TriggerEvents events = runUntilEvents(context, REPLAY_GAME);
+        Game world = Game.create(null, new GameMap(1, 1, 0, new int[1]), 0);
+
+        world.setReplayFlag(REPLAY_GAME);
+
+        TriggerEvents events = runUntilEvents(context, REPLAY_GAME, world);
 
         Assertions.assertEquals(1, events.getCount(), "Play WAV is silent while replaying; Display Text has no replay check.");
         assertEvent(events, 0, TEXT_EVENT, 5, 0, 0);
+    }
+
+    @Test
+    void set_next_scenario_stores_the_converted_text_of_the_string() throws UnsupportedEncodingException {
+        byte[] records = new byte[TriggerRecordCodec.RECORD_SIZE];
+        ByteBuffer record = TriggerRecordScenario.createRecord(records, 0);
+
+        writeCondition(record, TriggerConditionIds.ALWAYS, 0, 0, 0, 0);
+        writeAction(record, 0, TriggerActionIds.SET_NEXT_SCENARIO, 0, HIGH_WORD | 1, 0, 0, 0, 0, 0);
+        writeAction(record, 1, TriggerActionIds.DISPLAY_TEXT_MESSAGE, 0, 1, 0, 0, 0, 0, TriggerFlags.ACTION_ALWAYS_DISPLAY);
+        record.put(TriggerRecordCodec.OWNERS_OFFSET, (byte) 1);
+
+        ScrTriggerContext context = createContext(createPlayers(new int[]{PlayerTypes.HUMAN, PlayerTypes.NONE, PlayerTypes.NONE, PlayerTypes.NONE,
+                                                                          PlayerTypes.NONE, PlayerTypes.NONE, PlayerTypes.NONE, PlayerTypes.NONE}),
+                                                  records,
+                                                  0,
+                                                  0);
+        MapStringSection strings = new MapStringSection(createStringSection("테란".getBytes("MS949")), false);
+        Game world = Game.create(null, new GameMap(1, 1, 0, new int[1]), 0);
+
+        world.getInterfaceLink().getMessageLines().setMapStringSection(strings);
+
+        runUntilEvents(context, LIVE_GAME, world);
+
+        Assertions.assertArrayEquals("테란".getBytes(StandardCharsets.UTF_8), world.getGameContext().getNextScenario());
     }
 
     @Test
@@ -497,6 +534,37 @@ final class LiveTriggerPresentationTest {
     }
 
     @Test
+    void defeat_of_the_replay_player_reloads_the_victory_countdown() {
+        byte[] records = new byte[TriggerRecordCodec.RECORD_SIZE];
+        ByteBuffer record = TriggerRecordScenario.createRecord(records, 0);
+
+        writeCondition(record, TriggerConditionIds.ALWAYS, 0, 0, 0, 0);
+        writeAction(record, 0, TriggerActionIds.VICTORY, 0, 0, 0, 0, 0, 0, 0);
+        record.put(TriggerRecordCodec.OWNERS_OFFSET, (byte) 1);
+
+        Player[] players = createPlayers(new int[]{PlayerTypes.HUMAN, PlayerTypes.HUMAN, PlayerTypes.NONE, PlayerTypes.NONE, PlayerTypes.NONE,
+                                                   PlayerTypes.NONE, PlayerTypes.NONE, PlayerTypes.NONE});
+        ScrTriggerContext context = createContext(players, records, 0, REPLAY_OBSERVER);
+        Game world = Game.create(null, new GameMap(1, 1, 0, new int[1]), 0);
+
+        world.getUnitSystem().initializeUnitPool(1);
+        world.setGameSettings(new GameSettings(VictoryCondition.MELEE.getValue(), 0, 0, 0, new boolean[PlayerTable.PLAYABLE_PLAYER_SLOTS], 0));
+
+        for (int player = 0; player < players.length; player++) {
+            world.getPlayerTable().setPlayer(player, players[player]);
+        }
+
+        context.setReplayPlayer(1);
+
+        for (int call = 0; call < UPDATE_CALL_LIMIT && context.getPlayerResult(1) == TriggerPlayerResults.NONE; call++) {
+            ScrTriggerSystem.update(context, FRAME_DURATION, REPLAY_GAME, 0, 0, world, 0);
+        }
+
+        Assertions.assertEquals(TriggerPlayerResults.DEFEAT, context.getPlayerResult(1));
+        Assertions.assertEquals(VICTORY_COUNTDOWN_RELOAD, context.getVictoryCountdown());
+    }
+
+    @Test
     void multiplayer_session_releases_records_of_players_with_a_result() {
         byte[] records = new byte[TriggerRecordCodec.RECORD_SIZE];
         ByteBuffer record = TriggerRecordScenario.createRecord(records, 0);
@@ -585,6 +653,32 @@ final class LiveTriggerPresentationTest {
         Assertions.assertEquals(RESOURCE_AMOUNT, players[SECOND_LEADER].getMinerals());
         Assertions.assertEquals(0, players[FIRST_MEMBER].getMinerals(), "A member that leads no force is in no player group.");
         Assertions.assertEquals(0, players[SECOND_MEMBER].getMinerals());
+    }
+
+    @Test
+    void triggers_and_player_groups_take_a_repeated_leader_once_for_each_of_its_forces() {
+        byte[] records = new byte[TriggerRecordCodec.RECORD_SIZE];
+        ByteBuffer record = TriggerRecordScenario.createRecord(records, 0);
+        int opponents = FIRST_LEADER_FORCES * LEADER_OPPONENTS + LEADER_OPPONENTS;
+
+        writeCondition(record, TriggerConditionIds.OPPONENTS, TriggerPlayerSelectors.ALL_PLAYERS, opponents, TriggerModifiers.EXACTLY, 0);
+        writeAction(record, 0, TriggerActionIds.SET_RESOURCES, 0, 0, 0,
+                    TriggerPlayerSelectors.ALL_PLAYERS, RESOURCE_AMOUNT, TriggerModifiers.ADD, 0);
+        record.putInt(TriggerRecordCodec.FLAGS_OFFSET, TriggerFlags.EXECUTION_PRESERVE);
+        record.put(TriggerRecordCodec.OWNERS_OFFSET + FIRST_LEADER, (byte) 1);
+
+        Player[] players = createTeamPlayers();
+        ScrTriggerContext context = createTeamNetworkContext(players, records);
+
+        context.setTeamLeaders(REPEATED_LEADERS);
+
+        ScrTriggerSystem.update(context, FRAME_DURATION, LIVE_GAME, 0, 0);
+        ScrTriggerSystem.update(context, FRAME_DURATION, LIVE_GAME, 0, 0);
+
+        Assertions.assertEquals(FIRST_LEADER_FORCES * FIRST_LEADER_FORCES * RESOURCE_AMOUNT, players[FIRST_LEADER].getMinerals(),
+                                "The trigger runs for each force the owner leads, and so does its action.");
+        Assertions.assertEquals(FIRST_LEADER_FORCES * RESOURCE_AMOUNT, players[SECOND_LEADER].getMinerals());
+        Assertions.assertEquals(0, players[FIRST_MEMBER].getMinerals());
     }
 
     @Test

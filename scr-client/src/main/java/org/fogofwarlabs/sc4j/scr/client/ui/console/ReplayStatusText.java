@@ -80,14 +80,6 @@ public final class ReplayStatusText {
      * The most bytes of a label.
      */
     private static final int MAXIMUM_LABEL_LENGTH = 99;
-    /**
-     * The mask of an unsigned byte.
-     */
-    private static final int BYTE_MASK = 0xFF;
-    /**
-     * The multiplier that combines each value into the state hash.
-     */
-    private static final int HASH_MULTIPLIER = 31;
 
     private final byte @NotNull [] @NotNull [] labels;
     private final @NotNull String @NotNull [] localizedText;
@@ -164,28 +156,6 @@ public final class ReplayStatusText {
         if (paused != 0) {
             this.writeLabelText(PAUSE_LABEL, pauseMessage != 0 ? this.localizedText[PAUSE_TEXT] : "");
         }
-    }
-
-    /**
-     * Combines the label texts and the localized texts into a state hash.
-     *
-     * @param hash the state hash so far
-     * @return the hash including the label texts and the localized texts
-     */
-    public int computeStateHash(int hash) {
-        for (byte[] label : this.labels) {
-            hash = HASH_MULTIPLIER * hash + label.length;
-
-            for (byte value : label) {
-                hash = HASH_MULTIPLIER * hash + (value & BYTE_MASK);
-            }
-        }
-
-        for (String value : this.localizedText) {
-            hash = HASH_MULTIPLIER * hash + value.hashCode();
-        }
-
-        return hash;
     }
 
     /**

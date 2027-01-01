@@ -1,17 +1,21 @@
 package org.fogofwarlabs.sc4j.scr.client;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.base.log.Logger;
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
 import org.fogofwarlabs.sc4j.engine.client.display.UiSurface;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.render.RenderTarget;
 import org.fogofwarlabs.sc4j.engine.client.ui.model.TextEditOperation;
+import org.fogofwarlabs.sc4j.manifest.settings.DisplayMode;
 import org.fogofwarlabs.sc4j.manifest.settings.EngineSettings;
 import org.fogofwarlabs.sc4j.manifest.settings.SettingKey;
-import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues;
-import org.fogofwarlabs.sc4j.scr.client.configuration.*;
+import org.fogofwarlabs.sc4j.net.NetworkClock;
+import org.fogofwarlabs.sc4j.scr.client.configuration.ClientOptions;
+import org.fogofwarlabs.sc4j.scr.client.configuration.GraphicsChoice;
+import org.fogofwarlabs.sc4j.scr.client.configuration.ScrOptions;
 import org.fogofwarlabs.sc4j.scr.client.glue.*;
-import org.fogofwarlabs.sc4j.scr.client.glue.lobby.LanLaunch;
+import org.fogofwarlabs.sc4j.scr.client.glue.lobby.HostLaunch;
+import org.fogofwarlabs.sc4j.scr.client.glue.lobby.JoinLaunch;
 import org.fogofwarlabs.sc4j.scr.client.glue.popup.GlueLoadPopup;
 import org.fogofwarlabs.sc4j.scr.client.glue.popup.GlueSavePopup;
 import org.fogofwarlabs.sc4j.scr.client.glue.score.GlueResume;
@@ -30,18 +34,17 @@ import java.util.function.IntSupplier;
 import java.util.function.Predicate;
 
 /**
- * Keeps menu resources, resume state and staged start failures across client games.
+ * Keeps menu resources, resume state and staged start failures across client games. The menus open on their first use, without a game or over the
+ * loaded game.
  */
 final class GlueState implements ClientState {
-    private static final @NotNull Logger LOGGER = Logger.of(GlueState.class);
-
     /**
      * The network text key of the replay-load error.
      */
     private static final @NotNull String REPLAY_LOAD_ERROR = "strERROR_LOAD_MAP";
 
     /**
-     * Selects the graphics of the whole client ({@code Main.selectGraphicsQuality}).
+     * Selects the graphics of the whole client.
      */
     interface GraphicsSelection {
         /**
@@ -63,48 +66,72 @@ final class GlueState implements ClientState {
     }
 
     private final @NotNull ClientOptions options;
+    private final @NotNull ClientGames games;
+    private final @NotNull ClientContextSource contexts;
+    private final @NotNull AssetWarnings warnings;
+
     private final @NotNull GraphicsSelection selection;
+
+    /**
+     * The real-time lighting that the client applied last.
+     */
+    private boolean hdLighting;
 
     private final @NotNull GlueSettings settings;
     private @NotNull Predicate<SettingKey<?>> availability;
 
+    /**
+     * The switch of the current screen, or {@code null} before {@link #setScreenSwitch}.
+     */
+    private @Nullable GlueScreenSwitch screenSwitch;
     private @Nullable GlueInterface glue;
+    /**
+     * Whether opening the menus failed, which is not retried.
+     */
     private boolean unavailable;
     /**
-     * Whether the menus opened the lobby of the launch options' LAN game ({@code --lan}), which they do once.
+     * Whether the menus opened the screen of the launch options' game, which they do once ({@link #openLaunch}).
      */
-    private boolean lanLaunched;
+    private boolean launched;
 
     private @Nullable String pendingError;
     private @Nullable GlueResume resume;
     private int gluePalette;
 
     /**
-     * Creates a {@link GlueState} instance whose menus keep their choices in the run's options of the launch options; a chosen value applies to
-     * the client's live values also when the option held it already, and the graphics options apply through the client's graphics selection.
+     * Creates a {@link GlueState} instance whose menus keep their choices in the run's options of the launch options; the graphics options
+     * apply through the client's graphics selection, also a chosen value that the option held already.
      *
      * @param options   the launch options (install folders, map compatibility, the run's options)
+     * @param games     the client's loaded game, which the menus open over
+     * @param contexts  the client resources, which open with the menus
+     * @param warnings  shows that the menus cannot be opened
      * @param selection the client's graphics selection, which the options' HD graphics setting applies through
      */
-    GlueState(@NotNull ClientOptions options, @NotNull GraphicsSelection selection) {
-        this.options   = options;
-        this.selection = selection;
+    GlueState(@NotNull ClientOptions options, @NotNull ClientGames games, @NotNull ClientContextSource contexts, @NotNull AssetWarnings warnings,
+              @NotNull GraphicsSelection selection) {
+        this.options  = options;
+        this.games    = games;
+        this.contexts = contexts;
+        this.warnings = warnings;
+
+        this.selection  = selection;
+        this.hdLighting = options.isHdLighting();
 
         this.settings     = new GlueSettings(options.getOptionStore());
         this.availability = key -> true;
 
-        this.glue        = null;
-        this.unavailable = false;
-        this.lanLaunched = false;
+        this.screenSwitch = null;
+        this.glue         = null;
+        this.unavailable  = false;
+        this.launched     = false;
 
         this.pendingError = null;
         this.resume       = null;
         this.gluePalette  = 0;
 
-        // Without a chosen Mouse Sensitivity the menus show the one the client runs with, which follows the system.
-        this.settings.setUnchosenValue(ScrOptions.MOUSE_SENSITIVITY, () -> options.getInterfaceSettings().getMouseSensitivity());
         this.settings.setAvailability(this::isOptionAvailable);
-        this.settings.setApplication(this::applyOption);
+        this.settings.setApplication(this::applyGraphicsOption);
         options.getOptionStore().getOptions().addListener(this::applyGraphicsOption);
     }
 
@@ -116,10 +143,12 @@ final class GlueState implements ClientState {
     }
 
     /**
-     * @return {@code true} if opening the menus failed and is not retried, {@code false} otherwise
+     * Sets the switch of the current screen, which the menus need to open.
+     *
+     * @param screenSwitch the switch
      */
-    boolean isUnavailable() {
-        return this.unavailable;
+    void setScreenSwitch(@NotNull GlueScreenSwitch screenSwitch) {
+        this.screenSwitch = screenSwitch;
     }
 
     /**
@@ -139,10 +168,10 @@ final class GlueState implements ClientState {
     /**
      * Sets the display mode, which is kept in the run's engine settings and applied at once, as the options popup's display mode is.
      *
-     * @param windowMode the selected display mode
+     * @param mode the selected display mode
      */
-    void setWindowMode(int windowMode) {
-        this.settings.setOption(EngineSettings.WINDOW_MODE, OptionStore.toWindowModeChoice(windowMode));
+    void setDisplayMode(@NotNull DisplayMode mode) {
+        this.settings.setOption(EngineSettings.WINDOW_MODE, mode);
     }
 
     /**
@@ -195,47 +224,31 @@ final class GlueState implements ClientState {
      * @return {@code true} if the option's control is enabled, {@code false} otherwise
      */
     private boolean isOptionAvailable(@NotNull SettingKey<?> key) {
-        // The Video page enables Gamma (and Monitor) only for WindowMode 2, full screen in a video mode.
+        // The Video page enables Gamma (and Monitor) only for the fullscreen video mode.
         if (key.equals(ScrOptions.GAMMA)) {
-            return this.options.getGraphicsSettings().getWindowMode() == GraphicsSettings.FULLSCREEN;
+            return this.options.getDisplayMode() == DisplayMode.FULLSCREEN;
         }
 
         return this.availability.test(key);
     }
 
     /**
-     * Applies a chosen option or engine setting that the run's values held already to the client's live values and graphics.
-     *
-     * @param key the key of the option or engine setting
-     */
-    private void applyOption(@NotNull SettingKey<?> key) {
-        this.options.applyOption(key);
-        this.applyGraphicsOption(key);
-    }
-
-    /**
      * Applies a graphics option of the run: the graphics apply at once, as F5 does (one image set in the client context), and a real-time
-     * lighting other than the client's rebuilds the selected image set, as a graphics selection does. HD graphics keep a shown HD quality and
-     * otherwise show the quality the graphics device takes.
+     * lighting other than the applied one selects the shown graphics again. HD graphics keep a shown HD quality and otherwise show the quality the
+     * graphics device takes.
      *
      * @param key the key of the option
      */
     private void applyGraphicsOption(@NotNull SettingKey<?> key) {
-        SettingValues values = this.options.getOptionStore().getOptions();
-
         if (key.equals(ScrOptions.RENDERER)) {
-            if (values.get(ScrOptions.RENDERER) == GraphicsChoice.SD) {
+            if (this.options.getOptionStore().get(ScrOptions.RENDERER) == GraphicsChoice.SD) {
                 this.selectQuality(null);
             } else if (this.selection.getQuality() == null) {
                 this.selection.select(this.selection.getDeviceQuality());
             }
-        } else if (key.equals(ScrOptions.HD_LIGHTING)) {
-            boolean hdLighting = values.get(ScrOptions.HD_LIGHTING);
-
-            if (hdLighting != this.options.isHdLighting()) {
-                this.options.setHdLighting(hdLighting);
-                this.selection.select(this.selection.getQuality());
-            }
+        } else if (key.equals(ScrOptions.HD_LIGHTING) && this.hdLighting != this.options.isHdLighting()) {
+            this.hdLighting = this.options.isHdLighting();
+            this.selection.select(this.selection.getQuality());
         }
     }
 
@@ -289,10 +302,17 @@ final class GlueState implements ClientState {
     }
 
     /**
-     * @return the dialogs of the open glue popups, bottom first, modal layers of the client's dialog stack (none when the glue is closed)
+     * @return {@code true} if a popup of the menus (the options popup of the game menu) is open over the game, {@code false} otherwise
      */
-    @NotNull List<ScrDialog> getPopupLayers() {
-        return this.glue == null ? List.of() : this.glue.getPopupLayers();
+    boolean isPopupOverGame() {
+        return this.isOverGame() && this.isPopupOpen();
+    }
+
+    /**
+     * @return the dialogs of the menus' open popups over the game, bottom first, modal layers of the client's dialog stack (none without a popup)
+     */
+    @NotNull List<ScrDialog> getPopupLayersOverGame() {
+        return this.glue != null && this.glue.isOverGame() ? this.glue.getPopupLayers() : List.of();
     }
 
     /**
@@ -324,23 +344,62 @@ final class GlueState implements ClientState {
     }
 
     /**
-     * Opens the glue on the client's resources: at the resume screen when a game has ended, else at the title screen, or with its empty screen
-     * over a running game. The first opening without a game shows the lobby of the launch options' LAN game ({@code --lan}).
-     *
-     * @param client       the client resources
-     * @param locale       the text locale
-     * @param screenSwitch the switch of the glue's current screen
-     * @param overGame     whether a game runs, which the glue opens over
-     * @throws IOException if the glue assets cannot be read or its first screen cannot be opened; the glue is then unavailable
+     * Opens the menus if they are neither open nor unavailable, over the loaded game if there is one. A failure leaves them closed and shows a
+     * warning.
      */
-    void open(@NotNull ClientContext client, @NotNull String locale, @NotNull GlueScreenSwitch screenSwitch, boolean overGame) throws IOException {
+    void openOnFirstUse() {
+        if (this.glue != null || this.unavailable) {
+            return;
+        }
+
+        try {
+            this.open(this.games.isLoaded());
+        } catch (IOException | RuntimeException exception) {
+            this.warnings.show("Menus unavailable: " + exception.getMessage());
+        }
+    }
+
+    /**
+     * Shows the empty screen of the menus over the loaded game and opens the menus if they are not open yet (a game of the launch options starts
+     * without them).
+     *
+     * @return {@code true} if the menus are open, {@code false} otherwise
+     */
+    boolean openOverGame() {
+        this.openOnFirstUse();
+
+        if (this.glue == null) {
+            return false;
+        }
+
+        this.enterGame();
+
+        return true;
+    }
+
+    /**
+     * Opens the glue on the client's resources: at the resume screen when a game has ended, else at the title screen, or with its empty screen
+     * over a running game. The first opening without a game shows the screen of the launch options' game ({@link #openLaunch}).
+     *
+     * @param overGame whether a game runs, which the glue opens over
+     * @throws IOException           if the glue assets cannot be read or its first screen cannot be opened; the glue is then unavailable
+     * @throws IllegalStateException if the menus have no screen switch
+     */
+    private void open(boolean overGame) throws IOException {
+        ClientContext context = this.contexts.require();
+        GlueScreenSwitch screens = this.screenSwitch;
+
+        if (screens == null) {
+            throw Exceptions.newIllegalStateException("The menus have no screen switch.");
+        }
+
         GlueResume first = overGame ? null : this.resume;
         GlueInterface opened;
 
         try {
             GlueFolders folders = GlueFolders.of(this.options.getInstallLayout());
 
-            opened = GlueInterface.open(client, locale, folders, first, this.settings, screenSwitch);
+            opened = GlueInterface.open(context, this.contexts.getTextLocale(), folders, first, this.settings, screens);
         } catch (IOException | RuntimeException exception) {
             this.unavailable = true;
 
@@ -363,18 +422,53 @@ final class GlueState implements ClientState {
         } catch (IOException | RuntimeException exception) {
             this.glue        = null;
             this.unavailable = true;
+
             opened.close();
 
             throw exception;
         }
 
+        if (!this.launched) {
+            this.launched = true;
+
+            this.openLaunch(opened);
+        }
+    }
+
+    /**
+     * Opens the screen of the launch options' game if the game starts in the menus: the lobby of a hosted LAN game, the game list for a LAN game
+     * to join, or the ready room of a single-player game whose briefing is shown.
+     *
+     * @param opened the open menus
+     */
+    private void openLaunch(@NotNull GlueInterface opened) {
+        ClientOptions.LanJoin join = this.options.findLanJoin();
         ClientOptions.Melee melee = this.options.getMelee();
 
-        if (melee != null && melee.isLan() && !this.lanLaunched) {
-            this.lanLaunched = true;
+        if (join != null) {
+            opened.startLanLaunch(new JoinLaunch(join.getAddress(), NetworkClock.SYSTEM,
+                                                 MeleeGameSetup.parseRace(join.getRace()), join.findPlayerName(), join.isBriefingSkipped()));
 
-            opened.startLanLaunch(new LanLaunch(melee.getMap(), melee.isUsingMapSettings(), MeleeGameSetup.parseRace(melee.getRace()),
-                                                melee.parseComputerRaces(), melee.getSpeed()));
+            return;
+        }
+
+        LocalFile map = melee == null ? null : melee.getMap();
+
+        if (map == null) {
+            return;
+        }
+
+        int race = MeleeGameSetup.parseRace(melee.getRace());
+        ClientOptions.LanHost host = melee.findLanHost();
+
+        if (host != null) {
+            opened.startLanLaunch(new HostLaunch(map, melee.isUsingMapSettings(),
+                                                 race, melee.parseComputerRaces(),
+                                                 melee.getSpeed(), melee.findRandomSeed(),
+                                                 host.getPort(), host.getPlayers(), host.getPlayerSlots(),
+                                                 host.findPlayerName(), !melee.isBriefingShown()));
+        } else if (melee.isBriefingShown()) {
+            opened.openLaunchBriefing(GlueGameRequest.createLaunch(map, melee.getName(), race, melee.getSlot()));
         }
     }
 
@@ -628,11 +722,11 @@ final class GlueState implements ClientState {
     }
 
     /**
-     * Handles an input event the layer stack hands an open dialog, its procedures acting on that dialog. The open glue takes it
+     * Handles an input event the layer stack routes to an open dialog, its procedures acting on that dialog. The open glue takes it
      * ({@link GlueInterface#handleDialogInput}).
      *
      * @param event       the event, pointer positions in framebuffer pixels
-     * @param dialog      the dialog the layer stack hands the event to
+     * @param dialog      the dialog the layer stack routes the event to
      * @param dialogEvent the event in the dialog's space
      */
     @Override
@@ -643,9 +737,9 @@ final class GlueState implements ClientState {
     }
 
     /**
-     * Hovers the control under a pointer move the layer stack hands an open dialog ({@link GlueInterface#hoverDialog}).
+     * Hovers the control under a pointer move the layer stack routes to an open dialog ({@link GlueInterface#hoverDialog}).
      *
-     * @param dialog      the dialog the layer stack hands the move to
+     * @param dialog      the dialog the layer stack routes the move to
      * @param dialogEvent the move in the dialog's space
      */
     @Override

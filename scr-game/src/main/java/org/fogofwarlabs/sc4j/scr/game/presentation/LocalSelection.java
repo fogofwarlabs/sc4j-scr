@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.presentation;
 
 import org.fogofwarlabs.sc4j.scr.game.order.UnitSelection;
+import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.LocalInterfaceState;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.jetbrains.annotations.NotNull;
 
@@ -76,7 +77,8 @@ public interface LocalSelection {
     int getSelectedPoolIndex(int position);
 
     /**
-     * Sets one local selection slot directly without a command or sound; the console shows it on the next refresh.
+     * Sets one local selection slot directly without a command or sound; the console shows it when the selection refresh BYTE asks for the
+     * local selection ({@link LocalInterfaceState#requestSelectionRefresh}).
      *
      * @param position  the slot from {@code 0} through {@code 11}
      * @param poolIndex the pool index of the unit to store, or {@code 0} for an empty slot
@@ -121,13 +123,39 @@ public interface LocalSelection {
     }
 
     /**
-     * Removes a retired or hidden unit from the local selection array, as the lifecycle deselection clears it from every selection
-     * ({@link UnitSelection#removeUnit}), and a selected unit the local player stops seeing or detecting; nothing is sent.
+     * Removes a retired, hidden or transferred unit from the local selection array, as the lifecycle deselection clears it from every selection
+     * ({@link UnitSelection#removeUnit}); nothing is sent.
      * <p>
      * The default implementation keeps the selection unchanged.
      *
      * @param unit the unit
      */
     default void removeUnit(@NotNull Unit unit) {
+    }
+
+    /**
+     * Removes a unit that stays in the game from the local selection array, as a selection that the local player makes without the unit: a unit
+     * that leaves a selected group, or a selected unit the local player stops seeing or detecting. A local interface that executes commands sends
+     * the selection command, which removes the unit from the player's {@link UnitSelection}; no sound plays.
+     * <p>
+     * The default implementation sends nothing and removes the unit through {@link #removeUnit}.
+     *
+     * @param unit the unit
+     */
+    default void removeUnitWithCommand(@NotNull Unit unit) {
+        this.removeUnit(unit);
+    }
+
+    /**
+     * Makes the local selection and the local player's {@link UnitSelection} hold the same units, when they do not: the local selection takes over
+     * the player's units, or a selection command sends the local ones. Called after a tick when a comparison is ready
+     * ({@link SelectionCorrection#isReady()}).
+     * <p>
+     * The default implementation does nothing.
+     *
+     * @param slot          the slot of the local player's selection
+     * @param commandUnsent whether the local selection has the result of a command that was not sent
+     */
+    default void correctSelection(int slot, boolean commandUnsent) {
     }
 }

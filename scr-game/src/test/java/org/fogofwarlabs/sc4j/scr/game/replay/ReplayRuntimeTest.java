@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.replay;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.engine.command.CommandType;
 import org.fogofwarlabs.sc4j.engine.file.GamePlayback;
 import org.fogofwarlabs.sc4j.engine.session.ReplayPlayer;
@@ -393,7 +394,7 @@ final class ReplayRuntimeTest {
     void start_should_retain_partial_startup_and_close_random_scope_on_host_diagnostic_failure() throws Exception {
         ReplayFile replay = ReplayFile.parse(Files.readAllBytes(GameTestResources.getPath(GameTestResources.REPLAY_ZVP_FIGHTING_SPIRIT)));
 
-        try (GameData gameData = GameData.load(CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute()))) {
+        try (GameData gameData = GameData.load(CascStorage.open(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute()))) {
             byte[] mapData = replay.getMapData();
 
             Assertions.assertNotNull(mapData);
@@ -444,7 +445,7 @@ final class ReplayRuntimeTest {
     void replay_runtime_keeps_profile_pacing_separate_from_recorded_accounting_duration() throws Exception {
         ReplayFile replay = ReplayFile.parse(Files.readAllBytes(GameTestResources.getPath(GameTestResources.REPLAY_ZVP_FIGHTING_SPIRIT)));
 
-        try (GameData gameData = GameData.load(CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute()))) {
+        try (GameData gameData = GameData.load(CascStorage.open(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute()))) {
             byte[] mapData = replay.getMapData();
 
             Assertions.assertNotNull(mapData);
@@ -579,7 +580,7 @@ final class ReplayRuntimeTest {
         Path source = GameTestResources.getPath(GameTestResources.REPLAY_ZVP_FIGHTING_SPIRIT);
         ReplayFile replay = ReplayFile.parse(Files.readAllBytes(source));
 
-        try (GameData gameData = GameData.load(CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute()))) {
+        try (GameData gameData = GameData.load(CascStorage.open(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute()))) {
             byte[] mapData = replay.getMapData();
 
             Assertions.assertNotNull(mapData);
@@ -677,7 +678,7 @@ final class ReplayRuntimeTest {
     void replay_produces_identical_state_for_any_host_tick_spacing() throws Exception {
         ReplayFile replay = ReplayFile.parse(Files.readAllBytes(GameTestResources.getPath(GameTestResources.REPLAY_PVP_FORTRESS)));
 
-        try (GameData gameData = GameData.load(CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute()))) {
+        try (GameData gameData = GameData.load(CascStorage.open(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute()))) {
             List<String> checkpoints = runReplayAndReadCheckpoints(gameData, replay, NO_ELAPSED_HOST_TICKS);
 
             Assertions.assertEquals(checkpoints, runReplayAndReadCheckpoints(gameData, replay, 1));
@@ -688,7 +689,7 @@ final class ReplayRuntimeTest {
     @RequiresInstallation
     @Test
     void display_path_expires_the_message_lines_on_the_host_clock_after_each_frame() throws IOException {
-        try (GameData gameData = GameData.load(CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute()))) {
+        try (GameData gameData = GameData.load(CascStorage.open(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute()))) {
             ReplayRuntime runtime = RunningGameScenario.start(gameData);
             MessageLines lines = runtime.getGame().getInterfaceLink().getMessageLines();
             int offset = lines.getNextLine() % MessageLines.ROTATING_LINES * MessageLines.LINE_SIZE;
@@ -716,7 +717,7 @@ final class ReplayRuntimeTest {
     @RequiresInstallation
     @Test
     void display_finishes_a_frame_after_each_startup_phase_game_loop_with_a_frame_and_restore() throws IOException {
-        try (GameData gameData = GameData.load(CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute()))) {
+        try (GameData gameData = GameData.load(CascStorage.open(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute()))) {
             ReplayRuntime runtime = RunningGameScenario.createRuntime(readReplay(GameTestResources.REPLAY_PVP_FORTRESS), gameData);
             Game game = runtime.getGame();
             DisplayFrameRecorder display = new DisplayFrameRecorder();
@@ -747,7 +748,7 @@ final class ReplayRuntimeTest {
                 Assertions.assertEquals(game.getCurrentFrame(), frames.getLast());
             }
 
-            long frameDuration = player.getPacer().getTickRate().getMilliseconds();
+            long frameDuration = player.getPacer().getTickRate().getMillis();
             int displayed = frames.size();
             int played = player.update(DISPLAY_PLAYER_FRAMES * frameDuration);
 
@@ -790,7 +791,7 @@ final class ReplayRuntimeTest {
     @RequiresInstallation
     @Test
     void create_start_should_let_the_display_follow_the_game_loops_and_restores_of_the_engine_player() throws IOException {
-        try (GameData gameData = GameData.load(CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute()))) {
+        try (GameData gameData = GameData.load(CascStorage.open(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute()))) {
             GamePlayback playback = RunningGameScenario.readPlayback(gameData, GameTestResources.REPLAY_PVP_FORTRESS);
             ReplayPlayer player = playback.createPlayer(Game.FACTORY, ReplayPlayer.DEFAULT_SNAPSHOT_INTERVAL);
             Game game = player.getSimulation().getGame().getSystem(Game.SYSTEM_KEY);
@@ -823,7 +824,7 @@ final class ReplayRuntimeTest {
     @RequiresInstallation
     @Test
     void request_seek_should_reach_the_frame_across_loops_that_pause_game_holds() throws IOException {
-        try (GameData gameData = GameData.load(CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute()))) {
+        try (GameData gameData = GameData.load(CascStorage.open(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute()))) {
             ReplayRuntime runtime = RunningGameScenario.createRuntime(readReplay(GameTestResources.REPLAY_PVP_FORTRESS), gameData);
 
             runtime.start(0);
@@ -867,7 +868,7 @@ final class ReplayRuntimeTest {
     @RequiresInstallation
     @Test
     void request_seek_should_restore_the_same_game_from_a_snapshot_when_seeking_back() throws IOException {
-        try (GameData gameData = GameData.load(CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute()))) {
+        try (GameData gameData = GameData.load(CascStorage.open(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute()))) {
             ReplayFile replay = readReplay(GameTestResources.REPLAY_TERRAN_VS_COMPUTER);
             ReplayRuntime straight = RunningGameScenario.createRuntime(replay, gameData);
             ReplayRuntime forward = RunningGameScenario.createRuntime(replay, gameData);
@@ -944,7 +945,7 @@ final class ReplayRuntimeTest {
     @RequiresInstallation
     @Test
     void request_seek_should_end_a_failed_game_loop_when_seeking_back_past_it() throws IOException {
-        try (GameData gameData = GameData.load(CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute()))) {
+        try (GameData gameData = GameData.load(CascStorage.open(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute()))) {
             ReplayFile replay = readReplay(GameTestResources.REPLAY_TERRAN_VS_COMPUTER);
             ReplayRuntime forward = RunningGameScenario.createRuntime(replay, gameData);
             ReplayRuntime runtime = RunningGameScenario.createRuntime(replay, gameData);
@@ -1006,7 +1007,7 @@ final class ReplayRuntimeTest {
     @RequiresInstallation
     @Test
     void start_should_place_the_screen_on_the_first_human_start_location_without_a_display() throws IOException {
-        try (GameData gameData = GameData.load(CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute()))) {
+        try (GameData gameData = GameData.load(CascStorage.open(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute()))) {
             ReplayRuntime topRight = RunningGameScenario.createRuntime(readReplay(GameTestResources.REPLAY_TOP_RIGHT_START), gameData);
             ReplayRuntime worm = RunningGameScenario.createRuntime(readReplay(GameTestResources.REPLAY_EUD_WORM_GROWING), gameData);
 
@@ -1018,7 +1019,7 @@ final class ReplayRuntimeTest {
     @RequiresInstallation
     @Test
     void start_should_place_the_screen_of_the_set_screen_size() throws IOException {
-        try (GameData gameData = GameData.load(CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute()))) {
+        try (GameData gameData = GameData.load(CascStorage.open(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute()))) {
             ReplayRuntime runtime = RunningGameScenario.createRuntime(readReplay(GameTestResources.REPLAY_EUD_WORM_GROWING), gameData);
 
             runtime.setScreenSize(LARGE_SCREEN_WIDTH, LARGE_SCREEN_HEIGHT);
@@ -1036,7 +1037,7 @@ final class ReplayRuntimeTest {
 
         Assertions.assertNotNull(mapData);
 
-        try (GameData gameData = GameData.load(CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute()))) {
+        try (GameData gameData = GameData.load(CascStorage.open(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute()))) {
             ReplayRuntime observer = ReplayRuntime.createLiveGame(replay, ChkFile.parseTolerant(mapData), gameData,
                                                                   PlayerTable.FIRST_OBSERVER_SLOT, true,
                                                                   RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT,
@@ -1064,7 +1065,7 @@ final class ReplayRuntimeTest {
 
         Assertions.assertEquals(RECORDED_COLORS[0], replay.getHeader().getColors()[0], "The header returns independent copies.");
 
-        try (GameData gameData = GameData.load(CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute()))) {
+        try (GameData gameData = GameData.load(CascStorage.open(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute()))) {
             ReplayRuntime runtime = RunningGameScenario.createRuntime(replay, gameData);
             Game state = runtime.getGame();
             int[] expected = {3, 7, 1, 5, 4, 6, 2, 0, 8, 9, 10, 11};

@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.session;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
 import org.fogofwarlabs.sc4j.engine.lockstep.LockstepTransport;
 import org.fogofwarlabs.sc4j.engine.lockstep.PeerTurn;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
@@ -90,7 +91,7 @@ final class LiveSessionScenario {
     static byte @NotNull [] readBottleneckScenario() throws IOException {
         Path mapPath = ExternalInput.INSTALLATION.resolveFile(ExternalInput.MAPS_FOLDER, MAP_NAME);
 
-        return MpqArchive.open(mapPath).readFile(SCENARIO_FILE);
+        return MpqArchive.open(LocalFile.of(mapPath)).readFile(SCENARIO_FILE);
     }
 
     /**

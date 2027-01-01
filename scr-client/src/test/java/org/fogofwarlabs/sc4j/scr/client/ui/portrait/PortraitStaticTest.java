@@ -1,5 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.client.ui.portrait;
 
+import org.fogofwarlabs.sc4j.scr.data.color.ColorTable;
+import org.fogofwarlabs.sc4j.scr.data.color.ColorTables;
 import org.fogofwarlabs.sc4j.scr.render.OverlayPass;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -9,10 +11,13 @@ import org.junit.jupiter.api.Test;
  */
 final class PortraitStaticTest {
     /**
-     * The shift of a gray into the {@code 0xRRGGBB00} part of a packed {@code 0xRRGGBBAA} colour.
+     * The palette entry of the grays of the test.
      */
-    private static final int COLOR_SHIFT = 8;
-    private static final int OPAQUE_ALPHA = 0xFF;
+    private static final int GRAY_DWORD = 0x808080;
+    /**
+     * The grays of the noise without the black.
+     */
+    private static final int GRAY_SLOTS = 15;
     /**
      * Eight tenths of the canvas pixels: level {@code 0} fills most of them.
      */
@@ -34,10 +39,14 @@ final class PortraitStaticTest {
     @Test
     void static_fades_after_first_frame_shown() {
         PortraitStatic noise = new PortraitStatic(new PortraitGenerator());
-        int[] colors = new int[PortraitStatic.GRAYS.length];
+        ColorTables colors = new ColorTables();
 
-        for (int index = 0; index < colors.length; index++) {
-            colors[index] = PortraitStatic.GRAYS[index] << COLOR_SHIFT | OPAQUE_ALPHA;
+        for (int index = 1; index < ColorTables.PALETTE_ENTRIES; index++) {
+            colors.setPaletteDword(index, GRAY_DWORD);
+        }
+
+        for (int slot = 0; slot < GRAY_SLOTS; slot++) {
+            colors.writeByte(ColorTable.NEAREST, slot, slot + 1);
         }
 
         noise.setColors(colors);

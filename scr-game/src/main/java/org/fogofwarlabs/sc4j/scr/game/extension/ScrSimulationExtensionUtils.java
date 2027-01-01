@@ -1,28 +1,27 @@
 package org.fogofwarlabs.sc4j.scr.game.extension;
 
+import org.fogofwarlabs.sc4j.engine.game.GameDefinition;
+import org.fogofwarlabs.sc4j.scr.data.extension.ScrExtensionUtils;
 import org.fogofwarlabs.sc4j.scr.game.save.NativeSaveLayout;
 import org.fogofwarlabs.sc4j.scr.game.save.SaveGameFile;
 import org.fogofwarlabs.sc4j.scr.game.save.SaveLayout;
 import org.fogofwarlabs.sc4j.scr.game.session.PauseRule;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameSetup;
+import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicMemorySource;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.ServiceLoader;
 
 /**
- * Creates the simulation plugins, the pause rules and the saved-game layouts of the {@link ScrSimulationExtension} implementations that the jar
- * of the running mod names. They are found once per class loader, with the class loader of {@link ScrSimulationExtension}, so a mod jar in its
- * own class loader finds its own implementations.
+ * Extends the game definition with the {@link ScrSimulationExtension} implementations that the jar of the running mod names
+ * ({@link ScrExtensionUtils#load}), creates their memory sources, simulation plugins, pause rules and saved-game layouts, and returns the slot
+ * rule they set.
  */
 public final class ScrSimulationExtensionUtils {
-    private static final @NotNull List<@NotNull ScrSimulationExtension> EXTENSIONS = ServiceLoader.load(ScrSimulationExtension.class, ScrSimulationExtension.class.getClassLoader())
-                                                                                                  .stream()
-                                                                                                  .map(ServiceLoader.Provider::get)
-                                                                                                  .toList();
+    private static final @NotNull List<@NotNull ScrSimulationExtension> EXTENSIONS = ScrExtensionUtils.load(ScrSimulationExtension.class);
 
     /**
      * @return the extensions in the order of the service file
@@ -33,35 +32,46 @@ public final class ScrSimulationExtensionUtils {
 
 
     /**
-     * Lets every extension create its simulation plugin of a game ({@link ScrSimulationExtension#createPlugin}). When an extension fails, the
-     * plugins created before are closed in reverse extension order ({@link ScrSimulationPlugin#close()}), their close failures suppressed in the
-     * extension's failure.
+     * Extends a game definition with every extension ({@link ScrSimulationExtension#extendDefinition}), in extension order.
      *
-     * @param game the game, when its SC:R system attaches
+     * @param definition the open definition builder, with the SC:R simulation and the content of the games registered
+     */
+    public static void extendDefinition(GameDefinition.@NotNull Builder definition) {
+        for (ScrSimulationExtension extension : EXTENSIONS) {
+            extension.extendDefinition(definition);
+        }
+    }
+
+    /**
+     * Creates the memory sources of the extensions for a game ({@link ScrSimulationExtension#createMemorySource}).
+     *
+     * @param game the game, attached and not yet initialized
+     * @return the created memory sources in extension order, empty without any
+     */
+    public static @NotNull ClassicMemorySource @NotNull [] createMemorySources(@NotNull Game game) {
+        List<ClassicMemorySource> sources = new ArrayList<>();
+
+        for (ScrSimulationExtension extension : EXTENSIONS) {
+            ClassicMemorySource source = extension.createMemorySource(game);
+
+            if (source != null) {
+                sources.add(source);
+            }
+        }
+
+        return sources.toArray(new ClassicMemorySource[0]);
+    }
+
+    /**
+     * Creates the simulation plugins of the extensions for a game ({@link ScrSimulationExtension#createPlugin}). If an extension fails, the
+     * plugins created before are closed in reverse extension order ({@link ScrSimulationPlugin#close()}), and a failure of the closes is
+     * suppressed in the extension's failure.
+     *
+     * @param game the game, attached and not yet initialized
      * @return the created plugins in extension order, or {@code null} if no extension created one
      */
     public static @Nullable ScrSimulationPlugins createPlugins(@NotNull Game game) {
-        List<ScrSimulationPlugin> plugins = new ArrayList<>(EXTENSIONS.size());
-
-        try {
-            for (ScrSimulationExtension extension : EXTENSIONS) {
-                ScrSimulationPlugin plugin = extension.createPlugin(game);
-
-                if (plugin != null) {
-                    plugins.add(plugin);
-                }
-            }
-        } catch (RuntimeException | Error failure) {
-            for (int index = plugins.size() - 1; index >= 0; index--) {
-                try {
-                    plugins.get(index).close();
-                } catch (RuntimeException exception) {
-                    failure.addSuppressed(exception);
-                }
-            }
-
-            throw failure;
-        }
+        List<ScrSimulationPlugin> plugins = ScrPluginUtils.createAll(EXTENSIONS, extension -> extension.createPlugin(game), ScrSimulationPlugin::close);
 
         return plugins.isEmpty() ? null : new ScrSimulationPlugins(game, plugins.toArray(new ScrSimulationPlugin[0]));
     }
@@ -127,7 +137,18 @@ public final class ScrSimulationExtensionUtils {
     }
 
     /**
-     * Tells whether the running mod has a simulation extension, so it runs games the SC:R mod does not run.
+     * Returns whether an extension allows computers in the player slots a Use Map Settings map leaves to humans
+     * ({@link ScrSimulationExtension#allowsComputersInHumanSlots()}).
+     *
+     * @return {@code true} if an extension allows them, {@code false} otherwise
+     */
+    public static boolean allowsComputersInHumanSlots() {
+        return EXTENSIONS.stream().anyMatch(ScrSimulationExtension::allowsComputersInHumanSlots);
+    }
+
+    /**
+     * Returns whether the running mod names a simulation extension, which makes it a mod with an identity of its own
+     * ({@link ScrSimulationExtension}).
      *
      * @return {@code true} if the running mod names a simulation extension, {@code false} otherwise
      */

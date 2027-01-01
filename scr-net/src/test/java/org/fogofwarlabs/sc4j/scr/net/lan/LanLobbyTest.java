@@ -1,6 +1,9 @@
 package org.fogofwarlabs.sc4j.scr.net.lan;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.engine.map.storage.MapFolders;
+import org.fogofwarlabs.sc4j.net.NetworkAddress;
 import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
@@ -21,7 +24,6 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-import java.net.InetSocketAddress;
 import java.nio.file.Path;
 import java.util.*;
 
@@ -33,8 +35,8 @@ import java.util.*;
 final class LanLobbyTest {
     private static final int CLOCK_BASE = 10_000_000;
 
-    private static final @NotNull InetSocketAddress HOST = new InetSocketAddress("192.168.0.88", GameProxySocket.GAME_PORT);
-    private static final @NotNull InetSocketAddress JOINER = new InetSocketAddress("192.168.0.2", GameProxySocket.GAME_PORT);
+    private static final @NotNull NetworkAddress HOST = NetworkAddress.parse("192.168.0.88", GameProxySocket.GAME_PORT);
+    private static final @NotNull NetworkAddress JOINER = NetworkAddress.parse("192.168.0.2", GameProxySocket.GAME_PORT);
 
     private static final @NotNull String GAME_STATISTICS = ",44,12,6,1,f,,1,18,1,,B\rBottleneck\r\rfeedda7a,0,,18,";
     /**
@@ -222,7 +224,7 @@ final class LanLobbyTest {
 
             if (time == JOINER_LOBBY_START) {
                 lobby = new LanLobby(session, () -> clock.now, null, JOINER_NAME, new byte[LanLobby.PLAYER_BLOCK_SIZE]);
-                lobby.setMapFolders(MapFolders.of(List.of(maps), LanMapTransfer.DOWNLOAD_FOLDER));
+                lobby.setMapFolders(MapFolders.of(List.of(LocalFolder.of(maps)), LanMapTransfer.DOWNLOAD_FOLDER));
             }
 
             if (lobby != null) {
@@ -284,7 +286,7 @@ final class LanLobbyTest {
 
         lobby.setSeedSource(() -> SEED);
 
-        Assertions.assertTrue(lobby.shareMap(LanTestResources.writeCapturedMap(maps)));
+        Assertions.assertTrue(lobby.shareMap(LocalFile.of(LanTestResources.writeCapturedMap(maps))));
 
         // Seed the host's recorded turn window before the join.
         for (int time = -HOST_ALONE_MILLISECONDS; time < 0; time++) {
@@ -460,7 +462,7 @@ final class LanLobbyTest {
     void host_first_command_is_recorded_at_the_native_replay_frame() throws Exception {
         Path mapPath = ExternalInput.INSTALLATION.resolveFile(ExternalInput.MAPS_FOLDER, "(2)Bottleneck.scm");
 
-        byte[] mapData = MpqArchive.open(mapPath).readFile("staredit\\scenario.chk");
+        byte[] mapData = MpqArchive.open(LocalFile.of(mapPath)).readFile("staredit\\scenario.chk");
         List<ProviderTestResources.CapturedPacket> capture = ProviderTestResources.readGameStart();
         Clock clock = new Clock();
         ProviderSession session = new ProviderSession((address, packet) -> {

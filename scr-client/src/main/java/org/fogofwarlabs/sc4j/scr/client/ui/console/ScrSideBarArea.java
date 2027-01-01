@@ -123,7 +123,7 @@ public final class ScrSideBarArea implements HudPart, HudPressHandler {
      * @param area the area whose press ended
      */
     @Override
-    public void onPressCanceled(@NotNull HudArea area) {
+    public void onPressCancelled(@NotNull HudArea area) {
         this.bar.getReplaySideBar().release(null);
     }
 

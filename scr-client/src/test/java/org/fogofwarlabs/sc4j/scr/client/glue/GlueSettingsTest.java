@@ -77,10 +77,25 @@ final class GlueSettingsTest {
     }
 
     @Test
+    void set_option_should_replace_a_run_value_which_the_menus_do_not_show() {
+        OptionStore store = OptionStore.createDefaults();
+        GlueSettings settings = new GlueSettings(store);
+
+        store.setRunValue(ScrOptions.MOUSE_CONFINE, false);
+
+        Assertions.assertEquals(Boolean.TRUE, settings.findOption(ScrOptions.MOUSE_CONFINE), "the menus show the kept value");
+
+        settings.setOption(ScrOptions.MOUSE_CONFINE, true);
+
+        Assertions.assertTrue(store.get(ScrOptions.MOUSE_CONFINE), "the value the option held already applies");
+        Assertions.assertEquals(0, store.getOptions().getChangeCount());
+    }
+
+    @Test
     void set_option_should_not_keep_a_refused_value() {
         OptionStore store = OptionStore.createDefaults();
         GlueSettings settings = new GlueSettings(store);
-        Integer defaultLimit = settings.getDefinition(ScrOptions.FRAME_RATE_LIMIT).getDefaultValue();
+        Integer defaultLimit = settings.getDefinition(ScrOptions.FRAME_RATE_LIMIT).findDefaultValue();
 
         settings.setOption(ScrOptions.FRAME_RATE_LIMIT, TOO_HIGH_FRAME_RATE_LIMIT);
 
@@ -117,12 +132,13 @@ final class GlueSettingsTest {
     }
 
     @Test
-    void find_option_should_show_the_unchosen_value_until_one_is_chosen() {
-        GlueSettings settings = GlueSettings.createInMemory();
+    void find_option_should_show_the_run_value_of_an_option_without_a_value_until_one_is_chosen() {
+        OptionStore store = OptionStore.createDefaults();
+        GlueSettings settings = new GlueSettings(store);
 
         Assertions.assertNull(settings.findOption(ScrOptions.MOUSE_SENSITIVITY));
 
-        settings.setUnchosenValue(ScrOptions.MOUSE_SENSITIVITY, () -> SYSTEM_MOUSE_SENSITIVITY);
+        store.setRunValue(ScrOptions.MOUSE_SENSITIVITY, SYSTEM_MOUSE_SENSITIVITY);
 
         Assertions.assertEquals(SYSTEM_MOUSE_SENSITIVITY, settings.findOption(ScrOptions.MOUSE_SENSITIVITY));
 

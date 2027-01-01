@@ -1,9 +1,9 @@
 package org.fogofwarlabs.sc4j.scr.game.path;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
-import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
 import org.fogofwarlabs.sc4j.scr.game.sprite.Sprite;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
@@ -179,10 +179,6 @@ public final class LocalPathSearch {
      * The shift of the vertical WORD of a packed position.
      */
     private static final int WORD_BITS = 16;
-    /**
-     * The multiplier of the diagnostic state hash.
-     */
-    private static final int HASH_MULTIPLIER = 31;
 
     /**
      * Calculates the fixed-point distance between two packed pixel positions.
@@ -198,36 +194,6 @@ public final class LocalPathSearch {
         int secondVertical = (short) (secondPosition >>> WORD_BITS) << FIXED_POINT_SHIFT;
 
         return RegionPathSearch.calculateDistance(firstHorizontal, secondHorizontal, firstVertical, secondVertical);
-    }
-
-    /**
-     * Adds every value of an array to a diagnostic hash.
-     *
-     * @param hash   the previous hash
-     * @param values the values
-     * @return the updated hash
-     */
-    static int hashInts(int hash, int @NotNull [] values) {
-        for (int value : values) {
-            hash = HASH_MULTIPLIER * hash + value;
-        }
-
-        return hash;
-    }
-
-    /**
-     * Adds every flag of an array to a diagnostic hash.
-     *
-     * @param hash  the previous hash
-     * @param flags the flags
-     * @return the updated hash
-     */
-    private static int hashBooleans(int hash, boolean @NotNull [] flags) {
-        for (boolean flag : flags) {
-            hash = HASH_MULTIPLIER * hash + (flag ? 1 : 0);
-        }
-
-        return hash;
     }
 
 
@@ -429,39 +395,38 @@ public final class LocalPathSearch {
     }
 
     /**
-     * Adds the retained search state written by {@link #writeSnapshot} to a diagnostic hash, every value in the same order.
+     * Mixes the retained search state written by {@link #writeSnapshot} into the state hash, every value in the same order.
      *
-     * @param hash the previous hash
-     * @return the updated hash
+     * @param hash the hash being computed
      */
-    public int computeStateHash(int hash) {
-        hash = HASH_MULTIPLIER * hash + this.bandCount;
-        hash = hashInts(hash, this.horizontalBoundaries);
-        hash = hashInts(hash, this.bandRecords);
-        hash = hashInts(hash, this.records);
+    public void contributeStateHash(@NotNull StateHash hash) {
+        hash.mix(this.bandCount);
+        hash.mixInts(this.horizontalBoundaries, 0, this.horizontalBoundaries.length);
+        hash.mixInts(this.bandRecords, 0, this.bandRecords.length);
+        hash.mixInts(this.records, 0, this.records.length);
 
-        hash = HASH_MULTIPLIER * hash + this.nodeCount;
-        hash = hashInts(hash, this.positions);
-        hash = hashInts(hash, this.regions);
-        hash = hashInts(hash, this.directions);
-        hash = hashInts(hash, this.depths);
-        hash = hashInts(hash, this.parents);
-        hash = hashInts(hash, this.heuristics);
-        hash = hashInts(hash, this.costs);
-        hash = hashInts(hash, this.totals);
-        hash = hashBooleans(hash, this.neighboring);
-        hash = hashBooleans(hash, this.nextRegion);
-        hash = hashBooleans(hash, this.terminal);
-        hash = hashBooleans(hash, this.closed);
+        hash.mix(this.nodeCount);
+        hash.mixInts(this.positions, 0, this.positions.length);
+        hash.mixInts(this.regions, 0, this.regions.length);
+        hash.mixInts(this.directions, 0, this.directions.length);
+        hash.mixInts(this.depths, 0, this.depths.length);
+        hash.mixInts(this.parents, 0, this.parents.length);
+        hash.mixInts(this.heuristics, 0, this.heuristics.length);
+        hash.mixInts(this.costs, 0, this.costs.length);
+        hash.mixInts(this.totals, 0, this.totals.length);
+        hash.mixBooleans(this.neighboring, 0, this.neighboring.length);
+        hash.mixBooleans(this.nextRegion, 0, this.nextRegion.length);
+        hash.mixBooleans(this.terminal, 0, this.terminal.length);
+        hash.mixBooleans(this.closed, 0, this.closed.length);
 
-        hash = HASH_MULTIPLIER * hash + this.heapCount;
-        hash = hashInts(hash, this.heap);
+        hash.mix(this.heapCount);
+        hash.mixInts(this.heap, 0, this.heap.length);
 
-        hash = HASH_MULTIPLIER * hash + (this.movementContextKnown ? 1 : 0);
-        hash = HASH_MULTIPLIER * hash + (this.includeMoving ? 1 : 0);
-        hash = HASH_MULTIPLIER * hash + this.selectedUnitIndex;
+        hash.mixBoolean(this.movementContextKnown);
+        hash.mixBoolean(this.includeMoving);
+        hash.mix(this.selectedUnitIndex);
 
-        return this.obstacleCollector.computeStateHash(hash);
+        this.obstacleCollector.contributeStateHash(hash);
     }
 
     /**
@@ -650,8 +615,8 @@ public final class LocalPathSearch {
                 this.adjustedDestination[UnitPositioning.Y_INDEX] = (short) (position >>> WORD_BITS);
 
                 if (TerrainRegionLookupUtils.adjustDestination(this.terrainRegions,
-                                                               game.getMap().getWidth() * TerrainTileset.TILE_SIZE,
-                                                               game.getMap().getHeight() * TerrainTileset.TILE_SIZE,
+                                                               game.getMap().getPixelWidth(),
+                                                               game.getMap().getPixelHeight(),
                                                                request.collisionLeft,
                                                                request.collisionTop,
                                                                request.collisionRight,
@@ -729,7 +694,7 @@ public final class LocalPathSearch {
                                           (int) request.targetUnitIndex,
                                           (short) destinationPosition, (short) (destinationPosition >>> WORD_BITS),
                                           request.exclusionRectangle);
-        this.resetVisited(game.getMap().getWidth() * TerrainTileset.TILE_SIZE);
+        this.resetVisited(game.getMap().getPixelWidth());
 
         this.nodeCount             = 1;
         this.heapCount             = 1;

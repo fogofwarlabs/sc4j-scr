@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.trigger;
 
 import org.fogofwarlabs.sc4j.scr.game.map.MapStringSection;
+import org.fogofwarlabs.sc4j.scr.game.test.StateHashTestUtils;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicDynamicRegionsUtils;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicRegion;
 import org.jetbrains.annotations.NotNull;
@@ -169,7 +170,9 @@ final class DecodedRecordCacheTest {
             TriggerDefinition fresh = TriggerRecordCodec.decodeDefinition(bytes, 0);
 
             Assertions.assertArrayEquals(bytes, decoded.bytes, "round " + round);
-            Assertions.assertEquals(fresh.computeStateHash(0), decoded.getDefinition().computeStateHash(0), "round " + round);
+            Assertions.assertEquals(StateHashTestUtils.compute(fresh::contributeStateHash),
+                                    StateHashTestUtils.compute(decoded.getDefinition()::contributeStateHash),
+                                    "round " + round);
             Assertions.assertEquals(ScrRunningTrigger.collectStartedActions(fresh), decoded.startedActions, "round " + round);
         }
 

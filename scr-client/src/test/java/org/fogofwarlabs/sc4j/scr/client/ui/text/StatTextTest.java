@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.client.ui.text;
 
 import org.fogofwarlabs.sc4j.base.binary.LittleEndianUtils;
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.scr.client.extension.RecordingTextPresenter;
 import org.fogofwarlabs.sc4j.scr.client.ui.input.HotkeyProfile;
 import org.fogofwarlabs.sc4j.scr.client.world.ScrGameView;
@@ -104,7 +105,7 @@ final class StatTextTest {
         });
         HotkeyProfile profile = new HotkeyProfile(text, HotkeyProfile.DEVICE, Map.of());
 
-        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData data = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             Game game = Game.create(data.createGameCopy(), new GameMap(1, 1, 0, new int[1]), 0);
 
             game.getGameContext().setStatTextTable(createCommittedTextTable());
@@ -153,7 +154,7 @@ final class StatTextTest {
         String changed = "s\u0001\u0003생산 \u0004[S]";
         byte[] changedBytes = changed.getBytes(Charset.forName("x-windows-949"));
 
-        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute());
+        try (CascStorage storage = CascStorage.open(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute());
              GameData data = GameData.load(storage)) {
             ScrResourceProvider resources = ScrResourceProvider.borrow(storage);
             byte[] table = resources.readFile(ClassicStatTextRegion.FILE);
@@ -217,7 +218,7 @@ final class StatTextTest {
     void an_overridden_unit_name_wins_over_the_installed_name() throws IOException {
         StatText text = StatTextScenario.createStatText(MOVE, id -> id == 1 ? "Terran Marine" : "");
 
-        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData data = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             Game game = Game.create(data.createGameCopy(), new GameMap(1, 1, 0, new int[1]), 0);
             ScrGameView view = new ScrGameView(game);
 

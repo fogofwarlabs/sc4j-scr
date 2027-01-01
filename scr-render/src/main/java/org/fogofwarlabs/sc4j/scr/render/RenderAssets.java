@@ -22,6 +22,7 @@ import org.fogofwarlabs.sc4j.scr.data.format.dat.ImagesDat;
 import org.fogofwarlabs.sc4j.scr.data.format.image.AnimFile;
 import org.fogofwarlabs.sc4j.scr.data.format.image.DdsFile;
 import org.fogofwarlabs.sc4j.scr.data.format.image.ImageRelations;
+import org.fogofwarlabs.sc4j.scr.data.format.image.IndexedPictureUtils;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
 import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceKeys;
 import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceProvider;
@@ -98,7 +99,7 @@ public final class RenderAssets {
      */
     public static final int REMAP_COLORS = REMAP_ROWS * REMAP_INDEX_COUNT;
     /**
-     * The palette rows of {@link #copyPalette}: the screen palette followed by the remapping rows.
+     * The palette rows of {@link #copyIndexedPalette}: the screen palette followed by the remapping rows.
      */
     static final int PALETTE_ROWS = 1 + REMAP_ROWS;
     /**
@@ -237,7 +238,7 @@ public final class RenderAssets {
             throw Exceptions.newIOException("The player color PCX must be an 8-bit, one-plane 128 by 1 image.");
         }
 
-        byte[] remapping = copyIndices(playerColors, REMAP_COLORS, REMAP_IMAGE_HEIGHT);
+        byte[] remapping = IndexedPictureUtils.copyIndices(playerColors, REMAP_COLORS, REMAP_IMAGE_HEIGHT);
         byte[] result = new byte[PALETTE_ROWS * PALETTE_BYTES];
 
         for (int row = 0; row < PALETTE_ROWS; row++) {
@@ -256,32 +257,6 @@ public final class RenderAssets {
     }
 
     /**
-     * Copies the colors of a palette into the {@code .wpe} entry layout: red, green and blue bytes, then an unused byte.
-     *
-     * @param palette the palette of {@code 256} colors
-     * @return the {@code 1024} entry bytes
-     * @throws IOException if the palette does not have {@code 256} colors
-     */
-    public static byte @NotNull [] copyPaletteEntries(@NotNull Palette palette) throws IOException {
-        if (palette.getSize() != PALETTE_ENTRIES) {
-            throw Exceptions.newIOException("The WPE palette must have 256 four-byte entries.");
-        }
-
-        byte[] entries = new byte[PALETTE_BYTES];
-
-        for (int index = 0; index < PALETTE_ENTRIES; index++) {
-            int color = palette.getColor(index);
-            int offset = index * PALETTE_ENTRY_SIZE;
-
-            entries[offset]                 = (byte) (color >>> PALETTE_RED_SHIFT);
-            entries[offset + PALETTE_GREEN] = (byte) (color >>> PALETTE_GREEN_SHIFT);
-            entries[offset + PALETTE_BLUE]  = (byte) color;
-        }
-
-        return entries;
-    }
-
-    /**
      * Finds the palette index that an entry of a palette row shows: the rows after the screen palette take the colors of their remapped indices at
      * palette indices {@code 8..15}.
      *
@@ -294,31 +269,6 @@ public final class RenderAssets {
         return row > 0 && index >= REMAP_FIRST_INDEX && index < REMAP_FIRST_INDEX + REMAP_INDEX_COUNT
                ? Byte.toUnsignedInt(remapping[(row - 1) * REMAP_INDEX_COUNT + index - REMAP_FIRST_INDEX])
                : index;
-    }
-
-    /**
-     * Copies the palette indices of a one-frame picture of known size, such as an indexed PCX table.
-     *
-     * @param picture the picture
-     * @param width   the expected width in pixels
-     * @param height  the expected height in pixels
-     * @return the row-major palette indices
-     * @throws IOException if the picture has other dimensions
-     */
-    public static byte @NotNull [] copyIndices(@NotNull SpriteSheet picture, int width, int height) throws IOException {
-        SpriteLayout layout = picture.getLayout();
-        SpriteFrame frame = layout.getFrameCount() == 1 ? layout.getFrame(0) : null;
-
-        if (layout.getBoxWidth() != width || layout.getBoxHeight() != height || frame == null || frame.getWidth() != width ||
-            frame.getHeight() != height) {
-            throw Exceptions.newIOException("Unexpected indexed PCX dimensions or encoding.");
-        }
-
-        byte[] result = new byte[width * height];
-
-        ((PixelStorage) picture.getLayer(LayerRoles.COLOR).getStorage()).copyBytes(frame.getAtlasX(), frame.getAtlasY(), width, height, result, 0);
-
-        return result;
     }
 
     /**
@@ -411,7 +361,7 @@ public final class RenderAssets {
         }
 
         byte[] remappedPalette = createPalette(palette, playerColors);
-        byte[] colors = copyIndices(playerColors, REMAP_COLORS, REMAP_IMAGE_HEIGHT);
+        byte[] colors = IndexedPictureUtils.copyIndices(playerColors, REMAP_COLORS, REMAP_IMAGE_HEIGHT);
 
         this.resources     = resources;
         this.tilesetPrefix = tilesetPrefix;
@@ -532,18 +482,10 @@ public final class RenderAssets {
 
 
     /**
-     * Copies the packed RGBA palette rows.
+     * Copies the palette rows with each entry's fourth byte replaced by the palette index the entry shows. Row {@code 0} is the screen palette and
+     * rows {@code 1..16} apply the player remapping.
      *
-     * @return the palette rows; row {@code 0} is unchanged and rows {@code 1..16} apply player remapping
-     */
-    public byte @NotNull [] copyPalette() {
-        return this.palette.clone();
-    }
-
-    /**
-     * Copies the palette rows with each entry's fourth byte replaced by the palette index the entry shows.
-     *
-     * @return the palette rows of {@link #copyPalette} with their palette indices
+     * @return the palette rows with their palette indices
      */
     byte @NotNull [] copyIndexedPalette() {
         byte[] result = this.palette.clone();
@@ -578,7 +520,7 @@ public final class RenderAssets {
             throw Exceptions.newIOException("Unexpected lighting table dimensions: {0}", LIGHTING_TABLE_NAMES[tableIndex]);
         }
 
-        table                           = copyIndices(picture, width, height);
+        table                           = IndexedPictureUtils.copyIndices(picture, width, height);
         this.lightingTables[tableIndex] = table;
 
         return table;
@@ -836,7 +778,7 @@ public final class RenderAssets {
         if (sprite == null) {
             VisualType type = this.content.getTypes(VisualType.KIND).get(imageIndex);
             String sheet = this.content.getDefinition(type).get(VisualProperties.SPRITE_SHEET);
-            ResourceKey key = VisualProperties.getSpriteSheetKey(type, sheet == null ? VisualProperties.SPRITE_SHEET.getDefaultValue() : sheet);
+            ResourceKey key = VisualProperties.getSpriteSheetKey(type, sheet == null ? VisualProperties.SPRITE_SHEET.findDefaultValue() : sheet);
 
             sprite                       = this.resources.load(ResourceTypes.SPRITE_SHEET, key);
             this.imageSheets[imageIndex] = sprite;

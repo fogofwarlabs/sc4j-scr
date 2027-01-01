@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.visibility;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
@@ -252,7 +253,7 @@ final class LocalVisionTest {
     @Test
     @RequiresInstallation
     void accept_dialog_should_update_the_sprite_visibility_of_every_unit_in_a_replay() throws IOException {
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             ReplayRuntime runtime = RunningGameScenario.start(gameData);
 
             RunningGameScenario.runInCommandDispatch(runtime, () -> {

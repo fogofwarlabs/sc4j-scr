@@ -1,6 +1,8 @@
 package org.fogofwarlabs.sc4j.scr.client.ui.status;
 
-import org.fogofwarlabs.sc4j.scr.client.ui.command.InterfaceSelection;
+import org.fogofwarlabs.sc4j.scr.client.ui.command.SelectedUnits;
+import org.fogofwarlabs.sc4j.scr.data.color.ColorTable;
+import org.fogofwarlabs.sc4j.scr.data.color.ColorTables;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitQueries;
@@ -10,7 +12,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.function.ToIntFunction;
 
 /**
- * Selects the wireframe of a unit: the frame of the wireframe sheets and the {@code twire.pcx} entry of each of its six cells.
+ * Selects the wireframe of a unit: the frame of the wireframe sheets and the wireframe entry of each of its six cells.
  * <p>
  * The status panel shows the wireframe of the active unit of every single selection, whatever view the panel builds for the unit, at the frame of its
  * displayed type ({@link UnitQueries#getDisplayedType}). A multi-selection or cargo slot shows its unit at the frame of the unit type. A frame
@@ -20,14 +22,10 @@ import java.util.function.ToIntFunction;
  * the row of the randomizer table, odd or even by the unit's wireframe randomizer, with the parts permuted by the randomizer bits. Cells {@code 4}
  * and {@code 5} are the shield outline by the shield band of the displayed type; a unit without shields has a negative entry there.
  * <p>
- * The four tables are one block, and a band has no bound: hit points or shields above the maximum read the rows that follow the table, and negative
- * ones the rows before it. A read outside the block takes entry {@code 0}.
+ * The four tables are one block, {@link ColorTable#TINT}, and a band has no bound: hit points or shields above the maximum read the rows that
+ * follow the table, and negative ones the rows before it. A read outside the block takes entry {@code 0}.
  */
 public final class Wireframe {
-    /**
-     * The colour of cells {@code 4} and {@code 5} of a unit without shields in SD, opaque black. HD does not draw those cells without shields.
-     */
-    public static final int NO_SHIELD_COLOR = 0x000000FF;
     /**
      * The number of cells of a wireframe frame.
      */
@@ -59,38 +57,21 @@ public final class Wireframe {
     private static final int POWERUP_TERRAN_GAS_TANK_TYPE_2_TYPE = 227;
 
     /**
-     * The tint block: ten rows of the odd randomizer table, ten rows of the even randomizer table, eight shield rows and six rows of the fixed table,
-     * each table from its lowest band. Every element is a {@code twire.pcx} entry.
-     */
-    private static final int @NotNull [] TINT_TABLE = {
-            0x0a, 0x0a, 0x0a, 0x0a, 0x0a, 0x0a, 0x0a, 0x00, 0x0a, 0x0a, 0x00, 0x00, 0x0a, 0x0a, 0x00, 0x01, 0x0a, 0x0a, 0x01, 0x01,
-            0x0a, 0x00, 0x01, 0x01, 0x0a, 0x01, 0x01, 0x01, 0x00, 0x01, 0x01, 0x01, 0x00, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01,
-            0x0a, 0x0a, 0x0a, 0x0a, 0x0a, 0x0a, 0x0a, 0x00, 0x0a, 0x0a, 0x00, 0x00, 0x0a, 0x00, 0x00, 0x00, 0x0a, 0x00, 0x00, 0x01,
-            0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x01, 0x01, 0x00, 0x01, 0x01, 0x01, 0x00, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01,
-            0x02, 0x02, 0x09, 0x02, 0x08, 0x09, 0x07, 0x08, 0x06, 0x07, 0x05, 0x06, 0x04, 0x05, 0x03, 0x04,
-            0x0e, 0x06, 0x07, 0x08, 0x13, 0x0b, 0x0d, 0x06, 0x13, 0x0b, 0x0a, 0x10,
-            0x01, 0x12, 0x14, 0x10, 0x01, 0x12, 0x14, 0x0c, 0x00, 0x01, 0x12, 0x0a
-    };
-    /**
-     * The index of the first row of the odd randomizer table in {@link #TINT_TABLE}.
+     * The index of the first row of the odd randomizer table in {@link ColorTable#TINT}.
      */
     private static final int ODD_RANDOM_ROWS = 0;
     /**
-     * The index of the first row of the even randomizer table in {@link #TINT_TABLE}.
+     * The index of the first row of the even randomizer table in {@link ColorTable#TINT}.
      */
     private static final int EVEN_RANDOM_ROWS = 40;
     /**
-     * The index of the first shield row in {@link #TINT_TABLE}.
+     * The index of the first shield row in {@link ColorTable#TINT}.
      */
     private static final int SHIELD_ROWS = 80;
     /**
-     * The index of the first row of the fixed table in {@link #TINT_TABLE}.
+     * The index of the first row of the fixed table in {@link ColorTable#TINT}.
      */
     private static final int FIXED_ROWS = 96;
-    /**
-     * The entry of a read outside {@link #TINT_TABLE}.
-     */
-    private static final int OUTSIDE_TABLE_ENTRY = 0;
     /**
      * The row of full hit points in the randomizer tables: the row is the hit points times this over the maximum hit points.
      */
@@ -113,10 +94,13 @@ public final class Wireframe {
      *
      * @param selection        the interface selection
      * @param units            the {@code units.dat} table
+     * @param colors           the colours of the game
      * @param maximumHitPoints the whole maximum hit points of a unit ({@link UnitQueries#getMaximumHitPoints(Unit)})
      * @return the created {@link Wireframe} instance, or {@code null} if the selection does not hold exactly one unit
      */
-    public static @Nullable Wireframe createStatusWireframe(@NotNull InterfaceSelection selection, @NotNull ScrUnitTypeView units,
+    public static @Nullable Wireframe createStatusWireframe(@NotNull SelectedUnits selection,
+                                                            @NotNull ScrUnitTypeView units,
+                                                            @NotNull ColorTables colors,
                                                             @NotNull ToIntFunction<Unit> maximumHitPoints) {
         Unit active = selection.getActiveUnit();
 
@@ -126,7 +110,7 @@ public final class Wireframe {
 
         int frame = UnitQueries.getDisplayedType(units, active);
 
-        return new Wireframe(frame, computeCellEntries(active, units, maximumHitPoints.applyAsInt(active), frame));
+        return new Wireframe(frame, computeCellEntries(active, units, colors, maximumHitPoints.applyAsInt(active), frame));
     }
 
     /**
@@ -134,12 +118,13 @@ public final class Wireframe {
      *
      * @param unit             the unit in the slot
      * @param units            the {@code units.dat} table
+     * @param colors           the colours of the game
      * @param maximumHitPoints the whole maximum hit points of a unit ({@link UnitQueries#getMaximumHitPoints(Unit)})
      * @return the created {@link Wireframe} instance
      */
-    public static @NotNull Wireframe createSlotWireframe(@NotNull Unit unit, @NotNull ScrUnitTypeView units,
+    public static @NotNull Wireframe createSlotWireframe(@NotNull Unit unit, @NotNull ScrUnitTypeView units, @NotNull ColorTables colors,
                                                          @NotNull ToIntFunction<Unit> maximumHitPoints) {
-        return new Wireframe(unit.getUnitId(), computeCellEntries(unit, units, maximumHitPoints.applyAsInt(unit), unit.getUnitId()));
+        return new Wireframe(unit.getUnitId(), computeCellEntries(unit, units, colors, maximumHitPoints.applyAsInt(unit), unit.getUnitId()));
     }
 
     /**
@@ -163,15 +148,17 @@ public final class Wireframe {
     }
 
     /**
-     * Computes the {@code twire.pcx} entry of each cell of a unit drawn at a frame.
+     * Computes the wireframe entry of each cell of a unit drawn at a frame.
      *
      * @param unit             the unit
      * @param units            the {@code units.dat} table
+     * @param colors           the colours of the game
      * @param maximumHitPoints the unit's whole maximum hit points
      * @param frame            the wireframe frame
      * @return six entries, negative for the shield cells of a unit without shields
      */
-    private static int @NotNull [] computeCellEntries(@NotNull Unit unit, @NotNull ScrUnitTypeView units, int maximumHitPoints, int frame) {
+    private static int @NotNull [] computeCellEntries(@NotNull Unit unit, @NotNull ScrUnitTypeView units, @NotNull ColorTables colors,
+                                                      int maximumHitPoints, int frame) {
         int type = unit.getUnitId();
         int randomizer = unit.getWireframeRandomizer();
         int hitPoints = UnitQueries.getHitPoints(unit);
@@ -199,8 +186,8 @@ public final class Wireframe {
             boolean fixed = usesFixedTable(frame) && !(gasTank && cell == 0);
 
             entries[cell] = fixed
-                            ? readTintEntry(FIXED_ROWS + cell + (long) fixedRow * DAMAGE_CELL_COUNT)
-                            : readTintEntry(randomRows + permutation[cell] + (long) randomRow * DAMAGE_CELL_COUNT);
+                            ? colors.getWireframeEntry(FIXED_ROWS + cell + (long) fixedRow * DAMAGE_CELL_COUNT)
+                            : colors.getWireframeEntry(randomRows + permutation[cell] + (long) randomRow * DAMAGE_CELL_COUNT);
         }
 
         int maximumShields = units.getShieldAmount(UnitQueries.getDisplayedType(units, unit));
@@ -209,7 +196,7 @@ public final class Wireframe {
             int shieldRow = UnitQueries.getShieldPoints(unit) * SHIELD_FULL_ROW / maximumShields;
 
             for (int cell = 0; cell < SHIELD_CELL_COUNT; cell++) {
-                entries[DAMAGE_CELL_COUNT + cell] = readTintEntry(SHIELD_ROWS + cell + (long) shieldRow * SHIELD_CELL_COUNT);
+                entries[DAMAGE_CELL_COUNT + cell] = colors.getWireframeEntry(SHIELD_ROWS + cell + (long) shieldRow * SHIELD_CELL_COUNT);
             }
         } else {
             entries[DAMAGE_CELL_COUNT]     = NO_SHIELD_ENTRY;
@@ -217,16 +204,6 @@ public final class Wireframe {
         }
 
         return entries;
-    }
-
-    /**
-     * Reads an element of the tint block at an index that may lie outside it.
-     *
-     * @param index the element index
-     * @return the {@code twire.pcx} entry, {@link #OUTSIDE_TABLE_ENTRY} outside the block
-     */
-    private static int readTintEntry(long index) {
-        return index >= 0 && index < TINT_TABLE.length ? TINT_TABLE[(int) index] : OUTSIDE_TABLE_ENTRY;
     }
 
 
@@ -246,10 +223,10 @@ public final class Wireframe {
     }
 
     /**
-     * Returns the {@code twire.pcx} entry of a cell.
+     * Returns the wireframe entry of a cell.
      *
      * @param cell the cell, from {@code 0} to {@link #CELL_COUNT} minus one
-     * @return the {@code twire.pcx} entry, or a negative value for a shield cell of a unit without shields
+     * @return the wireframe entry, or a negative value for a shield cell of a unit without shields
      */
     public int getCellEntry(int cell) {
         return this.cellEntries[cell];

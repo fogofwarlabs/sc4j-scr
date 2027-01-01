@@ -2,26 +2,20 @@
 
 **English** | [한국어](README.ko.md)
 
-The launcher art of the SC:R mod: an icon, a banner and a wide banner.
+The launcher art of the SC:R mod.
 
 - [Files](#files)
 - [Exporting PNG](#exporting-png)
 
 ## Files
 
-| File | Contents |
-|---|---|
-| `icon.svg` | launcher icon, source (512 x 512) |
-| `banner.svg` | launcher banner, source (1740 x 256) |
-| `banner-wide.svg` | wide banner, source (950 x 150) |
-| `banner-wide-950x150.png`, `banner-wide-1900x300.png` | wide banner, 950 x 150 and 1900 x 300 pixels |
+| Source | Size | Use | PNG exports |
+|---|---|---|---|
+| `icon.svg` | 512 x 512 | launcher icon | `scr-client/src/main/resources/meta/icon.png` |
+| `banner.svg` | 1740 x 256 | launcher banner | `scr-client/src/main/resources/meta/banner.png` |
+| `banner-wide.svg` | 950 x 150 | wide banner | `banner-wide-950x150.png`, `banner-wide-1900x300.png` |
 
-The mod jar carries PNG exports from the resources of `scr-client`:
-
-| File | Exported from |
-|---|---|
-| `scr-client/src/main/resources/meta/icon.png` (512 x 512) | `icon.svg` |
-| `scr-client/src/main/resources/meta/banner.png` (1740 x 256) | `banner.svg` |
+The mod jar carries the icon and banner PNG of `scr-client`.
 
 ## Exporting PNG
 

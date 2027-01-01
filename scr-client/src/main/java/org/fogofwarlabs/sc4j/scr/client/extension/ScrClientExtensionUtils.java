@@ -1,37 +1,35 @@
 package org.fogofwarlabs.sc4j.scr.client.extension;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
+import org.fogofwarlabs.sc4j.engine.app.control.ClientControl;
 import org.fogofwarlabs.sc4j.engine.client.console.ConsoleCommandRegistry;
 import org.fogofwarlabs.sc4j.engine.mod.ModContext;
-import org.fogofwarlabs.sc4j.scr.client.world.ScrPresentation;
+import org.fogofwarlabs.sc4j.scr.data.extension.ScrExtensionUtils;
+import org.fogofwarlabs.sc4j.scr.game.extension.ScrLocalClient;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
 import java.util.Locale;
-import java.util.ServiceLoader;
 import java.util.function.Supplier;
 
 /**
- * Creates the text presenter, finds the texts, asks the slot and chat key rules and registers the slash commands of the
- * {@link ScrClientExtension} implementations that the jar of the running mod names. They are found once per class loader, with the class
- * loader of {@link ScrClientExtension}; a mod jar in its own class loader finds its own implementations.
+ * Creates the text presenter, finds the texts, returns the chat key rule and registers the slash commands and the control functions of the
+ * {@link ScrClientExtension} implementations that the jar of the running mod names ({@link ScrExtensionUtils#load}).
  */
 public final class ScrClientExtensionUtils {
-    private static final @NotNull List<@NotNull ScrClientExtension> EXTENSIONS = ServiceLoader.load(ScrClientExtension.class,
-                                                                                                    ScrClientExtension.class.getClassLoader())
-                                                                                              .stream()
-                                                                                              .map(ServiceLoader.Provider::get)
-                                                                                              .toList();
+    private static final @NotNull List<@NotNull ScrClientExtension> EXTENSIONS = ScrExtensionUtils.load(ScrClientExtension.class);
 
     /**
      * Creates the text presenter of the client: that of the first extension that creates one ({@link ScrClientExtension#createTextPresenter}).
      *
-     * @param context the context of the mod
+     * @param context      the context of the mod
+     * @param installation the folder of the SC:R installation, which the client opened
      * @return the created presenter, or {@link ScrTextPresenter#UNCHANGED} when no extension creates one
      */
-    public static @NotNull ScrTextPresenter createTextPresenter(@NotNull ModContext context) {
+    public static @NotNull ScrTextPresenter createTextPresenter(@NotNull ModContext context, @NotNull LocalFolder installation) {
         for (ScrClientExtension extension : EXTENSIONS) {
-            ScrTextPresenter presenter = extension.createTextPresenter(context);
+            ScrTextPresenter presenter = extension.createTextPresenter(context, installation);
 
             if (presenter != null) {
                 return presenter;
@@ -61,17 +59,7 @@ public final class ScrClientExtensionUtils {
     }
 
     /**
-     * Tells whether an extension lets the single-player create screen offer computers in the human slots of a Use Map Settings map
-     * ({@link ScrClientExtension#allowsComputersInHumanSlots()}).
-     *
-     * @return {@code true} if an extension allows them, {@code false} otherwise
-     */
-    public static boolean allowsComputersInHumanSlots() {
-        return EXTENSIONS.stream().anyMatch(ScrClientExtension::allowsComputersInHumanSlots);
-    }
-
-    /**
-     * Tells whether an extension lets the open chat line take the caret keys ({@link ScrClientExtension#allowsChatCaretKeys()}).
+     * Returns whether an extension lets the open chat line take the caret keys ({@link ScrClientExtension#allowsChatCaretKeys()}).
      *
      * @return {@code true} if an extension allows them, {@code false} otherwise
      */
@@ -82,12 +70,24 @@ public final class ScrClientExtensionUtils {
     /**
      * Registers the slash commands of every extension in extension order ({@link ScrClientExtension#registerCommands}).
      *
-     * @param registry the slash commands of the client
-     * @param game     supplies the presentation state of the running game, live or a replay, or {@code null} while none runs
+     * @param registry    the slash commands of the client
+     * @param localClient supplies the local client of the running game, live or a replay, or {@code null} while none runs
      */
-    public static void registerCommands(@NotNull ConsoleCommandRegistry registry, @NotNull Supplier<@Nullable ScrPresentation> game) {
+    public static void registerCommands(@NotNull ConsoleCommandRegistry registry, @NotNull Supplier<@Nullable ScrLocalClient> localClient) {
         for (ScrClientExtension extension : EXTENSIONS) {
-            extension.registerCommands(registry, game);
+            extension.registerCommands(registry, localClient);
+        }
+    }
+
+    /**
+     * Registers the control functions of every extension in extension order ({@link ScrClientExtension#registerControlFunctions}).
+     *
+     * @param control     the control of the client
+     * @param localClient supplies the local client of the running game, live or a replay, or that of the last game until the next one is loaded, or {@code null} without an open game
+     */
+    public static void registerControlFunctions(@NotNull ClientControl control, @NotNull Supplier<@Nullable ScrLocalClient> localClient) {
+        for (ScrClientExtension extension : EXTENSIONS) {
+            extension.registerControlFunctions(control, localClient);
         }
     }
 

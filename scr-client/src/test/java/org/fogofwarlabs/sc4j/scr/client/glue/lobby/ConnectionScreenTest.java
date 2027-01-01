@@ -1,5 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.client.glue.lobby;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
+import org.fogofwarlabs.sc4j.base.permission.Permission;
 import org.fogofwarlabs.sc4j.beaconlink.api.community.PlayerStatus;
 import org.fogofwarlabs.sc4j.beaconlink.api.community.RecordingCommunitySession;
 import org.fogofwarlabs.sc4j.engine.client.input.Key;
@@ -15,6 +17,7 @@ import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.CascStorage;
 import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceProvider;
+import org.fogofwarlabs.sc4j.scr.net.test.TestModAccess;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
@@ -182,7 +185,7 @@ final class ConnectionScreenTest {
 
     @Test
     void beacon_link_shows_its_plain_name_and_a_requirements_line_as_the_installed_ones() throws IOException {
-        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (CascStorage storage = CascStorage.open(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             ScrResourceProvider resources = ScrResourceProvider.borrow(storage);
 
             for (String locale : TEXT_LOCALES) {
@@ -218,5 +221,40 @@ final class ConnectionScreenTest {
 
         this.enterBeaconLink(SMALL_WIDTH + "x" + SMALL_HEIGHT + "-enUS", "enUS", SMALL_WIDTH, SMALL_HEIGHT, GlueCanvas.SD_PREFIX);
         this.enterBeaconLink(LARGE_WIDTH + "x" + LARGE_HEIGHT + "-koKR", "koKR", LARGE_WIDTH, LARGE_HEIGHT, GlueCanvas.HD_PREFIX);
+    }
+
+    @Test
+    void lan_opens_the_game_list_once_the_user_answered_the_question_about_the_network() throws IOException {
+        Assumptions.assumeTrue(Boolean.getBoolean(RENDER_SMOKE_PROPERTY), RENDER_SMOKE_MESSAGE);
+
+        Path root = this.directory;
+
+        Assertions.assertNotNull(root);
+
+        TestModAccess access = TestModAccess.createAsking(root);
+        RecordingCommunitySession community = new RecordingCommunitySession(
+                RecordingCommunitySession.createPresence(SELF_KEY, BeaconLinkGlueScenario.ACCOUNT_NAME, BeaconLinkGlueScenario.MOD_ID,
+                                                         BeaconLinkGlueScenario.MOD_VERSION, true, PlayerStatus.AVAILABLE, LatencyEstimate.UNKNOWN)
+        );
+
+        try (BeaconLinkGlueScenario scenario = BeaconLinkGlueScenario.open(access, "enUS", SMALL_WIDTH, SMALL_HEIGHT, GlueCanvas.SD_PREFIX, community,
+                                                                           List.of(), BeaconLinkGlueScenario.ACCOUNT_NAME,
+                                                                           BeaconLinkGlueScenario.UNKNOWN_RELEASE)) {
+            scenario.show(GlueNavigator.Destination.CONNECTION);
+
+            ScrDialog connection = scenario.getScreenDialog();
+
+            scenario.press(Key.ENTER);
+            scenario.settle();
+
+            Assertions.assertEquals(List.of(Permission.ofNetwork()), access.getQuestions());
+            Assertions.assertSame(connection, scenario.getScreenDialog(), "the screen waits for the answer");
+
+            access.answer(false);
+            scenario.settle();
+
+            Assertions.assertNotSame(connection, scenario.getScreenDialog(), "the game list is open");
+            Assertions.assertTrue(scenario.isPopupOpen(), "the game list shows the network error");
+        }
     }
 }

@@ -1,25 +1,23 @@
 package org.fogofwarlabs.sc4j.scr.client;
 
-import org.fogofwarlabs.sc4j.engine.profile.*;
-import org.fogofwarlabs.sc4j.engine.session.NetworkSession;
-import org.fogofwarlabs.sc4j.engine.session.SimulationPacer;
-import org.fogofwarlabs.sc4j.engine.timeline.TimelineCosts;
+import org.fogofwarlabs.sc4j.engine.profile.Profile;
+import org.fogofwarlabs.sc4j.engine.profile.ProfileCounter;
+import org.fogofwarlabs.sc4j.engine.profile.ProfileSection;
+import org.fogofwarlabs.sc4j.engine.profile.ProfileSource;
 import org.fogofwarlabs.sc4j.scr.client.world.ScrWorldPass;
 import org.fogofwarlabs.sc4j.scr.render.hd.HdImageSet;
 import org.fogofwarlabs.sc4j.scr.render.hd.HdSceneRenderer;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.ArrayList;
-import java.util.List;
 import java.util.Locale;
 import java.util.function.Supplier;
 
 /**
  * Measures the SC:R client's frames in the engine client's profile: the world layers, overlay, HUD and console sections under the engine's
  * draw section, the sound section under its update section, and the draw calls of the HD scene. Each client frame follows the client's game
- * ({@link #follow}): while a game plays, the profile runs a session with the game's pacer, its network session and its turn stream as
- * sources.
+ * ({@link #follow}) for its sound and its turn stream; the stage of the client measures the ticks and the network session of the game
+ * ({@link ClientStage}).
  */
 final class ClientProfile implements ProfileSource {
     /**
@@ -66,12 +64,7 @@ final class ClientProfile implements ProfileSource {
     private @Nullable HdSceneRenderer sampledScene;
     private long sampledDrawCalls;
 
-    private final @NotNull PacerProfile pacerProfile;
-
     private @Nullable ClientSession session;
-    private @Nullable SimulationPacer pacer;
-    private @Nullable NetworkSession networkSession;
-    private final @NotNull List<@NotNull ProfileSource> networkSources;
     private @Nullable ProfileSource transportSource;
 
     /**
@@ -98,12 +91,7 @@ final class ClientProfile implements ProfileSource {
         this.sampledScene     = null;
         this.sampledDrawCalls = 0L;
 
-        this.pacerProfile = new PacerProfile(profile, update);
-
         this.session         = null;
-        this.pacer           = null;
-        this.networkSession  = null;
-        this.networkSources  = new ArrayList<>();
         this.transportSource = null;
 
         worldPass.measureIn(profile, this.world);
@@ -149,95 +137,34 @@ final class ClientProfile implements ProfileSource {
      * @return the recent time of a client frame in milliseconds
      */
     double getRecentFrameMilliseconds() {
-        return this.profile.getRecentFrameNanoseconds() / NANOSECONDS_PER_MILLISECOND;
+        return this.profile.getRecentFrameNanos() / NANOSECONDS_PER_MILLISECOND;
     }
 
 
     /**
-     * Follows the client's game at the start of a client frame. A game that plays starts a profile session and measures its sound; the game's
-     * pacer, its network session ({@link SessionProfileSource}, its timeline's costs through {@link TimelineProfileSource}) and a turn stream
-     * that describes itself ({@link ProfileSource}) join the session once they exist; a network session or turn stream that is replaced or goes
-     * away takes its sources out. Another game or none ends the session ({@link #end()}).
+     * Follows the client's game: measures the sound of a game that plays and adds the profile source of its turn stream
+     * ({@link ClientSession#findTransportProfileSource()}) to the sources of the profile. The sound of the previously followed game is no longer
+     * measured.
      *
      * @param current the client's game, or {@code null} without one
      */
     void follow(@Nullable ClientSession current) {
+        ClientSession followed = this.session;
         ClientSession playing = current != null && current.isPlaybackRequested() ? current : null;
 
-        if (playing != this.session) {
-            this.end();
+        if (playing != followed) {
+            if (followed != null) {
+                followed.setSoundSection(null);
+            }
 
-            if (playing == null) {
-                return;
+            if (playing != null) {
+                playing.setSoundSection(this.sound);
             }
 
             this.session = playing;
-
-            playing.setSoundSection(this.sound);
-
-            if (!this.profile.isSessionRunning()) {
-                this.profile.startSession();
-            }
         }
 
-        if (playing == null) {
-            return;
-        }
-
-        SimulationPacer currentPacer = playing.findActivePacer();
-
-        if (currentPacer != this.pacer) {
-            this.detachPacer();
-
-            if (currentPacer != null) {
-                currentPacer.setObserver(this.pacerProfile);
-            }
-
-            this.pacer = currentPacer;
-        }
-
-        NetworkSession network = playing.findNetworkSession();
-
-        if (network != this.networkSession) {
-            this.removeNetworkSources();
-
-            if (network != null) {
-                this.addNetworkSources(network);
-            }
-        }
-
-        ProfileSource currentTransportSource = playing.findTransportProfileSource();
-
-        if (currentTransportSource != this.transportSource) {
-            this.removeTransportSource();
-
-            this.transportSource = currentTransportSource;
-
-            if (currentTransportSource != null) {
-                this.profile.addSource(currentTransportSource);
-            }
-        }
-    }
-
-    /**
-     * Ends the profile session of the followed game, if there is one, with the report of the whole session, then detaches its pacer and
-     * sources.
-     */
-    void end() {
-        ClientSession followed = this.session;
-
-        if (followed == null) {
-            return;
-        }
-
-        this.profile.endSession();
-
-        followed.setSoundSection(null);
-        this.detachPacer();
-        this.removeNetworkSources();
-        this.removeTransportSource();
-
-        this.session = null;
+        this.setTransportSource(playing == null ? null : playing.findTransportProfileSource());
     }
 
     /**
@@ -249,7 +176,7 @@ final class ClientProfile implements ProfileSource {
         StringBuilder description = new StringBuilder();
 
         for (ProfileSection section : this.profile.getSections()) {
-            if (section.getParent() != null) {
+            if (section.findParent() != null) {
                 continue;
             }
 
@@ -259,7 +186,7 @@ final class ClientProfile implements ProfileSource {
 
             description.append(section.getName())
                        .append(' ')
-                       .append(String.format(Locale.ROOT, "%.1f", section.getRecentNanoseconds() / NANOSECONDS_PER_MILLISECOND));
+                       .append(String.format(Locale.ROOT, "%.1f", section.getRecentNanos() / NANOSECONDS_PER_MILLISECOND));
         }
 
         return description.toString();
@@ -311,49 +238,21 @@ final class ClientProfile implements ProfileSource {
         return scene == null ? null : "hd textures " + (scene.getTextureBytes() >> HdImageSet.MEBIBYTE_SHIFT) + " MB";
     }
 
-    private void addNetworkSources(@NotNull NetworkSession network) {
-        TimelineCosts costs = network.findTimelineCosts();
+    private void setTransportSource(@Nullable ProfileSource source) {
+        ProfileSource previous = this.transportSource;
 
-        this.networkSession = network;
-
-        this.networkSources.add(new SessionProfileSource(network));
-
-        if (costs != null) {
-            this.networkSources.add(new TimelineProfileSource(costs, this.pacerProfile.getTicks()));
+        if (source == previous) {
+            return;
         }
 
-        for (ProfileSource source : this.networkSources) {
-            this.profile.addSource(source);
-        }
-    }
-
-    private void removeNetworkSources() {
-        for (ProfileSource source : this.networkSources) {
-            this.profile.removeSource(source);
+        if (previous != null) {
+            this.profile.removeSource(previous);
         }
 
-        this.networkSources.clear();
-
-        this.networkSession = null;
-    }
-
-    private void removeTransportSource() {
-        ProfileSource source = this.transportSource;
+        this.transportSource = source;
 
         if (source != null) {
-            this.profile.removeSource(source);
+            this.profile.addSource(source);
         }
-
-        this.transportSource = null;
-    }
-
-    private void detachPacer() {
-        SimulationPacer current = this.pacer;
-
-        if (current != null && current.getObserver() == this.pacerProfile) {
-            current.setObserver(null);
-        }
-
-        this.pacer = null;
     }
 }

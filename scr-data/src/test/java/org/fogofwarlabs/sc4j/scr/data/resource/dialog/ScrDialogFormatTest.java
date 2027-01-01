@@ -72,7 +72,7 @@ final class ScrDialogFormatTest {
         Assertions.assertEquals("scr:ctext", title.getKind().getName());
         Assertions.assertEquals(TextAlignment.CENTER, title.getTextAlignment());
         Assertions.assertEquals(40, title.getWidth());
-        Assertions.assertEquals("title", title.getText());
+        Assertions.assertEquals("title", title.findText());
         Assertions.assertEquals(ScrControlType.PUSHBUTTON, ScrDialogControlUtils.getType(button));
         Assertions.assertSame(ScrControlKinds.of(ScrControlType.HOTBOX), hotBox.getKind());
         Assertions.assertEquals(10, hotBox.getWidth());

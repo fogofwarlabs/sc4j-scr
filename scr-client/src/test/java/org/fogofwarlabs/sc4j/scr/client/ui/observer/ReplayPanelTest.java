@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.client.ui.observer;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.scr.client.ui.text.GluText;
 import org.fogofwarlabs.sc4j.scr.client.ui.text.StatText;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
@@ -34,7 +35,7 @@ final class ReplayPanelTest {
 
     @Test
     void update_should_wrap_the_elapsed_milliseconds_as_an_unsigned_32_bit_value() throws IOException {
-        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (CascStorage storage = CascStorage.open(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             ScrResourceProvider resources = ScrResourceProvider.borrow(storage);
             ReplayPanel panel = new ReplayPanel(StatText.load(resources, LOCALE), GluText.load(resources, LOCALE));
 

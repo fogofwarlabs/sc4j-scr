@@ -4,6 +4,7 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.column.IntColumn;
 import org.fogofwarlabs.sc4j.engine.content.definition.PlayerProperties;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
+import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.scr.content.ScrAddedUnitTypes;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnits;
 import org.fogofwarlabs.sc4j.scr.data.format.dat.UnitsDat;
@@ -32,11 +33,6 @@ public abstract class PlayerUnitCounts implements ContextDwordTable {
      * The number of counters: every unit type for every player slot.
      */
     public static final int NATIVE_COUNT = UnitsDat.UNIT_COUNT * PlayerTable.PLAYER_SLOTS;
-
-    /**
-     * The multiplier that folds each counter into the state hash.
-     */
-    private static final int HASH_MULTIPLIER = 31;
 
     /**
      * Serves the unit counts or the completed unit counts of the unit type player table.
@@ -380,23 +376,20 @@ public abstract class PlayerUnitCounts implements ContextDwordTable {
     }
 
     /**
-     * Folds every counter of the table into a state hash, in native order, then the counters of the added unit types.
+     * Mixes every counter of the table into the state hash, in native order, then the counters of the added unit types.
      *
-     * @param hash the preceding hash
-     * @return the hash including every counter
+     * @param hash the hash being computed
      */
-    int computeStateHash(int hash) {
+    void contributeStateHash(@NotNull StateHash hash) {
         for (int index = 0; index < NATIVE_COUNT; index++) {
-            hash = HASH_MULTIPLIER * hash + this.getByNativeIndex(index);
+            hash.mix(this.getByNativeIndex(index));
         }
 
         for (int added = 0; added < this.addedCount; added++) {
             for (int player = 0; player < PlayerTable.PLAYER_SLOTS; player++) {
-                hash = HASH_MULTIPLIER * hash + this.readAddedCount(player, added);
+                hash.mix(this.readAddedCount(player, added));
             }
         }
-
-        return hash;
     }
 
     /**

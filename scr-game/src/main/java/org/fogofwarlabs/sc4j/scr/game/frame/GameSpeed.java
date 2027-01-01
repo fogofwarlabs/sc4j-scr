@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.scr.game.frame;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.game.TickRate;
+import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
@@ -173,10 +174,6 @@ public final class GameSpeed implements SnapshotContributor {
      * The mask of the BYTE values the mode and the multiplayer session keep.
      */
     private static final int BYTE_MASK = 0xFF;
-    /**
-     * The multiplier of the state hash.
-     */
-    private static final int HASH_MULTIPLIER = 31;
 
     /**
      * Creates a {@link GameSpeed} instance for a replay without a speed profile: speed setting Fast, factor {@code 1} and no override.
@@ -275,7 +272,7 @@ public final class GameSpeed implements SnapshotContributor {
         TickRate[] tickRates = new TickRate[BASE_DURATIONS.length];
 
         for (int speedIndex = 0; speedIndex < tickRates.length; speedIndex++) {
-            tickRates[speedIndex] = TickRate.ofMilliseconds(BASE_DURATIONS[speedIndex]);
+            tickRates[speedIndex] = TickRate.ofMillis(BASE_DURATIONS[speedIndex]);
         }
 
         return tickRates;
@@ -399,7 +396,7 @@ public final class GameSpeed implements SnapshotContributor {
      * @return the tick rate of the selected duration ({@link #getFrameDuration()}), clamped to {@link #MINIMUM_TICK_DURATION} and {@link #MAXIMUM_TICK_DURATION}
      */
     public @NotNull TickRate getTickRate() {
-        return TickRate.ofMilliseconds(Math.clamp(this.getFrameDuration(), MINIMUM_TICK_DURATION, MAXIMUM_TICK_DURATION));
+        return TickRate.ofMillis(Math.clamp(this.getFrameDuration(), MINIMUM_TICK_DURATION, MAXIMUM_TICK_DURATION));
     }
 
     /**
@@ -422,7 +419,7 @@ public final class GameSpeed implements SnapshotContributor {
      * @return the tick rate
      */
     public @NotNull TickRate getLiveTickRate(int speedIndex) {
-        return TickRate.ofMilliseconds(Math.clamp(this.getDuration(speedIndex), MINIMUM_TICK_DURATION, MAXIMUM_TICK_DURATION));
+        return TickRate.ofMillis(Math.clamp(this.getDuration(speedIndex), MINIMUM_TICK_DURATION, MAXIMUM_TICK_DURATION));
     }
 
     /**
@@ -529,6 +526,22 @@ public final class GameSpeed implements SnapshotContributor {
         this.providerTurnsPerSecond = providerTurnsPerSecond;
 
         this.fillTimeouts();
+    }
+
+    /**
+     * @return the game's turns per second
+     */
+    public int getTurnRate() {
+        return this.turnRate;
+    }
+
+    /**
+     * Stores the game's turns per second without refilling the timeouts, which take it at the next fill ({@link #fillTimeouts}).
+     *
+     * @param turnRate the game's turns per second
+     */
+    public void storeTurnRate(int turnRate) {
+        this.turnRate = turnRate;
     }
 
     /**
@@ -668,22 +681,17 @@ public final class GameSpeed implements SnapshotContributor {
     }
 
     /**
-     * Mixes the speed setting, the factor, the mode, the override selector, the command interval and the duration table into a state hash.
+     * Mixes the speed setting, the factor, the mode, the override selector, the command interval and the duration table into the state hash.
      *
-     * @param hash the preceding state hash
-     * @return the hash including these values
+     * @param hash the hash being computed
      */
-    public int computeStateHash(int hash) {
-        hash = HASH_MULTIPLIER * hash + this.speedIndex;
-        hash = HASH_MULTIPLIER * hash + this.factor;
-        hash = HASH_MULTIPLIER * hash + this.mode;
-        hash = HASH_MULTIPLIER * hash + this.overrideIndex;
-        hash = HASH_MULTIPLIER * hash + this.commandInterval;
+    public void contributeStateHash(@NotNull StateHash hash) {
+        hash.mix(this.speedIndex);
+        hash.mix(this.factor);
+        hash.mix(this.mode);
+        hash.mix(this.overrideIndex);
+        hash.mix(this.commandInterval);
 
-        for (int duration : this.durations) {
-            hash = HASH_MULTIPLIER * hash + duration;
-        }
-
-        return hash;
+        hash.mixArray(this.durations);
     }
 }

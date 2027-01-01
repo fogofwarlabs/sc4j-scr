@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.net.lan;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
@@ -62,7 +63,7 @@ final class LanLobbySetupTest {
     private static @NotNull ChkFile loadBottleneckScenario() throws IOException {
         Path mapPath = ExternalInput.INSTALLATION.resolveFile(ExternalInput.MAPS_FOLDER, LanTestResources.CAPTURED_MAP_FILE_NAME);
 
-        return ChkFile.parseTolerant(MpqArchive.open(mapPath).readFile("staredit\\scenario.chk"));
+        return ChkFile.parseTolerant(MpqArchive.open(LocalFile.of(mapPath)).readFile("staredit\\scenario.chk"));
     }
 
     private static @NotNull LanLobby.Setup createLobbySetup(@NotNull RoomGameOptions options) throws IOException {
@@ -121,7 +122,7 @@ final class LanLobbySetupTest {
     @Test
     void the_map_custom_colors_section_fixes_the_lobby_colors_and_the_map_colors() throws IOException {
         Path mapPath = ExternalInput.INSTALLATION.resolveFile(ExternalInput.MAPS_FOLDER, LanTestResources.CAPTURED_MAP_FILE_NAME);
-        byte[] scenario = MpqArchive.open(mapPath).readFile("staredit\\scenario.chk");
+        byte[] scenario = MpqArchive.open(LocalFile.of(mapPath)).readFile("staredit\\scenario.chk");
         byte[] colors = new byte[CRGB_SIZE];
 
         colors[MAP_COLOR_SLOT * CRGB_TRIPLE_SIZE]       = (byte) (MAP_ORANGE >>> Short.SIZE);

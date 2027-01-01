@@ -899,13 +899,17 @@ public final class SelectionImages implements LocalSnapshotContributor {
     }
 
     /**
-     * Tests whether a player slot is a teammate of the local slot: another slot of the local slot's force.
+     * Tests whether a player slot is a teammate of the local slot: another slot of the local slot's force. Replay playback has no teammates.
      *
      * @param selection the selections, which know the local slot
      * @param slot      the player slot from {@code 0} through {@code 7}
      * @return {@code true} if the slot is another slot of the local slot's force, {@code false} otherwise
      */
     private boolean isTeammate(@NotNull UnitSelection selection, int slot) {
+        if (this.game.isReplayPlayback()) {
+            return false;
+        }
+
         int localSlot = selection.getLocalPlayerIndex();
         Player localPlayer = localSlot >= 0 && localSlot < PlayerTable.PLAYER_SLOTS ? this.game.getPlayerTable().getPlayer(localSlot) : null;
         Player player = this.game.getPlayerTable().getPlayer(slot);

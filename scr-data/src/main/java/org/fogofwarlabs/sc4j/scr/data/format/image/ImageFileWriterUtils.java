@@ -3,17 +3,21 @@ package org.fogofwarlabs.sc4j.scr.data.format.image;
 import org.fogofwarlabs.sc4j.base.binary.LittleEndianUtils;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.scr.data.resource.ScrModGraphics;
+import org.fogofwarlabs.sc4j.scr.data.resource.importer.AnimTextureUtils;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
 
 /**
- * Writes the image files of a mod's added images ({@link ScrModGraphics}) in the formats the readers of
- * this package read: SD frames as a GRP file ({@link GrpFile}), block-compressed DXT5 textures ({@link DdsFile}), single-entry anim files
- * ({@link AnimFile}) and interface sheets of DDS frames ({@link DdsGrpFile}).
+ * Writes the image files of a mod's added images ({@link ScrModGraphics}) in the formats the readers of this package read: SD frames as a GRP
+ * file ({@link GrpFile}), block-compressed DXT5 textures ({@link DdsFile}), single-entry anim files ({@link AnimFile}) and interface sheets of
+ * DDS frames ({@link DdsGrpFile}).
  */
 public final class ImageFileWriterUtils {
     /**
@@ -28,15 +32,6 @@ public final class ImageFileWriterUtils {
      * The values of one frame of {@link #encodeAnim}: atlas x, atlas y, canvas x, canvas y, width, height, flags.
      */
     public static final int ANIM_FRAME_VALUES = 7;
-    /**
-     * The units of the canvas and of the frame values of an anim file per SD pixel, whatever the texture scale.
-     */
-    public static final int ANIM_UNIT_SCALE = 4;
-    /**
-     * The anim frame flag of a frame placed by its canvas offset in the canvas centered on the image position; a frame without it is placed at the
-     * SD frame's GRP rectangle.
-     */
-    public static final int ANIM_FRAME_CANVAS_PLACED = 1;
     /**
      * The version word of a {@code .dds.grp} sheet whose low four bits hold the texture scale ({@code 0x1001} SD, {@code 0x1002} HD2,
      * {@code 0x1004} HD).
@@ -219,7 +214,8 @@ public final class ImageFileWriterUtils {
 
     /**
      * Encodes a single-entry anim file: a canvas, one frame record per frame and one DDS texture per named layer. The canvas and every frame
-     * value except the flags are in {@link #ANIM_UNIT_SCALE} units per SD pixel; the textures hold the atlas at {@code scale} texels per SD pixel.
+     * value except the flags are in {@link AnimTextureUtils#UNIT_SCALE} units per SD pixel; the textures hold the atlas at {@code scale}
+     * texels per SD pixel.
      *
      * @param scale  the texels per SD pixel: {@code 4} for HD, {@code 2} for HD2
      * @param width  the canvas width in units
@@ -227,49 +223,43 @@ public final class ImageFileWriterUtils {
      * @param frames the {@link #ANIM_FRAME_VALUES} values of each frame: atlas x, atlas y, canvas x, canvas y, width, height, flags
      * @param layers the DDS file of each layer by layer name ({@code diffuse}, {@code teamcolor}), at most ten, in order
      * @return the anim file contents
-     * @throws IllegalArgumentException if there are more than ten layers, a frame has another value count or a layer is not a DDS file
+     * @throws IllegalArgumentException if there are more than ten layers or a frame has another value count
+     * @throws IOException              if a layer is not a DDS file
      */
     public static byte @NotNull [] encodeAnim(int scale, int width, int height, @NotNull List<int @NotNull []> frames,
-                                              @NotNull Map<String, byte @NotNull []> layers) {
+                                              @NotNull Map<String, byte @NotNull []> layers) throws IOException {
         if (layers.size() > ANIM_LAYER_NAME_COUNT) {
             throw Exceptions.newIllegalArgumentException("An ANIM file holds at most {0} layers, not {1}.", ANIM_LAYER_NAME_COUNT, layers.size());
         }
 
-        ByteArrayOutputStream output = new ByteArrayOutputStream();
         int frameTable = ANIM_HEADER_SIZE + ANIM_ENTRY_HEADER_SIZE + layers.size() * ANIM_LAYER_RECORD_SIZE;
         int textureOffset = frameTable + frames.size() * ANIM_FRAME_SIZE;
+        int size = textureOffset + layers.values().stream().mapToInt(texture -> texture.length).sum();
+        ByteBuffer output = ByteBuffer.allocate(size).order(ByteOrder.LITTLE_ENDIAN);
 
-        writeInt(output, ANIM_MAGIC);
-        output.write(scale);
-        output.write(ANIM_SINGLE_ENTRY_TYPE);
-        writeWord(output, ANIM_VERSION);
-        writeWord(output, layers.size());
-        writeWord(output, 1);
+        output.putInt(ANIM_MAGIC).put((byte) scale).put((byte) ANIM_SINGLE_ENTRY_TYPE).putShort((short) ANIM_VERSION);
+        output.putShort((short) layers.size()).putShort((short) 1);
+
+        int nameOffset = output.position();
 
         for (String name : layers.keySet()) {
             byte[] bytes = name.getBytes(StandardCharsets.US_ASCII);
 
-            output.write(bytes, 0, Math.min(bytes.length, ANIM_LAYER_NAME_SIZE - 1));
-            output.writeBytes(new byte[ANIM_LAYER_NAME_SIZE - Math.min(bytes.length, ANIM_LAYER_NAME_SIZE - 1)]);
+            output.put(nameOffset, bytes, 0, Math.min(bytes.length, ANIM_LAYER_NAME_SIZE - 1));
+
+            nameOffset += ANIM_LAYER_NAME_SIZE;
         }
 
-        output.writeBytes(new byte[(ANIM_LAYER_NAME_COUNT - layers.size()) * ANIM_LAYER_NAME_SIZE]);
-
-        writeWord(output, frames.size());
-        writeWord(output, 0);
-        writeWord(output, width);
-        writeWord(output, height);
-        writeInt(output, frameTable);
+        output.position(ANIM_HEADER_SIZE);
+        output.putShort((short) frames.size()).putShort((short) 0);
+        output.putShort((short) width).putShort((short) height).putInt(frameTable);
 
         for (byte[] texture : layers.values()) {
-            if (texture.length < DDS_WIDTH_OFFSET + Integer.BYTES || LittleEndianUtils.readInt32(texture, 0) != DDS_MAGIC) {
-                throw Exceptions.newIllegalArgumentException("An ANIM layer must be a DDS file.");
-            }
+            DdsFile parsed = DdsFile.parse(texture);
 
-            writeInt(output, textureOffset);
-            writeInt(output, texture.length);
-            writeWord(output, LittleEndianUtils.readInt32(texture, DDS_WIDTH_OFFSET));
-            writeWord(output, LittleEndianUtils.readInt32(texture, DDS_HEIGHT_OFFSET));
+            output.putInt(textureOffset).putInt(texture.length);
+            output.putShort((short) parsed.getWidth()).putShort((short) parsed.getHeight());
+
             textureOffset += texture.length;
         }
 
@@ -279,17 +269,17 @@ public final class ImageFileWriterUtils {
             }
 
             for (int value = 0; value < ANIM_FRAME_VALUES - 1; value++) {
-                writeWord(output, frame[value]);
+                output.putShort((short) frame[value]);
             }
 
-            writeInt(output, frame[ANIM_FRAME_VALUES - 1]);
+            output.putInt(frame[ANIM_FRAME_VALUES - 1]);
         }
 
         for (byte[] texture : layers.values()) {
-            output.writeBytes(texture);
+            output.put(texture);
         }
 
-        return output.toByteArray();
+        return output.array();
     }
 
     /**

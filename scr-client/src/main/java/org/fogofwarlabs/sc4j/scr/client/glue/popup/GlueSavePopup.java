@@ -1,10 +1,12 @@
 package org.fogofwarlabs.sc4j.scr.client.glue.popup;
 
+import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.scr.client.glue.GlueContext;
 import org.fogofwarlabs.sc4j.scr.client.glue.GlueMessagePopup;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.EditControl;
-import org.fogofwarlabs.sc4j.scr.client.ui.dialog.InputMethod;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.ListBox;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.ScrControl;
 import org.fogofwarlabs.sc4j.scr.core.AsciiCaseUtils;
@@ -16,14 +18,8 @@ import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.DirectoryStream;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.attribute.FileTime;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.Comparator;
-import java.util.List;
+import java.time.Instant;
+import java.util.*;
 import java.util.function.Consumer;
 
 /**
@@ -73,10 +69,6 @@ public final class GlueSavePopup extends GlueFramedPopup {
      * The number of listed saved games at which a new saved game is refused.
      */
     private static final int MAXIMUM_SAVED_GAMES = 0x80;
-    /**
-     * The file name pattern that matches any name before the extension.
-     */
-    private static final @NotNull String ANY_NAME_PATTERN = "*";
 
     private static final @NotNull String EMPTY_NAME = "";
     private static final @NotNull String NO_REJECTED_CHARACTERS = "";
@@ -93,9 +85,9 @@ public final class GlueSavePopup extends GlueFramedPopup {
      */
     public interface Target {
         /**
-         * @return the folder the dialog lists and writes into
+         * @return the folder the dialog lists and writes into, or {@code null} for a target without files
          */
-        @NotNull Path getDirectory();
+        @Nullable LocalFolder getDirectory();
 
         /**
          * @return the file name extension with its dot
@@ -120,20 +112,20 @@ public final class GlueSavePopup extends GlueFramedPopup {
     /**
      * Lists saved files by modification time, oldest first, with case-insensitive name ordering for equal times.
      *
-     * @param directory the folder
-     * @param extension the file name extension with its dot
+     * @param directory the folder, or {@code null} for none
+     * @param extension the file name extension with its dot, in lower case; the file names may have it in any case
      * @return the names without the extension; empty for a missing folder, retaining entries read before a listing failure
      */
-    public static @NotNull List<String> listNames(@NotNull Path directory, @NotNull String extension) {
-        List<Path> found = new ArrayList<>();
+    public static @NotNull List<String> listNames(@Nullable LocalFolder directory, @NotNull String extension) {
+        List<LocalFile> found = new ArrayList<>();
 
-        if (!Files.isDirectory(directory)) {
+        if (directory == null || !directory.exists()) {
             return List.of();
         }
 
-        try (DirectoryStream<Path> files = Files.newDirectoryStream(directory, ANY_NAME_PATTERN + extension)) {
-            for (Path file : files) {
-                if (Files.isRegularFile(file)) {
+        try {
+            for (LocalFile file : directory.getFiles()) {
+                if (file.getName().toLowerCase(Locale.ROOT).endsWith(extension)) {
                     found.add(file);
                 }
             }
@@ -142,12 +134,12 @@ public final class GlueSavePopup extends GlueFramedPopup {
         }
 
         found.sort(Comparator.comparing(GlueSavePopup::getModifiedTime)
-                             .thenComparing(file -> file.getFileName().toString(), String.CASE_INSENSITIVE_ORDER));
+                             .thenComparing(LocalFile::getName, String.CASE_INSENSITIVE_ORDER));
 
         List<String> names = new ArrayList<>(found.size());
 
-        for (Path file : found) {
-            String name = file.getFileName().toString();
+        for (LocalFile file : found) {
+            String name = file.getName();
 
             names.add(name.substring(0, name.length() - extension.length()));
         }
@@ -155,11 +147,11 @@ public final class GlueSavePopup extends GlueFramedPopup {
         return names;
     }
 
-    private static @NotNull FileTime getModifiedTime(@NotNull Path file) {
+    private static @NotNull Instant getModifiedTime(@NotNull LocalFile file) {
         try {
-            return Files.getLastModifiedTime(file);
+            return file.getModifiedTime();
         } catch (IOException exception) {
-            return FileTime.fromMillis(0);
+            return Instant.EPOCH;
         }
     }
 
@@ -182,7 +174,7 @@ public final class GlueSavePopup extends GlueFramedPopup {
     }
 
     /**
-     * Tells whether the name box takes a typed character: not once its text holds the bytes a saved game name keeps ({@code 27}),
+     * Returns whether the name box takes a typed character: not once its text holds the bytes a saved game name keeps ({@code 27}),
      * and not a space into an empty box.
      *
      * @param text the name box text before the character
@@ -420,13 +412,14 @@ public final class GlueSavePopup extends GlueFramedPopup {
     private void confirmDelete() {
         ListBox files = this.list;
         int selection = files == null ? ListBox.NO_SELECTION : files.getSelection();
+        LocalFolder directory = this.target.getDirectory();
 
-        if (selection < 0 || selection >= this.names.size()) {
+        if (directory == null || selection < 0 || selection >= this.names.size()) {
             return;
         }
 
         String name = this.names.get(selection);
-        Path file = this.target.getDirectory().resolve(name + this.target.getExtension());
+        LocalFile file = directory.getFile(name + this.target.getExtension());
         String question = this.getContext().getNetworkText().get(CONFIRM_DELETE_KEY).replace(NAME_PLACEHOLDER, name);
 
         this.showPopup(new GlueMessagePopup(GlueMessagePopup.Kind.OK_CANCEL,
@@ -439,7 +432,9 @@ public final class GlueSavePopup extends GlueFramedPopup {
                                                 }
 
                                                 try {
-                                                    Files.delete(file);
+                                                    if (!file.delete()) {
+                                                        throw Exceptions.newIOException("The file is missing.");
+                                                    }
                                                 } catch (IOException exception) {
                                                     LOGGER.warning("SAVE DIALOG: " + file + " cannot be deleted: " + exception.getMessage());
                                                     this.showError(this.getContext().getNetworkText().get(DELETE_ERROR_KEY)
@@ -448,7 +443,7 @@ public final class GlueSavePopup extends GlueFramedPopup {
                                                     return;
                                                 }
 
-                                                this.names = listNames(this.target.getDirectory(), this.target.getExtension());
+                                                this.names = listNames(directory, this.target.getExtension());
 
                                                 ListBox current = this.list;
 
@@ -458,19 +453,5 @@ public final class GlueSavePopup extends GlueFramedPopup {
 
                                                 requireBound(this.deleteButton).setEnabled(false);
                                             }));
-    }
-
-
-    /**
-     * Closes the open popup and releases the screen's timers, text input and videos.
-     * <p>
-     * Text input ends after the inherited resources are released.
-     */
-    @Override
-    public void close() {
-        super.close();
-
-        // Text input ends after the dialog closes; the screen below receives none.
-        InputMethod.setTextInput(false);
     }
 }

@@ -1,6 +1,8 @@
 package org.fogofwarlabs.sc4j.scr.game.production;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.engine.action.ActionVerdict;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.map.grid.GridTopology;
@@ -74,7 +76,7 @@ final class ScrPlacementRulesTest {
      */
     private static @NotNull ReplayRuntime startMelee(@NotNull GameData data) throws IOException {
         Path map = ExternalInput.INSTALLATION.resolveFile(ExternalInput.MAPS_FOLDER, MAP);
-        MeleeGameSetup setup = MeleeGameSetup.load(map, "tester", "terran", "zerg", 0, GameSpeed.FASTEST);
+        MeleeGameSetup setup = MeleeGameSetup.load(LocalFile.of(map), "tester", "terran", "zerg", 0, GameSpeed.FASTEST);
         ReplayRuntime runtime = RunningGameScenario.createRuntime(new LiveGame(setup, GAME_SEED).getReplay(), data);
 
         runtime.start(0);
@@ -159,7 +161,7 @@ final class ScrPlacementRulesTest {
     @Test
     @RequiresInstallation
     void footprint_follows_native_placement_box_and_tile_grid() throws IOException {
-        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData data = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             Game game = startMelee(data).getGame();
             PlacementRules rules = new ScrPlacementRules(game, null);
             UnitType barracks = ScrUnits.get(ScrUnitIds.TERRAN_BARRACKS);
@@ -177,7 +179,7 @@ final class ScrPlacementRulesTest {
     @Test
     @RequiresInstallation
     void site_beside_command_center_takes_barracks_and_refuses_buildings_of_other_rules() throws IOException {
-        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData data = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             Game game = startMelee(data).getGame();
             ScrUnitTypeView units = data.getUnitTypes();
             PlacementRules rules = new ScrPlacementRules(game, null);
@@ -217,7 +219,7 @@ final class ScrPlacementRulesTest {
     @Test
     @RequiresInstallation
     void check_site_should_return_blocked_on_command_center() throws IOException {
-        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData data = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             Game game = startMelee(data).getGame();
             PlacementRules rules = new ScrPlacementRules(game, null);
             Unit commandCenter = findUnit(game, ScrUnitIds.TERRAN_COMMAND_CENTER);
@@ -234,7 +236,7 @@ final class ScrPlacementRulesTest {
     @Test
     @RequiresInstallation
     void check_site_should_not_count_the_builder_in_the_way_of_its_own_site() throws IOException {
-        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData data = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             ScrUnitTypeView units = data.getUnitTypes();
             int centerX = toSiteCenter(units.getPlacementWidth(ScrUnitIds.TERRAN_BARRACKS));
             int centerY = toSiteCenter(units.getPlacementHeight(ScrUnitIds.TERRAN_BARRACKS));
@@ -256,7 +258,7 @@ final class ScrPlacementRulesTest {
     @Test
     @RequiresInstallation
     void an_add_on_site_is_checked_with_the_footprint_of_its_builder_at_the_add_on_offset() throws IOException {
-        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData data = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             ScrUnitTypeView units = data.getUnitTypes();
             int factoryType = ScrUnitIds.TERRAN_FACTORY;
             int factoryWidth = units.getPlacementWidth(factoryType);

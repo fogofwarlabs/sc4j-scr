@@ -37,7 +37,7 @@ public final class UnitCombatState {
      */
     public static final @NotNull ColumnKey<IntColumn> GROUND_STRENGTH_COLUMN = ColumnKey.ofInt("groundStrength", 0, ColumnReset.KEEP);
     /**
-     * The unit pool columns of the combat state, in the order the SC:R unit hash mixes them ({@link Unit#computeStateHash(long)}).
+     * The unit pool columns of the combat state, in registration order.
      */
     public static final @NotNull List<@NotNull ColumnKey<?>> COLUMNS = List.of(
             COOLDOWN_TIMERS_COLUMN, SPELL_TARGET_FLAGS_COLUMN, NEXT_HIT_NEAR_TARGET_INDEX_COLUMN, AIR_STRENGTH_COLUMN, GROUND_STRENGTH_COLUMN

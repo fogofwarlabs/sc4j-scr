@@ -43,7 +43,7 @@ public final class HdImageSet implements AutoCloseable {
     private static final @NotNull Logger LOGGER = Logger.of(HdImageSet.class);
 
     /**
-     * The texture-memory budget of streamed images at the HD and HD2 qualities.
+     * The texture-memory budget of the images of a set without a load at the HD and HD2 qualities.
      */
     private static final long HD_TEXTURE_BUDGET = 1024L << MEBIBYTE_SHIFT;
     private static final long HD2_TEXTURE_BUDGET = 384L << MEBIBYTE_SHIFT;
@@ -98,11 +98,6 @@ public final class HdImageSet implements AutoCloseable {
     private final @NotNull ResidencyPool sheetPool;
 
     /**
-     * What an acquire of an image does when it is not resident.
-     */
-    private @NotNull MissAction missAction;
-
-    /**
      * Whether the images are kept resident (a load was started): no eviction.
      */
     private boolean resident;
@@ -129,7 +124,7 @@ public final class HdImageSet implements AutoCloseable {
      * @throws IllegalStateException if the scope is closed
      */
     public HdImageSet(@NotNull WorkScope work, @NotNull HdAnimations animations, boolean lighting, @NotNull GraphicsDevice device) {
-        this(UploadService.open(device, work, UploadSettings.builder().setSharedContextUsed(false).build()), true, animations, lighting);
+        this(UploadService.open(device, work, new UploadSettings.Builder().setSharedContextUsed(false).build()), true, animations, lighting);
     }
 
     /**
@@ -154,14 +149,10 @@ public final class HdImageSet implements AutoCloseable {
         this.ownsUploads = ownsUploads;
         this.residency   = new Residency(uploads);
 
-        this.missAction = MissAction.WAIT;
-
         this.images    = new HdImageEntry[IMAGE_ID_COUNT];
         this.imagePool = this.createImagePool(false);
         this.sheets    = new LinkedHashMap<>();
         this.sheetPool = this.residency.createPool(SHEET_POOL_NAME, ResidencyPolicies.budgeted(full ? HD_SHEET_BUDGET : HD2_SHEET_BUDGET, false));
-
-        this.sheetPool.setMissAction(MissAction.DEFER);
 
         this.resident       = false;
         this.loading        = false;
@@ -291,7 +282,6 @@ public final class HdImageSet implements AutoCloseable {
         ResidencyPool pool = this.residency.createPool(IMAGE_POOL_NAME, policy);
 
         pool.setDefaultRoles(HdSheetRoles.getRoles(this.lighting));
-        pool.setMissAction(this.missAction);
 
         return pool;
     }
@@ -323,7 +313,7 @@ public final class HdImageSet implements AutoCloseable {
         }
 
         if (!this.loading) {
-            this.loadStartNanoseconds  = this.uploads.getStatistics().getCommitNanoseconds();
+            this.loadStartNanoseconds  = this.uploads.getStatistics().getCommitNanos();
             this.loadUploadNanoseconds = 0;
         }
 
@@ -366,7 +356,7 @@ public final class HdImageSet implements AutoCloseable {
 
         this.residency.beginFrame();
 
-        this.loadUploadNanoseconds = this.uploads.getStatistics().getCommitNanoseconds() - this.loadStartNanoseconds;
+        this.loadUploadNanoseconds = this.uploads.getStatistics().getCommitNanos() - this.loadStartNanoseconds;
 
         if (this.imagePool.getPendingCount() == 0) {
             this.loading = false;
@@ -399,20 +389,17 @@ public final class HdImageSet implements AutoCloseable {
     }
 
     /**
-     * Begins a frame of a scene that draws the images.
+     * Begins a frame of a scene that draws the images. An image that is not uploaded yet, or whose upload does not fit the upload time of
+     * the frame, is skipped.
      *
-     * @param streaming    {@code true} to skip an image that is not uploaded yet or past the frame's upload time, {@code false} to wait for it
      * @param beforeUpload runs before an upload or an eviction during the frame (the scene flushes its batch)
      */
-    void beginFrame(boolean streaming, @NotNull Runnable beforeUpload) {
-        this.missAction = streaming ? MissAction.DEFER : MissAction.WAIT;
-
-        this.imagePool.setMissAction(this.missAction);
+    void beginFrame(@NotNull Runnable beforeUpload) {
         this.imagePool.setBeforeCommit(beforeUpload);
         this.sheetPool.setBeforeCommit(beforeUpload);
 
         if (this.ownsUploads) {
-            this.uploads.commitOnRenderThread(streaming ? this.uploads.getSettings().getFrameCommitBudget().toNanos() : Long.MAX_VALUE);
+            this.uploads.commitOnRenderThread(this.uploads.getSettings().getFrameCommitBudget().toNanos());
         }
 
         this.residency.beginFrame();
@@ -430,11 +417,10 @@ public final class HdImageSet implements AutoCloseable {
     }
 
     /**
-     * Returns the textures of an image for the set's path, uploading them if needed. During a load, the call waits for the image also while
-     * streaming.
+     * Returns the textures of an image for the set's path, uploading them if needed. The call waits for the image during a load only.
      *
      * @param image the image ID
-     * @return the textures, or {@code null} while a streamed image is not ready
+     * @return the textures, or {@code null} while the image is not ready
      * @throws IOException if the image has no HD anim or cannot be prepared
      */
     @Nullable HdImageTextures acquire(int image) throws IOException {
@@ -445,7 +431,7 @@ public final class HdImageSet implements AutoCloseable {
      * Returns an image's diffuse-layer textures ({@link #acquire(int)}), which a lit set uploads beside the image's lit layers.
      *
      * @param image the image ID
-     * @return the textures, or {@code null} while a streamed image is not ready
+     * @return the textures, or {@code null} while the image is not ready
      * @throws IOException if the image has no HD anim or cannot be prepared
      */
     @Nullable HdImageTextures acquireDiffuse(int image) throws IOException {
@@ -458,7 +444,7 @@ public final class HdImageSet implements AutoCloseable {
         }
 
         HdImageEntry entry = this.getEntry(this.animations.getSharedImage(image));
-        HdImageTextures textures = entry.acquire(lighting, this.loading ? MissAction.WAIT : this.missAction);
+        HdImageTextures textures = entry.acquire(lighting, this.loading ? MissAction.WAIT : MissAction.DEFER);
         IOException failure = textures == null ? entry.findFailure() : null;
 
         if (failure != null) {
@@ -496,7 +482,7 @@ public final class HdImageSet implements AutoCloseable {
 
         this.sheets.putLast(sheet, entry);
 
-        HdImageTextures textures = entry.acquire(this.lighting, this.sheetPool.getMissAction());
+        HdImageTextures textures = entry.acquire(this.lighting, MissAction.DEFER);
         IOException failure = textures == null ? entry.takeFailure() : null;
 
         if (failure != null) {

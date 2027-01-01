@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.state;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.base.work.ComputeLane;
 import org.fogofwarlabs.sc4j.engine.animation.AnimationLibrary;
 import org.fogofwarlabs.sc4j.engine.animation.AnimationProgram;
@@ -32,6 +33,7 @@ import org.fogofwarlabs.sc4j.scr.game.production.ScrRequirementSystem;
 import org.fogofwarlabs.sc4j.scr.game.sprite.script.load.ScrIscriptImporter;
 import org.fogofwarlabs.sc4j.scr.game.sprite.script.load.ScrIscriptOffsets;
 import org.fogofwarlabs.sc4j.scr.game.terrain.Foliage;
+import org.fogofwarlabs.sc4j.scr.game.trigger.eud.MemoryLayout;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.NativeCodeConstants;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.fogofwarlabs.sc4j.scr.game.unit.finder.SearchCounter;
@@ -43,7 +45,6 @@ import java.lang.invoke.MethodHandles;
 import java.lang.invoke.VarHandle;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
-import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Locale;
@@ -135,7 +136,7 @@ public final class GameData implements AutoCloseable, SnapshotContributor {
      * @return the created {@link GameData} instance
      * @throws IOException if the storage cannot be opened or a table cannot be loaded
      */
-    public static @NotNull GameData loadFrom(@NotNull Path gameRoot, @NotNull ComputeLane compute) throws IOException {
+    public static @NotNull GameData loadFrom(@NotNull LocalFolder gameRoot, @NotNull ComputeLane compute) throws IOException {
         CascStorage storage = CascStorage.open(gameRoot, compute);
 
         try {
@@ -152,22 +153,36 @@ public final class GameData implements AutoCloseable, SnapshotContributor {
     }
 
     /**
+     * Creates a {@link GameData} instance by loading the tables from the given storage, with the memory layout {@link MemoryLayout#X64}.
+     *
+     * @param storage the CASC storage
+     * @return the created {@link GameData} instance
+     * @throws IOException if a table cannot be loaded, or a file a content extension reads cannot be read
+     * @see #load(CascStorage, MemoryLayout)
+     */
+    public static @NotNull GameData load(@NotNull CascStorage storage) throws IOException {
+        return load(storage, MemoryLayout.X64);
+    }
+
+    /**
      * Creates a {@link GameData} instance by loading the tables from the given storage.
      * <p>
      * The content extensions of the running mod ({@link ScrContentExtensionUtils#extendInstalledData}) extend the loaded data before it is
      * returned. The caller keeps the storage if loading fails; the returned instance owns the storage and closes it when closed.
      *
-     * @param storage the CASC storage
+     * @param storage      the CASC storage
+     * @param memoryLayout the memory layout of the games ({@link #getMemoryLayout()})
      * @return the created {@link GameData} instance
      * @throws IOException if a table cannot be loaded, or a file a content extension reads cannot be read
      */
-    public static @NotNull GameData load(@NotNull CascStorage storage) throws IOException {
+    public static @NotNull GameData load(@NotNull CascStorage storage, @NotNull MemoryLayout memoryLayout) throws IOException {
         DatTable units = UnitsDat.createSchema().parse(storage.readFile("arr/units.dat"));
         DatTable weapons = WeaponsDat.createSchema().parse(storage.readFile("arr/weapons.dat"));
 
         UnitsDat.initializeTargetAcquisitionRanges(units, weapons);
 
         GameData gameData = new GameData(storage,
+                                         memoryLayout,
                                          units,
                                          weapons,
                                          storage.readParsed("arr/flingy.dat", DatTable.class, FlingyDat.createSchema()::parse),
@@ -186,7 +201,9 @@ public final class GameData implements AutoCloseable, SnapshotContributor {
         return gameData;
     }
 
+
     private final @NotNull CascStorage storage;
+    private final @NotNull MemoryLayout memoryLayout;
     /**
      * The installed data this game copy is made from, or {@code null} for the installed data itself.
      */
@@ -306,20 +323,22 @@ public final class GameData implements AutoCloseable, SnapshotContributor {
     /**
      * Creates a {@link GameData} instance over the installed data.
      *
-     * @param storage   the CASC storage, owned by the created instance
-     * @param units     the unit type table ({@code units.dat})
-     * @param weapons   the weapon type table ({@code weapons.dat})
-     * @param flingy    the flingy type table ({@code flingy.dat})
-     * @param sprites   the sprite type table ({@code sprites.dat})
-     * @param images    the image type table ({@code images.dat})
-     * @param orders    the order type table ({@code orders.dat})
-     * @param upgrades  the upgrade type table ({@code upgrades.dat})
-     * @param techdata  the technology type table ({@code techdata.dat})
-     * @param sfxdata   the sound type table ({@code sfxdata.dat})
-     * @param iscript   the animation scripts ({@code iscript.bin})
-     * @param imagesTbl the image file names ({@code images.tbl})
+     * @param storage      the CASC storage, owned by the created instance
+     * @param memoryLayout the memory layout of the games ({@link #getMemoryLayout()})
+     * @param units        the unit type table ({@code units.dat})
+     * @param weapons      the weapon type table ({@code weapons.dat})
+     * @param flingy       the flingy type table ({@code flingy.dat})
+     * @param sprites      the sprite type table ({@code sprites.dat})
+     * @param images       the image type table ({@code images.dat})
+     * @param orders       the order type table ({@code orders.dat})
+     * @param upgrades     the upgrade type table ({@code upgrades.dat})
+     * @param techdata     the technology type table ({@code techdata.dat})
+     * @param sfxdata      the sound type table ({@code sfxdata.dat})
+     * @param iscript      the animation scripts ({@code iscript.bin})
+     * @param imagesTbl    the image file names ({@code images.tbl})
      */
     private GameData(@NotNull CascStorage storage,
+                     @NotNull MemoryLayout memoryLayout,
                      @NotNull DatTable units,
                      @NotNull DatTable weapons,
                      @NotNull DatTable flingy,
@@ -331,8 +350,9 @@ public final class GameData implements AutoCloseable, SnapshotContributor {
                      @NotNull DatTable sfxdata,
                      @NotNull IscriptFile iscript,
                      @NotNull TblFile imagesTbl) {
-        this.storage   = storage;
-        this.installed = null;
+        this.storage      = storage;
+        this.memoryLayout = memoryLayout;
+        this.installed    = null;
 
         this.gameDefinition    = null;
         this.contentRegistered = false;
@@ -375,7 +395,7 @@ public final class GameData implements AutoCloseable, SnapshotContributor {
 
         this.codeConstants = new NativeCodeConstants();
 
-        this.codeConstants.loadExecutable(storage.getInstallRoot().resolve(EXECUTABLE_DIRECTORY).resolve(EXECUTABLE_FILE_NAME));
+        this.codeConstants.loadExecutable(storage.getInstallRoot().getFolder(EXECUTABLE_DIRECTORY).getFile(EXECUTABLE_FILE_NAME));
 
         this.imageDamageOverlayCounts = new int[ImagesDat.IMAGE_COUNT];
         this.imageDamageOverlayBase   = null;
@@ -408,8 +428,9 @@ public final class GameData implements AutoCloseable, SnapshotContributor {
     private GameData(@NotNull GameData base, @NotNull GameContent content) {
         GameData installedData = base.installed == null ? base : base.installed;
 
-        this.storage   = base.storage;
-        this.installed = installedData;
+        this.storage      = base.storage;
+        this.memoryLayout = base.memoryLayout;
+        this.installed    = installedData;
 
         this.gameDefinition    = null;
         this.contentRegistered = false;
@@ -778,7 +799,14 @@ public final class GameData implements AutoCloseable, SnapshotContributor {
     }
 
     /**
-     * @return the code constants of the installed executable ({@link NativeCodeConstants#isKnown()} tells whether it was read)
+     * @return the memory layout of the games, which gives the memory past the trigger tables and the classic wireframe buffers and status panel table
+     */
+    public @NotNull MemoryLayout getMemoryLayout() {
+        return this.memoryLayout;
+    }
+
+    /**
+     * @return the code constants of the installed executable ({@link NativeCodeConstants#isKnown()} returns whether it was read)
      */
     public @NotNull NativeCodeConstants getCodeConstants() {
         return this.codeConstants;

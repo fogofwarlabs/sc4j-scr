@@ -1,5 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.client.ui.command;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.engine.command.CommandSink;
 import org.fogofwarlabs.sc4j.scr.client.ClientSession;
 import org.fogofwarlabs.sc4j.scr.client.ClientSessionScenario;
@@ -28,7 +30,6 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
-import java.nio.file.Path;
 
 /**
  * Verifies that a ground click of a technology targeting mode in a live melee game passes the target test and sends the order.
@@ -68,8 +69,8 @@ final class TargetValidationTest {
      * @throws IOException if the game cannot be started
      */
     private static @NotNull ClientSession startMelee() throws IOException {
-        Path installationDirectory = ExternalInput.INSTALLATION.getPath();
-        Path map = ExternalInput.INSTALLATION.resolveFile(ExternalInput.MAPS_FOLDER, MAP);
+        LocalFolder installationDirectory = LocalFolder.of(ExternalInput.INSTALLATION.getPath());
+        LocalFile map = LocalFile.of(ExternalInput.INSTALLATION.resolveFile(ExternalInput.MAPS_FOLDER, MAP));
         MeleeGameSetup setup = MeleeGameSetup.load(map, PLAYER_NAME, PLAYER_RACE, COMPUTER_RACE, START_SLOT, GameSpeed.FASTEST);
         ClientSession session = ClientSession.startMelee(TestWorkUtils.getScope(), installationDirectory,
                                                          map, setup, ClientSessionScenario.GAME_SEED,

@@ -10,6 +10,11 @@ import org.jetbrains.annotations.Nullable;
  * home: the host left, the room's lobby error, or the room's timeout made the local player leave.
  */
 public final class RoomEndTextUtils {
+    /**
+     * The notice of a room without a free slot for the local player.
+     */
+    static final @NotNull String SLOT_CLOSED_KEY = "chatSLOTCLOSED";
+
     private static final @NotNull String HOST_LEFT_KEY = "chatHOSTLEFT";
     private static final @NotNull String BOOTED_KEY = "chatBOOTED";
 
@@ -43,7 +48,7 @@ public final class RoomEndTextUtils {
             return switch (error) {
                 case BOOTED -> BOOTED_KEY;
                 case BANNED -> "chatBANNED";
-                case SLOT_CLOSED -> "chatSLOTCLOSED";
+                case SLOT_CLOSED -> SLOT_CLOSED_KEY;
                 case HOST_LEFT -> HOST_LEFT_KEY;
                 case UNJOINABLE -> "chatUNJOINABLE";
                 case INVALID_SAVE -> "chatINVALIDSAVE";

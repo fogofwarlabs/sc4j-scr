@@ -165,6 +165,7 @@ final class HdLighting implements AutoCloseable {
                                                        uniform sampler2D normalTex;
                                                        uniform sampler2D ao_d_lTex;
                                                        uniform float spriteWidth;
+                                                       uniform vec4 shadowColor;
                                                        uniform vec2 invResolution;
                                                        uniform float lightingScale;
                                                        uniform samplerBuffer lightBuffer;
@@ -221,7 +222,7 @@ final class HdLighting implements AutoCloseable {
                                                            directional.pos = vec3(200, 50, 500);
                                                            directional.color = vec3(1.0);
                                                            vec3 lit_color = Lighting(directional, fragment, 1.0, eye);
-                                                           lit_color = lit_color * (1 - effect.g * 0.5);
+                                                           lit_color = mix(lit_color, shadowColor.rgb, effect.g * 0.5);
                                                            fragment.pos = vec3(gl_FragCoord.xy, z);
                                                            for (int i = 0; i < lightCoord.y; ++i) {
                                                                vec4 lightPosition = texelFetch(lightBuffer, lightCoord.x + 2 * i);
@@ -253,7 +254,7 @@ final class HdLighting implements AutoCloseable {
                                                                    FragmentInfo white = fragment;
                                                                    white.color = vec4(1.0);
                                                                    white.pos = vec3(0);
-                                                                   view = Lighting(directional, white, 1.0, eye) * (1 - effect.g * 0.5);
+                                                                   view = mix(Lighting(directional, white, 1.0, eye), shadowColor.rgb, effect.g * 0.5);
                                                                    white.pos = vec3(gl_FragCoord.xy, z);
                                                                    for (int i = 0; i < lightCoord.y; ++i) {
                                                                        vec4 lightPosition = texelFetch(lightBuffer, lightCoord.x + 2 * i);
@@ -364,6 +365,7 @@ final class HdLighting implements AutoCloseable {
     private final @NotNull Vector2Uniform blitInverseResolution;
     private final @NotNull FloatUniform blitLightingScale;
     private final @NotNull IntUniform blitDebugView;
+    private final @NotNull Vector4Uniform blitShadowColor;
     private final @NotNull Vector2Uniform blurInverseResolution;
 
     private final @NotNull VertexBuffer quadBuffer;
@@ -417,6 +419,7 @@ final class HdLighting implements AutoCloseable {
             this.blitInverseResolution = this.blitProgram.getVector2Uniform("invResolution");
             this.blitLightingScale     = this.blitProgram.getFloatUniform("lightingScale");
             this.blitDebugView         = this.blitProgram.getIntUniform("debugView");
+            this.blitShadowColor       = this.blitProgram.getVector4Uniform("shadowColor");
             this.blurInverseResolution = this.blurProgram.getVector2Uniform("invResolution");
 
             this.quadBuffer = device.createVertexBuffer(VertexLayout.of(VECTOR_COMPONENTS, VECTOR_COMPONENTS), VertexBufferUsage.STATIC);
@@ -458,6 +461,15 @@ final class HdLighting implements AutoCloseable {
      */
     void setDebugView(int view) {
         this.debugView = view;
+    }
+
+    /**
+     * Sets the colour the next resolves draw shadows with.
+     *
+     * @param color the three components
+     */
+    void setShadowColor(float @NotNull [] color) {
+        this.blitShadowColor.set(color[0], color[OverlayPass.RGBA_GREEN], color[OverlayPass.RGBA_BLUE], 1);
     }
 
 

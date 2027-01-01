@@ -1,11 +1,12 @@
 package org.fogofwarlabs.sc4j.scr.game.test;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
 import org.fogofwarlabs.sc4j.base.json.JsonReader;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayFile;
 import org.fogofwarlabs.sc4j.scr.data.type.constant.ButtonSetIds;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
-import org.fogofwarlabs.sc4j.scr.game.order.UnitSelection;
+import org.fogofwarlabs.sc4j.scr.game.presentation.LocalSelection;
 import org.fogofwarlabs.sc4j.scr.game.presentation.MessageLines;
 import org.fogofwarlabs.sc4j.scr.game.replay.GameSourceFile;
 import org.fogofwarlabs.sc4j.scr.game.replay.ReplayRuntime;
@@ -97,7 +98,7 @@ public final class LiveMapGameScenario {
 
         prepareInterface(runtime.getGame());
 
-        runtime.setSourceFile(GameSourceFile.read(mapPath));
+        runtime.setSourceFile(GameSourceFile.read(LocalFile.of(mapPath)));
         live.startSession(runtime.getGame(), runtime.getFrameTiming());
         runtime.start(0);
 
@@ -167,7 +168,7 @@ public final class LiveMapGameScenario {
         LocalInterfaceState local = game.getInterfaceLink().getLocalInterface();
 
         local.startInterfaceTick(0);
-        local.setInterfaceSelection(new int[UnitSelection.MAXIMUM_SELECTED]);
+        local.setInterfaceSelection(new int[LocalSelection.CAPACITY], LocalSelection.EMPTY_SLOT);
         local.setPortraitRefresh(1);
         local.setStallStamp(0);
         local.setChatLabel(new byte[LocalInterfaceState.CHAT_LABEL_SIZE]);

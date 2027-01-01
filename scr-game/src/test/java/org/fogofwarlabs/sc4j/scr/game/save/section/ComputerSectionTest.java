@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.save.section;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
@@ -64,7 +65,7 @@ final class ComputerSectionTest {
             SaveGameLayoutCheck layout = SaveGameLayoutCheck.parse(Files.readAllBytes(save));
             int frame = SaveGameLayoutCheck.readGameFrame(layout.requirePart("game"));
             ReplayFile replay = ReplayFile.parse(Files.readAllBytes(replayPath));
-            GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute());
+            GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute());
 
             try {
                 ReplayRuntime runtime = SaveGameRoundTripScenario.startReplay(gameData, replay);

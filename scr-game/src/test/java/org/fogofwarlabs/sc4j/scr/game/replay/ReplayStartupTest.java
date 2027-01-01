@@ -1,8 +1,10 @@
 package org.fogofwarlabs.sc4j.scr.game.replay;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
+import org.fogofwarlabs.sc4j.scr.data.format.casc.CascStorage;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
 import org.fogofwarlabs.sc4j.scr.data.format.dat.DatTable;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayFile;
@@ -18,6 +20,7 @@ import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.fogofwarlabs.sc4j.scr.game.test.GameTestResources;
 import org.fogofwarlabs.sc4j.scr.game.test.RunningGameScenario;
 import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerContext;
+import org.fogofwarlabs.sc4j.scr.game.trigger.eud.MemoryLayout;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitPool;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitStatusFlags;
@@ -99,6 +102,11 @@ final class ReplayStartupTest {
     private static final int DEFILER_PERVERSION_END_FRAME = 5071;
     private static final int TEAM_FIGHTING_SPIRIT_END_FRAME = 3458;
 
+    /**
+     * A player whose waiting byte only {@link MemoryLayout#X86} reaches, by a wrapped address.
+     */
+    private static final int PLAYER_BEFORE_WAITING_BYTES = -1;
+
     private static @NotNull ReplayFile readReplay(@NotNull String name) throws IOException {
         return ReplayFile.parse(Files.readAllBytes(GameTestResources.getPath(name)));
     }
@@ -146,7 +154,7 @@ final class ReplayStartupTest {
     void replay_startup_allocates_starting_units_without_initializing_world() throws Exception {
         ReplayFile replay = ReplayFile.parse(Files.readAllBytes(GameTestResources.getPath(GameTestResources.REPLAY_ZVP_FIGHTING_SPIRIT)));
 
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             ReplayInitialization initialization = ReplayInitialization.createFreshReplay(replay.getHeader());
             byte[] mapData = replay.getMapData();
 
@@ -172,7 +180,7 @@ final class ReplayStartupTest {
     void preplaced_critters_start_as_neutral_hallucinations() throws IOException {
         ReplayFile replay = readReplay(GameTestResources.REPLAY_ZVP_PYTHON);
 
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             ReplayRuntime runtime = RunningGameScenario.createRuntime(replay, gameData);
 
             runtime.start(0);
@@ -232,7 +240,7 @@ final class ReplayStartupTest {
 
         Assertions.assertEquals(TOP_VS_BOTTOM_GAME_TYPE, replay.getHeader().getType());
 
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             ReplayRuntime runtime = RunningGameScenario.createRuntime(replay, gameData);
 
             runtime.start(0);
@@ -254,12 +262,38 @@ final class ReplayStartupTest {
 
     @RequiresInstallation
     @Test
+    void triggers_reach_the_memory_layout_of_the_game_data() throws IOException {
+        ReplayFile replay = readReplay(GameTestResources.REPLAY_UMS_LOST_TEMPLE);
+
+        for (MemoryLayout layout : MemoryLayout.values()) {
+            CascStorage storage = CascStorage.open(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute());
+
+            try (GameData gameData = GameData.load(storage, layout)) {
+                ReplayRuntime runtime = RunningGameScenario.createRuntime(replay, gameData);
+
+                runtime.start(0);
+
+                ScrTriggerContext triggers = runtime.getGame().getTriggerContext();
+
+                Assertions.assertNotNull(triggers);
+
+                if (layout == MemoryLayout.X86) {
+                    Assertions.assertFalse(triggers.isWaiting(PLAYER_BEFORE_WAITING_BYTES));
+                } else {
+                    Assertions.assertThrows(UnsupportedOperationException.class, () -> triggers.isWaiting(PLAYER_BEFORE_WAITING_BYTES));
+                }
+            }
+        }
+    }
+
+    @RequiresInstallation
+    @Test
     void use_map_settings_replay_copies_game_tables_registers_triggers_and_runs_to_end() throws IOException {
         ReplayFile replay = readReplay(GameTestResources.REPLAY_UMS_LOST_TEMPLE);
 
         Assertions.assertTrue(replay.getHeader().getSettings().usesMapSettings());
 
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             int installedHitPoints = gameData.getUnits().get("Hit Points", 0);
             ReplayRuntime runtime = RunningGameScenario.createRuntime(replay, gameData);
 
@@ -302,7 +336,7 @@ final class ReplayStartupTest {
     void map_triggers_share_observer_vision_and_replay_runs_to_end() throws IOException {
         ReplayFile replay = readReplay(GameTestResources.REPLAY_UMS_BAEKDUDAEGAN);
 
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             ReplayRuntime runtime = RunningGameScenario.createRuntime(replay, gameData);
 
             runtime.start(0);
@@ -333,7 +367,7 @@ final class ReplayStartupTest {
     void replay_with_set_alliance_status_triggers_runs_to_end() throws IOException {
         ReplayFile replay = readReplay(GameTestResources.REPLAY_UMS_DEFILER_PERVERSION);
 
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             ReplayRuntime runtime = RunningGameScenario.createRuntime(replay, gameData);
 
             runtime.start(0);
@@ -352,7 +386,7 @@ final class ReplayStartupTest {
     void replay_with_bring_trigger_conditions_runs_to_end() throws IOException {
         ReplayFile replay = readReplay(GameTestResources.REPLAY_UMS_TEAM_FIGHTING_SPIRIT);
 
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             ReplayRuntime runtime = RunningGameScenario.createRuntime(replay, gameData);
 
             runtime.start(0);

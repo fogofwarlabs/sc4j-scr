@@ -9,7 +9,8 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 /**
- * Checks that every {@link FlyerRepulsion} operation on a grid that is not allocated, or on a cell outside it, fails with an illegal state.
+ * Checks that every {@link FlyerRepulsion} operation on a grid that is not allocated fails with an illegal state, and that a cell outside the grid
+ * holds no units.
  */
 final class FlyerRepulsionTest {
     private static final int GRID_DIMENSION = 4;
@@ -87,7 +88,7 @@ final class FlyerRepulsionTest {
     }
 
     @Test
-    void update_cell_should_fail_with_an_illegal_state_when_the_previous_cell_lies_outside_the_grid() {
+    void update_cell_should_enter_the_new_cell_when_the_previous_cell_lies_outside_the_grid() {
         FlyerRepulsion repulsion = new FlyerRepulsion(FLYER_RULES, GRID_DIMENSION, CELL_SIZE, RANDOM_SOURCE);
         LcgRandom random = new LcgRandom(0);
         Unit unit = new UnitPool(POOL_CAPACITY).getUnit(UNIT_INDEX);
@@ -97,6 +98,15 @@ final class FlyerRepulsionTest {
         unit.setRepulsionCellX(OUTSIDE_CELL);
         unit.setRepulsionCellY(OUTSIDE_CELL);
 
-        Assertions.assertThrows(IllegalStateException.class, () -> repulsion.updateCell(unit, random, false, CELL_SIZE, CELL_SIZE));
+        repulsion.updateCell(unit, random, false, CELL_SIZE, CELL_SIZE);
+
+        Assertions.assertEquals(1, unit.getRepulsionCellX());
+        Assertions.assertEquals(1, unit.getRepulsionCellY());
+
+        unit.setRepulsionCellX(OUTSIDE_CELL);
+        unit.setRepulsionCellY(OUTSIDE_CELL);
+
+        Assertions.assertDoesNotThrow(() -> repulsion.apply(new StandardFlingyMotionStep(), unit, MAP_SIZE, MAP_SIZE));
+        Assertions.assertDoesNotThrow(() -> repulsion.unregister(unit));
     }
 }

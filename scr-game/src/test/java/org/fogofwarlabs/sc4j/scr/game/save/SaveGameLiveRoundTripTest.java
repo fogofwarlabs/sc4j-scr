@@ -1,5 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.save;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
 import org.fogofwarlabs.sc4j.scr.core.test.CorpusTest;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
@@ -67,7 +69,7 @@ final class SaveGameLiveRoundTripTest {
         Path installationDirectory = ExternalInput.INSTALLATION.getPath();
         Path mapPath = ExternalInput.MAPS.resolveFile("Download", "BloodBath.scm");
 
-        byte[] mapData = MpqArchive.open(mapPath).readFile(SCENARIO_PATH);
+        byte[] mapData = MpqArchive.open(LocalFile.of(mapPath)).readFile(SCENARIO_PATH);
         MeleeGameSetup setup = new MeleeGameSetup(mapData,
                                                   PLAYER_NAME, ScrRaceIds.ZERG, HUMAN_ROOM_SLOT,
                                                   new int[]{ScrRaceIds.TERRAN, ScrRaceIds.PROTOSS, ScrRaceIds.ZERG},
@@ -75,7 +77,7 @@ final class SaveGameLiveRoundTripTest {
 
         SaveGameRoundTripScenario.assumeSelected(MELEE_CASE_NAME);
 
-        try (GameData gameData = GameData.loadFrom(installationDirectory, TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(installationDirectory), TestWorkUtils.getCompute())) {
             LiveGame savedLive = new LiveGame(setup, SEED);
             ReplayRuntime saved = LiveMapGameScenario.startLive(gameData, savedLive, mapPath);
 
@@ -104,7 +106,7 @@ final class SaveGameLiveRoundTripTest {
         Path installationDirectory = ExternalInput.INSTALLATION.getPath();
         Path mapPath = ExternalInput.MAPS.resolveFile("Download", "BloodBath.scm");
 
-        byte[] mapData = MpqArchive.open(mapPath).readFile(SCENARIO_PATH);
+        byte[] mapData = MpqArchive.open(LocalFile.of(mapPath)).readFile(SCENARIO_PATH);
         MeleeGameSetup setup = new MeleeGameSetup(mapData,
                                                   PLAYER_NAME, ScrRaceIds.ZERG, HUMAN_ROOM_SLOT,
                                                   new int[]{ScrRaceIds.TERRAN, ScrRaceIds.PROTOSS, ScrRaceIds.ZERG},
@@ -113,7 +115,7 @@ final class SaveGameLiveRoundTripTest {
 
         SaveGameRoundTripScenario.assumeSelected(REPLAY_CASE_NAME);
 
-        try (GameData gameData = GameData.loadFrom(installationDirectory, TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(installationDirectory), TestWorkUtils.getCompute())) {
             LiveGame savedLive = new LiveGame(setup, SEED);
             ReplayRuntime saved = LiveMapGameScenario.startLive(gameData, savedLive, mapPath);
 

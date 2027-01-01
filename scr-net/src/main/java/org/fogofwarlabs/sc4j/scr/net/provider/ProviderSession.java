@@ -2,15 +2,13 @@ package org.fogofwarlabs.sc4j.scr.net.provider;
 
 import org.fogofwarlabs.sc4j.base.binary.LittleEndianUtils;
 import org.fogofwarlabs.sc4j.base.log.Logger;
+import org.fogofwarlabs.sc4j.net.NetworkAddress;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.net.InetAddress;
-import java.net.InetSocketAddress;
-import java.net.UnknownHostException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
@@ -23,7 +21,7 @@ import java.util.function.IntSupplier;
 /**
  * Maintains reliable LAN provider packet channels, joins, keep-alives, messages and turns.
  * <p>
- * {@link #receive(InetSocketAddress, byte[])} handles incoming packets; {@link #update()} advances retransmission and acknowledgement
+ * {@link #receive(NetworkAddress, byte[])} handles incoming packets; {@link #update()} advances retransmission and acknowledgement
  * timers. Joins advance through {@link #beginJoin} and {@link #pollJoin()}.
  * <p>
  * Time comes from the supplied 32-bit millisecond clock and elapsed comparisons use unsigned differences.
@@ -274,7 +272,7 @@ public final class ProviderSession {
          * @param address the destination
          * @param packet  the packet
          */
-        void send(@NotNull InetSocketAddress address, @NotNull ProviderPacket packet);
+        void send(@NotNull NetworkAddress address, @NotNull ProviderPacket packet);
     }
 
     /**
@@ -314,13 +312,13 @@ public final class ProviderSession {
         private final int type;
         private final int playerId;
         private final byte @NotNull [] data;
-        private final @Nullable InetSocketAddress address;
+        private final @Nullable NetworkAddress address;
 
         private Event(int type, int playerId, byte @NotNull [] data) {
             this(type, playerId, data, null);
         }
 
-        private Event(int type, int playerId, byte @NotNull [] data, @Nullable InetSocketAddress address) {
+        private Event(int type, int playerId, byte @NotNull [] data, @Nullable NetworkAddress address) {
             this.type     = type;
             this.playerId = playerId;
             this.data     = data;
@@ -351,7 +349,7 @@ public final class ProviderSession {
         /**
          * @return the address of the player that left ({@link #EVENT_PLAYER_LEFT}), or {@code null} for another event or when another player took the address
          */
-        public @Nullable InetSocketAddress getAddress() {
+        public @Nullable NetworkAddress getAddress() {
             return this.address;
         }
     }
@@ -430,10 +428,10 @@ public final class ProviderSession {
      * @param address the address, {@code null} for none
      * @return the {@code 16} bytes, zeros without an IPv4 address
      */
-    static byte @NotNull [] encodeAddress(@Nullable InetSocketAddress address) {
+    static byte @NotNull [] encodeAddress(@Nullable NetworkAddress address) {
         byte[] encoded = new byte[ADDRESS_SIZE];
 
-        if (address == null || address.getAddress() == null || address.getAddress().getAddress().length != IPV4_SIZE) {
+        if (address == null || address.getIp().length != IPV4_SIZE) {
             return encoded;
         }
 
@@ -441,7 +439,7 @@ public final class ProviderSession {
         encoded[ADDRESS_PORT_OFFSET]     = (byte) (address.getPort() >> Byte.SIZE);
         encoded[ADDRESS_PORT_OFFSET + 1] = (byte) address.getPort();
 
-        System.arraycopy(address.getAddress().getAddress(), 0, encoded, ADDRESS_IPV4_OFFSET, IPV4_SIZE);
+        System.arraycopy(address.getIp(), 0, encoded, ADDRESS_IPV4_OFFSET, IPV4_SIZE);
 
         return encoded;
     }
@@ -452,7 +450,7 @@ public final class ProviderSession {
      * @param data the player-information bytes
      * @return the address, or {@code null} unless the family is {@code 2} and port and address are not zero
      */
-    static @Nullable InetSocketAddress decodePlayerInformationAddress(byte @NotNull [] data) {
+    static @Nullable NetworkAddress decodePlayerInformationAddress(byte @NotNull [] data) {
         if (data.length < PLAYER_INFORMATION_ADDRESS_OFFSET + ADDRESS_SIZE ||
             LittleEndianUtils.readUnsigned16(data, PLAYER_INFORMATION_ADDRESS_OFFSET) != ADDRESS_FAMILY_INET) {
             return null;
@@ -472,11 +470,7 @@ public final class ProviderSession {
             return null;
         }
 
-        try {
-            return new InetSocketAddress(InetAddress.getByAddress(addressBytes), port);
-        } catch (UnknownHostException exception) {
-            return null;
-        }
+        return NetworkAddress.of(addressBytes, port);
     }
 
     /**
@@ -926,7 +920,7 @@ public final class ProviderSession {
      * @param playerStatistics the local player's statistics string
      * @param gamePassword     the password, empty for none
      */
-    public void beginJoin(@NotNull InetSocketAddress host,
+    public void beginJoin(@NotNull NetworkAddress host,
                           @NotNull String playerName, @NotNull String playerStatistics,
                           @NotNull String gamePassword) {
         this.joiningAnyPeer = true;
@@ -1414,12 +1408,37 @@ public final class ProviderSession {
     }
 
     /**
+     * Drops every other player for the local machine only: each is marked departed at its expected turn with the reason and nothing is sent. The
+     * local player keeps its ID and the session goes on without the others. The departures take effect when their turn is reached, as for a
+     * leave.
+     *
+     * @param reason the departure reason
+     * @return the number of players marked departed, {@code 0} without a game in progress or without another player
+     */
+    public int dropOtherPlayers(int reason) {
+        if (this.localId == ProviderPeer.UNKNOWN_ID) {
+            return 0;
+        }
+
+        int dropped = 0;
+
+        for (ProviderPeer peer : this.peers) {
+            if (peer.getId() != ProviderPeer.UNKNOWN_ID) {
+                peer.setDeparture(peer.getChannel(ProviderPacket.TURN).getExpectedSequence(), reason);
+                dropped++;
+            }
+        }
+
+        return dropped;
+    }
+
+    /**
      * Processes one datagram payload from the provider. Malformed packets are dropped.
      *
      * @param source  the sender's address
      * @param encoded the provider packet bytes
      */
-    public void receive(@NotNull InetSocketAddress source, byte @NotNull [] encoded) {
+    public void receive(@NotNull NetworkAddress source, byte @NotNull [] encoded) {
         ProviderPacket packet;
 
         try {
@@ -1515,7 +1534,7 @@ public final class ProviderSession {
      * @param packet the join request
      * @param now    the current time in milliseconds
      */
-    private void receiveJoinRequest(@NotNull InetSocketAddress source, @NotNull ProviderPacket packet, int now) {
+    private void receiveJoinRequest(@NotNull NetworkAddress source, @NotNull ProviderPacket packet, int now) {
         ProviderPeer existing = this.findOrCreatePeer(source);
         boolean recent = Integer.compareUnsigned(now - existing.getJoinTime(), this.rejoinWindow) < 0;
 
@@ -1718,7 +1737,7 @@ public final class ProviderSession {
      * @param peer   the peer whose control packets are dispatched
      * @param source the address the packets came from
      */
-    private void dispatchControl(@NotNull ProviderPeer peer, @NotNull InetSocketAddress source) {
+    private void dispatchControl(@NotNull ProviderPeer peer, @NotNull NetworkAddress source) {
         ProviderChannel channel = peer.getChannel(ProviderPacket.CONTROL);
 
         while (channel.hasExpectedPacket()) {
@@ -1734,7 +1753,7 @@ public final class ProviderSession {
         }
     }
 
-    private void handleControl(@NotNull InetSocketAddress source, @NotNull ProviderPacket packet) {
+    private void handleControl(@NotNull NetworkAddress source, @NotNull ProviderPacket packet) {
         byte[] payload = packet.getPayloadBytes();
 
         switch (packet.getSubtype()) {
@@ -1812,7 +1831,7 @@ public final class ProviderSession {
      * @param source the address the packet came from
      * @param packet the player information packet
      */
-    private void receivePlayerInformation(@NotNull InetSocketAddress source, @NotNull ProviderPacket packet) {
+    private void receivePlayerInformation(@NotNull NetworkAddress source, @NotNull ProviderPacket packet) {
         byte[] payload = packet.getPayloadBytes();
 
         if (payload.length < PLAYER_INFORMATION_HEADER) {
@@ -1820,7 +1839,7 @@ public final class ProviderSession {
         }
 
         int id = readInt32(payload, PLAYER_INFORMATION_ID_OFFSET);
-        InetSocketAddress address = source;
+        NetworkAddress address = source;
 
         if (id != packet.getSenderId()) {
             address = decodePlayerInformationAddress(payload);
@@ -1900,7 +1919,7 @@ public final class ProviderSession {
      * @param source  the requester's address
      * @param payload the request: name, statistics and password strings
      */
-    private void receivePlayerRequest(@NotNull InetSocketAddress source, byte @NotNull [] payload) {
+    private void receivePlayerRequest(@NotNull NetworkAddress source, byte @NotNull [] payload) {
         if (this.localId == ProviderPeer.UNKNOWN_ID) {
             return;
         }
@@ -2268,7 +2287,7 @@ public final class ProviderSession {
      * @param packet the packet to hand over
      */
     private void transmit(@NotNull ProviderPeer peer, @NotNull ProviderPacket packet) {
-        InetSocketAddress address = peer.getAddress();
+        NetworkAddress address = peer.getAddress();
 
         if (address == null) {
             return;
@@ -2311,7 +2330,7 @@ public final class ProviderSession {
         return this.findPeer(id);
     }
 
-    private @NotNull ProviderPeer findOrCreatePeer(@NotNull InetSocketAddress address) {
+    private @NotNull ProviderPeer findOrCreatePeer(@NotNull NetworkAddress address) {
         for (ProviderPeer peer : this.peers) {
             if (address.equals(peer.getAddress())) {
                 return peer;

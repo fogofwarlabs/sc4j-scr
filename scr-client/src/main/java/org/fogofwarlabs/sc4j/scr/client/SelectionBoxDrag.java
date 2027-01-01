@@ -67,7 +67,7 @@ final class SelectionBoxDrag implements PointerDrag {
      */
     @Override
     public boolean release(@NotNull InputEvent event) {
-        if (event.getButton() != PointerButton.LEFT) {
+        if (event.findButton() != PointerButton.LEFT) {
             return false;
         }
 

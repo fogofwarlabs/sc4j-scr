@@ -69,10 +69,10 @@ final class HdImageEntryTest {
             layers.add(SheetLayer.of(role, BlockStorage.of(TexelFormat.BC3, SIZE, SIZE, List.of(content))));
         }
 
-        return new SpriteSheet(SpriteLayout.builder(SIZE, SIZE, SIZE, SIZE)
-                                           .addFrame(new SpriteFrame(0, 0, SIZE, SIZE, 0, 0))
-                                           .setValue(ScrFrameProperties.FLAGS, 0, frameFlags)
-                                           .build(),
+        return new SpriteSheet(new SpriteLayout.Builder(SIZE, SIZE, SIZE, SIZE)
+                                       .addFrame(new SpriteFrame(0, 0, SIZE, SIZE, 0, 0))
+                                       .setValue(ScrFrameProperties.FLAGS, 0, frameFlags)
+                                       .build(),
                                layers);
     }
 

@@ -118,6 +118,11 @@ public final class UnitHangar {
     private static final int CARRIER_LAUNCH_DELAY = 7;
     private static final int REAVER_LAUNCH_DELAY = 60;
     /**
+     * The {@link ScrOrderIds#CARRIER_IGNORE2} states: starting the move, attacking while it runs.
+     */
+    private static final int IGNORING_STATE_START = 0;
+    private static final int IGNORING_STATE_MOVING = 1;
+    /**
      * The distance in map pixels in front of a Reaver at which its Scarab appears.
      */
     private static final int SCARAB_LAUNCH_DISTANCE = 25;
@@ -441,6 +446,8 @@ public final class UnitHangar {
             accepted = true;
         }
 
+        this.game.getInterfaceLink().requestDisplayRefresh();
+
         return accepted;
     }
 
@@ -512,6 +519,7 @@ public final class UnitHangar {
 
             if (built == null) {
                 unit.setSecondaryOrderState(TRAINING_STATE_START);
+                this.game.getInterfaceLink().requestDisplayRefresh();
 
                 return;
             }
@@ -553,6 +561,7 @@ public final class UnitHangar {
 
             unit.setCurrentBuildUnit(null);
             unit.setSecondaryOrderState(TRAINING_STATE_START);
+            this.game.getInterfaceLink().requestDisplayRefresh();
         } else if (trainingState == TRAINING_STATE_REPAIRING) {
             if (!this.game.requireGameData().getUnitTypes().isCarrier(unitType)) {
                 unit.setSecondaryOrderState(TRAINING_STATE_FINISHED);
@@ -652,6 +661,37 @@ public final class UnitHangar {
             }
         } else {
             unit.setPrimaryOrderCountdown(0);
+        }
+    }
+
+    /**
+     * Executes {@link ScrOrderIds#CARRIER_IGNORE2}: moves to the order position first, then attacks as a Reaver ({@link #updateReaver}) or, for every
+     * other unit type, as a Carrier ({@link #updateCarrier}). A Reaver with an order target continues with {@link ScrOrderIds#REAVER_FIGHT}.
+     *
+     * @param unit             the unit of the order
+     * @param instructionLimit the order and script budget
+     * @throws IllegalStateException if a fighter or the unit has no sprite
+     * @throws NullPointerException  if the world was built without game data
+     */
+    public void updateIgnoringMove(@NotNull Unit unit, int instructionLimit) {
+        if (unit.getPrimaryOrderState() == IGNORING_STATE_START) {
+            if (!this.game.getUnitPointMovement().moveToPoint(unit, (short) unit.getOrderTargetX(), (short) unit.getOrderTargetY())) {
+                return;
+            }
+
+            unit.setPrimaryOrderState(IGNORING_STATE_MOVING);
+        }
+
+        if (!this.game.requireGameData().getUnitTypes().isReaver(unit.getUnitId())) {
+            this.updateCarrier(unit, instructionLimit);
+
+            return;
+        }
+
+        this.updateReaver(unit, instructionLimit);
+
+        if (unit.getOrderTargetUnit() != null) {
+            unit.setPrimaryOrder(ScrOrderIds.REAVER_FIGHT);
         }
     }
 
@@ -863,22 +903,22 @@ public final class UnitHangar {
         int unitType = unit.getUnitId();
 
         if (positionX < units.getDimensionLeft(unitType) ||
-            positionX >= this.game.getMap().getWidth() * TerrainTileset.TILE_SIZE - units.getDimensionRight(unitType)) {
+            positionX >= this.game.getMap().getPixelWidth() - units.getDimensionRight(unitType)) {
             positionX = targetX - offsetX;
         }
 
         if (positionY < units.getDimensionUp(unitType) ||
-            positionY >= this.game.getMap().getHeight() * TerrainTileset.TILE_SIZE - units.getDimensionDown(unitType)) {
+            positionY >= this.game.getMap().getPixelHeight() - units.getDimensionDown(unitType)) {
             positionY = targetY - offsetY;
         }
 
         positionX = UnitPositioning.clampCoordinate(positionX,
                                                     units.getDimensionLeft(unitType), units.getDimensionRight(unitType),
-                                                    this.game.getMap().getWidth() * TerrainTileset.TILE_SIZE,
+                                                    this.game.getMap().getPixelWidth(),
                                                     0);
         positionY = UnitPositioning.clampCoordinate(positionY,
                                                     units.getDimensionUp(unitType), units.getDimensionDown(unitType),
-                                                    this.game.getMap().getHeight() * TerrainTileset.TILE_SIZE,
+                                                    this.game.getMap().getPixelHeight(),
                                                     UnitPositioning.MAP_BOTTOM_MARGIN);
 
         this.game.getUnitPointMovement().moveToPoint(unit, positionX, positionY);
@@ -928,6 +968,7 @@ public final class UnitHangar {
             unit.setHangarOutside(false);
             this.game.getUnitLifecycle().hide(unit, true);
             this.game.getOrders().issueUntargeted(unit, ScrOrderIds.NOTHING, instructionLimit);
+            this.game.getInterfaceLink().requestDisplayRefresh();
         } else {
             this.game.getUnitPointMovement().moveToPoint(unit, parentSprite.getX(), parentSprite.getY());
         }
@@ -1063,10 +1104,10 @@ public final class UnitHangar {
                 long vector = FlingyMotionUtils.calculateDirectionVector(target.getTargetHeading(), predictedSpeed * time);
 
                 targetX = Math.max(0,
-                                   Math.min(this.game.getMap().getWidth() * TerrainTileset.TILE_SIZE - 1,
+                                   Math.min(this.game.getMap().getPixelWidth() - 1,
                                             targetSprite.getX() + ((int) vector >> FIXED_POINT_FRACTION_BITS)));
                 targetY = Math.max(0,
-                                   Math.min(this.game.getMap().getHeight() * TerrainTileset.TILE_SIZE - 1,
+                                   Math.min(this.game.getMap().getPixelHeight() - 1,
                                             targetSprite.getY() +
                                             ((int) (vector >>> FlingyMotionUtils.DIRECTION_VECTOR_VERTICAL_SHIFT) >> FIXED_POINT_FRACTION_BITS)));
             }
@@ -1419,6 +1460,7 @@ public final class UnitHangar {
 
         this.game.getUnitVisibility().show(released, context.isFoliageEnabled());
         released.setHangarOutside(true);
+        this.game.getInterfaceLink().requestDisplayRefresh();
 
         return released;
     }

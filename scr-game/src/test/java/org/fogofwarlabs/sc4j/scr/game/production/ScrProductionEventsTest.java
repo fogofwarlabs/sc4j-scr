@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.production;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.engine.action.ActionRequest;
 import org.fogofwarlabs.sc4j.engine.action.ActionVerdict;
 import org.fogofwarlabs.sc4j.engine.event.EventBus;
@@ -107,7 +108,7 @@ final class ScrProductionEventsTest {
 
     @BeforeAll
     static void loadGameData() throws IOException {
-        GameData installed = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute());
+        GameData installed = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute());
         GameDefinition.Builder definition = Game.register(new GameDefinition.Builder());
 
         installed.registerContent(definition);

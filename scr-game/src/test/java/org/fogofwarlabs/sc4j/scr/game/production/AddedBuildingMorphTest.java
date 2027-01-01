@@ -1,5 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.production;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.scr.content.*;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
@@ -128,7 +130,8 @@ final class AddedBuildingMorphTest {
         private final int player;
 
         private ZergGame() throws IOException {
-            byte[] mapData = MpqArchive.open(ExternalInput.INSTALLATION.resolveFile(ExternalInput.MAPS_FOLDER, MAP_NAME)).readFile(SCENARIO_FILE);
+            LocalFile mapFile = LocalFile.of(ExternalInput.INSTALLATION.resolveFile(ExternalInput.MAPS_FOLDER, MAP_NAME));
+            byte[] mapData = MpqArchive.open(mapFile).readFile(SCENARIO_FILE);
             MeleeGameSetup setup = new MeleeGameSetup(mapData, PLAYER_NAME, ScrRaceIds.ZERG, 0, new int[]{ScrRaceIds.ZERG}, GameSpeed.FASTEST);
 
             this.live    = new LiveGame(setup, GAME_SEED);
@@ -297,7 +300,7 @@ final class AddedBuildingMorphTest {
 
     @BeforeAll
     static void loadGameData() throws IOException {
-        GameData installedData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute());
+        GameData installedData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute());
         ScrAddedUnitType titan = new ScrAddedUnitType.Builder(new UnitType(ScrContentIds.of(TITAN_NAME)), TITAN_NAME, ScrUnits.ZERG_ULTRALISK,
                                                               installedData.getUnits())
                 .setValue(UnitsDat.MINERAL_COST, TITAN_MINERAL_COST)

@@ -4,6 +4,7 @@ import org.fogofwarlabs.sc4j.engine.client.command.CommandAction;
 import org.fogofwarlabs.sc4j.engine.client.command.CommandIssuer;
 import org.fogofwarlabs.sc4j.engine.client.command.CommandTarget;
 import org.fogofwarlabs.sc4j.engine.client.command.TargetingMode;
+import org.fogofwarlabs.sc4j.engine.simulation.StatePart;
 import org.fogofwarlabs.sc4j.scr.data.type.button.ButtonAction;
 import org.fogofwarlabs.sc4j.scr.game.extension.ScrButtonInput;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
@@ -13,7 +14,7 @@ import org.jetbrains.annotations.Nullable;
 /**
  * Holds the local cursor mode of the in-game interface: normal, targeting an order, or placing a building.
  * <p>
- * Targeting stores separate unit-target, ground-target and alternate orders; the alternate order is kept as supplied. The targeting of a
+ * Targeting stores separate orders for a unit, for the ground and for a remembered building in the fog of war. The targeting of a
  * plugin target button ({@link ButtonAction#PLUGIN_TARGET}) stores the press instead of orders: its target goes to the game plugins.
  * Placement stores the pressed button's building type and the owner of the active unit at the press; the placement checks use that owner for
  * the whole mode, also after the active unit has left the selection. These modes change only local interface state.
@@ -22,7 +23,7 @@ import org.jetbrains.annotations.Nullable;
  * engine {@link CommandIssuer} issues it at the next left press on the map through the {@link TargetHandler} (the map input), and a right
  * press cancels it. The mode is normal while no SC:R action waits there.
  */
-public final class InterfaceMode {
+public final class InterfaceMode implements StatePart {
     /**
      * The placement owner of a placement started without an active unit.
      */
@@ -36,12 +37,12 @@ public final class InterfaceMode {
      */
     public interface TargetHandler {
         /**
-         * Issues the targeting mode's order at a pressed point.
+         * Issues the targeting mode's order at a pressed point. A refused target ends the mode without an order.
          *
          * @param issuer the map input's issuer, which submits the order
          * @param target the pressed map point and the unit picked there
          * @param queued whether Shift is held
-         * @return {@code true} if the order was sent and the mode ended, {@code false} if the mode stays (for example a refused target)
+         * @return {@code true} if the mode ended, {@code false} if the mode stays (for example a target a game plugin consumed)
          */
         boolean clickTarget(@NotNull CommandIssuer issuer, @NotNull CommandTarget target, boolean queued);
 
@@ -103,7 +104,7 @@ public final class InterfaceMode {
 
     private int unitTargetOrder;
     private int groundTargetOrder;
-    private int alternateOrder;
+    private int obscuredTargetOrder;
 
     private int placementType;
     private int placementOwner;
@@ -120,9 +121,9 @@ public final class InterfaceMode {
 
         this.handler = null;
 
-        this.unitTargetOrder   = NONE;
-        this.groundTargetOrder = NONE;
-        this.alternateOrder    = NONE;
+        this.unitTargetOrder     = NONE;
+        this.groundTargetOrder   = NONE;
+        this.obscuredTargetOrder = NONE;
 
         this.placementType   = NONE;
         this.placementOwner  = NO_BUILDER_OWNER;
@@ -162,10 +163,26 @@ public final class InterfaceMode {
     }
 
     /**
-     * @return the third order byte of the targeting mode, or {@code -1} outside targeting
+     * @return the order sent for a remembered building in the fog of war, or {@code -1} outside targeting
      */
-    public int getAlternateOrder() {
-        return this.isWaiting() ? this.alternateOrder : NONE;
+    public int getObscuredTargetOrder() {
+        return this.isWaiting() ? this.obscuredTargetOrder : NONE;
+    }
+
+    /**
+     * Returns the order a click sends: the unit-target order for a clicked unit, else the obscured-target order for a remembered building under
+     * the click, else the ground-target order.
+     *
+     * @param target  the clicked unit, or {@code null} for none
+     * @param fogType the type of the remembered building under the click, or {@link CommandInput#NO_UNIT_TYPE}
+     * @return the order, or {@code -1} outside targeting
+     */
+    public int getTargetOrder(@Nullable Unit target, int fogType) {
+        if (target != null) {
+            return this.getUnitTargetOrder();
+        }
+
+        return fogType != CommandInput.NO_UNIT_TYPE ? this.getObscuredTargetOrder() : this.getGroundTargetOrder();
     }
 
     /**
@@ -211,23 +228,23 @@ public final class InterfaceMode {
     }
 
     private boolean isWaiting() {
-        return this.targeting.getAction() == this.action;
+        return this.targeting.findAction() == this.action;
     }
 
 
     /**
      * Enters targeting mode with the supplied orders. A negative unit-target order returns to normal mode.
      *
-     * @param unitTargetOrder   the order for a unit target
-     * @param groundTargetOrder the order for a ground target
-     * @param alternateOrder    the third order byte
+     * @param unitTargetOrder     the order for a unit target
+     * @param groundTargetOrder   the order for a ground target
+     * @param obscuredTargetOrder the order for a remembered building in the fog of war
      */
-    public void startTargeting(int unitTargetOrder, int groundTargetOrder, int alternateOrder) {
-        this.placementType     = NONE;
-        this.pluginButton      = null;
-        this.unitTargetOrder   = unitTargetOrder;
-        this.groundTargetOrder = groundTargetOrder;
-        this.alternateOrder    = alternateOrder;
+    public void startTargeting(int unitTargetOrder, int groundTargetOrder, int obscuredTargetOrder) {
+        this.placementType       = NONE;
+        this.pluginButton        = null;
+        this.unitTargetOrder     = unitTargetOrder;
+        this.groundTargetOrder   = groundTargetOrder;
+        this.obscuredTargetOrder = obscuredTargetOrder;
 
         if (unitTargetOrder >= 0) {
             this.targeting.start(this.action);
@@ -242,11 +259,11 @@ public final class InterfaceMode {
      * @param press the press of the button
      */
     public void startPluginTargeting(@NotNull ScrButtonInput press) {
-        this.placementType     = NONE;
-        this.unitTargetOrder   = NONE;
-        this.groundTargetOrder = NONE;
-        this.alternateOrder    = NONE;
-        this.pluginButton      = press;
+        this.placementType       = NONE;
+        this.unitTargetOrder     = NONE;
+        this.groundTargetOrder   = NONE;
+        this.obscuredTargetOrder = NONE;
+        this.pluginButton        = press;
 
         this.targeting.start(this.action);
     }
@@ -259,9 +276,9 @@ public final class InterfaceMode {
      * @param activeUnit the active unit of the selection, or {@code null} for none
      */
     public void startPlacement(@NotNull ButtonAction action, int unitType, @Nullable Unit activeUnit) {
-        this.unitTargetOrder   = NONE;
-        this.groundTargetOrder = NONE;
-        this.alternateOrder    = NONE;
+        this.unitTargetOrder     = NONE;
+        this.groundTargetOrder   = NONE;
+        this.obscuredTargetOrder = NONE;
 
         this.placementAction = action;
         this.placementType   = unitType;
@@ -283,5 +300,41 @@ public final class InterfaceMode {
         if (this.isWaiting()) {
             this.targeting.cancel();
         }
+    }
+
+    /**
+     * Saves the current values, between two ticks.
+     * <p>
+     * Saves the targeting or placement mode with its orders, its building and its button.
+     *
+     * @return the saved values
+     */
+    @Override
+    public StatePart.@NotNull SavedValues saveValues() {
+        StatePart.SavedValues waiting = this.targeting.saveValues();
+
+        int savedUnitOrder = this.unitTargetOrder;
+        int savedGroundOrder = this.groundTargetOrder;
+        int savedObscuredOrder = this.obscuredTargetOrder;
+
+        int savedPlacementType = this.placementType;
+        int savedPlacementOwner = this.placementOwner;
+        ButtonAction savedPlacementAction = this.placementAction;
+
+        ScrButtonInput savedPluginButton = this.pluginButton;
+
+        return () -> {
+            waiting.restore();
+
+            this.unitTargetOrder     = savedUnitOrder;
+            this.groundTargetOrder   = savedGroundOrder;
+            this.obscuredTargetOrder = savedObscuredOrder;
+
+            this.placementType   = savedPlacementType;
+            this.placementOwner  = savedPlacementOwner;
+            this.placementAction = savedPlacementAction;
+
+            this.pluginButton = savedPluginButton;
+        };
     }
 }

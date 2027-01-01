@@ -321,7 +321,7 @@ final class RegionRecordRunnerUtils {
         int cursor = first;
 
         for (; cursor < TriggerRecordCodec.ACTION_COUNT; cursor++) {
-            int result = executeActionInPlace(context, region, offset + TriggerRecordCodec.ACTIONS_OFFSET + cursor * TriggerRecordCodec.ACTION_SIZE);
+            int result = executeActionInPlace(context, region, offset, cursor);
 
             if (result == ACTION_END) {
                 cursor = TriggerRecordCodec.ACTION_COUNT;
@@ -402,12 +402,15 @@ final class RegionRecordRunnerUtils {
      * Runs one action of a record over its bytes in the region, as {@code TriggerActionsUtils.executeAction}, for the types
      * {@link #canRunInPlace} admits.
      *
-     * @param context the trigger context
-     * @param region  the region holding the record
-     * @param action  the action offset in the region
+     * @param context     the trigger context
+     * @param region      the region holding the record
+     * @param offset      the record offset in the region
+     * @param actionIndex the index of the action in the record
      * @return {@link #ACTION_RAN}, {@link #ACTION_SKIPPED}, {@link #ACTION_END} or {@link #ACTION_PRESERVE}
      */
-    private static int executeActionInPlace(@NotNull ScrTriggerContext context, @NotNull ClassicRegion region, int action) {
+    private static int executeActionInPlace(@NotNull ScrTriggerContext context, @NotNull ClassicRegion region, int offset, int actionIndex) {
+        int action = offset + TriggerRecordCodec.ACTIONS_OFFSET + actionIndex * TriggerRecordCodec.ACTION_SIZE;
+
         if ((region.readByte(action + TriggerRecordCodec.ACTION_FLAGS_FIELD) & TriggerFlags.ACTION_DISABLED) != 0) {
             return ACTION_SKIPPED;
         }
@@ -427,9 +430,9 @@ final class RegionRecordRunnerUtils {
                                           region.readByte(action + TriggerRecordCodec.ACTION_MODIFIER_FIELD),
                                           region.readDword(action + TriggerRecordCodec.ACTION_SECONDARY_FIELD),
                                           masked ? region.readDword(action + TriggerRecordCodec.ACTION_LOCATION_FIELD) : -1, masked);
-
-            return ACTION_RAN;
         }
+
+        context.notifyActionExecuted(actionIndex, type);
 
         return type == TriggerActionIds.PRESERVE_TRIGGER ? ACTION_PRESERVE : ACTION_RAN;
     }

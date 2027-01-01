@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.session;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
@@ -152,7 +153,7 @@ final class LiveGamePauseTest {
     private void playPauseTrigger(@Nullable String gameName, int triggerUpdateMilliseconds) throws IOException {
         byte[] mapData = appendPauseTrigger(LiveSessionScenario.readBottleneckScenario());
 
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             MeleeGameSetup setup = MeleeGameSetup.createUseMapSettings(mapData, PLAYER_NAME, ScrRaceIds.TERRAN, 0, MATCHED_PROFILE_SPEED);
 
             if (gameName != null) {

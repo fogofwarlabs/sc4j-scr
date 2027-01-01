@@ -15,16 +15,34 @@ public final class SavedGamePlayers {
      * The network player ID of a saved slot no player of the new game took.
      */
     public static final int ABSENT = -1;
+    /**
+     * The start slot of a lobby slot whose player takes no saved slot ({@link #getStartSlots()}).
+     */
+    public static final int NO_START_SLOT = 8;
+
+    /**
+     * @return the start slots of a lobby that puts no player into a saved slot
+     */
+    public static byte @NotNull [] createEmptyStartSlots() {
+        byte[] slots = new byte[PlayerTable.PLAYABLE_PLAYER_SLOTS];
+
+        Arrays.fill(slots, (byte) NO_START_SLOT);
+
+        return slots;
+    }
+
 
     private final int @NotNull [] playerIds;
     private final @NotNull String @NotNull [] names;
+    private byte @NotNull [] startSlots;
 
     /**
      * Creates a {@link SavedGamePlayers} instance in which no saved slot has a player yet.
      */
     public SavedGamePlayers() {
-        this.playerIds = new int[PlayerTable.PLAYABLE_PLAYER_SLOTS];
-        this.names     = new String[PlayerTable.PLAYABLE_PLAYER_SLOTS];
+        this.playerIds  = new int[PlayerTable.PLAYABLE_PLAYER_SLOTS];
+        this.names      = new String[PlayerTable.PLAYABLE_PLAYER_SLOTS];
+        this.startSlots = createEmptyStartSlots();
 
         Arrays.fill(this.playerIds, ABSENT);
         Arrays.fill(this.names, "");
@@ -44,6 +62,23 @@ public final class SavedGamePlayers {
      */
     public @NotNull String getName(int slot) {
         return this.names[slot];
+    }
+
+    /**
+     * @return a copy of the saved slot of the player or computer in each of the eight lobby slots, {@link #NO_START_SLOT} for none, as
+     *         the start command of the room carries them
+     */
+    public byte @NotNull [] getStartSlots() {
+        return this.startSlots.clone();
+    }
+
+    /**
+     * Sets the player bytes of the room's start command.
+     *
+     * @param startSlots the saved slot of the player or computer in each of the eight lobby slots, {@link #NO_START_SLOT} for none, copied
+     */
+    public void setStartSlots(byte @NotNull [] startSlots) {
+        this.startSlots = Arrays.copyOf(startSlots, PlayerTable.PLAYABLE_PLAYER_SLOTS);
     }
 
     /**

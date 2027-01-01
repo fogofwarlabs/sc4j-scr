@@ -5,9 +5,9 @@ import org.jetbrains.annotations.NotNull;
 import java.util.Locale;
 
 /**
- * One chat text of another player as a chat surface shows it ({@link ScrTextPresenter#presentChat}). The client asks its presenter once per
+ * One chat text of another player as a chat surface shows it ({@link ScrTextPresenter#presentChat}). The client calls its presenter once per
  * written line; every view of the same line, such as the logs of one channel entry or the message area and the chat history of one game
- * line, shares the answer.
+ * line, shares the result.
  */
 public final class ScrChatText {
     private final @NotNull String text;

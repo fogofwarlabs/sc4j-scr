@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.ai;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
@@ -13,10 +14,7 @@ import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.fogofwarlabs.sc4j.scr.game.terrain.GameMap;
 import org.fogofwarlabs.sc4j.scr.game.terrain.TerrainContours;
-import org.fogofwarlabs.sc4j.scr.game.test.GameResourcesExtension;
-import org.fogofwarlabs.sc4j.scr.game.test.GameTestResources;
-import org.fogofwarlabs.sc4j.scr.game.test.InstallationTestResources;
-import org.fogofwarlabs.sc4j.scr.game.test.SharedReplayRunScenario;
+import org.fogofwarlabs.sc4j.scr.game.test.*;
 import org.fogofwarlabs.sc4j.scr.game.unit.*;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -139,10 +137,6 @@ final class ComputerPlayerPhaseTest {
      * The elapsed trigger clock ticks of the scheduler updates.
      */
     private static final int @NotNull [] SCHEDULER_CLOCKS = {0, 359, 360, 4500, -1};
-    /**
-     * The seed of the scheduler state hashes.
-     */
-    private static final int STATE_HASH_SEED = 123;
 
     private static final int MILITARY_RECORD_SIZE = 0x14;
     private static final int GUARD_RECORD_SIZE = 0x20;
@@ -280,7 +274,7 @@ final class ComputerPlayerPhaseTest {
      */
     private static @NotNull GameData getGameData() throws IOException {
         if (saveGameData == null) {
-            saveGameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute());
+            saveGameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute());
         }
 
         return saveGameData;
@@ -371,7 +365,7 @@ final class ComputerPlayerPhaseTest {
         byte[] capture = GameTestResources.readNativeCapture(GameTestResources.CAPTURE_COMPUTER_PHASE_SCHEDULER, SCHEDULER_CAPTURE_HASH);
         ByteBuffer expected = ByteBuffer.wrap(capture).order(ByteOrder.LITTLE_ENDIAN);
 
-        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute());
+        try (CascStorage storage = CascStorage.open(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute());
              GameData gameData = GameData.load(storage)) {
             TerrainTileset terrain = TerrainTileset.load(storage, SCHEDULER_TILESET);
             GameMap map = new GameMap(SCHEDULER_MAP_SIZE, SCHEDULER_MAP_SIZE, 0, new int[SCHEDULER_MAP_SIZE * SCHEDULER_MAP_SIZE],
@@ -462,7 +456,7 @@ final class ComputerPlayerPhaseTest {
                                                                      counters,
                                                                      new int[PlayerTable.PLAYABLE_PLAYER_SLOTS]);
 
-        int initialHash = schedulerPhase.computeStateHash(STATE_HASH_SEED);
+        long initialHash = StateHashTestUtils.compute(schedulerPhase::contributeStateHash);
 
         counters[0] = -1;
 
@@ -471,7 +465,7 @@ final class ComputerPlayerPhaseTest {
         snapshot[1] = -1;
 
         Assertions.assertArrayEquals(new int[]{60, 15, 6, 0, 1, 2499, 3, 4}, schedulerPhase.getCounterSnapshot());
-        Assertions.assertEquals(initialHash, schedulerPhase.computeStateHash(STATE_HASH_SEED));
+        Assertions.assertEquals(initialHash, StateHashTestUtils.compute(schedulerPhase::contributeStateHash));
     }
 
     @RequiresInstallation
@@ -736,5 +730,26 @@ final class ComputerPlayerPhaseTest {
             Assertions.assertEquals(1017114206, game.getRandom().getState());
             Assertions.assertEquals(15312, game.getRandom().getTotalRandomCounts());
         });
+    }
+
+    /**
+     * A script run by a trigger gives a unit of a game without computer players a worker or building record.
+     */
+    @Test
+    void contribute_state_hash_should_follow_the_records_of_the_units_without_computer_players() {
+        Game game = Game.create(null, new GameMap(1, 1, 0, new int[1]), 0);
+        ComputerPlayerPhase phase = new ComputerPlayerPhase(game, 1, new int[SCHEDULER_COUNTER_COUNT], new int[PlayerTable.PLAYABLE_PLAYER_SLOTS]);
+        ComputerUnitRecord record = phase.getUnitRecord(ComputerUnitRecord.KIND_WORKER, 0);
+
+        game.setComputerPlayerPhase(phase);
+        game.getUnitSystem().initializeUnitPool(1);
+        game.getUnitSystem().requireUnitPool().getUnit(1).setComputerRecord(record);
+
+        long initial = StateHashTestUtils.compute(phase::contributeStateHash);
+
+        record.workerDelay++;
+
+        Assertions.assertFalse(phase.hasComputerPlayers());
+        Assertions.assertNotEquals(initial, StateHashTestUtils.compute(phase::contributeStateHash));
     }
 }

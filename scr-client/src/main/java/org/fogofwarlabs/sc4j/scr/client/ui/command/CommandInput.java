@@ -10,17 +10,14 @@ import org.fogofwarlabs.sc4j.scr.data.format.replay.*;
 import org.fogofwarlabs.sc4j.scr.data.type.button.ButtonAction;
 import org.fogofwarlabs.sc4j.scr.data.type.button.ButtonDefinition;
 import org.fogofwarlabs.sc4j.scr.game.extension.ScrButtonInput;
-import org.fogofwarlabs.sc4j.scr.game.extension.ScrGamePlugin;
+import org.fogofwarlabs.sc4j.scr.game.extension.ScrInputPlugin;
 import org.fogofwarlabs.sc4j.scr.game.order.UnitOrderEligibility;
 import org.fogofwarlabs.sc4j.scr.game.order.UnitSelection;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.presentation.CommandErrorEvents;
 import org.fogofwarlabs.sc4j.scr.game.replay.ScrCommandType;
 import org.fogofwarlabs.sc4j.scr.game.state.GameCheats;
-import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
-import org.fogofwarlabs.sc4j.scr.game.unit.UnitPool;
-import org.fogofwarlabs.sc4j.scr.game.unit.UnitQueries;
-import org.fogofwarlabs.sc4j.scr.game.unit.UnitRacesUtils;
+import org.fogofwarlabs.sc4j.scr.game.unit.*;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -303,7 +300,7 @@ public final class CommandInput {
     }
 
     /**
-     * Presses a command card slot. The game plugins see the press of an enabled button first ({@link ScrGamePlugin#onButtonInput}); a press a
+     * Presses a command card slot. The game plugins see the press of an enabled button first ({@link ScrInputPlugin#onButtonInput}); a press a
      * plugin consumes runs no action.
      *
      * @param slot   the slot from {@code 0} through {@code 8}
@@ -362,7 +359,7 @@ public final class CommandInput {
         }
 
         if (id == EGG_ADDON_CONTROL) {
-            Unit active = this.console.getSelection().getActiveUnit();
+            Unit active = this.console.getPanelSelection().getActiveUnit();
 
             if (active == null) {
                 return Result.IGNORED;
@@ -393,7 +390,7 @@ public final class CommandInput {
      */
     public @NotNull Result unload(@NotNull Unit loaded) {
         UnitPool pool = this.console.getView().getUnitSystem().getUnitPool();
-        Unit active = this.console.getSelection().getActiveUnit();
+        Unit active = this.console.getPanelSelection().getActiveUnit();
 
         if (pool == null || active == null || active.getOwnerIndex() != this.console.getPlayer()) {
             return Result.IGNORED;
@@ -408,7 +405,7 @@ public final class CommandInput {
 
     /**
      * Submits a targeting click, using the order fog-type rule, then clears the targeting mode. The targeting of a plugin target
-     * button hands the target to the game plugins instead ({@link ScrGamePlugin#onButtonInput}): a target a plugin consumes keeps the mode.
+     * button passes the target to the game plugins instead ({@link ScrInputPlugin#onButtonInput}): a target a plugin consumes keeps the mode.
      *
      * @param issuer    the issuer of the click
      * @param positionX the target map x coordinate
@@ -434,7 +431,7 @@ public final class CommandInput {
             return Result.COMMAND;
         }
 
-        int order = target != null ? mode.getUnitTargetOrder() : mode.getGroundTargetOrder();
+        int order = mode.getTargetOrder(target, fogType);
 
         if (order < 0) {
             return Result.IGNORED;
@@ -558,7 +555,7 @@ public final class CommandInput {
                 yield Result.INTERFACE;
             }
             case PLACEMENT -> {
-                Unit active = this.console.getSelection().getActiveUnit();
+                Unit active = this.console.getPanelSelection().getActiveUnit();
                 int unitType = value;
 
                 if (action == ButtonAction.PLACE_BEACON) {
@@ -635,7 +632,7 @@ public final class CommandInput {
      * @return {@code true} if the right click is acknowledged, {@code false} otherwise
      */
     public boolean checkRightClick(@Nullable Unit target) {
-        TargetValidation.Outcome outcome = TargetValidation.testRightClick(this.console.getView(), this.console.getSelection(), target);
+        TargetValidation.Outcome outcome = TargetValidation.testRightClick(this.console.getView(), this.console.getPanelSelection(), target);
 
         this.showTargetError(outcome);
 
@@ -665,18 +662,18 @@ public final class CommandInput {
      */
     public TargetValidation.@NotNull Click checkTargetClick(@Nullable Unit target, int fogType, int positionX, int positionY) {
         InterfaceMode mode = this.console.getMode();
-        int order = target != null ? mode.getUnitTargetOrder() : mode.getGroundTargetOrder();
+        int order = mode.getTargetOrder(target, fogType);
 
         if (order < 0) {
             return new TargetValidation.Click(CommandErrorEvents.NO_ERROR_TEXT, "", 0, true);
         }
 
         TargetValidation.Click click = TargetValidation.testTargetClick(this.console.getView(),
-                                                                        this.console.getSelection(),
+                                                                        this.console.getPanelSelection(),
                                                                         order,
                                                                         target, this.getTargetFogType(order, fogType),
                                                                         positionX, positionY);
-        Unit active = this.console.getSelection().getActiveUnit();
+        Unit active = this.console.getPanelSelection().getActiveUnit();
 
         if (click.getError() != CommandErrorEvents.NO_ERROR_TEXT && this.feedbackOutput != null && active != null &&
             active.getOwnerIndex() == this.console.getPlayer()) {
@@ -704,7 +701,7 @@ public final class CommandInput {
         }
 
         ScrGameView view = this.console.getView();
-        InterfaceSelection selection = this.console.getSelection();
+        SelectedUnits selection = this.console.getPanelSelection();
         boolean unlimited = (view.getCheatFlags() & GameCheats.THE_GATHERING) != 0;
 
         for (int slot = 0; slot < UnitSelection.MAXIMUM_SELECTED; slot++) {
@@ -728,7 +725,7 @@ public final class CommandInput {
                 continue;
             }
 
-            int cost = UnitQueries.toStoredPoints(view.requireGameData().getTechTypes().getEnergyCost(technology));
+            int cost = UnitEnergy.getTechnologyCost(view.requireGameData(), technology);
 
             if (unlimited || unit.getEnergy() >= cost) {
                 return true;
@@ -759,7 +756,7 @@ public final class CommandInput {
      * @throws NullPointerException if the world was built without game data
      */
     public boolean showPlacementError(int statTextId, boolean land) {
-        Unit active = this.console.getSelection().getActiveUnit();
+        Unit active = this.console.getPanelSelection().getActiveUnit();
 
         if (this.feedbackOutput == null || active == null || active.getOwnerIndex() != this.console.getPlayer()) {
             return false;
@@ -773,7 +770,7 @@ public final class CommandInput {
     }
 
     private boolean passesGate(int unitType) {
-        Unit active = this.console.getSelection().getActiveUnit();
+        Unit active = this.console.getPanelSelection().getActiveUnit();
         int owner = active != null ? active.getOwnerIndex() : this.console.getPlayer();
         ScrGameView view = this.console.getView();
 
@@ -788,7 +785,8 @@ public final class CommandInput {
         }
 
         if (this.feedbackOutput != null && owner == this.console.getPlayer()) {
-            int race = failure.getSoundRace(UnitRacesUtils.getSupplyRace(view.requireGameData().getUnitTypes(), unitType), this.console.getRace());
+            int race = failure.getSoundRace(UnitRacesUtils.getSupplyRace(view.requireGameData().getUnitTypes(), unitType),
+                                            view.getGameContext().getConsoleRace());
 
             this.feedbackOutput.show(failure.getTextId(race), failure.getSoundName(), race);
         }
@@ -808,7 +806,7 @@ public final class CommandInput {
         }
 
         if (action == ButtonAction.LIFT_OFF) {
-            Unit active = this.console.getSelection().getActiveUnit();
+            Unit active = this.console.getPanelSelection().getActiveUnit();
 
             if (active == null) {
                 return Result.IGNORED;
@@ -846,7 +844,7 @@ public final class CommandInput {
      * Finds whether any locally selected unit passes the game movement query.
      */
     private boolean hasSelectedMovableUnit() {
-        InterfaceSelection selection = this.console.getSelection();
+        SelectedUnits selection = this.console.getPanelSelection();
 
         for (int slot = 0; slot < InterfaceSelection.CAPACITY; slot++) {
             Unit unit = selection.getUnit(slot);
@@ -865,7 +863,7 @@ public final class CommandInput {
      * @return {@code true} if the active unit is a grounded building, {@code false} otherwise or without an active unit
      */
     private boolean isActiveUnitGroundedBuilding() {
-        Unit active = this.console.getSelection().getActiveUnit();
+        Unit active = this.console.getPanelSelection().getActiveUnit();
 
         return active != null && UnitQueries.isGroundedBuilding(active);
     }

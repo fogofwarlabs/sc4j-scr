@@ -29,10 +29,6 @@ public final class GameDisplayState {
      */
     private static final int STATISTICS_CHILD_COUNT = 57;
     /**
-     * The statistics root identity of a fresh replay.
-     */
-    private static final int INITIAL_STATISTICS_IDENTITY = 16;
-    /**
      * The SHA-256 digest of the supported statistics panel definition, whose fresh replay state this class holds.
      */
     private static final @NotNull String STATISTICS_DEFINITION_DIGEST = "91ab528ba760c255e970fe7b2e04c1ca311883ea6ee45c1f552492b7b9d93d09";
@@ -66,10 +62,6 @@ public final class GameDisplayState {
      * The mask of an unsigned BYTE control.
      */
     private static final int BYTE_MASK = 0xFF;
-    /**
-     * The multiplier that combines each retained value into the state hash.
-     */
-    private static final int HASH_MULTIPLIER = 31;
 
     /**
      * The initial flags retained on statistics children, alone or combined with additional flags.
@@ -280,7 +272,6 @@ public final class GameDisplayState {
     private @Nullable StatusButtonPanel statusButtonPanel;
     private int @Nullable [] replayButtonVisibilityCounters;
 
-    private long statisticsPanelIdentity;
     private int statisticsSecondaryDirty;
     private int @Nullable [] statisticsChildFlags;
 
@@ -322,7 +313,6 @@ public final class GameDisplayState {
         this.statusButtonPanel              = null;
         this.replayButtonVisibilityCounters = null;
 
-        this.statisticsPanelIdentity  = 0L;
         this.statisticsSecondaryDirty = 0;
         this.statisticsChildFlags     = null;
     }
@@ -338,6 +328,13 @@ public final class GameDisplayState {
         return new long[]{this.refreshPanelIdentity,
                           this.panelDirty, this.portraitRefresh, this.statisticsDirty,
                           this.tooltipControlIdentity, this.tooltipControlValue};
+    }
+
+    /**
+     * @return {@code true} if the display refresh is initialized, {@code false} otherwise
+     */
+    public boolean isDisplayRefreshInitialized() {
+        return this.displayRefreshInitialized;
     }
 
     /**
@@ -589,7 +586,7 @@ public final class GameDisplayState {
                                                       0, pointerX, pointerY,
                                                       StatusButtonPanel.REPLAY_ROOT_IDENTITY});
         this.initializeReplayDisplay(controls, new int[StatusButtonPanel.BUTTON_SLOT_COUNT]);
-        this.initializeEmptySelectionStatistics(INITIAL_STATISTICS_IDENTITY, FRESH_REPLAY_STATISTICS_CHILD_FLAGS, 0);
+        this.initializeEmptySelectionStatistics(FRESH_REPLAY_STATISTICS_CHILD_FLAGS, 0);
     }
 
     /**
@@ -629,19 +626,17 @@ public final class GameDisplayState {
     }
 
     /**
-     * Supplies the statistics root and the child flags after initialization.
+     * Supplies the child flags of the statistics panel after initialization.
      *
-     * @param rootIdentity   the nonzero statistics root identity
      * @param childFlags     the retained child flags in sibling order
      * @param secondaryDirty the secondary redraw flag
-     * @throws IllegalArgumentException if {@code rootIdentity} is {@code 0} or {@code childFlags} does not hold {@code 57} values
+     * @throws IllegalArgumentException if {@code childFlags} does not hold {@code 57} values
      */
-    public void initializeEmptySelectionStatistics(long rootIdentity, int @NotNull [] childFlags, int secondaryDirty) {
-        if (rootIdentity == 0 || childFlags.length != STATISTICS_CHILD_COUNT) {
-            throw Exceptions.newIllegalArgumentException("Native statistics panel requires a nonnull type-zero root and 57 child flags.");
+    public void initializeEmptySelectionStatistics(int @NotNull [] childFlags, int secondaryDirty) {
+        if (childFlags.length != STATISTICS_CHILD_COUNT) {
+            throw Exceptions.newIllegalArgumentException("Native statistics panel requires 57 child flags.");
         }
 
-        this.statisticsPanelIdentity  = rootIdentity;
         this.statisticsChildFlags     = childFlags.clone();
         this.statisticsSecondaryDirty = secondaryDirty & BYTE_MASK;
     }
@@ -674,75 +669,5 @@ public final class GameDisplayState {
 
         this.statisticsSecondaryDirty = 0;
         this.statisticsDirty          = 0;
-    }
-
-    /**
-     * Computes a hash of the retained display state in a fixed field order.
-     *
-     * @param hash the preceding diagnostic hash
-     * @return the hash including the retained display fields
-     */
-    public int computeStateHash(int hash) {
-        hash = HASH_MULTIPLIER * hash + (this.displayRefreshInitialized ? 1 : 0);
-
-        if (this.displayRefreshInitialized) {
-            hash = HASH_MULTIPLIER * hash + Long.hashCode(this.refreshPanelIdentity);
-            hash = HASH_MULTIPLIER * hash + Long.hashCode(this.panelDirty);
-            hash = HASH_MULTIPLIER * hash + Long.hashCode(this.portraitRefresh);
-            hash = HASH_MULTIPLIER * hash + Long.hashCode(this.statisticsDirty);
-            hash = HASH_MULTIPLIER * hash + Long.hashCode(this.tooltipControlIdentity);
-            hash = HASH_MULTIPLIER * hash + Long.hashCode(this.tooltipControlValue);
-        }
-
-        hash = HASH_MULTIPLIER * hash + (this.panelSelectionInitialized ? 1 : 0);
-
-        if (this.panelSelectionInitialized) {
-            hash = HASH_MULTIPLIER * hash + Long.hashCode(this.replayMode);
-            hash = HASH_MULTIPLIER * hash + Long.hashCode(this.selectionCount);
-            hash = HASH_MULTIPLIER * hash + Long.hashCode(this.selectedIdentity);
-            hash = HASH_MULTIPLIER * hash + Long.hashCode(this.currentButtonSet);
-            hash = HASH_MULTIPLIER * hash + Long.hashCode(this.fallbackButtonSet);
-            hash = HASH_MULTIPLIER * hash + Long.hashCode(this.displayedButtonSet);
-            hash = HASH_MULTIPLIER * hash + Long.hashCode(this.hoverIdentity);
-            hash = HASH_MULTIPLIER * hash + Long.hashCode(this.pointerX);
-            hash = HASH_MULTIPLIER * hash + Long.hashCode(this.pointerY);
-            hash = HASH_MULTIPLIER * hash + Long.hashCode(this.selectionPanelIdentity);
-        }
-
-        if (this.replayControlsInitialized) {
-            hash = HASH_MULTIPLIER * hash + this.paused;
-            hash = HASH_MULTIPLIER * hash + this.hideButtons;
-            hash = HASH_MULTIPLIER * hash + this.networkMode;
-            hash = HASH_MULTIPLIER * hash + this.localPlayer;
-            hash = HASH_MULTIPLIER * hash + this.participatingPlayerMask;
-            hash = HASH_MULTIPLIER * hash + this.speedSetting;
-            hash = HASH_MULTIPLIER * hash + this.replaySpeed;
-            hash = HASH_MULTIPLIER * hash + this.command;
-            hash = HASH_MULTIPLIER * hash + this.pauseMessage;
-        }
-
-        if (this.replayButtonVisibilityCounters != null) {
-            for (int value : this.replayButtonVisibilityCounters) {
-                hash = HASH_MULTIPLIER * hash + value;
-            }
-        }
-
-        hash = HASH_MULTIPLIER * hash + (this.statusButtonPanel == null ? 0 : 1);
-
-        if (this.statusButtonPanel != null) {
-            hash = this.statusButtonPanel.computeStateHash(hash);
-        }
-
-        hash = HASH_MULTIPLIER * hash + Long.hashCode(this.statisticsPanelIdentity);
-        hash = HASH_MULTIPLIER * hash + this.statisticsSecondaryDirty;
-        hash = HASH_MULTIPLIER * hash + (this.statisticsChildFlags == null ? 0 : 1);
-
-        if (this.statisticsChildFlags != null) {
-            for (int flags : this.statisticsChildFlags) {
-                hash = HASH_MULTIPLIER * hash + flags;
-            }
-        }
-
-        return hash;
     }
 }

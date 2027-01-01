@@ -8,6 +8,7 @@ import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.terrain.GameMap;
 import org.fogofwarlabs.sc4j.scr.game.terrain.TerrainContours;
 import org.fogofwarlabs.sc4j.scr.game.terrain.TerrainRegionLookupUtils;
+import org.fogofwarlabs.sc4j.scr.game.test.StateHashTestUtils;
 import org.fogofwarlabs.sc4j.scr.game.test.SystemSnapshotScenario;
 import org.fogofwarlabs.sc4j.scr.game.test.UnitTestUtils;
 import org.jetbrains.annotations.NotNull;
@@ -161,13 +162,13 @@ final class PathRequestTest {
         source.setRegion(LAST_ROUTE_SLOT, REGION_WORD);
         source.setWaypoint(LAST_ROUTE_SLOT, WAYPOINT);
 
-        Assertions.assertNotEquals(target.computeStateHash(0), source.computeStateHash(0));
+        Assertions.assertNotEquals(StateHashTestUtils.compute(target::contributeStateHash), StateHashTestUtils.compute(source::contributeStateHash));
 
         SystemSnapshotScenario.copySnapshot(new RequestPart(source), new RequestPart(target));
 
         Assertions.assertEquals(EXCLUSION_RECTANGLE, target.exclusionRectangle);
         Assertions.assertEquals(FULL_REGION_COUNT, target.fullRegionCount);
-        Assertions.assertEquals(source.computeStateHash(0), target.computeStateHash(0));
+        Assertions.assertEquals(StateHashTestUtils.compute(source::contributeStateHash), StateHashTestUtils.compute(target::contributeStateHash));
         Assertions.assertArrayEquals(SystemSnapshotScenario.captureSnapshot(new RequestPart(source)),
                                      SystemSnapshotScenario.captureSnapshot(new RequestPart(target)));
     }

@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.client.ui.portrait;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.engine.client.video.VideoClip;
 import org.fogofwarlabs.sc4j.engine.client.video.VideoClipDecoder;
 import org.fogofwarlabs.sc4j.scr.content.ScrAddedGraphics;
@@ -87,7 +88,7 @@ final class PortraitPlayerTest {
 
         Assertions.assertEquals(PortdataDat.PORTRAIT_COUNT, portrait);
 
-        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (CascStorage storage = CascStorage.open(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             ScrResourceProvider resources = ScrResourceProvider.borrow(storage);
             PortraitPlayer player = new PortraitPlayer(TestWorkUtils.getScope(), resources, PortraitTables.load(resources), decoder);
             Object unit = new Object();

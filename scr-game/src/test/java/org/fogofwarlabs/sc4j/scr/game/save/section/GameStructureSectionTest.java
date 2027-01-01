@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.save.section;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.engine.map.WorldRegion;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
@@ -49,7 +50,7 @@ final class GameStructureSectionTest {
 
     @Test
     void restore_should_change_a_location_once_for_each_changed_bound() throws IOException {
-        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData data = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             ReplayRuntime runtime = RunningGameScenario.start(data);
             SaveGameContext context = new SaveGameContext(runtime, null);
             ScrTriggerContext triggers = runtime.getGame().getTriggerContext();

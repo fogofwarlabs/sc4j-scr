@@ -87,7 +87,7 @@ public final class ScrHarvestSystem implements HarvestSystem {
      */
     @Override
     public void setResources(org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit container, @NotNull ResourceKind kind, int amount) {
-        ResourceKind held = this.getResourceKind(container);
+        ResourceKind held = this.findResourceKind(container);
 
         if (held != kind || amount < 0) {
             throw Exceptions.newIllegalArgumentException("The container {0} cannot hold {1} of {2}.", container.getIndex(), amount, kind);
@@ -118,7 +118,7 @@ public final class ScrHarvestSystem implements HarvestSystem {
      * @throws IllegalStateException    if the system is not attached
      */
     @Override
-    public @Nullable ResourceKind getResourceKind(org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit container) {
+    public @Nullable ResourceKind findResourceKind(org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit container) {
         return findContainerKind(this.requireGame().getBaseType(Unit.of(container)));
     }
 
@@ -132,7 +132,7 @@ public final class ScrHarvestSystem implements HarvestSystem {
      */
     @Override
     public int getResourceAmount(org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit container) {
-        return this.getResourceKind(container) != null ? Unit.of(container).getResources() : 0;
+        return this.findResourceKind(container) != null ? Unit.of(container).getResources() : 0;
     }
 
     /**
@@ -143,7 +143,7 @@ public final class ScrHarvestSystem implements HarvestSystem {
      * @throws IllegalArgumentException if the unit is not an SC:R unit
      */
     @Override
-    public @Nullable ResourceKind getCarriedKind(org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit worker) {
+    public @Nullable ResourceKind findCarriedKind(org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit worker) {
         int flags = Unit.of(worker).getCarryingFlags();
 
         if ((flags & CarryingFlags.MINERALS) != 0) {
@@ -162,7 +162,7 @@ public final class ScrHarvestSystem implements HarvestSystem {
      */
     @Override
     public int getCarriedAmount(org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit worker) {
-        return this.getCarriedKind(worker) != null ? Unit.of(worker).getCarriedResourceAmount() : 0;
+        return this.findCarriedKind(worker) != null ? Unit.of(worker).getCarriedResourceAmount() : 0;
     }
 
     /**
@@ -215,7 +215,7 @@ public final class ScrHarvestSystem implements HarvestSystem {
      * @throws IllegalStateException    if the system is not attached
      */
     @Override
-    public org.fogofwarlabs.sc4j.engine.entity.@Nullable Unit getGatherTarget(org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit worker) {
+    public org.fogofwarlabs.sc4j.engine.entity.@Nullable Unit findGatherTarget(org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit worker) {
         Unit container = Unit.of(worker).getGatherTarget();
 
         return container != null && container.isInGame() && this.getResourceAmount(container) > 0 ? container : null;
@@ -296,7 +296,7 @@ public final class ScrHarvestSystem implements HarvestSystem {
      * @return {@code true} if the unit is a container of the searched kind with resources that the filter accepts, {@code false} otherwise
      */
     private boolean isSearchedContainer(org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit candidate) {
-        ResourceKind held = this.getResourceKind(candidate);
+        ResourceKind held = this.findResourceKind(candidate);
         ResourceKind kind = this.searchedKind;
 
         return held != null && (kind == null || held == kind) && Unit.of(candidate).getResources() > 0 && this.searchedFilter.accepts(candidate);

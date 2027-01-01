@@ -3,8 +3,11 @@ package org.fogofwarlabs.sc4j.scr.game.presentation;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
+import org.fogofwarlabs.sc4j.scr.game.player.LocalPlayerIds;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTypes;
 import org.fogofwarlabs.sc4j.scr.game.presentation.MessageLines.TextLayout;
+import org.fogofwarlabs.sc4j.scr.game.state.Game;
+import org.fogofwarlabs.sc4j.scr.game.terrain.GameMap;
 import org.fogofwarlabs.sc4j.scr.game.test.GameTestResources;
 import org.fogofwarlabs.sc4j.scr.game.test.PlayerProgressTestUtils;
 import org.fogofwarlabs.sc4j.scr.game.test.SystemSnapshotScenario;
@@ -491,8 +494,9 @@ final class MessageLinesTest {
         for (int end = 0; end < SCREEN_COUNT; end++) {
             MessageLines lines = createChatLines();
             boolean senderScreen = end == SENDER_SCREEN;
+            int localPlayer = senderScreen ? FIRST_PLAYER : SECOND_PLAYER;
 
-            lines.setLocalPlayer(senderScreen ? FIRST_PLAYER : SECOND_PLAYER);
+            lines.setLocalPlayerIds(new LocalPlayerIds(localPlayer, localPlayer));
 
             lines.writeChat(FIRST_PLAYER, "gg".getBytes(StandardCharsets.UTF_8));
 
@@ -512,7 +516,7 @@ final class MessageLinesTest {
     void write_chat_should_show_whisper_sender_its_name_with_local_text_code() {
         MessageLines lines = createChatLines();
 
-        lines.setLocalPlayer(SECOND_PLAYER);
+        lines.setLocalPlayerIds(new LocalPlayerIds(SECOND_PLAYER, SECOND_PLAYER));
 
         lines.writeChat(SECOND_PLAYER, "psst".getBytes(StandardCharsets.UTF_8));
 
@@ -581,7 +585,7 @@ final class MessageLinesTest {
         List<byte[]> chatLines = new ArrayList<>();
         List<byte[]> textLines = new ArrayList<>();
 
-        lines.setLocalPlayer(SECOND_PLAYER);
+        lines.setLocalPlayerIds(new LocalPlayerIds(SECOND_PLAYER, SECOND_PLAYER));
         lines.setChatListener((line, style, color, sender, textStart, source) -> {
             chatLines.add(line);
             written.add(sender + " " + textStart + " " + source + " " + new String(line, textStart, line.length - textStart, StandardCharsets.UTF_8));
@@ -635,6 +639,27 @@ final class MessageLinesTest {
         Assertions.assertEquals("[1팀]Alpha: go", new String(lines.getLine(FIRST_LINE), StandardCharsets.UTF_8));
     }
 
+    @Test
+    void write_chat_should_follow_the_replay_flag_of_the_game_at_each_line() {
+        Game game = Game.create(null, new GameMap(1, 1, 0, new int[1]), 0);
+        MessageLines lines = game.getInterfaceLink().getMessageLines();
+
+        lines.setLayout(SINGLE_LINE);
+        lines.setHostClock(() -> 0);
+        lines.setPlayerNames(encodeNames("Alpha", "Bravo"));
+        lines.setNameColors(slot -> CUSTOM_COLOR);
+
+        game.setReplayFlag(1);
+        lines.writeChat(FIRST_PLAYER, "gg".getBytes(StandardCharsets.UTF_8));
+
+        Assertions.assertEquals(NO_PLAYER_COLOR, lines.getColor(FIRST_LINE));
+
+        game.setReplayFlag(0);
+        lines.writeChat(FIRST_PLAYER, "gg".getBytes(StandardCharsets.UTF_8));
+
+        Assertions.assertEquals(CUSTOM_COLOR, lines.getColor(WRAPPED_LINE));
+    }
+
     /**
      * Checks that replay chat omits inline colour codes and player colours.
      */
@@ -642,7 +667,7 @@ final class MessageLinesTest {
     void write_chat_should_omit_color_code_in_replay_playback() {
         MessageLines lines = createChatLines();
 
-        lines.setReplayPlayback(true);
+        lines.setReplayFlag(() -> true);
 
         lines.writeChat(FIRST_PLAYER, "gg".getBytes(StandardCharsets.UTF_8));
 
@@ -655,7 +680,7 @@ final class MessageLinesTest {
         MessageLines lines = createChatLines();
 
         lines.setPlayerNames(new byte[][]{CONTROL_NAME, "x".repeat(NAME_TABLE_LIMIT).getBytes(StandardCharsets.US_ASCII)});
-        lines.setLocalPlayer(SECOND_PLAYER);
+        lines.setLocalPlayerIds(new LocalPlayerIds(SECOND_PLAYER, SECOND_PLAYER));
 
         lines.writeChat(FIRST_PLAYER, "gg".getBytes(StandardCharsets.US_ASCII));
         lines.writeChat(SECOND_PLAYER, "gg".getBytes(StandardCharsets.US_ASCII));
@@ -671,7 +696,7 @@ final class MessageLinesTest {
         MessageLines lines = createChatLines();
 
         lines.setPlayerNames(new byte[][]{CONTROL_NAME, "x".repeat(NAME_TABLE_LIMIT).getBytes(StandardCharsets.US_ASCII)});
-        lines.setReplayPlayback(true);
+        lines.setReplayFlag(() -> true);
 
         lines.writeChat(FIRST_PLAYER, "gg".getBytes(StandardCharsets.US_ASCII));
         lines.writeChat(SECOND_PLAYER, "gg".getBytes(StandardCharsets.US_ASCII));
@@ -687,7 +712,7 @@ final class MessageLinesTest {
         lines.setObserverNames(encodeNames("Watcher", "Viewer"));
         lines.setStatusTexts(createObserverTexts());
         lines.setTeamForceNames(slot -> "1팀");
-        lines.setLocalPlayer(FIRST_OBSERVER);
+        lines.setLocalPlayerIds(new LocalPlayerIds(FIRST_OBSERVER, FIRST_OBSERVER));
 
         lines.writeChat(FIRST_OBSERVER, "hi".getBytes(StandardCharsets.US_ASCII));
         lines.writeChat(SECOND_OBSERVER, "yo".getBytes(StandardCharsets.US_ASCII));
@@ -710,7 +735,7 @@ final class MessageLinesTest {
         MessageLines lines = createChatLines();
 
         lines.setObserverNames(encodeNames("Watcher"));
-        lines.setReplayPlayback(true);
+        lines.setReplayFlag(() -> true);
 
         lines.writeChat(FIRST_OBSERVER, "gg".getBytes(StandardCharsets.US_ASCII));
 

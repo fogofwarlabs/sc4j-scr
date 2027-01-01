@@ -15,17 +15,11 @@ import org.fogofwarlabs.sc4j.scr.game.frame.UnitPhase;
 import org.fogofwarlabs.sc4j.scr.game.map.MapStringSection;
 import org.fogofwarlabs.sc4j.scr.game.map.MapUnitLoader;
 import org.fogofwarlabs.sc4j.scr.game.order.UnitSelection;
-import org.fogofwarlabs.sc4j.scr.game.player.Player;
-import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
-import org.fogofwarlabs.sc4j.scr.game.player.ProductionStatistics;
-import org.fogofwarlabs.sc4j.scr.game.player.StartLocation;
+import org.fogofwarlabs.sc4j.scr.game.player.*;
 import org.fogofwarlabs.sc4j.scr.game.presentation.MessageLines;
 import org.fogofwarlabs.sc4j.scr.game.presentation.ObserverOverlay;
 import org.fogofwarlabs.sc4j.scr.game.resource.ResourceAreas;
-import org.fogofwarlabs.sc4j.scr.game.state.Game;
-import org.fogofwarlabs.sc4j.scr.game.state.GameData;
-import org.fogofwarlabs.sc4j.scr.game.state.GameSetup;
-import org.fogofwarlabs.sc4j.scr.game.state.VictoryCondition;
+import org.fogofwarlabs.sc4j.scr.game.state.*;
 import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerContext;
 import org.fogofwarlabs.sc4j.scr.game.visibility.MapVisibility;
 import org.jetbrains.annotations.NotNull;
@@ -207,6 +201,7 @@ public final class ReplayStartup {
         this.game = game;
 
         MessageLines messageLines = this.game.getInterfaceLink().getMessageLines();
+        GameContext gameContext = this.game.getGameContext();
 
         try {
             messageLines.setMapStrings(mapFile.getStrings());
@@ -221,11 +216,10 @@ public final class ReplayStartup {
             messageLines.setMapStrings(null);
         }
 
-        this.game.getGameContext().setGameHeaderSection(replay.getHeaderSection());
+        ReplayLoaderUtils.storeMapTexts(gameContext, mapFile, messageLines.getMapStringSection());
+        gameContext.setGameHeaderSection(this.initialization.createGameHeaderSection(replay));
         messageLines.setPlayerNames(replay.getPlayerNameBytes());
         messageLines.setMultiplayerSession(this.initialization.isMultiplayerSession());
-        messageLines.setReplayPlayback(!this.initialization.isLive());
-        messageLines.setLocalPlayer(this.initialization.isLive() ? this.initialization.getLocalPlayer() : -1);
 
         int[] startPositions = new int[MapUnitLoader.START_POSITIONS_SIZE];
         int[] playerTypes = new int[PlayerTable.PLAYABLE_PLAYER_SLOTS];
@@ -348,8 +342,8 @@ public final class ReplayStartup {
     }
 
     /**
-     * Creates a {@link ScrTriggerContext} instance with the classic triggers initialized from the player outcomes, the map's triggers,
-     * locations and unit properties, and the victory condition's triggers.
+     * Creates a {@link ScrTriggerContext} instance with the memory layout of the game data ({@link GameData#getMemoryLayout()}) and the classic
+     * triggers initialized from the player outcomes, the map's triggers, locations and unit properties, and the victory condition's triggers.
      *
      * @param playerOutcomes      the outcome bytes of the eight players
      * @param decodedSessionState the decoded session state
@@ -365,7 +359,8 @@ public final class ReplayStartup {
             throw Exceptions.newIllegalArgumentException("Replay trigger outcomes require eight players.");
         }
 
-        ScrTriggerContext triggers = new ScrTriggerContext();
+        ScrTriggerContext triggers = new ScrTriggerContext(this.game.requireGameData().getMemoryLayout(),
+                                                           this.game.getInterfaceLink().getColorTables());
         Player[] triggerPlayers = new Player[PlayerTable.PLAYABLE_PLAYER_SLOTS];
 
         for (int player = 0; player < triggerPlayers.length; player++) {
@@ -373,8 +368,14 @@ public final class ReplayStartup {
             triggerPlayers[player].setVictoryState(playerOutcomes[player]);
         }
 
+        triggers.setTeamLeaders(this.teamLeaders);
+
         // The active-player walk visits the team leaders only in a multiplayer game; it decides the initially active players.
-        triggers.setTeamLeaders(this.initialization.isMultiplayerSession() ? this.teamLeaders : null);
+        if (!this.initialization.isMultiplayerSession()) {
+            triggers.setTeamWalk(false);
+        }
+
+        triggers.setReplayPlayer(this.initialization.getReplayLocalPlayer());
         triggers.initializeClassicPlayerRecords(triggerPlayers);
 
         for (byte[] locations : this.mapLocations) {
@@ -393,10 +394,20 @@ public final class ReplayStartup {
             triggers.loadAllPlayersResource(this.game.requireGameData().readInstalledFile(this.victoryTriggers));
         }
 
+        LocalPlayerIds localPlayerIds = this.game.getInterfaceLink().getLocalPlayerIds();
+
         triggers.setComputerPhase(this.game.getComputerPlayerPhase());
+        triggers.setLocalPlayerIds(localPlayerIds);
         triggers.initializeEvaluation(this.game.getPlayerTable().requireUnitAccounting(),
                                       this.game.getPlayerTable().requirePlayerRelations(),
                                       this.initialization.createTriggerEvaluationControls(decodedSessionState));
+
+        // The human of a replay is the player whose triggers it presents.
+        if (!this.initialization.isLive()) {
+            localPlayerIds.setLocalHuman(localPlayerIds.getLocalPlayer());
+        }
+
+        localPlayerIds.restoreActive();
 
         return triggers;
     }

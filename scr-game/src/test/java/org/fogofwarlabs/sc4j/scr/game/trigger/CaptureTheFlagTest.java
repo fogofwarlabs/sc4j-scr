@@ -1,6 +1,8 @@
 package org.fogofwarlabs.sc4j.scr.game.trigger;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
+import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.core.GameSettings;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
@@ -9,6 +11,7 @@ import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayFile;
 import org.fogofwarlabs.sc4j.scr.data.type.constant.ImageIds;
 import org.fogofwarlabs.sc4j.scr.data.type.constant.UnitTypeFlags;
+import org.fogofwarlabs.sc4j.scr.game.ability.UnitRescue;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameExecutionScope;
 import org.fogofwarlabs.sc4j.scr.game.player.Player;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
@@ -74,7 +77,7 @@ final class CaptureTheFlagTest {
 
     @BeforeAll
     static void loadGameData() throws Exception {
-        gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute());
+        gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute());
     }
 
     private static @NotNull Game startGame() throws Exception {
@@ -269,7 +272,14 @@ final class CaptureTheFlagTest {
             game.getUnitPositioning().move(worker, flag.getPositionX(), flag.getPositionY());
             setVictoryCondition(game, VictoryCondition.CAPTURE_THE_FLAG.getValue());
             lines.requireObservable();
+            game.getGameContext().setConsoleRace(ScrRaceIds.PROTOSS);
+
+            int firstSound = game.getUnitSounds().getCount();
+
             game.getUnitPowerups().updateIdle(flag, false, RunningGameScenario.INSTRUCTION_LIMIT);
+
+            Assertions.assertEquals(firstSound + 1, game.getUnitSounds().getCount());
+            Assertions.assertEquals(UnitRescue.RESCUE_SOUND + ScrRaceIds.PROTOSS, game.getUnitSounds().findValues(firstSound).getSoundId());
 
             Unit carrier = flag.getPowerupCarrier();
 

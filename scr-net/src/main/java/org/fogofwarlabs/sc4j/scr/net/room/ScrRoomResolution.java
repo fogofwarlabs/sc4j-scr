@@ -44,7 +44,7 @@ public final class ScrRoomResolution {
         List<LockstepPeer> observers = new ArrayList<>();
 
         for (RoomSlot slot : room.getSlots()) {
-            LockstepPeer peer = slot.getMember();
+            LockstepPeer peer = slot.findMember();
 
             if (peer != null && slot.getIndex() < ScrRoomTable.SLOT_COUNT) {
                 (slot.getIndex() < PlayerTable.PLAYABLE_PLAYER_SLOTS ? players : observers).add(peer);
@@ -185,7 +185,7 @@ public final class ScrRoomResolution {
      */
     public @NotNull MeleeGameSetup createGameSetup(byte @NotNull [] mapData, @NotNull LockstepPeer localPeer, int turnRate, boolean expansion) throws IOException {
         ScrLobbyOptions options = ScrLobbyOptions.read(this.room.getOptions());
-        RoomMember host = this.room.getHost();
+        RoomMember host = this.room.findHost();
         MeleeGameSetup game = MeleeGameSetup.createNetwork(mapData, host == null ? "" : host.getName(),
                                                            this.createResolutionTable(), this.createResolutionOptions(),
                                                            this.table.getOptions().createTemplate(),

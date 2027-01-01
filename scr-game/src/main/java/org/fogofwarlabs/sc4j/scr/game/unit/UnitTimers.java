@@ -160,9 +160,9 @@ public final class UnitTimers {
 
         int abilityFlags = units.getFlags(unitType);
         int hitPoints = unit.getHitPoints();
-        int maximumHitPoints = this.game.getUnitHealth().getMaximumHitPoints(unit);
 
-        if ((abilityFlags & UnitTypeFlags.REGENERATES_HIT_POINTS) != 0 && hitPoints > 0 && hitPoints != maximumHitPoints) {
+        if ((abilityFlags & UnitTypeFlags.REGENERATES_HIT_POINTS) != 0 && hitPoints > 0 &&
+            hitPoints != this.game.getUnitHealth().getMaximumHitPoints(unit)) {
             this.game.getUnitHealth().setHitPoints(unit, hitPoints + HIT_POINT_REGENERATION, instructionLimit);
         }
 

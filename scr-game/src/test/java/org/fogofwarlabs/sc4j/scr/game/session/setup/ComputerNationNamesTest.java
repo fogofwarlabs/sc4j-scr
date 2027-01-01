@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.session.setup;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
 import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
@@ -25,7 +26,7 @@ final class ComputerNationNamesTest {
     @Test
     void resolve_should_name_computers_by_race_and_color_entry() throws IOException {
         Path mapPath = ExternalInput.INSTALLATION.resolveFile(ExternalInput.MAPS_FOLDER, "(4)Lost Civilization.scm");
-        byte[] mapData = MpqArchive.open(mapPath).readFile("staredit\\scenario.chk");
+        byte[] mapData = MpqArchive.open(LocalFile.of(mapPath)).readFile("staredit\\scenario.chk");
         MeleeGameSetup setup = new MeleeGameSetup(mapData,
                                                   PLAYER_NAME, ScrRaceIds.TERRAN, 0,
                                                   new int[]{ScrRaceIds.ZERG, ScrRaceIds.PROTOSS},

@@ -12,6 +12,7 @@ import org.fogofwarlabs.sc4j.scr.game.sprite.SpritePool;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.terrain.GameMap;
 import org.fogofwarlabs.sc4j.scr.game.test.GameTestResources;
+import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.DrawnSpriteRows;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitPool;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitStatusFlags;
@@ -206,7 +207,7 @@ final class SpriteDrawOrderTest {
 
         SpriteDrawOrder order = new SpriteDrawOrder();
 
-        Assertions.assertEquals(6, order.collect(pool, 0, VIEW_HEIGHT, MAP_HEIGHT, createGameVision(ALL_PLAYERS_VISION)));
+        Assertions.assertEquals(6, order.collect(pool, 0, VIEW_HEIGHT, MAP_HEIGHT, createGameVision(ALL_PLAYERS_VISION), new DrawnSpriteRows()));
 
         int firstTie = Math.min(upperGround.getPoolIndex(), doodad.getPoolIndex());
         int secondTie = Math.max(upperGround.getPoolIndex(), doodad.getPoolIndex());
@@ -227,7 +228,7 @@ final class SpriteDrawOrderTest {
         Sprite wrapped = createLinkedSprite(pool, 15, 500, WRAPPED_ELEVATION, 0);
         SpriteDrawOrder order = new SpriteDrawOrder();
 
-        Assertions.assertEquals(2, order.collect(pool, 0, VIEW_HEIGHT, MAP_HEIGHT, createGameVision(ALL_PLAYERS_VISION)));
+        Assertions.assertEquals(2, order.collect(pool, 0, VIEW_HEIGHT, MAP_HEIGHT, createGameVision(ALL_PLAYERS_VISION), new DrawnSpriteRows()));
         Assertions.assertEquals(wrapped.getPoolIndex(), order.getPoolIndex(0), "elevation 32 sorts as elevation 0");
         Assertions.assertEquals(ground.getPoolIndex(), order.getPoolIndex(1));
     }
@@ -244,7 +245,7 @@ final class SpriteDrawOrderTest {
         lowerIndex.setRawDimensions(higherIndex.getPoolIndex(), 0, 0);
         higherIndex.setRawDimensions(lowerIndex.getPoolIndex(), 0, 0);
 
-        Assertions.assertEquals(2, order.collect(pool, 0, VIEW_HEIGHT, MAP_HEIGHT, createGameVision(ALL_PLAYERS_VISION)));
+        Assertions.assertEquals(2, order.collect(pool, 0, VIEW_HEIGHT, MAP_HEIGHT, createGameVision(ALL_PLAYERS_VISION), new DrawnSpriteRows()));
         Assertions.assertEquals(higherIndex.getPoolIndex(), order.getPoolIndex(0), "the lower reserved WORD is drawn first");
         Assertions.assertEquals(lowerIndex.getPoolIndex(), order.getPoolIndex(1));
     }
@@ -256,7 +257,7 @@ final class SpriteDrawOrderTest {
         Sprite high = createLinkedSprite(pool, 1, 40, HIGH_ELEVATION, 0);
         SpriteDrawOrder order = new SpriteDrawOrder();
 
-        Assertions.assertEquals(2, order.collect(pool, 0, VIEW_HEIGHT, MAP_HEIGHT, createGameVision(ALL_PLAYERS_VISION)));
+        Assertions.assertEquals(2, order.collect(pool, 0, VIEW_HEIGHT, MAP_HEIGHT, createGameVision(ALL_PLAYERS_VISION), new DrawnSpriteRows()));
         Assertions.assertEquals(high.getPoolIndex(), order.getPoolIndex(0));
         Assertions.assertEquals(negative.getPoolIndex(), order.getPoolIndex(1), "a negative position fills the high key bits");
     }
@@ -272,7 +273,7 @@ final class SpriteDrawOrderTest {
         upper.setRawDimensions(2, 0, 0);
         lower.setRawDimensions(1, 0, 0);
 
-        Assertions.assertEquals(3, order.collect(pool, 0, VIEW_HEIGHT, MAP_HEIGHT, createGameVision(ALL_PLAYERS_VISION)));
+        Assertions.assertEquals(3, order.collect(pool, 0, VIEW_HEIGHT, MAP_HEIGHT, createGameVision(ALL_PLAYERS_VISION), new DrawnSpriteRows()));
         Assertions.assertEquals(air.getPoolIndex(), order.getPoolIndex(0), "elevation -1 is stored as 255 and sorts above the air");
         Assertions.assertEquals(lower.getPoolIndex(), order.getPoolIndex(1), "elevation 255 ignores the position");
         Assertions.assertEquals(upper.getPoolIndex(), order.getPoolIndex(2));
@@ -290,7 +291,7 @@ final class SpriteDrawOrderTest {
         second.setRawDimensions(0, 0, 0);
         third.setRawDimensions(0, 0, 0);
 
-        Assertions.assertEquals(3, order.collect(pool, 0, VIEW_HEIGHT, MAP_HEIGHT, createGameVision(ALL_PLAYERS_VISION)));
+        Assertions.assertEquals(3, order.collect(pool, 0, VIEW_HEIGHT, MAP_HEIGHT, createGameVision(ALL_PLAYERS_VISION), new DrawnSpriteRows()));
         Assertions.assertEquals(second.getPoolIndex(), order.getPoolIndex(0));
         Assertions.assertEquals(third.getPoolIndex(), order.getPoolIndex(1));
         Assertions.assertEquals(first.getPoolIndex(), order.getPoolIndex(2));
@@ -307,7 +308,8 @@ final class SpriteDrawOrderTest {
         Sprite lastRow = createLinkedSprite(pool, 63, 63 * TILE_SIZE + 16, GROUND_ELEVATION, 0);
         SpriteDrawOrder order = new SpriteDrawOrder();
 
-        Assertions.assertEquals(2, order.collect(pool, 10, VIEW_HEIGHT, SMALL_MAP_HEIGHT, createGameVision(ALL_PLAYERS_VISION)));
+        Assertions.assertEquals(2,
+                                order.collect(pool, 10, VIEW_HEIGHT, SMALL_MAP_HEIGHT, createGameVision(ALL_PLAYERS_VISION), new DrawnSpriteRows()));
         Assertions.assertEquals(firstRow.getPoolIndex(), order.getPoolIndex(0));
         Assertions.assertEquals(lastRow.getPoolIndex(), order.getPoolIndex(1), "the window reaches the last map row");
     }
@@ -322,7 +324,7 @@ final class SpriteDrawOrderTest {
 
         hidden.setFlags(Sprite.FLAG_HIDDEN);
 
-        int count = order.collect(pool, 0, VIEW_HEIGHT, MAP_HEIGHT, createGameVision(FIRST_PLAYER_VISION));
+        int count = order.collect(pool, 0, VIEW_HEIGHT, MAP_HEIGHT, createGameVision(FIRST_PLAYER_VISION), new DrawnSpriteRows());
 
         Assertions.assertEquals(2, count);
         Assertions.assertTrue(isCollected(order, count, hidden), "a hidden sprite the view sees is drawn");
@@ -344,7 +346,7 @@ final class SpriteDrawOrderTest {
                             createOwnedSprite(pool, LAST_HIGH_REPLAY_SPRITE + 1, FOURTH_PLAYER, FOURTH_PLAYER_VISION)};
         SpriteDrawOrder order = new SpriteDrawOrder();
 
-        int count = order.collect(pool, 0, VIEW_HEIGHT, MAP_HEIGHT, createReplayVision(false));
+        int count = order.collect(pool, 0, VIEW_HEIGHT, MAP_HEIGHT, createReplayVision(false), new DrawnSpriteRows());
 
         Assertions.assertEquals(drawn.length, count);
 
@@ -357,7 +359,7 @@ final class SpriteDrawOrderTest {
         }
 
         Assertions.assertEquals(0,
-                                order.collect(pool, 0, VIEW_HEIGHT, MAP_HEIGHT, createGameVision(FIRST_PLAYER_VISION)),
+                                order.collect(pool, 0, VIEW_HEIGHT, MAP_HEIGHT, createGameVision(FIRST_PLAYER_VISION), new DrawnSpriteRows()),
                                 "a game view draws only the sprites its vision sees");
     }
 
@@ -368,10 +370,10 @@ final class SpriteDrawOrderTest {
         Sprite player = createOwnedSprite(pool, UNIT_SPRITE, FOURTH_PLAYER, 0);
         SpriteDrawOrder order = new SpriteDrawOrder();
 
-        Assertions.assertEquals(1, order.collect(pool, 0, VIEW_HEIGHT, MAP_HEIGHT, createReplayVision(true)));
+        Assertions.assertEquals(1, order.collect(pool, 0, VIEW_HEIGHT, MAP_HEIGHT, createReplayVision(true), new DrawnSpriteRows()));
         Assertions.assertEquals(neutral.getPoolIndex(), order.getPoolIndex(0));
         Assertions.assertFalse(isCollected(order, 1, player));
-        Assertions.assertEquals(0, order.collect(pool, 0, VIEW_HEIGHT, MAP_HEIGHT, createReplayVision(false)));
+        Assertions.assertEquals(0, order.collect(pool, 0, VIEW_HEIGHT, MAP_HEIGHT, createReplayVision(false), new DrawnSpriteRows()));
     }
 
     @Test
@@ -384,7 +386,8 @@ final class SpriteDrawOrderTest {
 
         SpriteDrawOrder order = new SpriteDrawOrder();
 
-        Assertions.assertEquals(GROWTH_SPRITE_COUNT, order.collect(pool, 0, VIEW_HEIGHT, SMALL_MAP_HEIGHT, createGameVision(ALL_PLAYERS_VISION)));
+        Assertions.assertEquals(GROWTH_SPRITE_COUNT,
+                                order.collect(pool, 0, VIEW_HEIGHT, SMALL_MAP_HEIGHT, createGameVision(ALL_PLAYERS_VISION), new DrawnSpriteRows()));
 
         int previousKey = 0;
 
@@ -399,7 +402,7 @@ final class SpriteDrawOrderTest {
         Sprite moved = pool.getSprite(order.getPoolIndex(0));
 
         pool.relocate(moved, moved.getX(), 63 * TILE_SIZE + 30, SMALL_MAP_HEIGHT);
-        order.collect(pool, 0, VIEW_HEIGHT, SMALL_MAP_HEIGHT, createGameVision(ALL_PLAYERS_VISION));
+        order.collect(pool, 0, VIEW_HEIGHT, SMALL_MAP_HEIGHT, createGameVision(ALL_PLAYERS_VISION), new DrawnSpriteRows());
 
         Assertions.assertEquals(moved.getPoolIndex(),
                                 order.getPoolIndex(GROWTH_SPRITE_COUNT - 1),
@@ -434,7 +437,7 @@ final class SpriteDrawOrderTest {
 
                 Assertions.assertNotNull(sprites);
 
-                int count = order.collect(sprites, 0, VIEW_HEIGHT, game.getMap().getHeight(), game.getLocalVision());
+                int count = order.collect(sprites, 0, VIEW_HEIGHT, game.getMap().getHeight(), game.getLocalVision(), new DrawnSpriteRows());
 
                 for (Map.Entry<Unit, Unit> entry : builders.entrySet()) {
                     Sprite building = entry.getKey().getSpriteOrNull();
@@ -463,5 +466,37 @@ final class SpriteDrawOrderTest {
 
             Assertions.assertTrue(constructingChecks > 0 && completedChecks > 0, "the replay constructs and completes Supply Depots");
         }
+    }
+
+    @Test
+    void collect_should_combine_the_vision_of_the_counted_sprites_per_row() {
+        SpritePool pool = new SpritePool(ORDER_POOL_CAPACITY);
+        DrawnSpriteRows rows = new DrawnSpriteRows();
+        LocalVision vision = createGameVision(FOURTH_PLAYER_VISION);
+        boolean[] countedTypes = new boolean[LAST_HIGH_REPLAY_SPRITE];
+        SpriteDrawOrder order = new SpriteDrawOrder();
+
+        for (int row : new int[]{1, 2, 2, 3, SMALL_MAP_HEIGHT - 1}) {
+            Sprite sprite = createLinkedSprite(pool, row, row * TILE_SIZE, GROUND_ELEVATION, 0);
+
+            sprite.setSpriteTypeId(row == 3 ? INSIDE_LOW_REPLAY_SPRITE : UNIT_SPRITE);
+        }
+
+        countedTypes[UNIT_SPRITE] = true;
+
+        order.collect(pool, 0, TILE_SIZE, SMALL_MAP_HEIGHT, vision, rows);
+
+        Assertions.assertEquals(0, rows.getRows()[1], "Nothing is counted before the rows are read.");
+
+        rows.startCounting(countedTypes);
+        order.collect(pool, 0, TILE_SIZE, SMALL_MAP_HEIGHT, vision, rows);
+        rows.getRows()[SMALL_MAP_HEIGHT] = FIRST_PLAYER_VISION;
+        order.collect(pool, 0, 1, SMALL_MAP_HEIGHT, vision, rows);
+
+        Assertions.assertEquals(FOURTH_PLAYER_VISION, rows.getRows()[1]);
+        Assertions.assertEquals(0, rows.getRows()[2], "Two sprites of a row cancel out.");
+        Assertions.assertEquals(0, rows.getRows()[3], "Another sprite type is not counted.");
+        Assertions.assertEquals(0, rows.getRows()[SMALL_MAP_HEIGHT - 1], "A row outside the collected rows is empty.");
+        Assertions.assertEquals(0, rows.getRows()[SMALL_MAP_HEIGHT], "A collection replaces written values.");
     }
 }

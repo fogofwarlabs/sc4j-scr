@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.session;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer;
 import org.fogofwarlabs.sc4j.engine.lockstep.WaitingTimes;
 import org.fogofwarlabs.sc4j.engine.net.transport.SimulatedLockstepNetwork;
@@ -261,7 +262,7 @@ final class LossyNetworkSessionTest {
 
     @Test
     void the_remaining_peers_of_a_drop_over_lossy_links_play_alike() throws IOException {
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             List<DelayChoice> choices = List.of(new DelayChoice(1, InputMode.ROLLBACK), new DelayChoice(3, InputMode.DELAY),
                                                 new DelayChoice(2, InputMode.ROLLBACK));
             SessionMapGameScenario scenario = startOverLinks(gameData, choices, SessionMapGameScenario.PeerSetup.NONE);
@@ -293,7 +294,7 @@ final class LossyNetworkSessionTest {
                     Assertions.assertEquals(frames, scenario.getGame(peer).getCurrentFrame(), "peer " + peer);
                     Assertions.assertEquals(scenario.getConfirmedHashes(0), scenario.getConfirmedHashes(peer), "peer " + peer);
                     Assertions.assertArrayEquals(waiting.writeReplay(frames, 0), live.writeReplay(frames, 0), "peer " + peer);
-                    Assertions.assertEquals(0, live.getSyncMismatches(), "peer " + peer);
+                    Assertions.assertEquals(0, live.getNetworkEvents().getDesyncCount(), "peer " + peer);
                 }
             }
         }
@@ -308,7 +309,7 @@ final class LossyNetworkSessionTest {
      * @param leave   whether the last peer's player leaves the game
      */
     private void playAlike(@NotNull List<@NotNull DelayChoice> choices, boolean leave) throws IOException {
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             Path mapPath = ExternalInput.INSTALLATION.resolveFile(ExternalInput.MAPS_FOLDER, MAP_NAME);
             List<DelayChoice> delays = new ArrayList<>();
 
@@ -344,7 +345,7 @@ final class LossyNetworkSessionTest {
                 Assertions.assertEquals(presentEffects(perfectSinks.get(peer), false), presentEffects(lossySinks.get(peer), false), "peer " + peer);
                 Assertions.assertEquals(perfectSinks.get(peer).countPlayed(RerunScenario.TEXT), lossySinks.get(peer).countPlayed(RerunScenario.TEXT),
                                         "the texts peer " + peer + " presents");
-                Assertions.assertEquals(0, live.getSyncMismatches(), "peer " + peer);
+                Assertions.assertEquals(0, live.getNetworkEvents().getDesyncCount(), "peer " + peer);
 
                 if (choices.get(peer).getMode() == InputMode.ROLLBACK) {
                     Assertions.assertTrue(lossy.getSession(peer).getStatistics().getRollbackCount() > 0, "peer " + peer + " ran ticks again");

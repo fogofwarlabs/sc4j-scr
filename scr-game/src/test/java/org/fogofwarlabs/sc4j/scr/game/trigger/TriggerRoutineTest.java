@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.trigger;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
@@ -281,7 +282,7 @@ final class TriggerRoutineTest {
 
     @Test
     void count_and_counter_routines_match_the_conditions() throws IOException {
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             ReplayRuntime runtime = RunningGameScenario.startLiveGame(gameData);
             Game game = runtime.getGame();
             ScrTriggerContext context = requireContext(game);
@@ -374,7 +375,7 @@ final class TriggerRoutineTest {
 
     @Test
     void state_routines_match_the_actions() throws IOException {
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             ReplayRuntime runtime = RunningGameScenario.startLiveGame(gameData);
             Game game = runtime.getGame();
             ScrTriggerContext context = requireContext(game);
@@ -479,7 +480,7 @@ final class TriggerRoutineTest {
 
     @Test
     void presentation_routines_match_the_actions() throws IOException {
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             ReplayRuntime runtime = RunningGameScenario.startLiveGame(gameData);
             Game game = runtime.getGame();
             ScrTriggerContext context = requireContext(game);
@@ -569,7 +570,7 @@ final class TriggerRoutineTest {
 
     @Test
     void player_routines_match_the_actions() throws IOException {
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             ReplayRuntime runtime = RunningGameScenario.startLiveGame(gameData);
             Game game = runtime.getGame();
             ScrTriggerContext context = requireContext(game);
@@ -602,7 +603,7 @@ final class TriggerRoutineTest {
 
     @Test
     void unit_routines_match_the_actions() throws IOException {
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             ReplayRuntime runtime = RunningGameScenario.startLiveGame(gameData);
             Game game = runtime.getGame();
             ScrTriggerContext context = requireContext(game);

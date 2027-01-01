@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.ai;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.engine.computer.ComputerController;
 import org.fogofwarlabs.sc4j.engine.computer.ComputerPlayerSystem;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
@@ -45,20 +46,20 @@ final class ScrComputerPlayerSystemTest {
         Assertions.assertSame(ScrFramePhase.COMPUTER_PLAYERS, ScrFramePhase.values()[COMPUTER_PHASE_POSITION]);
         Assertions.assertSame(ScrFramePhase.COMPUTER_PLAYERS, FrameSequence.Step.COMPUTER_PLAYERS.getWorldPhase());
         Assertions.assertFalse(system.isReady());
-        Assertions.assertNull(system.getController(engineGame.getPlayer(COMPUTER_SLOT)));
+        Assertions.assertNull(system.findController(engineGame.getPlayer(COMPUTER_SLOT)));
 
         game.getPlayerTable().setPlayer(HUMAN_SLOT, new Player(HUMAN_SLOT, HUMAN_SLOT, PlayerTypes.HUMAN, 0, HUMAN_SLOT));
         game.getPlayerTable().setPlayer(COMPUTER_SLOT, new Player(COMPUTER_SLOT, COMPUTER_SLOT, PlayerTypes.COMPUTER, 0, COMPUTER_SLOT));
         game.setComputerPlayerPhase(new ComputerPlayerPhase(game, REGION_COUNT, new int[SCHEDULER_COUNTER_COUNT],
                                                             new int[PlayerTable.PLAYABLE_PLAYER_SLOTS]));
 
-        ComputerController controller = system.getController(engineGame.getPlayer(COMPUTER_SLOT));
+        ComputerController controller = system.findController(engineGame.getPlayer(COMPUTER_SLOT));
 
         Assertions.assertTrue(system.isReady());
         Assertions.assertNotNull(controller);
         Assertions.assertSame(engineGame.getPlayer(COMPUTER_SLOT), controller.getPlayer());
-        Assertions.assertNull(system.getController(engineGame.getPlayer(HUMAN_SLOT)));
-        Assertions.assertNull(system.getController(engineGame.getPlayer(PlayerTable.PLAYABLE_PLAYER_SLOTS)));
+        Assertions.assertNull(system.findController(engineGame.getPlayer(HUMAN_SLOT)));
+        Assertions.assertNull(system.findController(engineGame.getPlayer(PlayerTable.PLAYABLE_PLAYER_SLOTS)));
     }
 
     @RequiresInstallation
@@ -66,7 +67,7 @@ final class ScrComputerPlayerSystemTest {
     void read_snapshot_should_restore_equal_state_and_ticks() throws IOException {
         Function<Game, ScrComputerPlayerSystem> part = Game::getComputerPlayers;
 
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             SnapshotRoundTripScenario.checkRoundTrip(gameData, part, SnapshotRoundTripScenario.copyFromLaterGame(gameData, part));
         }
     }

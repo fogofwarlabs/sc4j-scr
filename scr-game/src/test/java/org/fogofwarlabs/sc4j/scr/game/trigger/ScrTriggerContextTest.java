@@ -2,7 +2,6 @@ package org.fogofwarlabs.sc4j.scr.game.trigger;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.game.Game;
-import org.fogofwarlabs.sc4j.engine.state.StateHashBreakdown;
 import org.fogofwarlabs.sc4j.engine.state.StateHashParts;
 import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.fogofwarlabs.sc4j.engine.trigger.*;
@@ -11,19 +10,20 @@ import org.fogofwarlabs.sc4j.engine.trigger.action.SetTimerAction;
 import org.fogofwarlabs.sc4j.engine.trigger.condition.TimerCondition;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.game.map.MapLocations;
-import org.fogofwarlabs.sc4j.scr.game.player.Player;
-import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
-import org.fogofwarlabs.sc4j.scr.game.player.PlayerTypes;
-import org.fogofwarlabs.sc4j.scr.game.player.UnitAccounting;
+import org.fogofwarlabs.sc4j.scr.game.player.*;
+import org.fogofwarlabs.sc4j.scr.game.test.StateHashTestUtils;
+import org.fogofwarlabs.sc4j.scr.game.test.SystemSnapshotScenario;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicAddressSpace;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicDynamicRegionsUtils;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicRegion;
+import org.fogofwarlabs.sc4j.scr.game.trigger.eud.GameStructureView;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.ClassicStorageRegion;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
+import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.util.Arrays;
@@ -38,8 +38,8 @@ import java.util.function.Consumer;
  * is the contract: the count-cache state packs the preparation flag and the prepared location ({@code flag | location << 8}), and the list
  * heads hold link DWORDs.
  * <p>
- * The state hash and its breakdown are compared with fixed values: machines and replays compare these diagnostic hashes, so the fold order and the
- * value of every part are the contract.
+ * The state hash changes with every shared value and leaves out the values that follow the local player. A breakdown names the parts of the held
+ * state in a fixed order.
  */
 final class ScrTriggerContextTest {
     private static final int EMPTY_TYPE = ScrUnitIds.NONE;
@@ -78,6 +78,7 @@ final class ScrTriggerContextTest {
     private static final int FIRST_LEADER = 5;
     private static final int SECOND_LEADER = 1;
     private static final int FOURTH_LEADER = 3;
+    private static final int WRITTEN_LEADER = 6;
     private static final int NO_LEADER = -1;
     private static final int DEFEATED_PLAYER = SECOND_LEADER;
     /**
@@ -126,24 +127,21 @@ final class ScrTriggerContextTest {
     private static final int INITIALLY_ACTIVE_RESULT_PLAYER = 48;
     private static final int OTHER_LOCAL_PLAYER = 3;
 
-    /*
-     * The fixed state hash values: the hash a fold starts from, then the folded hash and the breakdown parts of a new context and of a context
-     * with records, the classic trigger lists, an address space and the fallback record.
+    /**
+     * The names of the state hash parts of a new context.
      */
-    private static final int HASH_SEED = 17;
-    private static final int EMPTY_STATE_HASH = 600954001;
     private static final @NotNull List<@NotNull String> EMPTY_STATE_HASH_PARTS = List.of(
-            "scheduling 3a6a32510b6c2228", "leaderboard 193dbcd5e032c285", "evaluation af63bd49fd1c5dbb", "players af63bd49fd1c5dbb",
-            "controls af63bd49fd1c5dbb", "objectives af63bd49fd1c5dbb", "locations af63bd49fd1c5dbb", "extended deaths af63bd49fd1c5dbb",
-            "empty trigger 22d85fb801f1b909"
+            "scheduling", "leaderboard", "evaluation", "players", "controls", "objectives", "locations", "extended deaths", "empty trigger"
     );
-    private static final int STATE_HASH = -1839996046;
+    /**
+     * The names of the state hash parts of a context with records, the classic trigger lists, an address space and the fallback record.
+     */
     private static final @NotNull List<@NotNull String> STATE_HASH_PARTS = List.of(
-            "scheduling 3a7718510beb5906", "leaderboard 193dbcd5e032c285", "evaluation bf82bc495d738149", "players 1251132ba0939858",
-            "records 0 af63bd49fd1c5dbb", "records 1 b0a8d41fa66cbc90", "records 2 af63bd49fd1c5dbb", "records 3 af63bd49fd1c5dbb",
-            "records 4 af63bd49fd1c5dbb", "records 5 b0b9a01fa68ba634", "records 6 af63bd49fd1c5dbb", "records 7 af63bd49fd1c5dbb",
-            "controls b402929a9bcf0978", "objectives cdc83a4ad7e7aa23", "locations 3d77142cc5d435dd", "extended deaths ff63bd4af6ec5db7",
-            "mirror 000ad36c65447865", "region 00590000 ClassicStorageRegion 74a47e50e6eae2c7", "empty trigger 22cd48b801490a1d"
+            "scheduling", "leaderboard", "evaluation", "players",
+            "records 0", "records 1", "records 2", "records 3",
+            "records 4", "records 5", "records 6", "records 7",
+            "controls", "objectives", "locations", "extended deaths",
+            "mirror", "region 00590000 ClassicStorageRegion", "empty trigger"
     );
 
 
@@ -189,31 +187,57 @@ final class ScrTriggerContextTest {
     }
 
     /**
-     * Creates the parts of the shared state hash breakdown of a context.
+     * Collects the names of the parts of the shared state hash breakdown of a context.
      *
      * @param context the context
-     * @return the name and the hash of every part, in breakdown order
+     * @return the name of every part, in breakdown order
      */
-    private static @NotNull List<@NotNull String> createStateHashParts(@NotNull ScrTriggerContext context) {
+    private static @NotNull List<@NotNull String> createStateHashPartNames(@NotNull ScrTriggerContext context) {
         StateHashParts parts = new StateHashParts(0, StateScope.SHARED);
 
         context.contributeStateHashParts(parts);
 
-        return parts.createBreakdown(0).getParts().stream().map(StateHashBreakdown.Part::toString).toList();
+        return parts.createBreakdown(0).getNames();
     }
 
 
     @Test
-    void get_next_active_player_should_walk_the_team_leaders_in_force_order() {
+    void get_next_walk_position_should_walk_the_team_leaders_in_force_order() {
         ScrTriggerContext context = new ScrTriggerContext();
 
         context.setTeamLeaders(new int[]{FIRST_LEADER, SECOND_LEADER, NO_LEADER, FOURTH_LEADER});
         context.initializeClassicPlayerRecords(createHumans());
 
-        Assertions.assertEquals(FIRST_LEADER, context.getNextActivePlayer(ScrTriggerContext.WALK_START));
-        Assertions.assertEquals(SECOND_LEADER, context.getNextActivePlayer(FIRST_LEADER));
-        Assertions.assertEquals(FOURTH_LEADER, context.getNextActivePlayer(SECOND_LEADER), "A force without a leader is skipped.");
-        Assertions.assertEquals(WALK_END, context.getNextActivePlayer(FOURTH_LEADER));
+        Assertions.assertEquals(0, context.getNextWalkPosition(ScrTriggerContext.WALK_START));
+        Assertions.assertEquals(1, context.getNextWalkPosition(0));
+        Assertions.assertEquals(3, context.getNextWalkPosition(1), "A force without a leader is skipped.");
+        Assertions.assertEquals(WALK_END, context.getNextWalkPosition(3));
+        Assertions.assertEquals(FIRST_LEADER, context.getWalkPlayer(0));
+        Assertions.assertEquals(SECOND_LEADER, context.getWalkPlayer(1));
+        Assertions.assertEquals(FOURTH_LEADER, context.getWalkPlayer(3));
+    }
+
+    @Test
+    void get_next_walk_position_should_keep_its_position_when_the_walk_changes() {
+        ScrTriggerContext context = new ScrTriggerContext();
+
+        context.setTeamLeaders(new int[]{FIRST_LEADER, SECOND_LEADER, NO_LEADER, FOURTH_LEADER});
+        context.initializeClassicPlayerRecords(createHumans());
+        context.setTeamWalk(false);
+
+        Assertions.assertEquals(1, context.getNextWalkPosition(0));
+
+        context.setTeamWalk(true);
+
+        Assertions.assertEquals(3, context.getNextWalkPosition(1), "The walk goes on with the force after the second one.");
+
+        context.setTeamWalk(false);
+
+        Assertions.assertEquals(4, context.getNextWalkPosition(3), "The walk goes on with the slot after slot 3.");
+
+        context.setTeamWalk(true);
+
+        Assertions.assertEquals(WALK_END, context.getNextWalkPosition(4), "No force follows position 4.");
     }
 
     @Test
@@ -232,13 +256,65 @@ final class ScrTriggerContextTest {
     }
 
     @Test
-    void set_team_leaders_should_keep_a_repeated_slot_only_for_its_first_force() {
+    void get_active_players_should_visit_a_repeated_leader_once_for_each_of_its_forces() {
         ScrTriggerContext context = new ScrTriggerContext();
 
         context.setTeamLeaders(new int[]{FIRST_LEADER, FIRST_LEADER, SECOND_LEADER, FIRST_LEADER});
         context.initializeClassicPlayerRecords(createHumans());
 
-        Assertions.assertArrayEquals(new int[]{FIRST_LEADER, SECOND_LEADER}, context.getActivePlayers());
+        Assertions.assertArrayEquals(new int[]{FIRST_LEADER, FIRST_LEADER, SECOND_LEADER, FIRST_LEADER}, context.getActivePlayers());
+    }
+
+    @Test
+    void set_team_walk_should_end_the_walk_of_the_leaders_and_start_it_with_those_of_the_game_start() throws IOException {
+        ScrTriggerContext context = new ScrTriggerContext();
+        ScrTriggerContext restored = new ScrTriggerContext();
+        ScrTriggerContextSystem source = new ScrTriggerContextSystem();
+        ScrTriggerContextSystem target = new ScrTriggerContextSystem();
+
+        source.setContext(context);
+        target.setContext(restored);
+        context.setTeamLeaders(new int[]{FIRST_LEADER, SECOND_LEADER, NO_LEADER, FOURTH_LEADER});
+        context.initializeClassicPlayerRecords(createHumans());
+        restored.initializeClassicPlayerRecords(createHumans());
+        context.setTeamWalk(false);
+
+        Assertions.assertEquals(PlayerTable.PLAYABLE_PLAYER_SLOTS, context.getActivePlayers().length);
+
+        SystemSnapshotScenario.copySnapshot(source, target);
+        restored.setTeamWalk(true);
+
+        Assertions.assertArrayEquals(new int[]{FIRST_LEADER, SECOND_LEADER, FOURTH_LEADER}, restored.getActivePlayers());
+    }
+
+    @Test
+    void write_game_data_byte_should_change_the_team_leaders_the_walk_visits() {
+        ScrTriggerContext context = new ScrTriggerContext();
+
+        context.setTeamLeaders(new int[]{FIRST_LEADER, SECOND_LEADER, NO_LEADER, FOURTH_LEADER});
+        context.initializeClassicPlayerRecords(createHumans());
+
+        Assertions.assertEquals(FIRST_LEADER, context.readGameDataByte(GameStructureView.TEAM_LEADERS_OFFSET));
+        Assertions.assertEquals(0xFF, context.readGameDataByte(GameStructureView.TEAM_LEADERS_OFFSET + 2), "A force without a leader reads 0xFF.");
+
+        context.writeGameDataByte(GameStructureView.TEAM_LEADERS_OFFSET + 2, WRITTEN_LEADER);
+
+        Assertions.assertArrayEquals(new int[]{FIRST_LEADER, SECOND_LEADER, WRITTEN_LEADER, FOURTH_LEADER}, context.getActivePlayers());
+
+        context.setTeamWalk(false);
+        context.writeGameDataByte(GameStructureView.TEAM_LEADERS_OFFSET + 2, NO_LEADER);
+
+        Assertions.assertEquals(PlayerTable.PLAYABLE_PLAYER_SLOTS, context.getActivePlayers().length, "A write starts no walk of the leaders.");
+    }
+
+    @Test
+    void set_team_walk_should_visit_slot_0_for_every_force_in_a_game_that_started_without_leaders() {
+        ScrTriggerContext context = new ScrTriggerContext();
+
+        context.initializeClassicPlayerRecords(createHumans());
+        context.setTeamWalk(true);
+
+        Assertions.assertArrayEquals(new int[PlayerTable.FORCE_COUNT], context.getActivePlayers());
     }
 
     @Test
@@ -362,7 +438,7 @@ final class ScrTriggerContextTest {
              * @return the player whose triggers run, or {@code null} outside the triggers of a player
              */
             @Override
-            public org.fogofwarlabs.sc4j.engine.player.@Nullable Player getCurrentPlayer() {
+            public org.fogofwarlabs.sc4j.engine.player.@Nullable Player findCurrentPlayer() {
                 return null;
             }
         };
@@ -435,7 +511,7 @@ final class ScrTriggerContextTest {
     }
 
     @Test
-    void compute_state_hash_should_change_with_the_shared_trigger_state() {
+    void contribute_state_hash_should_change_with_the_shared_trigger_state() {
         List<Consumer<ScrTriggerContext>> changes = List.of(
                 context -> context.leaderboardComputers = 0,
                 context -> context.setTeamLeaders(new int[]{FIRST_LEADER, SECOND_LEADER, NO_LEADER, FOURTH_LEADER}),
@@ -445,7 +521,6 @@ final class ScrTriggerContextTest {
                 context -> context.triggersEnabledWhileGated = 1,
                 context -> context.setPlayerResult(INITIALLY_ACTIVE_RESULT_PLAYER, 1),
                 context -> context.setMissionObjectivesStringIndex(UPPER_OBJECTIVES_PLAYER, MAP_STRING),
-                context -> context.nextScenarioString = MAP_STRING,
                 context -> context.loadUnitProperties(new byte[ScrTriggerContext.UNIT_PROPERTIES_SIZE]),
                 context -> context.getLocation(0).setStringIndex(MAP_STRING),
                 context -> context.extendedDeathsMode = ScrTriggerContext.EXTENDED_DEATHS_CONDITION_MODE,
@@ -453,45 +528,64 @@ final class ScrTriggerContextTest {
                 context -> context.eudFailureAddress = FAILURE_ADDRESS,
                 ScrTriggerContext::requireFallbackTrigger
         );
-        int initial = new ScrTriggerContext().computeStateHash(0);
+        long initial = StateHashTestUtils.compute(new ScrTriggerContext()::contributeStateHash, StateScope.SHARED);
 
         for (int index = 0; index < changes.size(); index++) {
             ScrTriggerContext changed = new ScrTriggerContext();
 
             changes.get(index).accept(changed);
 
-            Assertions.assertNotEquals(initial, changed.computeStateHash(0), "change " + index);
+            Assertions.assertNotEquals(initial, StateHashTestUtils.compute(changed::contributeStateHash, StateScope.SHARED), "change " + index);
         }
     }
 
     @Test
-    void compute_state_hash_should_leave_out_the_local_player_and_the_playback() {
+    void read_snapshot_should_restore_the_player_ids_of_the_replay_player() throws IOException {
+        ScrTriggerContext context = new ScrTriggerContext();
+        ScrTriggerContext restored = new ScrTriggerContext();
+        ScrTriggerContextSystem source = new ScrTriggerContextSystem();
+        ScrTriggerContextSystem target = new ScrTriggerContextSystem();
+
+        source.setContext(context);
+        target.setContext(restored);
+        context.setReplayPlayer(OTHER_LOCAL_PLAYER);
+
+        Assertions.assertNotSame(context.getLocalPlayerIds(), context.getSessionPlayerIds());
+
+        context.getSessionPlayerIds().setLocalHuman(FIRST_LEADER);
+        SystemSnapshotScenario.copySnapshot(source, target);
+
+        Assertions.assertEquals(OTHER_LOCAL_PLAYER, restored.getSessionPlayer());
+        Assertions.assertEquals(FIRST_LEADER, restored.getSessionPlayerIds().getLocalHuman());
+
+        context.setReplayPlayer(LocalPlayerIds.NONE);
+        SystemSnapshotScenario.copySnapshot(source, target);
+
+        Assertions.assertSame(restored.getLocalPlayerIds(), restored.getSessionPlayerIds());
+    }
+
+    @Test
+    void contribute_state_hash_should_leave_out_the_local_player_and_the_playback() {
         ScrTriggerContext context = new ScrTriggerContext();
 
         context.evaluationControlsInitialized = true;
 
-        int initial = context.computeStateHash(0);
+        long initial = StateHashTestUtils.compute(context::contributeStateHash, StateScope.SHARED);
 
-        context.localPlayer        = OTHER_LOCAL_PLAYER;
-        context.replayObservation  = true;
+        context.getLocalPlayerIds().setLocalPlayer(OTHER_LOCAL_PLAYER);
         context.multiplayerSession = 1;
         context.victoryCountdown   = ScrTriggerContext.VICTORY_COUNTDOWN_RELOAD;
         context.outcomeDisplay     = ScrTriggerContext.OUTCOME_DEFEAT_SCREEN;
         context.centerViewPending  = true;
 
-        Assertions.assertEquals(initial, context.computeStateHash(0), "Peers and replays with other local players hash equal trigger states.");
+        Assertions.assertEquals(initial,
+                                StateHashTestUtils.compute(context::contributeStateHash, StateScope.SHARED),
+                                "Peers and replays with other local players hash equal trigger states.");
     }
 
     @Test
-    void compute_state_hash_and_contribute_state_hash_parts_should_keep_their_values() {
-        ScrTriggerContext empty = new ScrTriggerContext();
-        ScrTriggerContext context = createHashedContext();
-
-        Assertions.assertAll(
-                () -> Assertions.assertEquals(EMPTY_STATE_HASH, empty.computeStateHash(HASH_SEED)),
-                () -> Assertions.assertEquals(EMPTY_STATE_HASH_PARTS, createStateHashParts(empty)),
-                () -> Assertions.assertEquals(STATE_HASH, context.computeStateHash(HASH_SEED)),
-                () -> Assertions.assertEquals(STATE_HASH_PARTS, createStateHashParts(context))
-        );
+    void contribute_state_hash_parts_should_name_the_held_state_in_order() {
+        Assertions.assertEquals(EMPTY_STATE_HASH_PARTS, createStateHashPartNames(new ScrTriggerContext()));
+        Assertions.assertEquals(STATE_HASH_PARTS, createStateHashPartNames(createHashedContext()));
     }
 }

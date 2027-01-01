@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.client.ui.console;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.engine.client.cursor.CursorContext;
 import org.fogofwarlabs.sc4j.engine.client.display.DisplayScale;
 import org.fogofwarlabs.sc4j.engine.client.display.UiSurface;
@@ -224,7 +225,7 @@ final class InterfaceDataTest {
     @RequiresInstallation
     @Test
     void installed_interface_definitions_load_stat_text_and_console_layouts() throws IOException {
-        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (CascStorage storage = CascStorage.open(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             ScrResourceProvider resources = ScrResourceProvider.borrow(storage);
             StatText text = StatText.load(resources, "enUS");
 
@@ -249,7 +250,7 @@ final class InterfaceDataTest {
     @RequiresInstallation
     @Test
     void interface_assets_load_cursors_and_button_frames_for_every_state() throws IOException {
-        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (CascStorage storage = CascStorage.open(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             InterfaceAssets assets = InterfaceAssets.load(ScrResourceProvider.borrow(storage), FIRST_TILESET);
 
             for (CursorContext context : CURSOR_CONTEXTS) {

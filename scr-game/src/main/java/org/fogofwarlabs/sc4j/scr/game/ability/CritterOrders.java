@@ -4,7 +4,6 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.movement.MovementSystem;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
-import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
 import org.fogofwarlabs.sc4j.scr.game.movement.FlingyMotionUtils;
 import org.fogofwarlabs.sc4j.scr.game.sprite.Sprite;
@@ -101,11 +100,11 @@ public final class CritterOrders {
 
                 targetX = UnitPositioning.clampCoordinate(targetX,
                                                           units.getDimensionLeft(unitType), units.getDimensionRight(unitType),
-                                                          this.game.getMap().getWidth() * TerrainTileset.TILE_SIZE,
+                                                          this.game.getMap().getPixelWidth(),
                                                           0);
                 targetY = UnitPositioning.clampCoordinate(targetY,
                                                           units.getDimensionUp(unitType), units.getDimensionDown(unitType),
-                                                          this.game.getMap().getHeight() * TerrainTileset.TILE_SIZE,
+                                                          this.game.getMap().getPixelHeight(),
                                                           UnitPositioning.MAP_BOTTOM_MARGIN);
 
                 unit.setOrderTargetX(targetX);

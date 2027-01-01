@@ -61,6 +61,47 @@ final class ScrRoomRulesTest {
     }
 
     @Test
+    void refuses_a_join_without_a_free_slot_and_places_it_in_a_slot_that_opens() throws IOException {
+        ScrRulesRoom room = ScrRulesRoom.createMeleeRoom(RoomGameOptions.MELEE);
+        int members = 0;
+
+        while (room.join(members)) {
+            members++;
+        }
+
+        Assertions.assertEquals(room.getRoom().getCapacity(), members);
+        Assertions.assertTrue(room.getRoom().isFull());
+
+        room.getNativeTable().releaseSlot(room.getSlotIndex(JOINER));
+        room.leave(JOINER);
+
+        Assertions.assertFalse(room.getRoom().isFull());
+        Assertions.assertTrue(room.join(members));
+        Assertions.assertTrue(room.getRoom().isFull());
+        room.assertSameTable();
+    }
+
+    @Test
+    void sets_the_capacity_to_the_open_and_held_slots() throws IOException {
+        ScrRulesRoom room = ScrRulesRoom.createMeleeRoom(RoomGameOptions.MELEE);
+        int capacity = room.getRoom().getCapacity();
+
+        room.join(HOST);
+
+        Assertions.assertEquals(capacity, room.getRoom().getCapacity());
+
+        Assertions.assertTrue(room.request(HOST, RoomChange.slotState(room.getSlot(OPEN_PLAYER_SLOT), SlotState.CLOSED)));
+        Assertions.assertEquals(capacity - 1, room.getRoom().getCapacity());
+
+        Assertions.assertTrue(room.request(HOST, RoomChange.slotState(room.getSlot(OPEN_PLAYER_SLOT), SlotState.COMPUTER)));
+        Assertions.assertEquals(capacity - 1, room.getRoom().getCapacity());
+
+        Assertions.assertTrue(room.request(HOST, RoomChange.slotState(room.getSlot(OPEN_PLAYER_SLOT), SlotState.OPEN)));
+        Assertions.assertTrue(room.request(HOST, RoomChange.slotState(room.getSlot(FIRST_OBSERVER_SLOT), SlotState.OPEN)));
+        Assertions.assertEquals(capacity + 1, room.getRoom().getCapacity());
+    }
+
+    @Test
     void moves_into_a_force_as_the_native_force_change() throws IOException {
         ScrRulesRoom room = ScrRulesRoom.createForcesRoom(false);
 
@@ -208,7 +249,7 @@ final class ScrRoomRulesTest {
             room.getNativeTable().applySlotState(room.getOptions(), PROTOSS_SLOT, LobbyTable.SLOT_COMPUTER, room.getSlotIndex(HOST));
 
             Assertions.assertTrue(room.request(HOST, RoomChange.slotState(room.getSlot(PROTOSS_SLOT), SlotState.COMPUTER)));
-            Assertions.assertEquals(computersInHumanSlots ? ScrRaces.PROTOSS : null, room.getSlot(PROTOSS_SLOT).getFaction());
+            Assertions.assertEquals(computersInHumanSlots ? ScrRaces.PROTOSS : null, room.getSlot(PROTOSS_SLOT).findFaction());
             room.assertSameTable();
         }
     }
@@ -262,7 +303,7 @@ final class ScrRoomRulesTest {
     @Test
     void lists_the_map_title_cut_to_fit_a_room_listing() throws IOException {
         ScrRulesRoom room = ScrRulesRoom.createMeleeRoom(RoomGameOptions.MELEE);
-        ScrRoomTable table = room.getRules().getTable();
+        ScrRoomTable table = room.getTable();
 
         Assertions.assertEquals(SHORT_TITLE, new ScrRoomRules(table, SHORT_TITLE).describeMap(room.getRoom()));
 

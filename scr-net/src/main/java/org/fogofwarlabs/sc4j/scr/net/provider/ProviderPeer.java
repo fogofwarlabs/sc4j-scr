@@ -1,9 +1,8 @@
 package org.fogofwarlabs.sc4j.scr.net.provider;
 
+import org.fogofwarlabs.sc4j.net.NetworkAddress;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-
-import java.net.InetSocketAddress;
 
 /**
  * Holds one peer of a provider session: its sequence state per packet class, its network player ID and name, its timing and its departure.
@@ -30,7 +29,7 @@ public final class ProviderPeer {
      */
     public static final int FLAG_KNOWN = 0x10;
 
-    private final @Nullable InetSocketAddress address;
+    private final @Nullable NetworkAddress address;
     private final @NotNull ProviderChannel @NotNull [] channels;
 
     private int id;
@@ -73,7 +72,7 @@ public final class ProviderPeer {
      * @param address      the provider address, or {@code null} for the local player's own record
      * @param creationTime the creation time, stored as the last receive time
      */
-    ProviderPeer(@Nullable InetSocketAddress address, int creationTime) {
+    ProviderPeer(@Nullable NetworkAddress address, int creationTime) {
         this.address  = address;
         this.channels = new ProviderChannel[ProviderPacket.CLASS_COUNT];
 
@@ -113,7 +112,7 @@ public final class ProviderPeer {
     /**
      * @return the provider address, or {@code null} for the local player's own record
      */
-    public @Nullable InetSocketAddress getAddress() {
+    public @Nullable NetworkAddress getAddress() {
         return this.address;
     }
 

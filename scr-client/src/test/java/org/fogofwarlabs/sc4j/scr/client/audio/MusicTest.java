@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.client.audio;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.engine.client.audio.*;
 import org.fogofwarlabs.sc4j.engine.client.lwjgl.LwjglPlatform;
 import org.fogofwarlabs.sc4j.engine.client.video.VideoDecoder;
@@ -14,7 +15,6 @@ import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.CascStorage;
 import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceProvider;
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
@@ -23,8 +23,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Checks game track chains, initial tracks and glue track names of {@link Music}, that the first buffer of a track plays at the saved music
- * volume, and that the music stops when its volume turns silent and resumes when it rises again.
+ * Checks game track chains, initial tracks and glue track names of {@link Music}, that a track is decoded on the decoder and starts at the
+ * saved music volume, that game tracks follow each other while menu tracks repeat, and that the music stops when its volume turns silent and
+ * resumes when it rises again.
  */
 final class MusicTest {
     private static final int NO_TRACK = 0;
@@ -37,15 +38,29 @@ final class MusicTest {
     private static final int SAVED_MUSIC_VOLUME = 40;
 
     /**
-     * A silent device whose voices record their gain at each start.
+     * The device time between two updates of the mixer, shorter than the decoded part of a track.
+     */
+    private static final long UPDATE_MILLISECONDS = 200;
+    /**
+     * The number of updates after which every track of the installation has ended.
+     */
+    private static final int TRACK_UPDATE_LIMIT = 6000;
+    private static final long NANOSECONDS_PER_MILLISECOND = 1_000_000L;
+
+    /**
+     * A silent device with a time set by the test whose stream voices record their gain at each start.
      */
     private static final class StartGainDevice implements AudioDevice {
         private final @NotNull SilentAudioDevice device;
-        private final @NotNull List<Float> startGains;
+        private final @NotNull List<@NotNull Float> startGains;
+
+        private long milliseconds;
 
         private StartGainDevice() {
-            this.device     = new SilentAudioDevice(() -> 0L);
+            this.device     = new SilentAudioDevice(() -> this.milliseconds * NANOSECONDS_PER_MILLISECOND);
             this.startGains = new ArrayList<>();
+
+            this.milliseconds = 0L;
         }
 
         @Override
@@ -60,12 +75,12 @@ final class MusicTest {
 
         @Override
         public @NotNull AudioVoice createVoice() {
-            return new StartGainVoice(this, this.device.createVoice());
+            return this.device.createVoice();
         }
 
         @Override
         public @NotNull StreamVoice createStreamVoice() {
-            return this.device.createStreamVoice();
+            return new StartGainVoice(this, this.device.createStreamVoice());
         }
 
         @Override
@@ -75,15 +90,15 @@ final class MusicTest {
     }
 
     /**
-     * A voice of a {@link StartGainDevice}.
+     * A stream voice of a {@link StartGainDevice}.
      */
-    private static final class StartGainVoice implements AudioVoice {
+    private static final class StartGainVoice implements StreamVoice {
         private final @NotNull StartGainDevice owner;
-        private final @NotNull AudioVoice voice;
+        private final @NotNull StreamVoice voice;
 
         private float gain;
 
-        private StartGainVoice(@NotNull StartGainDevice owner, @NotNull AudioVoice voice) {
+        private StartGainVoice(@NotNull StartGainDevice owner, @NotNull StreamVoice voice) {
             this.owner = owner;
             this.voice = voice;
 
@@ -96,13 +111,8 @@ final class MusicTest {
         }
 
         @Override
-        public void setBuffer(@Nullable AudioBuffer buffer) {
-            this.voice.setBuffer(buffer);
-        }
-
-        @Override
-        public void setLooping(boolean looping) {
-            this.voice.setLooping(looping);
+        public int getPendingClipCount() {
+            return this.voice.getPendingClipCount();
         }
 
         @Override
@@ -114,6 +124,11 @@ final class MusicTest {
         @Override
         public void setPan(float pan) {
             this.voice.setPan(pan);
+        }
+
+        @Override
+        public void queue(@NotNull SoundClip clip) {
+            this.voice.queue(clip);
         }
 
         @Override
@@ -156,14 +171,32 @@ final class MusicTest {
     private static float playTitle(@NotNull SettingValues options) throws IOException {
         StartGainDevice device = new StartGainDevice();
 
-        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute());
+        try (CascStorage storage = CascStorage.open(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute());
              AudioMixer mixer = new AudioMixer(device);
-             Music music = new Music(ScrResourceProvider.borrow(storage), createAudio(mixer, options))) {
+             Music music = new Music(ScrResourceProvider.borrow(storage), createAudio(mixer, options), Runnable::run)) {
             music.play(Music.findTrack(TITLE_TRACK));
 
             Assertions.assertFalse(device.startGains.isEmpty(), "the title track starts");
 
             return device.startGains.getFirst();
+        }
+    }
+
+    /**
+     * Advances the device, the mixer and the music in a game until the current track changes or every track of the installation has ended.
+     *
+     * @param device the device
+     * @param mixer  the mixer
+     * @param music  the music, with a track that plays
+     */
+    private static void playUntilNextTrack(@NotNull StartGainDevice device, @NotNull AudioMixer mixer, @NotNull Music music) {
+        int track = music.getTrack();
+
+        for (int update = 0; update < TRACK_UPDATE_LIMIT && music.getTrack() == track; update++) {
+            device.milliseconds += UPDATE_MILLISECONDS;
+
+            mixer.update(device.milliseconds);
+            music.update(device.milliseconds, true, 0);
         }
     }
 
@@ -196,24 +229,6 @@ final class MusicTest {
     }
 
     @Test
-    void get_game_track_should_choose_first_game_track() {
-        // Outside campaigns: the race's first track plus the rotation.
-        Assertions.assertEquals(1, Music.getGameTrack(0, 0, 0));
-        Assertions.assertEquals(8, Music.getGameTrack(1, 0, 3));
-        Assertions.assertEquals(10, Music.getGameTrack(2, 0, 1));
-
-        // StarCraft campaign: (mission - first mission of the race) % 3.
-        Assertions.assertEquals(5, Music.getGameTrack(1, 1, 0));
-        Assertions.assertEquals(7, Music.getGameTrack(1, 3, 0));
-        Assertions.assertEquals(1, Music.getGameTrack(0, 15, 0));
-
-        // Brood War: a cycle position of 0 plays the fourth track.
-        Assertions.assertEquals(12, Music.getGameTrack(2, 32, 0));
-        Assertions.assertEquals(10, Music.getGameTrack(2, 33, 0));
-        Assertions.assertEquals(8, Music.getGameTrack(1, 40, 0));
-    }
-
-    @Test
     @RequiresInstallation
     void play_should_start_title_silent_when_saved_music_is_off() throws IOException, SettingValuesException {
         SettingValues disabled = SettingValues.ofDefaults(ScrOptions.SCHEMA);
@@ -238,13 +253,63 @@ final class MusicTest {
 
     @Test
     @RequiresInstallation
+    void play_should_decode_track_on_decoder() throws IOException, SettingValuesException {
+        StartGainDevice device = new StartGainDevice();
+        List<Runnable> decoderTasks = new ArrayList<>();
+
+        try (CascStorage storage = CascStorage.open(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute());
+             AudioMixer mixer = new AudioMixer(device);
+             Music music = new Music(ScrResourceProvider.borrow(storage), createAudio(mixer, SettingValues.ofDefaults(ScrOptions.SCHEMA)),
+                                     decoderTasks::add)) {
+            music.play(Music.findTrack(TITLE_TRACK));
+            mixer.update(0L);
+
+            Assertions.assertTrue(music.isActive());
+            Assertions.assertEquals(1, decoderTasks.size());
+            Assertions.assertTrue(device.startGains.isEmpty(), "nothing plays before the first part is decoded");
+
+            decoderTasks.getFirst().run();
+            mixer.update(0L);
+
+            Assertions.assertEquals(1, device.startGains.size(), "the first part plays while the rest of the track is not decoded");
+        }
+    }
+
+    @Test
+    @RequiresInstallation
+    void game_track_is_followed_by_next_track_and_menu_track_repeats() throws IOException, SettingValuesException {
+        StartGainDevice device = new StartGainDevice();
+
+        try (CascStorage storage = CascStorage.open(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute());
+             AudioMixer mixer = new AudioMixer(device);
+             Music music = new Music(ScrResourceProvider.borrow(storage), createAudio(mixer, SettingValues.ofDefaults(ScrOptions.SCHEMA)),
+                                     Runnable::run)) {
+            int title = Music.findTrack(TITLE_TRACK);
+
+            music.play(Music.FIRST_ZERG_TRACK);
+            playUntilNextTrack(device, mixer, music);
+
+            Assertions.assertEquals(Music.getNextTrack(Music.FIRST_ZERG_TRACK, 0), music.getTrack());
+            Assertions.assertTrue(music.isActive());
+
+            music.play(title);
+            playUntilNextTrack(device, mixer, music);
+
+            Assertions.assertEquals(title, music.getTrack());
+            Assertions.assertTrue(music.isActive());
+            Assertions.assertEquals(3, device.startGains.size(), "the menu track repeats without a new start");
+        }
+    }
+
+    @Test
+    @RequiresInstallation
     void music_stops_the_track_when_its_volume_turns_silent_and_resumes_it_when_audible() throws IOException, SettingValuesException {
         SettingValues options = SettingValues.ofDefaults(ScrOptions.SCHEMA);
         StartGainDevice device = new StartGainDevice();
 
-        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute());
+        try (CascStorage storage = CascStorage.open(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute());
              AudioMixer mixer = new AudioMixer(device);
-             Music music = new Music(ScrResourceProvider.borrow(storage), createAudio(mixer, options))) {
+             Music music = new Music(ScrResourceProvider.borrow(storage), createAudio(mixer, options), Runnable::run)) {
             int title = Music.findTrack(TITLE_TRACK);
 
             music.play(title);

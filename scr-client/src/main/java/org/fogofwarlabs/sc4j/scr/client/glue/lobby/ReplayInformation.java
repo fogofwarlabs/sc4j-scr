@@ -1,13 +1,12 @@
 package org.fogofwarlabs.sc4j.scr.client.glue.lobby;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayFile;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayHeader;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTypes;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -55,8 +54,8 @@ public final class ReplayInformation {
      * @return the created {@link ReplayInformation} instance
      * @throws IOException if the file is not a replay
      */
-    public static @NotNull ReplayInformation read(@NotNull Path file) throws IOException {
-        ReplayHeader header = ReplayFile.parse(Files.readAllBytes(file)).getHeader();
+    public static @NotNull ReplayInformation read(@NotNull LocalFile file) throws IOException {
+        ReplayHeader header = ReplayFile.parse(file.readAllBytes()).getHeader();
         List<Player> players = new ArrayList<>();
 
         for (ReplayHeader.ReplayPlayer player : header.getPlayers()) {
@@ -65,7 +64,7 @@ public final class ReplayInformation {
             }
         }
 
-        String name = file.getFileName().toString();
+        String name = file.getName();
 
         return new ReplayInformation(name, header, players);
     }

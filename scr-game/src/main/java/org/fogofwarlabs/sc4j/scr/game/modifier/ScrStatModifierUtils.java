@@ -10,6 +10,7 @@ import org.fogofwarlabs.sc4j.scr.content.ScrNativeIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrStats;
 import org.fogofwarlabs.sc4j.scr.game.production.UnitTypeIdUtils;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
+import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.List;
@@ -18,7 +19,7 @@ import java.util.List;
  * Registers the SC:R upgrade effects as engine stat modifiers of a content ({@link #register}): the modifier of a stat finds the SC:R game
  * system of the query's game and applies the effect that game created for the stat ({@link ScrStatModifiers#applyNative}) on the entries of the
  * query's unit type and weapon type and on its player slot; a content index after the native types names an added type or weapon. Every engine
- * rule query, such as the client views and the simulation's values of valid players and types ({@link ScrStatModifiers#apply}), sees the SC:R
+ * rule query, such as the client views and the simulation's values of valid players and types ({@link ScrStatModifiers}), sees the SC:R
  * upgrades.
  */
 public final class ScrStatModifierUtils {
@@ -26,15 +27,13 @@ public final class ScrStatModifierUtils {
      * The unit stats with an SC:R upgrade effect.
      */
     private static final @NotNull List<@NotNull Stat<UnitType>> UNIT_STATS = List.of(
-            Stat.ARMOR, ScrStats.SHIELD_ARMOR, Stat.TARGET_ACQUISITION_RANGE, Stat.SIGHT_RANGE, Stat.TOP_SPEED, ScrStats.MAXIMUM_ENERGY,
-            ScrStats.HANGAR_CAPACITY
+            Stat.ARMOR, ScrStats.SHIELD_ARMOR, Stat.TARGET_ACQUISITION_RANGE, Stat.SIGHT_RANGE, ScrStats.MAXIMUM_ENERGY, ScrStats.HANGAR_CAPACITY,
+            ScrStats.SPEED_UPGRADE, ScrStats.COOLDOWN_UPGRADE
     );
     /**
      * The weapon stats with an SC:R upgrade effect.
      */
-    private static final @NotNull List<@NotNull Stat<WeaponType>> WEAPON_STATS = List.of(
-            Stat.WEAPON_DAMAGE, Stat.WEAPON_RANGE, Stat.WEAPON_COOLDOWN
-    );
+    private static final @NotNull List<@NotNull Stat<WeaponType>> WEAPON_STATS = List.of(Stat.WEAPON_DAMAGE, Stat.WEAPON_RANGE);
 
     /**
      * Registers the engine modifier of every stat with an SC:R upgrade effect.
@@ -62,7 +61,7 @@ public final class ScrStatModifierUtils {
      */
     private static int applyUnitStat(@NotNull Stat<UnitType> stat, @NotNull StatQuery<UnitType> query, int value) {
         UnitType subject = query.findSubject();
-        UnitType unitType = subject != null ? subject : query.getUnitType();
+        UnitType unitType = subject != null ? subject : query.findUnitType();
 
         if (unitType == null) {
             return value;
@@ -76,23 +75,28 @@ public final class ScrStatModifierUtils {
 
     /**
      * Applies the SC:R effect of a weapon stat: the weapon type is the subject of the query, or no weapon ({@link TypeRegistry#NO_INDEX}) for a
-     * query without subject, such as a weapon factor of a unit type; the unit type is that of the query if it names one. The damage effect
-     * selects its weapons by their damage upgrade, so it does not apply to a query without subject.
+     * query without subject; the unit type is that of the query if it names one. The damage effect selects its weapons by their damage upgrade, so
+     * it does not apply to a query without subject. The range effect selects unit types, so it does not apply to a query without unit type. No
+     * effect applies to a query that names a unit without its unit type ({@link ScrStatModifiers#apply(Stat, Unit, int, int)}).
      *
      * @param stat  the stat
      * @param query the query
      * @param value the value before the effect
-     * @return the value after the effect, or the value for a damage query without subject
+     * @return the value after the effect, or the value for a query the effect does not apply to
      */
     private static int applyWeaponStat(@NotNull Stat<WeaponType> stat, @NotNull StatQuery<WeaponType> query, int value) {
         WeaponType weaponType = query.findSubject();
+        UnitType unitType = query.findUnitType();
 
-        if (weaponType == null && stat == Stat.WEAPON_DAMAGE) {
+        if (stat == Stat.WEAPON_DAMAGE ? weaponType == null : unitType == null) {
+            return value;
+        }
+
+        if (unitType == null && query.findUnit() != null) {
             return value;
         }
 
         Game game = query.getGame().getSystem(Game.SYSTEM_KEY);
-        UnitType unitType = query.getUnitType();
         int unitTypeIndex = unitType != null ? UnitTypeIdUtils.toUnitTypeId(query.getContent().getDefinition(), unitType)
                                              : TypeRegistry.NO_INDEX;
         int weaponTypeIndex = weaponType != null ? ScrNativeIds.toNativeWeapon(query.getContent().getDefinition().requireIndex(weaponType))

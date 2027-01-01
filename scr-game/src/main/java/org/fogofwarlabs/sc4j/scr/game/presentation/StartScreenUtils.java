@@ -4,6 +4,7 @@ import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.player.StartLocation;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
+import org.fogofwarlabs.sc4j.scr.game.state.GameContext;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.LocalView;
 import org.fogofwarlabs.sc4j.scr.game.visibility.LocalVision;
 import org.jetbrains.annotations.NotNull;
@@ -17,7 +18,8 @@ import org.jetbrains.annotations.Nullable;
  * screen height ({@link LocalView#calculatePlayViewRows}). A replay or observer view
  * ({@link LocalVision#isReplayOrObserver}) centers it on the start location of the first human. A live player's view
  * centers it on the local player's start location with its top-left rounded down to a multiple of 8 and then to whole
- * tiles. Each axis is clamped to the map less the screen width or height.
+ * tiles. Each axis is clamped to the map less the screen width or height. The saved screens of the game context start at the placed screen
+ * ({@link GameContext#setSavedScreen}).
  */
 public final class StartScreenUtils {
     /**
@@ -55,8 +57,8 @@ public final class StartScreenUtils {
         }
 
         LocalView view = game.getInterfaceLink().getLocalView();
-        int maximumScreenX = Math.max(0, game.getMap().getWidth() * TerrainTileset.TILE_SIZE - screenWidth);
-        int maximumScreenY = Math.max(0, game.getMap().getHeight() * TerrainTileset.TILE_SIZE - screenHeight);
+        int maximumScreenX = Math.max(0, game.getMap().getPixelWidth() - screenWidth);
+        int maximumScreenY = Math.max(0, game.getMap().getPixelHeight() - screenHeight);
 
         view.setScreenGeometry(screenWidth, screenHeight, LocalView.calculatePlayViewRows(screenHeight), maximumScreenX, maximumScreenY);
 
@@ -69,6 +71,15 @@ public final class StartScreenUtils {
         }
 
         view.placeStartScreen(screenX, screenY);
+
+        int savedX = view.getScreenX();
+        int savedY = view.getScreenY();
+
+        game.getInterfaceLink().runLocalAction(() -> {
+            for (int slot = 0; slot < GameContext.SAVED_SCREEN_COUNT; slot++) {
+                game.getGameContext().setSavedScreen(slot, savedX, savedY);
+            }
+        });
 
         return true;
     }

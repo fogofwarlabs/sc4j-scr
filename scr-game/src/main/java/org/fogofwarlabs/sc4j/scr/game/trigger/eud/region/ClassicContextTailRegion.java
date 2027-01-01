@@ -44,7 +44,7 @@ public final class ClassicContextTailRegion implements ClassicRegion {
 
     private final byte @NotNull [] lobbyColors;
     /**
-     * The world's context storage, indexed by context offset.
+     * The context storage, indexed by context offset.
      */
     private final byte @NotNull [] storage;
 
@@ -55,8 +55,18 @@ public final class ClassicContextTailRegion implements ClassicRegion {
      * @param world the game whose context tail the region serves
      */
     public ClassicContextTailRegion(@NotNull Game world) {
+        this(world, world.getGameContext().getContextStorage());
+    }
+
+    /**
+     * Creates a {@link ClassicContextTailRegion} instance over a given context storage.
+     *
+     * @param world   the game whose lobby colours the region serves
+     * @param storage the context storage, the world's own or a copy, indexed by context offset
+     */
+    public ClassicContextTailRegion(@NotNull Game world, byte @NotNull [] storage) {
         this.lobbyColors = world.getGameContext().getContextLobbyColors();
-        this.storage     = world.getGameContext().getContextStorage();
+        this.storage     = storage;
     }
 
 

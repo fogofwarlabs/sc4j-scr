@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.benchmark;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.base.work.WorkService;
 import org.fogofwarlabs.sc4j.base.work.WorkSettings;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
@@ -100,7 +101,7 @@ public class ReplayPlaybackBenchmark {
         }
 
         this.work         = WorkService.create(WorkSettings.createDefault());
-        this.gameData     = GameData.loadFrom(Path.of(installationPath), this.work.getRoot().getCompute());
+        this.gameData     = GameData.loadFrom(LocalFolder.of(Path.of(installationPath)), this.work.getRoot().getCompute());
         this.replayFile   = ReplayFile.parse(Files.readAllBytes(Path.of(replayPath)));
         this.replayFrames = this.replayFile.getHeader().getFrames();
         mapData           = this.replayFile.getMapData();

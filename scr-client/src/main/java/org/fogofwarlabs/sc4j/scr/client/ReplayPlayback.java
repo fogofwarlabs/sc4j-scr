@@ -99,6 +99,7 @@ public final class ReplayPlayback {
         throw Exceptions.newIllegalArgumentException("Unsupported playback speed: {0} (use x1/4, x1/2, x1, x2, x4, x8, x16 or max).", value);
     }
 
+    private boolean playing;
     private int speedIndex;
 
     /**
@@ -110,17 +111,34 @@ public final class ReplayPlayback {
     private boolean seekStartPending;
 
     /**
-     * Creates a {@link ReplayPlayback} instance without a pacer and without a pending seek.
+     * Creates a {@link ReplayPlayback} instance that is paused, without a pacer and without a pending seek.
      *
      * @param speedIndex the initial speed index from {@link #parseSpeed(String)}
      */
     ReplayPlayback(int speedIndex) {
+        this.playing    = false;
         this.speedIndex = Math.clamp(speedIndex, 0, SPEEDS.length - 1);
 
         this.pacer = null;
 
         this.seekTarget       = NO_PENDING_SEEK_TARGET;
         this.seekStartPending = false;
+    }
+
+    /**
+     * @return {@code true} if the frames of the game run, {@code false} if the playback is paused
+     */
+    boolean isPlaying() {
+        return this.playing;
+    }
+
+    /**
+     * Sets whether the frames of the game run.
+     *
+     * @param playing {@code true} to run the frames of the game, {@code false} to pause the playback
+     */
+    void setPlaying(boolean playing) {
+        this.playing = playing;
     }
 
     /**
@@ -149,6 +167,15 @@ public final class ReplayPlayback {
      */
     boolean hasPacer() {
         return this.pacer != null;
+    }
+
+    /**
+     * @return {@code true} if the pacer is held and runs no tick ({@link SimulationPacer#isHeld()}, {@link SimulationPacer#isTickGranted()}), {@code false} otherwise or without a pacer
+     */
+    boolean isHeld() {
+        SimulationPacer current = this.pacer;
+
+        return current != null && current.isHeld() && !current.isTickGranted();
     }
 
     /**
@@ -305,7 +332,7 @@ public final class ReplayPlayback {
             current.setMaximumTicksPerUpdate(maximumTicksPerUpdate);
         }
 
-        if (current.getUntimedTicks() != null) {
+        if (current.findUntimedTicks() != null) {
             current.setUntimedTicks(null);
         }
 
@@ -338,8 +365,8 @@ public final class ReplayPlayback {
         int tickMilliseconds = Math.clamp((long) Math.max(frameDurationMilliseconds, GameSpeed.MINIMUM_TICK_DURATION) * slowdown,
                                           GameSpeed.MINIMUM_TICK_DURATION, GameSpeed.MAXIMUM_TICK_DURATION);
 
-        if (current.getTickRate().getMilliseconds() != tickMilliseconds) {
-            current.setTickRate(TickRate.ofMilliseconds(tickMilliseconds));
+        if (current.getTickRate().getMillis() != tickMilliseconds) {
+            current.setTickRate(TickRate.ofMillis(tickMilliseconds));
         }
     }
 

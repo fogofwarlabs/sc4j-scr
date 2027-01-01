@@ -123,12 +123,12 @@ public final class LockedGameNetwork<A> implements GameNetwork<A> {
          * Returns the round trip time last measured on the connection to a peer.
          *
          * @param peer the peer's address
-         * @return the round trip time in milliseconds, or {@link PeerReachability#UNKNOWN_ROUND_TRIP} if the network measured none to the peer
+         * @return the round trip time, or {@link LatencyEstimate#UNKNOWN} if the network measured none to the peer
          */
         @Override
-        public long getRoundTripMillis(@NotNull A peer) {
+        public @NotNull LatencyEstimate getLatencyEstimate(@NotNull A peer) {
             synchronized (LockedGameNetwork.this.lock) {
-                return this.reachability.getRoundTripMillis(peer);
+                return this.reachability.getLatencyEstimate(peer);
             }
         }
 

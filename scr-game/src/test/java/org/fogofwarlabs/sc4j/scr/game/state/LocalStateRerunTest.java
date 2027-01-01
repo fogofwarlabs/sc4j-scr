@@ -1,10 +1,12 @@
 package org.fogofwarlabs.sc4j.scr.game.state;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshot;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
+import org.fogofwarlabs.sc4j.scr.data.color.ColorTables;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.CascStorage;
 import org.fogofwarlabs.sc4j.scr.game.creep.CreepField;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
@@ -71,6 +73,8 @@ final class LocalStateRerunTest {
     private static final int CLIENT_WRITE_TICKS = 4;
     private static final int TICK_WRITE_TICKS = 8;
 
+    private static final int WRITTEN_REPLAY_FLAG = 1;
+
     /**
      * The client's values before each frame of the first run, and the client's live values before the restore.
      */
@@ -90,6 +94,16 @@ final class LocalStateRerunTest {
     private static final int TICK_CACHE_ENTRY = 0;
     private static final int CLIENT_CACHE_ENTRY = 1;
     private static final int CLIENT_CACHE_VALUE = 0x1234;
+
+    /**
+     * The palette entries of a colour cycle that rotates at every step, the palette entry in it that the tick listener writes and its value, and the
+     * frames after the capture before the tick listener shows the palette.
+     */
+    private static final int FIRST_CYCLING_ENTRY = 1;
+    private static final int LAST_CYCLING_ENTRY = 6;
+    private static final int TICK_PALETTE_ENTRY = 3;
+    private static final int TICK_PALETTE_COLOR = 0x00FF00FF;
+    private static final int TICK_SHOW_TICKS = 16;
 
     /**
      * The sender of the client's chat line, a slot past the playable players, whose line has no name prefix, and its text.
@@ -318,7 +332,7 @@ final class LocalStateRerunTest {
      * @throws IOException if the installed data or the replay cannot be read, or the capture does not fit the game
      */
     private static void checkCreepRerun(@NotNull Function<@NotNull Game, int @NotNull []> reader) throws IOException {
-        try (GameData gameData = GameData.load(CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute()))) {
+        try (GameData gameData = GameData.load(CascStorage.open(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute()))) {
             ReplayRuntime runtime = RunningGameScenario.startClientReplay(gameData, CREEP_REPLAY);
             RerunScenario scenario = new RerunScenario(runtime, null, GameSpeed.FASTEST_DURATION);
             Game game = runtime.getGame();
@@ -425,6 +439,20 @@ final class LocalStateRerunTest {
 
         for (int line = 0; line < MessageLines.LINE_COUNT; line++) {
             text.append(Arrays.toString(lines.getLine(line))).append('@').append(lines.getDeadline(line)).append('\n');
+        }
+
+        return text.toString();
+    }
+
+    /**
+     * @param colors the colours of the game
+     * @return the palette entries and the shown palette entries of the colour cycle
+     */
+    private static @NotNull String readCyclingColors(@NotNull ColorTables colors) {
+        StringBuilder text = new StringBuilder();
+
+        for (int entry = FIRST_CYCLING_ENTRY; entry <= LAST_CYCLING_ENTRY; entry++) {
+            text.append(colors.getPaletteDword(entry)).append(':').append(colors.getShownPaletteDword(entry)).append(' ');
         }
 
         return text.toString();
@@ -575,6 +603,66 @@ final class LocalStateRerunTest {
             Assertions.assertArrayEquals(hashes, scenario.runTicks(RERUN_TICKS), "the state hashes of the run again");
             Assertions.assertEquals(first, read, "the cache each tick of the run again reads");
             Assertions.assertEquals(CLIENT_CACHE_VALUE, state.getStatusPanelCache()[CLIENT_CACHE_ENTRY], "the client's write applies again");
+        });
+    }
+
+    @Test
+    void rerun_keeps_the_palette_and_the_shown_palette_of_the_first_run() throws IOException {
+        CampaignMissionScenario.run(ExternalInput.INSTALLATION.getPath(), MISSION, false, (game, live) -> {
+            RerunScenario scenario = startAtCapture(game, live);
+            InterfaceLink link = live.getGame().getInterfaceLink();
+            ColorTables colors = link.getColorTables();
+            List<String> read = new ArrayList<>();
+
+            for (int entry = FIRST_CYCLING_ENTRY; entry <= LAST_CYCLING_ENTRY; entry++) {
+                colors.setPaletteDword(entry, entry);
+            }
+
+            colors.showPalette();
+            link.getPaletteAnimation().setCycle(0, 1, 1, 1, FIRST_CYCLING_ENTRY, LAST_CYCLING_ENTRY, 0, 0, null);
+            // The tick listener writes the palette as an EUD trigger does and shows it as a resume does.
+            live.getSimulation().addTickListener((engineGame, tick) -> {
+                if (tick == CAPTURE_TICK + TICK_WRITE_TICKS) {
+                    colors.setPaletteDword(TICK_PALETTE_ENTRY, TICK_PALETTE_COLOR);
+                } else if (tick == CAPTURE_TICK + TICK_SHOW_TICKS) {
+                    colors.showPalette();
+                }
+
+                read.add(readCyclingColors(colors));
+            });
+            scenario.capture();
+
+            String captured = readCyclingColors(colors);
+            long[] hashes = runWithClientWrite(scenario, () -> link.runLocalAction(link.getPaletteAnimation()::update));
+            List<String> first = List.copyOf(read);
+
+            Assertions.assertNotEquals(captured, first.get(CLIENT_WRITE_TICKS), "the client's step rotates the shown palette");
+            Assertions.assertEquals(TICK_PALETTE_COLOR, colors.getShownPaletteDword(TICK_PALETTE_ENTRY), "the run shows the written entry");
+
+            read.clear();
+            restore(scenario);
+
+            Assertions.assertEquals(captured, readCyclingColors(colors), "the restored colours");
+            Assertions.assertArrayEquals(hashes, scenario.runTicks(RERUN_TICKS), "the state hashes of the run again");
+            Assertions.assertEquals(first, read, "the colours after each tick of the run again");
+        });
+    }
+
+    @Test
+    void a_live_game_goes_on_with_a_written_replay_flag_and_a_restore_undoes_it() throws IOException {
+        CampaignMissionScenario.run(ExternalInput.INSTALLATION.getPath(), MISSION, false, (game, live) -> {
+            RerunScenario scenario = startAtCapture(game, live);
+            Game state = live.getGame();
+
+            scenario.capture();
+            state.setReplayFlag(WRITTEN_REPLAY_FLAG);
+            scenario.runTicks(RERUN_TICKS);
+
+            Assertions.assertEquals(WRITTEN_REPLAY_FLAG, state.getReplayFlag());
+
+            restore(scenario);
+
+            Assertions.assertFalse(state.isReplayPlayback());
         });
     }
 

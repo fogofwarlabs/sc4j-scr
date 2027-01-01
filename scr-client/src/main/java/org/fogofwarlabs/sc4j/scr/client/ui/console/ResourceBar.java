@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.client.ui.console;
 
+import org.fogofwarlabs.sc4j.engine.simulation.StatePart;
 import org.fogofwarlabs.sc4j.scr.client.world.ScrGameView;
 import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
 import org.fogofwarlabs.sc4j.scr.game.player.Player;
@@ -18,7 +19,7 @@ import java.util.List;
  * units ({@link #calculateShownSupply}), skips a race whose available WORD is {@code 0}, and changes its colour code when the shown used supply
  * exceeds the shown available supply.
  */
-public final class ResourceBar {
+public final class ResourceBar implements StatePart {
     /**
      * The period of the interface timer that advances the counts, in milliseconds.
      */
@@ -191,5 +192,23 @@ public final class ResourceBar {
         counters.add(new Counter(control, MINERAL_ICON, Integer.toString(this.shownMinerals)));
 
         return counters;
+    }
+
+    /**
+     * Saves the current values, between two ticks.
+     * <p>
+     * Saves the shown mineral and gas counts.
+     *
+     * @return the saved values
+     */
+    @Override
+    public StatePart.@NotNull SavedValues saveValues() {
+        int minerals = this.shownMinerals;
+        int gas = this.shownGas;
+
+        return () -> {
+            this.shownMinerals = minerals;
+            this.shownGas      = gas;
+        };
     }
 }

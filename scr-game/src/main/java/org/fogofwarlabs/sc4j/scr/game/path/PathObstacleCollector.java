@@ -1,9 +1,9 @@
 package org.fogofwarlabs.sc4j.scr.game.path;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
-import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.terrain.TerrainContours;
@@ -117,11 +117,6 @@ public final class PathObstacleCollector {
     private static final int CANDIDATE_DIRECTIONS_SHIFT = 32;
     private static final int CANDIDATE_TERMINAL_SHIFT = 40;
     private static final long CANDIDATE_TERMINAL = 1L << CANDIDATE_TERMINAL_SHIFT;
-
-    /**
-     * The multiplier of the diagnostic state hash.
-     */
-    private static final int HASH_MULTIPLIER = 31;
 
     /**
      * Checks whether a candidate unit blocks the local path of a moving unit.
@@ -421,12 +416,12 @@ public final class PathObstacleCollector {
         this.bounds[BOUND_RIGHT]  = (short) (positionX + SEARCH_RADIUS);
         this.bounds[BOUND_BOTTOM] = (short) (positionY + SEARCH_RADIUS);
 
-        if (this.bounds[BOUND_RIGHT] >= game.getMap().getWidth() * TerrainTileset.TILE_SIZE) {
-            this.bounds[BOUND_RIGHT] = (short) (game.getMap().getWidth() * TerrainTileset.TILE_SIZE - 1);
+        if (this.bounds[BOUND_RIGHT] >= game.getMap().getPixelWidth()) {
+            this.bounds[BOUND_RIGHT] = (short) (game.getMap().getPixelWidth() - 1);
         }
 
-        if (this.bounds[BOUND_BOTTOM] >= game.getMap().getHeight() * TerrainTileset.TILE_SIZE) {
-            this.bounds[BOUND_BOTTOM] = (short) (game.getMap().getHeight() * TerrainTileset.TILE_SIZE - 1);
+        if (this.bounds[BOUND_BOTTOM] >= game.getMap().getPixelHeight()) {
+            this.bounds[BOUND_BOTTOM] = (short) (game.getMap().getPixelHeight() - 1);
         }
 
         if ((directionMask & (PathDirections.NORTHEAST | PathDirections.NORTHWEST | PathDirections.CARDINAL_UP)) == 0) {
@@ -741,48 +736,45 @@ public final class PathObstacleCollector {
     }
 
     /**
-     * Adds the collection state to a diagnostic hash.
+     * Mixes the collection state into the state hash.
      *
-     * @param hash the previous hash
-     * @return the updated hash
+     * @param hash the hash being computed
      */
-    public int computeStateHash(int hash) {
-        hash = HASH_MULTIPLIER * hash + this.targetUnitIndex;
-        hash = HASH_MULTIPLIER * hash + this.destinationX;
-        hash = HASH_MULTIPLIER * hash + this.destinationY;
-        hash = HASH_MULTIPLIER * hash + Long.hashCode(this.exclusionRectangle);
-        hash = HASH_MULTIPLIER * hash + this.currentX;
-        hash = HASH_MULTIPLIER * hash + this.currentY;
-        hash = HASH_MULTIPLIER * hash + this.directions;
-        hash = HASH_MULTIPLIER * hash + (this.terminalFound ? 1 : 0);
-        hash = HASH_MULTIPLIER * hash + (this.movementContextKnown ? 1 : 0);
-        hash = HASH_MULTIPLIER * hash + (this.includeMoving ? 1 : 0);
-        hash = HASH_MULTIPLIER * hash + this.selectedUnitIndex;
+    public void contributeStateHash(@NotNull StateHash hash) {
+        hash.mix(this.targetUnitIndex);
+        hash.mix(this.destinationX);
+        hash.mix(this.destinationY);
+        hash.mixLong(this.exclusionRectangle);
+        hash.mix(this.currentX);
+        hash.mix(this.currentY);
+        hash.mix(this.directions);
+        hash.mixBoolean(this.terminalFound);
+        hash.mixBoolean(this.movementContextKnown);
+        hash.mixBoolean(this.includeMoving);
+        hash.mix(this.selectedUnitIndex);
 
         for (int direction = 0; direction < DIRECTION_COUNT; direction++) {
-            hash = HASH_MULTIPLIER * hash + this.dimensions[direction];
-            hash = HASH_MULTIPLIER * hash + this.bounds[direction];
-            hash = HASH_MULTIPLIER * hash + this.nearestBoundaries[direction];
-            hash = HASH_MULTIPLIER * hash + this.boundaryCounts[direction];
+            hash.mix(this.dimensions[direction]);
+            hash.mix(this.bounds[direction]);
+            hash.mix(this.nearestBoundaries[direction]);
+            hash.mix(this.boundaryCounts[direction]);
 
             for (int index = 0; index < this.boundaryCounts[direction]; index++) {
-                hash = HASH_MULTIPLIER * hash + Long.hashCode(this.boundaries[direction][index]);
+                hash.mixLong(this.boundaries[direction][index]);
             }
         }
 
-        hash = HASH_MULTIPLIER * hash + this.candidateCount;
-        hash = HASH_MULTIPLIER * hash + this.segmentCount;
-        hash = HASH_MULTIPLIER * hash + (this.savedTerrainListsOverwritten ? 1 : 0);
+        hash.mix(this.candidateCount);
+        hash.mix(this.segmentCount);
+        hash.mixBoolean(this.savedTerrainListsOverwritten);
 
         for (int index = 0; index < this.candidateCount; index++) {
-            hash = HASH_MULTIPLIER * hash + Long.hashCode(this.candidates[index]);
+            hash.mixLong(this.candidates[index]);
         }
 
         for (int index = 0; index < this.segmentCount; index++) {
-            hash = HASH_MULTIPLIER * hash + Long.hashCode(this.segments[index]);
+            hash.mixLong(this.segments[index]);
         }
-
-        return hash;
     }
 
     /**

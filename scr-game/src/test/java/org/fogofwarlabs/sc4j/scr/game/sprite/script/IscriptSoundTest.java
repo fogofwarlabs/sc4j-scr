@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.sprite.script;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.scr.content.ScrSounds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
@@ -114,7 +115,7 @@ final class IscriptSoundTest {
 
     @BeforeAll
     static void loadGameData() throws IOException {
-        gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute());
+        gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute());
     }
 
     @AfterAll
@@ -155,16 +156,16 @@ final class IscriptSoundTest {
 
         int soundId = instruction.getOperands()[0];
 
-        Assertions.assertEquals(soundId, sounds.getValues(FIRST_EVENT).getSoundId());
+        Assertions.assertEquals(soundId, sounds.findValues(FIRST_EVENT).getSoundId());
         Assertions.assertSame(ScrSounds.get(soundId), sounds.getSound(FIRST_EVENT));
         Assertions.assertEquals(SPRITE_POSITION_X, sounds.getX(FIRST_EVENT));
         Assertions.assertEquals(SPRITE_POSITION_Y, sounds.getY(FIRST_EVENT));
-        Assertions.assertSame(sprite, sounds.getSource(FIRST_EVENT));
+        Assertions.assertSame(sprite, sounds.findSource(FIRST_EVENT));
         Assertions.assertEquals(0, game.getRandom().getTotalRandomCounts());
 
         byte[] wave;
 
-        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (CascStorage storage = CascStorage.open(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             wave = new ScrSoundFiles(ScrResourceProvider.borrow(storage)).read(gameData.getSoundTypes(), soundId);
         }
 

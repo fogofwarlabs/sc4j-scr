@@ -4,6 +4,7 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.movement.MovementSystem;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
+import org.fogofwarlabs.sc4j.scr.data.format.dat.ImagesDat;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
 import org.fogofwarlabs.sc4j.scr.game.order.ScrOrderSystem;
 import org.fogofwarlabs.sc4j.scr.game.player.UnitAccounting;
@@ -61,6 +62,11 @@ public final class UnitInfestation {
      * The {@link ScrOrderIds#INFESTED_COMMAND_CENTER} order state that waits for the conversion.
      */
     private static final int INFESTED_STATE_WAITING = 2;
+
+    /**
+     * The mask of an unsigned WORD, the part of a construction image that names the image.
+     */
+    private static final int WORD_MASK = 0xFFFF;
 
     /**
      * The updates the Queen stays inside the Command Center.
@@ -265,14 +271,15 @@ public final class UnitInfestation {
             this.game.getIscriptExecutor().runSpriteAnimation(sprite, center, IscriptExecutor.ANIMATION_WORKING_TO_IDLE, 0, instructionLimit);
         }
 
-        int overlay = units.getConstructionImage(infestedType);
+        int overlay = units.getConstructionImage(infestedType) & WORD_MASK;
 
-        if (overlay != 0) {
+        if (overlay < ImagesDat.IMAGE_COUNT || this.game.requireGameData().getAddedGraphics().containsImage(overlay)) {
             this.game.getIscriptExecutor().createImage(sprite, sprite.getMainImage(), overlay, 0, 0, 0, center, instructionLimit);
         }
 
         this.game.getUnitHealth().setHitPoints(center, this.game.getUnitHealth().getMaximumHitPoints(center), instructionLimit);
         UnitMorphing.writeButtonSet(units, center, infestedType);
+        this.game.getInterfaceLink().requestDisplayRefresh();
         this.game.getOrders().completeOrder(center, instructionLimit);
     }
 }

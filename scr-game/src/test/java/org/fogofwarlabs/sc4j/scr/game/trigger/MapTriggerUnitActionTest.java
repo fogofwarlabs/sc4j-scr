@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.trigger;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUpgradeIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
@@ -196,7 +197,7 @@ final class MapTriggerUnitActionTest {
 
     @Test
     void move_unit_relocates_one_unit_near_destination_center() throws IOException {
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             ReplayRuntime runtime = createRuntime(gameData);
 
             runFrames(runtime, SETUP_FRAMES);
@@ -252,7 +253,7 @@ final class MapTriggerUnitActionTest {
 
     @Test
     void modify_hangar_count_fills_created_carrier_up_to_capacity() throws IOException {
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             ReplayRuntime runtime = createRuntime(gameData);
 
             runFrames(runtime, SETUP_FRAMES);
@@ -334,7 +335,7 @@ final class MapTriggerUnitActionTest {
 
     @Test
     void create_unit_on_blocked_site_shows_unplaceable_warning() throws IOException {
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             ReplayRuntime runtime = createRuntime(gameData);
 
             runFrames(runtime, SETUP_FRAMES);

@@ -5,7 +5,6 @@ import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrRaces;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.core.GameSettings;
-import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
 import org.fogofwarlabs.sc4j.scr.data.type.constant.UnitTypeFlags;
 import org.fogofwarlabs.sc4j.scr.game.creep.CreepField;
@@ -262,11 +261,27 @@ public final class StartingUnitLoader {
          * @throws UnsupportedOperationException if the team count is outside two to four
          */
         public static int resolveTeamSize(int teams) {
+            int size = findTeamSize(teams);
+
+            if (size == 0) {
+                throw Exceptions.newUnsupportedOperationException("Native team sizes cover two to four teams, not {0}.", teams);
+            }
+
+            return size;
+        }
+
+        /**
+         * Returns the slots of one team as {@link #resolveTeamSize} does, or {@code 0} for a team count without a team size.
+         *
+         * @param teams the team count, the teams option
+         * @return the slots of a team, or {@code 0} if the team count is outside two to four
+         */
+        public static int findTeamSize(int teams) {
             return switch (teams) {
                 case TWO_TEAMS -> TWO_TEAM_SIZE;
                 case THREE_TEAMS -> THREE_TEAM_SIZE;
                 case FOUR_TEAMS -> FOUR_TEAM_SIZE;
-                default -> throw Exceptions.newUnsupportedOperationException("Native team sizes cover two to four teams, not {0}.", teams);
+                default -> 0;
             };
         }
 
@@ -597,8 +612,8 @@ public final class StartingUnitLoader {
                                  unitTypes.getDimensionRight(ScrUnitIds.ZERG_HATCHERY) + 1);
             int sizeY = (short) (unitTypes.getDimensionUp(ScrUnitIds.ZERG_HATCHERY) +
                                  unitTypes.getDimensionDown(ScrUnitIds.ZERG_HATCHERY) + 1);
-            int mapWidth = (game.getMap().getWidth() << TerrainTileset.TILE_SHIFT) & WORD_MASK;
-            int mapHeight = (game.getMap().getHeight() << TerrainTileset.TILE_SHIFT) & WORD_MASK;
+            int mapWidth = game.getMap().getPixelWidth() & WORD_MASK;
+            int mapHeight = game.getMap().getPixelHeight() & WORD_MASK;
             int overlordX = (short) startX >= mapWidth / MAP_CENTER_DIVISOR ? (short) startX - sizeX : (short) startX + sizeX;
             int overlordY = (short) startY >= mapHeight / MAP_CENTER_DIVISOR ? (short) startY - sizeY : (short) startY + sizeY;
 

@@ -316,5 +316,7 @@ public final class GameCheats {
             this.game.getInterfaceLink().getMessageLines().writeCheatChange(sender,
                                                                             Integer.compareUnsigned(visibility.getCheatFlags(), previousFlags) >= 0);
         }
+
+        this.game.getInterfaceLink().requestDisplayRefresh();
     }
 }

@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.replay;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.engine.session.ReplayPlayer;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
@@ -184,7 +185,7 @@ final class ReplaySeekBackTest {
 
     @Test
     void seek_back_restores_the_local_section_of_the_target() throws IOException {
-        try (GameData gameData = GameData.load(CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute()))) {
+        try (GameData gameData = GameData.load(CascStorage.open(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute()))) {
             ReplayRuntime straight = startReplay(gameData, false);
             ReplayRuntime runtime = startReplay(gameData, true);
             ReplaySession straightSession = straight.getSession();
@@ -214,7 +215,7 @@ final class ReplaySeekBackTest {
 
     @Test
     void seek_back_over_held_ticks_reads_the_viewer_values_after_the_course_change() throws IOException {
-        try (GameData gameData = GameData.load(CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute()))) {
+        try (GameData gameData = GameData.load(CascStorage.open(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute()))) {
             ReplayRuntime runtime = startReplay(gameData, true);
             InterfaceLink link = runtime.getGame().getInterfaceLink();
             LocalView view = link.getLocalView();
@@ -251,7 +252,7 @@ final class ReplaySeekBackTest {
 
     @Test
     void seek_back_drops_the_viewer_actions_and_values_after_the_target() throws IOException {
-        try (GameData gameData = GameData.load(CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute()))) {
+        try (GameData gameData = GameData.load(CascStorage.open(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute()))) {
             ReplayRuntime straight = startReplay(gameData, false);
             ReplayRuntime runtime = startReplay(gameData, true);
             InterfaceLink link = runtime.getGame().getInterfaceLink();

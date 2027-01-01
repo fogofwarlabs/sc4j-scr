@@ -20,40 +20,58 @@ final class TriggerPlayersUtils {
     static final int FORCE_BASE = TriggerPlayerSelectors.FORCE_1 - 1;
 
     /**
-     * Returns the next player of a selector's walk: a single-player selector ({@link #resolveSinglePlayer}) selects only
-     * that player; a group selector selects the players of the active-player walk ({@link ScrTriggerContext#getNextActivePlayer})
-     * that {@link #selectsPlayer} accepts at the time of the step, then, for {@link TriggerPlayerSelectors#ALL_PLAYERS},
-     * players {@code 8}-{@code 11}.
+     * Returns the next position of a selector's walk: a single-player selector ({@link #resolveSinglePlayer}) has one position;
+     * a group selector has the positions of the active-player walk ({@link ScrTriggerContext#getNextWalkPosition}) whose player
+     * {@link #selectsPlayer} accepts at the time of the step, then, for {@link TriggerPlayerSelectors#ALL_PLAYERS}, players
+     * {@code 8}-{@code 11}. {@link #getSelectedPlayer} returns the player of a position.
      *
      * @param context  the trigger context
      * @param selector the player selector
-     * @param player   the player the walk returned last, or {@link ScrTriggerContext#WALK_START}
-     * @return the next selected player, or {@link PlayerTable#PLAYER_SLOTS} at the end of the walk
+     * @param position the position the walk returned last, or {@link ScrTriggerContext#WALK_START}
+     * @return the next position, or {@link PlayerTable#PLAYER_SLOTS} at the end of the walk
      */
-    static int getNextSelectedPlayer(@NotNull ScrTriggerContext context, int selector, int player) {
+    static int getNextSelectedPosition(@NotNull ScrTriggerContext context, int selector, int position) {
         int single = resolveSinglePlayer(context, selector);
 
         if (single >= 0) {
-            return player == ScrTriggerContext.WALK_START ? single : PlayerTable.PLAYER_SLOTS;
+            return position == ScrTriggerContext.WALK_START && single < PlayerTable.PLAYER_SLOTS ? 0 : PlayerTable.PLAYER_SLOTS;
         }
 
-        if (player >= PlayerTable.PLAYABLE_PLAYER_SLOTS) {
-            return selector == TriggerPlayerSelectors.ALL_PLAYERS ? player + 1 : PlayerTable.PLAYER_SLOTS;
+        if (position >= PlayerTable.PLAYABLE_PLAYER_SLOTS) {
+            return selector == TriggerPlayerSelectors.ALL_PLAYERS ? position + 1 : PlayerTable.PLAYER_SLOTS;
         }
 
-        int next = context.getNextActivePlayer(player);
+        int next = context.getNextWalkPosition(position);
 
-        while (next < PlayerTable.PLAYABLE_PLAYER_SLOTS && !selectsPlayer(context, selector, next)) {
-            next = context.getNextActivePlayer(next);
+        while (next < PlayerTable.PLAYABLE_PLAYER_SLOTS && !selectsPlayer(context, selector, context.getWalkPlayer(next))) {
+            next = context.getNextWalkPosition(next);
         }
 
-        // At the end of the active walk the next player is 8, the first of the players All Players adds.
+        // At the end of the active walk the next position is 8, the first of the players All Players adds.
         return next < PlayerTable.PLAYABLE_PLAYER_SLOTS || selector == TriggerPlayerSelectors.ALL_PLAYERS ? next : PlayerTable.PLAYER_SLOTS;
     }
 
     /**
+     * Returns the player at a position of a selector's walk. A loop reads it before its body, which can change the walk.
+     *
+     * @param context  the trigger context
+     * @param selector the player selector
+     * @param position the position {@link #getNextSelectedPosition} returned
+     * @return the player
+     */
+    static int getSelectedPlayer(@NotNull ScrTriggerContext context, int selector, int position) {
+        int single = resolveSinglePlayer(context, selector);
+
+        if (single >= 0) {
+            return single;
+        }
+
+        return position < PlayerTable.PLAYABLE_PLAYER_SLOTS ? context.getWalkPlayer(position) : position;
+    }
+
+    /**
      * Tests whether a selector selects the owner of a unit: the owner must be one of the players of the selector's walk
-     * ({@link #getNextSelectedPlayer}), so a group selector of a team game selects only the force leaders and,
+     * ({@link #getNextSelectedPosition}), so a group selector of a team game selects only the force leaders and,
      * for {@link TriggerPlayerSelectors#ALL_PLAYERS}, players {@code 8}-{@code 11}.
      *
      * @param context  the trigger context
@@ -62,9 +80,9 @@ final class TriggerPlayersUtils {
      * @return {@code true} if the selector's walk visits the owner, {@code false} otherwise
      */
     static boolean isOwnerSelected(@NotNull ScrTriggerContext context, int selector, int owner) {
-        for (int selected = getNextSelectedPlayer(context, selector, ScrTriggerContext.WALK_START); selected < PlayerTable.PLAYER_SLOTS;
-             selected = getNextSelectedPlayer(context, selector, selected)) {
-            if (selected == owner) {
+        for (int position = getNextSelectedPosition(context, selector, ScrTriggerContext.WALK_START); position < PlayerTable.PLAYER_SLOTS;
+             position = getNextSelectedPosition(context, selector, position)) {
+            if (getSelectedPlayer(context, selector, position) == owner) {
                 return true;
             }
         }

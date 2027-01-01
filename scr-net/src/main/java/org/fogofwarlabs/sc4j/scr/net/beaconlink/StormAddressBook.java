@@ -2,12 +2,10 @@ package org.fogofwarlabs.sc4j.scr.net.beaconlink;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.beaconlink.api.LinkParticipant;
+import org.fogofwarlabs.sc4j.net.NetworkAddress;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.net.InetAddress;
-import java.net.InetSocketAddress;
-import java.net.UnknownHostException;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -50,7 +48,7 @@ final class StormAddressBook {
      * @param attempt     the attempt, {@code 0} for the participant's first address
      * @return the address
      */
-    static @NotNull InetSocketAddress deriveAddress(@NotNull LinkParticipant participant, int attempt) {
+    static @NotNull NetworkAddress deriveAddress(@NotNull LinkParticipant participant, int attempt) {
         byte[] digest;
 
         try {
@@ -72,16 +70,12 @@ final class StormAddressBook {
         int host = ADDRESS_NETWORK | values.getInt(0) & ADDRESS_HOST_MASK;
         int port = FIRST_PORT + (values.getShort(PORT_OFFSET) & UNSIGNED_SHORT_MASK) % PORT_COUNT;
 
-        try {
-            return new InetSocketAddress(InetAddress.getByAddress(ByteBuffer.allocate(IPV4_ADDRESS_SIZE).putInt(host).array()), port);
-        } catch (UnknownHostException exception) {
-            throw Exceptions.newIllegalStateException(exception, "Four bytes are an IPv4 address.");
-        }
+        return NetworkAddress.of(ByteBuffer.allocate(IPV4_ADDRESS_SIZE).putInt(host).array(), port);
     }
 
 
-    private final @NotNull Map<@NotNull InetSocketAddress, @NotNull LinkParticipant> participants;
-    private final @NotNull Map<@NotNull LinkParticipant, @NotNull InetSocketAddress> addresses;
+    private final @NotNull Map<@NotNull NetworkAddress, @NotNull LinkParticipant> participants;
+    private final @NotNull Map<@NotNull LinkParticipant, @NotNull NetworkAddress> addresses;
 
     /**
      * Creates an empty {@link StormAddressBook} instance.
@@ -104,7 +98,7 @@ final class StormAddressBook {
      * @param address the address
      * @return the participant with the address, or {@code null} if no participant has it
      */
-    @Nullable LinkParticipant findParticipant(@NotNull InetSocketAddress address) {
+    @Nullable LinkParticipant findParticipant(@NotNull NetworkAddress address) {
         return this.participants.get(address);
     }
 
@@ -114,7 +108,7 @@ final class StormAddressBook {
      * @param participant the participant
      * @return the participant's address, or {@code null} if it has none
      */
-    @Nullable InetSocketAddress findAddress(@NotNull LinkParticipant participant) {
+    @Nullable NetworkAddress findAddress(@NotNull LinkParticipant participant) {
         return this.addresses.get(participant);
     }
 
@@ -127,15 +121,15 @@ final class StormAddressBook {
      * @param reserved    the address no participant gets, the host's own
      * @return the address, or {@code null} if every attempt is taken
      */
-    @Nullable InetSocketAddress findFreeAddress(@NotNull LinkParticipant participant, @NotNull InetSocketAddress reserved) {
-        InetSocketAddress current = this.addresses.get(participant);
+    @Nullable NetworkAddress findFreeAddress(@NotNull LinkParticipant participant, @NotNull NetworkAddress reserved) {
+        NetworkAddress current = this.addresses.get(participant);
 
         if (current != null) {
             return current;
         }
 
         for (int attempt = 0; attempt < MAXIMUM_ATTEMPTS; attempt++) {
-            InetSocketAddress address = deriveAddress(participant, attempt);
+            NetworkAddress address = deriveAddress(participant, attempt);
 
             if (!address.equals(reserved) && !this.participants.containsKey(address)) {
                 return address;
@@ -152,7 +146,7 @@ final class StormAddressBook {
      * @param address     the address
      * @return {@code true} if the participant has the address now, {@code false} otherwise (another participant has it)
      */
-    boolean put(@NotNull LinkParticipant participant, @NotNull InetSocketAddress address) {
+    boolean put(@NotNull LinkParticipant participant, @NotNull NetworkAddress address) {
         LinkParticipant holder = this.participants.get(address);
 
         if (holder != null && !holder.equals(participant)) {
@@ -172,7 +166,7 @@ final class StormAddressBook {
      * @param participant the participant
      */
     void remove(@NotNull LinkParticipant participant) {
-        InetSocketAddress address = this.addresses.remove(participant);
+        NetworkAddress address = this.addresses.remove(participant);
 
         if (address != null) {
             this.participants.remove(address);

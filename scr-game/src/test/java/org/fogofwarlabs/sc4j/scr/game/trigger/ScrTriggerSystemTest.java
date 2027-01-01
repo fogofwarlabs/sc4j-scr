@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.trigger;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
@@ -9,6 +10,7 @@ import org.fogofwarlabs.sc4j.scr.game.NetworkReplayScenario;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
 import org.fogofwarlabs.sc4j.scr.game.player.*;
 import org.fogofwarlabs.sc4j.scr.game.player.UnitAccounting.TriggerSnapshot;
+import org.fogofwarlabs.sc4j.scr.game.state.GameCheats;
 import org.fogofwarlabs.sc4j.scr.game.test.GameTestResources;
 import org.fogofwarlabs.sc4j.scr.game.test.PlayerProgressTestUtils;
 import org.jetbrains.annotations.NotNull;
@@ -222,7 +224,7 @@ final class ScrTriggerSystemTest {
     void matches_native_melee_trigger_evaluation_cases() throws Exception {
         byte[] resource;
 
-        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (CascStorage storage = CascStorage.open(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             resource = storage.readFile(MELEE_TRIGGERS_PATH);
         }
 
@@ -292,7 +294,7 @@ final class ScrTriggerSystemTest {
     void matches_native_all_players_record_registration_cases() throws Exception {
         byte[] resource;
 
-        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (CascStorage storage = CascStorage.open(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             resource = storage.readFile(MELEE_TRIGGERS_PATH);
         }
 
@@ -611,6 +613,30 @@ final class ScrTriggerSystemTest {
                                                                                     GAME_PAUSED, TRIGGERS_RUN_WHILE_PAUSED)),
                               "Resumption (flag 1) skips the conditions and retries the retained action.");
         Assertions.assertEquals(1, stored[0]);
+    }
+
+    @Test
+    void update_should_give_the_cheat_victory_of_a_replay_to_the_replay_player() {
+        int[] playerTypes = {PlayerTypes.NONE, PlayerTypes.COMPUTER, PlayerTypes.NONE, PlayerTypes.NONE, PlayerTypes.NONE, PlayerTypes.NONE,
+                             PlayerTypes.NONE, PlayerTypes.NONE, PlayerTypes.NONE, PlayerTypes.NONE, PlayerTypes.NONE, PlayerTypes.NONE};
+        int[] controls = {0, 0, 0, GameCheats.THERE_IS_NO_COW_LEVEL, WALK_END_PLAYER};
+        ScrTriggerContext context = new ScrTriggerContext();
+
+        context.initializeClassicPlayerRecords(TriggerPlayerScenario.createPlayers(playerTypes, new byte[PlayerTable.PLAYABLE_PLAYER_SLOTS]));
+        context.initializeEvaluation(PlayerProgressTestUtils.createUnitAccounting(), new PlayerRelations(playerTypes, false, false, false), controls);
+
+        context.setReplayPlayer(1);
+
+        byte[] resource = new byte[TriggerRecordCodec.RECORD_SIZE];
+
+        resource[TriggerRecordCodec.OWNERS_OFFSET + TriggerPlayerSelectors.ALL_PLAYERS] = 1;
+        context.loadAllPlayersResource(resource);
+
+        ScrTriggerSystem.update(context, FRAME_DURATION, REPLAY_GAME, 0, 0);
+        ScrTriggerSystem.update(context, FRAME_DURATION, REPLAY_GAME, 0, 0);
+
+        Assertions.assertEquals(TriggerPlayerResults.DRAW, context.getPlayerResult(1), "the victory of the only player is a draw");
+        Assertions.assertFalse(context.isWaiting(0));
     }
 
     @Test

@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.production;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
@@ -98,12 +99,23 @@ final class UnitConstructionTest {
      */
     private static final int LAND_STATE_APPROACHING = 1;
     private static final int LAND_STATE_LANDING = 2;
+    /**
+     * A state value after the states of the landing and the morph order.
+     */
+    private static final int OUTSIDE_STATE = 200;
+
+    /**
+     * The build time left, the hit points and the hit points of each update of a morphing building.
+     */
+    private static final int REMAINING_BUILD_TIME = 10;
+    private static final int HIT_POINTS = 25600;
+    private static final int HIT_POINT_INCREMENT = 73;
 
     private static @Nullable GameData gameData;
 
     @BeforeAll
     static void loadGameData() throws IOException {
-        gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute());
+        gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute());
     }
 
     @AfterAll
@@ -308,6 +320,40 @@ final class UnitConstructionTest {
             game.getUnitConstruction().landDrone(drone, RunningGameScenario.INSTRUCTION_LIMIT);
 
             check.accept(drone);
+        });
+    }
+
+    @Test
+    void land_drone_and_update_zerg_morphing_should_keep_a_state_outside_the_order() throws IOException {
+        Assertions.assertNotNull(gameData);
+
+        ReplayRuntime runtime = RunningGameScenario.start(gameData);
+
+        RunningGameScenario.runInCommandDispatch(runtime, () -> {
+            Game game = runtime.getGame();
+            Unit drone = RunningGameScenario.createUnit(game, ScrUnitIds.ZERG_DRONE, LANDING_DRONE_X, LANDING_DRONE_Y, RunningGameScenario.COMPUTER);
+
+            drone.setPrimaryOrder(ScrOrderIds.DRONE_LAND);
+            drone.setPrimaryOrderState(OUTSIDE_STATE);
+            game.getUnitConstruction().landDrone(drone, RunningGameScenario.INSTRUCTION_LIMIT);
+
+            Assertions.assertEquals(OUTSIDE_STATE, drone.getPrimaryOrderState());
+            Assertions.assertEquals(ScrOrderIds.DRONE_LAND, drone.getPrimaryOrder());
+
+            Unit pool = RunningGameScenario.createUnit(game, ScrUnitIds.ZERG_SPAWNING_POOL, LANDING_SITE_X, LANDING_SITE_Y,
+                                                       RunningGameScenario.COMPUTER);
+
+            pool.setStatus(pool.getStatus() & ~UnitStatusFlags.COMPLETED);
+            pool.setPrimaryOrder(ScrOrderIds.INCOMPLETE_MORPHING);
+            pool.setPrimaryOrderState(OUTSIDE_STATE);
+            pool.setRemainingBuildTime(REMAINING_BUILD_TIME);
+            pool.setHitPoints(HIT_POINTS);
+            pool.setConstructionHitPointIncrement(HIT_POINT_INCREMENT);
+            game.getUnitConstruction().updateZergMorphing(pool, RunningGameScenario.INSTRUCTION_LIMIT);
+
+            Assertions.assertEquals(OUTSIDE_STATE, pool.getPrimaryOrderState());
+            Assertions.assertEquals(REMAINING_BUILD_TIME - 1, pool.getRemainingBuildTime());
+            Assertions.assertEquals(HIT_POINTS + HIT_POINT_INCREMENT, pool.getHitPoints());
         });
     }
 }

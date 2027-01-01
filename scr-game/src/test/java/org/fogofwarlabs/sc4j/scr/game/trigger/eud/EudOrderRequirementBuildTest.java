@@ -1,5 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.trigger.eud;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
@@ -84,7 +86,8 @@ final class EudOrderRequirementBuildTest {
         private final int player;
 
         private TerranGame() throws IOException {
-            byte[] mapData = MpqArchive.open(ExternalInput.INSTALLATION.resolveFile(ExternalInput.MAPS_FOLDER, MAP_NAME)).readFile(SCENARIO_FILE);
+            LocalFile mapFile = LocalFile.of(ExternalInput.INSTALLATION.resolveFile(ExternalInput.MAPS_FOLDER, MAP_NAME));
+            byte[] mapData = MpqArchive.open(mapFile).readFile(SCENARIO_FILE);
             MeleeGameSetup setup = new MeleeGameSetup(mapData, PLAYER_NAME, ScrRaceIds.TERRAN, 0, new int[]{ScrRaceIds.TERRAN}, GameSpeed.FASTEST);
 
             Assertions.assertNotNull(gameData);
@@ -204,7 +207,7 @@ final class EudOrderRequirementBuildTest {
 
     @BeforeAll
     static void loadGameData() throws IOException {
-        gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute());
+        gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute());
     }
 
     @AfterAll

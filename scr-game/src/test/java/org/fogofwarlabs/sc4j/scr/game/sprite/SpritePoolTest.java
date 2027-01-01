@@ -1,5 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.sprite;
 
+import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
+import org.fogofwarlabs.sc4j.scr.game.terrain.GameMap;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicAddressSpace;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.unit.ClassicSpriteTableRegion;
 import org.jetbrains.annotations.NotNull;
@@ -201,6 +203,10 @@ final class SpritePoolTest {
      * The map height of the out-of-range relocation, in tiles, which exceeds the row range.
      */
     private static final int OUT_OF_RANGE_MAP_HEIGHT = 300;
+    /**
+     * The last row list of the pool.
+     */
+    private static final int LAST_ROW_LIST = 255;
 
     /**
      * The classic address of the sprite table.
@@ -469,7 +475,7 @@ final class SpritePoolTest {
     }
 
     @Test
-    void relocate_should_reject_a_map_height_above_the_row_count_before_any_change() {
+    void relocate_should_use_the_last_row_list_for_a_map_higher_than_the_row_lists() {
         SpritePool pool = new SpritePool(SINGLE_SLOT_CAPACITY);
         Sprite sprite = pool.allocate();
 
@@ -483,13 +489,36 @@ final class SpritePoolTest {
         image.setFlags(SpriteImage.FLAG_HAS_DIRECTIONAL_FRAMES);
         sprite.insertTailImage(image);
 
-        Assertions.assertThrows(IllegalArgumentException.class, () -> pool.relocate(sprite, OUT_OF_RANGE_X, OUT_OF_RANGE_Y, OUT_OF_RANGE_MAP_HEIGHT));
+        pool.relocate(sprite, OUT_OF_RANGE_X, OUT_OF_RANGE_Y, OUT_OF_RANGE_MAP_HEIGHT);
 
-        Assertions.assertEquals(OUT_OF_RANGE_START_X, sprite.getX());
-        Assertions.assertEquals(0, sprite.getY());
+        Assertions.assertEquals(OUT_OF_RANGE_X, sprite.getX());
+        Assertions.assertEquals(OUT_OF_RANGE_Y, sprite.getY());
+        Assertions.assertEquals(LAST_ROW_LIST, pool.getRowIndex(FIRST_POOL_INDEX));
+        Assertions.assertEquals(NO_SPRITE_INDEX, pool.getFirstRowIndex(FIRST_ROW));
+        Assertions.assertEquals(FIRST_POOL_INDEX, pool.getFirstRowIndex(LAST_ROW_LIST));
+        Assertions.assertEquals(DIRECTIONAL_FRAMES_FLAG | REDRAW_FLAG, image.getFlags());
+    }
+
+    @Test
+    void relocate_should_leave_the_linked_row_after_the_map_height_changed() {
+        SpritePool pool = new SpritePool(SINGLE_SLOT_CAPACITY);
+        Sprite sprite = pool.allocate();
+
+        Assertions.assertNotNull(sprite);
+
+        sprite.initializeNativeStorage(SPRITE_TYPE, MOVED_X, SIGNED_WORD_MAXIMUM, OWNER, false);
+        pool.attachToRow(sprite, LAST_MAP_ROW);
+
+        pool.relocate(sprite, MOVED_X, 0, MAP_HEIGHT / 2);
+
         Assertions.assertEquals(FIRST_ROW, pool.getRowIndex(FIRST_POOL_INDEX));
+        Assertions.assertEquals(NO_SPRITE_INDEX, pool.getFirstRowIndex(LAST_MAP_ROW));
+        Assertions.assertEquals(NO_SPRITE_INDEX, pool.getLastRowIndex(LAST_MAP_ROW));
         Assertions.assertEquals(FIRST_POOL_INDEX, pool.getFirstRowIndex(FIRST_ROW));
-        Assertions.assertEquals(DIRECTIONAL_FRAMES_FLAG, image.getFlags());
+
+        pool.recycleEmptySprite(sprite);
+
+        Assertions.assertEquals(NO_SPRITE_INDEX, pool.getFirstRowIndex(FIRST_ROW));
     }
 
     @Test
@@ -565,5 +594,48 @@ final class SpritePoolTest {
         Assertions.assertEquals(ATTACHMENT_ROW, pool.getRowIndex(highest.getPoolIndex()));
         Assertions.assertEquals(REGISTRATION_VALUE, pool.getRegistrationValue(highest.getPoolIndex()));
         Assertions.assertEquals(NO_SPRITE_INDEX, pool.getRowIndex(last - 1), "An added sprite belongs to no row.");
+    }
+
+    @Test
+    void expand_free_list_should_reset_the_added_sprites_and_list_them_again() {
+        SpritePool pool = new SpritePool(SMALL_SPRITE_CAPACITY);
+        int first = pool.expandFreeList(EXPANSION_COUNT);
+        int capacity = pool.getCapacity();
+        Sprite used = pool.allocate();
+
+        Assertions.assertNotNull(used);
+
+        used.setY(ATTACHMENT_ROW);
+        pool.attachToRow(used, ATTACHMENT_ROW);
+
+        Assertions.assertEquals(first, pool.expandFreeList(EXPANSION_COUNT));
+
+        Assertions.assertEquals(capacity, pool.getCapacity());
+        Assertions.assertEquals(NO_SPRITE_INDEX, pool.getFirstRowIndex(ATTACHMENT_ROW));
+        Assertions.assertEquals(0, used.getY());
+        Assertions.assertEquals(first, pool.getFirstFreeIndex());
+        Assertions.assertEquals(first + EXPANSION_COUNT, pool.getNextFreeIndex(first));
+        Assertions.assertEquals(first + 1, pool.getLastFreeIndex());
+
+        pool.recycleFailedInitialization(used);
+
+        Assertions.assertEquals(first, pool.getFirstFreeIndex(), "The user of a reset sprite frees it without a change of the list.");
+        Assertions.assertEquals(first + EXPANSION_COUNT, pool.getNextFreeIndex(first));
+    }
+
+    @Test
+    void relocate_should_take_a_reset_sprite_out_of_the_free_list() {
+        SpritePool pool = new SpritePool(SMALL_SPRITE_CAPACITY);
+        int first = pool.expandFreeList(EXPANSION_COUNT);
+        Sprite used = pool.allocate();
+
+        Assertions.assertNotNull(used);
+
+        pool.expandFreeList(EXPANSION_COUNT);
+        pool.relocate(used, 0, ATTACHMENT_ROW * TerrainTileset.TILE_SIZE, GameMap.MAXIMUM_DIMENSION);
+
+        Assertions.assertEquals(first, pool.getFirstRowIndex(ATTACHMENT_ROW));
+        Assertions.assertEquals(first + EXPANSION_COUNT, pool.getFirstFreeIndex());
+        Assertions.assertEquals(first + 1, pool.getLastFreeIndex());
     }
 }

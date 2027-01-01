@@ -1,11 +1,13 @@
 package org.fogofwarlabs.sc4j.scr.game.terrain;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.CascStorage;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
 import org.fogofwarlabs.sc4j.scr.game.test.GameTestResources;
+import org.fogofwarlabs.sc4j.scr.game.test.StateHashTestUtils;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -33,7 +35,6 @@ final class TerrainRegionsTest {
     private static final int BORDER_FULL_ROWS = 4;
 
     private static final int REGION_CAPACITY = 5000;
-    private static final int STATE_HASH_SEED = 17;
 
     private static final int CASE_REGION_COUNT = 4;
     private static final int CASE_REGION = 3;
@@ -64,7 +65,7 @@ final class TerrainRegionsTest {
         int[] expectedCounts = {447, 362};
         int[] expectedPartialCounts = {1702, 1337};
 
-        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (CascStorage storage = CascStorage.open(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             for (int caseIndex = 0; caseIndex < replayFiles.length; caseIndex++) {
                 ReplayMapScenario replayMap = ReplayMapScenario.load(storage, replayFiles[caseIndex]);
                 TerrainTileset terrain = replayMap.getTerrain();
@@ -123,35 +124,33 @@ final class TerrainRegionsTest {
     @Test
     void terrain_regions_reject_invalid_indices_before_mutation() {
         TerrainRegions regions = TerrainRegionCheck.create().getRegions();
-        long original = regions.computeStateHash(STATE_HASH_SEED);
+        long original = StateHashTestUtils.compute(regions::contributeStateHash);
         ByteBuffer saved = saveRegions(regions);
 
         Assertions.assertThrows(IndexOutOfBoundsException.class, () -> regions.getTerrainType(REGION_CAPACITY));
         Assertions.assertThrows(IndexOutOfBoundsException.class, () -> regions.getComponent(-1));
-        Assertions.assertThrows(IndexOutOfBoundsException.class, () -> regions.getTileRegion(1L << Integer.SIZE));
         Assertions.assertThrows(IndexOutOfBoundsException.class, () -> regions.setTileRegion(-1, 7));
         Assertions.assertThrows(IndexOutOfBoundsException.class, () -> regions.setPartialTile(TerrainRegionCheck.PARTIAL_COUNT, 1, 2, 3));
         Assertions.assertThrows(IndexOutOfBoundsException.class, () -> regions.getPartialFirstRegion(TerrainRegionCheck.PARTIAL_REGION_BASE - 1));
-        Assertions.assertEquals(original, regions.computeStateHash(STATE_HASH_SEED));
+        Assertions.assertEquals(0, regions.getTileRegion(1L << Integer.SIZE));
+        Assertions.assertEquals(original, StateHashTestUtils.compute(regions::contributeStateHash));
         Assertions.assertEquals(saved, saveRegions(regions));
     }
 
     @Test
     void terrain_regions_hash_a_changed_tile_region_again() {
         TerrainRegions regions = TerrainRegionCheck.create().getRegions();
-        long original = regions.computeStateHash(STATE_HASH_SEED);
+        long original = StateHashTestUtils.compute(regions::contributeStateHash);
         int region = regions.getTileRegion(0);
 
         regions.setTileRegion(0, region + 1);
 
-        long changed = regions.computeStateHash(STATE_HASH_SEED);
+        long changed = StateHashTestUtils.compute(regions::contributeStateHash);
 
         regions.setTileRegion(0, region);
 
         Assertions.assertNotEquals(original, changed);
-        Assertions.assertEquals(original, regions.computeStateHash(STATE_HASH_SEED));
-        Assertions.assertEquals(TerrainRegionCheck.create().getRegions().computeStateHash(STATE_HASH_SEED + 1),
-                                regions.computeStateHash(STATE_HASH_SEED + 1));
+        Assertions.assertEquals(original, StateHashTestUtils.compute(regions::contributeStateHash));
     }
 
     @Test

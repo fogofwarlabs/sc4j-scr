@@ -4,15 +4,12 @@ import org.fogofwarlabs.sc4j.engine.client.camera.ViewTransform;
 import org.fogofwarlabs.sc4j.engine.client.host.HostTickClock;
 import org.fogofwarlabs.sc4j.engine.client.world.layer.FrameTime;
 import org.fogofwarlabs.sc4j.engine.client.world.layer.WorldLayer;
-import org.fogofwarlabs.sc4j.scr.game.presentation.PaletteAnimation;
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
 
 /**
- * Cycles the display palette of the shown game as a layer of the game screen's world view, live and in replays alike: at the screen's frame
+ * Cycles the shown palette of the shown game as a layer of the game screen's world view, live and in replays alike: at the screen's frame
  * update ({@link #update}) the palette advances at most once per {@value #PALETTE_PERIOD} ticks of the host clock while the host window is not
- * minimized, the ColorCycle option is on and the game is not paused, and the client shows the cycled colours. The layer draws nothing; the world
- * draws with the shown colours.
+ * minimized, the ColorCycle option is on and the game is not paused. The layer draws nothing; the world draws with the cycled colours.
  */
 public final class ScrColorCycleLayer implements WorldLayer {
     /**
@@ -21,13 +18,13 @@ public final class ScrColorCycleLayer implements WorldLayer {
     public static final int PALETTE_PERIOD = 10;
 
     /**
-     * What the layer reads from the client and where it shows the cycled colours.
+     * What the layer reads from the client and the colour cycles it advances.
      */
     public interface Context {
         /**
-         * @return the display palette of the shown game, or {@code null} while no palette cycles
+         * @return {@code true} if the shown game has colours that cycle, {@code false} otherwise
          */
-        @Nullable PaletteAnimation findCyclingPalette();
+        boolean hasCyclingColors();
 
         /**
          * @return {@code true} if the ColorCycle option is on, {@code false} otherwise
@@ -45,9 +42,9 @@ public final class ScrColorCycleLayer implements WorldLayer {
         boolean isGamePaused();
 
         /**
-         * Shows the current colours of the cycled palette.
+         * Advances the colour cycles of the shown game by one step.
          */
-        void showPaletteColors();
+        void advanceColorCycles();
     }
 
     private final @NotNull HostTickClock clock;
@@ -59,7 +56,7 @@ public final class ScrColorCycleLayer implements WorldLayer {
      * Creates a {@link ScrColorCycleLayer} instance whose first update may advance the palette.
      *
      * @param clock   the host clock that times the colour cycle
-     * @param context what the layer reads from the client and where it shows the cycled colours
+     * @param context what the layer reads from the client and the colour cycles it advances
      */
     public ScrColorCycleLayer(@NotNull HostTickClock clock, @NotNull Context context) {
         this.clock   = clock;
@@ -71,15 +68,13 @@ public final class ScrColorCycleLayer implements WorldLayer {
     /**
      * Updates the layer's timed visuals before the frame draws.
      * <p>
-     * Advances the palette at most once per {@value #PALETTE_PERIOD} host ticks and shows its colours.
+     * Advances the shown palette at most once per {@value #PALETTE_PERIOD} host ticks.
      *
      * @param time the time of the frame, filled again for the next frame
      */
     @Override
     public void update(@NotNull FrameTime time) {
-        PaletteAnimation palette = this.context.findCyclingPalette();
-
-        if (palette == null || this.context.isMinimized() || !this.context.isColorCycling() || this.context.isGamePaused()) {
+        if (!this.context.hasCyclingColors() || this.context.isMinimized() || !this.context.isColorCycling() || this.context.isGamePaused()) {
             return;
         }
 
@@ -90,9 +85,7 @@ public final class ScrColorCycleLayer implements WorldLayer {
         }
 
         this.lastPaletteTick = hostTicks;
-        palette.update();
-
-        this.context.showPaletteColors();
+        this.context.advanceColorCycles();
     }
 
     /**
@@ -104,6 +97,6 @@ public final class ScrColorCycleLayer implements WorldLayer {
      */
     @Override
     public void draw(@NotNull ViewTransform viewport) {
-        // The world draws with the shown colours.
+        // The world draws with the cycled colours.
     }
 }

@@ -1,11 +1,15 @@
 package org.fogofwarlabs.sc4j.scr.game.frame;
 
+import org.fogofwarlabs.sc4j.engine.entity.Projectile;
+import org.fogofwarlabs.sc4j.engine.entity.pool.EntityAllocator;
+import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayLimits;
 import org.fogofwarlabs.sc4j.scr.game.combat.ProjectilePhase;
 import org.fogofwarlabs.sc4j.scr.game.movement.UnitMovement;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.fogofwarlabs.sc4j.scr.game.visibility.MapVisibility;
 import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.Assertions;
 
 import java.io.IOException;
 
@@ -18,8 +22,9 @@ public final class GameFrameScenario {
     private static final int VISIBILITY_CONTROL_COUNT = 5;
 
     /**
-     * Creates a {@link GameFrame} instance of a game with the initial redistribution timers, a cleared movement context, empty bullet lists, the
-     * game's secondary sprite effect pool, which it initializes with one entry, and cleared map visibility controls on the first tileset.
+     * Creates a {@link GameFrame} instance of a game with the initial redistribution timers, a cleared movement context, empty bullet lists over
+     * the game's projectile pool, the game's secondary sprite effect pool, which it initializes with one entry, and cleared map visibility controls
+     * on the first tileset.
      *
      * @param game     the game, whose secondary sprite effect pool is not initialized yet
      * @param gameData the installed data that holds the tileset
@@ -27,7 +32,11 @@ public final class GameFrameScenario {
      * @throws IOException if the tileset cannot be read
      */
     public static @NotNull GameFrame createFrame(@NotNull Game game, @NotNull GameData gameData) throws IOException {
-        ProjectilePhase.Context projectiles = new ProjectilePhase.Context();
+        EntityAllocator<Projectile> bulletAllocator = game.findBulletAllocator();
+
+        Assertions.assertNotNull(bulletAllocator);
+
+        ProjectilePhase.Context projectiles = new ProjectilePhase.Context(bulletAllocator, ReplayLimits.CLASSIC_BULLET_CAPACITY);
 
         projectiles.initializeEmptyLists();
         game.getSpriteSystem().initializeSecondarySpriteEffectPool(SPRITE_EFFECT_CAPACITY);

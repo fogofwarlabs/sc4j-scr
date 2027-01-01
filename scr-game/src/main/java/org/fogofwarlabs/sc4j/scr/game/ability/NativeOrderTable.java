@@ -1,6 +1,5 @@
 package org.fogofwarlabs.sc4j.scr.game.ability;
 
-import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
 import org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry;
 import org.fogofwarlabs.sc4j.engine.order.OrderRegistry;
@@ -418,9 +417,7 @@ public final class NativeOrderTable {
         setStep(behaviors, stage, pointMovement, ScrOrderIds.REAVER_CARRIER_MOVE);
         setStep(behaviors,
                 stage,
-                (context, unit) -> {
-                    throw Exceptions.newIllegalStateException("Order CARRIER_IGNORE2 is never dispatched.");
-                },
+                (context, unit) -> this.game.getUnitHangar().updateIgnoringMove(unit, context.getInstructionLimit()),
                 ScrOrderIds.CARRIER_IGNORE2);
         setStep(behaviors,
                 stage,

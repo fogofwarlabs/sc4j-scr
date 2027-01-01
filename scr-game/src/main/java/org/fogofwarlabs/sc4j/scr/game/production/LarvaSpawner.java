@@ -6,7 +6,6 @@ import org.fogofwarlabs.sc4j.engine.column.ColumnReset;
 import org.fogofwarlabs.sc4j.engine.column.IntColumn;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
-import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
 import org.fogofwarlabs.sc4j.scr.data.type.constant.UnitTypeFlags;
 import org.fogofwarlabs.sc4j.scr.game.creep.CreepField;
@@ -232,10 +231,10 @@ public final class LarvaSpawner {
         int right = units.getDimensionRight(ScrUnitIds.ZERG_LARVA);
         int lower = units.getDimensionDown(ScrUnitIds.ZERG_LARVA);
 
-        if ((short) UnitPositioning.clampCoordinate(horizontal, left, right, map.getWidth() * TerrainTileset.TILE_SIZE, 0) != horizontal ||
+        if ((short) UnitPositioning.clampCoordinate(horizontal, left, right, map.getPixelWidth(), 0) != horizontal ||
             (short) UnitPositioning.clampCoordinate(vertical,
                                                     upper, lower,
-                                                    map.getHeight() * TerrainTileset.TILE_SIZE,
+                                                    map.getPixelHeight(),
                                                     UnitPositioning.MAP_BOTTOM_MARGIN) != vertical) {
             return false;
         }
@@ -247,10 +246,10 @@ public final class LarvaSpawner {
         int nextHorizontal = horizontal + horizontalStep;
         int nextVertical = vertical + verticalStep;
 
-        if ((short) UnitPositioning.clampCoordinate(nextHorizontal, left, right, map.getWidth() * TerrainTileset.TILE_SIZE, 0) != nextHorizontal ||
+        if ((short) UnitPositioning.clampCoordinate(nextHorizontal, left, right, map.getPixelWidth(), 0) != nextHorizontal ||
             (short) UnitPositioning.clampCoordinate(nextVertical,
                                                     upper, lower,
-                                                    map.getHeight() * TerrainTileset.TILE_SIZE,
+                                                    map.getPixelHeight(),
                                                     UnitPositioning.MAP_BOTTOM_MARGIN) != nextVertical) {
             return false;
         }
@@ -366,8 +365,8 @@ public final class LarvaSpawner {
         int candidateX = horizontal + ((random & WANDER_HORIZONTAL_BIT) != 0 ? WANDER_STEP : -WANDER_STEP);
         int candidateY = vertical + ((random & WANDER_VERTICAL_BIT) != 0 ? WANDER_STEP : -WANDER_STEP);
 
-        if ((candidateX & WORD_MASK) >= (this.game.getMap().getWidth() * TerrainTileset.TILE_SIZE & WORD_MASK) ||
-            (candidateY & WORD_MASK) >= (this.game.getMap().getHeight() * TerrainTileset.TILE_SIZE & WORD_MASK) ||
+        if ((candidateX & WORD_MASK) >= (this.game.getMap().getPixelWidth() & WORD_MASK) ||
+            (candidateY & WORD_MASK) >= (this.game.getMap().getPixelHeight() & WORD_MASK) ||
             !this.game.getMap().hasTileFlagsAtPosition(candidateX, candidateY, MapTileFlags.HAS_CREEP, 0)) {
             return;
         }

@@ -1,5 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.session;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
@@ -208,7 +210,7 @@ final class LocalInterfaceEffectsTest {
 
         try (Stream<Path> maps = Files.list(ExternalInput.INSTALLATION.resolveFile(ExternalInput.MAPS_FOLDER))) {
             for (Path candidate : maps.filter(path -> path.toString().endsWith(MELEE_MAP_EXTENSION)).sorted().toList()) {
-                if (hasCritter(ChkFile.parseTolerant(MpqArchive.open(candidate).readFile(SCENARIO_FILE)))) {
+                if (hasCritter(ChkFile.parseTolerant(MpqArchive.open(LocalFile.of(candidate)).readFile(SCENARIO_FILE)))) {
                     mapPath = candidate;
 
                     break;
@@ -218,9 +220,9 @@ final class LocalInterfaceEffectsTest {
 
         Assertions.assertNotNull(mapPath, "An installed melee map with a critter is required.");
 
-        byte[] mapData = MpqArchive.open(mapPath).readFile(SCENARIO_FILE);
+        byte[] mapData = MpqArchive.open(LocalFile.of(mapPath)).readFile(SCENARIO_FILE);
 
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             MeleeGameSetup setup = new MeleeGameSetup(mapData, PLAYER_NAME, ScrRaceIds.TERRAN, 0, new int[]{ScrRaceIds.ZERG}, GameSpeed.FASTEST);
             LiveGame game = new LiveGame(setup, GAME_SEED);
             ReplayRuntime live = ReplayRuntime.createLiveGame(game.getReplay(), ChkFile.parseTolerant(mapData), gameData,

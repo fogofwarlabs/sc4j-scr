@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.client;
 
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
+import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkUnit;
 import org.fogofwarlabs.sc4j.scr.game.presentation.ImageScriptPreview;
 import org.jetbrains.annotations.Nullable;
 
@@ -113,7 +114,7 @@ final class UnitInspection {
      * @param direction {@code -1} or {@code 1}
      */
     void changeFrame(@Nullable ClientSession session, int direction) {
-        if (session == null || session.getSelectedPlacement() == null || this.frameCount == 0) {
+        if (session == null || session.getPlacementSelection().findPlacement() == null || this.frameCount == 0) {
             return;
         }
 
@@ -128,11 +129,13 @@ final class UnitInspection {
      * @return {@code true} if a placement was selected and its preview started, {@code false} otherwise
      */
     boolean startPreview(@Nullable ClientSession session) {
-        if (session == null || session.getSelectedPlacement() == null) {
+        ChkUnit placement = session == null ? null : session.getPlacementSelection().findPlacement();
+
+        if (placement == null) {
             return false;
         }
 
-        ImageScriptPreview started = session.getView().createImageScriptPreview(session.getSelectedPlacement());
+        ImageScriptPreview started = session.getView().createImageScriptPreview(placement);
 
         if (this.requestedAnimation != 0) {
             started.requestAnimation(this.requestedAnimation);

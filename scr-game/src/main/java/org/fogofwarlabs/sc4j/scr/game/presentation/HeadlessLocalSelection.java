@@ -66,8 +66,8 @@ public final class HeadlessLocalSelection implements LocalSelection {
     }
 
     /**
-     * Removes a retired or hidden unit from the local selection array, as the lifecycle deselection clears it from every selection
-     * ({@link UnitSelection#removeUnit}), and a selected unit the local player stops seeing or detecting; nothing is sent.
+     * Removes a retired, hidden or transferred unit from the local selection array, as the lifecycle deselection clears it from every selection
+     * ({@link UnitSelection#removeUnit}); nothing is sent.
      * <p>
      * The units before the first empty slot move down over the unit's slots and the rest of those slots become empty.
      *

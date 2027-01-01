@@ -12,7 +12,6 @@ import org.fogofwarlabs.sc4j.scr.content.ScrAddedUnitTypes;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
 import org.fogofwarlabs.sc4j.scr.data.format.dat.UnitsDat;
-import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
 import org.fogofwarlabs.sc4j.scr.data.type.constant.UnitTypeFlags;
 import org.fogofwarlabs.sc4j.scr.game.movement.UnitMovement;
@@ -463,7 +462,7 @@ public final class UnitSpatialIndex implements SnapshotContributor, LocalSnapsho
         this.repulsionRules.setUnitTypes(game.requireGameData().getUnitTypes());
 
         return this.repulsion.apply(context, unit,
-                                    game.getMap().getWidth() * TerrainTileset.TILE_SIZE, game.getMap().getHeight() * TerrainTileset.TILE_SIZE);
+                                    game.getMap().getPixelWidth(), game.getMap().getPixelHeight());
     }
 
     /**

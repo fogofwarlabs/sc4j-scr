@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.test;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.CascStorage;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
@@ -77,7 +78,8 @@ public final class CampaignMissionScenario {
      * @throws IOException if the installed data or the mission scenario cannot be read
      */
     public static void run(@NotNull Path gamePath, @NotNull String mission, boolean expansion, int previousCheatFlags, @NotNull MissionBody body) throws IOException {
-        try (CascStorage storage = CascStorage.open(gamePath, TestWorkUtils.getCompute()); GameData gameData = GameData.load(storage)) {
+        try (CascStorage storage = CascStorage.open(LocalFolder.of(gamePath), TestWorkUtils.getCompute());
+             GameData gameData = GameData.load(storage)) {
             ScrResourceProvider resources = ScrResourceProvider.borrow(storage);
             CampaignMissions missions = CampaignMissions.load(resources);
             int missionIndex = missions.resolve(mission);

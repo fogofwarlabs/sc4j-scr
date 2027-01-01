@@ -8,6 +8,7 @@ import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayCommandIds;
+import org.fogofwarlabs.sc4j.scr.game.player.LocalPlayerIds;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -79,6 +80,7 @@ public final class SyncRing implements SnapshotContributor {
 
 
     private final int localSlot;
+    private final @NotNull LocalPlayerIds localPlayerIds;
     private final boolean multiplayer;
 
     private final int @NotNull [] words;
@@ -121,14 +123,26 @@ public final class SyncRing implements SnapshotContributor {
     private int previousParity;
 
     /**
-     * Creates an empty {@link SyncRing} instance.
+     * Creates an empty {@link SyncRing} instance with player IDs of its own.
      *
      * @param localSlot   the local player's slot
      * @param multiplayer whether the game is a multiplayer game, whose records alternate the unit and resource kinds and take drawing values
      */
     public SyncRing(int localSlot, boolean multiplayer) {
-        this.localSlot   = localSlot;
-        this.multiplayer = multiplayer;
+        this(new LocalPlayerIds(localSlot, localSlot), multiplayer);
+    }
+
+    /**
+     * Creates an empty {@link SyncRing} instance. The drawing values belong to the slot that is local now; the minimap count and the record words
+     * read the local player when a record is made.
+     *
+     * @param localPlayerIds the player IDs of the local machine
+     * @param multiplayer    whether the game is a multiplayer game, whose records alternate the unit and resource kinds and take drawing values
+     */
+    public SyncRing(@NotNull LocalPlayerIds localPlayerIds, boolean multiplayer) {
+        this.localSlot      = localPlayerIds.getLocalPlayer();
+        this.localPlayerIds = localPlayerIds;
+        this.multiplayer    = multiplayer;
 
         this.words      = new int[RECORDS];
         this.kinds      = new int[RECORDS];
@@ -261,7 +275,7 @@ public final class SyncRing implements SnapshotContributor {
 
         if (this.multiplayer) {
             // Read after the commands of the turn step, for the following record.
-            this.previousCount  = SyncChecksumUtils.countMinimapUnits(game, this.localSlot) & BYTE_MASK;
+            this.previousCount  = SyncChecksumUtils.countMinimapUnits(game, this.localPlayerIds.getLocalPlayer()) & BYTE_MASK;
             this.previousParity = SyncChecksumUtils.calculateUnitVisibilityParity(game);
 
             kind = this.updates % KIND_COUNT == 1 ? KIND_RESOURCES : KIND_UNITS;
@@ -274,7 +288,7 @@ public final class SyncRing implements SnapshotContributor {
         };
 
         int rowHash = SyncChecksumUtils.calculateTileRowHash(game.getMap(), this.updates - 1);
-        int slotMasks = SyncChecksumUtils.calculateSlotMasks(game.getLocalVision().getComparisonMask(), this.localSlot);
+        int slotMasks = SyncChecksumUtils.calculateSlotMasks(game.getLocalVision().getComparisonMask(), this.localPlayerIds.getLocalPlayer());
 
         this.words[index]      = SyncChecksumUtils.calculateRecordWord(hash, rowHash, slotMasks);
         this.kinds[index]      = kind;
@@ -333,6 +347,7 @@ public final class SyncRing implements SnapshotContributor {
     @NotNull DesyncDump createDump(byte @NotNull [] sync, @NotNull Game game) {
         int index = (sync[KIND_INDEX_BYTE] & BYTE_MASK) >>> RECORD_INDEX_SHIFT;
         int comparisonMask = game.getLocalVision().getComparisonMask();
+        int localPlayer = this.localPlayerIds.getLocalPlayer();
         StringBuilder record = new StringBuilder();
 
         SyncState.appendLine(record, "record index %d update %d kind %d frame %d", index, this.findUpdate(index), this.kinds[index],
@@ -341,8 +356,8 @@ public final class SyncRing implements SnapshotContributor {
                              this.rowHashes[index]);
         SyncState.appendLine(record, "record drawing first row %d fold 0x%02X minimap count %d parity 0x%02X", this.rows[index],
                              this.folds[index], this.counts[index], this.parities[index]);
-        SyncState.appendLine(record, "record local slot %d comparison mask 0x%08X slot masks 0x%08X", this.localSlot, comparisonMask,
-                             SyncChecksumUtils.calculateSlotMasks(comparisonMask, this.localSlot));
+        SyncState.appendLine(record, "record local slot %d comparison mask 0x%08X slot masks 0x%08X", localPlayer, comparisonMask,
+                             SyncChecksumUtils.calculateSlotMasks(comparisonMask, localPlayer));
 
         if (this.checkedSprites.length == 0) {
             this.checkedSprites = SyncChecksumUtils.createCheckedSpriteTypes(game);

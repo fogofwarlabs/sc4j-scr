@@ -1,5 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.client.glue;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.beaconlink.api.community.CommunitySession;
 import org.fogofwarlabs.sc4j.engine.map.storage.MapFolders;
 import org.fogofwarlabs.sc4j.scr.client.ClientPlayer;
@@ -7,8 +9,8 @@ import org.fogofwarlabs.sc4j.scr.client.configuration.InstallLayout;
 import org.fogofwarlabs.sc4j.scr.game.save.SaveGameKind;
 import org.fogofwarlabs.sc4j.scr.net.lan.LanMapTransfer;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
-import java.nio.file.Path;
 import java.util.List;
 import java.util.Locale;
 
@@ -29,12 +31,22 @@ public final class GlueFolders {
                                layout.getRecentMapsFile());
     }
 
+    /**
+     * Checks whether a file or folder lies in a folder itself, not in a folder below it.
+     *
+     * @param path its path relative to the folder with {@code /}, empty for the folder itself, or {@code null} outside the folder
+     * @return {@code true} if it lies in the folder itself, {@code false} otherwise
+     */
+    private static boolean isDirectlyInside(@Nullable String path) {
+        return path != null && !path.isEmpty() && path.indexOf('/') < 0;
+    }
 
-    private final @NotNull Path characterDirectory;
-    private final @NotNull Path mapDirectory;
-    private final @NotNull Path replayDirectory;
-    private final @NotNull Path saveDirectory;
-    private final @NotNull Path recentMapsFile;
+
+    private final @NotNull LocalFolder characterDirectory;
+    private final @NotNull LocalFolder mapDirectory;
+    private final @NotNull LocalFolder replayDirectory;
+    private final @NotNull LocalFolder saveDirectory;
+    private final @NotNull LocalFile recentMapsFile;
 
     /**
      * Creates a {@link GlueFolders} instance.
@@ -45,8 +57,8 @@ public final class GlueFolders {
      * @param saveDirectory      the folder of the saved games of network games and of the IDs' saved-game folders
      * @param recentMapsFile     the file of the recently hosted maps
      */
-    private GlueFolders(@NotNull Path characterDirectory, @NotNull Path mapDirectory, @NotNull Path replayDirectory, @NotNull Path saveDirectory,
-                        @NotNull Path recentMapsFile) {
+    private GlueFolders(@NotNull LocalFolder characterDirectory, @NotNull LocalFolder mapDirectory, @NotNull LocalFolder replayDirectory,
+                        @NotNull LocalFolder saveDirectory, @NotNull LocalFile recentMapsFile) {
         this.characterDirectory = characterDirectory;
         this.mapDirectory       = mapDirectory;
         this.replayDirectory    = replayDirectory;
@@ -57,21 +69,21 @@ public final class GlueFolders {
     /**
      * @return the single-player ID folder
      */
-    public @NotNull Path getCharacterDirectory() {
+    public @NotNull LocalFolder getCharacterDirectory() {
         return this.characterDirectory;
     }
 
     /**
      * @return the folder of the local IDs: the {@value ClientPlayer#LOCAL_ID_FOLDER} subfolder of the single-player ID folder
      */
-    public @NotNull Path getLocalIdDirectory() {
-        return this.characterDirectory.resolve(ClientPlayer.LOCAL_ID_FOLDER);
+    public @NotNull LocalFolder getLocalIdDirectory() {
+        return this.characterDirectory.getFolder(ClientPlayer.LOCAL_ID_FOLDER);
     }
 
     /**
      * @return the map folder
      */
-    public @NotNull Path getMapDirectory() {
+    public @NotNull LocalFolder getMapDirectory() {
         return this.mapDirectory;
     }
 
@@ -85,7 +97,7 @@ public final class GlueFolders {
     /**
      * @return the replay folder
      */
-    public @NotNull Path getReplayDirectory() {
+    public @NotNull LocalFolder getReplayDirectory() {
         return this.replayDirectory;
     }
 
@@ -93,9 +105,9 @@ public final class GlueFolders {
      * Returns the saved-game folder of a player's single-player games.
      *
      * @param player the player
-     * @return the player's folder in the save folder ({@link ClientPlayer#getSaveDirectory(Path)})
+     * @return the player's folder in the save folder ({@link ClientPlayer#getSaveDirectory(LocalFolder)})
      */
-    public @NotNull Path getSaveDirectory(@NotNull ClientPlayer player) {
+    public @NotNull LocalFolder getSaveDirectory(@NotNull ClientPlayer player) {
         return player.getSaveDirectory(this.saveDirectory);
     }
 
@@ -105,14 +117,14 @@ public final class GlueFolders {
      *
      * @return the save folder
      */
-    public @NotNull Path getNetworkSaveDirectory() {
+    public @NotNull LocalFolder getNetworkSaveDirectory() {
         return this.saveDirectory;
     }
 
     /**
      * @return the file of the maps this client hosted last
      */
-    public @NotNull Path getRecentMapsFile() {
+    public @NotNull LocalFile getRecentMapsFile() {
         return this.recentMapsFile;
     }
 
@@ -125,9 +137,9 @@ public final class GlueFolders {
      * @param kind the saved-game kind of the network games
      * @return {@code true} if the file is a saved game of the kind in the save folder, {@code false} otherwise
      */
-    public boolean isNetworkSavedGame(@NotNull Path file, @NotNull SaveGameKind kind) {
-        return this.saveDirectory.equals(file.getParent()) &&
-               String.valueOf(file.getFileName()).toLowerCase(Locale.ROOT).endsWith(kind.getExtension());
+    public boolean isNetworkSavedGame(@NotNull LocalFile file, @NotNull SaveGameKind kind) {
+        return isDirectlyInside(this.saveDirectory.findRelativePath(file)) &&
+               file.getName().toLowerCase(Locale.ROOT).endsWith(kind.getExtension());
     }
 
     /**
@@ -137,7 +149,7 @@ public final class GlueFolders {
      * @param folder the folder
      * @return {@code true} if the folder lies in the save folder itself, {@code false} otherwise
      */
-    public boolean isSinglePlayerSaveDirectory(@NotNull Path folder) {
-        return this.saveDirectory.equals(folder.getParent());
+    public boolean isSinglePlayerSaveDirectory(@NotNull LocalFolder folder) {
+        return isDirectlyInside(this.saveDirectory.findRelativePath(folder));
     }
 }

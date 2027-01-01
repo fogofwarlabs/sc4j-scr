@@ -1,16 +1,18 @@
 package org.fogofwarlabs.sc4j.scr.game.trigger.eud.region;
 
+import org.fogofwarlabs.sc4j.engine.state.StateHash;
+import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
+import org.fogofwarlabs.sc4j.scr.game.presentation.LocalDisplay;
 import org.fogofwarlabs.sc4j.scr.game.terrain.TerrainContours;
-import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicAddressSpace;
-import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicMemorySource;
-import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicRegion;
-import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicStorageChanges;
+import org.fogofwarlabs.sc4j.scr.game.trigger.eud.*;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HexFormat;
@@ -50,6 +52,12 @@ public final class ClassicStorageRegion implements ClassicRegion {
     public static final int TYPE_3F_ENTRY_SIZE = 0x14;
 
     /**
+     * The classic screen size, the width and height WORDs.
+     */
+    private static final int SCREEN_SIZE = 0x6CEFF0;
+    private static final int SCREEN_SIZE_BYTES = 8;
+
+    /**
      * The number of entries of the classic image table.
      */
     private static final int IMAGE_ENTRY_COUNT = 5000;
@@ -70,7 +78,7 @@ public final class ClassicStorageRegion implements ClassicRegion {
      * The storage region bases whose writes are ignored.
      */
     private static final int @NotNull [] WRITE_PROTECTED = {0x51F2A8, 0x52E5C8, 0x51CED0, 0x666778, 0x667B00, 0x668AA0, 0x66A210, 0x66B1B0, 0x66C538,
-                                                            0x66D8C0, 0x68C238, 0x6CEFF0, 0x6D0F24};
+                                                            0x66D8C0, 0x68C238, 0x6D0F24};
 
     /**
      * The terrain contour tables of the contour builder, read only while a map loads: {base, host bytes}, the bytes that hold the constants
@@ -117,9 +125,9 @@ public final class ClassicStorageRegion implements ClassicRegion {
             0x66217C, 0x4, 0x662264, 0x4, 0x662E9C, 0x4, 0x662F84, 0x4, 0x663234, 0x4, 0x66331C, 0x4,
             0x663404, 0x4, 0x6636B4, 0x4, 0x66379C, 0x4, 0x663884, 0x4, 0x663C0C, 0x4, 0x663CE4, 0x4,
             0x663DCC, 0x4, 0x6644F4, 0x4, 0x6645DC, 0x4, 0x6646C4, 0x4, 0x6647AC, 0x4, 0x664894, 0x4,
-            0x66497C, 0x4, 0x66FD0C, 0x4, 0x68C238, 0x4, 0x6CEFF0, 0x8, 0x6D0F24, 0x4, 0x6D1234, 0x4,
+            0x66497C, 0x4, 0x66FD0C, 0x4, 0x68C238, 0x4, 0x6D0F24, 0x4, 0x6D1234, 0x4,
             // Zero-initialized storage that only the emulation's initializer refers to.
-            0x5193A0, 0xAB0, 0x597238, 0x4, 0x68C1E0, 0x4, 0x6D5E1C, 0x4, 0x19046134, 0x4, 0x190913D8, 0x4
+            ClassicStatusTableRegion.BASE, 0xAB0, 0x597238, 0x4, 0x68C1E0, 0x4, 0x6D5E1C, 0x4, 0x19046134, 0x4, 0x190913D8, 0x4
     };
 
     /**
@@ -130,6 +138,11 @@ public final class ClassicStorageRegion implements ClassicRegion {
          * Storage the region owns, which state snapshots hold.
          */
         OWN,
+        /**
+         * The table entries of a pool, storage the region owns: an unmasked write stores its amount whatever the modifier
+         * ({@link ClassicStorageRegion#computeModified}).
+         */
+        ENTRY_TABLE,
         /**
          * A host buffer, which its owner holds.
          */
@@ -191,7 +204,7 @@ public final class ClassicStorageRegion implements ClassicRegion {
      * @return the created {@link ClassicStorageRegion} instance
      */
     public static @NotNull ClassicStorageRegion createImageTableRegion() {
-        return new ClassicStorageRegion(IMAGE_TABLE, IMAGE_ENTRY_COUNT * IMAGE_ENTRY_SIZE);
+        return createEntryTableRegion(IMAGE_TABLE, IMAGE_ENTRY_COUNT * IMAGE_ENTRY_SIZE);
     }
 
     /**
@@ -200,7 +213,7 @@ public final class ClassicStorageRegion implements ClassicRegion {
      * @return the created {@link ClassicStorageRegion} instance
      */
     public static @NotNull ClassicStorageRegion createBulletTableRegion() {
-        return new ClassicStorageRegion(BULLET_TABLE, BULLET_ENTRY_COUNT * BULLET_ENTRY_SIZE);
+        return createEntryTableRegion(BULLET_TABLE, BULLET_ENTRY_COUNT * BULLET_ENTRY_SIZE);
     }
 
     /**
@@ -209,19 +222,31 @@ public final class ClassicStorageRegion implements ClassicRegion {
      * @return the created {@link ClassicStorageRegion} instance
      */
     public static @NotNull ClassicStorageRegion createOrderTableRegion() {
-        return new ClassicStorageRegion(TYPE_3F_TABLE, TYPE_3F_ENTRY_COUNT * TYPE_3F_ENTRY_SIZE);
+        return createEntryTableRegion(TYPE_3F_TABLE, TYPE_3F_ENTRY_COUNT * TYPE_3F_ENTRY_SIZE);
+    }
+
+    private static @NotNull ClassicStorageRegion createEntryTableRegion(int base, int size) {
+        return new ClassicStorageRegion(base, new byte[size], false, StorageKind.ENTRY_TABLE);
     }
 
     /**
-     * Creates {@link ClassicRegion} instances for the regions backed by the emulation's own zero-initialized storage.
+     * Creates {@link ClassicRegion} instances for the regions backed by the emulation's own zero-initialized storage in a memory layout.
+     * <p>
+     * The status panel table is storage only in {@link MemoryLayout#X64}; {@link MemoryLayout#X86} has a {@link ClassicStatusTableRegion} there.
      *
+     * @param layout the memory layout of the game
      * @return the storage regions
      */
-    public static @NotNull List<ClassicRegion> createEmulatorStorageRegions() {
+    public static @NotNull List<ClassicRegion> createEmulatorStorageRegions(@NotNull MemoryLayout layout) {
         List<ClassicRegion> regions = new ArrayList<>();
 
         for (int index = 0; index < EMULATOR_STORAGE.length; index += STORAGE_RECORD_LENGTH) {
             int base = EMULATOR_STORAGE[index];
+
+            if (base == ClassicStatusTableRegion.BASE && layout == MemoryLayout.X86) {
+                continue;
+            }
+
             boolean writeIgnored = Arrays.stream(WRITE_PROTECTED).anyMatch(protectedBase -> protectedBase == base);
 
             regions.add(new ClassicStorageRegion(base, new byte[EMULATOR_STORAGE[index + 1]], writeIgnored, StorageKind.EMULATOR));
@@ -251,6 +276,24 @@ public final class ClassicStorageRegion implements ClassicRegion {
      */
     public static @NotNull ClassicStorageRegion createMachineEmulatorStorageRegion(int base, byte @NotNull [] storage) {
         return new ClassicStorageRegion(base, storage, false, StorageKind.MACHINE_EMULATOR);
+    }
+
+    /**
+     * Creates a {@link ClassicStorageRegion} instance for the classic screen size: the interface width and height WORDs of the local machine when the
+     * region is created, then {@code 0}. Writes are ignored, and the region follows the machine ({@link #isMachineState()}).
+     *
+     * @param display the game screen of the local machine
+     * @return the created {@link ClassicStorageRegion} instance
+     */
+    public static @NotNull ClassicStorageRegion createScreenSizeRegion(@NotNull LocalDisplay display) {
+        byte[] storage = new byte[SCREEN_SIZE_BYTES];
+
+        ByteBuffer.wrap(storage)
+                  .order(ByteOrder.LITTLE_ENDIAN)
+                  .putShort((short) display.getInterfaceWidth())
+                  .putShort((short) display.getInterfaceHeight());
+
+        return new ClassicStorageRegion(SCREEN_SIZE, storage, true, StorageKind.MACHINE_EMULATOR);
     }
 
     /**
@@ -340,7 +383,7 @@ public final class ClassicStorageRegion implements ClassicRegion {
     }
 
     /**
-     * Tells whether the address space accepts writes without calling the region or changing its state. The answer stays the same for the
+     * Returns whether the address space accepts writes without calling the region or changing its state. The answer stays the same for the
      * life of the region; the address space reads it when the region is added.
      *
      * @return {@code true} if writes are ignored, {@code false} otherwise
@@ -351,11 +394,11 @@ public final class ClassicStorageRegion implements ClassicRegion {
     }
 
     /**
-     * Tells whether the region is served from the emulation's own storage: zero-initialized memory, a write-protected value or the emulation's
+     * Returns whether the region is served from the emulation's own storage: zero-initialized memory, a write-protected value or the emulation's
      * own node bytes, which no game state holds and a memory source may serve instead ({@link ClassicMemorySource}).
      * <p>
-     * The regions of {@link #createEmulatorStorageRegions()}, {@link #createEmulatorStorageRegion} and {@link #createMachineEmulatorStorageRegion}
-     * are emulation storage.
+     * The regions of {@link #createEmulatorStorageRegions(MemoryLayout)}, {@link #createEmulatorStorageRegion},
+     * {@link #createMachineEmulatorStorageRegion} and {@link #createScreenSizeRegion} are emulation storage.
      *
      * @return {@code true} if the region is emulation storage, {@code false} otherwise
      */
@@ -365,11 +408,11 @@ public final class ClassicStorageRegion implements ClassicRegion {
     }
 
     /**
-     * Tells whether the whole region follows the machine: each machine places it or fills it from its own local player or game information. The
-     * state hash of the address space leaves such a region out and its machine state hash holds it
-     * ({@link ClassicAddressSpace#computeMachineStateHash}).
+     * Returns whether the whole region follows the machine: each machine places it or fills it from its own local player or game information. The
+     * shared pass of the state hash leaves such a region out, the full pass holds it ({@link ClassicAddressSpace#contributeStateHash}).
      *
-     * @return {@code true} if the region's storage follows the machine ({@link #createMachineEmulatorStorageRegion}), {@code false} otherwise
+     * @return {@code true} if the region's storage follows the machine ({@link #createMachineEmulatorStorageRegion},
+     *         {@link #createScreenSizeRegion}), {@code false} otherwise
      */
     @Override
     public boolean isMachineState() {
@@ -404,16 +447,34 @@ public final class ClassicStorageRegion implements ClassicRegion {
     }
 
     /**
-     * Adds the region's own state, which {@link #writeSnapshot} writes, to a diagnostic hash.
+     * Computes the DWORD an unmasked SetDeaths modification of an aligned DWORD stores ({@link #writeModified}). Set To stores the amount without
+     * reading the current value; other modifiers read and modify it. A region that stores the amount whatever the modifier overrides this method.
      * <p>
-     * Adds the region's own storage ({@link ClassicStorageChanges#computeStateHash}); a region over a host buffer adds nothing.
+     * The entry tables of the image, bullet and order pools store the amount.
      *
-     * @param hash the hash so far
-     * @return the hash with the region's own state mixed in
+     * @param offset   the byte offset of the DWORD, with four bytes inside the region
+     * @param modifier the trigger modifier ({@link org.fogofwarlabs.sc4j.scr.game.trigger.TriggerModifiers})
+     * @param amount   the amount
+     * @return the DWORD
      */
     @Override
-    public int computeStateHash(int hash) {
-        return this.changes == null ? hash : this.changes.computeStateHash(hash);
+    public int computeModified(int offset, int modifier, int amount) {
+        return this.kind == StorageKind.ENTRY_TABLE ? amount : ClassicRegion.super.computeModified(offset, modifier, amount);
+    }
+
+    /**
+     * Mixes the region's own state, which {@link #writeSnapshot} writes, into the state hash, as the pass of a scope holds it.
+     * <p>
+     * Mixes the region's own storage ({@link ClassicStorageChanges#contributeStateHash}); a region over a host buffer mixes nothing.
+     *
+     * @param hash  the hash being computed
+     * @param scope the scope of the pass, {@link StateScope#SHARED} for the shared state hash or {@link StateScope#MACHINE} for the full one
+     */
+    @Override
+    public void contributeStateHash(@NotNull StateHash hash, @NotNull StateScope scope) {
+        if (this.changes != null) {
+            this.changes.contributeStateHash(hash);
+        }
     }
 
     /**

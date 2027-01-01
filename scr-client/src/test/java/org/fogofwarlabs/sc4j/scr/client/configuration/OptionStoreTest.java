@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.scr.client.configuration;
 
 import org.fogofwarlabs.sc4j.manifest.settings.DisplayMode;
 import org.fogofwarlabs.sc4j.manifest.settings.EngineSettings;
+import org.fogofwarlabs.sc4j.manifest.settings.SettingKey;
 import org.fogofwarlabs.sc4j.manifest.settings.VsyncMode;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesException;
@@ -13,8 +14,8 @@ import java.util.Map;
 
 /**
  * Verifies the option store of a run: a store of defaults holds no saved values, also over the run's engine settings, chosen values are changes
- * the engine saves and read back from their saved form, and the display's vertical sync and window mode map between the engine settings'
- * choices and the client's values.
+ * the engine saves and read back from their saved form, only the engine settings of a store of defaults hold for the run only, and a run value
+ * applies in place of the kept value until that value changes.
  */
 final class OptionStoreTest {
     private static final int WRITTEN_FRAME_RATE_LIMIT = 240;
@@ -22,15 +23,14 @@ final class OptionStoreTest {
     private static final int WRITTEN_SOUND_EFFECTS_VOLUME = 35;
     private static final int WRITTEN_GAME_SPEED = 6;
     private static final int WRITTEN_GAME_TYPE = 3;
+    private static final int RUN_GAMMA = 120;
+    private static final int CHOSEN_GAMMA = 80;
+    private static final int TOO_HIGH_GAMMA = 200;
+    private static final int SYSTEM_SENSITIVITY = 45;
     /**
      * The values the change test sets: eleven options and two engine settings.
      */
     private static final int CHANGED_VALUE_COUNT = 13;
-
-    /**
-     * A window mode past the last choice, {@link GraphicsSettings#FULLSCREEN}.
-     */
-    private static final int WINDOW_MODE_PAST_THE_CHOICES = 7;
 
     @Test
     void create_defaults_should_hold_the_defaults_without_saved_values() {
@@ -38,9 +38,7 @@ final class OptionStoreTest {
 
         Assertions.assertTrue(store.getOptions().toSavedValues().isEmpty());
         Assertions.assertTrue(store.getEngineSettings().toSavedValues().isEmpty());
-        Assertions.assertEquals(ClientOptions.DEFAULT_GAME_SPEED, store.getOptions().get(ScrOptions.GAME_SPEED));
-        Assertions.assertEquals(VsyncMode.OFF, store.getVsync());
-        Assertions.assertEquals(GraphicsSettings.WINDOWED, store.getWindowMode());
+        Assertions.assertEquals(ScrOptions.DEFAULT_GAME_SPEED, store.getOptions().get(ScrOptions.GAME_SPEED));
     }
 
     @Test
@@ -52,7 +50,7 @@ final class OptionStoreTest {
         OptionStore store = OptionStore.createDefaults(engineSettings);
 
         Assertions.assertSame(engineSettings, store.getEngineSettings());
-        Assertions.assertEquals(GraphicsSettings.FULLSCREEN, store.getWindowMode());
+        Assertions.assertEquals(DisplayMode.FULLSCREEN, store.getEngineSettings().get(EngineSettings.WINDOW_MODE));
         Assertions.assertTrue(store.getOptions().toSavedValues().isEmpty());
     }
 
@@ -73,7 +71,7 @@ final class OptionStoreTest {
         options.set(ScrOptions.SOUND_EFFECTS_VOLUME, WRITTEN_SOUND_EFFECTS_VOLUME);
         options.set(ScrOptions.MUSIC_ENABLED, false);
         store.getEngineSettings().set(EngineSettings.VSYNC, VsyncMode.ADAPTIVE);
-        store.getEngineSettings().set(EngineSettings.WINDOW_MODE, OptionStore.toWindowModeChoice(GraphicsSettings.WINDOWED_FULLSCREEN));
+        store.getEngineSettings().set(EngineSettings.WINDOW_MODE, DisplayMode.BORDERLESS);
 
         Assertions.assertEquals(CHANGED_VALUE_COUNT, options.getChangeCount() + store.getEngineSettings().getChangeCount(),
                                 "every kept value is a change the engine saves");
@@ -96,27 +94,58 @@ final class OptionStoreTest {
     }
 
     @Test
-    void get_vsync_and_get_window_mode_should_read_the_engine_choices() {
-        OptionStore store = OptionStore.createDefaults();
-        SettingValues engineSettings = store.getEngineSettings();
+    void find_run_value_should_read_the_engine_settings_of_a_store_of_defaults_only() {
+        OptionStore defaults = OptionStore.createDefaults();
 
-        engineSettings.set(EngineSettings.VSYNC, VsyncMode.ADAPTIVE);
-        engineSettings.set(EngineSettings.WINDOW_MODE, DisplayMode.BORDERLESS);
+        Assertions.assertEquals(DisplayMode.WINDOWED, defaults.findRunValue(EngineSettings.WINDOW_MODE));
 
-        Assertions.assertEquals(VsyncMode.ADAPTIVE, store.getVsync());
-        Assertions.assertEquals(GraphicsSettings.WINDOWED_FULLSCREEN, store.getWindowMode());
+        defaults.getEngineSettings().set(EngineSettings.WINDOW_MODE, DisplayMode.FULLSCREEN);
 
-        engineSettings.set(EngineSettings.VSYNC, VsyncMode.ON);
-        engineSettings.set(EngineSettings.WINDOW_MODE, DisplayMode.FULLSCREEN);
+        Assertions.assertEquals(DisplayMode.FULLSCREEN, defaults.findRunValue(EngineSettings.WINDOW_MODE));
 
-        Assertions.assertEquals(VsyncMode.ON, store.getVsync());
-        Assertions.assertEquals(GraphicsSettings.FULLSCREEN, store.getWindowMode());
+        SettingValues runSettings = OptionStore.createDefaults().getEngineSettings();
+
+        Assertions.assertNull(new OptionStore(defaults.getOptions(), runSettings).findRunValue(EngineSettings.WINDOW_MODE));
+        Assertions.assertNull(OptionStore.createDefaults(runSettings).findRunValue(EngineSettings.WINDOW_MODE));
     }
 
     @Test
-    void to_window_mode_choice_should_clamp_a_mode_outside_the_choices() {
-        Assertions.assertEquals(DisplayMode.BORDERLESS, OptionStore.toWindowModeChoice(GraphicsSettings.WINDOWED_FULLSCREEN));
-        Assertions.assertEquals(DisplayMode.FULLSCREEN, OptionStore.toWindowModeChoice(WINDOW_MODE_PAST_THE_CHOICES));
-        Assertions.assertEquals(DisplayMode.WINDOWED, OptionStore.toWindowModeChoice(-WINDOW_MODE_PAST_THE_CHOICES));
+    void run_value_should_apply_until_the_kept_value_changes() {
+        OptionStore store = OptionStore.createDefaults(OptionStore.createDefaults().getEngineSettings());
+
+        store.setRunValue(ScrOptions.GAMMA, RUN_GAMMA);
+        store.setRunValue(EngineSettings.WINDOW_MODE, DisplayMode.FULLSCREEN);
+
+        Assertions.assertEquals(RUN_GAMMA, store.get(ScrOptions.GAMMA));
+        Assertions.assertEquals(DisplayMode.FULLSCREEN, store.get(EngineSettings.WINDOW_MODE));
+        Assertions.assertEquals(0, store.getOptions().getChangeCount() + store.getEngineSettings().getChangeCount(), "the engine saves no run value");
+
+        store.getOptions().set(ScrOptions.GAMMA, CHOSEN_GAMMA);
+        store.getEngineSettings().set(EngineSettings.WINDOW_MODE, DisplayMode.BORDERLESS);
+
+        Assertions.assertEquals(CHOSEN_GAMMA, store.get(ScrOptions.GAMMA));
+        Assertions.assertNull(store.findRunValue(ScrOptions.GAMMA));
+        Assertions.assertEquals(DisplayMode.BORDERLESS, store.get(EngineSettings.WINDOW_MODE));
+    }
+
+    @Test
+    void run_value_should_give_an_option_without_a_value_one() {
+        OptionStore store = OptionStore.createDefaults();
+
+        Assertions.assertNull(store.find(ScrOptions.MOUSE_SENSITIVITY));
+
+        store.setRunValue(ScrOptions.MOUSE_SENSITIVITY, SYSTEM_SENSITIVITY);
+
+        Assertions.assertEquals(SYSTEM_SENSITIVITY, store.find(ScrOptions.MOUSE_SENSITIVITY));
+        Assertions.assertNull(store.getOptions().find(ScrOptions.MOUSE_SENSITIVITY));
+    }
+
+    @Test
+    void set_run_value_should_refuse_a_value_out_of_range_and_an_unknown_key() {
+        OptionStore store = OptionStore.createDefaults();
+
+        Assertions.assertThrows(IllegalArgumentException.class, () -> store.setRunValue(ScrOptions.GAMMA, TOO_HIGH_GAMMA));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> store.setRunValue(SettingKey.of("game.unknown", Boolean.class), true));
+        Assertions.assertNull(store.findRunValue(ScrOptions.GAMMA));
     }
 }

@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.production;
 
 import org.fogofwarlabs.sc4j.engine.action.ActionRequest;
+import org.fogofwarlabs.sc4j.engine.action.ActionVerdict;
 import org.fogofwarlabs.sc4j.engine.action.PlayerActions;
 import org.fogofwarlabs.sc4j.engine.column.ColumnKey;
 import org.fogofwarlabs.sc4j.engine.column.ColumnReset;
@@ -160,11 +161,7 @@ public final class UnitResearch {
         int level = upgrades.getLevel(unit.getOwnerIndex(), upgrade);
         ScrUpgradeTypeView types = this.game.requireGameData().getUpgradeTypes();
 
-        this.refund(unit,
-                    types.getMineralCost(upgrade) + types.getMineralCostFactor(upgrade) * level,
-                    types.getGasCost(upgrade) + types.getGasCostFactor(upgrade) * level,
-                    destroyed,
-                    instructionLimit);
+        this.refund(unit, types.getMineralCost(upgrade, level), types.getGasCost(upgrade, level), destroyed, instructionLimit);
     }
 
 
@@ -184,7 +181,7 @@ public final class UnitResearch {
         Unit unit = this.findSingleSelectedUnit(request);
         TechType tech = ScrNativeIds.techOf(technology);
 
-        return unit != null && tech != null && this.game.getEngineGame().getPlayerActions().research(request, unit, tech).isAllowed();
+        return unit != null && tech != null && this.showCommandResult(this.game.getEngineGame().getPlayerActions().research(request, unit, tech));
     }
 
     /**
@@ -203,7 +200,7 @@ public final class UnitResearch {
         Unit unit = this.findSingleSelectedUnit(request);
         UpgradeType type = ScrNativeIds.upgradeOf(upgrade);
 
-        return unit != null && type != null && this.game.getEngineGame().getPlayerActions().upgrade(request, unit, type).isAllowed();
+        return unit != null && type != null && this.showCommandResult(this.game.getEngineGame().getPlayerActions().upgrade(request, unit, type));
     }
 
     /**
@@ -220,7 +217,23 @@ public final class UnitResearch {
 
         Unit unit = this.findSingleSelectedUnit(request);
 
-        return unit != null && this.game.getEngineGame().getPlayerActions().cancelResearch(request, unit).isAllowed();
+        return unit != null && this.showCommandResult(this.game.getEngineGame().getPlayerActions().cancelResearch(request, unit));
+    }
+
+    /**
+     * Refreshes the display of the local interface after a command changed a building.
+     *
+     * @param verdict the verdict of the command's action
+     * @return {@code true} if the action changed the building, {@code false} otherwise
+     */
+    private boolean showCommandResult(@NotNull ActionVerdict verdict) {
+        if (!verdict.isAllowed()) {
+            return false;
+        }
+
+        this.game.getInterfaceLink().requestDisplayRefresh();
+
+        return true;
     }
 
     /**
@@ -249,6 +262,7 @@ public final class UnitResearch {
 
             this.game.getInterfaceLink().getNotificationEvents().raise(NotificationEvents.Kind.RESEARCH_COMPLETE, unit);
             technologies.setResearched(unit.getOwnerIndex(), technology, true);
+            this.game.getInterfaceLink().requestDisplayRefresh();
 
             ScrSimulationPlugins simulation = this.game.getSimulationPlugins();
 
@@ -306,6 +320,8 @@ public final class UnitResearch {
                     simulation.reportUpgradeCompleted(unit, upgrade, unit.getUpgradeLevel());
                 }
             }
+
+            this.game.getInterfaceLink().requestDisplayRefresh();
 
             completed = true;
         }

@@ -1,9 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.session;
 
-import org.fogofwarlabs.sc4j.engine.lockstep.DepartureKind;
-import org.fogofwarlabs.sc4j.engine.lockstep.LockstepTransport;
-import org.fogofwarlabs.sc4j.engine.lockstep.PeerDeparture;
-import org.fogofwarlabs.sc4j.engine.lockstep.PeerTurn;
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
+import org.fogofwarlabs.sc4j.engine.lockstep.*;
 import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
@@ -14,9 +12,11 @@ import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayCommand;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayCommandIds;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
 import org.fogofwarlabs.sc4j.scr.game.order.UnitSelection;
+import org.fogofwarlabs.sc4j.scr.game.player.Player;
 import org.fogofwarlabs.sc4j.scr.game.replay.ReplayRuntime;
 import org.fogofwarlabs.sc4j.scr.game.replay.ReplaySession;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.MeleeGameSetup;
+import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.fogofwarlabs.sc4j.scr.game.state.GameEnd;
 import org.fogofwarlabs.sc4j.scr.game.test.LockstepMapGameScenario;
@@ -55,6 +55,7 @@ final class LiveGameNetworkTest {
     private static final int LOW_TURN_RATE = 8;
     private static final int LOOPBACK_TURNS_IN_TRANSIT = 2;
     private static final int SCHEDULED_FRAMES = 10;
+    private static final int DISCONNECT_RESULT_OFFSET = 0x2C71;
 
     /**
      * The selection history record a player's first selection takes.
@@ -122,7 +123,7 @@ final class LiveGameNetworkTest {
          * @return the local participant's departure once the session ended for it, or {@code null} while it takes part
          */
         @Override
-        public @Nullable PeerDeparture getLocalDeparture() {
+        public @Nullable PeerDeparture findLocalDeparture() {
             return this.localDeparture;
         }
 
@@ -169,6 +170,45 @@ final class LiveGameNetworkTest {
             }
 
             return List.of(new PeerTurn(NetworkPeerUtils.getPeer(LiveGame.HUMAN_PLAYER_ID), this.sent.get(this.received++)));
+        }
+    }
+
+    /**
+     * A network of one player that drops exactly half of its players for a faulty turn.
+     */
+    private static final class HalfDroppingLoopback implements LockstepTransport, PlayerDropTransport {
+        private final @NotNull LiveSessionScenario.Loopback loopback;
+        private final @NotNull List<@NotNull LockstepPeer> dropped;
+
+        private HalfDroppingLoopback() {
+            this.loopback = new LiveSessionScenario.Loopback();
+            this.dropped  = new ArrayList<>();
+        }
+
+        @Override
+        public int getTurnsInTransit() {
+            return this.loopback.getTurnsInTransit();
+        }
+
+
+        @Override
+        public void sendTurn(byte @NotNull [] turn) {
+            this.loopback.sendTurn(turn);
+        }
+
+        @Override
+        public @Nullable List<@NotNull PeerTurn> receiveTurns() {
+            return this.loopback.receiveTurns();
+        }
+
+        @Override
+        public void dropFaultyPlayers(@NotNull List<@NotNull LockstepPeer> peers) {
+            this.dropped.addAll(peers);
+        }
+
+        @Override
+        public @Nullable DisconnectResult takeDisconnectResult() {
+            return this.dropped.isEmpty() ? null : DisconnectResult.HALF_DROPPED;
         }
     }
 
@@ -295,10 +335,55 @@ final class LiveGameNetworkTest {
     }
 
     @Test
+    void a_changed_sync_command_type_sets_the_disconnect_result_and_the_game_goes_on() throws IOException {
+        byte[] mapData = LiveSessionScenario.readBottleneckScenario();
+
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
+            for (boolean network : new boolean[]{false, true}) {
+                LiveGame game = new LiveGame(MeleeGameSetup.createUseMapSettings(mapData, PLAYER_NAME, ScrRaceIds.TERRAN, 0, GameSpeed.FASTEST), 1);
+                HalfDroppingLoopback transport = new HalfDroppingLoopback();
+
+                if (network) {
+                    game.attachNetwork(transport, LOOPBACK_TURNS_IN_TRANSIT);
+                }
+
+                ReplayRuntime live = ReplayRuntime.createLiveGame(game.getReplay(), ChkFile.parseTolerant(mapData), gameData,
+                                                                  game.getLocalPlayer(),
+                                                                  RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT,
+                                                                  RunningGameScenario.INSTRUCTION_LIMIT);
+
+                live.start(0);
+                game.startSession(live.getGame(), live.getFrameTiming());
+
+                byte[] context = live.getGame().getGameContext().getContextStorage();
+
+                LiveSessionScenario.runIterations(game, live, 0, SCHEDULED_FRAMES);
+
+                Assertions.assertEquals(0, context[DISCONNECT_RESULT_OFFSET], "every turn has its Sync command");
+
+                game.getOutgoingTurn().writeByte(0, 0);
+
+                LiveSessionScenario.runIterations(game, live, SCHEDULED_FRAMES, SCHEDULED_FRAMES);
+
+                DisconnectResult expected = network ? DisconnectResult.HALF_DROPPED : DisconnectResult.DISCONNECTED;
+
+                Assertions.assertEquals(expected.getValue(), context[DISCONNECT_RESULT_OFFSET]);
+
+                if (!network) {
+                    Assertions.assertEquals(LocalResult.DISCONNECTED, game.findLocalResult(live.getGame()));
+                }
+
+                Assertions.assertEquals(network ? List.of(NetworkPeerUtils.getPeer(LiveGame.HUMAN_PLAYER_ID)) : List.of(), transport.dropped);
+                Assertions.assertEquals(2 * SCHEDULED_FRAMES, live.getGame().getCurrentFrame());
+            }
+        }
+    }
+
+    @Test
     void network_game_below_twenty_four_turns_per_second_exchanges_turns_only_in_turn_steps() throws IOException {
         byte[] mapData = LiveSessionScenario.readBottleneckScenario();
 
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             LiveGame game = new LiveGame(MeleeGameSetup.createUseMapSettings(mapData, PLAYER_NAME, ScrRaceIds.TERRAN, 0, GameSpeed.FASTEST), 1);
             SlowLoopback network = new SlowLoopback();
             List<Integer> turnFrames = new ArrayList<>();
@@ -336,7 +421,7 @@ final class LiveGameNetworkTest {
     void sync_record_below_twenty_four_turns_per_second_takes_the_first_drawing_after_the_previous_turn_step() throws IOException {
         byte[] mapData = LiveSessionScenario.readBottleneckScenario();
 
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             LiveGame game = new LiveGame(MeleeGameSetup.createUseMapSettings(mapData, PLAYER_NAME, ScrRaceIds.TERRAN, 0, GameSpeed.FASTEST), 1);
             SlowLoopback network = new SlowLoopback();
 
@@ -380,7 +465,7 @@ final class LiveGameNetworkTest {
     void local_departure_ends_the_game_and_no_frame_runs_after_it() throws IOException {
         byte[] mapData = LiveSessionScenario.readBottleneckScenario();
 
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             LiveGame game = new LiveGame(MeleeGameSetup.createUseMapSettings(mapData, PLAYER_NAME, ScrRaceIds.TERRAN, 0, GameSpeed.FASTEST), 1);
             SlowLoopback network = new SlowLoopback();
 
@@ -429,7 +514,7 @@ final class LiveGameNetworkTest {
     void startup_turn_runs_the_commands_queued_before_the_game_start_in_the_startup_turn_step() throws IOException {
         byte[] mapData = LiveSessionScenario.readBottleneckScenario();
 
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             LiveGame game = new LiveGame(MeleeGameSetup.createUseMapSettings(mapData, PLAYER_NAME, ScrRaceIds.TERRAN, 0, GameSpeed.FASTEST), 1);
             SlowLoopback network = new SlowLoopback();
 
@@ -521,7 +606,7 @@ final class LiveGameNetworkTest {
     void human_peers_of_a_use_map_settings_game_play_the_same_game_each_with_its_own_local_player() throws IOException {
         Path map = ExternalInput.INSTALLATION.resolveFile(ExternalInput.MAPS_FOLDER, BOTTLENECK_MAP);
 
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             LockstepMapGameScenario scenario = LockstepMapGameScenario.startUseMapSettings(gameData, map, NETWORK_PLAYER_COUNT, LOCKSTEP_SEED);
 
             scenario.stepFrames(LOCKSTEP_FRAMES);
@@ -533,7 +618,7 @@ final class LiveGameNetworkTest {
             Assertions.assertEquals(NETWORK_PLAYER_COUNT, scenario.getPeerCount());
             Assertions.assertNotEquals(scenario.getLiveGame(0).getLocalPlayer(), scenario.getLiveGame(1).getLocalPlayer());
             Assertions.assertEquals(scenario.getGame(0).getCurrentFrame(), scenario.getGame(1).getCurrentFrame());
-            Assertions.assertEquals(0, scenario.getSyncMismatches());
+            Assertions.assertEquals(0, scenario.getDesyncCount());
 
             UnitPool first = scenario.getGame(0).getUnitSystem().requireUnitPool();
             UnitPool second = scenario.getGame(1).getUnitSystem().requireUnitPool();
@@ -555,6 +640,21 @@ final class LiveGameNetworkTest {
                 Assertions.assertEquals(1, history.getFirst().getPlayerId());
                 Assertions.assertEquals(STOP_COMMAND_TYPE, history.getFirst().getTypeId());
             }
+
+            Game game = scenario.getGame(0);
+            LiveGame live = scenario.getLiveGame(0);
+
+            game.getGameContext().setDisconnectResult(DisconnectResult.DISCONNECTED);
+
+            Assertions.assertEquals(LocalResult.DEFEAT, live.findLocalResult(game), "a drop does not count with the map settings");
+
+            game.getPlayerTable().requirePlayer(live.getLocalPlayer()).setVictoryState(Player.VICTORY_STATE_VICTORY);
+
+            Assertions.assertEquals(LocalResult.VICTORY, live.findLocalResult(game));
+
+            game.getInterfaceLink().getLocalPlayerIds().setLocalPlayer(scenario.getLiveGame(1).getLocalPlayer());
+
+            Assertions.assertEquals(LocalResult.VICTORY, live.findLocalResult(game), "a map that changes the local player keeps the result");
         }
     }
 }

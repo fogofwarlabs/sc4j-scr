@@ -23,7 +23,7 @@ public final class ScrCursorPresenter implements CursorPresenter {
     }
 
     /**
-     * @return the cursor context the presenter shows: the last one it was told, {@link CursorContext#NORMAL} before the first
+     * @return the cursor context the presenter shows: the last one set, {@link CursorContext#NORMAL} before the first
      */
     public @NotNull CursorContext getContext() {
         return this.context;

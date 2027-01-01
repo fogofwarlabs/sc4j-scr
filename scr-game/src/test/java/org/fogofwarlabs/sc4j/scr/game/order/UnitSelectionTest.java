@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.order;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
@@ -326,7 +327,7 @@ final class UnitSelectionTest {
     @RequiresInstallation
     @Test
     void execute_control_group_should_append_a_type_228_unit_whose_flags_hold_the_building_bit(@NotNull InstallationTestResources resources) throws IOException {
-        try (GameData gameData = GameData.loadFrom(resources.getGamePath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(resources.getGamePath()), TestWorkUtils.getCompute())) {
             DatTable units = gameData.getUnits();
 
             // The building bit is in the first flags byte of type 228: the Target Acquisition Range byte of type 0.
@@ -355,28 +356,28 @@ final class UnitSelectionTest {
     }
 
     @Test
-    void compute_state_hash_should_leave_out_the_local_player_index() {
+    void contribute_state_hash_should_leave_out_the_local_player_index() {
         UnitPool pool = createPool(UNIT_CAPACITY);
 
-        Assertions.assertEquals(new UnitSelection(pool, false, 0, PLAYER).computeStateHash(StateScope.MACHINE),
-                                new UnitSelection(pool, false, 0, OTHER_PLAYER).computeStateHash(StateScope.MACHINE));
+        Assertions.assertEquals(StateHashTestUtils.compute(new UnitSelection(pool, false, 0, PLAYER)::contributeStateHash, StateScope.MACHINE),
+                                StateHashTestUtils.compute(new UnitSelection(pool, false, 0, OTHER_PLAYER)::contributeStateHash, StateScope.MACHINE));
     }
 
     @Test
-    void compute_state_hash_should_mix_the_production_statistics_in_the_full_pass_only() {
+    void contribute_state_hash_should_mix_the_production_statistics_in_the_full_pass_only() {
         UnitSelection selection = new UnitSelection(createPool(UNIT_CAPACITY), true, TEAM_SIZE, PLAYER);
         ProductionStatistics statistics = new ProductionStatistics(true, new int[ProductionStatistics.VALUE_COUNT],
                                                                    new float[ProductionStatistics.VALUE_COUNT]);
 
         selection.bindStatistics(statistics);
 
-        long sharedHash = selection.computeStateHash(StateScope.SHARED);
-        long hash = selection.computeStateHash(StateScope.MACHINE);
+        long sharedHash = StateHashTestUtils.compute(selection::contributeStateHash, StateScope.SHARED);
+        long hash = StateHashTestUtils.compute(selection::contributeStateHash, StateScope.MACHINE);
 
         statistics.record(PLAYER, 0, 1);
 
-        Assertions.assertEquals(sharedHash, selection.computeStateHash(StateScope.SHARED));
-        Assertions.assertNotEquals(hash, selection.computeStateHash(StateScope.MACHINE));
+        Assertions.assertEquals(sharedHash, StateHashTestUtils.compute(selection::contributeStateHash, StateScope.SHARED));
+        Assertions.assertNotEquals(hash, StateHashTestUtils.compute(selection::contributeStateHash, StateScope.MACHINE));
     }
 
     @Test
@@ -393,7 +394,8 @@ final class UnitSelectionTest {
 
         SystemSnapshotScenario.copySnapshot(source, target);
 
-        Assertions.assertEquals(source.computeStateHash(StateScope.MACHINE), target.computeStateHash(StateScope.MACHINE));
+        Assertions.assertEquals(StateHashTestUtils.compute(source::contributeStateHash, StateScope.MACHINE),
+                                StateHashTestUtils.compute(target::contributeStateHash, StateScope.MACHINE));
         Assertions.assertEquals(SECOND_POOL_INDEX, target.getSelectedPoolIndex(OTHER_PLAYER, 0), "the command owner uses the command slot");
         Assertions.assertEquals(THIRD_POOL_INDEX, target.getSelectedPoolIndexRaw(OTHER_PLAYER, 1));
         Assertions.assertEquals(FOURTH_POOL_INDEX, target.readContextByte(HOTKEY_RECORDS_OFFSET));
@@ -418,6 +420,7 @@ final class UnitSelectionTest {
         UnitSelection unplayableCommand = new UnitSelection(pool, false, TEAM_SIZE, PLAYER);
 
         teamCommand.beginCommand(OTHER_PLAYER, PLAYER);
+        teamCommand.setTeamSize(0);
         unpairedCommand.beginCommand(OTHER_PLAYER, NO_COMMAND);
         unplayableCommand.beginCommand(OTHER_PLAYER, PlayerTable.PLAYABLE_PLAYER_SLOTS);
 

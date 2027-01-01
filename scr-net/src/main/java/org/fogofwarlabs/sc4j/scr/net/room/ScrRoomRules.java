@@ -1,22 +1,18 @@
 package org.fogofwarlabs.sc4j.scr.net.room;
 
 import org.fogofwarlabs.sc4j.beaconlink.api.HostedRoom;
-import org.fogofwarlabs.sc4j.engine.content.type.Faction;
 import org.fogofwarlabs.sc4j.engine.game.GameSetup;
 import org.fogofwarlabs.sc4j.engine.game.MapReference;
-import org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer;
 import org.fogofwarlabs.sc4j.engine.net.lobby.*;
 import org.fogofwarlabs.sc4j.net.discovery.PublishedRoom;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
-import org.fogofwarlabs.sc4j.scr.game.player.PlayerTypes;
-import org.fogofwarlabs.sc4j.scr.game.session.setup.MeleeGameSetup;
 import org.fogofwarlabs.sc4j.scr.net.beaconlink.ScrRoomData;
 import org.fogofwarlabs.sc4j.scr.net.lan.LobbyTable;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.nio.charset.StandardCharsets;
-import java.util.*;
+import java.util.List;
 
 /**
  * Holds the slot rules of an SC:R game room on the engine lobby: the host checks and applies each change by the native lobby table
@@ -30,15 +26,15 @@ import java.util.*;
  * {@link LobbyTable#applyColorRequest}); a slot without faction asks for Random.</li>
  * <li>The host's {@link RoomChange.SetSlotState} is the slot state change ({@link LobbyTable#applySlotState}) and its
  * {@link RoomChange.SwapSlots} the swap ({@link LobbyTable#swapSlots}).</li>
- * <li>{@link RoomChange.SetReady}, a guest's {@link RoomChange.Join} and a member's {@link RoomChange.Leave} follow the engine's default check
- * and apply as they are; every other change is refused.</li>
+ * <li>A member's {@link RoomChange.Join}, also that of the host, takes the slot of the native placement ({@link LobbyTable#placePlayer}) and is
+ * refused if the placement finds none. A member's {@link RoomChange.Leave} releases its slot to the state the map gives it
+ * ({@link LobbyTable#releaseSlot}).</li>
+ * <li>{@link RoomChange.SetReady} follows the engine's default check and applies as it is; every other change is refused.</li>
  * </ul>
  * <p>
- * A change the lobby table applies to more slots than the resolved change names (a team game's whole force, a computer's Random race, a
- * changed slot's default color) leaves follow-up changes that bring the room to the table: the host takes each by {@link #pollFollowUp()} and
- * requests it, and the rules apply it as it is. Later changes are checked against the room with the pending follow-ups applied. The host
- * also places each joined member by the native placement ({@link #placeMember}) and returns a departed member's slot to the state the map
- * gives it ({@link #releaseSlot}).
+ * A change can affect more slots than it names: a team game's whole force, a computer's Random race, a changed slot's default color. The
+ * resolved room has every slot as the changed lobby table has it, and its capacity is the number of its open and held slots
+ * ({@link ScrRoomTable#applyTable}).
  * <p>
  * A room is ready to start when every member has the map and holds a slot. The setup names the members and computers of the player slots
  * {@code 0..7}, the room's description is the encoded {@link ScrRoomData}, and the room lists its map by the map title the native lobby shows,
@@ -62,19 +58,9 @@ public final class ScrRoomRules implements RoomRules {
         return limited;
     }
 
-    /**
-     * Checks whether a change is a guest's join or a member's leave, which the host makes for the member.
-     */
-    private static boolean isMembershipChange(@NotNull RoomChange change) {
-        return change instanceof RoomChange.Join || change instanceof RoomChange.Leave;
-    }
-
 
     private final @NotNull ScrRoomTable table;
     private final @NotNull String mapTitle;
-
-    private final @NotNull List<@NotNull RoomChange> followUps;
-    private final @NotNull Set<@NotNull RoomChange> granted;
 
     /**
      * Creates a {@link ScrRoomRules} instance.
@@ -85,82 +71,61 @@ public final class ScrRoomRules implements RoomRules {
     public ScrRoomRules(@NotNull ScrRoomTable table, @NotNull String mapTitle) {
         this.table    = table;
         this.mapTitle = mapTitle;
-
-        this.followUps = new ArrayList<>();
-        this.granted   = Collections.newSetFromMap(new IdentityHashMap<>());
     }
 
     /**
-     * @return the lobby table of the room's map and game options
-     */
-    public @NotNull ScrRoomTable getTable() {
-        return this.table;
-    }
-
-    /**
-     * @return the title of the room's map, or an empty text for none
-     */
-    public @NotNull String getMapTitle() {
-        return this.mapTitle;
-    }
-
-
-    /**
-     * Checks a change a member asks for. A host change ({@link RoomChange#isHostChange()}) of another member than the host is refused by the
-     * lobby before the rules see it.
+     * Checks a change that a member requests, or the join of a member. The lobby refuses a host change ({@link RoomChange#isHostChange()}) of
+     * another member than the host without a call of the rules. A guest whose join is refused is refused as if the room were full; if the join of
+     * the host is refused, the room is not opened. A leave is not checked.
      * <p>
-     * Allows a follow-up the host took ({@link #pollFollowUp()}) always, a join or a leave by the engine's default check, any other change
-     * when the lobby table of the room with the pending follow-ups applies it.
+     * Allows a join by the engine's default check, any other change when the lobby table of the room applies it.
      *
      * @param room   the room
-     * @param member the member that asks, or the joining member of a join
+     * @param member the member that requests the change, or the joining member of a join
      * @param change the change
      * @return {@code true} if the host applies the change, {@code false} otherwise
      */
     @Override
     public boolean allows(@NotNull RoomState room, @NotNull RoomMember member, @NotNull RoomChange change) {
-        if (this.granted.contains(change)) {
-            return true;
-        }
-
-        if (isMembershipChange(change)) {
+        if (change instanceof RoomChange.Join) {
             return change.isAllowed(room, member);
         }
 
-        RoomState pending = this.applyFollowUps(room);
-
-        return this.applyChange(this.table.createTable(pending), pending, member, change) != null;
+        return this.applyChange(this.table.createTable(room), room, member, change) != null;
     }
 
     /**
-     * Resolves an allowed change into the room the host keeps, for example a request of a team into the slot of that team the host picks, or
-     * into a swap of two slots ({@link RoomChange#swapSlots}). The host keeps the resulting room without another check and announces it.
+     * Resolves an allowed change into the room the host keeps, for example a request of a team into the slot of that team the host picks, a
+     * swap of two slots ({@link RoomChange#swapSlots}), or a map change with the slots and capacity of the new map ({@link RoomState#withSlots},
+     * {@link RoomState#withCapacity}). The rules may combine changes; the host keeps the resulting room without another check and announces it.
      * <p>
-     * Applies a follow-up the host took, a join and a leave as they are; any other change resolves into the change the lobby table applies,
-     * applied to the room, and its further effects become pending follow-ups.
+     * A join whose resulting room is {@code null} or lacks the joining member is refused as in {@link #allows}; a leave whose resulting room is
+     * {@code null} or still has the leaving member is applied as it is ({@link RoomChange#apply}).
+     * <p>
+     * Applies the change to the lobby table of the room and the changed table to the room ({@link ScrRoomTable#applyTable}). The resulting room
+     * of a join is {@code null} if the native placement finds no slot.
      *
      * @param room   the room
-     * @param member the member that asks, or the joining or leaving member of a join or leave
+     * @param member the member that requests the change, or the joining or leaving member of a join or leave
      * @param change the change, which the rules allow
      * @return the resulting room, or {@code null} to apply none
      */
     @Override
     public @Nullable RoomState resolve(@NotNull RoomState room, @NotNull RoomMember member, @NotNull RoomChange change) {
-        if (this.granted.remove(change) || isMembershipChange(change)) {
-            return change.apply(room, member);
+        LobbyTable changedTable = this.table.createTable(room);
+        RoomState changed;
+
+        if (change instanceof RoomChange.Join) {
+            changed = this.applyJoin(changedTable, room, member);
+        } else if (change instanceof RoomChange.Leave) {
+            changed = this.applyLeave(changedTable, room, member);
+        } else {
+            RoomChange applied = this.applyChange(changedTable, room, member, change);
+
+            changed = applied == null ? null : applied.apply(room, member);
         }
 
-        RoomState pending = this.applyFollowUps(room);
-        LobbyTable changedTable = this.table.createTable(pending);
-        RoomChange resolved = this.applyChange(changedTable, pending, member, change);
-
-        if (resolved == null) {
-            return null;
-        }
-
-        this.followUps.addAll(this.createFollowUps(resolved.apply(pending, member), changedTable));
-
-        return resolved.apply(room, member);
+        return changed == null ? null : ScrRoomTable.applyTable(changed, changedTable);
     }
 
     /**
@@ -238,93 +203,29 @@ public final class ScrRoomRules implements RoomRules {
 
 
     /**
-     * Takes the next pending follow-up: the rules allow it as it is when the host requests it.
+     * Applies a member's join: the member takes the slot of the native placement.
      *
-     * @return the next follow-up, or {@code null} when none is pending
+     * @return the room with the member, or {@code null} if the placement finds no slot
      */
-    public @Nullable RoomChange pollFollowUp() {
-        if (this.followUps.isEmpty()) {
-            return null;
-        }
-
-        RoomChange followUp = this.followUps.removeFirst();
-
-        this.granted.add(followUp);
-
-        return followUp;
-    }
-
-    /**
-     * Places a member that joined the room by the native placement ({@link LobbyTable#placePlayer}): when the slot it takes differs from the
-     * one the room gave it, a swap into that slot becomes a pending follow-up.
-     *
-     * @param room the room
-     * @param peer the joined member's participant
-     * @return {@code true} if the member has a slot, {@code false} if the native placement finds none for it
-     */
-    public boolean placeMember(@NotNull RoomState room, @NotNull LockstepPeer peer) {
-        RoomState pending = this.applyFollowUps(room);
-        RoomMember member = pending.findMember(peer);
-
-        if (member == null) {
-            return false;
-        }
-
-        RoomSlot held = pending.findSlot(member);
-        LobbyTable changedTable = this.table.createTable(pending.withoutMember(peer));
-        int index = changedTable.placePlayer(this.table.getOptions(), new boolean[LobbyTable.RECORDS], null, null, peer.getNumber(),
+    private @Nullable RoomState applyJoin(@NotNull LobbyTable changedTable, @NotNull RoomState room, @NotNull RoomMember member) {
+        int index = changedTable.placePlayer(this.table.getOptions(), new boolean[LobbyTable.RECORDS], null, null, member.getPeer().getNumber(),
                                              member.getName(), 0, 0);
+        RoomSlot slot = index < 0 ? null : room.findSlot(index);
 
-        if (index < 0 || held == null) {
-            return false;
-        }
-
-        RoomSlot target = pending.findSlot(index);
-
-        if (target != null && target != held) {
-            this.followUps.add(RoomChange.swapSlots(held, target));
-        }
-
-        return true;
+        return slot == null ? null : RoomChange.takeSlot(slot).apply(room.withJoined(member), member);
     }
 
     /**
-     * Returns the slot a departed member held to the state the map gives it when that is not open ({@link LobbyTable#releaseSlot}): the change
-     * becomes a pending follow-up.
-     *
-     * @param room  the room without the member
-     * @param index the index of the slot the member held
+     * Applies a member's leave: the slot it holds is released.
      */
-    public void releaseSlot(@NotNull RoomState room, int index) {
-        RoomSlot slot = this.applyFollowUps(room).findSlot(index);
+    private @NotNull RoomState applyLeave(@NotNull LobbyTable changedTable, @NotNull RoomState room, @NotNull RoomMember member) {
+        RoomSlot slot = room.findSlot(member);
 
-        if (slot == null || slot.getState() != SlotState.OPEN || index >= PlayerTable.PLAYABLE_PLAYER_SLOTS) {
-            return;
+        if (slot != null) {
+            changedTable.releaseSlot(slot.getIndex());
         }
 
-        SlotState mapState = this.table.getMapSlotState(index);
-
-        if (mapState != SlotState.OPEN) {
-            this.followUps.add(RoomChange.slotState(slot, mapState));
-        }
-    }
-
-    /**
-     * Applies the pending follow-ups to a room as the host.
-     */
-    private @NotNull RoomState applyFollowUps(@NotNull RoomState room) {
-        RoomMember host = room.getHost();
-        RoomState changed = room;
-
-        if (host == null) {
-            return changed;
-        }
-
-        for (RoomChange followUp : this.followUps) {
-            changed = followUp.apply(changed, host);
-        }
-
-        return changed;
+        return room.withoutMember(member.getPeer());
     }
 
     /**
@@ -416,7 +317,7 @@ public final class ScrRoomRules implements RoomRules {
     private @Nullable RoomChange applyFaction(@NotNull LobbyTable changedTable, @NotNull RoomState room, int ownIndex,
                                               @NotNull RoomChange.SetFaction change) {
         RoomSlot slot = room.findSlot(change.getSlotIndex());
-        int race = ScrRoomTable.getRace(change.getFaction());
+        int race = ScrRoomTable.getRace(change.findFaction());
 
         if (slot == null || ownIndex < 0 || !changedTable.isRaceChangeAllowed(this.table.getOptions(), slot.getIndex(), race, ownIndex, false)) {
             return null;
@@ -424,7 +325,7 @@ public final class ScrRoomRules implements RoomRules {
 
         changedTable.applyRaceRequest(this.table.getOptions(), slot.getIndex(), race);
 
-        return RoomChange.faction(slot, change.getFaction());
+        return RoomChange.faction(slot, change.findFaction());
     }
 
     /**
@@ -468,45 +369,5 @@ public final class ScrRoomRules implements RoomRules {
         RoomSlot slot = room.findSlot(index);
 
         return slot == null ? null : RoomChange.slotState(slot, ScrRoomTable.getSlotState(changedTable.getRecord(index).getType()));
-    }
-
-    /**
-     * Creates the changes that bring a room to a lobby table: the state of each slot no member holds, and the faction and color of each
-     * player slot.
-     */
-    private @NotNull List<@NotNull RoomChange> createFollowUps(@NotNull RoomState room, @NotNull LobbyTable changedTable) {
-        List<RoomChange> changes = new ArrayList<>();
-
-        for (RoomSlot slot : room.getSlots()) {
-            int index = slot.getIndex();
-
-            if (index >= ScrRoomTable.SLOT_COUNT) {
-                continue;
-            }
-
-            MeleeGameSetup.PlayerRecord record = changedTable.getRecord(index);
-            boolean held = record.getType() == PlayerTypes.HUMAN || record.getType() == LobbyTable.TYPE_OBSERVER;
-            SlotState state = ScrRoomTable.getSlotState(record.getType());
-
-            if (!held && slot.getState() != SlotState.HUMAN && slot.getState() != state) {
-                changes.add(RoomChange.slotState(slot, state));
-            }
-
-            if (index >= PlayerTable.PLAYABLE_PLAYER_SLOTS) {
-                continue;
-            }
-
-            Faction faction = ScrRoomTable.findFaction(record.getRace());
-
-            if (!Objects.equals(faction, slot.getFaction())) {
-                changes.add(RoomChange.faction(slot, faction));
-            }
-
-            if (changedTable.getColor(index) != slot.getColorIndex()) {
-                changes.add(RoomChange.color(slot, changedTable.getColor(index)));
-            }
-        }
-
-        return changes;
     }
 }

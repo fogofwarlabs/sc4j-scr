@@ -48,7 +48,7 @@ public final class SpriteVisibility {
      * @param map            the map with the tile flags
      * @param comparisonMask the visibility comparison mask
      * @return {@code true} if no player of the comparison mask sees the sprite any more after one did, or if the box lies outside the map while a player sees the sprite, {@code false} otherwise
-     * @throws UnsupportedOperationException if the placement or map dimensions or the tile storage are not established
+     * @throws UnsupportedOperationException if the placement dimensions are not established
      */
     public static boolean updatePlacementBox(@NotNull Unit unit, int boxWidth, int boxHeight, @NotNull GameMap map, int comparisonMask) {
         Sprite sprite = unit.getSpriteOrNull();
@@ -67,7 +67,7 @@ public final class SpriteVisibility {
      * @param map            the map with the tile flags
      * @param comparisonMask the visibility comparison mask
      * @return {@code true} if no player of the comparison mask sees the sprite any more after one did, or if the box lies outside the map while a player sees the sprite, {@code false} otherwise
-     * @throws UnsupportedOperationException if the placement or map dimensions or the tile storage are not established
+     * @throws UnsupportedOperationException if the placement dimensions are not established
      */
     public static boolean updateSpritePlacementBox(@NotNull Sprite sprite, int boxWidth, int boxHeight, @NotNull GameMap map, int comparisonMask) {
         if ((sprite.getFlags() & Sprite.FLAG_HIDDEN) != 0) {
@@ -77,11 +77,8 @@ public final class SpriteVisibility {
         int mapWidth = map.getWidth();
         int mapHeight = map.getHeight();
 
-        if (boxWidth < 0 || boxWidth > Short.MAX_VALUE || boxHeight < 0 || boxHeight > Short.MAX_VALUE ||
-            mapWidth <= 0 || mapWidth > Short.MAX_VALUE || mapHeight <= 0 || mapHeight > Short.MAX_VALUE ||
-            (long) mapWidth * mapHeight != map.getTileFlagCount()) {
-            throw Exceptions.newUnsupportedOperationException("Visibility requires established nonnegative " +
-                                                              "placement dimensions and matching tile storage.");
+        if (boxWidth < 0 || boxWidth > Short.MAX_VALUE || boxHeight < 0 || boxHeight > Short.MAX_VALUE) {
+            throw Exceptions.newUnsupportedOperationException("Visibility requires established nonnegative placement dimensions.");
         }
 
         int firstColumn = ((short) sprite.getX() - boxWidth / FOOTPRINT_CENTER_DIVISOR) / TerrainTileset.TILE_SIZE;
@@ -152,7 +149,6 @@ public final class SpriteVisibility {
      * @param comparisonMask the visibility comparison mask
      * @param fullVisibility whether a replay reveals the entire map, which shows the sprite to every player
      * @return {@code true} if no player of the comparison mask sees the sprite any more after one did, {@code false} otherwise
-     * @throws UnsupportedOperationException if the map dimensions or the tile storage are not established
      */
     public static boolean updateExplored(@NotNull Sprite sprite, @NotNull GameMap map, int comparisonMask, boolean fullVisibility) {
         if ((sprite.getFlags() & Sprite.FLAG_HIDDEN) != 0) {
@@ -161,10 +157,6 @@ public final class SpriteVisibility {
 
         int mapWidth = map.getWidth();
         int mapHeight = map.getHeight();
-
-        if (mapWidth <= 0 || mapHeight <= 0 || (long) mapWidth * mapHeight != map.getTileFlagCount()) {
-            throw Exceptions.newUnsupportedOperationException("Explored visibility requires established map dimensions and tile storage.");
-        }
 
         int firstColumn = ((short) sprite.getX() - sprite.getWidth() / FOOTPRINT_CENTER_DIVISOR) / TerrainTileset.TILE_SIZE;
         int firstRow = ((short) sprite.getY() - sprite.getHeight() / FOOTPRINT_CENTER_DIVISOR) / TerrainTileset.TILE_SIZE;
@@ -243,7 +235,8 @@ public final class SpriteVisibility {
 
     /**
      * Tests whether the rectangle of a retained fog sprite stays hidden: every tile, visited from the last row and column back to the first, is
-     * hidden from the local view ({@link LocalVision#isTileHidden}).
+     * hidden from the local view ({@link LocalVision#isTileHidden}). A tile past the map reads the fixed tile flag array
+     * ({@link GameMap#getStoredTileFlags}); a tile outside that array is hidden.
      *
      * @param map         the tile DWORD storage
      * @param firstColumn the first column WORD
@@ -252,7 +245,7 @@ public final class SpriteVisibility {
      * @param rows        the row count WORD
      * @param vision      the vision of the local view
      * @return {@code true} if every visited tile remains hidden, {@code false} otherwise
-     * @throws UnsupportedOperationException if the rectangle leaves the represented tile storage
+     * @throws IllegalStateException if expanded terrain flags are unavailable
      */
     public static boolean isFogRectangleHidden(@NotNull GameMap map,
                                                int firstColumn, int firstRow,
@@ -267,11 +260,7 @@ public final class SpriteVisibility {
             for (int column = firstColumn + columns - 1; column >= firstColumn; column--) {
                 int tileIndex = row * map.getWidth() + column;
 
-                if (tileIndex < 0 || tileIndex >= map.getTileFlagCount()) {
-                    throw Exceptions.newUnsupportedOperationException("The fog rectangle accesses outside represented tile storage.");
-                }
-
-                if (!vision.isTileHidden(map.getTileFlags(tileIndex))) {
+                if (tileIndex >= 0 && tileIndex < GameMap.MAXIMUM_TILE_COUNT && !vision.isTileHidden(map.getStoredTileFlags(tileIndex))) {
                     return false;
                 }
             }
@@ -350,7 +339,7 @@ public final class SpriteVisibility {
 
         // A selected unit the local player stops seeing leaves the local selection.
         if ((sprite.getFlags() & Sprite.FLAG_SELECTED) != 0) {
-            this.game.getInterfaceLink().getLocalSelection().removeUnit(unit);
+            this.game.getInterfaceLink().getLocalSelection().removeUnitWithCommand(unit);
         }
 
         this.game.getSelectionImages().hideSelectionCircle(sprite);

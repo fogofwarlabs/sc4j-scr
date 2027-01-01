@@ -5,13 +5,16 @@ import org.fogofwarlabs.sc4j.engine.content.type.Stat;
 import org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.content.type.WeaponType;
+import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.rules.ContentRules;
 import org.fogofwarlabs.sc4j.engine.rules.modifier.StatQuery;
 import org.fogofwarlabs.sc4j.scr.content.ScrAddedUnitTypes;
 import org.fogofwarlabs.sc4j.scr.content.ScrNativeIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrStats;
+import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.production.UnitTypeIdUtils;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
+import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -19,20 +22,40 @@ import java.util.IdentityHashMap;
 import java.util.Map;
 
 /**
- * The SC:R upgrade effects of a game's stats and the route of the simulation's stat values ({@link #apply}). A value for a player slot of the
- * engine game whose unit and weapon entries name content types goes through the engine rules ({@link ContentRules#apply}), whose SC:R
- * modifiers apply these effects ({@link ScrStatModifierUtils}), so the simulation sees every modifier of the content; a weapon stat without a
- * weapon, such as the weapon cooldown factor of a unit type, is asked for the unit type with no subject. Any other value, such as an owner past
- * the player slots or an entry past the content (values EUD wrote), or a weapon stat with neither weapon nor unit type, gets the effect on the
- * native values alone ({@link #applyNative}).
+ * The SC:R upgrade effects of a game's stats and the route of the simulation's stat values to the modifiers of the content.
+ * <p>
+ * A value of a unit ({@link #apply(Stat, Unit, int)}, {@link #apply(Stat, Unit, int, int)}) goes through the engine rules
+ * ({@link ContentRules#apply}) with the unit in the query; the SC:R modifiers of the rules apply the effects ({@link ScrStatModifierUtils}). A unit
+ * whose owner is no player slot of the engine game or whose type or weapon entry names no content type (values EUD wrote) gets the effect on the
+ * native values ({@link #applyNative}) and then the other modifiers of the content, with a query that names no unit type.
+ * <p>
+ * A value of a type without a unit ({@link #apply(Stat, int, int, int, int)}) goes through the engine rules for a player slot and entries that name
+ * content types; any other value, or a weapon stat with neither weapon nor unit type, gets the effect on the native values alone.
  */
 public final class ScrStatModifiers {
+    /**
+     * Checks whether a stat is a plain stat, which the simulation reads and no SC:R effect changes: the maximum hit points, the top speed and the
+     * acceleration.
+     *
+     * @param stat the stat
+     * @return {@code true} if the stat is a plain stat, {@code false} otherwise
+     */
+    private static boolean isPlain(@NotNull Stat<UnitType> stat) {
+        return stat == Stat.HIT_POINTS || stat == Stat.TOP_SPEED || stat == Stat.ACCELERATION;
+    }
+
+
     private final @NotNull Map<Stat<?>, @NotNull ScrStatModifier> effects;
 
     private final org.fogofwarlabs.sc4j.engine.game.@NotNull Game engineGame;
     private final @NotNull ContentRules rules;
     private final @NotNull TypeRegistry<UnitType> unitTypes;
     private final @NotNull TypeRegistry<WeaponType> weaponTypes;
+
+    /**
+     * Whether the content has a modifier of a plain stat ({@link #isPlain}).
+     */
+    private final boolean plainStatsModified;
 
     private final @NotNull StatQuery<UnitType> unitQuery;
     private final @NotNull StatQuery<WeaponType> weaponQuery;
@@ -53,6 +76,10 @@ public final class ScrStatModifiers {
         this.unitTypes   = content.getTypes(UnitType.KIND);
         this.weaponTypes = content.getTypes(WeaponType.KIND);
 
+        this.plainStatsModified = !this.rules.getModifiers(Stat.HIT_POINTS).isEmpty() ||
+                                  !this.rules.getModifiers(Stat.TOP_SPEED).isEmpty() ||
+                                  !this.rules.getModifiers(Stat.ACCELERATION).isEmpty();
+
         this.unitQuery   = new StatQuery<>(engineGame);
         this.weaponQuery = new StatQuery<>(engineGame);
 
@@ -62,17 +89,67 @@ public final class ScrStatModifiers {
         this.effects.put(Stat.WEAPON_RANGE, new ScrWeaponRangeModifier(game));
         this.effects.put(Stat.TARGET_ACQUISITION_RANGE, new ScrTargetAcquisitionRangeModifier(game));
         this.effects.put(Stat.SIGHT_RANGE, new ScrSightRangeModifier(game));
-        this.effects.put(Stat.TOP_SPEED, new ScrSpeedModifier(game));
         this.effects.put(ScrStats.MAXIMUM_ENERGY, new ScrMaximumEnergyModifier(game));
-        this.effects.put(Stat.WEAPON_COOLDOWN, new ScrWeaponCooldownModifier(game));
         this.effects.put(ScrStats.HANGAR_CAPACITY, new ScrHangarCapacityModifier(game));
+        this.effects.put(ScrStats.SPEED_UPGRADE, new ScrSpeedUpgradeModifier(game));
+        this.effects.put(ScrStats.COOLDOWN_UPGRADE, new ScrCooldownUpgradeModifier(game));
     }
 
 
     /**
-     * Applies the modifiers of a stat to a value: through the engine rules for a player slot and entries that name content types, a weapon stat
-     * without a weapon through the engine rules for its unit type with no subject, otherwise the SC:R effect on the native values
-     * ({@link #applyNative}). A stat without an SC:R effect keeps the value.
+     * Applies the modifiers of a unit stat to a value of a unit, for the owner and the type of the unit.
+     *
+     * @param stat  the stat
+     * @param unit  the unit
+     * @param value the value before the modifiers
+     * @return the modified value
+     */
+    public int apply(@NotNull Stat<UnitType> stat, @NotNull Unit unit, int value) {
+        if (!this.plainStatsModified && isPlain(stat)) {
+            return value;
+        }
+
+        int owner = unit.getOwnerIndex();
+        int unitTypeIndex = unit.getUnitId();
+        UnitType unitType = UnitTypeIdUtils.findUnitType(this.unitTypes, unitTypeIndex);
+
+        if (unitType == null || owner >= this.engineGame.getPlayerCount()) {
+            int nativeValue = this.applyNative(stat, owner, unitTypeIndex, TypeRegistry.NO_INDEX, value);
+
+            return this.rules.apply(stat, this.unitQuery.set(this.getQueryPlayer(owner), null, null, unit), nativeValue);
+        }
+
+        return this.rules.apply(stat, this.unitQuery.set(this.engineGame.getPlayer(owner), unitType, unitType, unit), value);
+    }
+
+    /**
+     * Applies the modifiers of a weapon stat to a value of a unit's weapon, for the owner and the type of the unit.
+     *
+     * @param stat            the stat
+     * @param unit            the unit that has the weapon
+     * @param weaponTypeIndex the weapons.dat entry of the weapon
+     * @param value           the value before the modifiers
+     * @return the modified value
+     */
+    public int apply(@NotNull Stat<WeaponType> stat, @NotNull Unit unit, int weaponTypeIndex, int value) {
+        int owner = unit.getOwnerIndex();
+        int unitTypeIndex = unit.getUnitId();
+        UnitType unitType = UnitTypeIdUtils.findUnitType(this.unitTypes, unitTypeIndex);
+        WeaponType weaponType = this.findWeaponType(weaponTypeIndex);
+
+        if (unitType == null || weaponType == null || owner >= this.engineGame.getPlayerCount()) {
+            int nativeValue = this.applyNative(stat, owner, unitTypeIndex, weaponTypeIndex, value);
+
+            return this.rules.apply(stat, this.weaponQuery.set(this.getQueryPlayer(owner), weaponType, null, unit), nativeValue);
+        }
+
+        return this.rules.apply(stat, this.weaponQuery.set(this.engineGame.getPlayer(owner), weaponType, unitType, unit), value);
+    }
+
+    /**
+     * Applies the modifiers of a stat to a value of a type without a unit: through the engine rules for a player slot and entries that name content
+     * types, a weapon stat without a weapon through the engine rules for its unit type with no subject, otherwise the SC:R effect on the native
+     * values ({@link #applyNative}).
      *
      * @param stat            the stat
      * @param player          the player DWORD of the owner
@@ -83,21 +160,15 @@ public final class ScrStatModifiers {
      */
     @SuppressWarnings("unchecked")
     public int apply(@NotNull Stat<?> stat, int player, int unitTypeIndex, int weaponTypeIndex, int value) {
-        ScrStatModifier effect = this.effects.get(stat);
-
-        if (effect == null) {
-            return value;
-        }
-
         if (player < 0 || player >= this.engineGame.getPlayerCount()) {
-            return effect.applyNative(player, unitTypeIndex, weaponTypeIndex, value);
+            return this.applyNative(stat, player, unitTypeIndex, weaponTypeIndex, value);
         }
 
         UnitType unitType = UnitTypeIdUtils.findUnitType(this.unitTypes, unitTypeIndex);
 
         if (stat.getSubjectKind() == UnitType.KIND) {
             if (unitType == null) {
-                return effect.applyNative(player, unitTypeIndex, weaponTypeIndex, value);
+                return this.applyNative(stat, player, unitTypeIndex, weaponTypeIndex, value);
             }
 
             // The subject kind names the stat's subject type.
@@ -110,10 +181,10 @@ public final class ScrStatModifiers {
 
         if (weaponType == null && (weaponTypeIndex != TypeRegistry.NO_INDEX || unitType == null) ||
             unitType == null && unitTypeIndex != TypeRegistry.NO_INDEX) {
-            return effect.applyNative(player, unitTypeIndex, weaponTypeIndex, value);
+            return this.applyNative(stat, player, unitTypeIndex, weaponTypeIndex, value);
         }
 
-        // Every stat with an SC:R effect is a unit or a weapon stat; a weapon stat without a weapon has no subject.
+        // Every stat the simulation reads is a unit or a weapon stat; a weapon stat without a weapon has no subject.
         StatQuery<WeaponType> query = this.weaponQuery.set(this.engineGame.getPlayer(player), weaponType, unitType, null);
 
         return this.rules.apply((Stat<WeaponType>) stat, query, value);
@@ -136,6 +207,16 @@ public final class ScrStatModifiers {
         return effect != null ? effect.applyNative(player, unitTypeIndex, weaponTypeIndex, value) : value;
     }
 
+
+    /**
+     * Returns the player that a query names for an owner.
+     *
+     * @param owner the native owner BYTE
+     * @return the player of the slot, or the neutral player for an owner past the player slots
+     */
+    private @NotNull Player getQueryPlayer(int owner) {
+        return this.engineGame.getPlayer(owner < this.engineGame.getPlayerCount() ? owner : PlayerTable.NEUTRAL_PLAYER_ID);
+    }
 
     /**
      * Finds the content type of a weapons.dat entry: a native entry, or an added weapon's entry from {@link ScrAddedUnitTypes#FIRST_WEAPON_ID}

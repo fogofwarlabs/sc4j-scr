@@ -1,5 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.client.glue.popup;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.scr.client.glue.GlueContext;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.ListBox;
@@ -9,8 +11,6 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.List;
 import java.util.function.Consumer;
 
@@ -36,7 +36,7 @@ public final class GlueLoadPopup extends GlueFramedPopup {
         /**
          * @return the folder the dialog lists
          */
-        @NotNull Path getDirectory();
+        @NotNull LocalFolder getDirectory();
 
         /**
          * @return the file name extension with its dot
@@ -48,7 +48,7 @@ public final class GlueLoadPopup extends GlueFramedPopup {
          *
          * @param file the picked file, in {@link #getDirectory()}
          */
-        void load(@NotNull Path file);
+        void load(@NotNull LocalFile file);
     }
 
 
@@ -58,9 +58,9 @@ public final class GlueLoadPopup extends GlueFramedPopup {
      * @param file the file
      * @return {@code true} if the file parses as a saved game of this client, {@code false} otherwise
      */
-    static boolean isLoadable(@NotNull Path file) {
+    static boolean isLoadable(@NotNull LocalFile file) {
         try {
-            SaveGameFile.parse(Files.readAllBytes(file));
+            SaveGameFile.parse(file.readAllBytes());
 
             return true;
         } catch (IOException | RuntimeException exception) {
@@ -168,7 +168,7 @@ public final class GlueLoadPopup extends GlueFramedPopup {
             return;
         }
 
-        Path file = this.source.getDirectory().resolve(this.names.get(selection) + this.source.getExtension());
+        LocalFile file = this.source.getDirectory().getFile(this.names.get(selection) + this.source.getExtension());
 
         if (!isLoadable(file)) {
             this.showError(this.getContext().getNetworkText().get(LOAD_ERROR_KEY));

@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.scr.game.map;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
+import org.fogofwarlabs.sc4j.scr.game.test.StateHashTestUtils;
 import org.fogofwarlabs.sc4j.scr.game.test.SystemSnapshotScenario;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
@@ -139,6 +140,24 @@ final class MapStringSectionTest {
     }
 
     @Test
+    void read_text_should_convert_a_legacy_string_and_name_a_missing_one() throws IOException {
+        MapStringSection section = createSection();
+
+        section.registerString("테란".getBytes("MS949"));
+
+        Assertions.assertArrayEquals(encode("ab"), MapStringSection.readText(section, 1));
+        Assertions.assertArrayEquals(encode("테란"), MapStringSection.readText(section, STRING_COUNT + 1));
+        Assertions.assertArrayEquals(encode("<MISSING>"), MapStringSection.readText(section, STRING_COUNT + 2));
+    }
+
+    @Test
+    void read_text_should_give_no_text_for_index_0_and_without_strings() {
+        Assertions.assertEquals(0, MapStringSection.readText(createSection(), 0).length);
+        Assertions.assertEquals(0, MapStringSection.readText(null, 1).length);
+        Assertions.assertEquals(0, MapStringSection.readText(new MapStringSection(new byte[1], false), 1).length);
+    }
+
+    @Test
     void register_string_should_reject_a_nul() {
         Assertions.assertThrows(IllegalArgumentException.class, () -> createSection().registerString(new byte[]{'a', 0, 'b'}));
     }
@@ -173,8 +192,10 @@ final class MapStringSectionTest {
         second.registerString(encode("text"));
         other.registerString(encode("other"));
 
-        Assertions.assertEquals(first.computeRegisteredStringHash(0), second.computeRegisteredStringHash(0));
-        Assertions.assertNotEquals(first.computeRegisteredStringHash(0), other.computeRegisteredStringHash(0));
+        Assertions.assertEquals(StateHashTestUtils.compute(first::contributeRegisteredStringHash),
+                                StateHashTestUtils.compute(second::contributeRegisteredStringHash));
+        Assertions.assertNotEquals(StateHashTestUtils.compute(first::contributeRegisteredStringHash),
+                                   StateHashTestUtils.compute(other::contributeRegisteredStringHash));
     }
 
     @Test
@@ -276,7 +297,8 @@ final class MapStringSectionTest {
 
         Assertions.assertArrayEquals(source.toByteArray(), target.toByteArray());
         Assertions.assertEquals(1, target.getRegisteredStringCount());
-        Assertions.assertEquals(source.computeRegisteredStringHash(0), target.computeRegisteredStringHash(0));
+        Assertions.assertEquals(StateHashTestUtils.compute(source::contributeRegisteredStringHash),
+                                StateHashTestUtils.compute(target::contributeRegisteredStringHash));
         Assertions.assertArrayEquals(snapshot, SystemSnapshotScenario.captureSnapshot(new SectionPart(target)));
 
         MapStringSection created = new MapStringSection(payload, false);

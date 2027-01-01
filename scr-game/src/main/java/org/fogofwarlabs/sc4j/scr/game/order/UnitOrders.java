@@ -2,7 +2,6 @@ package org.fogofwarlabs.sc4j.scr.game.order;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.content.type.Stat;
-import org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.data.type.constant.UnitTypeFlags;
 import org.fogofwarlabs.sc4j.scr.game.movement.UnitMovement;
@@ -65,19 +64,20 @@ public final class UnitOrders {
 
         int range = this.game.requireGameData().getUnitTypes().getTargetAcquisitionRange(unitType);
 
-        return this.game.applyModifiers(Stat.TARGET_ACQUISITION_RANGE, unit.getOwnerIndex(), unitType, TypeRegistry.NO_INDEX, range) & BYTE_MASK;
+        return this.game.applyModifiers(Stat.TARGET_ACQUISITION_RANGE, unit, range) & BYTE_MASK;
     }
 
 
     /**
      * Runs the per-frame update of one visible unit: the sprite flash timer with its solid circle, the unit timers, the main order
-     * ({@link #updatePrimary}), the secondary order, the subunit with the same player type, and the iscript of the sprite. A sprite left without an
-     * image is detached from the unit.
+     * ({@link #updatePrimary}), the secondary order, the subunit with the player type of its own owner, and the iscript of the sprite. A sprite left
+     * without an image is detached from the unit.
      *
      * @param unit             the unit
-     * @param ownerPlayerType  the player type of the unit's owner for this frame, also used for its subunit
+     * @param ownerPlayerType  the player type of the unit's owner for this frame
      * @param instructionLimit the instruction limit of each iscript run
-     * @throws UnsupportedOperationException if the unit has no sprite, or its subunit belongs to another player
+     * @throws UnsupportedOperationException if the unit has no sprite
+     * @throws IllegalStateException         if the subunit belongs to another player and the game runs no frame
      * @throws NullPointerException          if the world was built without game data
      */
     public void update(@NotNull Unit unit, int ownerPlayerType, int instructionLimit) {
@@ -117,11 +117,7 @@ public final class UnitOrders {
         Unit subunit = unit.getSubunit();
 
         if (subunit != null && (this.game.requireGameData().getUnitTypes().getFlags(unit.getUnitId()) & UnitTypeFlags.SUBUNIT) == 0) {
-            if (subunit.getOwnerIndex() != unit.getOwnerIndex()) {
-                throw Exceptions.newUnsupportedOperationException("Native subunit order dispatch requires its distinct owner-player context.");
-            }
-
-            this.update(subunit, ownerPlayerType, instructionLimit);
+            this.update(subunit, this.getSubunitPlayerType(unit, subunit, ownerPlayerType), instructionLimit);
         }
 
         sprite = unit.getSpriteOrNull();
@@ -132,19 +128,21 @@ public final class UnitOrders {
     }
 
     /**
-     * Updates a hidden unit: its subunit, movement, timers, registered hidden main and secondary orders, then the iscript of the sprite.
+     * Updates a hidden unit: its subunit with the player type of its own owner, movement, timers, registered hidden main and secondary orders, then
+     * the iscript of the sprite.
      *
      * @param movementContext  the shared movement controls of the frame
      * @param unit             the hidden unit
      * @param ownerPlayerType  the player type of the unit's owner for this frame
      * @param instructionLimit the instruction limit of each iscript run, also the transition limit of the movement
-     * @throws NullPointerException if the world was built without game data
+     * @throws IllegalStateException if the subunit belongs to another player and the game runs no frame
+     * @throws NullPointerException  if the world was built without game data
      */
     public void updateHidden(@NotNull UnitMovement.Context movementContext, @NotNull Unit unit, int ownerPlayerType, int instructionLimit) {
         Unit subunit = unit.getSubunit();
 
         if (subunit != null && (this.game.requireGameData().getUnitTypes().getFlags(unit.getUnitId()) & UnitTypeFlags.SUBUNIT) == 0) {
-            this.updateHidden(movementContext, subunit, ownerPlayerType, instructionLimit);
+            this.updateHidden(movementContext, subunit, this.getSubunitPlayerType(unit, subunit, ownerPlayerType), instructionLimit);
         }
 
         // Run movement before the unit timers, including the turn of a bunkered unit toward its target.
@@ -172,6 +170,15 @@ public final class UnitOrders {
         if (sprite != null && !this.game.getIscriptExecutor().executeSprite(sprite, unit, instructionLimit)) {
             unit.setSprite(null);
         }
+    }
+
+    /**
+     * Returns the player type of a subunit's owner: the parent's when both belong to one player, otherwise the owner's type of the current frame.
+     */
+    private int getSubunitPlayerType(@NotNull Unit unit, @NotNull Unit subunit, int ownerPlayerType) {
+        int owner = subunit.getOwnerIndex();
+
+        return owner == unit.getOwnerIndex() ? ownerPlayerType : this.game.requireFrame().getOwnerPlayerTypes()[owner] & BYTE_MASK;
     }
 
     /**

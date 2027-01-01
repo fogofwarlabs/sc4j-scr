@@ -1,6 +1,10 @@
 package org.fogofwarlabs.sc4j.scr.net.lan;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.engine.map.storage.MapFolders;
+import org.fogofwarlabs.sc4j.net.NetworkAddress;
+import org.fogofwarlabs.sc4j.net.access.NetworkAccess;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
@@ -15,6 +19,7 @@ import org.fogofwarlabs.sc4j.scr.net.provider.ProviderPacket;
 import org.fogofwarlabs.sc4j.scr.net.provider.ProviderSession;
 import org.fogofwarlabs.sc4j.scr.net.proxy.GameProxySocket;
 import org.fogofwarlabs.sc4j.scr.net.room.*;
+import org.fogofwarlabs.sc4j.scr.net.test.TestModAccess;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.BufferedReader;
@@ -147,7 +152,7 @@ public final class LanProbeScenario {
 
         new SecureRandom().nextBytes(guid);
 
-        try (LanDiscovery discovery = LanDiscovery.open(TestWorkUtils.getScope())) {
+        try (LanDiscovery discovery = LanDiscovery.open(TestWorkUtils.getScope(), createNetwork(), NetworkAddress.ofEveryInterface(NetworkAddress.ANY_PORT))) {
             System.out.println("LAN PROBE: " + mode + " as PNM:" + toon + " on host " + discovery.getHostName());
 
             discovery.setPresence(LanPresenceInformation.create(toon, advertise ? gameName : null, guid).toRecord(0));
@@ -245,7 +250,7 @@ public final class LanProbeScenario {
 
         try {
             if (Files.isRegularFile(map)) {
-                byte[] scenario = MpqArchive.open(map).readFile("staredit\\scenario.chk");
+                byte[] scenario = MpqArchive.open(LocalFile.of(map)).readFile("staredit\\scenario.chk");
 
                 System.out.println("LAN PROBE: lobby built from " + map);
 
@@ -258,8 +263,12 @@ public final class LanProbeScenario {
         return LanTestResources.createCapturedLobbySetup(toon);
     }
 
+    private static @NotNull NetworkAccess createNetwork() {
+        return TestModAccess.createAllowing(Path.of("")).getNetwork();
+    }
+
     private static void host(@NotNull String toon, @NotNull String gameName) throws IOException, InterruptedException {
-        try (GameProxySocket socket = GameProxySocket.open(GameProxySocket.GAME_PORT)) {
+        try (GameProxySocket socket = GameProxySocket.open(createNetwork(), NetworkAddress.ofEveryInterface(GameProxySocket.GAME_PORT))) {
             ProviderSession session = new ProviderSession(createTracingTransport(socket), NetworkTimingUtils::getCurrentTick);
 
             session.createGame(gameName, createStatistics(toon).encode(), "", ADVERTISED_MAXIMUM_PLAYERS, 0, 0, 0, CAPTURED_GAME_DATA, toon, "");
@@ -299,7 +308,7 @@ public final class LanProbeScenario {
 
         System.out.println("LAN PROBE: joining " + describeGame(target));
 
-        try (GameProxySocket socket = GameProxySocket.open(port)) {
+        try (GameProxySocket socket = GameProxySocket.open(createNetwork(), NetworkAddress.ofEveryInterface(port))) {
             ProviderSession session = new ProviderSession(createTracingTransport(socket), NetworkTimingUtils::getCurrentTick);
 
             session.beginJoin(target.getAddress(), toon, "", "");
@@ -333,7 +342,7 @@ public final class LanProbeScenario {
                     String maps = System.getProperty("sc4j.probeMaps");
 
                     if (maps != null) {
-                        lobby.setMapFolders(MapFolders.of(List.of(Path.of(maps)), LanMapTransfer.DOWNLOAD_FOLDER));
+                        lobby.setMapFolders(MapFolders.of(List.of(LocalFolder.of(Path.of(maps))), LanMapTransfer.DOWNLOAD_FOLDER));
                     }
                 }
 

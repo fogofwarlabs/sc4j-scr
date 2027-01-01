@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.client.ui.text;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.scr.client.extension.TextGivingClientExtension;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
@@ -23,7 +24,7 @@ final class GluTextModTextTest {
 
     @Test
     void control_strings_should_give_the_mod_text_in_their_language() throws IOException {
-        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (CascStorage storage = CascStorage.open(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             ScrResourceProvider resources = ScrResourceProvider.borrow(storage);
             GluText english = GluText.load(resources, "enUS", CONTROL_TABLE);
             GluText korean = GluText.load(resources, "koKR", CONTROL_TABLE);

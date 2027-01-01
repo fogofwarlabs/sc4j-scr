@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.scr.game.trigger.eud;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.io.DigestUtils;
+import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
@@ -18,15 +19,10 @@ import java.util.Arrays;
  * <p>
  * The region calls {@link #prepareWrite()} before each write, which keeps a copy of the created bytes before the first write changes them.
  * <p>
- * The state hash of the storage ({@link #computeStateHash}) is the hash of its bytes, kept until a write or a snapshot read, so a hash reads the
+ * The state hash of the storage ({@link #contributeStateHash}) is the hash of its bytes, kept until a write or a snapshot read, so a hash reads the
  * bytes again only after they may have changed.
  */
 public final class ClassicStorageChanges implements SnapshotContributor {
-    /**
-     * The multiplier that combines state values into a hash.
-     */
-    private static final int HASH_MULTIPLIER = 31;
-
     private final byte @NotNull [] storage;
 
     private byte @Nullable [] initialBytes;
@@ -63,19 +59,18 @@ public final class ClassicStorageChanges implements SnapshotContributor {
     }
 
     /**
-     * Adds the storage, which {@link #writeSnapshot} writes, to a diagnostic hash: the hash of its bytes, computed again only after a write or a
+     * Mixes the storage, which {@link #writeSnapshot} writes, into the state hash: the hash of its bytes, computed again only after a write or a
      * snapshot read.
      *
-     * @param hash the hash so far
-     * @return the hash with the storage mixed in
+     * @param hash the hash being computed
      */
-    public int computeStateHash(int hash) {
+    public void contributeStateHash(@NotNull StateHash hash) {
         if (!this.storageHashCurrent) {
             this.storageHash        = Arrays.hashCode(this.storage);
             this.storageHashCurrent = true;
         }
 
-        return HASH_MULTIPLIER * hash + this.storageHash;
+        hash.mix(this.storageHash);
     }
 
     /**

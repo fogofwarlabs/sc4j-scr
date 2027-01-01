@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.sprite.script;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
@@ -151,7 +152,7 @@ final class IscriptGasOverlayTest {
 
     @BeforeAll
     static void loadInstalledData() throws IOException {
-        gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute());
+        gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute());
 
         TblFile names = TblFile.parse(gameData.readInstalledFile(IMAGE_NAMES_FILE));
         int resourceIndex = gameData.getImages().get("Special Overlay", ImageIds.VESPENE_GEYSER);

@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.combat;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
@@ -168,7 +169,7 @@ final class UnitTargetingTest {
     @RequiresInstallation
     @Test
     void can_attack_target_should_reject_every_target_of_an_arbiter_with_a_computer_record() throws IOException {
-        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData data = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             ReplayRuntime runtime = RunningGameScenario.start(data);
 
             RunningGameScenario.runInCommandDispatch(runtime, () -> {
@@ -194,7 +195,7 @@ final class UnitTargetingTest {
     @RequiresInstallation
     @Test
     void find_nearest_unit_should_exclude_the_searching_unit() throws IOException {
-        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData data = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             ReplayRuntime runtime = RunningGameScenario.start(data);
 
             RunningGameScenario.runInCommandDispatch(runtime, () -> {
@@ -225,7 +226,7 @@ final class UnitTargetingTest {
     @RequiresInstallation
     @Test
     void find_nearest_unit_should_test_candidates_before_comparing_distance() throws IOException {
-        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData data = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             ReplayRuntime runtime = RunningGameScenario.start(data);
 
             RunningGameScenario.runInCommandDispatch(runtime, () -> {
@@ -308,7 +309,7 @@ final class UnitTargetingTest {
     @RequiresInstallation
     @Test
     void find_nearest_unit_should_return_an_accepted_other_unit_and_no_rejected_unit() throws IOException {
-        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData data = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             ReplayRuntime runtime = RunningGameScenario.start(data);
 
             RunningGameScenario.runInCommandDispatch(runtime, () -> {
@@ -347,7 +348,7 @@ final class UnitTargetingTest {
     @RequiresInstallation
     @Test
     void get_halt_distance_should_wrap_the_squared_speed_to_a_signed_dword() throws IOException {
-        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData data = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             Game game = Game.create(data, new GameMap(MAP_WIDTH, MAP_HEIGHT, 0, new int[TILE_COUNT], new int[TILE_COUNT]), 1);
             Unit unit = UnitTestUtils.createUnit(1);
 

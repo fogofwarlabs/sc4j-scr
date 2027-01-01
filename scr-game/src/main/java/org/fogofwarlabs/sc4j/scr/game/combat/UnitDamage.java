@@ -8,7 +8,6 @@ import org.fogofwarlabs.sc4j.scr.content.ScrDamageKinds;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrWeaponIds;
-import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrImageTypeView;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrWeaponTypeView;
@@ -253,10 +252,8 @@ public final class UnitDamage {
      */
     private int getArmor(@NotNull Unit unit) {
         ScrUnitTypeView unitTypes = this.game.requireGameData().getUnitTypes();
-        int unitType = unit.getUnitId();
 
-        return this.game.applyModifiers(Stat.ARMOR, unit.getOwnerIndex(), unitType, TypeRegistry.NO_INDEX,
-                                        unitTypes.getArmor(unitType) << FIXED_POINT_FRACTION_BITS);
+        return this.game.applyModifiers(Stat.ARMOR, unit, unitTypes.getArmor(unit.getUnitId()) << FIXED_POINT_FRACTION_BITS);
     }
 
     /**
@@ -931,8 +928,8 @@ public final class UnitDamage {
         Sprite sprite = unit.requireSprite();
         Sprite targetSprite = target.requireSprite();
         int direction = FlingyMotionUtils.calculateDirection(sprite.getX() - targetSprite.getX(), sprite.getY() - targetSprite.getY());
-        int mapWidth = this.game.getMap().getWidth() * TerrainTileset.TILE_SIZE;
-        int mapHeight = this.game.getMap().getHeight() * TerrainTileset.TILE_SIZE;
+        int mapWidth = this.game.getMap().getPixelWidth();
+        int mapHeight = this.game.getMap().getPixelHeight();
 
         // Each distance scales the direction vector: a 32-bit product shifted right by eight.
         for (int distance : this.fleeDistances) {

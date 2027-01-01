@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.scr.game.trigger.eud.unit;
 
 import org.fogofwarlabs.sc4j.scr.game.sprite.Sprite;
 import org.fogofwarlabs.sc4j.scr.game.sprite.SpritePool;
+import org.fogofwarlabs.sc4j.scr.game.trigger.TriggerModifiers;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicAddressSpace;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -18,6 +19,16 @@ final class ClassicSpriteTableRegionTest {
      * The size of a classic sprite table entry.
      */
     private static final int SPRITE_ENTRY_SIZE = 36;
+
+    /**
+     * Returns the player operand whose extended deaths of unit {@code 0} are the DWORD at an address.
+     *
+     * @param address the aligned classic address
+     * @return the player operand
+     */
+    private static int getDeathsOperand(int address) {
+        return (address - ClassicAddressSpace.DEATH_TABLE_ADDRESS) / Integer.BYTES;
+    }
 
     @Test
     void free_sprite_links_store_entry_starts_and_shadow_other_values() {
@@ -90,5 +101,27 @@ final class ClassicSpriteTableRegionTest {
         space.writeDword(dimensions, 0x1234_5678);
 
         Assertions.assertEquals(0, space.readDword(dimensions), "A dimension write clears the WORD, width and height whatever the value.");
+    }
+
+    @Test
+    void stored_sprite_fields_take_the_amount_of_an_unmasked_modification_whatever_the_modifier() {
+        SpritePool pool = new SpritePool(ClassicSpriteTableRegion.ENTRY_COUNT);
+        ClassicAddressSpace space = new ClassicAddressSpace();
+
+        space.add(new ClassicSpriteTableRegion(pool));
+
+        int entry = ClassicSpriteTableRegion.BASE + ClassicSpriteTableRegion.ENTRY_SIZE;
+        int position = getDeathsOperand(entry + 0x14);
+        int identity = getDeathsOperand(entry + 0x08);
+
+        space.setExtendedDeaths(position, 0, TriggerModifiers.SET_TO, 5);
+        space.setExtendedDeaths(position, 0, TriggerModifiers.ADD, 7);
+
+        Assertions.assertEquals(7, space.readDword(entry + 0x14));
+
+        space.setExtendedDeaths(identity, 0, TriggerModifiers.SET_TO, 5);
+        space.setExtendedDeaths(identity, 0, TriggerModifiers.ADD, 7);
+
+        Assertions.assertEquals(12, space.readDword(entry + 0x08), "The identity takes the modifier.");
     }
 }

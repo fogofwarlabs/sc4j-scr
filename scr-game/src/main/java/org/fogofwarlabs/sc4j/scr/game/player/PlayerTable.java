@@ -534,23 +534,7 @@ public final class PlayerTable implements GameSystem, StateHashContributor, Snap
      */
     public synchronized @Nullable PlayerColorRows getPlayerColorRows() {
         if (!this.playerColorRowsCreated) {
-            GameData gameData = this.gameData;
-
-            if (gameData == null) {
-                throw Exceptions.newNullPointerException("The player table was built without game data.");
-            }
-
-            PlayerColorRows rows = PlayerColorRows.create(gameData, this);
-
-            if (rows != null) {
-                for (byte[] section : this.mapColorSections) {
-                    rows.applyMapColors(section);
-                }
-
-                rows.setCustomColors(this.customColorTable);
-            }
-
-            this.playerColorRows        = rows;
+            this.playerColorRows        = this.createPlayerColorRows();
             this.playerColorRowsCreated = true;
         }
 
@@ -558,9 +542,40 @@ public final class PlayerTable implements GameSystem, StateHashContributor, Snap
     }
 
     /**
+     * Reads the player colour rows without changing the table: the rows of the game ({@link #getPlayerColorRows()}) if they were created,
+     * otherwise new rows with the same values, which the table does not store.
+     *
+     * @return the rows, which the caller must not change, or {@code null} if a player's colour lies outside the {@code tunit.pcx} rows
+     * @throws NullPointerException if the rows were not created and the table was built without game data
+     */
+    public synchronized @Nullable PlayerColorRows readPlayerColorRows() {
+        return this.playerColorRowsCreated ? this.playerColorRows : this.createPlayerColorRows();
+    }
+
+    private @Nullable PlayerColorRows createPlayerColorRows() {
+        GameData gameData = this.gameData;
+
+        if (gameData == null) {
+            throw Exceptions.newNullPointerException("The player table was built without game data.");
+        }
+
+        PlayerColorRows rows = PlayerColorRows.create(gameData, this);
+
+        if (rows != null) {
+            for (byte[] section : this.mapColorSections) {
+                rows.applyMapColors(section);
+            }
+
+            rows.setCustomColors(this.customColorTable);
+        }
+
+        return rows;
+    }
+
+    /**
      * Mixes this part of the simulation state into the hash, as the pass of a scope holds it.
      * <p>
-     * Mixes whether the player relations are installed, their state ({@link PlayerRelations#computeStateHash}), then for the upgrades, the unit
+     * Mixes whether the player relations are installed, their state ({@link PlayerRelations#contributeStateHash}), then for the upgrades, the unit
      * accounting ({@link UnitAccounting#contributeStateHash}) and the production statistics whether each is installed and its state, then the
      * hashed values of every player slot ({@code -1} for an empty one) and the owner and position of every start location. The full pass then
      * mixes the score counters of the unit accounting ({@link PlayerScores#contributeStateHash}).
@@ -578,7 +593,7 @@ public final class PlayerTable implements GameSystem, StateHashContributor, Snap
         hash.mixBoolean(relations != null);
 
         if (relations != null) {
-            hash.mix(relations.computeStateHash(0));
+            relations.contributeStateHash(hash);
         }
 
         PlayerUpgrades upgrades = this.playerUpgrades;
@@ -586,7 +601,7 @@ public final class PlayerTable implements GameSystem, StateHashContributor, Snap
         hash.mixBoolean(upgrades != null);
 
         if (upgrades != null) {
-            hash.mix(upgrades.computeStateHash(0));
+            upgrades.contributeStateHash(hash);
         }
 
         UnitAccounting accounting = this.unitAccounting;
@@ -602,7 +617,7 @@ public final class PlayerTable implements GameSystem, StateHashContributor, Snap
         hash.mixBoolean(statistics != null);
 
         if (scope == StateScope.MACHINE && statistics != null) {
-            hash.mix(statistics.computeStateHash(0));
+            statistics.contributeStateHash(hash);
         }
 
         for (int slot = 0; slot < this.players.length; slot++) {

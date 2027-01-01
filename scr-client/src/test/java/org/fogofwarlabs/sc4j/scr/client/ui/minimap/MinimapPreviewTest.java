@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.client.ui.minimap;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
@@ -65,7 +66,7 @@ final class MinimapPreviewTest {
 
     @Test
     void build_preview_should_size_the_preview_by_the_map_side() throws IOException {
-        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (CascStorage storage = CascStorage.open(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             DatTable units = UnitsDat.createSchema().parse(storage.readFile("arr/units.dat"));
             InterfaceAssets assets = InterfaceAssets.load(ScrResourceProvider.borrow(storage), TILESET);
 

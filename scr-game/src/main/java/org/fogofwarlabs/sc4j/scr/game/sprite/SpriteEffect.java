@@ -32,6 +32,11 @@ public final class SpriteEffect extends Entity {
      */
     public static final @NotNull EntityKind<SpriteEffect> SECONDARY_KIND = new EntityKind<>("secondary-sprite-effects", SpriteEffect::new);
 
+    /**
+     * The low WORD of a life DWORD, which holds the unit type of a remembered building.
+     */
+    private static final int WORD_MASK = 0xFFFF;
+
     private @Nullable Sprite sprite;
     private int life;
 
@@ -78,6 +83,13 @@ public final class SpriteEffect extends Entity {
      */
     public int getLife() {
         return this.life;
+    }
+
+    /**
+     * @return the units.dat type of the remembered building a secondary sprite effect keeps, the low WORD of its life DWORD
+     */
+    public int getRememberedUnitTypeId() {
+        return this.life & WORD_MASK;
     }
 
     /**

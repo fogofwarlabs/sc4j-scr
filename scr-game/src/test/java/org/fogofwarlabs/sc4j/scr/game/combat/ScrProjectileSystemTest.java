@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.combat;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.engine.content.type.WeaponType;
 import org.fogofwarlabs.sc4j.engine.entity.Projectile;
 import org.fogofwarlabs.sc4j.engine.projectile.ProjectileSystem;
@@ -111,7 +112,7 @@ final class ScrProjectileSystemTest {
     @RequiresInstallation
     @Test
     void launch_should_create_a_native_bullet_at_the_order_target_of_the_source() throws IOException {
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             Game game = CombatGameScenario.createDuelGame(gameData, ScrUnitIds.TERRAN_WRAITH, ScrUnitIds.TERRAN_MARINE);
             GameFrame frame = game.getFrame();
             UnitPool pool = game.getUnitSystem().requireUnitPool();
@@ -152,7 +153,7 @@ final class ScrProjectileSystemTest {
     @RequiresInstallation
     @Test
     void find_source_player_should_give_the_owner_of_the_source_at_the_launch() throws IOException {
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             ReplayRuntime runtime = RunningGameScenario.start(gameData);
             Game game = runtime.getGame();
 
@@ -166,8 +167,8 @@ final class ScrProjectileSystemTest {
                 Projectile bullet = projectiles.launch(resolveGeminiMissiles(game), source, target);
 
                 Assertions.assertNotNull(bullet);
-                Assertions.assertNotNull(source.getOwner());
-                Assertions.assertSame(source.getOwner(), projectiles.findSourcePlayer(bullet));
+                Assertions.assertNotNull(source.findOwner());
+                Assertions.assertSame(source.findOwner(), projectiles.findSourcePlayer(bullet));
                 Assertions.assertSame(source, projectiles.findSourceUnit(bullet));
                 Assertions.assertSame(target, projectiles.findTargetUnit(bullet));
             });
@@ -179,7 +180,7 @@ final class ScrProjectileSystemTest {
     void read_snapshot_should_restore_equal_state_and_ticks() throws IOException {
         Function<Game, CombinedSnapshotPart> part = ScrProjectileSystemTest::createSnapshotPart;
 
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             SnapshotRoundTripScenario.GameStarter starter = startWithBulletInFlight(gameData);
 
             SnapshotRoundTripScenario.checkRoundTrip(starter, part, SnapshotRoundTripScenario.copyFromLaterGame(starter, part));

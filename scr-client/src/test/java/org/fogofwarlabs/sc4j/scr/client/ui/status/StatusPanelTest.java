@@ -11,11 +11,14 @@ import org.fogofwarlabs.sc4j.scr.client.world.ScrPresentation;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.game.player.UnitAccounting;
+import org.fogofwarlabs.sc4j.scr.game.presentation.HostStatusTable;
+import org.fogofwarlabs.sc4j.scr.game.presentation.StatusFunction;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.fogofwarlabs.sc4j.scr.game.test.GameTestResources;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicAddressSpace;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.ClassicHostValueRegion;
+import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.ClassicStatusTableRegion;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.LocalInterfaceState;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitPool;
@@ -151,16 +154,6 @@ final class StatusPanelTest {
      */
     private static final char GREEN_CODE = 7;
     /**
-     * The classic unit table, the size of its entries and the entry offset of the owner byte.
-     */
-    private static final int CLASSIC_UNIT_TABLE = 0x59CCA8;
-    private static final int CLASSIC_UNIT_SIZE = 336;
-    private static final int CLASSIC_UNIT_OWNER = 0x4C;
-    /**
-     * The mask of the owner byte in the DWORD at its entry offset.
-     */
-    private static final int OWNER_MASK = 0xFF;
-    /**
      * The game-data block, the offset of its classic upgrade levels in it and the classic upgrades of a level row.
      */
     private static final int GAME_DATA = 0x57F0F0;
@@ -292,6 +285,99 @@ final class StatusPanelTest {
     }
 
     @Test
+    void update_should_show_the_view_of_the_written_draw_function() throws IOException {
+        try (ClientSession session = ClientReplayScenario.start(GameTestResources.REPLAY_TVT_BAEKDUDAEGAN, PRODUCTION_FRAME)) {
+            HostStatusTable table = session.getGame().getGameContext().getHostStatusTable();
+            ClassicAddressSpace space = new ClassicAddressSpace();
+            int address = ClassicStatusTableRegion.BASE + ScrUnitIds.TERRAN_MARINE * ClassicStatusTableRegion.ROW_SIZE +
+                          ClassicStatusTableRegion.DRAW_FUNCTION_OFFSET;
+
+            space.add(new ClassicStatusTableRegion(table));
+
+            StatusPanel panel = showMatchingUnit(session, SECOND_PLAYER, ScrUnitIds.TERRAN_MARINE, true);
+
+            Assertions.assertEquals(UNIT_MODE, panel.getMode());
+            Assertions.assertNotNull(panel.getControl(KILLS_CONTROL));
+
+            space.writeDword(address, StatusFunction.DRAW_NAME.getClassicAddress());
+            panel = showMatchingUnit(session, SECOND_PLAYER, ScrUnitIds.TERRAN_MARINE, true);
+
+            Assertions.assertEquals(StatusPanel.NO_MODE, panel.getMode());
+            Assertions.assertEquals("Terran Marine", requireControl(panel, UNIT_NAME_CONTROL).getText());
+            Assertions.assertNull(panel.getControl(HEALTH_CONTROL));
+
+            space.writeDword(address, 0);
+            panel = showMatchingUnit(session, SECOND_PLAYER, ScrUnitIds.TERRAN_MARINE, true);
+
+            Assertions.assertEquals(StatusPanel.NO_MODE, panel.getMode());
+            Assertions.assertNull(panel.getControl(UNIT_NAME_CONTROL), "Without a draw function the panel is empty.");
+        }
+    }
+
+    @Test
+    void update_should_show_every_draw_function_for_units_and_buildings() throws IOException {
+        try (ClientSession session = ClientReplayScenario.start(GameTestResources.REPLAY_TVT_BAEKDUDAEGAN, PRODUCTION_FRAME)) {
+            HostStatusTable table = session.getGame().getGameContext().getHostStatusTable();
+
+            for (int unitType : new int[]{ScrUnitIds.TERRAN_MARINE, ScrUnitIds.TERRAN_COMMAND_CENTER, ScrUnitIds.TERRAN_SUPPLY_DEPOT}) {
+                for (StatusFunction function : StatusFunction.values()) {
+                    table.setDrawFunction(unitType, function);
+
+                    StatusPanel panel = showMatchingUnit(session, SECOND_PLAYER, unitType, true);
+                    boolean drawing = function.compareTo(StatusFunction.DRAW_NAME) >= 0;
+
+                    Assertions.assertEquals(drawing, panel.getControl(UNIT_NAME_CONTROL) != null, function + " for unit type " + unitType);
+                }
+            }
+        }
+    }
+
+    @Test
+    void update_should_build_the_panel_again_only_for_a_request_or_a_compared_value() throws IOException {
+        try (ClientSession session = ClientReplayScenario.start(GameTestResources.REPLAY_TVT_BAEKDUDAEGAN, PRODUCTION_FRAME)) {
+            Game game = session.getGame();
+            ScrGameView view = new ScrGameView(game);
+            ScrPresentation presentation = new ScrPresentation(game);
+            LocalInterfaceState localInterface = presentation.getInterfaceLink().getLocalInterface();
+            StatusPanel panel = new StatusPanel(StatText.load(session.getResources(), LOCALE));
+            InterfaceSelection selection = new InterfaceSelection(game.requireGameData().getUnitTypes());
+            Unit marine = ClientReplayScenario.findCompletedUnits(game, SECOND_PLAYER, ScrUnitIds.TERRAN_MARINE).getFirst();
+
+            selection.set(SECOND_PLAYER, marine);
+            localInterface.requestPanelRefresh();
+            panel.update(view, presentation, selection, true, FIRST_PLAYER);
+
+            StatusPanel.Control health = requireControl(panel, HEALTH_CONTROL);
+            StatusPanel.Control kills = requireControl(panel, KILLS_CONTROL);
+
+            marine.setKillCount(marine.getKillCount() + 1);
+            panel.update(view, presentation, selection, true, FIRST_PLAYER);
+
+            Assertions.assertSame(health, requireControl(panel, HEALTH_CONTROL), "the kills are not compared");
+
+            localInterface.setStatusPanelCacheEntry(0, marine.getHitPoints() + 1);
+            panel.update(view, presentation, selection, true, FIRST_PLAYER);
+
+            Assertions.assertNotSame(health, requireControl(panel, HEALTH_CONTROL), "a cached value other than the hit points");
+            Assertions.assertNotEquals(kills.getText(), requireControl(panel, KILLS_CONTROL).getText(), "a new panel shows the kills");
+            Assertions.assertEquals(marine.getHitPoints(), localInterface.getStatusPanelCacheEntry(0));
+
+            health = requireControl(panel, HEALTH_CONTROL);
+            localInterface.requestPanelRefresh();
+            panel.update(view, presentation, selection, true, FIRST_PLAYER);
+
+            Assertions.assertNotSame(health, requireControl(panel, HEALTH_CONTROL), "a request builds the panel again");
+
+            health = requireControl(panel, HEALTH_CONTROL);
+            game.getGameContext().getHostStatusTable().setCheckFunction(ScrUnitIds.TERRAN_MARINE, StatusFunction.CHECK_NAME);
+            localInterface.setStatusPanelCacheEntry(0, marine.getHitPoints() + 1);
+            panel.update(view, presentation, selection, true, FIRST_PLAYER);
+
+            Assertions.assertSame(health, requireControl(panel, HEALTH_CONTROL), "the written check function compares nothing");
+        }
+    }
+
+    @Test
     void update_should_show_the_context_byte_as_the_armor_level_of_an_owner_past_the_players() throws IOException {
         try (ClientSession session = ClientReplayScenario.start(GameTestResources.REPLAY_TVT_BAEKDUDAEGAN, PRODUCTION_FRAME)) {
             Game game = session.getGame();
@@ -303,10 +389,9 @@ final class StatusPanelTest {
             InterfaceSelection selection = new InterfaceSelection(gameData.getUnitTypes());
             Unit marine = ClientReplayScenario.findCompletedUnits(game, SECOND_PLAYER, ScrUnitIds.TERRAN_MARINE).getFirst();
             ClassicAddressSpace space = ClassicAddressSpace.create(game);
-            int ownerAddress = CLASSIC_UNIT_TABLE + (marine.getIndex() - 1) * CLASSIC_UNIT_SIZE + CLASSIC_UNIT_OWNER;
             int armorUpgrade = gameData.getUnitTypes().getArmorUpgrade(marine.getUnitId());
 
-            space.writeDword(ownerAddress, space.readDword(ownerAddress) & ~OWNER_MASK | WRITTEN_OWNER);
+            marine.setOwnerIndex(WRITTEN_OWNER);
             space.writeDword(GAME_DATA + CLASSIC_LEVELS + WRITTEN_OWNER * CLASSIC_UPGRADES + armorUpgrade, WRITTEN_LEVEL);
 
             selection.set(SECOND_PLAYER, marine);

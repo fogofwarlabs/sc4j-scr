@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.resource;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
@@ -79,7 +80,7 @@ final class UnitResourceSearchTest {
 
     @Test
     void find_depot_should_accept_a_worker_without_the_ground_elevation_path_flag() throws IOException {
-        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData data = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             ReplayRuntime runtime = RunningGameScenario.start(data);
 
             RunningGameScenario.runInCommandDispatch(runtime, () -> {
@@ -110,7 +111,7 @@ final class UnitResourceSearchTest {
 
     @Test
     void find_depot_should_return_the_own_depot_for_a_ground_worker_and_reject_a_non_depot() throws IOException {
-        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData data = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             ReplayRuntime runtime = RunningGameScenario.start(data);
 
             RunningGameScenario.runInCommandDispatch(runtime, () -> {

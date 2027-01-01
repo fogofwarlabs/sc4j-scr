@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.client.ui.dialog;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
 import org.fogofwarlabs.sc4j.engine.client.host.TextComposition;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.input.Key;
@@ -23,7 +24,7 @@ import java.util.Set;
 
 /**
  * Verifies the SC:R dialog runtime on the engine dialog: button activation on release, cancelled presses, check box toggles, the native hit
- * tests, attached widgets, the procedure painter of the plain controls and the input the layer stack hands the dialog's input procedure.
+ * tests, attached widgets, the procedure painter of the plain controls and the input the layer stack routes to the dialog's input procedure.
  */
 final class ScrDialogTest {
     private static final int BUTTON = 1;
@@ -50,7 +51,7 @@ final class ScrDialogTest {
     private static final float OUTSIDE_BUTTON = 200;
 
     private static final int NO_MODIFIERS = 0;
-    private static final @NotNull Path REPLAY = Path.of("game.rep");
+    private static final @NotNull LocalFile REPLAY = LocalFile.of(Path.of("game.rep"));
 
     /**
      * A Hangul syllable, as a Korean input method composes it.
@@ -58,7 +59,7 @@ final class ScrDialogTest {
     private static final @NotNull String HANGUL_SYLLABLE = "한";
 
     /**
-     * Records the types of the events a dialog hands its input procedure, the moves of a held press apart, and the dialogs that handed them, and
+     * Records the types of the events a dialog passes to its input procedure, the moves of a held press apart, and the dialogs that passed them, and
      * takes them all; its text route takes text while set so.
      */
     private static final class RecordingProcedure implements ScrDialog.InputProcedure {
@@ -188,7 +189,7 @@ final class ScrDialogTest {
         Widget released = dialog.releaseControl(release(INSIDE_BUTTON, INSIDE_BUTTON));
 
         Assertions.assertSame(dialog.requireControl(BUTTON), released);
-        Assertions.assertNull(dialog.getFocused(), "a press does not move the focus");
+        Assertions.assertNull(dialog.findFocused(), "a press does not move the focus");
     }
 
     @Test
@@ -241,11 +242,11 @@ final class ScrDialogTest {
         button.setEnabled(false);
         dialog.hoverControl(InputEvent.createPointerMoved(INSIDE_BUTTON, INSIDE_BUTTON));
 
-        Assertions.assertSame(button, dialog.getHovered());
+        Assertions.assertSame(button, dialog.findHovered());
 
         dialog.hoverControl(InputEvent.createPointerMoved(OUTSIDE_BUTTON, OUTSIDE_BUTTON));
 
-        Assertions.assertNull(dialog.getHovered());
+        Assertions.assertNull(dialog.findHovered());
     }
 
     @Test
@@ -271,11 +272,11 @@ final class ScrDialogTest {
         ListBox list = dialog.attach(new ListBox(built.getDefinition(), "dlg"));
 
         Assertions.assertSame(list, dialog.requireControl(LIST));
-        Assertions.assertSame(list, dialog.getHovered());
+        Assertions.assertSame(list, dialog.findHovered());
         Assertions.assertTrue(list.isHighlighted());
         Assertions.assertEquals(SHIFT, list.getShift());
         Assertions.assertSame(list, dialog.findControlAt(INSIDE_BUTTON + SHIFT, LIST_TOP));
-        Assertions.assertNull(built.getLayer());
+        Assertions.assertNull(built.findLayer());
     }
 
     @Test
@@ -300,7 +301,7 @@ final class ScrDialogTest {
 
         Assertions.assertTrue(stack.handleInput(press));
         Assertions.assertEquals(List.of(InputEvent.Type.BUTTON_PRESSED), procedure.getTypes());
-        Assertions.assertEquals(List.of(dialog), procedure.getDialogs(), "the stack hands the procedure the dialog");
+        Assertions.assertEquals(List.of(dialog), procedure.getDialogs(), "the procedure receives the dialog");
         Assertions.assertFalse(dialog.hasPressedWidget(), "the procedure presses the control, not the layer");
     }
 
@@ -349,7 +350,7 @@ final class ScrDialogTest {
         RecordingProcedure procedure = new RecordingProcedure();
         UiLayerStack stack = open(dialog, procedure);
 
-        Assertions.assertTrue(stack.handleInput(InputEvent.createFilesDropped(List.of(REPLAY), INSIDE_BUTTON, INSIDE_BUTTON)));
+        Assertions.assertTrue(stack.handleInput(InputEvent.createFilesDropped(List.of(REPLAY), List.of(), INSIDE_BUTTON, INSIDE_BUTTON)));
         Assertions.assertEquals(List.of(InputEvent.Type.FILES_DROPPED), procedure.getTypes());
     }
 

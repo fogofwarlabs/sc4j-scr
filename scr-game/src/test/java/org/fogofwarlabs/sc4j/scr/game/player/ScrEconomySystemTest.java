@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.player;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.engine.content.economy.ResourceCost;
 import org.fogofwarlabs.sc4j.engine.economy.EconomySystem;
 import org.fogofwarlabs.sc4j.engine.economy.ResourceAmountChangedEvent;
@@ -114,7 +115,7 @@ final class ScrEconomySystemTest {
     @Test
     @RequiresInstallation
     void capacity_limit_should_be_the_supply_cap_and_bound_the_provided_supply() throws IOException {
-        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData data = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             Game game = TwoUnitGameScenario.createGame(data, ScrUnitIds.ZERG_DRONE, ScrUnitIds.ZERG_OVERLORD);
             org.fogofwarlabs.sc4j.engine.game.Game engineGame = game.getEngineGame();
             org.fogofwarlabs.sc4j.engine.player.Player player = engineGame.getPlayer(TwoUnitGameScenario.PLAYER);

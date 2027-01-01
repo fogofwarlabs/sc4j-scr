@@ -49,7 +49,7 @@ public final class BeaconLinkAccess {
     public @Nullable LinkAccount getAccount() {
         BeaconLink link = this.beaconLink;
 
-        return link == null ? null : link.getAccount();
+        return link == null ? null : link.findAccount();
     }
 
     /**
@@ -61,7 +61,7 @@ public final class BeaconLinkAccess {
      */
     public @NotNull BeaconLinkProvider open() throws IOException {
         BeaconLink link = this.beaconLink;
-        LinkAccount account = link == null ? null : link.getAccount();
+        LinkAccount account = link == null ? null : link.findAccount();
 
         if (link == null || account == null) {
             throw Exceptions.newIOException("This run has no account for Beacon.Link: start SC4J from the launcher.");

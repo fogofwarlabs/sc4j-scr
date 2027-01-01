@@ -1,56 +1,43 @@
 package org.fogofwarlabs.sc4j.scr.net.room;
 
-import org.fogofwarlabs.sc4j.base.identity.SessionIdentity;
+import org.fogofwarlabs.sc4j.beaconlink.api.BeaconLinkSession;
 import org.fogofwarlabs.sc4j.engine.lockstep.TurnSchedule;
 import org.fogofwarlabs.sc4j.engine.lockstep.WaitingTimes;
-import org.fogofwarlabs.sc4j.engine.net.lobby.FolderLobbyMaps;
 import org.fogofwarlabs.sc4j.engine.session.SessionRules;
-import org.fogofwarlabs.sc4j.scr.net.beaconlink.BeaconLinkProvider;
 import org.fogofwarlabs.sc4j.scr.net.extension.ScrNetworkExtension;
-import org.fogofwarlabs.sc4j.scr.net.lan.NetworkProvider;
+import org.fogofwarlabs.sc4j.scr.net.extension.ScrNetworkRules;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+
 /**
- * Extends the network play of the scr-net tests: test networks of engine sessions ({@link ScrRoomTestProvider}) and Beacon.Link networks of
- * the mods {@value #ENGINE_MOD_ID} and {@value #TIMED_MOD_ID} run turn-based engine sessions, and test networks of engine sessions and
- * Beacon.Link networks of {@value #TIMED_MOD_ID} take {@link #WAITING_TIMES} and {@link #MAXIMUM_MAP_LENGTH}.
- * <p>
- * Every other network keeps the native lobby, session, waiting times and the engine's longest map.
+ * Extends the network play of the scr-net tests: the Beacon.Link sessions a test gives rules ({@link #setRules}) play engine rooms. Every other
+ * network keeps the native lobby and session.
  */
 public final class ScrRoomTestExtension implements ScrNetworkExtension {
+    private static final @NotNull SessionRules SESSION_RULES = SessionRules.turnBased(new TurnSchedule(ScrRoomTestUtils.TICKS_PER_TURN,
+                                                                                                       ScrRoomTestUtils.LATENCY_TURNS));
     /**
-     * The mod id of the session identity of a Beacon.Link network whose games run on engine sessions.
+     * Turn-based rules with the default waiting times and longest map.
      */
-    public static final @NotNull String ENGINE_MOD_ID = "scr-room-engine";
+    static final @NotNull ScrNetworkRules RULES = new ScrNetworkRules(SESSION_RULES);
     /**
-     * The mod id of the session identity of a Beacon.Link network whose games run on engine sessions and wait by {@link #WAITING_TIMES}.
+     * Turn-based rules with waiting times and a longest map other than the default ones.
      */
-    public static final @NotNull String TIMED_MOD_ID = "scr-room-engine-timed";
-    /**
-     * The waiting times of the games of a test network of engine sessions and of a Beacon.Link network of {@value #TIMED_MOD_ID}.
-     */
-    public static final @NotNull WaitingTimes WAITING_TIMES = WaitingTimes.STANDARD;
-    /**
-     * The longest map a joiner of a game of a test network of engine sessions and of a Beacon.Link network of {@value #TIMED_MOD_ID}
-     * receives.
-     */
-    public static final long MAXIMUM_MAP_LENGTH = 2L << 30;
+    static final @NotNull ScrNetworkRules TIMED_RULES = new ScrNetworkRules(SESSION_RULES, WaitingTimes.STANDARD, 2L << 30);
+
+    private static final @NotNull Map<@NotNull BeaconLinkSession, @NotNull ScrNetworkRules> SESSIONS = new ConcurrentHashMap<>();
 
     /**
-     * Checks for a Beacon.Link network whose session identity is of a mod id.
+     * Sets the rules this extension creates for a Beacon.Link session.
+     *
+     * @param session the session
+     * @param rules   the rules
      */
-    private static boolean isLinkOf(@NotNull NetworkProvider provider, @NotNull String modId) {
-        SessionIdentity identity = provider instanceof BeaconLinkProvider link ? link.getSessionIdentity() : null;
-
-        return identity != null && modId.equals(identity.getModId());
-    }
-
-    /**
-     * Checks for a test network of engine sessions.
-     */
-    private static boolean isEngineTestNetwork(@NotNull NetworkProvider provider) {
-        return provider instanceof ScrRoomTestProvider testProvider && testProvider.hasEngineSessions();
+    static void setRules(@NotNull BeaconLinkSession session, @NotNull ScrNetworkRules rules) {
+        SESSIONS.put(session, rules);
     }
 
 
@@ -61,39 +48,13 @@ public final class ScrRoomTestExtension implements ScrNetworkExtension {
     }
 
     /**
-     * Creates the rules of the engine session the games of a network run on.
+     * Creates the rules of the games of a network that run on the engine.
      *
-     * @param provider the network the client lists, hosts and joins its games on
-     * @return turn-based rules for a test network of engine sessions or a Beacon.Link network of {@value #ENGINE_MOD_ID} or {@value #TIMED_MOD_ID}, {@code null} otherwise
+     * @param session the Beacon.Link session of the network the client lists, hosts and joins its games on, or {@code null} for the local network
+     * @return the rules a test set for the session ({@link #setRules}), or {@code null} if a test set none
      */
     @Override
-    public @Nullable SessionRules createSessionRules(@NotNull NetworkProvider provider) {
-        if (isEngineTestNetwork(provider) || isLinkOf(provider, ENGINE_MOD_ID) || isLinkOf(provider, TIMED_MOD_ID)) {
-            return SessionRules.turnBased(new TurnSchedule(ScrRoomTestUtils.TICKS_PER_TURN, ScrRoomTestUtils.LATENCY_TURNS));
-        }
-
-        return null;
-    }
-
-    /**
-     * Creates the waiting times of the engine games of a network.
-     *
-     * @param provider the network the client lists, hosts and joins its games on
-     * @return {@link #WAITING_TIMES} for a test network of engine sessions or a Beacon.Link network of {@value #TIMED_MOD_ID}, {@code null} otherwise
-     */
-    @Override
-    public @Nullable WaitingTimes createWaitingTimes(@NotNull NetworkProvider provider) {
-        return isEngineTestNetwork(provider) || isLinkOf(provider, TIMED_MOD_ID) ? WAITING_TIMES : null;
-    }
-
-    /**
-     * Returns the longest map a joiner of an engine room of a network receives.
-     *
-     * @param provider the network the client lists, hosts and joins its games on
-     * @return {@link #MAXIMUM_MAP_LENGTH} for a test network of engine sessions or a Beacon.Link network of {@value #TIMED_MOD_ID}, {@link FolderLobbyMaps#DEFAULT_MAXIMUM_MAP_LENGTH} otherwise
-     */
-    @Override
-    public long getMaximumMapLength(@NotNull NetworkProvider provider) {
-        return isEngineTestNetwork(provider) || isLinkOf(provider, TIMED_MOD_ID) ? MAXIMUM_MAP_LENGTH : FolderLobbyMaps.DEFAULT_MAXIMUM_MAP_LENGTH;
+    public @Nullable ScrNetworkRules createRules(@Nullable BeaconLinkSession session) {
+        return session == null ? null : SESSIONS.get(session);
     }
 }

@@ -4,6 +4,7 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.column.IntColumn;
 import org.fogofwarlabs.sc4j.engine.content.definition.PlayerProperties;
 import org.fogofwarlabs.sc4j.engine.content.type.UpgradeType;
+import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.scr.data.format.dat.UpgradesDat;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUpgradeTypeView;
 import org.fogofwarlabs.sc4j.scr.game.state.ContextExpansion;
@@ -80,10 +81,6 @@ public final class PlayerUpgrades implements GameContextBytes {
      * The mask of the upgrade BYTE an upgrading bit access truncates an upgrade ID to, and of a level byte.
      */
     private static final int BYTE_MASK = 0xFF;
-    /**
-     * The multiplier that folds the expansion write gate, each level and each maximum level into the state hash.
-     */
-    private static final int HASH_MULTIPLIER = 31;
 
     /**
      * Checks whether a game-context offset lies in the upgrade tables.
@@ -295,7 +292,7 @@ public final class PlayerUpgrades implements GameContextBytes {
     }
 
     /**
-     * Tells whether a building of the player is researching the upgrade. A player outside the player slots or an upgrade BYTE outside the upgrade
+     * Returns whether a building of the player is researching the upgrade. A player outside the player slots or an upgrade BYTE outside the upgrade
      * table tests the bit of the game-context byte the upgrading bit layout addresses.
      *
      * @param playerIndex the player DWORD, without truncation
@@ -475,27 +472,24 @@ public final class PlayerUpgrades implements GameContextBytes {
     }
 
     /**
-     * Folds the expansion write gate, the levels and the maximum levels into a state hash.
+     * Mixes the expansion write gate, the levels and the maximum levels into the state hash.
      *
-     * @param hash the current state hash
-     * @return the hash including the expansion write gate, the levels and the maximum levels
+     * @param hash the hash being computed
      */
-    public int computeStateHash(int hash) {
-        hash = hash * HASH_MULTIPLIER + (this.expansion.isEnabled() ? 1 : 0);
+    public void contributeStateHash(@NotNull StateHash hash) {
+        hash.mixBoolean(this.expansion.isEnabled());
 
         for (int playerIndex = 0; playerIndex < PlayerTable.PLAYER_SLOTS; playerIndex++) {
             for (int upgradeId = 0; upgradeId < UpgradesDat.UPGRADE_COUNT; upgradeId++) {
-                hash = hash * HASH_MULTIPLIER + this.loadLevel(playerIndex, upgradeId);
+                hash.mix(this.loadLevel(playerIndex, upgradeId));
             }
         }
 
         for (int playerIndex = 0; playerIndex < PlayerTable.PLAYER_SLOTS; playerIndex++) {
             for (int upgradeId = 0; upgradeId < UpgradesDat.UPGRADE_COUNT; upgradeId++) {
-                hash = hash * HASH_MULTIPLIER + this.loadMaximumLevel(playerIndex, upgradeId);
+                hash.mix(this.loadMaximumLevel(playerIndex, upgradeId));
             }
         }
-
-        return hash;
     }
 
     private int loadLevel(int playerIndex, int upgradeId) {

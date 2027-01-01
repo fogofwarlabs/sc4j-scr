@@ -8,6 +8,7 @@ import org.fogofwarlabs.sc4j.scr.client.ReplayPlayback;
 import org.fogofwarlabs.sc4j.scr.client.audio.SoundSettings;
 import org.fogofwarlabs.sc4j.scr.client.ui.input.HotkeyBindingsUtils;
 import org.fogofwarlabs.sc4j.scr.client.ui.input.HotkeyProfile;
+import org.fogofwarlabs.sc4j.scr.client.ui.observer.ApmAlert;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.SoundPathResolver;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
 import org.jetbrains.annotations.NotNull;
@@ -19,13 +20,11 @@ import java.util.Map;
 import java.util.regex.Pattern;
 
 /**
- * Declares the SC:R client's in-game options as the engine options schema of the run ({@link #SCHEMA}, registered by the mod and read from the
- * run's options): one option per key of the client's option pages and menus, named {@code group.key}, read and written through its typed key
- * constant. No option is required. An option has the value the client starts from as its default: the default of its live option object
- * ({@link GraphicsSettings}, {@link SoundSettings}, {@link InterfaceSettings}) or of the launch value it sets ({@link ClientOptions}). An option
- * without a default holds a value only once one is chosen: the mouse sensitivity, whose default follows the system, the last choices of the
- * create game screen and the data folder. The display's vertical sync and window mode are the engine settings of the run and the text language
- * is the mod's setting ({@link ScrMod#LOCALE_SETTING}), not options of the client.
+ * Declares the SC:R client's in-game options as the engine options schema of the run ({@link #SCHEMA}, registered by the mod and read from the run's
+ * options): one option per key of the client's option pages and menus, named {@code group.key}, read and written through its typed key constant. No
+ * option is required. An option without a default holds a value only once one is chosen: the mouse sensitivity, whose default follows the system,
+ * the last choices of the create game screen and the data folder. The display's vertical sync and window mode are the engine settings of the run and
+ * the text language is the mod's setting ({@link ScrMod#LOCALE_SETTING}), not options of the client.
  */
 public final class ScrOptions {
     /**
@@ -262,10 +261,6 @@ public final class ScrOptions {
      */
     public static final @NotNull SettingKey<LogLevel> LOG_LEVEL = SettingKey.of("logging.level", LogLevel.class);
     /**
-     * The rolling log file.
-     */
-    public static final @NotNull SettingKey<Boolean> LOG_FILE = SettingKey.of("logging.file", Boolean.class);
-    /**
      * The data folder, as written ({@link InstallLayout#resolveDataDirectory(String)}).
      */
     public static final @NotNull SettingKey<String> DATA_FOLDER = SettingKey.of("paths.data", String.class);
@@ -273,6 +268,13 @@ public final class ScrOptions {
      * The relaxed map rules of the {@code 1.16} era.
      */
     public static final @NotNull SettingKey<Boolean> MAP_COMPATIBILITY = SettingKey.of("maps.compatibility", Boolean.class);
+
+    /**
+     * The default speed of the games started from the menus.
+     */
+    static final int DEFAULT_GAME_SPEED = 4;
+
+    private static final int DEFAULT_SD_FILTER_MODE = 1;
 
     private static final @NotNull String ENGLISH = "en";
     private static final int NO_LIMIT = 0;
@@ -287,82 +289,74 @@ public final class ScrOptions {
                                                                                   HotkeyProfile.NO_HOTKEYS.toLowerCase(Locale.ROOT));
 
     /**
-     * The live option objects at their defaults, which the schema's defaults are read from.
-     */
-    private static final @NotNull GraphicsSettings GRAPHICS_DEFAULTS = new GraphicsSettings();
-    private static final @NotNull SoundSettings SOUND_DEFAULTS = new SoundSettings();
-    private static final @NotNull InterfaceSettings INTERFACE_DEFAULTS = new InterfaceSettings();
-
-    /**
      * The options schema of the SC:R client.
      */
     public static final @NotNull SettingsSchema SCHEMA = SettingsSchema.of(List.of(
-            new EnumSetting<>(RENDERER.getName(), label("Graphics"), null, false, ClientOptions.DEFAULT_RENDERER, null, GraphicsChoice.class),
-            flag(FRAME_RATE_LIMIT_ENABLED, "Frame rate limit", GRAPHICS_DEFAULTS.isFrameRateLimitEnabled()),
+            new EnumSetting<>(RENDERER.getName(), label("Graphics"), null, false, GraphicsChoice.HD, null, GraphicsChoice.class),
+            flag(FRAME_RATE_LIMIT_ENABLED, "Frame rate limit", false),
             number(FRAME_RATE_LIMIT, "Frame rate limit (fps)",
-                   NO_LIMIT, ClientValuesUtils.MAXIMUM_FRAME_RATE_LIMIT, GRAPHICS_DEFAULTS.getFrameRateLimit()),
-            flag(SMOOTH_TURNING, "Smooth turning", GRAPHICS_DEFAULTS.isSmoothTurning()),
-            flag(SHADOW_STACKING, "Shadow stacking", GRAPHICS_DEFAULTS.isShadowStacking()),
-            flag(ENVIRONMENT_EFFECTS, "Environment effects", GRAPHICS_DEFAULTS.isEnvironmentEffects()),
-            number(SD_FILTER_MODE, "SD filter", 0, GraphicsSettings.MAXIMUM_SD_FILTER_MODE, GRAPHICS_DEFAULTS.getSdFilterMode()),
-            flag(ORIGINAL_ASPECT_RATIO, "Original aspect ratio", GRAPHICS_DEFAULTS.isOriginalAspectRatio()),
-            number(GAMMA, "Gamma", GraphicsSettings.MINIMUM_GAMMA, GraphicsSettings.MAXIMUM_GAMMA, GRAPHICS_DEFAULTS.getGamma()),
+                   NO_LIMIT, ClientValuesUtils.MAXIMUM_FRAME_RATE_LIMIT, GraphicsSettings.DEFAULT_FRAME_RATE_LIMIT),
+            flag(SMOOTH_TURNING, "Smooth turning", true),
+            flag(SHADOW_STACKING, "Shadow stacking", true),
+            flag(ENVIRONMENT_EFFECTS, "Environment effects", true),
+            number(SD_FILTER_MODE, "SD filter", 0, GraphicsSettings.MAXIMUM_SD_FILTER_MODE, DEFAULT_SD_FILTER_MODE),
+            flag(ORIGINAL_ASPECT_RATIO, "Original aspect ratio", false),
+            number(GAMMA, "Gamma", GraphicsSettings.MINIMUM_GAMMA, GraphicsSettings.MAXIMUM_GAMMA, GraphicsSettings.DEFAULT_GAMMA),
             choice(HD_SKIN, "HD skin", HD_SKINS),
-            flag(HD_LIGHTING, "HD lighting", ClientOptions.DEFAULT_HD_LIGHTING),
+            flag(HD_LIGHTING, "HD lighting", true),
             new EnumSetting<>(AUDIO_SET.getName(), label("Audio"), null,
-                              false, ClientOptions.DEFAULT_AUDIO_SET, null, SoundPathResolver.AudioSet.class),
-            number(MUSIC_VOLUME, "Music volume", 0, SoundSettings.MAXIMUM_VOLUME, SOUND_DEFAULTS.getMusicVolume()),
-            flag(MUSIC_ENABLED, "Music", SOUND_DEFAULTS.isMusicEnabled()),
-            number(SOUND_EFFECTS_VOLUME, "Sound volume", 0, SoundSettings.MAXIMUM_VOLUME, SOUND_DEFAULTS.getSoundEffectsVolume()),
-            flag(SOUND_EFFECTS_ENABLED, "Sound", SOUND_DEFAULTS.isSoundEffectsEnabled()),
-            flag(UNIT_SPEECH, "Unit speech", SOUND_DEFAULTS.isUnitSpeech()),
-            flag(UNIT_ACKNOWLEDGMENTS, "Unit acknowledgments", SOUND_DEFAULTS.isUnitAcknowledgments()),
-            flag(BUILDING_SOUNDS, "Building sounds", SOUND_DEFAULTS.isBuildingSounds()),
-            flag(SOUND_IN_BACKGROUND, "Sound in background", SOUND_DEFAULTS.isSoundInBackground()),
-            flag(GAME_SUBTITLES, "Game subtitles", SOUND_DEFAULTS.isGameSubtitles()),
-            flag(CINEMATIC_SUBTITLES, "Cinematic subtitles", SOUND_DEFAULTS.isCinematicSubtitles()),
-            flag(ORIGINAL_UNIT_VOICES, "Original unit voices", SOUND_DEFAULTS.isOriginalUnitVoices()),
-            flag(ORIGINAL_CAMPAIGN, "Original 1998 Campaign", SOUND_DEFAULTS.isOriginalCampaign()),
-            flag(MOUSE_CONFINE, "Mouse confine", ClientOptions.DEFAULT_MOUSE_CONFINE),
-            flag(MOUSE_SENSITIVITY_ENABLED, "Mouse sensitivity", INTERFACE_DEFAULTS.isMouseSensitivityEnabled()),
+                              false, SoundPathResolver.AudioSet.REMASTERED, null, SoundPathResolver.AudioSet.class),
+            number(MUSIC_VOLUME, "Music volume", 0, SoundSettings.MAXIMUM_VOLUME, SoundSettings.DEFAULT_MUSIC_VOLUME),
+            flag(MUSIC_ENABLED, "Music", true),
+            number(SOUND_EFFECTS_VOLUME, "Sound volume", 0, SoundSettings.MAXIMUM_VOLUME, SoundSettings.DEFAULT_SOUND_EFFECTS_VOLUME),
+            flag(SOUND_EFFECTS_ENABLED, "Sound", true),
+            flag(UNIT_SPEECH, "Unit speech", true),
+            flag(UNIT_ACKNOWLEDGMENTS, "Unit acknowledgments", true),
+            flag(BUILDING_SOUNDS, "Building sounds", true),
+            flag(SOUND_IN_BACKGROUND, "Sound in background", true),
+            flag(GAME_SUBTITLES, "Game subtitles", true),
+            flag(CINEMATIC_SUBTITLES, "Cinematic subtitles", true),
+            flag(ORIGINAL_UNIT_VOICES, "Original unit voices", false),
+            flag(ORIGINAL_CAMPAIGN, "Original 1998 Campaign", false),
+            flag(MOUSE_CONFINE, "Mouse confine", true),
+            flag(MOUSE_SENSITIVITY_ENABLED, "Mouse sensitivity", true),
             number(MOUSE_SENSITIVITY, "Mouse sensitivity", 0, InterfaceSettings.MAXIMUM_MOUSE_SENSITIVITY, null),
-            flag(MOUSE_SCALING, "Mouse scaling", INTERFACE_DEFAULTS.isMouseScaling()),
-            flag(HARDWARE_CURSOR, "Hardware cursor", INTERFACE_DEFAULTS.isHardwareCursor()),
+            flag(MOUSE_SCALING, "Mouse scaling", false),
+            flag(HARDWARE_CURSOR, "Hardware cursor", true),
             number(KEY_SCROLL, "Key scroll speed",
-                   InterfaceSettings.MINIMUM_SCROLL_SPEED, InterfaceSettings.MAXIMUM_SCROLL_SPEED, INTERFACE_DEFAULTS.getKeyScroll()),
+                   InterfaceSettings.MINIMUM_SCROLL_SPEED, InterfaceSettings.MAXIMUM_SCROLL_SPEED, InterfaceSettings.DEFAULT_SCROLL_SPEED),
             number(MOUSE_SCROLL, "Mouse scroll speed",
-                   InterfaceSettings.MINIMUM_SCROLL_SPEED, InterfaceSettings.MAXIMUM_SCROLL_SPEED, INTERFACE_DEFAULTS.getMouseScroll()),
+                   InterfaceSettings.MINIMUM_SCROLL_SPEED, InterfaceSettings.MAXIMUM_SCROLL_SPEED, InterfaceSettings.DEFAULT_SCROLL_SPEED),
             choice(HOTKEY_PROFILE, "Hotkey profile", HOTKEY_PROFILES),
             new KeyBindingSetting(HOTKEYS.getName(), label("Hotkeys"), null, false, KeyBindings.EMPTY, null, HotkeyBindingsUtils.getNames(), true),
             text(REPLAY_SPEED, "Replay speed", SPEED_PATTERN, ReplayPlayback.getNormalSpeedLabel()),
-            number(GAME_SPEED, "Game speed", 0, GameSpeed.FASTEST, ClientOptions.DEFAULT_GAME_SPEED),
-            flag(EXTENDED_UNIT_LIMITS, "Extended unit limits", ClientOptions.DEFAULT_EXTENDED_UNIT_LIMITS),
-            flag(CUSTOM_HOTKEYS, "Custom hotkeys", ClientOptions.DEFAULT_CUSTOM_HOTKEYS),
-            flag(SHOW_FRAME_RATE, "Show frame rate", INTERFACE_DEFAULTS.isFrameRateShown()),
-            flag(SHOW_TURN_RATE, "Show turn rate", INTERFACE_DEFAULTS.isTurnRateShown()),
-            flag(GAME_TIMER, "Game timer", INTERFACE_DEFAULTS.isGameTimer()),
-            number(TIP_NUMBER, "Tip", 0, Integer.MAX_VALUE, INTERFACE_DEFAULTS.getTipNumber()),
-            flag(SHOW_TIPS, "Show tips", INTERFACE_DEFAULTS.isTipsShown()),
-            flag(COLOR_CYCLING, "Color cycling", INTERFACE_DEFAULTS.isColorCycling()),
+            number(GAME_SPEED, "Game speed", 0, GameSpeed.FASTEST, DEFAULT_GAME_SPEED),
+            flag(EXTENDED_UNIT_LIMITS, "Extended unit limits", true),
+            flag(CUSTOM_HOTKEYS, "Custom hotkeys", true),
+            flag(SHOW_FRAME_RATE, "Show frame rate", false),
+            flag(SHOW_TURN_RATE, "Show turn rate", false),
+            flag(GAME_TIMER, "Game timer", false),
+            number(TIP_NUMBER, "Tip", 0, Integer.MAX_VALUE, 0),
+            flag(SHOW_TIPS, "Show tips", true),
+            flag(COLOR_CYCLING, "Color cycling", true),
             number(UNIT_PORTRAITS, "Unit portraits",
-                   InterfaceSettings.NO_PORTRAITS, InterfaceSettings.ANIMATED_PORTRAITS, INTERFACE_DEFAULTS.getUnitPortraits()),
-            flag(CONSOLE_SPLIT, "Split console", INTERFACE_DEFAULTS.isConsoleSplit()),
-            flag(SHOW_ACTIONS_PER_MINUTE, "Show APM", INTERFACE_DEFAULTS.isActionsPerMinuteShown()),
-            flag(ACTIONS_PER_MINUTE_ALERT, "APM alert", INTERFACE_DEFAULTS.isActionsPerMinuteAlertEnabled()),
+                   InterfaceSettings.NO_PORTRAITS, InterfaceSettings.ANIMATED_PORTRAITS, InterfaceSettings.ANIMATED_PORTRAITS),
+            flag(CONSOLE_SPLIT, "Split console", true),
+            flag(SHOW_ACTIONS_PER_MINUTE, "Show APM", false),
+            flag(ACTIONS_PER_MINUTE_ALERT, "APM alert", false),
             number(ACTIONS_PER_MINUTE_ALERT_THRESHOLD, "APM alert value",
-                   0, InterfaceSettings.MAXIMUM_ACTIONS_PER_MINUTE_ALERT_THRESHOLD, INTERFACE_DEFAULTS.getActionsPerMinuteAlertThreshold()),
-            flag(ACTIONS_PER_MINUTE_ALERT_COLOR, "APM alert color", INTERFACE_DEFAULTS.isActionsPerMinuteAlertColorEnabled()),
-            flag(ACTIONS_PER_MINUTE_ALERT_SOUND, "APM alert sound", INTERFACE_DEFAULTS.isActionsPerMinuteAlertSoundEnabled()),
+                   0, InterfaceSettings.MAXIMUM_ACTIONS_PER_MINUTE_ALERT_THRESHOLD, ApmAlert.DEFAULT_THRESHOLD),
+            flag(ACTIONS_PER_MINUTE_ALERT_COLOR, "APM alert color", false),
+            flag(ACTIONS_PER_MINUTE_ALERT_SOUND, "APM alert sound", false),
             number(CREATE_GAME_TYPE, "Game type", 0, Integer.MAX_VALUE, null),
             number(CREATE_GAME_SUBTYPE, "Game subtype", 0, Integer.MAX_VALUE, null),
             number(CREATE_GAME_CUSTOM_TYPE, "Custom game type", 0, Integer.MAX_VALUE, null),
             number(CREATE_GAME_SPEED, "Game speed", 0, Integer.MAX_VALUE, null),
             number(CREATE_GAME_TURN_RATE, "Turn rate", 0, Integer.MAX_VALUE, null),
             text(CREATE_GAME_NAME, "Game name", null, null),
-            new EnumSetting<>(LOG_LEVEL.getName(), label("Log level"), null, false, ClientOptions.DEFAULT_LOG_LEVEL, null, LogLevel.class),
-            flag(LOG_FILE, "Log file", ClientOptions.DEFAULT_LOG_FILE),
+            new EnumSetting<>(LOG_LEVEL.getName(), label("Log level"), null, false, LogLevel.INFO, null, LogLevel.class),
             text(DATA_FOLDER, "Data folder", FOLDER_PATTERN, null),
-            flag(MAP_COMPATIBILITY, "Map compatibility", ClientOptions.DEFAULT_MAP_COMPATIBILITY)
+            flag(MAP_COMPATIBILITY, "Map compatibility", false)
     ));
 
     private static @NotNull LocalizedText label(@NotNull String english) {

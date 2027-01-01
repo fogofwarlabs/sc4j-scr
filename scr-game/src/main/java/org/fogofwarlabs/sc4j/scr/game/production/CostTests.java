@@ -22,11 +22,6 @@ import org.jetbrains.annotations.NotNull;
  * test with the error display on reports through {@link CommandErrorEvents}. The arrays live as long as this game and start at {@code 0}.
  */
 public final class CostTests {
-    /**
-     * The mask of the WORD upgrade cost results.
-     */
-    private static final int WORD_MASK = 0xFFFF;
-
     private final int @NotNull [] mineralCosts;
     private final int @NotNull [] gasCosts;
     private final int @NotNull [] supplyCosts;
@@ -178,8 +173,8 @@ public final class CostTests {
 
         int level = playerUpgrades.getLevel(owner, upgrade);
 
-        this.mineralCosts[owner] = upgrades.getMineralCost(upgrade) + upgrades.getMineralCostFactor(upgrade) * level & WORD_MASK;
-        this.gasCosts[owner]     = upgrades.getGasCost(upgrade) + upgrades.getGasCostFactor(upgrade) * level & WORD_MASK;
+        this.mineralCosts[owner] = upgrades.getMineralCost(upgrade, level);
+        this.gasCosts[owner]     = upgrades.getGasCost(upgrade, level);
         this.supplyCosts[owner]  = 0;
 
         return this.testResources(game, owner, showError);

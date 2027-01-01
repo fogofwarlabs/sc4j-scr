@@ -1,5 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.session.setup;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
 import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
@@ -171,9 +173,9 @@ final class MeleeGameSetupTest {
     @Test
     void header_templates_equal_installed_melee_and_use_map_settings_templates() throws IOException {
         Path mapPath = ExternalInput.INSTALLATION.resolveFile(ExternalInput.MAPS_FOLDER, MAP_NAME);
-        byte[] mapData = MpqArchive.open(mapPath).readFile(SCENARIO_FILE);
+        byte[] mapData = MpqArchive.open(LocalFile.of(mapPath)).readFile(SCENARIO_FILE);
 
-        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (CascStorage storage = CascStorage.open(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             String[] templates = {"Melee(1).got", "Use Map Settings(1).got"};
             boolean[] useMapSettings = {false, true};
 
@@ -218,6 +220,23 @@ final class MeleeGameSetupTest {
         Assertions.assertEquals(PlayerTypes.NONE, records[EMPTY_SLOT].getType(), "a human slot without a computer");
         Assertions.assertEquals(PlayerTypes.COMPUTER, records[MAP_COMPUTER_SLOT].getType());
         Assertions.assertEquals(ZERG_RACE, records[MAP_COMPUTER_SLOT].getRace());
+    }
+
+    @Test
+    void race_choices_should_be_the_lobby_rows_before_random_races_are_drawn() throws IOException {
+        byte[] map = createHumanSlotsMap();
+        MeleeGameSetup melee = new MeleeGameSetup(map, PLAYER_NAME, ScrRaceIds.TERRAN, 0, new int[]{ScrRaceIds.ZERG}, GameSpeed.FASTEST);
+        MeleeGameSetup useMapSettings = MeleeGameSetup.createUseMapSettings(map, PLAYER_NAME, ScrRaceIds.TERRAN, 0, GameSpeed.FASTEST);
+        byte[] shown = {6, 0, 6, 7, 7, 7, 7, 7};
+
+        useMapSettings.setHumanSlotComputers(new int[]{MeleeGameSetup.NO_COMPUTER, ScrRaceIds.ZERG, ScrRaceIds.TERRAN, MeleeGameSetup.NO_COMPUTER});
+
+        Assertions.assertArrayEquals(new byte[]{TERRAN_RACE, ZERG_RACE, 7, 7, 7, 7, 7, 7}, melee.getRaceChoices());
+        Assertions.assertArrayEquals(new byte[]{TERRAN_RACE, ZERG_RACE, TERRAN_RACE, 7, 7, 7, 7, 7}, useMapSettings.getRaceChoices());
+
+        melee.setRaceChoices(shown);
+
+        Assertions.assertArrayEquals(shown, melee.getRaceChoices());
     }
 
     /**
@@ -269,7 +288,7 @@ final class MeleeGameSetupTest {
      */
     @Test
     void load_should_refuse_a_melee_game_without_a_computer_opponent() {
-        Path map = GameTestResources.getPath(GameTestResources.MAP_ARCHIVE_NEW_AVALON);
+        LocalFile map = LocalFile.of(GameTestResources.getPath(GameTestResources.MAP_ARCHIVE_NEW_AVALON));
 
         Assertions.assertFalse(MeleeGameSetup.hasComputerOpponent(new int[0]));
         Assertions.assertTrue(MeleeGameSetup.hasComputerOpponent(new int[]{ScrRaceIds.RANDOM}));

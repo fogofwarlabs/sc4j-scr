@@ -172,8 +172,9 @@ final class TriggerLeaderboardUtils {
      * @param goal    {@code true} to add the distance below the goal, {@code false} to store the value
      */
     private static void fillLeaderboard(@NotNull ScrTriggerContext context, @NotNull LeaderboardValue kind, int operand, boolean goal) {
-        for (int player = context.getNextActivePlayer(ScrTriggerContext.WALK_START); player < PlayerTable.PLAYABLE_PLAYER_SLOTS;
-             player = context.getNextActivePlayer(player)) {
+        for (int position = context.getNextWalkPosition(ScrTriggerContext.WALK_START); position < PlayerTable.PLAYABLE_PLAYER_SLOTS;
+             position = context.getNextWalkPosition(position)) {
+            int player = context.getWalkPlayer(position);
             Player record = context.requirePlayer(player);
 
             if ((record.getType() & BYTE_MASK) != PlayerTypes.HUMAN && context.leaderboardComputers == 0) {

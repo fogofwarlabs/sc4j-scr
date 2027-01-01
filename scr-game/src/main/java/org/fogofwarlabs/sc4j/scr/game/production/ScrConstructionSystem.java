@@ -209,7 +209,7 @@ public final class ScrConstructionSystem implements ConstructionSystem {
      * @throws IllegalArgumentException if the worker is not an SC:R unit
      */
     @Override
-    public org.fogofwarlabs.sc4j.engine.entity.@Nullable Unit getConstructedBuilding(org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit worker) {
+    public org.fogofwarlabs.sc4j.engine.entity.@Nullable Unit findConstructedBuilding(org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit worker) {
         Unit unit = Unit.of(worker);
 
         if (unit.getSecondaryOrder() == ScrOrderIds.BUILD_ADDON) {
@@ -557,7 +557,7 @@ public final class ScrConstructionSystem implements ConstructionSystem {
     }
 
     /**
-     * Makes a worker the builder of a building it placed ({@link #getConstructedBuilding}). A step of the build order.
+     * Makes a worker the builder of a building it placed ({@link #findConstructedBuilding}). A step of the build order.
      * <p>
      * The SC:R build orders attach their builders by the native routines of the unit phase.
      *
@@ -571,7 +571,7 @@ public final class ScrConstructionSystem implements ConstructionSystem {
     }
 
     /**
-     * Ends a worker's part in the building it constructs: the worker constructs no building ({@link #getConstructedBuilding}). A step of the
+     * Ends a worker's part in the building it constructs: the worker constructs no building ({@link #findConstructedBuilding}). A step of the
      * build order.
      * <p>
      * The SC:R build orders detach their builders by the native routines of the unit phase.

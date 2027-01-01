@@ -1,10 +1,11 @@
 package org.fogofwarlabs.sc4j.scr.client.glue.lobby;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.scr.client.glue.GlueContext;
 import org.fogofwarlabs.sc4j.scr.client.glue.GlueGameRequest;
 import org.jetbrains.annotations.NotNull;
 
-import java.nio.file.Path;
 import java.util.List;
 
 /**
@@ -42,7 +43,7 @@ public final class ReplayListScreen extends FileBrowserScreen {
      * @return the root folder of the list
      */
     @Override
-    protected @NotNull Path getRoot(@NotNull GlueContext glueContext) {
+    protected @NotNull LocalFolder getRoot(@NotNull GlueContext glueContext) {
         return glueContext.getFolders().getReplayDirectory();
     }
 
@@ -54,7 +55,7 @@ public final class ReplayListScreen extends FileBrowserScreen {
      * @param file the file
      */
     @Override
-    protected void onFileChosen(@NotNull Path file) {
+    protected void onFileChosen(@NotNull LocalFile file) {
         GlueContext glueContext = this.getContext();
         GlueGameRequest request = GlueGameRequest.createReplay(file, glueContext.getPlayerName(), glueContext.isExpansion());
 

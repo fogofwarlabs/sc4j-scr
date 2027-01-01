@@ -1,7 +1,9 @@
 package org.fogofwarlabs.sc4j.scr.game.ability;
 
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
+import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrTechIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
@@ -9,6 +11,7 @@ import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayGameVersion;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
+import org.fogofwarlabs.sc4j.scr.data.type.constant.SoundIds;
 import org.fogofwarlabs.sc4j.scr.game.ai.ComputerPlayerPhase;
 import org.fogofwarlabs.sc4j.scr.game.ai.ComputerUnitRecord;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameExecutionScope;
@@ -47,6 +50,7 @@ final class UnitNuclearTest {
     private static final int GHOST_Y = 400;
     private static final int MISSILE_Y = 440;
     private static final int FIXED_POINT_SHIFT = 8;
+    private static final int LAUNCH_STATE_RISING = 1;
     private static final int LAUNCH_STATE_DESCENDING = 5;
     private static final int LAUNCH_STATE_DETONATING = 6;
     private static final int DIE_ORDER = 0;
@@ -58,7 +62,7 @@ final class UnitNuclearTest {
 
     @BeforeAll
     static void loadGameData() throws IOException {
-        gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute());
+        gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute());
     }
 
     @AfterAll
@@ -175,6 +179,25 @@ final class UnitNuclearTest {
         UnitNuclear.cancel(game.requireGameData().getUnitTypes(), missile);
 
         Assertions.assertEquals(TRAIN_STATE_WAITING, silo.getPrimaryOrderState());
+    }
+
+    @Test
+    void update_launch_should_alert_with_the_sound_of_the_console_race() {
+        Assertions.assertNotNull(this.runtime);
+
+        Game game = this.runtime.getGame();
+
+        RunningGameScenario.runInCommandDispatch(this.runtime, () -> {
+            Unit missile = createDescendingMissile(game, GHOST_X);
+            int firstSound = game.getUnitSounds().getCount();
+
+            missile.setPrimaryOrderState(LAUNCH_STATE_RISING);
+            missile.setOrderTimer(0);
+            game.getGameContext().setConsoleRace(ScrRaceIds.TERRAN);
+            game.getUnitNuclear().updateLaunch(missile, RunningGameScenario.INSTRUCTION_LIMIT);
+
+            Assertions.assertEquals(SoundIds.ZERG_ADVISOR_UPDATE_4 + ScrRaceIds.TERRAN, game.getUnitSounds().findValues(firstSound).getSoundId());
+        });
     }
 
     @Test

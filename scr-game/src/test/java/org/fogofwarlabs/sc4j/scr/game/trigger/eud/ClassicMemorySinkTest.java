@@ -1,5 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.trigger.eud;
 
+import org.fogofwarlabs.sc4j.engine.state.StateScope;
+import org.fogofwarlabs.sc4j.scr.game.test.StateHashTestUtils;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.ClassicStorageRegion;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
@@ -45,13 +47,12 @@ final class ClassicMemorySinkTest {
     private static final int NODE_BUFFER = 0x10;
 
     private static final int VALUE = 0x12345678;
-    private static final int HASH_SEED = 7;
 
     private static @NotNull ClassicAddressSpace createSpace() {
         ClassicAddressSpace space = new ClassicAddressSpace();
 
         space.add(ClassicStorageRegion.createImageTableRegion());
-        space.addAll(ClassicStorageRegion.createEmulatorStorageRegions());
+        space.addAll(ClassicStorageRegion.createEmulatorStorageRegions(MemoryLayout.X64));
 
         return space;
     }
@@ -140,18 +141,18 @@ final class ClassicMemorySinkTest {
     }
 
     @Test
-    void provided_bytes_enter_the_state_hash_and_no_provided_region_leaves_it() {
+    void provided_bytes_enter_the_state_hash() {
         ClassicAddressSpace space = createSpace();
-
-        Assertions.assertEquals(HASH_SEED, space.computeProvidedStateHash(HASH_SEED));
 
         new ClassicMemorySink(space).add(new ClassicStorageRegion(NATIVE_GAP, GAP_SIZE));
 
-        int before = space.computeProvidedStateHash(HASH_SEED);
+        long before = StateHashTestUtils.compute(space::contributeStateHash, StateScope.SHARED);
 
         space.writeDword(NATIVE_GAP, VALUE);
 
-        Assertions.assertNotEquals(before, space.computeProvidedStateHash(HASH_SEED));
-        Assertions.assertEquals(space.computeProvidedStateHash(HASH_SEED), space.computeProvidedStateHash(HASH_SEED));
+        long written = StateHashTestUtils.compute(space::contributeStateHash, StateScope.SHARED);
+
+        Assertions.assertNotEquals(before, written);
+        Assertions.assertEquals(written, StateHashTestUtils.compute(space::contributeStateHash, StateScope.SHARED));
     }
 }

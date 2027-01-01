@@ -126,7 +126,7 @@ public final class ButtonConditionEvaluator {
      * @return {@link RequirementEvaluator#ENABLED}, {@link RequirementEvaluator#DISABLED} or {@link RequirementEvaluator#HIDDEN}
      * @throws UnsupportedOperationException if a requirement test lacks game state, meets an unsupported script word or an ID past its DAT index column
      */
-    public int evaluate(@NotNull ButtonDefinition button, @NotNull InterfaceSelection selection) {
+    public int evaluate(@NotNull ButtonDefinition button, @NotNull SelectedUnits selection) {
         int value = button.getConditionValue() & CONDITION_VALUE_MASK;
         int player = selection.getPlayer();
         Unit active = selection.getActiveUnit();
@@ -150,7 +150,7 @@ public final class ButtonConditionEvaluator {
                                       int value,
                                       int player,
                                       @NotNull Unit active,
-                                      @NotNull InterfaceSelection selection) {
+                                      @NotNull SelectedUnits selection) {
         int status = active.getStatus();
 
         return switch (condition) {
@@ -365,7 +365,7 @@ public final class ButtonConditionEvaluator {
         };
     }
 
-    private int evaluateAnySelectedUnit(@NotNull InterfaceSelection selection, @NotNull Predicate<Unit> test) {
+    private int evaluateAnySelectedUnit(@NotNull SelectedUnits selection, @NotNull Predicate<Unit> test) {
         for (int slot = 0; slot < InterfaceSelection.CAPACITY; slot++) {
             Unit unit = selection.getUnit(slot);
 
@@ -408,7 +408,7 @@ public final class ButtonConditionEvaluator {
     /**
      * Finds a selected unit that can use the chosen cloaking technology and still requires cloaking.
      */
-    private int evaluateCloak(@NotNull InterfaceSelection selection, int value, int player, boolean ownTechnology) {
+    private int evaluateCloak(@NotNull SelectedUnits selection, int value, int player, boolean ownTechnology) {
         for (int slot = 0; slot < InterfaceSelection.CAPACITY; slot++) {
             Unit unit = selection.getUnit(slot);
 
@@ -444,7 +444,7 @@ public final class ButtonConditionEvaluator {
     /**
      * Requires every selected unit to pass its decloaking technology and state checks.
      */
-    private int evaluateDecloak(@NotNull InterfaceSelection selection, int value, int player, boolean ownTechnology) {
+    private int evaluateDecloak(@NotNull SelectedUnits selection, int value, int player, boolean ownTechnology) {
         for (int slot = 0; slot < InterfaceSelection.CAPACITY; slot++) {
             Unit unit = selection.getUnit(slot);
 
@@ -475,7 +475,7 @@ public final class ButtonConditionEvaluator {
     /**
      * Tests the merge technology and disables a merge with only one selected unit.
      */
-    private int evaluateMerge(int technology, int player, @NotNull Unit active, @NotNull InterfaceSelection selection) {
+    private int evaluateMerge(int technology, int player, @NotNull Unit active, @NotNull SelectedUnits selection) {
         if (this.requirements.evaluateTechnologyUse(technology, player, active) != ENABLED) {
             return HIDDEN;
         }
@@ -486,7 +486,7 @@ public final class ButtonConditionEvaluator {
     /**
      * Tests the represented structure menu in order for a single eligible selected builder.
      */
-    private int evaluateStructureMenu(@NotNull InterfaceSelection selection,
+    private int evaluateStructureMenu(@NotNull SelectedUnits selection,
                                       int player,
                                       @NotNull Unit active,
                                       int @NotNull [] structures,

@@ -987,19 +987,19 @@ public final class ReplayRuntime implements AutoCloseable {
     }
 
     /**
-     * Makes replay playback present the first human player's triggers ({@link ReplayInitialization#selectNativeReplayLocalPlayer()}). The
+     * Makes replay playback present the triggers of the session's local player ({@link ReplayInitialization#selectReplayLocalPlayer()}). The
      * viewer then ends that player's transmission waits on its wall clock ({@link TransmissionPortraitTimer}); headless runs leave it off and
      * stay independent of host time.
      *
-     * @return the selected trigger local player, {@code 8} when the replay has none
+     * @return the selected trigger local player, {@code 8} for a replay without a human
      * @throws IllegalStateException if the replay already started or this is a live game
      */
-    public int useNativeReplayLocalPlayer() {
+    public int useReplayLocalPlayer() {
         if (this.started) {
             throw Exceptions.newIllegalStateException("The replay local player is chosen before startup.");
         }
 
-        this.initialization.selectNativeReplayLocalPlayer();
+        this.initialization.selectReplayLocalPlayer();
 
         return this.initialization.getTriggerLocalPlayer();
     }
@@ -1066,6 +1066,10 @@ public final class ReplayRuntime implements AutoCloseable {
 
             frame.prepare(elapsedHostTicks, this.viewport, this.instructionLimit);
 
+            game.getGameContext().setConsoleRace(this.initialization.findConsoleRace(game));
+            game.getGameContext().setMusicTrack(this.initialization.findMusicTrack(game));
+            game.getChatRecipients().start();
+
             // The startup phases are setup ticks of the game's simulation, before the session binds its inputs.
             for (int phaseIndex = 0; phaseIndex < STARTUP_PHASE_COUNT; phaseIndex++) {
                 this.phase = "startup game phase " + phaseIndex;
@@ -1090,7 +1094,6 @@ public final class ReplayRuntime implements AutoCloseable {
                                                                   0, 0,
                                                                   0);
 
-            frameRunner.setReplayFlag(!this.initialization.isLive());
             this.frameRunner = frameRunner;
 
             ReplayCommandExecutor commandExecutor = new ReplayCommandExecutor(this.instructionLimit, (int) this.replay.getHeader().getFrames());
@@ -1505,14 +1508,14 @@ public final class ReplayRuntime implements AutoCloseable {
     /**
      * Closes this resource, relinquishing any underlying resources.
      * <p>
-     * Closes the simulation plugins of the runtime's game ({@link Game#closeSimulationPlugins()}); the owner runs no game loop of the runtime
+     * Closes the runtime's game ({@link org.fogofwarlabs.sc4j.engine.game.Game#close()}); the owner runs no game loop of the runtime
      * afterwards. A second call does nothing. A runtime over a given game ({@link #createPlayback}) whose start an engine replay player runs is
      * not closed: the game lives on in that player, which closes it through the start ({@link ReplayStart#close()}).
      *
-     * @throws RuntimeException if a plugin's close fails: the first failure, with the later ones suppressed
+     * @throws RuntimeException if a system's close fails: the first failure, with the later ones suppressed
      */
     @Override
     public void close() {
-        this.getGame().closeSimulationPlugins();
+        this.getGame().getEngineGame().close();
     }
 }

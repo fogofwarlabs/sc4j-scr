@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.state;
 
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.engine.content.type.Stat;
 import org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
@@ -69,7 +70,7 @@ final class AddedUnitRulesTest {
 
     @BeforeAll
     static void loadGameData() throws IOException {
-        GameData installedData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute());
+        GameData installedData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute());
 
         gameData = installedData;
 
@@ -236,8 +237,8 @@ final class AddedUnitRulesTest {
                            units.getTargetAcquisitionRange(ScrUnitIds.TERRAN_MARINE));
         assertSameModifier(game, Stat.SIGHT_RANGE, ScrUnitIds.TERRAN_GHOST, addedGhost, TypeRegistry.NO_INDEX, SIGHT_RANGE);
         assertSameModifier(game, ScrStats.MAXIMUM_ENERGY, ScrUnitIds.TERRAN_SCIENCE_VESSEL, addedVessel, TypeRegistry.NO_INDEX, MAXIMUM_ENERGY);
-        assertSameModifier(game, Stat.TOP_SPEED, ScrUnitIds.PROTOSS_ZEALOT, addedZealot, TypeRegistry.NO_INDEX, 0);
-        assertSameModifier(game, Stat.WEAPON_COOLDOWN, ScrUnitIds.ZERG_ZERGLING, addedZergling, TypeRegistry.NO_INDEX, 0);
+        assertSameModifier(game, ScrStats.SPEED_UPGRADE, ScrUnitIds.PROTOSS_ZEALOT, addedZealot, TypeRegistry.NO_INDEX, 0);
+        assertSameModifier(game, ScrStats.COOLDOWN_UPGRADE, ScrUnitIds.ZERG_ZERGLING, addedZergling, TypeRegistry.NO_INDEX, 0);
         assertSameModifier(game, Stat.ARMOR, ScrUnitIds.ZERG_ULTRALISK, addedUltralisk, TypeRegistry.NO_INDEX, ARMOR);
         Assertions.assertEquals(range, game.applyModifiers(Stat.WEAPON_RANGE, RunningGameScenario.HUMAN, addedMedic, gaussRifle, range),
                                 "A type without the upgrade keeps the value.");

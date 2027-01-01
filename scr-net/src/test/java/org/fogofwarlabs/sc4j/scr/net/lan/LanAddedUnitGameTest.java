@@ -1,5 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.net.lan;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.scr.content.*;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
@@ -180,7 +182,7 @@ final class LanAddedUnitGameTest {
         Path mapPath = ExternalInput.INSTALLATION.resolveFile(ExternalInput.MAPS_FOLDER, MAP_NAME);
 
         byte[] mapFile = Files.readAllBytes(mapPath);
-        byte[] mapData = MpqArchive.open(mapPath).readFile(SCENARIO);
+        byte[] mapData = MpqArchive.open(LocalFile.of(mapPath)).readFile(SCENARIO);
         ChkFile scenario = ChkFile.parseTolerant(mapData);
         RoomGameOptions options = RoomGameOptions.MELEE;
         InMemoryLanScenario network = new InMemoryLanScenario(PLAYERS);
@@ -224,7 +226,7 @@ final class LanAddedUnitGameTest {
             return true;
         });
 
-        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData data = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             int titanId = data.getAddedUnitTypes().add(
                     new ScrAddedUnitType.Builder(new UnitType(ScrContentIds.of(TITAN_NAME)), TITAN_NAME, ScrUnits.ZERG_ULTRALISK, data.getUnits())
                             .setValue(UnitsDat.MINERAL_COST, TITAN_MINERAL_COST)
@@ -253,7 +255,7 @@ final class LanAddedUnitGameTest {
                                                                      VIEWPORT_WIDTH, VIEWPORT_HEIGHT,
                                                                      INSTRUCTION_LIMIT);
 
-                runtime.setSourceFile(GameSourceFile.create(mapPath, mapFile));
+                runtime.setSourceFile(GameSourceFile.create(LocalFile.of(mapPath), mapFile));
                 live.setSyncSource(runtime.getGame(), () -> 0);
                 runtime.start(0);
 
@@ -316,7 +318,7 @@ final class LanAddedUnitGameTest {
                 UnitAccounting accounting = client.game.getPlayerTable().requireUnitAccounting();
 
                 Assertions.assertEquals(FRAMES, client.game.getCurrentFrame());
-                Assertions.assertEquals(0, client.live.getSyncMismatches());
+                Assertions.assertEquals(0, client.live.getNetworkEvents().getDesyncCount());
 
                 for (Client owner : clients) {
                     int player = owner.live.getLocalPlayer();

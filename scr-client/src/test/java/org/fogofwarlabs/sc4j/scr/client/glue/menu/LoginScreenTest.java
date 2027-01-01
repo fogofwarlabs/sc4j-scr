@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.client.glue.menu;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.beaconlink.api.community.PlayerStatus;
 import org.fogofwarlabs.sc4j.beaconlink.api.community.RecordingCommunitySession;
 import org.fogofwarlabs.sc4j.engine.client.input.Key;
@@ -22,7 +23,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Locale;
@@ -98,7 +98,7 @@ final class LoginScreenTest {
         return text.getReplacedText();
     }
 
-    private static @NotNull List<String> listNames(@NotNull Path directory) {
+    private static @NotNull List<String> listNames(@NotNull LocalFolder directory) {
         return CharacterFile.list(directory).stream().map(CharacterFile::getName).toList();
     }
 
@@ -120,7 +120,7 @@ final class LoginScreenTest {
                               @NotNull String firstName, @NotNull String secondName) throws IOException {
         String size = width + "x" + height + "-" + locale;
         Path install = this.createInstall(size);
-        Path characters = ClientLaunchScenario.createLayout(install).getCharacterDirectory().resolve(ClientPlayer.LOCAL_ID_FOLDER);
+        LocalFolder characters = ClientLaunchScenario.createLayout(install).getCharacterDirectory().getFolder(ClientPlayer.LOCAL_ID_FOLDER);
 
         try (BeaconLinkGlueScenario scenario = BeaconLinkGlueScenario.open(install, locale, width, height, qualityPrefix,
                                                                            createCommunity(), List.of(), null)) {
@@ -164,16 +164,14 @@ final class LoginScreenTest {
             Assertions.assertEquals(2, names.size(), names.toString());
             Assertions.assertEquals(names.indexOf(secondName), requireList(scenario).getSelection(), "the created ID is selected");
 
-            Path saveFolder = ClientLaunchScenario.createLayout(install).getSaveDirectory();
-            Path savedGames = saveFolder.resolve(ClientPlayer.LOCAL_ID_FOLDER).resolve(secondName);
+            LocalFolder saveFolder = ClientLaunchScenario.createLayout(install).getSaveDirectory();
+            LocalFolder savedGames = saveFolder.getFolder(ClientPlayer.LOCAL_ID_FOLDER).getFolder(secondName);
             // The saved-game folder of another player of the same name, which the ID's deletion keeps.
-            Path otherSavedGames = saveFolder.resolve(secondName);
+            LocalFolder otherSavedGames = saveFolder.getFolder(secondName);
 
-            Files.createDirectories(savedGames);
-            Files.write(savedGames.resolve(SAVED_GAME), new byte[]{0});
-            Files.createDirectories(otherSavedGames);
-            Files.write(otherSavedGames.resolve(SAVED_GAME), new byte[]{0});
-            Files.write(saveFolder.resolve(NETWORK_SAVED_GAME), new byte[]{0});
+            savedGames.getFile(SAVED_GAME).write(new byte[]{0});
+            otherSavedGames.getFile(SAVED_GAME).write(new byte[]{0});
+            saveFolder.getFile(NETWORK_SAVED_GAME).write(new byte[]{0});
 
             scenario.type(DELETE_HOTKEY);
 
@@ -182,9 +180,9 @@ final class LoginScreenTest {
             scenario.press(Key.ENTER);
 
             Assertions.assertEquals(List.of(firstName), listNames(characters));
-            Assertions.assertFalse(Files.exists(savedGames), "the deleted ID's saved games are deleted");
-            Assertions.assertTrue(Files.exists(otherSavedGames.resolve(SAVED_GAME)), "another player's saved games are kept");
-            Assertions.assertTrue(Files.exists(saveFolder.resolve(NETWORK_SAVED_GAME)), "the saved games of network games are kept");
+            Assertions.assertFalse(savedGames.exists(), "the deleted ID's saved games are deleted");
+            Assertions.assertTrue(otherSavedGames.getFile(SAVED_GAME).exists(), "another player's saved games are kept");
+            Assertions.assertTrue(saveFolder.getFile(NETWORK_SAVED_GAME).exists(), "the saved games of network games are kept");
             Assertions.assertEquals(0, requireList(scenario).getSelection(), "the selection moves to the last row");
 
             scenario.press(Key.ENTER);
@@ -194,7 +192,7 @@ final class LoginScreenTest {
             Assertions.assertFalse(player.isGuest());
             Assertions.assertEquals(firstName, player.getName());
             Assertions.assertEquals(firstName, player.getFolderName());
-            Assertions.assertEquals(saveFolder.resolve(ClientPlayer.LOCAL_ID_FOLDER).resolve(firstName), player.getSaveDirectory(saveFolder));
+            Assertions.assertEquals(saveFolder.getFolder(ClientPlayer.LOCAL_ID_FOLDER).getFolder(firstName), player.getSaveDirectory(saveFolder));
             Assertions.assertFalse(scenario.getScreenDialog().findControl(LIST) instanceof ListBox, "Ok leaves for the main menu");
         }
     }
@@ -248,7 +246,7 @@ final class LoginScreenTest {
             Assertions.assertFalse(scenario.getScreenDialog().findControl(LIST) instanceof ListBox, "no ID screen");
             Assertions.assertFalse(scenario.isPopupOpen(), "no New ID");
             Assertions.assertEquals(BeaconLinkGlueScenario.ACCOUNT_NAME, scenario.getClient().getPlayer().getName());
-            Assertions.assertFalse(Files.exists(ClientLaunchScenario.createLayout(install).getCharacterDirectory()), "no ID is created");
+            Assertions.assertFalse(ClientLaunchScenario.createLayout(install).getCharacterDirectory().exists(), "no ID is created");
         }
     }
 }

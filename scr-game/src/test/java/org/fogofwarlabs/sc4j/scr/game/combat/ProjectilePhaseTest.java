@@ -1,8 +1,10 @@
 package org.fogofwarlabs.sc4j.scr.game.combat;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.engine.entity.Projectile;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityAllocator;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
+import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrWeaponIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
@@ -19,6 +21,7 @@ import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.fogofwarlabs.sc4j.scr.game.terrain.GameMap;
 import org.fogofwarlabs.sc4j.scr.game.terrain.GameMapScenario;
 import org.fogofwarlabs.sc4j.scr.game.terrain.MapTileFlags;
+import org.fogofwarlabs.sc4j.scr.game.test.StateHashTestUtils;
 import org.fogofwarlabs.sc4j.scr.game.test.SystemSnapshotScenario;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitPool;
@@ -27,6 +30,8 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
+import java.util.List;
+import java.util.function.Consumer;
 import java.util.stream.IntStream;
 
 /**
@@ -59,10 +64,6 @@ final class ProjectilePhaseTest {
      */
     private static final int COMMITTED_CHAIN_LENGTH = 10;
 
-    /**
-     * The state hash seed of the list update test.
-     */
-    private static final int STATE_HASH_SEED = 1;
     /**
      * The generation a restore gives the bullet storage.
      */
@@ -147,6 +148,15 @@ final class ProjectilePhaseTest {
      */
     private static final int SPRITE_EFFECT_CAPACITY = 16;
 
+    private static @NotNull EntityPool<Projectile> createSmallPool() {
+        EntityAllocator<Projectile> allocator = BulletPoolLayout.createAllocator();
+
+        // The context creates the bullets of the pool.
+        new ProjectilePhase.Context(allocator, SMALL_BULLET_CAPACITY);
+
+        return allocator.getPool();
+    }
+
     private static int @NotNull [] readFreeOrder(ProjectilePhase.@NotNull Context context) {
         return IntStream.iterate(context.getFirstFree(), index -> index >= 0, context::getNext).toArray();
     }
@@ -205,18 +215,18 @@ final class ProjectilePhaseTest {
 
         context.initializeEmptyLists();
 
-        int initialHash = context.computeStateHash(STATE_HASH_SEED);
+        long initialHash = StateHashTestUtils.compute(context::contributeStateHash);
 
         ProjectilePhase.updateEmptyBullets(context);
         ProjectilePhase.updateFlingies(context);
 
         Assertions.assertEquals(0, context.getActiveCount());
-        Assertions.assertEquals(initialHash, context.computeStateHash(STATE_HASH_SEED));
+        Assertions.assertEquals(initialHash, StateHashTestUtils.compute(context::contributeStateHash));
 
         ProjectilePhase.updateEmptyBullets(context);
         ProjectilePhase.updateFlingies(context);
 
-        Assertions.assertEquals(initialHash, context.computeStateHash(STATE_HASH_SEED));
+        Assertions.assertEquals(initialHash, StateHashTestUtils.compute(context::contributeStateHash));
     }
 
     @Test
@@ -235,7 +245,7 @@ final class ProjectilePhaseTest {
     @RequiresInstallation
     @Test
     void get_miss_chance_should_read_the_cover_tile_under_a_target_sprite_off_the_map() throws IOException {
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             Game game = CombatGameScenario.createDuelGame(gameData, ScrUnitIds.TERRAN_WRAITH, ScrUnitIds.TERRAN_MARINE);
             GameMap map = game.getMap();
             UnitPool pool = game.getUnitSystem().getUnitPool();
@@ -277,7 +287,7 @@ final class ProjectilePhaseTest {
     @RequiresInstallation
     @Test
     void update_bullets_should_brake_when_the_wrapped_halt_distance_reaches_the_waypoint_unsigned() throws IOException {
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             Game game = CombatGameScenario.createDuelGame(gameData, ScrUnitIds.TERRAN_WRAITH, ScrUnitIds.TERRAN_MARINE);
             GameFrame frame = game.getFrame();
             UnitPool pool = game.getUnitSystem().getUnitPool();
@@ -315,7 +325,7 @@ final class ProjectilePhaseTest {
     @RequiresInstallation
     @Test
     void a_created_bullet_takes_the_next_generation_and_its_field_writes_keep_the_native_widths() throws IOException {
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             Game game = CombatGameScenario.createDuelGame(gameData, ScrUnitIds.TERRAN_WRAITH, ScrUnitIds.TERRAN_MARINE);
             GameFrame frame = game.getFrame();
             UnitPool pool = game.getUnitSystem().getUnitPool();
@@ -364,7 +374,7 @@ final class ProjectilePhaseTest {
     @RequiresInstallation
     @Test
     void create_with_the_source_inputs_should_create_the_bullet_the_source_gives() throws IOException {
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             long[] hashes = new long[2];
 
             for (int run = 0; run < hashes.length; run++) {
@@ -396,7 +406,7 @@ final class ProjectilePhaseTest {
     @RequiresInstallation
     @Test
     void create_should_take_the_given_target_flingy_and_heading() throws IOException {
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             Game game = CombatGameScenario.createDuelGame(gameData, ScrUnitIds.TERRAN_WRAITH, ScrUnitIds.TERRAN_MARINE);
             UnitPool pool = game.getUnitSystem().getUnitPool();
 
@@ -430,7 +440,7 @@ final class ProjectilePhaseTest {
     @RequiresInstallation
     @Test
     void detonate_should_start_the_death_and_apply_the_hit_at_once() throws IOException {
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             Game game = CombatGameScenario.createDuelGame(gameData, ScrUnitIds.TERRAN_WRAITH, ScrUnitIds.TERRAN_MARINE);
             UnitPool pool = game.getUnitSystem().getUnitPool();
 
@@ -466,7 +476,7 @@ final class ProjectilePhaseTest {
     @RequiresInstallation
     @Test
     void update_bullets_should_skip_the_image_script_and_the_order_of_a_held_bullet() throws IOException {
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             Game game = CombatGameScenario.createDuelGame(gameData, ScrUnitIds.TERRAN_WRAITH, ScrUnitIds.TERRAN_MARINE);
             GameFrame frame = game.getFrame();
             UnitPool pool = game.getUnitSystem().getUnitPool();
@@ -524,7 +534,7 @@ final class ProjectilePhaseTest {
     @RequiresInstallation
     @Test
     void a_held_bullet_is_game_state_that_the_snapshot_keeps_and_a_new_bullet_of_its_entry_drops() throws IOException {
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             Game game = CombatGameScenario.createDuelGame(gameData, ScrUnitIds.TERRAN_WRAITH, ScrUnitIds.TERRAN_MARINE);
             GameFrame frame = game.getFrame();
             UnitPool pool = game.getUnitSystem().getUnitPool();
@@ -592,14 +602,21 @@ final class ProjectilePhaseTest {
         }
 
         Assertions.assertArrayEquals(SMALL_FREE_ORDER, readFreeOrder(context));
-        Assertions.assertSame(pool.getFirstFree(), context.getBullet(context.getFirstFree()));
+        Assertions.assertSame(pool.findFirstFree(), context.getBullet(context.getFirstFree()));
 
         int first = context.expandFreeList(ADDED_CHAIN_LENGTH);
 
         Assertions.assertEquals(SMALL_BULLET_CAPACITY, first);
         Assertions.assertEquals(SMALL_BULLET_CAPACITY + ADDED_CHAIN_LENGTH + 1, pool.getCapacity());
         Assertions.assertArrayEquals(ADDED_FREE_ORDER, readFreeOrder(context));
-        Assertions.assertSame(pool.getFirstFree(), context.getBullet(first));
+        Assertions.assertSame(pool.findFirstFree(), context.getBullet(first));
+
+        context.getBullet(first).setHeading(WRAPPED_HEADING);
+
+        Assertions.assertEquals(first, context.expandFreeList(ADDED_CHAIN_LENGTH));
+        Assertions.assertEquals(SMALL_BULLET_CAPACITY + ADDED_CHAIN_LENGTH + 1, pool.getCapacity(), "The same bullets are listed again.");
+        Assertions.assertArrayEquals(ADDED_FREE_ORDER, readFreeOrder(context));
+        Assertions.assertEquals(0, context.getBullet(first).getHeading());
         Assertions.assertThrows(IllegalStateException.class, () -> new ProjectilePhase.Context(allocator, SMALL_BULLET_CAPACITY));
     }
 
@@ -639,5 +656,26 @@ final class ProjectilePhaseTest {
         Assertions.assertSame(bullet.getFlingyMotion(), added.getFlingyMotion());
         Assertions.assertEquals(Byte.toUnsignedInt((byte) WRAPPED_HEADING), added.getHeading());
         Assertions.assertEquals(0, bullet.getHeading());
+    }
+
+    @Test
+    void contribute_state_hash_should_follow_the_fields_of_a_bullet() {
+        List<Consumer<ProjectilePhase.Bullet>> changes = List.of(
+                bullet -> bullet.orderState = DYING_STATE,
+                bullet -> bullet.remainingTime = 1,
+                bullet -> bullet.hitFlags = 1,
+                bullet -> bullet.remainingBounces = 1,
+                bullet -> bullet.targetX = 1,
+                bullet -> bullet.setHeading(1)
+        );
+        long initial = StateHashTestUtils.compute(createSmallPool()::contributeStateHash, StateScope.SHARED);
+
+        for (int index = 0; index < changes.size(); index++) {
+            EntityPool<Projectile> pool = createSmallPool();
+
+            changes.get(index).accept((ProjectilePhase.Bullet) pool.get(0));
+
+            Assertions.assertNotEquals(initial, StateHashTestUtils.compute(pool::contributeStateHash, StateScope.SHARED), "change " + index);
+        }
     }
 }

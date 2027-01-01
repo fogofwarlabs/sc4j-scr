@@ -2,6 +2,8 @@ package org.fogofwarlabs.sc4j.scr.game.trigger.eud;
 
 import org.fogofwarlabs.sc4j.base.binary.LittleEndianUtils;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.state.StateHash;
+import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.ClassicStorageRegion;
@@ -20,8 +22,8 @@ import java.util.List;
  * an MPQ header, decrypts its tables, adjusts block offsets and stores the path, sector size and file size in the object.
  * The list head and node links have separate storage; archive object bytes are shared with their regions.
  * <p>
- * The path buffer at the start of an archive object holds the map's path on the local machine, so it follows the machine: the machine state
- * hash holds it ({@link ClassicRegion#computeMachineStateHash}), the state hash the other bytes of the node.
+ * The path buffer at the start of an archive object holds the map's path on the local machine, so it follows the machine: the full state
+ * hash holds it, the shared one only the other bytes of the node.
  */
 public final class ClassicStormArchives {
     /**
@@ -118,11 +120,6 @@ public final class ClassicStormArchives {
     private static final int HASH_COUNT_MASK = 0x0FFFFFFF;
 
     /**
-     * The multiplier that combines state values into a hash.
-     */
-    private static final int HASH_MULTIPLIER = 31;
-
-    /**
      * The list head's twelve bytes of storage.
      */
     private final class Head implements ClassicRegion {
@@ -169,20 +166,16 @@ public final class ClassicStormArchives {
         }
 
         /**
-         * Adds the region's own state, which {@link #writeSnapshot} writes, to a diagnostic hash.
+         * Mixes the region's own state, which {@link #writeSnapshot} writes, into the state hash, as the pass of a scope holds it.
          * <p>
-         * Adds the three DWORDs of the head.
+         * Mixes the three DWORDs of the head.
          *
-         * @param hash the hash so far
-         * @return the hash with the region's own state mixed in
+         * @param hash  the hash being computed
+         * @param scope the scope of the pass, {@link StateScope#SHARED} for the shared state hash or {@link StateScope#MACHINE} for the full one
          */
         @Override
-        public int computeStateHash(int hash) {
-            for (int value : ClassicStormArchives.this.head) {
-                hash = HASH_MULTIPLIER * hash + value;
-            }
-
-            return hash;
+        public void contributeStateHash(@NotNull StateHash hash, @NotNull StateScope scope) {
+            hash.mixArray(ClassicStormArchives.this.head);
         }
 
         /**
@@ -283,33 +276,24 @@ public final class ClassicStormArchives {
         }
 
         /**
-         * Adds the region's own state, which {@link #writeSnapshot} writes, to a diagnostic hash.
+         * Mixes the region's own state, which {@link #writeSnapshot} writes, into the state hash, as the pass of a scope holds it.
          * <p>
-         * Adds the links and the object bytes after the path buffer, which the header slice of the archive ({@link Slice}) also serves.
+         * Mixes the links and the object bytes after the path buffer, which the header slice of the archive ({@link Slice}) also serves. The path
+         * buffer holds the map's path on the local machine, so only the full pass mixes it.
          *
-         * @param hash the hash so far
-         * @return the hash with the region's own state mixed in
+         * @param hash  the hash being computed
+         * @param scope the scope of the pass, {@link StateScope#SHARED} for the shared state hash or {@link StateScope#MACHINE} for the full one
          */
         @Override
-        public int computeStateHash(int hash) {
-            hash = HASH_MULTIPLIER * hash + this.previous;
-            hash = HASH_MULTIPLIER * hash + this.next;
+        public void contributeStateHash(@NotNull StateHash hash, @NotNull StateScope scope) {
+            hash.mix(this.previous);
+            hash.mix(this.next);
 
-            return HASH_MULTIPLIER * hash + computeRangeHash(this.object, PATH_SIZE, this.object.length);
-        }
+            hash.mixBytes(this.object, PATH_SIZE, this.object.length);
 
-        /**
-         * Adds the region's own state that follows the machine, which {@link #writeSnapshot} also writes, to a diagnostic hash: state that each
-         * machine fills from its own local player or game information and that {@link #computeStateHash} leaves out.
-         * <p>
-         * Adds the path buffer of the object, which holds the map's path on the local machine.
-         *
-         * @param hash the hash so far
-         * @return the hash with the region's machine state mixed in
-         */
-        @Override
-        public int computeMachineStateHash(int hash) {
-            return HASH_MULTIPLIER * hash + computeRangeHash(this.object, 0, PATH_SIZE);
+            if (scope == StateScope.MACHINE) {
+                hash.mixBytes(this.object, 0, PATH_SIZE);
+            }
         }
 
         /**
@@ -440,7 +424,7 @@ public final class ClassicStormArchives {
     }
 
     /**
-     * Tells whether an address lies in one of the list's fixed regions, the constant and the list head, which exist only
+     * Returns whether an address lies in one of the list's fixed regions, the constant and the list head, which exist only
      * with the list.
      *
      * @param address a classic address
@@ -560,24 +544,6 @@ public final class ClassicStormArchives {
         }
 
         return table;
-    }
-
-    /**
-     * Computes the hash of a range of bytes.
-     *
-     * @param bytes the bytes
-     * @param start the first byte of the range
-     * @param end   the end of the range, exclusive
-     * @return the hash of the range
-     */
-    private static int computeRangeHash(byte @NotNull [] bytes, int start, int end) {
-        int hash = 1;
-
-        for (int index = start; index < end; index++) {
-            hash = HASH_MULTIPLIER * hash + bytes[index];
-        }
-
-        return hash;
     }
 
 

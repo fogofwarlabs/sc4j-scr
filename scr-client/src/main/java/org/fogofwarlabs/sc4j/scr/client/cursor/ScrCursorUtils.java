@@ -78,7 +78,7 @@ public final class ScrCursorUtils {
      * @return the picture name, for example {@code arrow} or {@code ScrollUR}
      */
     public static @NotNull String getPictureName(@NotNull CursorContext context) {
-        for (CursorContext shown = context; shown != null; shown = shown.getFallback()) {
+        for (CursorContext shown = context; shown != null; shown = shown.findFallback()) {
             String picture = PICTURES.get(shown);
 
             if (picture != null) {

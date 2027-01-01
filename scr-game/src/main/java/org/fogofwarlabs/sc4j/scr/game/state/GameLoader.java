@@ -239,6 +239,7 @@ public final class GameLoader {
         // The game start stores the setup seed as the game seed before it seeds the random generator; the foliage
         // placement reads it later.
         game.getGameContext().setGameSeed(foliageSeed);
+        game.getInterfaceLink().setLocalPlayerIds(context.getLocalPlayerIds());
         game.getUnitSystem().setUnitCreationContext(context);
 
         // Every tile starts unseen and unexplored by every player, in every game mode.

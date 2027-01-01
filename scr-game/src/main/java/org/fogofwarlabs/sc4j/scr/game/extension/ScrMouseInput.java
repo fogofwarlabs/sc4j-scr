@@ -3,7 +3,7 @@ package org.fogofwarlabs.sc4j.scr.game.extension;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * A mouse button press or release of the local player over the map that a game plugin sees ({@link ScrGamePlugin#onMouseInput}), with the map
+ * A mouse button press or release of the local player over the map that a game plugin sees ({@link ScrInputPlugin#onMouseInput}), with the map
  * position under the pointer.
  */
 public final class ScrMouseInput {

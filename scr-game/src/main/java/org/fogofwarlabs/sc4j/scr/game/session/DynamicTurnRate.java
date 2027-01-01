@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.session;
 
+import org.fogofwarlabs.sc4j.engine.simulation.StatePart;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayCommandIds;
 import org.jetbrains.annotations.NotNull;
 
@@ -25,8 +26,10 @@ import java.util.function.LongSupplier;
  * <p>
  * Every machine runs the same rules on its own stalls; the turns per second change only when a Turn Rate or Dynamic Turn Rate command
  * executes ({@link #onTurnRateChanged}, {@link #onScanResult}, {@link #onScanStart}). The clock is in nanoseconds.
+ * <p>
+ * After the game went back to a saved state ({@link #saveValues()}) every measurement starts again at the current time.
  */
-final class DynamicTurnRate {
+final class DynamicTurnRate implements StatePart {
     /**
      * The turns-per-second values the rules step between.
      */
@@ -323,14 +326,39 @@ final class DynamicTurnRate {
     void start() {
         long now = this.clock.getAsLong();
 
-        this.stalled    = false;
+        this.started    = true;
+        this.state      = this.enabled ? WAITING : ADJUSTING;
+        this.changes    = 0;
+        this.startTime  = now;
         this.changeTime = now;
+
+        this.stalled = false;
         this.lagEvents.clear();
 
-        this.started   = true;
-        this.changes   = 0;
-        this.startTime = now;
-        this.state     = this.enabled ? WAITING : ADJUSTING;
+        this.scanTime  = now;
+        this.scanSteps = 0;
+
+        this.turnRateChanged = false;
+    }
+
+    /**
+     * Saves the current values, between two ticks.
+     * <p>
+     * Saves the state and the changes made. The restore starts the rules again ({@link #start()}) in the saved state.
+     *
+     * @return the saved values
+     */
+    @Override
+    public StatePart.@NotNull SavedValues saveValues() {
+        int savedState = this.state;
+        int savedChanges = this.changes;
+
+        return () -> {
+            this.start();
+
+            this.state   = savedState;
+            this.changes = savedChanges;
+        };
     }
 
     /**

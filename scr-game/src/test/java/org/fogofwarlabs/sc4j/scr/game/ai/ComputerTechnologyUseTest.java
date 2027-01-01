@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.ai;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.scr.content.ScrTechIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
@@ -34,7 +35,7 @@ final class ComputerTechnologyUseTest {
 
     @BeforeAll
     static void startGame() throws IOException {
-        gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute());
+        gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute());
         runtime  = RunningGameScenario.start(gameData);
     }
 

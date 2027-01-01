@@ -408,6 +408,35 @@ public final class OrderPool {
         return order == null ? SlotList.NONE : order.getIndex() + 1;
     }
 
+    /**
+     * Unlinks an order from the queue of its owner.
+     *
+     * @param unit  the owning unit
+     * @param order the queued order
+     */
+    private static void unlinkFromQueue(@NotNull Unit unit, @NotNull Order order) {
+        Order previous = order.getPrevious();
+        Order next = order.getNext();
+
+        if (unit.getFirstOrder() == order) {
+            unit.setFirstOrder(next);
+        }
+
+        if (unit.getLastOrder() == order) {
+            unit.setLastOrder(previous);
+        }
+
+        if (previous != null) {
+            previous.setNext(next);
+        }
+
+        if (next != null) {
+            next.setPrevious(previous);
+        }
+
+        order.owner = null;
+    }
+
     private final @NotNull OrderSlotPolicy slotPolicy;
 
     private @Nullable Slots slots;
@@ -503,19 +532,32 @@ public final class OrderPool {
 
 
     /**
-     * Replaces the free list with {@code count + 1} fresh zeroed entries appended to the pool, as the EUD emulation's free-list commit does when a
-     * map writes the classic free-list head: the pool grows by these entries, the first one becomes head and tail, then each further entry is
-     * inserted after the head, giving {@code new[0], new[count], ..., new[1]} ({@link OrderSlotPolicy#append}). The entries free before leave the
-     * free list; allocated entries return to the new list when freed.
+     * Replaces the free list with the extended block, {@code count + 1} zeroed entries after the native capacity, as the EUD emulation's free-list
+     * commit does when a map writes the classic free-list head: the first one becomes head and tail, then each further entry is inserted after the
+     * head, giving {@code new[0], new[count], ..., new[1]} ({@link OrderSlotPolicy#append}). The pool grows by the entries it lacks. The entries
+     * free before leave the free list; the allocated entries outside the block return to the new list when freed.
+     * <p>
+     * The entries of an earlier commit are zeroed again. An order has one pair of links, so it is in the free list or in one queue, never in both:
+     * an entry that a unit has queued leaves the queue, whether or not the pool grows, and the unit continues with its remaining orders. The
+     * highlighted order count of the unit stays.
      *
      * @param count the length of the classic chain the map built
      * @return the pool index of {@code new[0]}
      */
     public int expandFreeList(int count) {
         Slots bound = this.requireSlots();
-        int first = bound.pool.getCapacity();
+        int first = this.nativeCapacity;
+        int capacity = first + count + 1;
 
-        bound.allocator.grow(first + count + 1);
+        for (int poolIndex = first; poolIndex < Math.min(capacity, bound.pool.getCapacity()); poolIndex++) {
+            this.resetOrder(bound, bound.pool.get(poolIndex));
+        }
+
+        if (capacity > bound.pool.getCapacity()) {
+            bound.allocator.grow(capacity);
+        }
+
+        this.slotPolicy.append(bound.links, first + 1, capacity);
 
         return first;
     }
@@ -678,26 +720,7 @@ public final class OrderPool {
 
         unit.setHighlightedOrderCount(highlightedCount == HIGHLIGHTED_COUNT_UNDERFLOW ? 0 : highlightedCount);
 
-        Order previous = order.getPrevious();
-        Order next = order.getNext();
-
-        if (unit.getFirstOrder() == order) {
-            unit.setFirstOrder(next);
-        }
-
-        if (unit.getLastOrder() == order) {
-            unit.setLastOrder(previous);
-        }
-
-        if (previous != null) {
-            previous.setNext(next);
-        }
-
-        if (next != null) {
-            next.setPrevious(previous);
-        }
-
-        order.owner = null;
+        unlinkFromQueue(unit, order);
 
         this.requireSlots().allocator.free(order);
     }
@@ -914,6 +937,30 @@ public final class OrderPool {
      */
     private @Nullable Order getOrderAt(int position) {
         return position == SlotList.NONE ? null : this.requireSlots().pool.get(position - 1);
+    }
+
+    /**
+     * Zeroes an entry of the extended block before a free-list commit links it: a queued order leaves its queue and an allocated one is freed.
+     *
+     * @param bound the slots of the pool
+     * @param order the order of the entry
+     */
+    private void resetOrder(@NotNull Slots bound, @NotNull Order order) {
+        Unit owner = order.owner;
+
+        if (owner != null) {
+            unlinkFromQueue(owner, order);
+        }
+
+        if (order.isAllocated()) {
+            bound.allocator.free(order);
+        }
+
+        order.setOrderId(0);
+        order.unitType = 0;
+        order.setTargetX(0);
+        order.setTargetY(0);
+        order.setTargetUnit(null);
     }
 
     private void requireAllocated(@NotNull Order order) {

@@ -15,10 +15,10 @@ import org.fogofwarlabs.sc4j.scr.data.type.constant.UnitTypeFlags;
 import org.fogofwarlabs.sc4j.scr.game.ability.UnitHallucination;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerColorRows;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
-import org.fogofwarlabs.sc4j.scr.game.sprite.SelectionImages;
 import org.fogofwarlabs.sc4j.scr.game.sprite.Sprite;
 import org.fogofwarlabs.sc4j.scr.game.sprite.SpriteImage;
 import org.fogofwarlabs.sc4j.scr.game.sprite.SpritePool;
+import org.fogofwarlabs.sc4j.scr.game.terrain.GameMap;
 import org.fogofwarlabs.sc4j.scr.game.unit.*;
 import org.fogofwarlabs.sc4j.scr.game.visibility.LocalVision;
 import org.fogofwarlabs.sc4j.scr.render.OverlayPass;
@@ -319,12 +319,13 @@ public final class WorldSceneExtraction {
             this.collectCloakViews(gameView, sprites, vision.getViewMask());
 
             ScrImageTypeView imageTable = gameView.requireGameData().getImageTypes();
-            boolean plugins = gameView.hasPlugins();
+            boolean plugins = gameView.getGamePlugins().getImagePlugins().length != 0;
 
             // Collects the rows from the camera's top tile row and the view height in map pixels.
             int cameraRow = Math.floorDiv((int) Math.floor(renderer.getCameraY()), TerrainTileset.TILE_SIZE);
             int viewHeight = (int) Math.ceil(renderer.getViewHeight() / renderer.getScale());
-            int spriteCount = this.drawOrder.collect(sprites, cameraRow, viewHeight, gameView.getMap().getHeight(), vision);
+            int spriteCount = this.drawOrder.collect(sprites, cameraRow, viewHeight, gameView.getMap().getHeight(), vision,
+                                                     gameView.getDrawnSpriteRows());
 
             for (int orderIndex = 0; orderIndex < spriteCount; orderIndex++) {
                 Sprite sprite = sprites.getSprite(this.drawOrder.getPoolIndex(orderIndex));
@@ -464,10 +465,13 @@ public final class WorldSceneExtraction {
 
         if (gameView.getMap().hasTileFlags()) {
             // A replay that reveals the entire map shows every tile as seen; an observer takes the observer fog table.
-            IntUnaryOperator tileFlags = vision.isReplayOrObserver() && vision.isRevealed() ? REVEALED_TILE_FLAGS : gameView.getMap()::getTileFlags;
+            GameMap map = gameView.getMap();
+            IntUnaryOperator tileFlags = vision.isReplayOrObserver() && vision.isRevealed()
+                                         ? REVEALED_TILE_FLAGS
+                                         : tileIndex -> map.getTileFlags(gameView.getMapTileIndex(tileIndex));
 
             int visibleLevel = gameView.getGameContext().getVisibleFogLevel();
-            int exploredLevel = getExploredFogLevel(visibleLevel, gameView.hasPlugins() ? gameView.findExploredFogLevel() : -1);
+            int exploredLevel = getExploredFogLevel(visibleLevel, gameView.findExploredFogLevel());
 
             scene.drawFog(tileFlags, vision.getViewMask(), visibleLevel, exploredLevel, vision.isObserver());
         }
@@ -639,12 +643,12 @@ public final class WorldSceneExtraction {
     }
 
     /**
-     * Draws an image of draw function {@link SceneRenderer#DRAW_FUNCTION_SELECTION_CIRCLE} in its retained relation colour: a solid selection circle
-     * through the circle backend, every other image through relation drawing with its current frame and horizontal flip.
+     * Draws an image of draw function {@link SceneRenderer#DRAW_FUNCTION_SELECTION_CIRCLE} in the colour of its circle group: a solid
+     * selection circle through the circle backend, every other image as a circle group image with its current frame and horizontal flip.
      *
      * @param scene    the scene backend
      * @param sprite   the image's sprite
-     * @param image    the relation image
+     * @param image    the image
      * @param warnings the receiver of asset warnings
      */
     private void drawSelectionCircle(@NotNull SceneRenderer scene,
@@ -652,23 +656,20 @@ public final class WorldSceneExtraction {
                                      @NotNull SpriteImage image,
                                      @NotNull Consumer<String> warnings) {
         int imageType = image.getImageTypeId();
-        int color = image.getModifierData1() & BYTE_MASK;
-        int relation = color == SelectionImages.COLOR_OWN
-                       ? SceneRenderer.RELATION_OWN
-                       : color == SelectionImages.COLOR_ALLIED ? SceneRenderer.RELATION_NEUTRAL : SceneRenderer.RELATION_ENEMY;
+        int circleGroup = image.getModifierData1() & BYTE_MASK;
         int imageX = sprite.getX() + image.getOffsetX();
         int imageY = sprite.getY() + image.getOffsetY();
 
         try {
             if (((imageType - ImageIds.SELECTION_CIRCLE_22PIXELS) & WORD_MASK) < SOLID_CIRCLE_IMAGES) {
-                scene.drawSelectionCircle(imageType, relation, imageX, imageY);
+                scene.drawSelectionCircle(imageType, circleGroup, imageX, imageY);
             } else {
-                scene.drawRelationImage(imageType,
-                                        image.getDrawnFrameIndex(),
-                                        relation,
-                                        imageX,
-                                        imageY,
-                                        (image.getFlags() & SpriteImage.FLAG_HORIZONTALLY_FLIPPED) != 0);
+                scene.drawCircleGroupImage(imageType,
+                                           image.getDrawnFrameIndex(),
+                                           circleGroup,
+                                           imageX,
+                                           imageY,
+                                           (image.getFlags() & SpriteImage.FLAG_HORIZONTALLY_FLIPPED) != 0);
             }
         } catch (IOException exception) {
             warnings.accept("Selection circle image " + imageType + ": " + exception.getMessage());

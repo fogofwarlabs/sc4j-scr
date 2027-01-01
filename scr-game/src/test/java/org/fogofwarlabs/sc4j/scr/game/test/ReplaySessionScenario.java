@@ -24,6 +24,7 @@ import org.jetbrains.annotations.NotNull;
 
 import java.io.IOException;
 import java.util.*;
+import java.util.function.Consumer;
 
 /**
  * Plays the commands of a replay through rollback sessions of several peers over links with mixed one-way latencies, jitter and loss
@@ -276,7 +277,7 @@ public final class ReplaySessionScenario implements AutoCloseable {
             this.session       = new RollbackSession(start.getSimulation(), sessionInputs -> new PeerInputs(this, groups, sessionInputs),
                                                      network.getTransport(peers.get(index)), types,
                                                      SessionRoster.of(peers, players, peers.get(index)), RULES,
-                                                     new FixedPolicy(CHOICES.get(index)), InputPrediction.NO_COMMANDS, null, null);
+                                                     new FixedPolicy(CHOICES.get(index)), InputPrediction.NO_COMMANDS, new NetworkEvents());
 
             this.confirmedHashes = new ArrayList<>();
             this.placed          = new boolean[groups.getCount()];
@@ -485,7 +486,7 @@ public final class ReplaySessionScenario implements AutoCloseable {
             peers.add(new LockstepPeer(index));
         }
 
-        SimulatedLockstepNetwork network = new SimulatedLockstepNetwork(peers, SessionKind.TICK_STAMPED, TIMEOUTS, LINK_SEED);
+        SimulatedLockstepNetwork network = new SimulatedLockstepNetwork(peers, InputExchange.TICK_STAMPED, TIMEOUTS, LINK_SEED);
 
         for (int source = 0; source < peers.size(); source++) {
             for (int target = 0; target < peers.size(); target++) {
@@ -527,16 +528,35 @@ public final class ReplaySessionScenario implements AutoCloseable {
      * @throws IOException if the replay cannot be read or its start does not fit the game
      */
     public static @NotNull StraightHashes playStraight(@NotNull GameData gameData, byte @NotNull [] contents, int tickLimit) throws IOException {
+        return playStraight(gameData, contents, tickLimit, game -> {
+        });
+    }
+
+    /**
+     * Plays a replay back straight ({@link #playStraight(GameData, byte[], int)}) and runs an action on the game before the state hashes of
+     * every tick are computed.
+     *
+     * @param gameData  the installed game data
+     * @param contents  the replay file's bytes
+     * @param tickLimit the most ticks to play
+     * @param action    the action on the game
+     * @return the state hashes of each tick that ran
+     * @throws IOException if the replay cannot be read or its start does not fit the game
+     */
+    public static @NotNull StraightHashes playStraight(@NotNull GameData gameData, byte @NotNull [] contents, int tickLimit,
+                                                       @NotNull Consumer<@NotNull Game> action) throws IOException {
         List<Long> sharedHashes = new ArrayList<>();
         List<Long> fullHashes = new ArrayList<>();
 
         try (ReplayStart start = createStart(ReplayFile.parse(contents), gameData)) {
             Simulation simulation = start.getSimulation();
+            Game game = simulation.getGame().getSystem(Game.SYSTEM_KEY);
 
             simulation.setInputs(start.getInputs());
             simulation.getEffects().setPresenting(false);
 
             while (sharedHashes.size() < tickLimit && !start.getEnd().isReached(simulation.getGame(), false)) {
+                action.accept(game);
                 sharedHashes.add(simulation.computeSharedTickHash());
                 fullHashes.add(simulation.computeTickHash());
                 simulation.tick();

@@ -56,6 +56,36 @@ final class SpriteSlotPolicy extends NativeFreeListPolicy {
         freeSlots.setNext(linked, index);
     }
 
+    /**
+     * Removes a slot from the free list: its neighbors are linked to each other, the head and the tail move past it and its links are cleared.
+     *
+     * @param freeSlots the free list
+     * @param index     the slot to remove
+     */
+    static void withdraw(@NotNull SlotList freeSlots, int index) {
+        int previous = freeSlots.getPrevious(index);
+        int next = freeSlots.getNext(index);
+
+        if (freeSlots.getFirst() == index) {
+            freeSlots.setFirst(next);
+        }
+
+        if (freeSlots.getLast() == index) {
+            freeSlots.setLast(previous);
+        }
+
+        if (previous != SlotList.NONE) {
+            freeSlots.setNext(previous, next);
+        }
+
+        if (next != SlotList.NONE) {
+            freeSlots.setPrevious(next, previous);
+        }
+
+        freeSlots.setNext(index, SlotList.NONE);
+        freeSlots.setPrevious(index, SlotList.NONE);
+    }
+
     private @Nullable IntColumn previousRows;
     private @Nullable IntColumn nextRows;
 
@@ -99,25 +129,7 @@ final class SpriteSlotPolicy extends NativeFreeListPolicy {
      */
     @Override
     public void unlink(@NotNull SlotList freeSlots, int index) {
-        int previous = freeSlots.getPrevious(index);
-        int next = freeSlots.getNext(index);
-
-        freeSlots.setFirst(next);
-
-        if (freeSlots.getLast() == index) {
-            freeSlots.setLast(previous);
-        }
-
-        if (previous != SlotList.NONE) {
-            freeSlots.setNext(previous, next);
-        }
-
-        if (next != SlotList.NONE) {
-            freeSlots.setPrevious(next, previous);
-        }
-
-        freeSlots.setNext(index, SlotList.NONE);
-        freeSlots.setPrevious(index, SlotList.NONE);
+        withdraw(freeSlots, index);
 
         IntColumn previousRowLinks = this.previousRows;
         IntColumn nextRowLinks = this.nextRows;

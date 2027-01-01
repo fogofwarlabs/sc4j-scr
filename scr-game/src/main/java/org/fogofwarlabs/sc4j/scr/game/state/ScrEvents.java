@@ -307,7 +307,7 @@ public final class ScrEvents {
         EventChannel<ResearchCompletedEvent> channel = this.researchCompleted;
 
         if (channel.isListened()) {
-            Player player = producer.getOwner();
+            Player player = producer.findOwner();
             TechType research = ScrNativeIds.techOf(technology);
 
             if (player != null && research != null) {
@@ -331,7 +331,7 @@ public final class ScrEvents {
         EventChannel<ResearchCompletedEvent> channel = this.researchCompleted;
 
         if (channel.isListened()) {
-            Player player = producer.getOwner();
+            Player player = producer.findOwner();
             UpgradeType research = ScrNativeIds.upgradeOf(upgrade);
 
             if (player != null && research != null) {

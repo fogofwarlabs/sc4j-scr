@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.client.ui.console;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.scr.core.AuditedResourceUtils;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
@@ -210,10 +211,6 @@ final class StatusButtonPanelTest {
      */
     private static final int FIXTURE_PANEL_IDENTITY = 12345;
     /**
-     * The statistics root identity of the hidden statistics cases.
-     */
-    private static final int STATISTICS_ROOT_IDENTITY = 54321;
-    /**
      * The value of a set redraw or refresh flag.
      */
     private static final int SET_FLAG = 1;
@@ -295,7 +292,7 @@ final class StatusButtonPanelTest {
     @RequiresInstallation
     @Test
     void startup_panel_clears_button_slots_and_hit_tests_inclusive_bounds() throws Exception {
-        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (CascStorage storage = CascStorage.open(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             int[] references = new int[StatusButtonPanel.REFERENCE_COUNT];
 
             for (int index = 0; index < references.length; index++) {
@@ -358,7 +355,7 @@ final class StatusButtonPanelTest {
         byte[] bytes = GameTestResources.readNativeCapture(ConsoleTestResources.CAPTURE_REPLAY_BUTTON_PRESENTATION, PRESENTATION_CAPTURE_HASH);
         ByteBuffer records = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN);
 
-        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (CascStorage storage = CascStorage.open(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             byte[] definition = PanelResourceUtils.readReplayStatusButtonDefinition(ScrResourceProvider.borrow(storage));
 
             for (int index = 0; index < CALLBACK_CASE_COUNT; index++) {
@@ -428,7 +425,7 @@ final class StatusButtonPanelTest {
         byte[] bytes = GameTestResources.readNativeCapture(ConsoleTestResources.CAPTURE_HIDDEN_STATISTICS_PANEL, HIDDEN_STATISTICS_CAPTURE_HASH);
         ByteBuffer records = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN);
 
-        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (CascStorage storage = CascStorage.open(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             StatusButtonPanel panel = new StatusButtonPanel(PanelResourceUtils.readReplayStatusButtonDefinition(ScrResourceProvider.borrow(storage)),
                                                             new int[CAPTURE_REPLAY_NODE_COUNT],
                                                             new int[CAPTURE_REPLAY_NODE_COUNT],
@@ -455,7 +452,7 @@ final class StatusButtonPanelTest {
                 displayState.initializeEmptySelectionPanel(panel, new long[]{REPLAY_MODE, 0, 0,
                                                                              EMPTY_BUTTON_SET, EMPTY_BUTTON_SET, EMPTY_BUTTON_SET,
                                                                              0, 0, 0, FIXTURE_PANEL_IDENTITY});
-                displayState.initializeEmptySelectionStatistics(STATISTICS_ROOT_IDENTITY, childFlags, secondaryDirty);
+                displayState.initializeEmptySelectionStatistics(childFlags, secondaryDirty);
 
                 displayState.refreshEmptySelectionStatistics();
 
@@ -469,7 +466,7 @@ final class StatusButtonPanelTest {
 
                 childFlags[0] |= StatusButtonPanel.VISIBLE_FLAG;
 
-                displayState.initializeEmptySelectionStatistics(STATISTICS_ROOT_IDENTITY, childFlags, secondaryDirty);
+                displayState.initializeEmptySelectionStatistics(childFlags, secondaryDirty);
 
                 displayState.initializeDisplayRefresh(new long[]{FIXTURE_PANEL_IDENTITY, SET_FLAG, SET_FLAG, SET_FLAG, 0, 0});
 
@@ -493,7 +490,7 @@ final class StatusButtonPanelTest {
     @RequiresInstallation
     @Test
     void initialize_replay_labels_should_keep_the_previous_labels_when_a_node_string_is_missing() throws Exception {
-        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (CascStorage storage = CascStorage.open(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             StatusButtonPanel panel = new StatusButtonPanel(PanelResourceUtils.readReplayStatusButtonDefinition(ScrResourceProvider.borrow(storage)),
                                                             new int[CAPTURE_REPLAY_NODE_COUNT],
                                                             new int[CAPTURE_REPLAY_NODE_COUNT],
@@ -538,7 +535,7 @@ final class StatusButtonPanelTest {
         byte[] bytes = GameTestResources.readNativeCapture(resource, expectedHash);
         ByteBuffer records = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN);
 
-        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (CascStorage storage = CascStorage.open(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             byte[] definition = readStatusButtonDefinition(ScrResourceProvider.borrow(storage));
 
             for (int index = 0; index < CALLBACK_CASE_COUNT; index++) {

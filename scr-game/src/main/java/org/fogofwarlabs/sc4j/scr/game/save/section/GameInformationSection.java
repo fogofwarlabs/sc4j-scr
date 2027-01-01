@@ -1,8 +1,10 @@
 package org.fogofwarlabs.sc4j.scr.game.save.section;
 
+import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayHeaderBuilder;
 import org.fogofwarlabs.sc4j.scr.game.save.SaveFileReader;
 import org.fogofwarlabs.sc4j.scr.game.save.SaveGameUtils;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
+import org.fogofwarlabs.sc4j.scr.game.state.GameContext;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.UncheckedIOException;
@@ -42,7 +44,7 @@ public final class GameInformationSection {
     /**
      * The offset of the game information in the replay header.
      */
-    public static final int HEADER_GAME_INFORMATION = 0x14;
+    public static final int HEADER_GAME_INFORMATION = GameContext.GAME_INFORMATION_OFFSET;
 
     private static final int FORMAT_OFFSET = 0x00;
     private static final int VERSION_OFFSET = 0x02;
@@ -66,12 +68,12 @@ public final class GameInformationSection {
      */
     public static byte @NotNull [] write(@NotNull Game game, int saveGameId, int sessionPlayers, int computers) {
         ByteBuffer section = ByteBuffer.allocate(SIZE).order(ByteOrder.LITTLE_ENDIAN);
-        byte[] header = SaveGameUtils.require(game.getGameContext().getGameHeaderSection(), "game header");
+        byte[] information = SaveGameUtils.require(game.getGameContext().getGameInformation(), "game header");
 
         section.putShort(FORMAT_OFFSET, (short) FORMAT);
         section.putShort(VERSION_OFFSET, (short) VERSION);
         section.putInt(RANDOM_STATE, game.getRandom().getState());
-        section.put(GAME_INFORMATION, header, HEADER_GAME_INFORMATION, GAME_INFORMATION_SIZE);
+        section.put(GAME_INFORMATION, information);
         section.putInt(SAVE_STATE, 0);
         section.putInt(SAVE_GAME_ID, saveGameId);
         section.put(SESSION_PLAYERS, (byte) sessionPlayers);
@@ -80,6 +82,28 @@ public final class GameInformationSection {
         section.put(COMPUTER_RECORDS, (byte) computers);
 
         return section.array();
+    }
+
+    /**
+     * Stores the saved game options into the game information of the started game, which then follows them ({@link Game#applyGameOptions()}). A
+     * game without game information keeps its options.
+     *
+     * @param game    the started game
+     * @param section the section bytes
+     */
+    public static void restoreOptions(@NotNull Game game, byte @NotNull [] section) {
+        byte[] information = game.getGameContext().getGameInformation();
+
+        if (information == null) {
+            return;
+        }
+
+        int options = ReplayHeaderBuilder.GAME_OPTIONS_OFFSET - HEADER_GAME_INFORMATION;
+
+        System.arraycopy(section, GAME_INFORMATION + options,
+                         information, options, ReplayHeaderBuilder.PLAYERS_OFFSET - ReplayHeaderBuilder.GAME_OPTIONS_OFFSET);
+
+        game.applyGameOptions();
     }
 
     /**

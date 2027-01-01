@@ -54,7 +54,7 @@ final class ScrGameViewpointTest {
         ScrGameView view = new ScrGameView(game);
         Player local = game.getEngineGame().getPlayer(SECOND_PLAYER);
 
-        Assertions.assertSame(local, view.getLocalPlayer());
+        Assertions.assertSame(local, view.findLocalPlayer());
         Assertions.assertSame(local, view.findViewedPlayer());
         Assertions.assertThrows(UnsupportedOperationException.class, () -> view.setViewedPlayer(null));
         Assertions.assertSame(local, view.findViewedPlayer());
@@ -67,7 +67,7 @@ final class ScrGameViewpointTest {
         ScrGameView view = new ScrGameView(game);
         Player second = game.getEngineGame().getPlayer(SECOND_PLAYER);
 
-        Assertions.assertNull(view.getLocalPlayer(), "a replay viewer plays no player");
+        Assertions.assertNull(view.findLocalPlayer(), "a replay viewer plays no player");
         Assertions.assertNull(view.findViewedPlayer(), "a replay starts with the sight of every player");
 
         view.setViewedPlayer(second);
@@ -94,7 +94,7 @@ final class ScrGameViewpointTest {
 
         Assertions.assertNull(view.findViewedPlayer());
         Assertions.assertTrue(vision.isRevealed());
-        Assertions.assertNull(view.getLocalPlayer(), "the viewed player does not change the local player");
+        Assertions.assertNull(view.findLocalPlayer(), "the viewed player does not change the local player");
     }
 
     @Test
@@ -104,7 +104,7 @@ final class ScrGameViewpointTest {
         ScrGameView view = new ScrGameView(game);
         Player second = game.getEngineGame().getPlayer(SECOND_PLAYER);
 
-        Assertions.assertNull(view.getLocalPlayer(), "an observer plays no player");
+        Assertions.assertNull(view.findLocalPlayer(), "an observer plays no player");
 
         view.setViewedPlayer(second);
 

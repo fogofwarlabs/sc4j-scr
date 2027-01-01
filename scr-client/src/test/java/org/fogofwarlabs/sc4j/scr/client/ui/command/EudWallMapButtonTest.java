@@ -1,5 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.client.ui.command;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.scr.client.ClientSessionScenario;
 import org.fogofwarlabs.sc4j.scr.client.ui.console.ConsoleModel;
 import org.fogofwarlabs.sc4j.scr.client.ui.input.WorldInterface;
@@ -82,10 +84,10 @@ final class EudWallMapButtonTest {
 
         private ButtonGame() throws IOException {
             Path mapPath = ExternalInput.MAPS.resolveFile(MAP_NAME);
-            byte[] mapData = MpqArchive.open(mapPath).readFile(SCENARIO_FILE);
+            byte[] mapData = MpqArchive.open(LocalFile.of(mapPath)).readFile(SCENARIO_FILE);
             MeleeGameSetup setup = MeleeGameSetup.createUseMapSettings(mapData, PLAYER_NAME, ScrRaceIds.TERRAN, HUMAN_ROOM_SLOT, GameSpeed.FASTEST);
 
-            this.gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute());
+            this.gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute());
             this.live     = new LiveGame(setup, ClientSessionScenario.GAME_SEED);
             this.runtime  = LiveMapGameScenario.startLive(this.gameData, this.live, mapPath);
             this.game     = this.runtime.getGame();

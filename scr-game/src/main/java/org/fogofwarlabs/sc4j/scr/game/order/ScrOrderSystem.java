@@ -140,7 +140,7 @@ public final class ScrOrderSystem implements OrderSystem, SnapshotContributor {
      * @throws IllegalArgumentException if the target unit is not an SC:R unit
      */
     static @Nullable Unit toUnit(@NotNull OrderTarget target) {
-        org.fogofwarlabs.sc4j.engine.entity.Unit unit = target.getUnit();
+        org.fogofwarlabs.sc4j.engine.entity.Unit unit = target.findUnit();
 
         return unit != null ? Unit.of(unit) : null;
     }
@@ -283,7 +283,7 @@ public final class ScrOrderSystem implements OrderSystem, SnapshotContributor {
      * @throws IllegalArgumentException if the unit is not an SC:R unit
      */
     @Override
-    public @Nullable OrderType getOrderType(org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit unit) {
+    public @Nullable OrderType findOrderType(org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit unit) {
         return Unit.of(unit).getOrderType();
     }
 
@@ -319,12 +319,12 @@ public final class ScrOrderSystem implements OrderSystem, SnapshotContributor {
      * @throws IllegalArgumentException if the unit is not an SC:R unit
      */
     @Override
-    public org.fogofwarlabs.sc4j.engine.entity.@Nullable Unit getOrderTargetUnit(org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit unit) {
+    public org.fogofwarlabs.sc4j.engine.entity.@Nullable Unit findOrderTargetUnit(org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit unit) {
         return Unit.of(unit).getOrderTargetUnit();
     }
 
     /**
-     * Finds the content operand of a unit's current order ({@link OrderTarget#getOperand()}).
+     * Finds the content operand of a unit's current order ({@link OrderTarget#findOperand()}).
      * <p>
      * The default returns {@code null}.
      * <p>
@@ -632,7 +632,7 @@ public final class ScrOrderSystem implements OrderSystem, SnapshotContributor {
      * Issues a runtime order using the pooled queue. A queued order is appended unless the queue or the order pool is full, which only shows a status
      * text. Any other order records the user action, then, unless the unit is dying, removes the interruptible trailing orders and appends the order
      * when the capacity test allows it; the queue head activates in every case, also for a dying unit. The simulation plugins decide the order
-     * first ({@link ScrSimulationPlugins#decideOrder}): a rejected order changes nothing, and the order continues with the decided values. The
+     * first ({@link ScrSimulationPlugins#decideOrder}): a cancelled order changes nothing, and the order continues with the decided values. The
      * requested position is the position the order was asked for, which a player command keeps when it moves the target position; the order
      * itself only goes to the target position.
      *
@@ -673,7 +673,7 @@ public final class ScrOrderSystem implements OrderSystem, SnapshotContributor {
                                                             targetUnitType,
                                                             queue);
 
-            if (decision.isRejected()) {
+            if (decision.isCancelled()) {
                 return;
             }
 
@@ -853,7 +853,7 @@ public final class ScrOrderSystem implements OrderSystem, SnapshotContributor {
     /**
      * Adds an internal order before the pending queue head, or appends it when the queue is empty. A unit with a computer record, more than eight
      * highlighted orders and a nonempty queue gets no order; an exhausted pool only shows the allocation failure text. The simulation plugins
-     * decide the order first ({@link ScrSimulationPlugins#decideInsertedOrder}): a rejected order is not inserted.
+     * decide the order first ({@link ScrSimulationPlugins#decideInsertedOrder}): a cancelled order is not inserted.
      *
      * @param unit           the receiving unit
      * @param orderId        the order BYTE
@@ -876,7 +876,7 @@ public final class ScrOrderSystem implements OrderSystem, SnapshotContributor {
 
     /**
      * Appends an internal order after the pending queue without activating it; an exhausted pool only shows the allocation failure text. The
-     * simulation plugins decide the order first ({@link ScrSimulationPlugins#decideInsertedOrder}): a rejected order is not appended.
+     * simulation plugins decide the order first ({@link ScrSimulationPlugins#decideInsertedOrder}): a cancelled order is not appended.
      *
      * @param unit           the receiving unit
      * @param orderId        the order BYTE
@@ -894,7 +894,7 @@ public final class ScrOrderSystem implements OrderSystem, SnapshotContributor {
     /**
      * Appends an internal order or inserts it after a queued predecessor without activating it. No computer queue-count guard is applied; an
      * exhausted pool only shows the allocation failure text. The simulation plugins decide the order first
-     * ({@link ScrSimulationPlugins#decideInsertedOrder}): a rejected order is not inserted.
+     * ({@link ScrSimulationPlugins#decideInsertedOrder}): a cancelled order is not inserted.
      *
      * @param unit           the receiving unit
      * @param orderId        the order BYTE
@@ -941,7 +941,7 @@ public final class ScrOrderSystem implements OrderSystem, SnapshotContributor {
     /**
      * Inserts an internal order before a successor already queued by this unit. A unit with a computer record and more than eight highlighted orders
      * receives no insertion or status text; otherwise, an exhausted pool only shows the allocation failure text. The simulation plugins decide the
-     * order first ({@link ScrSimulationPlugins#decideInsertedOrder}): a rejected order is not inserted.
+     * order first ({@link ScrSimulationPlugins#decideInsertedOrder}): a cancelled order is not inserted.
      *
      * @param unit           the receiving unit
      * @param orderId        the order BYTE
@@ -997,7 +997,7 @@ public final class ScrOrderSystem implements OrderSystem, SnapshotContributor {
 
     /**
      * Allocates the detached order of an internal queue insertion. Unless the order is already decided, the simulation plugins decide it first: a
-     * rejected order allocates nothing and shows no text, and a changed order is allocated with the decided values. An exhausted pool allocates
+     * cancelled order allocates nothing and shows no text, and a changed order is allocated with the decided values. An exhausted pool allocates
      * nothing and shows the allocation failure text to the unit's owner.
      *
      * @param pool           the order pool
@@ -1008,7 +1008,7 @@ public final class ScrOrderSystem implements OrderSystem, SnapshotContributor {
      * @param positionY      the target Y coordinate
      * @param targetUnitType the target unit type, or {@link ScrUnitIds#NONE} for none
      * @param decided        whether the order is already decided, as the order of an issue is
-     * @return the allocated order, or {@code null} when the order is rejected or the pool is exhausted
+     * @return the allocated order, or {@code null} when the order is cancelled or the pool is exhausted
      */
     private @Nullable OrderPool.Order allocateOrder(@NotNull OrderPool pool,
                                                     @NotNull Unit unit,
@@ -1023,7 +1023,7 @@ public final class ScrOrderSystem implements OrderSystem, SnapshotContributor {
             OrderDecision decision = simulation.decideInsertedOrder(unit, orderId, targetUnit, positionX, positionY, targetUnitType);
 
             if (decision != null) {
-                if (decision.isRejected()) {
+                if (decision.isCancelled()) {
                     return null;
                 }
 
@@ -1067,7 +1067,7 @@ public final class ScrOrderSystem implements OrderSystem, SnapshotContributor {
     /**
      * Replaces matching trailing orders and optionally other interruptible trailing orders, then appends when the capacity test allows it. A dying
      * unit keeps its queue. The operation neither records user action nor activates the queue. The simulation plugins decide the appended order
-     * ({@link ScrSimulationPlugins#decideInsertedOrder}): a rejected order is not appended, and the trailing orders stay removed.
+     * ({@link ScrSimulationPlugins#decideInsertedOrder}): a cancelled order is not appended, and the trailing orders stay removed.
      * <p>
      * Rejected capacity leaves the remaining queue intact and reports no allocation failure. A Cloak order is not appended: it goes in front of the
      * current order, which returns to the front of the queue, and the current order completes with the running frame's instruction limit.

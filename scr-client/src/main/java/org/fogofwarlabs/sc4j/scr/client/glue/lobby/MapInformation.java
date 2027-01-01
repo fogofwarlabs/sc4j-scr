@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.client.glue.lobby;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkUnit;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkValidatorUtils;
@@ -9,7 +10,6 @@ import org.fogofwarlabs.sc4j.scr.game.player.PlayerTypes;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.IOException;
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -42,7 +42,7 @@ public final class MapInformation {
      * @return the created {@link MapInformation} instance
      * @throws IOException if the map file cannot be read or the map list rejects the map
      */
-    public static @NotNull MapInformation read(@NotNull Path file, boolean mapCompatibility) throws IOException {
+    public static @NotNull MapInformation read(@NotNull LocalFile file, boolean mapCompatibility) throws IOException {
         ChkFile map = ChkFile.parseTolerant(MpqArchive.open(file, mapCompatibility).readFile(ChkFile.ARCHIVE_ENTRY));
 
         ChkValidatorUtils.validateMapInformation(map, mapCompatibility);

@@ -1,5 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.trigger;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
 import org.fogofwarlabs.sc4j.scr.core.test.CorpusTest;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
@@ -313,12 +315,12 @@ final class ExtendedDeathsModeTest {
     void eud_map_triggers_switch_to_memory_writing_set_deaths_mode(@NotNull String name) throws Exception {
         Path installationDirectory = ExternalInput.INSTALLATION.getPath();
         Path mapPath = ExternalInput.MAPS.resolveFile(name);
-        byte[] mapData = MpqArchive.open(mapPath).readFile(SCENARIO_PATH);
+        byte[] mapData = MpqArchive.open(LocalFile.of(mapPath)).readFile(SCENARIO_PATH);
         MeleeGameSetup setup = MeleeGameSetup.createUseMapSettings(mapData, PLAYER_NAME, ScrRaceIds.TERRAN, HUMAN_ROOM_SLOT, GameSpeed.FASTEST);
 
         SaveGameRoundTripScenario.assumeSelected(name);
 
-        try (GameData gameData = GameData.loadFrom(installationDirectory, TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(installationDirectory), TestWorkUtils.getCompute())) {
             LiveGame live = new LiveGame(setup, SEED);
             ReplayRuntime runtime = LiveMapGameScenario.startLive(gameData, live, mapPath);
 

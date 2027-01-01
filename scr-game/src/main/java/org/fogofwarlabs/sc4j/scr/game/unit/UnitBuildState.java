@@ -43,7 +43,7 @@ public final class UnitBuildState {
      */
     public static final @NotNull ColumnKey<IntColumn> PREVIOUS_UNIT_TYPE_COLUMN = ColumnKey.ofInt("previousUnitType", 0, ColumnReset.KEEP);
     /**
-     * The unit pool columns of the build state, in the order the SC:R unit hash mixes them ({@link Unit#computeStateHash(long)}).
+     * The unit pool columns of the build state, in registration order.
      */
     public static final @NotNull List<@NotNull ColumnKey<?>> COLUMNS = List.of(
             BUILD_QUEUE_TYPES_COLUMN, BUILD_QUEUE_INDEX_COLUMN, CONSTRUCTION_HIT_POINT_INCREMENT_COLUMN, CONSTRUCTION_SHIELD_INCREMENT_COLUMN,

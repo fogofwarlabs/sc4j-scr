@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.terrain;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
 import org.jetbrains.annotations.NotNull;
 
@@ -187,12 +188,6 @@ public final class TerrainRegions implements RegionGraph {
     private static final int MINIMUM_COMPONENT_COUNT = 2;
 
     /**
-     * The FNV-1 64-bit prime and the fold shift of the state hash mix.
-     */
-    private static final long HASH_PRIME = 0x100000001b3L;
-    private static final int HASH_FOLD_SHIFT = 29;
-
-    /**
      * The layout of the saved pathing data: the offsets of its parts, the record sizes and the end mark.
      */
     private static final int SAVED_REGION_COUNT = 0x00;
@@ -324,13 +319,6 @@ public final class TerrainRegions implements RegionGraph {
         return grid[offset] >= 0 && grid[offset + 1] >= 0 && grid[offset + MINI_GRID_WIDTH] >= 0 && grid[offset + (MINI_GRID_WIDTH + 1)] >= 0;
     }
 
-    private static long mix(long hash, int value) {
-        hash ^= Integer.toUnsignedLong(value);
-        hash *= HASH_PRIME;
-
-        return hash ^ hash >>> HASH_FOLD_SHIFT;
-    }
-
     private short regionCount;
     private final short @NotNull [] tileRegions;
 
@@ -367,10 +355,9 @@ public final class TerrainRegions implements RegionGraph {
     private int partialTileCount;
 
     /**
-     * The kept result of {@link #computeStateHash}: whether it is current, the preceding hash it was computed from and the result.
+     * The kept hash of the regions ({@link #contributeStateHash}) and whether it is current.
      */
     private boolean stateHashKept;
-    private long stateHashSeed;
     private long stateHash;
 
     private TerrainRegions() {
@@ -405,7 +392,6 @@ public final class TerrainRegions implements RegionGraph {
         this.partialTileCount     = -1;
 
         this.stateHashKept = false;
-        this.stateHashSeed = 0L;
         this.stateHash     = 0L;
     }
 
@@ -602,10 +588,12 @@ public final class TerrainRegions implements RegionGraph {
         return this.centerVerticalFixed[regionIndex];
     }
 
+    /**
+     * @param tileIndex the row-major index in the fixed {@code 256}-column tile grid
+     * @return the region WORD of the tile, or {@code 0} outside the grid
+     */
     int getTileRegion(long tileIndex) {
-        Objects.checkIndex(tileIndex, this.tileRegions.length);
-
-        return Short.toUnsignedInt(this.tileRegions[(int) tileIndex]);
+        return tileIndex < 0 || tileIndex >= this.tileRegions.length ? 0 : Short.toUnsignedInt(this.tileRegions[(int) tileIndex]);
     }
 
     void setTileRegion(int tileIndex, int region) {
@@ -749,114 +737,95 @@ public final class TerrainRegions implements RegionGraph {
     }
 
     /**
-     * Mixes the tile regions, the regions, the split tiles and the neighbor lists into a state hash in a fixed field order, independent of the
-     * saved layout. The result for the last preceding hash is kept until the regions change, which happens only while they are built or read
+     * Mixes the state of the regions into the state hash: the hash of the tile regions, the regions, the split tiles and the neighbor lists in a
+     * fixed field order, independent of the saved layout. It is kept until the regions change, which happens only while they are built or read
      * ({@link #readSaveData}).
      *
-     * @param hash the preceding state hash
-     * @return the hash including the tile, region, split tile and neighbor state
+     * @param hash the hash being computed
      */
-    public long computeStateHash(long hash) {
-        if (!this.stateHashKept || this.stateHashSeed != hash) {
-            this.stateHash     = this.mixStateHash(hash);
-            this.stateHashSeed = hash;
+    public void contributeStateHash(@NotNull StateHash hash) {
+        if (!this.stateHashKept) {
+            this.stateHash     = this.computeFieldHash();
             this.stateHashKept = true;
         }
 
-        return this.stateHash;
+        hash.mixLong(this.stateHash);
     }
 
     /**
-     * Mixes the values of {@link #computeStateHash} in its order.
+     * Computes the hash of the values {@link #contributeStateHash} mixes, in its order.
      *
-     * @param hash the preceding state hash
-     * @return the hash including the tile, region, split tile and neighbor state
+     * @return the hash of the tile, region, split tile and neighbor state
      */
-    private long mixStateHash(long hash) {
-        hash = mix(hash, this.regionCount);
-        hash = mix(hash, this.partialTileCount);
+    private long computeFieldHash() {
+        StateHash hash = new StateHash();
+
+        hash.mix(this.regionCount);
+        hash.mix(this.partialTileCount);
 
         for (short value : this.tileRegions) {
-            hash = mix(hash, value);
+            hash.mix(value);
         }
 
         for (short value : this.terrainTypes) {
-            hash = mix(hash, value);
+            hash.mix(value);
         }
 
         for (short value : this.components) {
-            hash = mix(hash, value);
+            hash.mix(value);
         }
 
         for (short value : this.tileCounts) {
-            hash = mix(hash, value);
+            hash.mix(value);
         }
 
-        for (byte value : this.walkableNeighborCounts) {
-            hash = mix(hash, value);
-        }
-
-        for (byte value : this.neighborCounts) {
-            hash = mix(hash, value);
-        }
-
-        for (int value : this.centerHorizontalFixed) {
-            hash = mix(hash, value);
-        }
-
-        for (int value : this.centerVerticalFixed) {
-            hash = mix(hash, value);
-        }
+        hash.mixBytes(this.walkableNeighborCounts, 0, this.walkableNeighborCounts.length);
+        hash.mixBytes(this.neighborCounts, 0, this.neighborCounts.length);
+        hash.mixInts(this.centerHorizontalFixed, 0, this.centerHorizontalFixed.length);
+        hash.mixInts(this.centerVerticalFixed, 0, this.centerVerticalFixed.length);
 
         for (short value : this.leftBounds) {
-            hash = mix(hash, value);
+            hash.mix(value);
         }
 
         for (short value : this.upperBounds) {
-            hash = mix(hash, value);
+            hash.mix(value);
         }
 
         for (short value : this.rightBounds) {
-            hash = mix(hash, value);
+            hash.mix(value);
         }
 
         for (short value : this.lowerBounds) {
-            hash = mix(hash, value);
+            hash.mix(value);
         }
 
-        for (byte value : this.neighboringComponentCounts) {
-            hash = mix(hash, value);
-        }
-
-        for (byte value : this.zeroNeighborCounts) {
-            hash = mix(hash, value);
-        }
+        hash.mixBytes(this.neighboringComponentCounts, 0, this.neighboringComponentCounts.length);
+        hash.mixBytes(this.zeroNeighborCounts, 0, this.zeroNeighborCounts.length);
 
         for (short value : this.inlineNeighborRegions) {
-            hash = mix(hash, value);
+            hash.mix(value);
         }
 
         for (short value : this.partialTileMasks) {
-            hash = mix(hash, value);
+            hash.mix(value);
         }
 
         for (short value : this.partialFirstRegions) {
-            hash = mix(hash, value);
+            hash.mix(value);
         }
 
         for (short value : this.partialSecondRegions) {
-            hash = mix(hash, value);
+            hash.mix(value);
         }
 
         for (short value : this.sharedNeighborRegions) {
-            hash = mix(hash, value);
+            hash.mix(value);
         }
 
-        for (int value : this.neighborStarts) {
-            hash = mix(hash, value);
-        }
+        hash.mixInts(this.neighborStarts, 0, this.neighborStarts.length);
 
-        return hash;
+        return hash.getValue();
     }
 
     /**

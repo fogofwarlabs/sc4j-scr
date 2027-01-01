@@ -1,5 +1,8 @@
 package org.fogofwarlabs.sc4j.scr.game.trigger;
 
+import org.fogofwarlabs.sc4j.engine.simulation.StatePart;
+import org.jetbrains.annotations.NotNull;
+
 /**
  * Tracks a Transmission portrait's one-shot host-clock timer.
  * <p>
@@ -7,7 +10,7 @@ package org.fogofwarlabs.sc4j.scr.game.trigger;
  * caller applies the portrait callback. Host-clock timing is presentation state; headless playback uses recorded wait
  * completion events instead.
  */
-public final class TransmissionPortraitTimer {
+public final class TransmissionPortraitTimer implements StatePart {
     private boolean armed;
     private int start;
     private int interval;
@@ -62,5 +65,25 @@ public final class TransmissionPortraitTimer {
         this.armed = false;
 
         return true;
+    }
+
+    /**
+     * Saves the current values, between two ticks.
+     * <p>
+     * Saves the running timer with its start time.
+     *
+     * @return the saved values
+     */
+    @Override
+    public StatePart.@NotNull SavedValues saveValues() {
+        boolean savedArmed = this.armed;
+        int savedStart = this.start;
+        int savedInterval = this.interval;
+
+        return () -> {
+            this.armed    = savedArmed;
+            this.start    = savedStart;
+            this.interval = savedInterval;
+        };
     }
 }

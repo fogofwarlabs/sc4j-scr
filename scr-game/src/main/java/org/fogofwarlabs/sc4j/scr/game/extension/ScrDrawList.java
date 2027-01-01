@@ -8,7 +8,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.Arrays;
 
 /**
- * The shapes, texts and pictures a plugin draws over the game ({@link ScrGamePlugin#findDrawList()}), in four spaces: the game screen above the
+ * The shapes, texts and pictures a plugin draws over the game ({@link ScrOverlayPlugin#findDrawList()}), in four spaces: the game screen above the
  * console, the map above the units and below the console, the map above the terrain and below the units, and the map on the minimap. Each space
  * keeps its commands in the order they were added, which is the order they are drawn. Coordinates are floats; colours are packed
  * {@code 0xAARRGGBB} with straight alpha.

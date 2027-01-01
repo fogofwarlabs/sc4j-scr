@@ -4,12 +4,11 @@ import org.fogofwarlabs.sc4j.engine.client.ui.definition.DialogDefinition;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.ScrDialog;
 import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceProvider;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrDialogImportUtils;
-import org.fogofwarlabs.sc4j.scr.game.extension.ScrGamePlugin;
 import org.fogofwarlabs.sc4j.scr.game.extension.ScrNetworkRequester;
+import org.fogofwarlabs.sc4j.scr.game.extension.ScrWaitDialogPlugin;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.presentation.TimerTextUtils;
 import org.fogofwarlabs.sc4j.scr.game.session.WaitingPlayer;
-import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.LocalInterfaceState;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -20,7 +19,6 @@ import java.util.Locale;
 
 /**
  * Updates the waiting-for-players dialog from the transport countdown and overdue player names.
- * While open it publishes the countdown to local interface state. Closing after a wait records the supplied host clock.
  * Drop Players is enabled while a person may drop an overdue player, which the native transport allows at zero; a press of it, or of another
  * control a mod adds to the dialog through its overlay of the dialog file ({@link ScrDialogImportUtils}), goes through {@link #press}.
  */
@@ -39,7 +37,7 @@ public final class NetworkWaitDialog {
 
     /**
      * Describes the name lines of the awaited players: the line of the first game plugin in extension order that has one
-     * ({@link ScrGamePlugin#findWaitingPlayerText}), otherwise the player's name.
+     * ({@link ScrWaitDialogPlugin#findWaitingPlayerText}), otherwise the player's name.
      *
      * @param players the awaited players
      * @param plugins the game's plugins
@@ -47,7 +45,7 @@ public final class NetworkWaitDialog {
      * @return the lines in the players' order
      */
     public static @NotNull List<@NotNull String> describePlayers(@NotNull List<@NotNull WaitingPlayer> players,
-                                                                 @NotNull ScrGamePlugin @NotNull [] plugins, @NotNull Locale target) {
+                                                                 @NotNull ScrWaitDialogPlugin @NotNull [] plugins, @NotNull Locale target) {
         List<String> lines = new ArrayList<>(players.size());
 
         for (WaitingPlayer player : players) {
@@ -95,21 +93,21 @@ public final class NetworkWaitDialog {
 
     /**
      * Runs the press of a dialog control: Drop Players presses the requester's drop ({@link ScrNetworkRequester#dropWaitingPlayers()}); any
-     * other control goes to the game plugins in extension order until one consumes it ({@link ScrGamePlugin#onWaitDialogPress}).
+     * other control goes to the game plugins in extension order until one consumes it ({@link ScrWaitDialogPlugin#onWaitDialogPress}).
      *
      * @param control   the pressed control's ID
      * @param plugins   the game's plugins
      * @param requester the network actions of the local player
      * @return {@code true} if Drop Players or a plugin took the press, {@code false} otherwise
      */
-    public boolean press(int control, @NotNull ScrGamePlugin @NotNull [] plugins, @NotNull ScrNetworkRequester requester) {
+    public boolean press(int control, @NotNull ScrWaitDialogPlugin @NotNull [] plugins, @NotNull ScrNetworkRequester requester) {
         if (control == DROP) {
             requester.dropWaitingPlayers();
 
             return true;
         }
 
-        for (ScrGamePlugin plugin : plugins) {
+        for (ScrWaitDialogPlugin plugin : plugins) {
             if (plugin.onWaitDialogPress(control, requester)) {
                 return true;
             }
@@ -124,23 +122,13 @@ public final class NetworkWaitDialog {
      * @param countdown the countdown in seconds, {@code -1} while turns arrive
      * @param droppable whether a person may drop an overdue player, which enables Drop Players
      * @param players   the names of the players waited for
-     * @param local     the game's local interface state
-     * @param hostClock the host clock in milliseconds
      */
-    public void update(int countdown, boolean droppable, @NotNull List<String> players, @NotNull LocalInterfaceState local, int hostClock) {
-        if (countdown < 0) {
-            if (this.open) {
-                local.setStallStamp(hostClock);
-            }
+    public void update(int countdown, boolean droppable, @NotNull List<String> players) {
+        this.open = countdown >= 0;
 
-            this.open = false;
-
+        if (!this.open) {
             return;
         }
-
-        this.open = true;
-
-        local.setStallCountdown(countdown);
 
         for (int line = 0; line < NAME_LINES; line++) {
             this.dialog.requireControl(FIRST_NAME - line).setReplacedText(line < players.size() ? players.get(line) : "");

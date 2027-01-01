@@ -438,4 +438,52 @@ final class GameMapTest {
         Assertions.assertEquals(0x47, map.getTileId(2));
         Assertions.assertEquals(replacement, map.getTileFlags(2));
     }
+
+    @Test
+    void set_size_should_count_tiles_with_the_new_width_and_keep_the_pixel_bounds() {
+        int[] tiles = new int[SMALL_MAP_TILE_COUNT];
+        int[] flags = new int[SMALL_MAP_TILE_COUNT];
+
+        for (int index = 0; index < tiles.length; index++) {
+            tiles[index] = index + 1;
+            flags[index] = index + NUMBERED_TILE_FLAGS_BASE;
+        }
+
+        GameMap map = new GameMap(SMALL_MAP_WIDTH, SMALL_MAP_HEIGHT, 0, tiles, flags);
+
+        map.setSize(SMALL_MAP_WIDTH - 1, SMALL_MAP_HEIGHT + 2);
+
+        Assertions.assertTrue(map.isResized());
+        Assertions.assertEquals(SMALL_MAP_WIDTH - 1, map.getWidth());
+        Assertions.assertEquals(SMALL_MAP_HEIGHT + 2, map.getHeight());
+        Assertions.assertEquals(SMALL_MAP_PIXEL_WIDTH, map.getPixelWidth());
+        Assertions.assertEquals(SMALL_MAP_PIXEL_HEIGHT, map.getPixelHeight());
+
+        Assertions.assertEquals(SMALL_MAP_WIDTH, map.getTileId(0, 1), "the row starts one tile earlier");
+        Assertions.assertEquals(SMALL_MAP_WIDTH - 1 + NUMBERED_TILE_FLAGS_BASE, map.getTileFlags(0, 1));
+        Assertions.assertEquals(SMALL_MAP_WIDTH, map.getLoadedTileIndex(0, 1));
+
+        Assertions.assertEquals(0, map.getTileId(SMALL_MAP_TILE_COUNT), "the first tile past the map");
+        Assertions.assertEquals(UNUSED_TILE_FLAGS, map.getTileFlags(SMALL_MAP_TILE_COUNT));
+    }
+
+    @Test
+    void a_resized_map_should_ignore_tiles_outside_the_fixed_tile_arrays() {
+        GameMap map = new GameMap(SMALL_MAP_WIDTH, SMALL_MAP_HEIGHT, 0, new int[SMALL_MAP_TILE_COUNT], new int[SMALL_MAP_TILE_COUNT]);
+
+        map.initializeOverlayTiles();
+        map.setSize(ALL_ONES_WORD, ALL_ONES_WORD);
+
+        for (int tileIndex : new int[]{-1, FIXED_TILE_COUNT, Integer.MAX_VALUE}) {
+            map.replaceTerrain(tileIndex, HIGH_TERRAIN_TILE_ID, 0, 0);
+            map.restoreOverlayTileId(tileIndex, HIGH_TERRAIN_TILE_ID);
+            map.applyMask(tileIndex, 0);
+
+            Assertions.assertEquals(0, map.getTileId(tileIndex));
+            Assertions.assertEquals(0, map.getOverlayTileId(tileIndex));
+            Assertions.assertEquals(UNUSED_TILE_FLAGS, map.getTileFlags(tileIndex));
+        }
+
+        Assertions.assertEquals(UNUSED_TILE_FLAGS, map.getTileFlags(ALL_ONES_WORD - 1, ALL_ONES_WORD - 1));
+    }
 }

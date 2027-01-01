@@ -109,7 +109,7 @@ final class CameraPanDrag implements PointerDrag {
      */
     @Override
     public boolean release(@NotNull InputEvent event) {
-        return event.getButton() == this.button;
+        return event.findButton() == this.button;
     }
 
     /**

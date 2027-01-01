@@ -1,20 +1,18 @@
 package org.fogofwarlabs.sc4j.scr.client;
 
-import org.fogofwarlabs.sc4j.scr.game.extension.ScrGamePlugin;
-import org.fogofwarlabs.sc4j.scr.game.extension.ScrInputModifiers;
-import org.fogofwarlabs.sc4j.scr.game.extension.ScrKeyInput;
-import org.fogofwarlabs.sc4j.scr.game.extension.ScrMouseInput;
+import org.fogofwarlabs.sc4j.scr.game.extension.*;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.Arrays;
 
 /**
- * Delivers the local key and mouse button input of a running game to the game's plugins ({@link ScrGamePlugin#onKeyInput},
- * {@link ScrGamePlugin#onMouseInput}) in extension order until one consumes it. The caller decides which presses reach the plugins.
+ * Delivers the local key, mouse button and mouse wheel input of a running game to the game's plugins ({@link ScrInputPlugin#onKeyInput},
+ * {@link ScrInputPlugin#onMouseInput}, {@link ScrInputPlugin#onMouseWheelInput}) in extension order until one consumes it. The caller decides which
+ * presses and wheel movements reach the plugins.
  * <p>
  * A release is delivered when its press was, and a mouse release is withheld from the game when a plugin consumed its press. A key press while
  * the triggers pause the game, and its release, reach only the plugins that take keys then
- * ({@link ScrGamePlugin#isKeyInputTakenWhileTriggerPaused}).
+ * ({@link ScrInputPlugin#isKeyInputTakenWhileTriggerPaused}).
  */
 final class GamePluginInput {
     /**
@@ -67,13 +65,13 @@ final class GamePluginInput {
      * @param triggerPaused whether the triggers pause the game
      * @return {@code true} if a plugin consumed the press, {@code false} otherwise
      */
-    boolean pressKey(@NotNull ScrGamePlugin @NotNull [] plugins, int virtualKey, int modifiers, boolean triggerPaused) {
+    boolean pressKey(@NotNull ScrInputPlugin @NotNull [] plugins, int virtualKey, int modifiers, boolean triggerPaused) {
         this.deliveredKeys[virtualKey]     = true;
         this.triggerPausedKeys[virtualKey] = triggerPaused;
 
         ScrKeyInput input = new ScrKeyInput(virtualKey, true, modifiers);
 
-        for (ScrGamePlugin plugin : plugins) {
+        for (ScrInputPlugin plugin : plugins) {
             if ((!triggerPaused || plugin.isKeyInputTakenWhileTriggerPaused()) && plugin.onKeyInput(input)) {
                 return true;
             }
@@ -90,7 +88,7 @@ final class GamePluginInput {
      * @param virtualKey the Windows virtual-key code in {@code 0..0xFF}
      * @param modifiers  the held modifier keys ({@link ScrInputModifiers} bits)
      */
-    void releaseKey(@NotNull ScrGamePlugin @NotNull [] plugins, int virtualKey, int modifiers) {
+    void releaseKey(@NotNull ScrInputPlugin @NotNull [] plugins, int virtualKey, int modifiers) {
         if (!this.deliveredKeys[virtualKey]) {
             return;
         }
@@ -102,7 +100,7 @@ final class GamePluginInput {
 
         ScrKeyInput input = new ScrKeyInput(virtualKey, false, modifiers);
 
-        for (ScrGamePlugin plugin : plugins) {
+        for (ScrInputPlugin plugin : plugins) {
             if ((!triggerPaused || plugin.isKeyInputTakenWhileTriggerPaused()) && plugin.onKeyInput(input)) {
                 return;
             }
@@ -119,10 +117,10 @@ final class GamePluginInput {
      * @param mapY      the map Y under the pointer in map pixels
      * @return {@code true} if a plugin consumed the press, {@code false} otherwise
      */
-    boolean pressButton(@NotNull ScrGamePlugin @NotNull [] plugins, ScrMouseInput.@NotNull Button button, int modifiers, int mapX, int mapY) {
+    boolean pressButton(@NotNull ScrInputPlugin @NotNull [] plugins, ScrMouseInput.@NotNull Button button, int modifiers, int mapX, int mapY) {
         ScrMouseInput input = new ScrMouseInput(button, true, modifiers, mapX, mapY);
 
-        for (ScrGamePlugin plugin : plugins) {
+        for (ScrInputPlugin plugin : plugins) {
             if (plugin.onMouseInput(input)) {
                 this.buttonStates[button.ordinal()] = CONSUMED;
 
@@ -143,9 +141,9 @@ final class GamePluginInput {
      * @param modifiers the held modifier keys ({@link ScrInputModifiers} bits)
      * @param mapX      the map X under the pointer in map pixels
      * @param mapY      the map Y under the pointer in map pixels
-     * @return {@code true} if a plugin consumed the button's press, so the game does not see the release, {@code false} otherwise
+     * @return {@code true} if a plugin consumed the button's press, so the game does not receive the release, {@code false} otherwise
      */
-    boolean releaseButton(@NotNull ScrGamePlugin @NotNull [] plugins, ScrMouseInput.@NotNull Button button, int modifiers, int mapX, int mapY) {
+    boolean releaseButton(@NotNull ScrInputPlugin @NotNull [] plugins, ScrMouseInput.@NotNull Button button, int modifiers, int mapX, int mapY) {
         byte state = this.buttonStates[button.ordinal()];
 
         if (state == NOT_DELIVERED) {
@@ -156,7 +154,7 @@ final class GamePluginInput {
 
         ScrMouseInput input = new ScrMouseInput(button, false, modifiers, mapX, mapY);
 
-        for (ScrGamePlugin plugin : plugins) {
+        for (ScrInputPlugin plugin : plugins) {
             if (plugin.onMouseInput(input)) {
                 break;
             }
@@ -166,7 +164,29 @@ final class GamePluginInput {
     }
 
     /**
-     * Forgets the delivered presses for a new game.
+     * Delivers a mouse wheel movement to the plugins.
+     *
+     * @param plugins   the game's plugins in extension order
+     * @param delta     the movement in wheel notches, positive away from the user
+     * @param modifiers the held modifier keys ({@link ScrInputModifiers} bits)
+     * @param mapX      the map X under the pointer in map pixels
+     * @param mapY      the map Y under the pointer in map pixels
+     * @return {@code true} if a plugin consumed the movement, {@code false} otherwise
+     */
+    boolean turnWheel(@NotNull ScrInputPlugin @NotNull [] plugins, double delta, int modifiers, int mapX, int mapY) {
+        ScrMouseWheelInput input = new ScrMouseWheelInput(delta, modifiers, mapX, mapY);
+
+        for (ScrInputPlugin plugin : plugins) {
+            if (plugin.onMouseWheelInput(input)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Clears the delivered presses for a new game.
      */
     void reset() {
         Arrays.fill(this.deliveredKeys, false);

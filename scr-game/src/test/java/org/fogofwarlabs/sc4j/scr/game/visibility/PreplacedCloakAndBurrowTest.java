@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.visibility;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.scr.content.ScrTechIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
@@ -70,7 +71,7 @@ final class PreplacedCloakAndBurrowTest {
 
     @Test
     void preplaced_cloaked_heroes_start_cloaked_and_in_the_cloaked_list() throws IOException {
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             ReplayRuntime runtime = startReplay(gameData, GameTestResources.REPLAY_UMS_PYTHON_SIX_PLAYERS);
             Game game = runtime.getGame();
             int cloaked = 0;
@@ -115,7 +116,7 @@ final class PreplacedCloakAndBurrowTest {
 
     @Test
     void preplaced_burrowed_units_start_burrowed_and_cloaked() throws IOException {
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             ReplayRuntime runtime = startReplay(gameData, GameTestResources.REPLAY_UMS_MICRO_TOURNAMENT);
             Game game = runtime.getGame();
             int burrowed = 0;

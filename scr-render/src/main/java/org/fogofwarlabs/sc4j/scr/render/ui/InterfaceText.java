@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.scr.render.ui;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.text.Font;
 import org.fogofwarlabs.sc4j.engine.client.text.TextStyle;
+import org.fogofwarlabs.sc4j.scr.data.color.ColorTables;
 import org.fogofwarlabs.sc4j.scr.render.RenderAssets;
 import org.jetbrains.annotations.NotNull;
 
@@ -62,7 +63,8 @@ public final class InterfaceText {
      */
     public static final int LINE_GAP = 3;
     /**
-     * The colours of the game's text colour codes ({@code tfontgam}, {@link InterfaceFont#getCodeColor}).
+     * The colours of the game's text colour codes for text without a game ({@link InterfaceFont#getCodeColor}). The text of a game is drawn
+     * in the colours of its {@link ColorTables}.
      */
     public static final int @NotNull [] GAME_CODE_COLORS = createGameCodeColors();
 
@@ -191,48 +193,61 @@ public final class InterfaceText {
     }
 
     /**
-     * Draws a text into a rectangle with a starting colour code of the game table.
+     * Returns the colour of a text colour code; a code outside the table has the colour of code {@code 2}.
      *
-     * @param renderer  the interface renderer between {@code begin} and {@code end}
-     * @param transform the interface-to-screen transform
-     * @param font      the font
-     * @param text      the text; line and form feeds break lines
-     * @param left      the rectangle left
-     * @param top       the rectangle top
-     * @param width     the rectangle width; {@code 0} or less disables wrapping
-     * @param height    the rectangle height
-     * @param format    the format bits
-     * @param colorCode the starting colour code
-     * @param clip      whether drawing is limited to the rectangle
+     * @param codeColors the packed colours by code ({@code 32} entries)
+     * @param code       the code byte
+     * @return the packed {@code 0xRRGGBBAA} colour
+     */
+    public static int getCodeColor(int @NotNull [] codeColors, int code) {
+        return codeColors[code >= 0 && code < codeColors.length ? code : InterfaceFont.DEFAULT_COLOR_CODE];
+    }
+
+    /**
+     * Draws a text into a rectangle with a starting colour code.
+     *
+     * @param renderer   the interface renderer between {@code begin} and {@code end}
+     * @param transform  the interface-to-screen transform
+     * @param font       the font
+     * @param text       the text; line and form feeds break lines
+     * @param left       the rectangle left
+     * @param top        the rectangle top
+     * @param width      the rectangle width; {@code 0} or less disables wrapping
+     * @param height     the rectangle height
+     * @param format     the format bits
+     * @param colorCode  the starting colour code ({@link #getCodeColor})
+     * @param codeColors the packed colours by code ({@code 32} entries)
+     * @param clip       whether drawing is limited to the rectangle
      */
     public static void draw(@NotNull InterfaceRenderer renderer, @NotNull InterfaceTransform transform,
                             @NotNull InterfaceFont font, @NotNull String text,
                             float left, float top, float width, float height,
                             int format,
-                            int colorCode,
+                            int colorCode, int @NotNull [] codeColors,
                             boolean clip) {
-        drawColored(renderer, transform, font, text, left, top, width, height, format, InterfaceFont.getCodeColor(colorCode), GAME_CODE_COLORS, clip);
+        drawColored(renderer, transform, font, text, left, top, width, height, format, getCodeColor(codeColors, colorCode), codeColors, clip);
     }
 
     /**
      * Draws pre-broken lines from a pen position without wrapping or fitting, using the inclusive clip right.
      *
-     * @param renderer  the interface renderer between {@code begin} and {@code end}
-     * @param transform the interface-to-screen transform
-     * @param font      the font
-     * @param text      the text; line and form feeds break lines
-     * @param penX      the pen x
-     * @param penY      the pen y (first line top)
-     * @param clipRight the inclusive clip right the inline alignment codes align against
-     * @param format    the format bits
-     * @param colorCode the starting colour code
+     * @param renderer   the interface renderer between {@code begin} and {@code end}
+     * @param transform  the interface-to-screen transform
+     * @param font       the font
+     * @param text       the text; line and form feeds break lines
+     * @param penX       the pen x
+     * @param penY       the pen y (first line top)
+     * @param clipRight  the inclusive clip right the inline alignment codes align against
+     * @param format     the format bits
+     * @param colorCode  the starting colour code ({@link #getCodeColor})
+     * @param codeColors the packed colours by code ({@code 32} entries)
      */
     public static void drawUnwrapped(@NotNull InterfaceRenderer renderer, @NotNull InterfaceTransform transform,
                                      @NotNull InterfaceFont font, @NotNull String text,
                                      float penX, float penY, float clipRight,
                                      int format,
-                                     int colorCode) {
-        layout(renderer, transform, font, text, penX, penY, 0, 0, format, InterfaceFont.getCodeColor(colorCode), GAME_CODE_COLORS, false, clipRight);
+                                     int colorCode, int @NotNull [] codeColors) {
+        layout(renderer, transform, font, text, penX, penY, 0, 0, format, getCodeColor(codeColors, colorCode), codeColors, false, clipRight);
     }
 
     /**
@@ -264,25 +279,26 @@ public final class InterfaceText {
     /**
      * Draws one line from a pen position against the caller's inclusive clip right, without setting a clip.
      *
-     * @param renderer  the interface renderer between {@code begin} and {@code end}
-     * @param transform the interface-to-screen transform
-     * @param font      the font
-     * @param text      the line
-     * @param x         the pen x
-     * @param y         the pen y (line top)
-     * @param right     the inclusive clip right of the caller
-     * @param colorCode the starting colour code
+     * @param renderer   the interface renderer between {@code begin} and {@code end}
+     * @param transform  the interface-to-screen transform
+     * @param font       the font
+     * @param text       the line
+     * @param x          the pen x
+     * @param y          the pen y (line top)
+     * @param right      the inclusive clip right of the caller
+     * @param colorCode  the starting colour code ({@link #getCodeColor})
+     * @param codeColors the packed colours by code ({@code 32} entries)
      */
     public static void drawAt(@NotNull InterfaceRenderer renderer, @NotNull InterfaceTransform transform,
                               @NotNull InterfaceFont font, @NotNull String text,
                               float x, float y, float right,
-                              int colorCode) {
+                              int colorCode, int @NotNull [] codeColors) {
         String line = text.substring(0, findDrawnLength(text));
 
         if (!line.isEmpty()) {
-            TextStyle style = createStyle(transform, GAME_CODE_COLORS, true);
+            TextStyle style = createStyle(transform, codeColors, true);
 
-            drawLine(renderer, transform, font, line, x, y, right, InterfaceFont.getCodeColor(colorCode), style);
+            drawLine(renderer, transform, font, line, x, y, right, getCodeColor(codeColors, colorCode), style);
         }
     }
 
@@ -485,7 +501,7 @@ public final class InterfaceText {
      * @return the created {@link TextStyle} instance
      */
     private static @NotNull TextStyle createStyle(@NotNull InterfaceTransform transform, int @NotNull [] codeColors, boolean kerning) {
-        return TextStyle.builder().setColors(new InterfaceCodeColors(codeColors)).setKerning(kerning).setScale(transform.getScale()).build();
+        return new TextStyle.Builder().setColors(new InterfaceCodeColors(codeColors)).setKerning(kerning).setScale(transform.getScale()).build();
     }
 
     /**

@@ -2,20 +2,21 @@ package org.fogofwarlabs.sc4j.scr.game.replay;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
+import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayFile;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayHeader;
+import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayHeaderBuilder;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplaySettings;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
 import org.fogofwarlabs.sc4j.scr.game.map.StartingUnitLoader;
 import org.fogofwarlabs.sc4j.scr.game.movement.UnitMovement;
 import org.fogofwarlabs.sc4j.scr.game.order.UnitSelection;
+import org.fogofwarlabs.sc4j.scr.game.player.LocalPlayerIds;
 import org.fogofwarlabs.sc4j.scr.game.player.Player;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTypes;
 import org.fogofwarlabs.sc4j.scr.game.presentation.MusicRotation;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.PlayerSlots;
-import org.fogofwarlabs.sc4j.scr.game.state.GameCheats;
-import org.fogofwarlabs.sc4j.scr.game.state.RuntimeRandom;
-import org.fogofwarlabs.sc4j.scr.game.state.VictoryCondition;
+import org.fogofwarlabs.sc4j.scr.game.state.*;
 import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerContext;
 import org.fogofwarlabs.sc4j.scr.game.trigger.TransmissionPortraitTimer;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitCreationContext;
@@ -130,12 +131,13 @@ public final class ReplayInitialization {
     }
 
     /**
-     * Finds the first human player used by replay presentation.
+     * Finds the first human player: the local player of replay playback ({@link #getReplayLocalPlayer()}) and the player on whose start location the
+     * screen of a viewer starts ({@link #findStartScreenPlayer()}).
      *
      * @param header the replay header
      * @return the player slot, or the first non-playing slot when no player is human
      */
-    public static int findNativeReplayLocalPlayer(@NotNull ReplayHeader header) {
+    public static int findFirstHuman(@NotNull ReplayHeader header) {
         for (int player = 0; player < PlayerTable.PLAYABLE_PLAYER_SLOTS && player < header.getPlayers().size(); player++) {
             if (header.getPlayers().get(player).getType() == PlayerTypes.HUMAN) {
                 return player;
@@ -187,10 +189,14 @@ public final class ReplayInitialization {
     private final int localPlayer;
     private final int comparisonMask;
     private int triggerLocalPlayer;
-    private int localSelectionSlot;
+    private final @NotNull LocalPlayerIds localPlayerIds;
 
     private final @NotNull RuntimeRandom runtimeRandom;
     private final int musicPlayer;
+    /**
+     * The music rotation offset of the start ({@link MusicRotation#getRotation()}).
+     */
+    private final int rotation;
 
     private final @NotNull GameSpeed frameTiming;
     private final @NotNull UnitCreationContext creationContext;
@@ -198,6 +204,7 @@ public final class ReplayInitialization {
     private final int multiplayerSession;
     private int @Nullable [] teamSlotRaces;
     private int previousCheatFlags;
+    private @NotNull LastReplayHeader lastReplayHeader;
 
     /**
      * Creates a {@link ReplayInitialization} instance for a replay.
@@ -244,7 +251,7 @@ public final class ReplayInitialization {
         this.localPlayer        = this.live ? liveLocalPlayer : PlayerTable.PLAYABLE_PLAYER_SLOTS;
         this.comparisonMask     = this.live ? 1 << this.localPlayer : 0;
         this.triggerLocalPlayer = this.localPlayer;
-        this.localSelectionSlot = this.localPlayer;
+        this.localPlayerIds     = new LocalPlayerIds(this.localPlayer, this.localPlayer);
 
         if (header.getPlayers().size() < PlayerTable.PLAYABLE_PLAYER_SLOTS) {
             throw Exceptions.newIllegalArgumentException("The native replay header requires eight player records.");
@@ -273,15 +280,17 @@ public final class ReplayInitialization {
 
         this.runtimeRandom = runtimeRandom;
         this.musicPlayer   = musicPlayer;
+        this.rotation      = musicRotation.getRotation();
 
         this.frameTiming     = this.live
                                ? new GameSpeed(header.getSpeed(), 1, 0, speedOverrideIndex)
                                : GameSpeed.createPristineReplay(speedOverrideIndex);
-        this.creationContext = new UnitCreationContext(false, true, true, !this.live, this.localPlayer);
+        this.creationContext = new UnitCreationContext(false, true, true, !this.live, this.localPlayerIds);
 
         this.multiplayerSession = multiplayerSession;
         this.teamSlotRaces      = null;
         this.previousCheatFlags = 0;
+        this.lastReplayHeader   = new LastReplayHeader();
     }
 
     /**
@@ -313,7 +322,14 @@ public final class ReplayInitialization {
     }
 
     /**
-     * @return the local player of trigger evaluation: {@link #getLocalPlayer()} unless {@link #selectNativeReplayLocalPlayer()} chose the replay local player
+     * @return the local player of the session of replay playback: the first human ({@link #findFirstHuman}), player {@code 8} without one, {@code -1} in a live game
+     */
+    public int getReplayLocalPlayer() {
+        return this.live ? -1 : findFirstHuman(this.header);
+    }
+
+    /**
+     * @return the local player of trigger evaluation: {@link #getLocalPlayer()} unless {@link #selectReplayLocalPlayer()} chose the replay local player
      */
     public int getTriggerLocalPlayer() {
         return this.triggerLocalPlayer;
@@ -387,7 +403,8 @@ public final class ReplayInitialization {
                                                          localSelectionSlot);
         }
 
-        this.localSelectionSlot = localSelectionSlot;
+        this.localPlayerIds.setLocalHuman(localSelectionSlot);
+        this.localPlayerIds.restoreActive();
     }
 
     /**
@@ -417,49 +434,113 @@ public final class ReplayInitialization {
         this.previousCheatFlags = previousCheatFlags;
     }
 
+    /**
+     * Sets the header fields the last replay and the last game of the process left, which the header of a live game shows; all {@code 0}, as for
+     * the first game of a process, unless set. Call it before the game starts.
+     *
+     * @param lastReplayHeader the header fields of the process
+     */
+    public void setLastReplayHeader(@NotNull LastReplayHeader lastReplayHeader) {
+        this.lastReplayHeader = lastReplayHeader;
+    }
+
+    /**
+     * Creates the header section the running game shows ({@link GameContext#setGameHeaderSection}): the replay's own header in playback; in a
+     * live game that of the game without the saved flag and with the fields that no game start writes ({@link LastReplayHeader}).
+     *
+     * @param replay the replay, or the recording of the live game
+     * @return the header section, or {@code null} for a replay without one
+     */
+    public byte @Nullable [] createGameHeaderSection(@NotNull ReplayFile replay) {
+        byte[] section = replay.getHeaderSection();
+
+        if (this.live && section != null) {
+            section[ReplayHeaderBuilder.SAVED_FLAG_OFFSET] = 0;
+
+            this.lastReplayHeader.writeTo(section);
+        }
+
+        return section;
+    }
+
 
     /**
      * Finds the player whose start location the game start's screen is placed on.
      *
-     * @return the first human ({@link #findNativeReplayLocalPlayer}) of a replay or observer start ({@link #isReplayOrObserver()}), the local player otherwise
+     * @return the first human ({@link #findFirstHuman}) of a replay or observer start ({@link #isReplayOrObserver()}), the local player otherwise
      */
     public int findStartScreenPlayer() {
-        return this.isReplayOrObserver() ? findNativeReplayLocalPlayer(this.header) : this.localPlayer;
+        return this.isReplayOrObserver() ? findFirstHuman(this.header) : this.localPlayer;
     }
 
     /**
-     * Finds the race of the game music: the race of the human the start-up draws picked ({@link #getMusicPlayer()}). Without one it is the
-     * console race of the start: Terran for a replay or observer start ({@link #isReplayOrObserver()}), the local player's race otherwise.
+     * Finds the console race of a new game: Terran for a replay or observer start ({@link #isReplayOrObserver()}), otherwise the race of the
+     * local player's lobby slot, or of its player record in a game without a lobby.
      *
-     * @param playerTable the players of the game created from this initialization
-     * @return the music race, or {@link #NO_MUSIC_RACE} if the chosen player has no record
+     * @param game the game created from this initialization
+     * @return the console race the game starts with ({@link GameContext#setConsoleRace})
      */
-    public int findMusicRace(@NotNull PlayerTable playerTable) {
-        if (this.musicPlayer == NO_MUSIC_PLAYER && this.isReplayOrObserver()) {
+    public int findConsoleRace(@NotNull Game game) {
+        if (this.isReplayOrObserver()) {
             return VIEWER_CONSOLE_RACE;
         }
 
-        Player player = playerTable.getPlayer(this.musicPlayer == NO_MUSIC_PLAYER ? this.localPlayer : this.musicPlayer);
+        byte[] lobbyRaces = game.getGameContext().getLobbyRaces();
+        int roomSlot = game.getGameContext().getRoomSlot();
+
+        if (lobbyRaces != null && roomSlot < lobbyRaces.length) {
+            return Byte.toUnsignedInt(lobbyRaces[roomSlot]);
+        }
+
+        Player player = game.getPlayerTable().getPlayer(this.localPlayer);
+
+        return player == null ? VIEWER_CONSOLE_RACE : player.getRace();
+    }
+
+    /**
+     * Finds the race of the game music: the race of the human the start-up draws picked ({@link #getMusicPlayer()}), and without one the game's
+     * console race ({@link GameContext#getConsoleRace()}).
+     *
+     * @param game the game started from this initialization
+     * @return the music race, or {@link #NO_MUSIC_RACE} if the picked player has no record
+     */
+    public int findMusicRace(@NotNull Game game) {
+        if (this.musicPlayer == NO_MUSIC_PLAYER) {
+            return game.getGameContext().getConsoleRace();
+        }
+
+        Player player = game.getPlayerTable().getPlayer(this.musicPlayer);
 
         return player == null ? NO_MUSIC_RACE : player.getRace();
     }
 
     /**
-     * Makes the trigger evaluation of replay playback use the first human replay player ({@link #findNativeReplayLocalPlayer})
-     * instead of player {@code 8}: the trigger local-player branches (Display Text Message, Transmission, Play WAV, Center View,
+     * Finds the first track of the game music: the track of the music race ({@link #findMusicRace}) for the header's campaign mission and the
+     * music rotation of the start ({@link MusicRotation#findGameTrack}).
+     *
+     * @param game the game started from this initialization
+     * @return the track
+     */
+    public int findMusicTrack(@NotNull Game game) {
+        return MusicRotation.findGameTrack(this.findMusicRace(game), this.header.getCampaignMission(), this.rotation);
+    }
+
+    /**
+     * Makes the trigger evaluation of replay playback use the local player of the session ({@link #getReplayLocalPlayer()})
+     * instead of player {@code 8}: the trigger local-player branches (Display Text Message, Transmission, Center View,
      * Minimap Ping, leaderboards, the outcome display) then present that player's triggers, and a Transmission of that player
      * arms the wall-clock portrait timer ({@link TransmissionPortraitTimer}). Without this call the triggers use player
      * {@code 8} and need no host clock. Unit selection and unit creation keep the replay identity {@link #getLocalPlayer()}.
-     * Call it before the replay starts.
+     * A replay without a human keeps player {@code 8} and presents the triggers of no player. Call it before the replay starts.
      *
      * @throws IllegalStateException if this is a live game
      */
-    public void selectNativeReplayLocalPlayer() {
+    public void selectReplayLocalPlayer() {
         if (this.live) {
             throw Exceptions.newIllegalStateException("A live game already uses its human as local player.");
         }
 
-        this.triggerLocalPlayer = findNativeReplayLocalPlayer(this.header);
+        this.triggerLocalPlayer = this.getReplayLocalPlayer();
     }
 
     /**
@@ -510,6 +591,6 @@ public final class ReplayInitialization {
             teamSize = StartingUnitLoader.TeamStart.resolveTeamSize(this.header.getSettings().getTeamsEnabled());
         }
 
-        return new UnitSelection(unitPool, true, teamSize, this.localSelectionSlot);
+        return new UnitSelection(unitPool, true, teamSize, this.localPlayerIds);
     }
 }

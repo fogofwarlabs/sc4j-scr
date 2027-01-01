@@ -1,14 +1,12 @@
 package org.fogofwarlabs.sc4j.scr.game.trigger.eud.region;
 
-import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicRegion;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * The classic replay flag, a four-byte host region over the game's replay DWORD: {@code 1} while a replay plays,
- * {@code 0} otherwise. Playback mode controls local presentation, so a write that changes a byte throws
- * {@link UnsupportedOperationException}.
+ * The classic replay flag, a four-byte host region over the game's replay DWORD ({@link Game#getReplayFlag()}): {@code 1} while a replay plays,
+ * {@code 0} otherwise. A nonzero write makes the game's rules take a live game for a replay ({@link Game#isReplayPlayback()}).
  */
 public final class ClassicReplayFlagRegion implements ClassicRegion {
     /**
@@ -59,7 +57,7 @@ public final class ClassicReplayFlagRegion implements ClassicRegion {
      */
     @Override
     public int readByte(int offset) {
-        return offset == 0 && this.world.isReplayPlayback() ? 1 : 0;
+        return this.world.getReplayFlag() >>> offset * Byte.SIZE & BYTE_MASK;
     }
 
     /**
@@ -67,14 +65,11 @@ public final class ClassicReplayFlagRegion implements ClassicRegion {
      *
      * @param offset the byte offset, below {@link #getSize()}
      * @param value  the byte value in the low eight bits
-     * @throws UnsupportedOperationException if the write changes the byte
      */
     @Override
     public void writeByte(int offset, int value) {
-        if ((value & BYTE_MASK) != this.readByte(offset)) {
-            throw Exceptions.newUnsupportedOperationException("EUD write of {0} to the replay flag {1} is not represented.",
-                                                              String.format("0x%02X", value & BYTE_MASK),
-                                                              String.format("0x%08X", BASE + offset));
-        }
+        int shift = offset * Byte.SIZE;
+
+        this.world.setReplayFlag(this.world.getReplayFlag() & ~(BYTE_MASK << shift) | (value & BYTE_MASK) << shift);
     }
 }

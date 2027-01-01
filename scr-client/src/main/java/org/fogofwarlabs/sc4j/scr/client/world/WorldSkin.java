@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.client.world;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.scr.data.format.casc.AssetResolver;
 import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceProvider;
 import org.fogofwarlabs.sc4j.scr.render.ClassicSceneRenderer;
 import org.fogofwarlabs.sc4j.scr.render.WorldRenderer;
@@ -83,6 +84,15 @@ public final class WorldSkin {
     }
 
     /**
+     * @return the graphics mode of the scene backend that draws: the SD graphics until the HD backend has preloaded
+     */
+    public AssetResolver.@NotNull AssetSet getDrawnAssetSet() {
+        HdRenderAssets.Quality selected = this.quality;
+
+        return selected == null || this.hdScene == null || this.hdScene.isPreloading() ? AssetResolver.AssetSet.SD : selected.getAssetSet();
+    }
+
+    /**
      * @return {@code true} if an HD quality is selected and its scene backend is not open yet, {@code false} otherwise
      */
     public boolean isHdScenePending() {
@@ -91,17 +101,16 @@ public final class WorldSkin {
 
 
     /**
-     * Returns the SD scene backend for the renderer, creating it again for the loaded map when the renderer changed.
+     * Returns the SD scene backend for the renderer, creating it again when the renderer changed.
      *
      * @param renderer  the world renderer in use
      * @param resources the game's resources, which the backend reads its images from (with the images the mods add)
-     * @param tileset   the loaded map's tileset
      * @return the SD scene backend
      */
-    public @NotNull ClassicSceneRenderer prepareClassicScene(@NotNull WorldRenderer renderer, @NotNull ScrResourceProvider resources, int tileset) {
+    public @NotNull ClassicSceneRenderer prepareClassicScene(@NotNull WorldRenderer renderer, @NotNull ScrResourceProvider resources) {
         if (this.classicScene == null || !this.classicScene.isDrawingWith(renderer)) {
             this.closeClassicScene();
-            this.classicScene = new ClassicSceneRenderer(renderer, resources, tileset);
+            this.classicScene = new ClassicSceneRenderer(renderer, resources);
         }
 
         return this.classicScene;
@@ -109,27 +118,25 @@ public final class WorldSkin {
 
     /**
      * Opens the HD scene backend of the selected quality for the loaded map and starts the preload of its terrain, which the caller advances
-     * ({@link HdSceneRenderer#continuePreload}) before the scene draws.
+     * ({@link HdSceneRenderer#continuePreload}) before the scene draws. Images missing from the preload stream in.
      *
      * @param renderer      the world renderer in use
      * @param tilesetAssets the HD assets of the map's tileset
      * @param images        the HD image set of the selected quality
      * @param tileIds       the tile IDs of the loaded map by row-major tile index ({@link ScrGameView#createTileReader})
      * @param lighting      whether HD lighting is on
-     * @param streaming     whether images missing from the preload stream in; a screenshot run waits for every image instead
      * @return the opened HD scene backend, preloading
      * @throws IOException if the HD backend cannot read its assets
      */
     public @NotNull HdSceneRenderer openHdScene(@NotNull WorldRenderer renderer,
                                                 @NotNull HdRenderAssets tilesetAssets, @NotNull HdImageSet images,
                                                 @NotNull IntUnaryOperator tileIds,
-                                                boolean lighting, boolean streaming) throws IOException {
+                                                boolean lighting) throws IOException {
         HdSceneRenderer scene = new HdSceneRenderer(renderer, tilesetAssets, images);
 
         try {
             scene.setLightingEnabled(lighting);
             scene.setLightingDebugView(Math.max(this.lightingDebugView, 0));
-            scene.setStreaming(streaming);
 
             scene.startPreload(tileIds);
         } catch (RuntimeException exception) {

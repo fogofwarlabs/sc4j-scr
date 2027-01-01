@@ -332,7 +332,7 @@ public final class ComputerResources {
         GameMap map = this.game.getMap();
 
         return index.findNearest(unit,
-                                 0, 0, (short) (map.getWidth() * TerrainTileset.TILE_SIZE), (short) (map.getHeight() * TerrainTileset.TILE_SIZE),
+                                 0, 0, (short) map.getPixelWidth(), (short) map.getPixelHeight(),
                                  candidate -> {
                                      if (candidate.getOwnerIndex() != unit.getOwnerIndex() || !this.game.getComputerUnits().isWorker(candidate) ||
                                          (candidate.getStatus() & UnitStatusFlags.LOADED) != 0) {
@@ -413,7 +413,7 @@ public final class ComputerResources {
         GameMap map = this.game.getMap();
 
         return index.findNearest(positionX, positionY,
-                                 0, 0, (short) (map.getWidth() * TerrainTileset.TILE_SIZE), (short) (map.getHeight() * TerrainTileset.TILE_SIZE),
+                                 0, 0, (short) map.getPixelWidth(), (short) map.getPixelHeight(),
                                  candidate -> (this.game.requireGameData().getBaseType(candidate) == type || type == ScrUnitIds.NONE) &&
                                               this.game.getComputerUnits().isEnemy(unit.getOwnerIndex(), candidate));
     }
@@ -437,7 +437,7 @@ public final class ComputerResources {
         GameMap map = this.game.getMap();
 
         return index.findNearest(positionX, positionY,
-                                 0, 0, (short) (map.getWidth() * TerrainTileset.TILE_SIZE), (short) (map.getHeight() * TerrainTileset.TILE_SIZE),
+                                 0, 0, (short) map.getPixelWidth(), (short) map.getPixelHeight(),
                                  candidate -> (candidate.getStatus() & UnitStatusFlags.DISABLED) != 0 && candidate.getOwnerIndex() == owner);
     }
 
@@ -483,7 +483,7 @@ public final class ComputerResources {
         GameMap map = this.game.getMap();
 
         return index.findNearest(unit,
-                                 0, 0, (short) (map.getWidth() * TerrainTileset.TILE_SIZE), (short) (map.getHeight() * TerrainTileset.TILE_SIZE),
+                                 0, 0, (short) map.getPixelWidth(), (short) map.getPixelHeight(),
                                  accept);
     }
 

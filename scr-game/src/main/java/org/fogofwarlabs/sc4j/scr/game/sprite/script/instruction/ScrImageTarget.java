@@ -149,7 +149,7 @@ public final class ScrImageTarget implements Animated {
      * @throws IllegalStateException if no update runs
      */
     @Override
-    public @Nullable VisualType getVisualType() {
+    public @Nullable VisualType findVisualType() {
         return this.getImage().getType();
     }
 

@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.replay;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.engine.command.CommandInput;
 import org.fogofwarlabs.sc4j.engine.command.CommandSink;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
@@ -7,6 +8,7 @@ import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
+import org.fogofwarlabs.sc4j.scr.data.color.ColorTables;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayCommand;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayCommandIds;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayFile;
@@ -60,6 +62,12 @@ final class ReplayCommandExecutorTest {
     private static final int TARGET_PAST_END = 500;
     private static final int TARGET_BEFORE_END = 5;
     private static final int TARGET_NEGATIVE = -1;
+
+    /**
+     * A palette entry that is written while the game runs, and its value.
+     */
+    private static final int WRITTEN_ENTRY = 0x6F;
+    private static final int WRITTEN_COLOR = 0x00FF00FF;
 
     /**
      * The network player ID of the fixture's player 0, which the tested commands carry as their issuer, and the network player ID of a teammate.
@@ -155,7 +163,7 @@ final class ReplayCommandExecutorTest {
      */
     @BeforeAll
     static void loadGameData() throws IOException {
-        gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute());
+        gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute());
     }
 
     /**
@@ -1120,13 +1128,19 @@ final class ReplayCommandExecutorTest {
         Assertions.assertEquals(0, notices.getFirst().getSlot());
         Assertions.assertEquals(INITIAL_PAUSES, notices.getFirst().getPausesLeft());
 
+        ColorTables colors = state.getInterfaceLink().getColorTables();
+
+        colors.setPaletteDword(WRITTEN_ENTRY, WRITTEN_COLOR);
+
         playbackPaused[0] = false;
         executor.execute(state, pause);
 
         Assertions.assertFalse(playbackPaused[0]);
+        Assertions.assertEquals(0, colors.getShownPaletteDword(WRITTEN_ENTRY), "a pause leaves the shown palette");
 
         executor.execute(state, resume);
 
+        Assertions.assertEquals(WRITTEN_COLOR, colors.getShownPaletteDword(WRITTEN_ENTRY), "the resume shows the palette");
         Assertions.assertEquals(0, triggers.getPhaseGate());
         Assertions.assertFalse(playbackPaused[0]);
 
@@ -1144,8 +1158,10 @@ final class ReplayCommandExecutorTest {
 
         // Resume without a pause changes nothing.
         playbackPaused[0] = false;
+        colors.setPaletteDword(WRITTEN_ENTRY, 0);
         executor.execute(state, resume);
 
+        Assertions.assertEquals(WRITTEN_COLOR, colors.getShownPaletteDword(WRITTEN_ENTRY));
         Assertions.assertEquals(0, triggers.getPhaseGate());
         Assertions.assertFalse(playbackPaused[0]);
     }

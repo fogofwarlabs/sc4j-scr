@@ -50,6 +50,10 @@ public final class ProductionQueueCommands {
         org.fogofwarlabs.sc4j.engine.game.Game engineGame = this.game.getEngineGame();
         QueueEntry entry = ScrProductionSystem.of(engineGame).createCommandEntry(unit, slot);
 
-        return engineGame.getPlayerActions().cancelTraining(request, entry).isAllowed();
+        boolean cancelled = engineGame.getPlayerActions().cancelTraining(request, entry).isAllowed();
+
+        this.game.getInterfaceLink().requestDisplayRefresh();
+
+        return cancelled;
     }
 }

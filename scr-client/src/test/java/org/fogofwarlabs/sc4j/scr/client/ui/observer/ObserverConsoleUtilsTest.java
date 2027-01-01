@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.client.ui.observer;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.scr.client.ui.console.ConsoleLayout;
 import org.fogofwarlabs.sc4j.scr.client.ui.console.DialogLayout;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
@@ -46,7 +47,7 @@ final class ObserverConsoleUtilsTest {
     @RequiresInstallation
     @Test
     void minimap_lies_inside_its_drawn_frame_with_and_without_the_timer() throws IOException {
-        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (CascStorage storage = CascStorage.open(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             ScrResourceProvider resources = ScrResourceProvider.borrow(storage);
             InterfaceAssets assets = InterfaceAssets.load(resources, 0);
             ConsoleLayout replay = ConsoleLayout.load(resources, 0, true);

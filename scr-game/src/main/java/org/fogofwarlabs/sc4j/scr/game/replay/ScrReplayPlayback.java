@@ -118,8 +118,8 @@ public final class ScrReplayPlayback implements GamePlayback {
      * @throws IllegalArgumentException if the factory has no map of the replay
      * @throws IOException              if the replay's start does not fit the game
      * @implSpec Creates the game from the setup of a new replay session and runs the replay's startup on it ({@link ReplayRuntime#start}) as
-     *         setup ticks of its simulation. A failed start and the close of a created start ({@link ReplayStart#close()}) close the simulation
-     *         plugins of the game ({@link Game#closeSimulationPlugins()}).
+     *         setup ticks of its simulation. A failed start and the close of a created start ({@link ReplayStart#close()}) close the game
+     *         ({@link org.fogofwarlabs.sc4j.engine.game.Game#close()}).
      */
     @Override
     public @NotNull ReplayStart createStart(@NotNull GameFactory games) throws IOException {
@@ -144,7 +144,7 @@ public final class ScrReplayPlayback implements GamePlayback {
             return runtime.createStart();
         } catch (IOException | RuntimeException | Error exception) {
             try {
-                world.closeSimulationPlugins();
+                world.getEngineGame().close();
             } catch (RuntimeException closeFailure) {
                 exception.addSuppressed(closeFailure);
             }

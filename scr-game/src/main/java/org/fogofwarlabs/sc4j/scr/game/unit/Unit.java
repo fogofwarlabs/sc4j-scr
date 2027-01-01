@@ -2,13 +2,10 @@ package org.fogofwarlabs.sc4j.scr.game.unit;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.column.IntColumn;
-import org.fogofwarlabs.sc4j.engine.content.type.ContentType;
 import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
 import org.fogofwarlabs.sc4j.engine.entity.Entity;
 import org.fogofwarlabs.sc4j.engine.entity.UnitLifecycleState;
-import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
-import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotBuffer;
 import org.fogofwarlabs.sc4j.scr.content.ScrNativeIds;
@@ -195,14 +192,14 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit impleme
      */
     private static final int RANK_INCREASE_SHIFT = 16;
     /**
+     * The mask of the three classic event bytes.
+     */
+    private static final int CLASSIC_EVENT_BYTES_MASK = 0xFFFFFF;
+    /**
      * The masks of a BYTE and a WORD field.
      */
     private static final int BYTE_MASK = 0xFF;
     private static final int WORD_MASK = 0xFFFF;
-    /**
-     * The multiplier of the state hash.
-     */
-    private static final int STATE_HASH_MULTIPLIER = 31;
     /**
      * The high byte of a WORD.
      */
@@ -773,7 +770,7 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit impleme
     }
 
     /**
-     * @return the kill count integer; left out of the SC:R unit hash ({@link #computeStateHash(long)})
+     * @return the kill count BYTE; machine state, which only the full state hash holds
      */
     public int getKillCount() {
         return this.pool.getKillCounts().get(this.getIndex());
@@ -782,10 +779,10 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit impleme
     /**
      * Sets the kill count.
      *
-     * @param value the kill count integer, kept without narrowing
+     * @param value the kill count, truncated to a BYTE
      */
     public void setKillCount(int value) {
-        this.pool.getKillCounts().set(this.getIndex(), value);
+        this.pool.getKillCounts().set(this.getIndex(), value & BYTE_MASK);
     }
 
     /**
@@ -1464,8 +1461,8 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit impleme
     }
 
     /**
-     * Returns the four classic event bytes. The unit initializer clears them, so they hold {@code 0} unless an EUD write stored a value; the
-     * third byte is the rank increase ({@link #getRankIncrease()}).
+     * Returns the three classic event bytes, which the kill count follows. The unit initializer clears them, so they hold {@code 0} unless an EUD
+     * write stored a value; the third byte is the rank increase ({@link #getRankIncrease()}).
      *
      * @return the classic event bytes
      */
@@ -1474,12 +1471,12 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit impleme
     }
 
     /**
-     * Sets the four classic event bytes.
+     * Sets the three classic event bytes.
      *
-     * @param value the bytes as a little-endian DWORD
+     * @param value the bytes in little-endian order, truncated to three bytes
      */
     public void setClassicEventBytes(int value) {
-        this.pool.getClassicEventBytes().set(this.getIndex(), value);
+        this.pool.getClassicEventBytes().set(this.getIndex(), value & CLASSIC_EVENT_BYTES_MASK);
     }
 
     /**
@@ -3485,201 +3482,6 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit impleme
     @Override
     public boolean canCaptureConcurrently() {
         return true;
-    }
-
-    /**
-     * Mixes this part of the simulation state into the hash: the position, the owner, the type
-     * ({@link ContentType#hashOf}), the lifecycle state and the release time.
-     * <p>
-     * After them, mixes the SC:R unit hash of {@link #computeStateHash(long)}, started from {@code 0}.
-     *
-     * @param hash  the hash being computed
-     * @param scope the scope of the pass, {@link StateScope#SHARED} for the shared state hash or {@link StateScope#MACHINE} for the full one
-     */
-    @Override
-    public void contributeStateHash(@NotNull StateHash hash, @NotNull StateScope scope) {
-        super.contributeStateHash(hash, scope);
-
-        hash.mixLong(this.computeStateHash(0L));
-    }
-
-    /**
-     * Mixes the simulation fields and links of the unit into a state hash. A sprite link mixes only whether it names a sprite, as the sprite pool is
-     * of the machine's scope. The unit pool columns of the machine's scope stay out ({@link StateScope#MACHINE}): the button set, the wireframe
-     * randomizer, the secondary-order position and the classic event bytes; the full state hash holds them through the unit pool.
-     *
-     * @param hash the preceding state hash
-     * @return the hash including the unit state
-     */
-    public long computeStateHash(long hash) {
-        hash = STATE_HASH_MULTIPLIER * hash + this.pool.getPreviousPsiProviders().get(this.getIndex());
-        hash = STATE_HASH_MULTIPLIER * hash + this.pool.getNextPsiProviders().get(this.getIndex());
-        hash = STATE_HASH_MULTIPLIER * hash + (this.pool.getPsiFieldSprites().get(this.getIndex()) == UnitObjectLinks.NONE ? 0 : 1);
-        hash = STATE_HASH_MULTIPLIER * hash + this.getUnitId();
-        hash = STATE_HASH_MULTIPLIER * hash + this.getOwnerIndex();
-        hash = STATE_HASH_MULTIPLIER * hash + this.getPositionX();
-        hash = STATE_HASH_MULTIPLIER * hash + this.getPositionY();
-        hash = STATE_HASH_MULTIPLIER * hash + this.getHitPoints();
-        hash = STATE_HASH_MULTIPLIER * hash + this.getShieldPoints();
-        hash = STATE_HASH_MULTIPLIER * hash + this.getResources();
-        hash = STATE_HASH_MULTIPLIER * hash + this.getTargetResourceX();
-        hash = STATE_HASH_MULTIPLIER * hash + this.getTargetResourceY();
-        hash = STATE_HASH_MULTIPLIER * hash + this.pool.getTargetResourceUnits().get(this.getIndex());
-        hash = STATE_HASH_MULTIPLIER * hash + this.getResourceBeingGatheredByte();
-        hash = STATE_HASH_MULTIPLIER * hash + this.pool.getGatherTargets().get(this.getIndex());
-        hash = STATE_HASH_MULTIPLIER * hash + this.getGatheringResourceByte();
-        hash = STATE_HASH_MULTIPLIER * hash + this.getCarriedResourceAmount();
-        hash = STATE_HASH_MULTIPLIER * hash + this.pool.getFirstGatheringWorkers().get(this.getIndex());
-        hash = STATE_HASH_MULTIPLIER * hash + this.pool.getLastGatheringWorkers().get(this.getIndex());
-        hash = STATE_HASH_MULTIPLIER * hash + this.pool.getPreviousGatheringWorkers().get(this.getIndex());
-        hash = STATE_HASH_MULTIPLIER * hash + this.pool.getNextGatheringWorkers().get(this.getIndex());
-        hash = STATE_HASH_MULTIPLIER * hash + this.getHeading();
-        hash = STATE_HASH_MULTIPLIER * hash + this.getNextSpeed();
-        hash = STATE_HASH_MULTIPLIER * hash + this.getOrderSignal();
-        hash = STATE_HASH_MULTIPLIER * hash + this.getStatus();
-        hash = STATE_HASH_MULTIPLIER * hash + this.getSpeedIncreaseByte();
-        hash = STATE_HASH_MULTIPLIER * hash + this.getSpeedDecreaseByte();
-        hash = STATE_HASH_MULTIPLIER * hash + this.getMovementDirection();
-        hash = STATE_HASH_MULTIPLIER * hash + this.getDesiredMovementDirection();
-        hash = STATE_HASH_MULTIPLIER * hash + this.getMovementFlags();
-        hash = STATE_HASH_MULTIPLIER * hash + this.getTopSpeed();
-        hash = STATE_HASH_MULTIPLIER * hash + this.getCurrentSpeed();
-        hash = STATE_HASH_MULTIPLIER * hash + this.getVelocityX();
-        hash = STATE_HASH_MULTIPLIER * hash + this.getVelocityY();
-        hash = STATE_HASH_MULTIPLIER * hash + this.getIndex();
-        hash = STATE_HASH_MULTIPLIER * hash + this.getMovementDestinationX();
-        hash = STATE_HASH_MULTIPLIER * hash + this.getMovementDestinationY();
-        hash = STATE_HASH_MULTIPLIER * hash + this.getMovementWaypointX();
-        hash = STATE_HASH_MULTIPLIER * hash + this.getMovementWaypointY();
-        hash = STATE_HASH_MULTIPLIER * hash + this.getDirectionTargetX();
-        hash = STATE_HASH_MULTIPLIER * hash + this.getDirectionTargetY();
-        hash = STATE_HASH_MULTIPLIER * hash + this.getTurnRate();
-        hash = STATE_HASH_MULTIPLIER * hash + this.getTargetHeading();
-        hash = STATE_HASH_MULTIPLIER * hash + this.getFlingyType();
-        hash = STATE_HASH_MULTIPLIER * hash + this.getMovementControl();
-        hash = STATE_HASH_MULTIPLIER * hash + this.getFixedPositionX();
-        hash = STATE_HASH_MULTIPLIER * hash + this.getFixedPositionY();
-        hash = STATE_HASH_MULTIPLIER * hash + this.getAcceleration();
-        hash = STATE_HASH_MULTIPLIER * hash + this.getPrimaryOrder();
-        hash = STATE_HASH_MULTIPLIER * hash + this.getPrimaryOrderState();
-        hash = STATE_HASH_MULTIPLIER * hash + this.getOrderTargetUnitType();
-        hash = STATE_HASH_MULTIPLIER * hash + this.getCooldownTimers();
-        hash = STATE_HASH_MULTIPLIER * hash + this.getOrderTargetX();
-        hash = STATE_HASH_MULTIPLIER * hash + this.getOrderTargetY();
-        hash = STATE_HASH_MULTIPLIER * hash + this.getPrimaryOrderCountdown();
-        hash = STATE_HASH_MULTIPLIER * hash + this.getVisibilityUpdateCountdown();
-        hash = STATE_HASH_MULTIPLIER * hash + this.getMovementState();
-        hash = STATE_HASH_MULTIPLIER * hash + this.getFirstBuildQueueType();
-        hash = STATE_HASH_MULTIPLIER * hash + this.getSecondBuildQueueType();
-        hash = STATE_HASH_MULTIPLIER * hash + this.getThirdBuildQueueType();
-        hash = STATE_HASH_MULTIPLIER * hash + this.getFourthBuildQueueType();
-        hash = STATE_HASH_MULTIPLIER * hash + this.getFifthBuildQueueType();
-        hash = STATE_HASH_MULTIPLIER * hash + this.getEnergy();
-        hash = STATE_HASH_MULTIPLIER * hash + this.getBuildQueueIndex();
-        hash = STATE_HASH_MULTIPLIER * hash + this.getSecondaryOrder();
-        hash = STATE_HASH_MULTIPLIER * hash + this.getDamageOverlayCount();
-        hash = STATE_HASH_MULTIPLIER * hash + this.getConstructionHitPointIncrement();
-        hash = STATE_HASH_MULTIPLIER * hash + this.getConstructionShieldIncrement();
-        hash = STATE_HASH_MULTIPLIER * hash + this.getRemainingBuildTime();
-        hash = STATE_HASH_MULTIPLIER * hash + this.getResearchType();
-        hash = STATE_HASH_MULTIPLIER * hash + this.getUpgradeType();
-        hash = STATE_HASH_MULTIPLIER * hash + this.getLarvaSpawnCountdown();
-        hash = STATE_HASH_MULTIPLIER * hash + this.getSecondLarvaSideCount();
-        hash = STATE_HASH_MULTIPLIER * hash + this.getThirdLarvaSideCount();
-        hash = STATE_HASH_MULTIPLIER * hash + this.getFourthLarvaSideCount();
-        hash = STATE_HASH_MULTIPLIER * hash + this.getSecondaryOrderState();
-        hash = STATE_HASH_MULTIPLIER * hash + this.getMovementDestinationCountdown();
-        hash = STATE_HASH_MULTIPLIER * hash + this.getPathRecalculationCountdown();
-        hash = STATE_HASH_MULTIPLIER * hash + this.getPathCollisionFlags();
-        hash = STATE_HASH_MULTIPLIER * hash + this.getTerrainCollisionLeft();
-        hash = STATE_HASH_MULTIPLIER * hash + this.getTerrainCollisionTop();
-        hash = STATE_HASH_MULTIPLIER * hash + this.getTerrainCollisionRight();
-        hash = STATE_HASH_MULTIPLIER * hash + this.getTerrainCollisionBottom();
-        hash = STATE_HASH_MULTIPLIER * hash + this.getRemainingLifetime();
-        hash = STATE_HASH_MULTIPLIER * hash + (short) this.getDefensiveMatrixHealth();
-        hash = STATE_HASH_MULTIPLIER * hash + this.getResourceAreaIndex();
-        hash = STATE_HASH_MULTIPLIER * hash + (short) this.getLoadedUnitHandleExtensionBits();
-        hash = STATE_HASH_MULTIPLIER * hash + this.getStatusCycleElapsed();
-        hash = STATE_HASH_MULTIPLIER * hash + this.getCreepTimer();
-        hash = STATE_HASH_MULTIPLIER * hash + this.getCarryingFlags();
-        hash = STATE_HASH_MULTIPLIER * hash + this.getLastAttackingPlayer();
-        hash = STATE_HASH_MULTIPLIER * hash + this.getCloakCounter();
-        hash = STATE_HASH_MULTIPLIER * hash + this.getParasiteFlags();
-        hash = STATE_HASH_MULTIPLIER * hash + this.getBlindnessState();
-        hash = STATE_HASH_MULTIPLIER * hash + this.getPreviousVisibleHitPoints();
-        hash = STATE_HASH_MULTIPLIER * hash + this.getPreviousUnitType();
-        hash = STATE_HASH_MULTIPLIER * hash + this.pool.getRallyTargetUnits().get(this.getIndex());
-        hash = STATE_HASH_MULTIPLIER * hash + this.getRallyPositionX();
-        hash = STATE_HASH_MULTIPLIER * hash + this.getRallyPositionY();
-        hash = STATE_HASH_MULTIPLIER * hash + this.getDetectionFlags();
-        hash = STATE_HASH_MULTIPLIER * hash + this.getRepulsionFlags();
-        hash = STATE_HASH_MULTIPLIER * hash + this.getRepulsionDirection();
-        hash = STATE_HASH_MULTIPLIER * hash + this.getRepulsionCellX();
-        hash = STATE_HASH_MULTIPLIER * hash + this.getRepulsionCellY();
-        hash = STATE_HASH_MULTIPLIER * hash + this.getHighlightedOrderCount();
-        hash = STATE_HASH_MULTIPLIER * hash + this.getUserActionFlags();
-        hash = STATE_HASH_MULTIPLIER * hash + this.getSpellTargetFlags();
-        hash = STATE_HASH_MULTIPLIER * hash + this.getHealingState();
-        hash = STATE_HASH_MULTIPLIER * hash + this.getDefensiveMatrixTimer();
-        hash = STATE_HASH_MULTIPLIER * hash + this.getLockdownTimer();
-        hash = STATE_HASH_MULTIPLIER * hash + this.getIrradiateTimer();
-        hash = STATE_HASH_MULTIPLIER * hash + this.getStasisTimer();
-        hash = STATE_HASH_MULTIPLIER * hash + this.getPlagueTimer();
-        hash = STATE_HASH_MULTIPLIER * hash + this.getStormTimer();
-        hash = STATE_HASH_MULTIPLIER * hash + this.pool.getIrradiatingUnits().get(this.getIndex());
-        hash = STATE_HASH_MULTIPLIER * hash + this.getIrradiateOwner();
-        hash = STATE_HASH_MULTIPLIER * hash + this.getNextHitNearTargetIndex();
-        hash = STATE_HASH_MULTIPLIER * hash + this.pool.getSiloNukes().get(this.getIndex());
-        hash = STATE_HASH_MULTIPLIER * hash + this.getSiloReadyDword();
-        hash = STATE_HASH_MULTIPLIER * hash + this.pool.getNydusExits().get(this.getIndex());
-        hash = STATE_HASH_MULTIPLIER * hash + (this.pool.getNukeDots().get(this.getIndex()) + 1);
-        hash = STATE_HASH_MULTIPLIER * hash + this.getMaelstromTimer();
-        hash = STATE_HASH_MULTIPLIER * hash + this.getAcidSporeCount();
-        hash = STATE_HASH_MULTIPLIER * hash + this.getAirStrength();
-        hash = STATE_HASH_MULTIPLIER * hash + this.getGroundStrength();
-        hash = STATE_HASH_MULTIPLIER * hash + this.getMinimumHorizontalEdgeIndex();
-        hash = STATE_HASH_MULTIPLIER * hash + this.getMaximumHorizontalEdgeIndex();
-        hash = STATE_HASH_MULTIPLIER * hash + this.getMinimumVerticalEdgeIndex();
-        hash = STATE_HASH_MULTIPLIER * hash + this.getMaximumVerticalEdgeIndex();
-        hash = STATE_HASH_MULTIPLIER * hash + this.getPathIndex();
-        hash = STATE_HASH_MULTIPLIER * hash + this.getSpiderMineCount();
-        hash = STATE_HASH_MULTIPLIER * hash + this.pool.getFirstInsideHangarUnits().get(this.getIndex());
-        hash = STATE_HASH_MULTIPLIER * hash + this.pool.getFirstOutsideHangarUnits().get(this.getIndex());
-        hash = STATE_HASH_MULTIPLIER * hash + this.pool.getInsideHangarCounts().get(this.getIndex());
-        hash = STATE_HASH_MULTIPLIER * hash + this.pool.getOutsideHangarCounts().get(this.getIndex());
-        hash = STATE_HASH_MULTIPLIER * hash + this.pool.getHangarParents().get(this.getIndex());
-        hash = STATE_HASH_MULTIPLIER * hash + this.pool.getNextHangarUnits().get(this.getIndex());
-        hash = STATE_HASH_MULTIPLIER * hash + this.getHangarOutsideByte();
-        hash = STATE_HASH_MULTIPLIER * hash + this.pool.getNextCloakedUnits().get(this.getIndex());
-        hash = STATE_HASH_MULTIPLIER * hash + (this.isCloakedLinked() ? 1 : 0);
-
-        for (int position = 0; position < LOADED_UNIT_SLOTS; position++) {
-            hash = STATE_HASH_MULTIPLIER * hash + (short) this.getLoadedUnitHandle(position);
-        }
-
-        for (int index = 0; index < ACID_SPORE_SLOTS; index++) {
-            hash = STATE_HASH_MULTIPLIER * hash + this.getAcidSporeTimer(index);
-        }
-
-        hash = STATE_HASH_MULTIPLIER * hash + (this.pool.getSprites().get(this.getIndex()) == UnitObjectLinks.NONE ? 0 : 1);
-        hash = STATE_HASH_MULTIPLIER * hash + this.pool.getSubunits().get(this.getIndex());
-        hash = STATE_HASH_MULTIPLIER * hash + this.pool.getOrderTargetUnits().get(this.getIndex());
-        hash = STATE_HASH_MULTIPLIER * hash + this.pool.getParentUnits().get(this.getIndex());
-        hash = STATE_HASH_MULTIPLIER * hash + this.pool.getMovementTargetUnits().get(this.getIndex());
-        hash = STATE_HASH_MULTIPLIER * hash + this.pool.getFirstOrders().get(this.getIndex());
-        hash = STATE_HASH_MULTIPLIER * hash + this.pool.getLastOrders().get(this.getIndex());
-        hash = STATE_HASH_MULTIPLIER * hash + this.pool.getAutomaticTargetUnits().get(this.getIndex());
-        hash = STATE_HASH_MULTIPLIER * hash + this.pool.getCurrentBuildUnits().get(this.getIndex());
-        hash = STATE_HASH_MULTIPLIER * hash + this.pool.getCarriedPowerups().get(this.getIndex());
-        hash = STATE_HASH_MULTIPLIER * hash + this.pool.getPowerupCarriers().get(this.getIndex());
-
-        ComputerUnitRecord computerRecord = this.getComputerRecord();
-
-        if (computerRecord != null) {
-            hash = computerRecord.computeStateHash(hash);
-        }
-
-        return hash;
     }
 
     /**

@@ -290,18 +290,19 @@ public final class OverlayPass implements AutoCloseable {
     }
 
     /**
-     * Draws a one-color RGBA texture over a world rectangle and records its palette index where it covers.
+     * Draws an RGBA texture multiplied by a color over a world rectangle and records its palette index where it covers.
      *
      * @param texture      the texture
      * @param left         the left world coordinate
      * @param top          the top world coordinate
      * @param width        the width in map pixels
      * @param height       the height in map pixels
-     * @param paletteIndex the palette index of the texture's color, or {@link #NO_PALETTE_INDEX}
+     * @param color        the packed {@code 0xRRGGBB} color, {@link #WHITE} to keep the texture's colors
+     * @param paletteIndex the palette index of the drawn color, or {@link #NO_PALETTE_INDEX}
      */
-    void drawTexture(@NotNull Texture texture, float left, float top, float width, float height, int paletteIndex) {
+    void drawTexture(@NotNull Texture texture, float left, float top, float width, float height, int color, int paletteIndex) {
         this.selectBatch(MODE_TEXTURE, texture);
-        this.appendWorldQuad(left, top, width, height, WHITE, paletteIndex);
+        this.appendWorldQuad(left, top, width, height, color, paletteIndex);
     }
 
     /**

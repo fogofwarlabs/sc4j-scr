@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.trigger.eud;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
@@ -24,7 +25,7 @@ final class EudDatRegionTest {
 
     @Test
     void dat_arrays_write_the_game_copy_and_shadow_invalid_values() throws IOException {
-        try (GameData installed = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData installed = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             GameData game = installed.createGameCopy();
             ClassicAddressSpace space = new ClassicAddressSpace();
 

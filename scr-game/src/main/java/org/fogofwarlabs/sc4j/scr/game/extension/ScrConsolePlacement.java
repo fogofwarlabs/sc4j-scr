@@ -574,7 +574,7 @@ public final class ScrConsolePlacement {
     /**
      * Hides the console art: the art files of the race console ({@link ScrConsoleArt}) are neither drawn nor hit, so the map shows through the
      * console. The dialogs and the readouts keep their own settings. By default the play view is then the whole game screen height
-     * ({@link ScrGamePlugin#isPlayViewFullHeight}).
+     * ({@link ScrConsolePlugin#isPlayViewFullHeight}).
      */
     public void hideArt() {
         if (this.artHidden) {

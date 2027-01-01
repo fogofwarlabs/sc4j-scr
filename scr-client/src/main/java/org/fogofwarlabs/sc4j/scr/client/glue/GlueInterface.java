@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.client.glue;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
 import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.engine.client.display.UiSurface;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
@@ -33,7 +34,6 @@ import org.jetbrains.annotations.Nullable;
 
 import java.io.Closeable;
 import java.io.IOException;
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -584,8 +584,7 @@ public final class GlueInterface implements AutoCloseable {
     }
 
     /**
-     * Opens the lobby of a LAN game of the launch options in the multiplayer flow of Brood War; the lobby screen hosts the game and starts it
-     * ({@link GlueContext#getLanLaunch}).
+     * Opens the screen that carries out a LAN game of the launch options ({@link LanLaunch#getScreen}) in the multiplayer flow of Brood War.
      *
      * @param launch the launched game
      */
@@ -594,7 +593,19 @@ public final class GlueInterface implements AutoCloseable {
         this.context.setMultiplayer(true);
         this.context.setLanLaunch(launch);
 
-        this.showScreen(GlueNavigator.Destination.GAME_LOBBY);
+        this.showScreen(launch.getScreen());
+    }
+
+    /**
+     * Opens the ready room of the single-player game of the launch options in the single-player flow of Brood War.
+     *
+     * @param request the game ({@link GlueGameRequest.Kind#LAUNCH})
+     */
+    public void openLaunchBriefing(@NotNull GlueGameRequest request) {
+        this.context.setExpansion(true);
+        this.context.setMultiplayer(false);
+
+        this.context.getNavigator().openReadyRoom(request);
     }
 
     /**
@@ -639,8 +650,8 @@ public final class GlueInterface implements AutoCloseable {
     }
 
     /**
-     * Enters a screen as the current screen: opens it and its dialog, gives the window's text input to its keyboard focus and shows the queued
-     * screen error over it. The empty screen over a game, which no scene of the client's leaves, is left here.
+     * Enters a screen as the current screen: opens it and its dialog and shows the queued screen error over it. The empty screen over a game,
+     * which no scene of the client's leaves, is left here.
      *
      * @param next the screen
      * @throws IOException if the screen's dialog, palette or assets cannot be read
@@ -658,13 +669,11 @@ public final class GlueInterface implements AutoCloseable {
             this.leave(previous);
         }
 
-        next.restoreTextInput();
         this.showScreenError();
     }
 
     /**
-     * Leaves a screen: closes it and its dialog. Another current screen takes the window's text input again, which the left screen turned off
-     * when it closed.
+     * Leaves a screen: closes it and its dialog.
      *
      * @param left the screen
      */
@@ -672,12 +681,8 @@ public final class GlueInterface implements AutoCloseable {
         left.close();
         this.context.closeDialog(left.getLayer());
 
-        GlueScreen current = this.screen;
-
-        if (current == left) {
+        if (this.screen == left) {
             this.screen = null;
-        } else if (current != null) {
-            current.restoreTextInput();
         }
     }
 
@@ -861,7 +866,7 @@ public final class GlueInterface implements AutoCloseable {
 
 
     /**
-     * Handles one window input event that the layer stack hands no dialog through {@link #routeInput}: a pointer event goes to the screen, a
+     * Handles one window input event that the layer stack routes to no dialog through {@link #routeInput}: a pointer event goes to the screen, a
      * key, a character or the wheel to the screen or popup that takes the keys ({@link #findKeyTarget}).
      *
      * @param event the event, pointer positions in framebuffer pixels
@@ -875,12 +880,12 @@ public final class GlueInterface implements AutoCloseable {
     }
 
     /**
-     * Handles one window input event that the layer stack hands an open dialog through {@link #routeInput}: the screen or popup whose dialog it
+     * Handles one window input event that the layer stack routes to an open dialog through {@link #routeInput}: the screen or popup whose dialog it
      * is takes it, the current screen for a dialog of the game's console; a left press presses the dialog's control under the pointer, and a
      * release releases the press the dialog holds.
      *
      * @param event       the event, pointer positions in framebuffer pixels
-     * @param dialog      the dialog the layer stack hands the event to
+     * @param dialog      the dialog the layer stack routes the event to
      * @param dialogEvent the event in the dialog's space
      */
     public void handleDialogInput(@NotNull InputEvent event, @NotNull ScrDialog dialog, @NotNull InputEvent dialogEvent) {
@@ -892,10 +897,10 @@ public final class GlueInterface implements AutoCloseable {
     }
 
     /**
-     * Hovers the control under a pointer move in the dialog the layer stack hands the move to, through the screen or popup whose dialog it is
+     * Hovers the control under a pointer move in the dialog the layer stack routes the move to, through the screen or popup whose dialog it is
      * ({@link GlueScreen#hoverDialog}).
      *
-     * @param dialog      the dialog the layer stack hands the move to
+     * @param dialog      the dialog the layer stack routes the move to
      * @param dialogEvent the move in the dialog's space
      */
     public void hoverDialog(@NotNull ScrDialog dialog, @NotNull InputEvent dialogEvent) {
@@ -907,26 +912,26 @@ public final class GlueInterface implements AutoCloseable {
     }
 
     /**
-     * Hands a window input event to a screen or popup: a button event goes on only for the left button and the right button's press, for the
+     * Passes a window input event to a screen or popup: a button event goes on only for the left button and the right button's press, for the
      * pages' context menus; a pointer event is turned into interface coordinates, and a pointer move and a left press keep the pointer
      * position.
      *
      * @param target      the screen or popup that takes the event
      * @param event       the event, pointer positions in framebuffer pixels
-     * @param dialog      the dialog the layer stack hands the event to, or {@code null} for none
+     * @param dialog      the dialog the layer stack routes the event to, or {@code null} for none
      * @param dialogEvent the event in the dialog's space, or {@code null} without a dialog
      */
     private void routeInput(@NotNull GlueScreen target, @NotNull InputEvent event, @Nullable ScrDialog dialog, @Nullable InputEvent dialogEvent) {
         if (event.getType() == InputEvent.Type.BUTTON_PRESSED || event.getType() == InputEvent.Type.BUTTON_RELEASED) {
-            boolean contextPress = event.getButton() == PointerButton.RIGHT && event.getType() == InputEvent.Type.BUTTON_PRESSED;
+            boolean contextPress = event.findButton() == PointerButton.RIGHT && event.getType() == InputEvent.Type.BUTTON_PRESSED;
 
-            if (event.getButton() != PointerButton.LEFT && !contextPress) {
+            if (event.findButton() != PointerButton.LEFT && !contextPress) {
                 return;
             }
         }
 
         if (event.getType() == InputEvent.Type.POINTER_MOVED ||
-            event.getType() == InputEvent.Type.BUTTON_PRESSED && event.getButton() == PointerButton.LEFT) {
+            event.getType() == InputEvent.Type.BUTTON_PRESSED && event.findButton() == PointerButton.LEFT) {
             this.pointerX = event.getX();
             this.pointerY = event.getY();
         }
@@ -1025,7 +1030,7 @@ public final class GlueInterface implements AutoCloseable {
             return this.resume(resume);
         }
 
-        Path watched = score.getWatchedReplay();
+        LocalFile watched = score.getWatchedReplay();
         Runnable watch = watched == null
                          ? () -> this.screenSwitch.replace(this.resume(resume))
                          : () -> this.gameRequest = GlueGameRequest.createReplayWithReturnDestination(watched,
@@ -1244,7 +1249,8 @@ public final class GlueInterface implements AutoCloseable {
      *         <p>
      *         However, implementers of this interface are strongly encouraged
      *         to make their {@code close} methods idempotent.
-     * @implSpec Releases the popups, the current screen, the glue textures and the glue sounds; the client resources stay open.
+     * @implSpec Releases the popups, the current screen, the glue textures and the glue sounds, then leaves the room and closes the multiplayer
+     *         network ({@link GlueContext#setRoomClient}); the client resources stay open.
      */
     @Override
     public void close() {
@@ -1261,5 +1267,6 @@ public final class GlueInterface implements AutoCloseable {
 
         this.audio.close();
         this.canvas.close();
+        this.context.setRoomClient(null);
     }
 }

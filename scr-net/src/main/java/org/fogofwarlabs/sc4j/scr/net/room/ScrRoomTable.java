@@ -114,7 +114,7 @@ public final class ScrRoomTable {
     }
 
     /**
-     * Gives the race byte a request names by a faction.
+     * Returns the race byte of the faction that a request names.
      *
      * @param faction the faction, or {@code null} for Random
      * @return the faction's race, or {@link ScrRaceIds#RANDOM} for none
@@ -123,6 +123,50 @@ public final class ScrRoomTable {
         int race = faction == null ? -1 : ScrRaces.getTypes().indexOf(faction);
 
         return race < 0 ? ScrRaceIds.RANDOM : race;
+    }
+
+    /**
+     * Applies a lobby table to a room: each slot no member holds gets the state of its record, each player slot the faction and color of its
+     * record, and the room the number of its open and held slots as capacity, at least {@code 1}.
+     *
+     * @param room  the room, whose members hold the slots that the records of the table name
+     * @param table the lobby table
+     * @return the changed room
+     */
+    static @NotNull RoomState applyTable(@NotNull RoomState room, @NotNull LobbyTable table) {
+        List<RoomSlot> slots = new ArrayList<>(room.getSlots());
+
+        slots.replaceAll(slot -> {
+            int index = slot.getIndex();
+
+            if (index >= SLOT_COUNT) {
+                return slot;
+            }
+
+            MeleeGameSetup.PlayerRecord record = table.getRecord(index);
+            RoomSlot changed = slot.getState() == SlotState.HUMAN ? slot : slot.withState(getSlotState(record.getType()));
+
+            return index < PlayerTable.PLAYABLE_PLAYER_SLOTS
+                   ? changed.withFaction(findFaction(record.getRace())).withColorIndex(table.getColor(index))
+                   : changed;
+        });
+
+        return room.withSlots(slots).withCapacity(countPlaces(slots));
+    }
+
+    /**
+     * Counts the slots that a member holds or can take, at least {@code 1}: the capacity of a room.
+     */
+    private static int countPlaces(@NotNull List<@NotNull RoomSlot> slots) {
+        int places = 0;
+
+        for (RoomSlot slot : slots) {
+            if (slot.getState() == SlotState.OPEN || slot.getState() == SlotState.HUMAN) {
+                places++;
+            }
+        }
+
+        return Math.max(1, places);
     }
 
 
@@ -203,7 +247,8 @@ public final class ScrRoomTable {
     }
 
     /**
-     * Creates a new room of the table without members: a slot of every record ({@link #createSlots()}), as many members as slots.
+     * Creates a new room of the table without members: a slot of every record ({@link #createSlots()}), and the number of open slots as
+     * capacity, at least {@code 1}.
      *
      * @param map     the room's map, the table's map
      * @param options the room's options
@@ -211,7 +256,9 @@ public final class ScrRoomTable {
      * @return the created {@link RoomState} instance
      */
     public @NotNull RoomState createRoom(@NotNull MapReference map, @NotNull ScrLobbyOptions options, @NotNull SessionRules rules) {
-        return RoomState.create(map, this.createSlots(), SLOT_COUNT, options.createOptions(), rules);
+        List<RoomSlot> slots = this.createSlots();
+
+        return RoomState.create(map, slots, countPlaces(slots), options.createOptions(), rules);
     }
 
     /**
@@ -241,11 +288,11 @@ public final class ScrRoomTable {
                 continue;
             }
 
-            LockstepPeer peer = slot.getMember();
+            LockstepPeer peer = slot.findMember();
             RoomMember member = peer == null ? null : room.findMember(peer);
             int playerId = member == null ? -1 : playerIds.applyAsInt(member.getPeer());
             String name = member == null ? "" : member.getName();
-            int race = this.getRecordRace(index, slot.getFaction());
+            int race = this.getRecordRace(index, slot.findFaction());
             int team = slot.getTeam().getNumber();
 
             table.setRecord(index, new MeleeGameSetup.PlayerRecord(playerId, this.getRecordType(index, slot.getState()), race, team, name));
@@ -294,15 +341,5 @@ public final class ScrRoomTable {
         int mapRace = this.base.getRecord(index).getRace();
 
         return index >= PlayerTable.PLAYABLE_PLAYER_SLOTS || findFaction(mapRace) == null ? mapRace : ScrRaceIds.RANDOM;
-    }
-
-    /**
-     * Gives the slot state the map gives a slot: the state of its record in this table.
-     *
-     * @param index the slot index
-     * @return the slot state of the map's record type ({@link #getSlotState})
-     */
-    public @NotNull SlotState getMapSlotState(int index) {
-        return getSlotState(this.base.getRecord(index).getType());
     }
 }

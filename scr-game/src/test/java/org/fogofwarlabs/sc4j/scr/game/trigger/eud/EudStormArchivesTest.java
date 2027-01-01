@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.trigger.eud;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
@@ -61,7 +62,7 @@ final class EudStormArchivesTest {
         Path map = GameTestResources.getPath(GameTestResources.MAP_EUD_COMPUTER).toAbsolutePath();
         NativeCodeConstants constants = new NativeCodeConstants();
 
-        Assertions.assertTrue(constants.loadExecutable(executable));
+        Assertions.assertTrue(constants.loadExecutable(LocalFile.of(executable)));
 
         byte[] filePathBytes = map.toString().getBytes(StandardCharsets.ISO_8859_1);
         List<ClassicRegion> regions = ClassicStormArchives.create(constants.getStormArchives(), filePathBytes, Files.readAllBytes(map), FIRST_BASE);

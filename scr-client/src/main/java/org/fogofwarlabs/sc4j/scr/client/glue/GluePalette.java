@@ -2,9 +2,11 @@ package org.fogofwarlabs.sc4j.scr.client.glue;
 
 import org.fogofwarlabs.sc4j.base.binary.LittleEndianUtils;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.scr.data.color.ColorTables;
 import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceProvider;
 import org.fogofwarlabs.sc4j.scr.render.ui.InterfaceText;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
 import java.util.Arrays;
@@ -143,13 +145,29 @@ public final class GluePalette {
             codeColors[code] = font.getColor(index);
         }
 
-        return new GluePalette(codeColors);
+        return new GluePalette(codeColors, null);
     }
 
-    private final int @NotNull [] codeColors;
+    /**
+     * Creates a {@link GluePalette} instance with the text colours of a game, as they are at every read.
+     *
+     * @param colors the colours of the game, or {@code null} for {@link InterfaceText#GAME_CODE_COLORS}
+     * @return the created {@link GluePalette} instance
+     */
+    public static @NotNull GluePalette ofGame(@Nullable ColorTables colors) {
+        return new GluePalette(InterfaceText.GAME_CODE_COLORS, colors);
+    }
 
-    private GluePalette(int @NotNull [] codeColors) {
+
+    private final int @NotNull [] codeColors;
+    /**
+     * The colours of the game that replace {@link #codeColors}, or {@code null} for none.
+     */
+    private final @Nullable ColorTables gameColors;
+
+    private GluePalette(int @NotNull [] codeColors, @Nullable ColorTables gameColors) {
         this.codeColors = codeColors;
+        this.gameColors = gameColors;
     }
 
     /**
@@ -157,24 +175,15 @@ public final class GluePalette {
      * @return the packed {@code 0xRRGGBBAA} colour
      */
     public int getCodeColor(int code) {
-        return this.codeColors[Math.floorMod(code, CODE_COUNT)];
+        int index = Math.floorMod(code, CODE_COUNT);
+
+        return this.gameColors != null ? this.gameColors.getTextColor(index) : this.codeColors[index];
     }
 
     /**
      * @return the packed colours of codes {@code 0..31}
      */
     public int @NotNull [] getCodeColors() {
-        return this.codeColors.clone();
-    }
-
-
-    /**
-     * Creates a {@link GluePalette} instance with other text colours.
-     *
-     * @param codeColors the packed colours of codes {@code 0..31}, for example {@link InterfaceText#GAME_CODE_COLORS}
-     * @return the created {@link GluePalette} instance
-     */
-    public @NotNull GluePalette createWithCodeColors(int @NotNull [] codeColors) {
-        return new GluePalette(codeColors.clone());
+        return this.gameColors != null ? this.gameColors.copyTextColors() : this.codeColors.clone();
     }
 }

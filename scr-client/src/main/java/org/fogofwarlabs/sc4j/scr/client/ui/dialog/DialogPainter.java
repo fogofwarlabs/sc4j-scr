@@ -304,6 +304,13 @@ public interface DialogPainter extends RectanglePainter {
         return ControlPainterUtils.getFontSlot(control);
     }
 
+    /**
+     * @return the colour of the outer ring of a list's border, {@link ControlPainterUtils#BORDER_OUTER} by default
+     */
+    default int getListBorderColor() {
+        return ControlPainterUtils.BORDER_OUTER;
+    }
+
 
     /**
      * Draws a frame at its size, at the position plus the frame's offset of the sheet's classic {@code .grp} header, as the dialog frame draw does in

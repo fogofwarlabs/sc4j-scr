@@ -82,7 +82,11 @@ public final class UnitProduction {
             return false;
         }
 
-        return this.enqueue(request, producer, unitType);
+        boolean accepted = this.enqueue(request, producer, unitType);
+
+        this.game.getInterfaceLink().requestDisplayRefresh();
+
+        return accepted;
     }
 
     /**
@@ -114,6 +118,8 @@ public final class UnitProduction {
                 accepted = true;
             }
         }
+
+        this.game.getInterfaceLink().requestDisplayRefresh();
 
         return accepted;
     }

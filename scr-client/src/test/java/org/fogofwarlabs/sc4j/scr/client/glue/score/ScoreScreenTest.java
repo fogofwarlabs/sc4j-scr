@@ -1,5 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.client.glue.score;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.scr.client.ClientSession;
 import org.fogofwarlabs.sc4j.scr.client.ClientSessionScenario;
 import org.fogofwarlabs.sc4j.scr.client.world.ScrGameView;
@@ -226,7 +228,7 @@ final class ScoreScreenTest {
         Assertions.assertFalse(score.isEnabled(ScoreScreen.SAVE_REPLAY_CONTROL));
 
         // A multiplayer game's written replay enables Watch Replay.
-        score.setWatchedReplay(Path.of(WATCHED_REPLAY_FILE));
+        score.setWatchedReplay(LocalFile.of(Path.of(WATCHED_REPLAY_FILE)));
 
         Assertions.assertTrue(score.isEnabled(ScoreScreen.WATCH_REPLAY_CONTROL));
     }
@@ -253,7 +255,7 @@ final class ScoreScreenTest {
     @RequiresInstallation
     @Test
     void collect_rows_should_keep_left_and_removed_players_with_force_names() throws IOException {
-        try (ClientSession session = ClientSession.startCampaign(TestWorkUtils.getScope(), ExternalInput.INSTALLATION.getPath(),
+        try (ClientSession session = ClientSession.startCampaign(TestWorkUtils.getScope(), LocalFolder.of(ExternalInput.INSTALLATION.getPath()),
                                                                  CAMPAIGN_MISSION, PLAYER_NAME, FASTEST_SPEED, ClientSessionScenario.GAME_SEED,
                                                                  LOCALE)) {
             session.getCamera().setViewportSize(RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT);

@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.production;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.engine.action.ActionRequest;
 import org.fogofwarlabs.sc4j.engine.action.ActionVerdict;
 import org.fogofwarlabs.sc4j.engine.event.EventBus;
@@ -265,7 +266,7 @@ final class UnitZergConstructionTest {
 
     @BeforeAll
     static void loadGameData() throws IOException {
-        GameData installed = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute());
+        GameData installed = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute());
         GameDefinition.Builder definition = Game.register(new GameDefinition.Builder());
 
         installed.registerContent(definition);
@@ -810,14 +811,14 @@ final class UnitZergConstructionTest {
         int placementSounds = 0;
 
         for (int index = 0; index < sounds.getCount(); index++) {
-            if (sounds.getValues(index).getSoundId() != SoundIds.ZERG_BUILDING_PLACEMENT) {
+            if (sounds.findValues(index).getSoundId() != SoundIds.ZERG_BUILDING_PLACEMENT) {
                 continue;
             }
 
             placementSounds++;
 
-            Assertions.assertSame(canal, sounds.getSource(index));
-            Assertions.assertEquals(NYDUS_CANAL_TYPE, sounds.getValues(index).getVoice(), "the sound plays before the building turns into the Drone");
+            Assertions.assertSame(canal, sounds.findSource(index));
+            Assertions.assertEquals(NYDUS_CANAL_TYPE, sounds.findValues(index).getVoice(), "the sound plays before the building turns into the Drone");
         }
 
         Assertions.assertEquals(1, placementSounds);

@@ -510,9 +510,10 @@ public final class SpriteSystem implements GameSystem, StateHashContributor, Sna
     /**
      * Mixes this part of the simulation state into the hash, as the pass of a scope holds it.
      * <p>
-     * Mixes the slot of the startup sprite effect ({@code -1} for none), then for the sprite effect, sprite and image pools whether each is
-     * created, its free list and slot state and the hashed fields of every slot. The secondary sprite effects and the selection images stay
-     * out. The shared state hash leaves this system out: its sprite and image sections follow the fog sprites of the local vision.
+     * Mixes the slot of the startup sprite effect ({@code -1} for none), then for the sprite effect, sprite and image pools whether each is created
+     * and its state that the engine pool does not hash: the active list and sprites of the sprite effects, the row lists and image lists of the
+     * sprites and whether each image has graphics. The secondary sprite effects and the selection images stay out. The shared state hash leaves
+     * this system out: its sprite and image sections follow the fog sprites of the local vision.
      *
      * @param hash  the hash being computed
      * @param scope the scope of the pass, {@link StateScope#SHARED} for the shared state hash or {@link StateScope#MACHINE} for the full one
@@ -537,22 +538,13 @@ public final class SpriteSystem implements GameSystem, StateHashContributor, Sna
             return;
         }
 
-        hash.mix(spriteEffects.getCapacity());
-        hash.mix(spriteEffects.getAllocatedCount());
-        hash.mix(spriteEffects.getFirstFreeIndex());
-        hash.mix(spriteEffects.getLastFreeIndex());
         hash.mix(spriteEffects.getFirstActiveIndex());
         hash.mix(spriteEffects.getLastActiveIndex());
 
         for (int poolIndex = 0; poolIndex < spriteEffects.getCapacity(); poolIndex++) {
-            SpriteEffect spriteEffect = spriteEffects.getSpriteEffect(poolIndex);
-            Sprite sprite = spriteEffect.getSpriteOrNull();
+            Sprite sprite = spriteEffects.getSpriteEffect(poolIndex).getSpriteOrNull();
 
             hash.mix(spriteEffects.getPreviousIndex(poolIndex));
-            hash.mix(spriteEffects.getNextIndex(poolIndex));
-            hash.mixBoolean(spriteEffects.isAllocated(poolIndex));
-            hash.mixBoolean(spriteEffects.isActive(poolIndex));
-            hash.mix(spriteEffect.getLife());
             hash.mix(sprite == null ? -1 : sprite.getPoolIndex());
         }
     }
@@ -566,10 +558,6 @@ public final class SpriteSystem implements GameSystem, StateHashContributor, Sna
             return;
         }
 
-        hash.mix(sprites.getCapacity());
-        hash.mix(sprites.getFirstFreeIndex());
-        hash.mix(sprites.getAllocatedCount());
-
         for (int rowIndex = 0; rowIndex < GameMap.MAXIMUM_DIMENSION; rowIndex++) {
             hash.mix(sprites.getFirstRowIndex(rowIndex));
             hash.mix(sprites.getLastRowIndex(rowIndex));
@@ -578,23 +566,6 @@ public final class SpriteSystem implements GameSystem, StateHashContributor, Sna
         for (int poolIndex = 0; poolIndex < sprites.getCapacity(); poolIndex++) {
             Sprite sprite = sprites.getSprite(poolIndex);
             SpriteImage mainImage = sprite.getMainImage();
-
-            hash.mixBoolean(sprites.isAllocated(poolIndex));
-            hash.mix(sprites.getNextFreeIndex(poolIndex));
-            hash.mix(sprites.getNextRowIndex(poolIndex));
-            hash.mix(sprites.getPreviousRowIndex(poolIndex));
-            hash.mix(sprites.getRowIndex(poolIndex));
-            hash.mixBoolean(sprites.isRegistered(poolIndex));
-            hash.mix(sprites.getRegistrationValue(poolIndex));
-            hash.mix(sprite.getSpriteTypeId());
-            hash.mix(sprite.getX());
-            hash.mix(sprite.getY());
-            hash.mix(sprite.getElevationLevel());
-            hash.mix(sprite.getVisibilityFlags());
-            hash.mix(sprite.getSharedFlags());
-            hash.mix(sprite.getOwner());
-            hash.mix(sprite.getWidth());
-            hash.mix(sprite.getHeight());
 
             hash.mix(mainImage == null ? -1 : mainImage.getIndex());
 
@@ -626,31 +597,8 @@ public final class SpriteSystem implements GameSystem, StateHashContributor, Sna
             return;
         }
 
-        hash.mix(images.getCapacity());
-        hash.mix(images.getFirstFreeIndex());
-        hash.mix(images.getAllocatedCount());
-
         for (int poolIndex = 0; poolIndex < images.getCapacity(); poolIndex++) {
-            SpriteImage image = images.getImage(poolIndex);
-
-            hash.mix(images.getNextFreeIndex(poolIndex));
-            hash.mixBoolean(images.isAllocated(poolIndex));
-            hash.mix(image.getImageTypeId());
-            hash.mixBoolean(image.hasGraphics());
-            hash.mix(image.getScriptId());
-            hash.mix(image.getColorRemappingIndex());
-            hash.mix(image.getFrameIndex());
-            hash.mix(image.getFrameIndexOffset());
-            hash.mix(image.getOffsetX());
-            hash.mix(image.getOffsetY());
-            hash.mix(image.getFlags());
-            hash.mix(image.getModifier());
-            hash.mix(image.getModifierData1());
-            hash.mix(image.getModifierData2());
-            hash.mix(image.getAnimationType());
-            hash.mix(image.getProgramCounter());
-            hash.mix(image.getReturnAddress());
-            hash.mix(image.getWait());
+            hash.mixBoolean(images.getImage(poolIndex).hasGraphics());
         }
     }
 

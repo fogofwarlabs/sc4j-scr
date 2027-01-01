@@ -1,5 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.net.lan;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.base.json.JsonReader;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
@@ -12,6 +14,7 @@ import org.fogofwarlabs.sc4j.scr.data.type.constant.ButtonSetIds;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
 import org.fogofwarlabs.sc4j.scr.game.player.Player;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
+import org.fogofwarlabs.sc4j.scr.game.presentation.LocalSelection;
 import org.fogofwarlabs.sc4j.scr.game.presentation.MessageLines;
 import org.fogofwarlabs.sc4j.scr.game.replay.GameSourceFile;
 import org.fogofwarlabs.sc4j.scr.game.replay.ReplayRuntime;
@@ -60,10 +63,6 @@ final class LanUseMapSettingsEudTest {
     private static final int VIEWPORT_HEIGHT = 480;
     private static final int INSTRUCTION_LIMIT = 100_000;
 
-    /**
-     * The interface selection's capacity.
-     */
-    private static final int SELECTION_CAPACITY = 12;
     /**
      * The distance in pixels within which the recreated civilian is searched.
      */
@@ -158,7 +157,7 @@ final class LanUseMapSettingsEudTest {
         Path mapPath = GameTestResources.getPath(GameTestResources.MAP_EUD_CIVILIZATION_DEFENSE);
 
         byte[] mapFile = Files.readAllBytes(mapPath);
-        byte[] mapData = MpqArchive.open(mapPath).readFile("staredit\\scenario.chk");
+        byte[] mapData = MpqArchive.open(LocalFile.of(mapPath)).readFile("staredit\\scenario.chk");
         ChkFile scenario = ChkFile.parseTolerant(mapData);
         RoomGameOptions options = RoomGameOptions.parse(HexFormat.of().parseHex(OPTIONS));
         LanLobby.Setup setup = LanLobby.Setup.create(scenario, options, "host");
@@ -180,7 +179,7 @@ final class LanUseMapSettingsEudTest {
                                                                 GameSpeed.FASTEST, true);
         LiveGame live = new LiveGame(gameSetup, SEED, HUMAN_PLAYER);
 
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             ReplayRuntime runtime = ReplayRuntime.createLiveGame(live.getReplay(), scenario,
                                                                  gameData,
                                                                  live.getLocalPlayer(), true,
@@ -189,7 +188,7 @@ final class LanUseMapSettingsEudTest {
             Game game = runtime.getGame();
 
             // As the client: the game loads from the local map copy, whose path builds the Storm archive list.
-            runtime.setSourceFile(GameSourceFile.create(mapPath, mapFile));
+            runtime.setSourceFile(GameSourceFile.create(LocalFile.of(mapPath), mapFile));
             game.getInterfaceLink().getLocalKeyStates().setAllReleased();
             this.installReferenceDisplay(game);
 
@@ -198,7 +197,7 @@ final class LanUseMapSettingsEudTest {
             LocalInterfaceState local = game.getInterfaceLink().getLocalInterface();
 
             local.startInterfaceTick(0);
-            local.setInterfaceSelection(new int[SELECTION_CAPACITY]);
+            local.setInterfaceSelection(new int[LocalSelection.CAPACITY], LocalSelection.EMPTY_SLOT);
             local.setPortraitRefresh(1);
             local.setStallStamp(0);
             local.setChatLabel(new byte[LocalInterfaceState.CHAT_LABEL_SIZE]);

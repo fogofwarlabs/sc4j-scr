@@ -59,7 +59,6 @@ public final class ReplayFrameRunner implements SnapshotContributor {
 
     private final @NotNull LivePacing livePacing;
 
-    private boolean replayFlag;
     private int gameSpeedOption;
 
     private boolean frameRuns;
@@ -116,7 +115,6 @@ public final class ReplayFrameRunner implements SnapshotContributor {
 
         this.livePacing = new LivePacing(this);
 
-        this.replayFlag      = true;
         this.gameSpeedOption = -1;
 
         this.frameRuns         = false;
@@ -177,6 +175,13 @@ public final class ReplayFrameRunner implements SnapshotContributor {
     }
 
     /**
+     * @return the trigger context the frames evaluate
+     */
+    public @NotNull ScrTriggerContext getTriggerContext() {
+        return this.triggerContext;
+    }
+
+    /**
      * @return {@code true} if commands and triggers run without advancing a frame, {@code false} otherwise
      */
     public boolean isPaused() {
@@ -190,15 +195,6 @@ public final class ReplayFrameRunner implements SnapshotContributor {
      */
     public boolean isFrameCompleted() {
         return this.frameRuns && this.game.getEnd() == null;
-    }
-
-    /**
-     * Sets whether the replay rules of the trigger phase and its speed apply.
-     *
-     * @param replayFlag whether the session plays a replay
-     */
-    public void setReplayFlag(boolean replayFlag) {
-        this.replayFlag = replayFlag;
     }
 
     /**
@@ -333,12 +329,12 @@ public final class ReplayFrameRunner implements SnapshotContributor {
                 simulation.startFrame();
             }
 
-            int requestedSpeed = this.replayFlag ? this.gameSpeedOption : this.game.getRequestedGameSpeed();
+            int requestedSpeed = this.game.isReplayPlayback() ? this.gameSpeedOption : this.game.getRequestedGameSpeed();
             int triggerDuration = requestedSpeed >= 0 ? this.timing.getDuration(requestedSpeed) : this.timing.getFrameDuration();
 
             ScrTriggerSystem.update(this.triggerContext,
                                     triggerDuration,
-                                    this.replayFlag ? 1 : 0,
+                                    this.game.getReplayFlag(),
                                     this.phaseGate, this.enabledWhileGated,
                                     this.game,
                                     this.instructionLimit);
@@ -379,8 +375,7 @@ public final class ReplayFrameRunner implements SnapshotContributor {
     /**
      * Writes this part of the simulation state.
      * <p>
-     * Writes the game's speed configuration ({@link GameSpeed#writeSnapshot}), whether the replay rules apply and the game speed option that
-     * replay trigger timers count with.
+     * Writes the game's speed configuration ({@link GameSpeed#writeSnapshot}) and the game speed option that replay trigger timers count with.
      *
      * @param writer the writer of the snapshot
      */
@@ -388,7 +383,6 @@ public final class ReplayFrameRunner implements SnapshotContributor {
     public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
         this.timing.writeSnapshot(writer);
 
-        writer.writeBoolean(this.replayFlag);
         writer.writeInt(this.gameSpeedOption);
     }
 
@@ -402,14 +396,12 @@ public final class ReplayFrameRunner implements SnapshotContributor {
     public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
         this.timing.readSnapshot(reader);
 
-        boolean writtenReplayFlag = reader.readBoolean();
         int writtenSpeedOption = reader.readInt();
 
         if (writtenSpeedOption < -1 || writtenSpeedOption > GameSpeed.FASTEST) {
             throw Exceptions.newIOException("Invalid game speed option {0} in the state snapshot.", writtenSpeedOption);
         }
 
-        this.replayFlag      = writtenReplayFlag;
         this.gameSpeedOption = writtenSpeedOption;
     }
 }

@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.net.lan;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.engine.map.storage.MapFolders;
 import org.fogofwarlabs.sc4j.scr.net.room.RoomGameOptions;
 import org.jetbrains.annotations.NotNull;
@@ -129,7 +130,7 @@ final class LanLobbyLossTest {
         Path maps = Files.createDirectories(folder.resolve("joiner" + client));
         LanLobby lobby = network.openLobby(client, null);
 
-        lobby.setMapFolders(new MapFolders(List.of(maps), maps.resolve(LanMapTransfer.DOWNLOAD_FOLDER)));
+        lobby.setMapFolders(new MapFolders(List.of(LocalFolder.of(maps)), LocalFolder.of(maps.resolve(LanMapTransfer.DOWNLOAD_FOLDER))));
         network.run(JOIN_INTERVAL_MILLISECONDS);
     }
 

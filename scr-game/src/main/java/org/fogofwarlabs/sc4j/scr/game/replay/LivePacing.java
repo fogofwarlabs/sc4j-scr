@@ -65,7 +65,7 @@ public final class LivePacing {
             pacer.setMaximumTicksPerUpdate(GameSpeed.MAXIMUM_LIVE_FRAMES_PER_PASS);
         }
 
-        if (pacer.getUntimedTicks() != this.untimedFrames) {
+        if (pacer.findUntimedTicks() != this.untimedFrames) {
             pacer.setUntimedTicks(this.untimedFrames);
         }
 

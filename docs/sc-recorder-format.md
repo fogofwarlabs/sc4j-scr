@@ -2,7 +2,7 @@
 
 **English** | [한국어](sc-recorder-format.ko.md)
 
-SCRECBIN is the file format of the frame recorder `sc-recorder`: the observed state of a StarCraft: Remastered game, frame by frame, as typed samples.
+SCRECBIN is the file format of the frame recorder `sc-recorder`. A file holds the observed state of a StarCraft: Remastered game, frame by frame, as typed samples.
 
 - [Conventions](#conventions)
 - [File structure](#file-structure)
@@ -23,12 +23,10 @@ SCRECBIN is the file format of the frame recorder `sc-recorder`: the observed st
 |---|---|
 | Version | only 0.1 is read and written |
 | Byte order | little-endian |
+| Range | counts, times and frame numbers in u64 fields lie in `0..Long.MAX_VALUE` |
 | All ones | a u64 with every bit set (`-1`) means none or unknown |
-| Schema | the format version defines every sample payload; the file holds no field list, class names, schema or per-sample version |
+| Schema | the format version defines every sample payload; the file holds no field list and no per-sample version |
 | Module offset | an address relative to the base of the StarCraft: Remastered executable module |
-| Field offset | `unit +X` or `+X`: an offset in a unit or in a table row |
-| Context offset | `context +X`: an offset in the game context |
-| File names | complete recordings end in `.screc` |
 
 ## File structure
 
@@ -43,7 +41,7 @@ END chunk, next sequence
 End of file
 ```
 
-Selected identifiers are positive, unique and increasing. Every frame holds one observation per selected identifier, in that order.
+Selected identifiers are unique and increasing.
 
 ## Fixed header
 
@@ -121,7 +119,7 @@ Prefix, 24 bytes:
 
 Frame numbers increase strictly and may have gaps; elapsed times do not decrease.
 
-Then one observation per selected sample, without padding. Observation header, 18 bytes:
+Then one observation per selected sample, in identifier order, without padding. Observation header, 18 bytes:
 
 | Offset | Width | Field |
 |---|---|---|
@@ -139,7 +137,7 @@ Then one observation per selected sample, without padding. Observation header, 1
 
 ## Samples
 
-Each `SampleDefinition` has a bounded `SampleReader` and a canonical `SampleWriter`. They define field order, integer widths, optional-value flags and collection bounds, and consume exactly the payload.
+The `SampleReader` and `SampleWriter` of each `SampleDefinition` define the payload: field order, integer widths, flags of optional values and bounds of collections.
 
 | Identifier | Name | Model | Comparison |
 |---|---|---|---|
@@ -160,34 +158,36 @@ Each `SampleDefinition` has a bounded `SampleReader` and a canonical `SampleWrit
 | 15 | tiles | TilesSample | no |
 | 16 | runtime-random | RuntimeRandomSample | no |
 
-Comparison samples are those of `SampleDefinitions.getComparisonDefinitions`. The others are for diagnosis: context, ai, camera and sync hold client, render or process state; tiles and runtime-random hold state that each machine's C runtime random generator decides (creep tile variants).
+Comparison samples are those of `SampleDefinitions.getComparisonDefinitions`. The others are for diagnosis only: context, ai, camera and sync hold client, render or process state; tiles and runtime-random hold state that the C runtime random generator of each machine decides (creep tile variants).
 
 Players, units and locations are ordered by identifier, EUD regions by virtual key. A unit identifier is its pool slot index plus one; 0 means no unit. Visible and hidden unit lists keep the game's traversal order.
 
-Process addresses are normalized, so equal game states give equal payloads:
+In comparison samples, process addresses are normalized, so equal game states give equal payloads. The other samples are normalized only as far as the table says; the memory images in context, ai and sync can hold further process addresses.
 
 | Sample | Normalization |
 |---|---|
-| units | The union at unit +0x128 becomes a kind byte and a u64. SCV, Drone, Probe, Nuclear Silo and Nydus Canal: the unit pointer as unit identifier (kind 1; all ones when it addresses no pool slot). Ghost, Sarah Kerrigan, Samir Duran, Alexei Stukov, Infested Duran and Pylon: pointer presence 0 or 1 (kind 2). Other types: the four raw words (kind 0). The order target pointer becomes a unit identifier. |
-| context | The map or replay path (context +0xC4C, 260 bytes) and the screen tile (context +0xE0, 4 bytes) are zero. |
-| ai | The region table pointer becomes presence 0 or 1. Region row pointers at +32, +40 and +56 become offsets from the unit pool; those at +64 and +72 and the unit AI record address become module offsets. |
-| sync | The draw-order bucket table at module offset 0xE76B70 (256 bytes) is left out. The sprite vector block starts at module offset 0xE76C70; its first QWORD becomes an offset from the unit pool. |
-| tiles | Map width and height (u16 each, context +0xE4 and +0xE6), then width * height tile WORDs in row-major order from the tile array that module offset 0xE7E478 addresses. |
-| runtime-random | A u32 row count, then per row the thread order u16 and the C runtime `rand` state u32 (runtime thread data +0x28). |
+| units | The order target pointer becomes a unit identifier. The type-dependent union of a unit becomes a kind byte and a u64. SCV, Drone, Probe, Nuclear Silo and Nydus Canal: the unit pointer as unit identifier (kind 1; all ones when it addresses no pool slot). Ghost, Sarah Kerrigan, Samir Duran, Alexei Stukov, Infested Duran and Pylon: pointer presence 0 or 1 (kind 2). Other types: the four raw words (kind 0). |
 | eud, eud-hosts | Emulator, virtual table and host pointers, and pointer-valued words of object, node and host-head bytes, become 2^62 plus their module offset (inside the executable image) or 2^61 (any other pointer). Zero stays zero. |
+| context | In the memory image, the map or replay path (260 bytes at 0xC4C) and the screen tile (4 bytes at 0xE0) are zero. |
+| ai | The region table pointer becomes presence 0 or 1. In a region row, the pointers at 32, 40 and 56 become offsets from the unit pool, those at 64 and 72 module offsets. The address of a unit AI record becomes a module offset. Zero stays zero. |
+| sync | The first QWORD of the sprite vector block becomes an offset from the unit pool. Zero stays zero. |
 
-runtime-random details:
+tiles:
 
-- The thread order is the thread's rank by creation time in the latest thread listing; the initial thread is 0.
-- Thread data is found through the fiber local storage slot whose index is at module offset 0xE09508 (TEB +0x17C8, then the slot chunk table). It is used only while its first pointer addresses the exception action table at module offset 0xC38280.
-- A thread whose block is unreadable or no longer addressed by its slot is left out, and the threads are listed again for the next sample.
-- The sample fails when no listed thread has readable data, or when a block its slot still addresses fails the table check.
+- The payload is the map width and height (u16 each), then width * height tile WORDs in row-major order.
 
-eud and eud-hosts details:
+runtime-random:
 
-- Without an EUD emulator the observation is empty.
-- A nonzero unreadable pointer fails the capture.
-- Served values and type-2 heads are recorded only for the region kinds that define them.
+- The payload is a u32 row count, then per thread its order (u16) and its C runtime `rand` state (u32).
+- The order is the thread's rank by creation time in the latest thread listing; the initial thread is 0.
+- Threads without readable C runtime data are left out. When a listed thread loses its data, the threads are listed again for the next sample, so the order of later threads can change.
+- The sample fails (status READ_FAILED) when no thread has readable data, or when a listed thread still refers to its data block but the block holds no C runtime data.
+
+eud and eud-hosts:
+
+- Without an EUD emulator, eud holds only the emulator mode and eud-hosts no regions.
+- The sample fails (status READ_FAILED) when memory that it has to read through a pointer cannot be read.
+- The low 16 bits of a region's type decide what eud-hosts records of its host: a u32 value for 4 and 0x24, the first 64 bytes (the host head) for 2, nothing otherwise.
 
 ## DIGEST payload
 
@@ -220,49 +220,47 @@ Prefix, 64 bytes:
 | 56 | 4 | missing range count |
 | 60 | 4 | reserved = 0 |
 
-Then the missing ranges as first and last u64 pairs: inclusive, ordered, disjoint, coalesced and matching the declared counts. Counts, times and frame numbers lie in `0..Long.MAX_VALUE`.
+Then the missing ranges as first and last u64 pairs: inclusive, ordered, disjoint and coalesced. Missing frames lie between observed frames and, where the expected first or last frame is known, between it and the observed frames.
 
 END is the last chunk. `RecordReader.readNextFrame` returns null only after a valid END and the end of the file. A file without END is truncated; closing a `RecordWriter` before `finish` writes no END.
 
 ## Bounds and validation
 
-- Header at most 1 MiB; chunk payload at most 64 MiB, checked before allocation; 1..4096 selected samples.
-- Each sample has a fixed maximum payload size.
-- Counts, pointer ranges and arithmetic are checked before allocating or traversing.
-- CRCs, reserved values, sequence, identifiers and exact payload consumption are validated; unknown identifiers and versions fail.
-- After an I/O failure the writer stays faulted and the output is partial.
+- The header has at most 1 MiB, a chunk payload at most 64 MiB, and a file 1..4096 selected samples. Each sample has a fixed maximum payload size.
+- Sizes and counts are checked before memory is allocated for them.
+- The reader checks CRCs, flags, reserved values, the sequence, identifiers, the exact length of every payload, and the END values against the frames. It fails on the first violation and on an unknown sample identifier.
+- After an I/O failure the writer accepts no more frames; the output is partial.
 
 ## Capture
 
-The recorder only reads the game's memory. It runs on Windows.
+The recorder only reads the game's memory. It runs on Windows and supports StarCraft: Remastered 1.23.10.13515.
 
-1. Before the first frame, it runs every sampler `--warm-up N` times (default 3) and discards the results.
-2. It polls the frame counter (context +0x14C) in a busy loop, or every N microseconds with `--poll-us N`.
-3. When the counter changes to a selected frame, it waits at most 8 ms until the trigger cycle changes, which ends the frame's trigger pass.
-4. It samples every selected sample between two reads of the frame counter and of the random block (state, total, gate and counters).
+1. It waits at most 60 seconds for the replay or game to begin. With `--replay`, the loaded replay must be that file.
+2. It runs every sampler `--warm-up N` times (default 3, at most 100) and discards the results.
+3. It polls the frame counter in a busy loop, or every N microseconds with `--poll-us N` (at most 1000000).
+4. When the counter changes to a selected frame, it waits at most 8 ms for the end of the frame's trigger pass.
+5. It samples every selected sample between two reads of the frame counter and of the random block (state, total, gate and counters). The gate is clear outside the simulation of a frame.
 
-The game increments the frame counter at module offset 0x319F38, before the frame phase at module offset 0x31C610 enables the random generator and runs the simulation; the gate is set while that phase runs.
-
-A pass is consistent when both counter reads are equal and the random block is unchanged with its gate clear. A pass whose counter changed loses the frame. An inconsistent pass is repeated, up to 40 passes in all; a frame that stays inconsistent is written as TORN (strict coverage) or dropped (tolerant coverage). Frames not recorded appear in the END missing ranges.
+A pass is consistent when the frame counter and the random block are unchanged and the gate is clear. When the counter changed, the frame is lost. Any other inconsistent pass is repeated, up to 40 passes in all; a frame that stays inconsistent is written as TORN (strict coverage) or dropped (tolerant coverage).
 
 | Option | Effect |
 |---|---|
 | `--coverage strict` (default) | requires available samples, marker-stable frames and no gaps, and in replay mode the expected boundaries (flags 1, 2, 4, 8) |
-| `--coverage tolerant` | requires available samples and marker-stable frames (flags 2, 4); missed and dropped frames are absent |
-| `--dense-frames N --stride K` | every frame of the first N, then the first observed frame at or after each multiple of K, and every frame from the expected last frame |
-| `--frames A..B` | records only frames A to B |
+| `--coverage tolerant` | requires available samples and marker-stable frames (flags 2, 4); lost and dropped frames are missing frames |
+| `--dense-frames N --stride K` | records the first N frames, then the first observed frame at or after each multiple of K, and every frame from the expected last frame (defaults 0 and 1: every frame); a stride above 1 leaves gaps, which strict coverage does not accept |
+| `--frames A..B` | records only frames A to B; `--dense-frames` counts from A |
 | `--preset test` | comparison samples, DIGEST storage, tolerant coverage, `--dense-frames 2400 --stride 24`, `--playback-speed X4`; explicit options override it |
-| `--playback-speed X1`, `X2`, `X4`, `X8`, `MAX` | passes `--playbackSpeed=...` to a launched game |
-| `--sound on` | launches the game with `--launch` instead of `--launch --noSound` |
+| `--playback-speed X1`, `X2`, `X4`, `X8`, `MAX` | playback speed of a launched game |
+| `--sound off\|on` | sound of a launched game (default `off`) |
 
 ## Commands
 
-Run the recorder with `.\gradlew.bat :sc-recorder:run --args="<command> <options>"`.
+Build the recorder with `.\gradlew.bat :sc-recorder:installDist` and run it with `sc-recorder\build\install\sc-recorder\bin\sc-recorder.bat <command> <options>`.
 
 | Command | Effect |
 |---|---|
-| `record --replay FILE.rep --executable StarCraft.exe` | launches the game on a copy of the replay and records it |
-| `record --replay FILE.rep --process-id N` | records a replay in a running game |
+| `record --replay FILE.rep --executable StarCraft.exe` | launches the game on a copy of the replay, records it and closes the game; no other `StarCraft.exe` may be running |
+| `record --replay FILE.rep --process-id N` | records `FILE.rep`, which the running game must play |
 | `record [--process-id N] [--mode replay\|game]` | records the running game (`--process-id`, or the only running `StarCraft.exe`) |
 | `validate FILE` | checks a recording; exits 0 (valid and complete), 3 (valid, partial) or 1 (invalid) |
 | `inspect FILE` | prints the metadata, samples, frame counts and missing ranges |
@@ -276,6 +274,6 @@ Run the recorder with `.\gradlew.bat :sc-recorder:run --args="<command> <options
 | `--storage values\|digest` | storage mode of available samples (default `values`) |
 | `--mode replay\|game` | records a replay or a game (default `replay`) |
 | `--out DIR` | output folder (default `recordings`) |
-| `--timeout-seconds N` | startup and capture deadline (default 7200, at most 86400) |
+| `--timeout-seconds N` | time limit of the capture, including the start (default 7200, at most 86400) |
 
 `record` writes `sc-record-<time>.partial` in the output folder and renames it to `.screc` when the recording is complete: termination NORMAL and requirements satisfied. With `--replay` the output is a folder `session-<time>-<replay hash prefix>` that also holds the replay copy `input.rep` and `game-launch.log`. Next to the recording, `record` writes `<recording file>.json` with the build, the options and the capture statistics. `record` exits 0 when complete, 3 when the requirements are not met, 2 on an abnormal termination and 1 on a failure.

@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.session;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.engine.session.InputMode;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
@@ -150,7 +151,7 @@ final class PauseRerunTest {
         recording.setPauseRules(() -> new OncePauseRule(true));
 
         RecordingSimulationPluginSource.record(recording, () -> {
-            try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+            try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
                 SessionMapGameScenario scenario = start(gameData);
                 LiveGame pausing = scenario.getLiveGame(PAUSING_PEER);
                 LiveGame leading = scenario.getLiveGame(LEADING_PEER);
@@ -218,7 +219,7 @@ final class PauseRerunTest {
         recording.setPauseRules(() -> new OncePauseRule(false));
 
         RecordingSimulationPluginSource.record(recording, () -> {
-            try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+            try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
                 IllegalArgumentException refusal = Assertions.assertThrows(IllegalArgumentException.class, () -> start(gameData),
                                                                            "a session that allows only rollback refuses the game");
 

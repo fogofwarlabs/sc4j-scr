@@ -155,25 +155,6 @@ public final class ReplayFile {
     private static final int RESERVED_HEADER_BYTE_SIZE = Byte.BYTES;
 
     /**
-     * The header offsets of the game settings.
-     */
-    private static final int SUBTYPE_VALUE_OFFSET = 0x85;
-    private static final int VICTORY_CONDITION_OFFSET = 0x89;
-    private static final int RESOURCE_TYPE_OFFSET = 0x8A;
-    private static final int STANDARD_UNIT_STATS_OFFSET = 0x8B;
-    private static final int FOG_OF_WAR_OFFSET = 0x8C;
-    private static final int INITIAL_UNITS_OFFSET = 0x8D;
-    private static final int FIXED_POSITIONS_OFFSET = 0x8E;
-    private static final int RESTRICTION_FLAGS_OFFSET = 0x8F;
-    private static final int ALLIES_OFFSET = 0x90;
-    private static final int TEAMS_OFFSET = 0x91;
-    private static final int CHEATS_OFFSET = 0x92;
-    private static final int TOURNAMENT_MODE_OFFSET = 0x93;
-    private static final int VICTORY_CONDITION_VALUE_OFFSET = 0x94;
-    private static final int STARTING_MINERALS_OFFSET = 0x98;
-    private static final int STARTING_GAS_OFFSET = 0x9C;
-
-    /**
      * Reads bytes from a byte array with a cursor.
      */
     private static final class Reader {
@@ -1085,21 +1066,7 @@ public final class ReplayFile {
             createMeleeUnitsForPlayer[playerIndex] = reader.readUnsigned8() != 0;
         }
 
-        ReplaySettings settings = new ReplaySettings(LittleEndianUtils.readUnsigned32(data, SUBTYPE_VALUE_OFFSET),
-                                                     data[VICTORY_CONDITION_OFFSET] & BYTE_MASK,
-                                                     data[RESOURCE_TYPE_OFFSET] & BYTE_MASK,
-                                                     data[STANDARD_UNIT_STATS_OFFSET] & BYTE_MASK,
-                                                     data[FOG_OF_WAR_OFFSET] & BYTE_MASK,
-                                                     data[INITIAL_UNITS_OFFSET] & BYTE_MASK,
-                                                     data[FIXED_POSITIONS_OFFSET] & BYTE_MASK,
-                                                     data[RESTRICTION_FLAGS_OFFSET] & BYTE_MASK,
-                                                     data[ALLIES_OFFSET] & BYTE_MASK, data[TEAMS_OFFSET] & BYTE_MASK,
-                                                     data[CHEATS_OFFSET] & BYTE_MASK,
-                                                     data[TOURNAMENT_MODE_OFFSET] & BYTE_MASK,
-                                                     LittleEndianUtils.readUnsigned32(data, VICTORY_CONDITION_VALUE_OFFSET),
-                                                     LittleEndianUtils.readUnsigned32(data, STARTING_MINERALS_OFFSET),
-                                                     LittleEndianUtils.readUnsigned32(data, STARTING_GAS_OFFSET),
-                                                     createMeleeUnitsForPlayer);
+        ReplaySettings settings = ReplaySettings.read(data, ReplayHeaderBuilder.GAME_OPTIONS_OFFSET, createMeleeUnitsForPlayer);
 
         int campaignMission = LittleEndianUtils.readUnsigned16(data, ReplayHeaderBuilder.CAMPAIGN_MISSION_OFFSET);
 
@@ -1351,6 +1318,18 @@ public final class ReplayFile {
      */
     public byte @Nullable [] getHeaderSection() {
         return this.headerSection == null ? null : this.headerSection.clone();
+    }
+
+    /**
+     * Tests whether the replay records a network game: its header holds the start command of one
+     * ({@link ReplayHeaderBuilder#START_COMMAND_OFFSET}) or a teams option, which only a network game starts with.
+     *
+     * @return {@code true} if the replay records a network game, {@code false} otherwise
+     */
+    public boolean isNetworkGame() {
+        return this.header.getSettings().getTeamsEnabled() != 0 ||
+               this.headerSection != null &&
+               Byte.toUnsignedInt(this.headerSection[ReplayHeaderBuilder.START_COMMAND_OFFSET]) == ReplayCommandIds.SAVED_DATA;
     }
 
     /**

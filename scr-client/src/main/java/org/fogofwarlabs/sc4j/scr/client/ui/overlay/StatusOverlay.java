@@ -148,7 +148,7 @@ public final class StatusOverlay {
     }
 
     private static void drawLine(@NotNull InterfaceRenderer renderer, @NotNull InterfaceTransform transform, @NotNull InterfaceFont font,
-                                 @NotNull String text, int top) {
+                                 @NotNull String text, int top, int @NotNull [] codeColors) {
         InterfaceText.drawColored(renderer,
                                   transform,
                                   font,
@@ -156,7 +156,7 @@ public final class StatusOverlay {
                                   TEXT_LEFT, top, 0, 0,
                                   InterfaceText.LEFT | InterfaceText.TOP,
                                   TEXT_COLOR,
-                                  InterfaceText.GAME_CODE_COLORS,
+                                  codeColors,
                                   false);
     }
 
@@ -235,20 +235,22 @@ public final class StatusOverlay {
     /**
      * Draws the prepared texts: the frame rate line, then the turn rate line.
      *
-     * @param renderer  the interface renderer, between {@code begin} and {@code end}
-     * @param transform the interface transform of the screen the texts are drawn over
-     * @param font      the small font of the screen's font set
+     * @param renderer   the interface renderer, between {@code begin} and {@code end}
+     * @param transform  the interface transform of the screen the texts are drawn over
+     * @param font       the small font of the screen's font set
+     * @param codeColors the packed colours of text colour codes {@code 0..31}
      */
-    public void draw(@NotNull InterfaceRenderer renderer, @NotNull InterfaceTransform transform, @NotNull InterfaceFont font) {
+    public void draw(@NotNull InterfaceRenderer renderer, @NotNull InterfaceTransform transform, @NotNull InterfaceFont font,
+                     int @NotNull [] codeColors) {
         String frameRate = this.frameRateText;
         String turnRate = this.turnRateText;
 
         if (frameRate != null) {
-            drawLine(renderer, transform, font, frameRate, getFrameRateTop(font.getMaximumHeight()));
+            drawLine(renderer, transform, font, frameRate, getFrameRateTop(font.getMaximumHeight()), codeColors);
         }
 
         if (turnRate != null) {
-            drawLine(renderer, transform, font, turnRate, TEXT_TOP);
+            drawLine(renderer, transform, font, turnRate, TEXT_TOP, codeColors);
         }
     }
 }

@@ -10,10 +10,6 @@ public final class ReplayOverlay {
      * The mask of a visibility byte.
      */
     private static final int BYTE_MASK = 0xFF;
-    /**
-     * The multiplier that combines each visibility byte into the state hash.
-     */
-    private static final int HASH_MULTIPLIER = 31;
 
     private final int firstPanelVisible;
     private final int secondPanelVisible;
@@ -41,18 +37,5 @@ public final class ReplayOverlay {
         if (this.firstPanelVisible != 0 || this.secondPanelVisible != 0 || this.thirdPanelVisible != 0) {
             throw Exceptions.newUnsupportedOperationException("An active replay overlay requires its asset and draw context.");
         }
-    }
-
-    /**
-     * Combines the three visibility bytes into a state hash.
-     *
-     * @param hash the state hash so far
-     * @return the hash including the three visibility bytes
-     */
-    public int computeStateHash(int hash) {
-        hash = HASH_MULTIPLIER * hash + this.firstPanelVisible;
-        hash = HASH_MULTIPLIER * hash + this.secondPanelVisible;
-
-        return HASH_MULTIPLIER * hash + this.thirdPanelVisible;
     }
 }

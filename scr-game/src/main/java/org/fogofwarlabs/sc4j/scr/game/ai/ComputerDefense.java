@@ -104,11 +104,6 @@ public final class ComputerDefense {
      */
     private static final int DETECTOR_CALL_ORDERS_LAST_OFFSET = 0x29;
 
-    /**
-     * The fraction bits of the energy.
-     */
-    private static final int FIXED_POINT_FRACTION_BITS = 8;
-
 
     private final @NotNull Game game;
 
@@ -801,7 +796,7 @@ public final class ComputerDefense {
                     continue;
                 }
 
-                if (!this.game.getUnitEnergy().hasEnergy(candidate, ComputerSpells.getOrderEnergyCost(this.game, ScrOrderIds.CAST_ENSNARE))) {
+                if (!this.game.getUnitEnergy().hasEnergy(candidate, UnitEnergy.getOrderCost(this.game.requireGameData(), ScrOrderIds.CAST_ENSNARE))) {
                     continue;
                 }
 
@@ -831,7 +826,7 @@ public final class ComputerDefense {
                     continue;
                 }
 
-                int cost = this.game.requireGameData().getTechTypes().getEnergyCost(ScrTechIds.SCANNER_SWEEP) << FIXED_POINT_FRACTION_BITS;
+                int cost = UnitEnergy.getTechnologyCost(this.game.requireGameData(), ScrTechIds.SCANNER_SWEEP);
 
                 if (!this.game.getUnitEnergy().hasEnergy(candidate, cost) || candidate.getPrimaryOrder() == ScrOrderIds.CAST_SCANNER_SWEEP) {
                     continue;

@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.presentation;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
@@ -65,7 +66,7 @@ final class ImageScriptPreviewTest {
 
     @Test
     void preview_steps_attack_animation_without_changing_world_state() throws IOException {
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             Game game = createGame(gameData);
             ChkUnit unit = createUnit(MARINE);
 
@@ -101,7 +102,7 @@ final class ImageScriptPreviewTest {
 
     @Test
     void preview_passes_sound_and_stops_at_missing_effect_storage_without_mutating_world() throws IOException {
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             Game game = createGame(gameData);
             ChkUnit unit = createUnit(BROODLING);
             long initialHash = game.getEngineGame().computeStateHash();
@@ -133,7 +134,7 @@ final class ImageScriptPreviewTest {
 
     @Test
     void preview_keeps_initialized_program_after_ignored_animation_request() throws IOException {
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             Game game = createGame(gameData);
             ImageScriptPreview preview = new ImageScriptPreview(game, createUnit(MARINE));
             int initializedOffset = preview.getImage().getProgramCounter();
@@ -157,7 +158,7 @@ final class ImageScriptPreviewTest {
 
     @Test
     void preview_initializes_and_steps_marine_and_shadow_in_isolated_sprite() throws IOException {
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             Game game = createGame(gameData);
             ChkUnit unit = createUnit(MARINE);
             long initialHash = game.getEngineGame().computeStateHash();

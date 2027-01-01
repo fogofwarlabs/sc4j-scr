@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.ability;
 
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
@@ -75,7 +76,7 @@ final class UnitPsiTest {
 
     @BeforeAll
     static void loadGameData() throws IOException {
-        gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute());
+        gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute());
     }
 
     @AfterAll
@@ -207,6 +208,22 @@ final class UnitPsiTest {
         Assertions.assertNotNull(orderPool);
         Assertions.assertEquals(0, orderPool.getAllocatedCount());
         Assertions.assertNotNull(pylon.getPsiFieldSprite());
+        Assertions.assertTrue(game.getPsi().isPowered(PLAYER, PYLON_X, UNIT_Y));
+    }
+
+    @Test
+    void initialize_provider_should_accept_a_unit_that_is_no_pylon_and_return_it_to_its_own_idle_order() {
+        Game game = createState();
+        Unit hatch = createUnit(game, ScrUnitIds.SPECIAL_FLOOR_HATCH, PYLON_X, PLAYER);
+
+        hatch.setPrimaryOrder(ScrOrderIds.INITIALIZE_PSI_PROVIDER);
+        hatch.setStatus(hatch.getStatus() | UnitStatusFlags.ORDER_NOT_INTERRUPTIBLE);
+        game.getPsi().initializeProvider(hatch, INSTRUCTION_LIMIT);
+
+        Assertions.assertNotNull(gameData);
+        Assertions.assertEquals(gameData.getUnits().get("Return to Idle", ScrUnitIds.SPECIAL_FLOOR_HATCH), hatch.getPrimaryOrder());
+        Assertions.assertEquals(hatch.getIndex(), game.getPsi().getFirstProviderIndex());
+        Assertions.assertNotNull(hatch.getPsiFieldSprite());
         Assertions.assertTrue(game.getPsi().isPowered(PLAYER, PYLON_X, UNIT_Y));
     }
 

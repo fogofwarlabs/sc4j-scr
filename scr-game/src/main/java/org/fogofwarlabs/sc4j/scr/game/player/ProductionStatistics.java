@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.player;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
@@ -92,10 +93,6 @@ public final class ProductionStatistics {
      * The float bits of the accumulator decay factor of a replay at the fastest speed.
      */
     private static final int FASTEST_DECAY_FACTOR_BITS = 0x3F7FC2DD;
-    /**
-     * The multiplier that folds each statistics value and retained sample field into the diagnostic hash.
-     */
-    private static final int HASH_MULTIPLIER = 31;
 
     /**
      * One retained sample: its frame, elapsed time and values.
@@ -393,27 +390,24 @@ public final class ProductionStatistics {
     }
 
     /**
-     * Folds the sample presence, the sample values, the accumulators and the retained samples into a diagnostic hash.
+     * Mixes the sample presence, the sample values, the accumulators and the retained samples into the state hash.
      *
-     * @param hash the preceding diagnostic hash
-     * @return the hash including the sample presence, the sample values, the accumulators and the retained samples
+     * @param hash the hash being computed
      */
-    public int computeStateHash(int hash) {
-        hash = HASH_MULTIPLIER * hash + (this.samplePresent ? 1 : 0);
+    public void contributeStateHash(@NotNull StateHash hash) {
+        hash.mixBoolean(this.samplePresent);
 
         for (int index = 0; index < VALUE_COUNT; index++) {
-            hash = HASH_MULTIPLIER * hash + this.sampleValues[index];
-            hash = HASH_MULTIPLIER * hash + Float.floatToRawIntBits(this.accumulatedValues[index]);
+            hash.mix(this.sampleValues[index]);
+            hash.mixFloat(this.accumulatedValues[index]);
         }
 
-        hash = HASH_MULTIPLIER * hash + this.sampleCount;
+        hash.mix(this.sampleCount);
 
         for (int sampleIndex = 0; sampleIndex < this.sampleCount; sampleIndex++) {
             for (int field = 0; field < SAMPLE_FIELD_COUNT; field++) {
-                hash = HASH_MULTIPLIER * hash + this.getSampleField(sampleIndex, field);
+                hash.mix(this.getSampleField(sampleIndex, field));
             }
         }
-
-        return hash;
     }
 }

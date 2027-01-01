@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.data.format.chk;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.data.format.mpq.MpqArchive;
 import org.fogofwarlabs.sc4j.scr.data.test.DataTestResources;
@@ -45,7 +46,7 @@ final class ChkFileTest {
         int invalidCount = 0;
 
         for (Path mapFile : mapFiles) {
-            MpqArchive archive = MpqArchive.open(mapFile);
+            MpqArchive archive = MpqArchive.open(LocalFile.of(mapFile));
             byte[] scenarioChk = archive.readFile(SCENARIO_CHK_NAME);
 
             try {

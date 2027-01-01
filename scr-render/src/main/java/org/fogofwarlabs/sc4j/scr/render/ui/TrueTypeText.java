@@ -15,8 +15,6 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.*;
 
 /**
@@ -485,7 +483,7 @@ public final class TrueTypeText implements AutoCloseable {
      * @throws IOException if a Latin face or a {@code .fnt} file is missing, or a face cannot be read or parsed
      */
     public TrueTypeText(@NotNull ScrResourceProvider resources, @NotNull InterfaceRenderer renderer, @NotNull OutlineFontReader fontReader) throws IOException {
-        this(resources, renderer, fontReader, false, new PlatformFonts(List.of()));
+        this(resources, renderer, fontReader, false, PlatformFonts.ofNone());
     }
 
     /**
@@ -1190,10 +1188,10 @@ public final class TrueTypeText implements AutoCloseable {
             this.faces.add(this.webFaces[index]);
         }
 
-        Path system = systemFonts.findFont(List.of(SYSTEM_HANGUL));
+        byte[] system = systemFonts.findFont(List.of(SYSTEM_HANGUL));
 
         if (system != null) {
-            this.webFaces[WEB_HANGUL_FACE] = new Face(fontReader, Files.readAllBytes(system));
+            this.webFaces[WEB_HANGUL_FACE] = new Face(fontReader, system);
         } else if (resources.containsFile(WEB_GLOBAL)) {
             this.webFaces[WEB_HANGUL_FACE] = new Face(fontReader, resources.readFile(WEB_GLOBAL));
         }
@@ -1202,10 +1200,10 @@ public final class TrueTypeText implements AutoCloseable {
             this.faces.add(this.webFaces[WEB_HANGUL_FACE]);
         }
 
-        Path arial = systemFonts.findFont(List.of(SYSTEM_ARIAL));
+        byte[] arial = systemFonts.findFont(List.of(SYSTEM_ARIAL));
 
         if (arial != null) {
-            this.webFaces[WEB_ARIAL_FAMILY] = new Face(fontReader, Files.readAllBytes(arial));
+            this.webFaces[WEB_ARIAL_FAMILY] = new Face(fontReader, arial);
             this.faces.add(this.webFaces[WEB_ARIAL_FAMILY]);
         } else {
             this.webFaces[WEB_ARIAL_FAMILY] = this.webFaces[WEB_REGULAR_FAMILY];

@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.ai;
 
+import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.scr.game.save.SaveFileReader;
 import org.fogofwarlabs.sc4j.scr.game.save.SaveReferences;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
@@ -22,10 +23,6 @@ final class ComputerTown {
      * The mask of the low BYTE.
      */
     private static final int BYTE_MASK = 0xFF;
-    /**
-     * The multiplier that combines the fields of {@link #computeStateHash(int)}.
-     */
-    private static final int HASH_MULTIPLIER = 31;
 
     /**
      * The entries of the build request table.
@@ -382,40 +379,37 @@ final class ComputerTown {
     }
 
     /**
-     * Includes the town in the state hash.
+     * Mixes the town's state into the state hash.
      *
-     * @param hash the preceding diagnostic hash
-     * @return the hash including this town
+     * @param hash the hash being computed
      */
-    int computeStateHash(int hash) {
-        hash = HASH_MULTIPLIER * hash + this.poolIndex;
-        hash = HASH_MULTIPLIER * hash + (this.previous == null ? -1 : this.previous.poolIndex);
-        hash = HASH_MULTIPLIER * hash + (this.next == null ? -1 : this.next.poolIndex);
-        hash = HASH_MULTIPLIER * hash + (this.firstWorker == null ? -1 : this.firstWorker.getPoolIndex());
-        hash = HASH_MULTIPLIER * hash + (this.firstBuilding == null ? -1 : this.firstBuilding.getPoolIndex());
-        hash = HASH_MULTIPLIER * hash + this.owner;
-        hash = HASH_MULTIPLIER * hash + (this.buildingsLinked ? 1 : 0);
-        hash = HASH_MULTIPLIER * hash + this.workerCount;
-        hash = HASH_MULTIPLIER * hash + this.desiredWorkers;
-        hash = HASH_MULTIPLIER * hash + this.resourceArea;
-        hash = HASH_MULTIPLIER * hash + (this.resourceAreaPending ? 1 : 0);
-        hash = HASH_MULTIPLIER * hash + this.requestDelay;
-        hash = HASH_MULTIPLIER * hash + this.positionX;
-        hash = HASH_MULTIPLIER * hash + this.positionY;
-        hash = HASH_MULTIPLIER * hash + (this.resourceDepot == null ? 0 : this.resourceDepot.getIndex());
-        hash = HASH_MULTIPLIER * hash + (this.reservedWorker == null ? 0 : this.reservedWorker.getIndex());
-        hash = HASH_MULTIPLIER * hash + (this.mineralTarget == null ? 0 : this.mineralTarget.getIndex());
+    void contributeStateHash(@NotNull StateHash hash) {
+        hash.mix(this.poolIndex);
+        hash.mix(this.previous == null ? -1 : this.previous.poolIndex);
+        hash.mix(this.next == null ? -1 : this.next.poolIndex);
+        hash.mix(this.firstWorker == null ? -1 : this.firstWorker.getPoolIndex());
+        hash.mix(this.firstBuilding == null ? -1 : this.firstBuilding.getPoolIndex());
+        hash.mix(this.owner);
+        hash.mixBoolean(this.buildingsLinked);
+        hash.mix(this.workerCount);
+        hash.mix(this.desiredWorkers);
+        hash.mix(this.resourceArea);
+        hash.mixBoolean(this.resourceAreaPending);
+        hash.mix(this.requestDelay);
+        hash.mix(this.positionX);
+        hash.mix(this.positionY);
+        hash.mix(this.resourceDepot == null ? 0 : this.resourceDepot.getIndex());
+        hash.mix(this.reservedWorker == null ? 0 : this.reservedWorker.getIndex());
+        hash.mix(this.mineralTarget == null ? 0 : this.mineralTarget.getIndex());
 
         for (Unit gas : this.gasBuildings) {
-            hash = HASH_MULTIPLIER * hash + (gas == null ? 0 : gas.getIndex());
+            hash.mix(gas == null ? 0 : gas.getIndex());
         }
 
         for (int index = 0; index < REQUEST_COUNT; index++) {
-            hash = HASH_MULTIPLIER * hash + Byte.toUnsignedInt(this.requestFlags[index]);
-            hash = HASH_MULTIPLIER * hash + Byte.toUnsignedInt(this.requestPriorities[index]);
-            hash = HASH_MULTIPLIER * hash + this.requestTypes[index];
+            hash.mix(Byte.toUnsignedInt(this.requestFlags[index]));
+            hash.mix(Byte.toUnsignedInt(this.requestPriorities[index]));
+            hash.mix(this.requestTypes[index]);
         }
-
-        return hash;
     }
 }

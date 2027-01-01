@@ -5,6 +5,7 @@ import org.fogofwarlabs.sc4j.beaconlink.api.LinkFailure;
 import org.fogofwarlabs.sc4j.beaconlink.api.LinkParticipant;
 import org.fogofwarlabs.sc4j.beaconlink.api.ParticipantChannel;
 import org.fogofwarlabs.sc4j.engine.lockstep.ConnectionState;
+import org.fogofwarlabs.sc4j.net.NetworkAddress;
 import org.fogofwarlabs.sc4j.net.discovery.FoundRoom;
 import org.fogofwarlabs.sc4j.net.discovery.JoinRefusal;
 import org.fogofwarlabs.sc4j.scr.net.discovery.LanRecord;
@@ -15,7 +16,6 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
-import java.net.InetSocketAddress;
 import java.util.List;
 
 /**
@@ -84,7 +84,7 @@ public interface NetworkProvider extends AutoCloseable {
      * @param address the participant's address, as the provider session knows its peers
      * @return the channel, or {@code null} for a network without channels or an address of no participant of the game
      */
-    default @Nullable ParticipantChannel findChannel(@NotNull InetSocketAddress address) {
+    default @Nullable ParticipantChannel findChannel(@NotNull NetworkAddress address) {
         return null;
     }
 
@@ -95,7 +95,7 @@ public interface NetworkProvider extends AutoCloseable {
      * @param address the participant's address, as the provider session knows its peers
      * @return the state, {@link ConnectionState#CONNECTED} for a network that cannot tell
      */
-    default @NotNull ConnectionState getConnectionState(@NotNull InetSocketAddress address) {
+    default @NotNull ConnectionState getConnectionState(@NotNull NetworkAddress address) {
         return ConnectionState.CONNECTED;
     }
 
@@ -164,7 +164,7 @@ public interface NetworkProvider extends AutoCloseable {
      *
      * @return the player's address in the game, or {@code null} if none is waiting or the network does not see connections end
      */
-    default @Nullable InetSocketAddress pollDeparture() {
+    default @Nullable NetworkAddress pollDeparture() {
         return null;
     }
 
@@ -182,7 +182,7 @@ public interface NetworkProvider extends AutoCloseable {
      *
      * @param address the player's address in the game
      */
-    default void onPlayerDeparted(@NotNull InetSocketAddress address) {
+    default void onPlayerDeparted(@NotNull NetworkAddress address) {
     }
 
 

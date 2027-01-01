@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.order;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
@@ -9,6 +10,7 @@ import org.fogofwarlabs.sc4j.scr.game.sprite.Sprite;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.fogofwarlabs.sc4j.scr.game.test.RunningGameScenario;
+import org.fogofwarlabs.sc4j.scr.game.test.StateHashTestUtils;
 import org.fogofwarlabs.sc4j.scr.game.test.UnitTestUtils;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitPool;
@@ -77,7 +79,7 @@ final class UnitControlGroupTest {
 
     @BeforeAll
     static void loadGameData() throws IOException {
-        gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute());
+        gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute());
     }
 
     @AfterAll
@@ -267,14 +269,14 @@ final class UnitControlGroupTest {
 
         ControlGroupScenario.selectUnits(game, 1, 2, 3);
 
-        long before = selection.computeStateHash(StateScope.MACHINE);
+        long before = StateHashTestUtils.compute(selection::contributeStateHash, StateScope.MACHINE);
 
         Assertions.assertFalse(selection.executeControlGroup(game, 0, FIRST_IGNORED_RECORD, HOTKEY_SET));
         Assertions.assertFalse(selection.executeControlGroup(game, 0, MAXIMUM_RECORD_BYTE, HOTKEY_RECALL));
         Assertions.assertFalse(selection.executeControlGroup(game, 0, PRIMARY_CONTROL_GROUP, FIRST_UNKNOWN_OPERATION));
         Assertions.assertFalse(selection.executeControlGroup(game, 0, PRIMARY_CONTROL_GROUP, UNKNOWN_OPERATION_BYTE));
 
-        Assertions.assertEquals(before, selection.computeStateHash(StateScope.MACHINE));
+        Assertions.assertEquals(before, StateHashTestUtils.compute(selection::contributeStateHash, StateScope.MACHINE));
 
         Assertions.assertTrue(selection.executeControlGroup(game, 0, NEXT_PLAYER_RECORD, HOTKEY_SET));
 

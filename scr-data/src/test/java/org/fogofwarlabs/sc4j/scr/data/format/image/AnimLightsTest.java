@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.data.format.image;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
@@ -52,7 +53,7 @@ final class AnimLightsTest {
     @RequiresInstallation
     @Test
     void installed_lights_and_masks_match_anim_frames_and_record_counts() throws IOException {
-        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (CascStorage storage = CascStorage.open(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             AnimLights lights = AnimLights.parse(storage.readFile("anim/main.lit"));
 
             Assertions.assertEquals(999, lights.getImageCount());

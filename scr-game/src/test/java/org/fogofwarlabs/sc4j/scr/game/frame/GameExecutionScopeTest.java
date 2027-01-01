@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.frame;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
@@ -65,7 +66,7 @@ final class GameExecutionScopeTest {
     @RequiresInstallation
     @Test
     void execution_scope_allows_one_frame_phase_at_a_time_after_initialization() throws IOException {
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             Game game = Game.create(gameData, new GameMap(1, 1, 0, new int[1]), 0);
 
             game.initializeExecutionScope();

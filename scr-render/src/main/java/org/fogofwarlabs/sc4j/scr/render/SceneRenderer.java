@@ -3,6 +3,8 @@ package org.fogofwarlabs.sc4j.scr.render;
 import org.fogofwarlabs.sc4j.engine.client.render.RenderTarget;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.Picture;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet;
+import org.fogofwarlabs.sc4j.scr.data.color.ColorTables;
+import org.fogofwarlabs.sc4j.scr.data.color.SharedColor;
 import org.fogofwarlabs.sc4j.scr.data.resource.ScrImageSheet;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -21,19 +23,6 @@ import java.util.function.IntUnaryOperator;
  */
 public interface SceneRenderer {
     /**
-     * The selection-circle relation of the viewing player's own units (green).
-     */
-    int RELATION_OWN = 0;
-    /**
-     * The selection-circle relation of allied and neutral units (yellow).
-     */
-    int RELATION_NEUTRAL = 1;
-    /**
-     * The selection-circle relation of enemy units (red).
-     */
-    int RELATION_ENEMY = 2;
-
-    /**
      * The first player color that selects a player's live color row: {@code PLAYER_COLOR + player}.
      */
     int PLAYER_COLOR = 16;
@@ -50,10 +39,6 @@ public interface SceneRenderer {
      * The Warp Texture image, the map of draw function {@code 12}.
      */
     int WARP_TEXTURE_IMAGE = 210;
-    /**
-     * The color of a rectangle of draw function {@code 15}: {@code (0.0627, 0.988, 0.094, 1)}.
-     */
-    int UPDATE_RECTANGLE_COLOR = 0x10FC18;
 
     /**
      * The mask of the image modifier data byte.
@@ -121,7 +106,7 @@ public interface SceneRenderer {
      */
     int DRAW_FUNCTION_WARP_TEXTURE = 12;
     /**
-     * The draw function of selection circles: the frame's shape in one relation color.
+     * The draw function of selection circles: the frame's shape in the color of a circle group.
      */
     int DRAW_FUNCTION_SELECTION_CIRCLE = 13;
     /**
@@ -432,31 +417,31 @@ public interface SceneRenderer {
      * selected sprite.
      *
      * @param circleImage the circle image: {@code 561 + sprites.dat selection circle} (dashed circles follow at {@code 571})
-     * @param relation    {@link #RELATION_OWN}, {@link #RELATION_NEUTRAL} or {@link #RELATION_ENEMY}
+     * @param circleGroup the circle group ({@link ColorTables#getCircleColor})
      * @param worldX      the sprite x coordinate
      * @param worldY      the sprite y coordinate plus the {@code sprites.dat} selection-circle vertical offset
      * @throws IOException if the circle image cannot be loaded
      */
-    default void drawSelectionCircle(int circleImage, int relation, int worldX, int worldY) throws IOException {
-        this.drawRelationImage(circleImage, 0, relation, worldX, worldY, false);
+    default void drawSelectionCircle(int circleImage, int circleGroup, int worldX, int worldY) throws IOException {
+        this.drawCircleGroupImage(circleImage, 0, circleGroup, worldX, worldY, false);
     }
 
     /**
-     * Draws an image with draw function {@code 13}: the frame's shape in one solid color, the relation color of the player in the image's modifier
-     * data. Selection circles are such images, and EUD maps can give any image this draw function.
+     * Draws an image with draw function {@code 13}: the frame's shape in one solid color, the color of the circle group in the image's modifier data.
+     * Selection circles are such images, and EUD maps can give any image this draw function.
      *
-     * @param imageIndex the image ID
-     * @param frameIndex the image frame
-     * @param relation   {@link #RELATION_OWN}, {@link #RELATION_NEUTRAL} or {@link #RELATION_ENEMY}
-     * @param worldX     the canvas center world coordinate
-     * @param worldY     the canvas center world coordinate
-     * @param flipped    whether the image is horizontally flipped
-     * @throws IOException if the image cannot be loaded or the relation is invalid
+     * @param imageIndex  the image ID
+     * @param frameIndex  the image frame
+     * @param circleGroup the circle group of the image's modifier data ({@link ColorTables#getCircleColor})
+     * @param worldX      the canvas center world coordinate
+     * @param worldY      the canvas center world coordinate
+     * @param flipped     whether the image is horizontally flipped
+     * @throws IOException if the image cannot be loaded
      */
-    void drawRelationImage(int imageIndex, int frameIndex, int relation, int worldX, int worldY, boolean flipped) throws IOException;
+    void drawCircleGroupImage(int imageIndex, int frameIndex, int circleGroup, int worldX, int worldY, boolean flipped) throws IOException;
 
     /**
-     * Draws the frame rectangle of draw function {@code 15} as a one-pixel outline in {@link #UPDATE_RECTANGLE_COLOR}. The frame image itself is not
+     * Draws the frame rectangle of draw function {@code 15} as a one-pixel outline in {@link SharedColor#GREEN}. The frame image itself is not
      * drawn.
      *
      * @param imageIndex the image ID

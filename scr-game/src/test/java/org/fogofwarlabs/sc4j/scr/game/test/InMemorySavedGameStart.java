@@ -6,7 +6,6 @@ import org.fogofwarlabs.sc4j.scr.game.save.section.TrailerSection;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.nio.file.Path;
 import java.util.Map;
 
 /**
@@ -14,7 +13,7 @@ import java.util.Map;
  */
 public final class InMemorySavedGameStart implements SavedGameStart {
     private final @NotNull Map<@NotNull String, byte @NotNull []> parts;
-    private final @Nullable Path mapPath;
+    private final @Nullable String mapPath;
 
     /**
      * Creates a {@link InMemorySavedGameStart} instance without parts and without map path.
@@ -29,7 +28,7 @@ public final class InMemorySavedGameStart implements SavedGameStart {
      * @param parts   the parts of a saved-game layout by tag
      * @param mapPath the path of the map, or {@code null} for none
      */
-    public InMemorySavedGameStart(@NotNull Map<@NotNull String, byte @NotNull []> parts, @Nullable Path mapPath) {
+    public InMemorySavedGameStart(@NotNull Map<@NotNull String, byte @NotNull []> parts, @Nullable String mapPath) {
         this.parts   = Map.copyOf(parts);
         this.mapPath = mapPath;
     }
@@ -56,7 +55,7 @@ public final class InMemorySavedGameStart implements SavedGameStart {
      * @return the path of the map the saved game was played on, as its banner holds it, or {@code null} if the banner holds none
      */
     @Override
-    public @Nullable Path getMapPath() {
+    public @Nullable String getMapPath() {
         return this.mapPath;
     }
 }

@@ -261,24 +261,6 @@ public final class InterfaceImageCache implements AutoCloseable {
      * @throws IOException if the sheet cannot be read
      */
     public @NotNull Sprite getFrame(@NotNull InterfaceAssets assets, @NotNull String sheet, int frame, float @Nullable [] tint) throws IOException {
-        return this.getFrame(assets, sheet, frame, tint, null);
-    }
-
-    /**
-     * Returns a sheet frame of an asset set, optionally tinted, uploading an already decoded frame when it is not cached.
-     *
-     * @param assets  the interface assets of the current set
-     * @param sheet   the sheet path without the set prefix
-     * @param frame   the frame
-     * @param tint    the RGB multipliers, or {@code null}
-     * @param decoded the decoded frame, or {@code null} to decode it here
-     * @return the sprite
-     * @throws IOException if the sheet cannot be read
-     */
-    public @NotNull Sprite getFrame(@NotNull InterfaceAssets assets,
-                                    @NotNull String sheet, int frame,
-                                    float @Nullable [] tint,
-                                    InterfaceAssets.@Nullable ScaledImage decoded) throws IOException {
         String key = assets.getQualityPrefix() + sheet + "#" + frame +
                      (tint == null ? "" : "#" + tint[RED_CHANNEL] + "," + tint[OverlayPass.RGBA_GREEN] + "," + tint[OverlayPass.RGBA_BLUE]);
         Sprite sprite = this.sprites.get(key);
@@ -287,12 +269,10 @@ public final class InterfaceImageCache implements AutoCloseable {
             return sprite;
         }
 
-        InterfaceAssets.ScaledImage image = decoded != null ? decoded : assets.decodeSheetFrame(sheet, frame);
+        InterfaceAssets.ScaledImage image = assets.decodeSheetFrame(sheet, frame);
         byte[] rgba = image.getImage().getRgba();
 
         if (tint != null) {
-            rgba = rgba.clone();
-
             for (int pixel = 0; pixel < rgba.length / OverlayPass.RGBA_BYTES; pixel++) {
                 for (int channel = 0; channel < COLOR_CHANNELS; channel++) {
                     int offset = pixel * OverlayPass.RGBA_BYTES + channel;

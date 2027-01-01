@@ -554,7 +554,7 @@ public final class EstablishingShotScreen extends GlueScreen {
     }
 
     /**
-     * Closes the open popup and releases the screen's timers, text input and videos.
+     * Closes the open popup and releases the screen's timers and videos.
      * <p>
      * Cancels the active page timers and closes the video before releasing the inherited screen resources.
      */

@@ -6,6 +6,7 @@ import org.fogofwarlabs.sc4j.beaconlink.api.community.PlayerStatus;
 import org.fogofwarlabs.sc4j.beaconlink.api.community.RecordingCommunitySession;
 import org.fogofwarlabs.sc4j.beaconlink.chat.ChannelChat;
 import org.fogofwarlabs.sc4j.beaconlink.chat.CommunityText;
+import org.fogofwarlabs.sc4j.engine.client.console.ConsoleCommandRegistry;
 import org.fogofwarlabs.sc4j.scr.game.presentation.MessageLines;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
@@ -46,6 +47,7 @@ final class GameCommunityChatTest {
     private static final int @NotNull [] WRITTEN_LINES = {10, 0, 1, 2, 3};
     private static final int WHISPER_STYLE = 3;
     private static final int GAME_MESSAGE_STYLE = 3;
+    private static final int HELP_PAGE_LINES = 5;
 
     private static @NotNull PlayerPresence createPlayer(int key, @NotNull String name) {
         return RecordingCommunitySession.createPresence(key, name, MOD_ID, MOD_VERSION, true, PlayerStatus.IN_GAME);
@@ -194,16 +196,34 @@ final class GameCommunityChatTest {
     }
 
     /**
-     * Checks the community commands the chat box runs in a game.
+     * Checks that the help of the client lists the community commands of a game and that each of their names runs in the channel chat.
      */
     @Test
-    void is_command_should_take_the_in_game_community_commands_only() {
-        Assertions.assertTrue(GameCommunityChat.isCommand("/w Zeratul gg"));
-        Assertions.assertTrue(GameCommunityChat.isCommand("  /Reply thanks"));
-        Assertions.assertTrue(GameCommunityChat.isCommand("/away"));
-        Assertions.assertFalse(GameCommunityChat.isCommand("/join SC4J"));
-        Assertions.assertFalse(GameCommunityChat.isCommand("/help"));
-        Assertions.assertFalse(GameCommunityChat.isCommand("gg"));
+    void registered_commands_should_be_listed_by_the_help_and_run_in_the_channel_chat() {
+        GameCommunityChat game = new GameCommunityChat(this.chat, TEXTS::get);
+        MessageLines lines = createLines();
+        ConsoleCommandRegistry registry = new ConsoleCommandRegistry(HELP_PAGE_LINES);
+
+        game.attach();
+        game.registerCommands(registry, game::submit);
+
+        String help = registry.run("/help");
+
+        for (String name : List.of("/w", "/whisper", "/msg", "/r", "/reply", "/whois", "/ignore", "/unignore", "/f", "/friends", "/away")) {
+            Assertions.assertTrue(help.contains("\n" + name + " "), () -> name + " is listed:\n" + help);
+        }
+
+        Assertions.assertFalse(help.contains("/join"), "Channel commands stay out of the game.");
+        Assertions.assertTrue(registry.run("/help w").startsWith("/w <name#tag> <text> - whisper to a player"));
+
+        Assertions.assertEquals(List.of(), registry.runPaged("/w Zeratul en taro adun"));
+        Assertions.assertEquals(List.of(), registry.runPaged("/MSG Zeratul gg"));
+        Assertions.assertEquals(List.of("<To: " + this.zeratul.getTaggedName() + "> en taro adun", "<To: " + this.zeratul.getTaggedName() + "> gg"),
+                                write(game, lines));
+
+        Assertions.assertEquals("Use /w <name#tag> <text> (/help w).", registry.run("/w"));
+        Assertions.assertEquals("", registry.run("/f"));
+        Assertions.assertEquals(1, game.takeWrites().size(), "the channel chat lists the friends");
     }
 
     private RecordingCommunitySession.@NotNull Channel findChannel() {

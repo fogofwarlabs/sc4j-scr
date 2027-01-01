@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.creep;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
@@ -193,7 +194,7 @@ final class CreepDynamicsTest {
 
     @Test
     void creep_spreads_after_initialization_except_onto_occupied_tiles() throws Exception {
-        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData data = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             Game game = createGame(data, CreepRecession.RECORD_COUNT);
             GameMap map = game.getMap();
             CreepField creep = game.getCreepField();
@@ -231,7 +232,7 @@ final class CreepDynamicsTest {
 
     @Test
     void creep_of_other_runtime_random_draws_leaves_the_engine_state_hash_equal() throws Exception {
-        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData data = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             Game game = createGame(data, CreepRecession.RECORD_COUNT);
             Game otherGame = createGame(data, CreepRecession.RECORD_COUNT);
 
@@ -262,7 +263,7 @@ final class CreepDynamicsTest {
 
     @Test
     void unsustained_creep_recedes_tile_by_tile_and_restores_terrain_flags() throws Exception {
-        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData data = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             Game game = createGame(data, CreepRecession.RECORD_COUNT);
             GameMap map = game.getMap();
             CreepField creep = game.getCreepField();
@@ -350,7 +351,7 @@ final class CreepDynamicsTest {
 
     @Test
     void retry_provider_removal_should_rescan_every_fourth_call_after_records_run_out() throws Exception {
-        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData data = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             Game probe = createGame(data, CreepRecession.RECORD_COUNT);
             CreepField probeCreep = probe.getCreepField();
 
@@ -397,7 +398,7 @@ final class CreepDynamicsTest {
 
     @Test
     void remove_provider_should_keep_creep_sustained_by_another_grounded_zerg_building() throws Exception {
-        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData data = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             Game game = createGame(data, CreepRecession.RECORD_COUNT);
             GameMap map = game.getMap();
             CreepField creep = game.getCreepField();

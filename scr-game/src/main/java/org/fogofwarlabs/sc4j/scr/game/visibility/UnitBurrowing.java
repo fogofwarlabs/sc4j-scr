@@ -230,6 +230,7 @@ public final class UnitBurrowing {
             this.setBurrowed(unit);
             ScrOrderSystem.setSecondaryOrder(unit, ScrOrderIds.CLOAK);
             unit.setDetectionFlags(Unit.DETECTION_FLAGS_UNDETECTED);
+            this.game.getInterfaceLink().requestDisplayRefresh();
 
             // Remove the status-effect overlays while retaining the effects.
             if (unit.getDefensiveMatrixHealth() != 0) {
@@ -343,6 +344,7 @@ public final class UnitBurrowing {
             }
         } else if (unit.getPrimaryOrderState() == UNBURROWING_STATE_FINISHED) {
             this.game.getOrders().completeOrderToIdle(unit, instructionLimit);
+            this.game.getInterfaceLink().requestDisplayRefresh();
         }
     }
 

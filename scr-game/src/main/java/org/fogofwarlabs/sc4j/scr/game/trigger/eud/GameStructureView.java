@@ -35,6 +35,10 @@ public final class GameStructureView implements GameContextBytes {
      */
     public static final int PLAYER_RACES_OFFSET = 0xD0;
     /**
+     * The offset of the leader slot bytes of the four forces ({@link ScrTriggerContext#setTeamLeaders}).
+     */
+    public static final int TEAM_LEADERS_OFFSET = 0xDC;
+    /**
      * The offset of the screen tile WORDs of the local camera (horizontal, then vertical).
      */
     public static final int SCREEN_TILES_OFFSET = 0xE0;
@@ -47,7 +51,8 @@ public final class GameStructureView implements GameContextBytes {
      */
     public static final int TILESET_OFFSET = 0xEC;
     /**
-     * The offset of the active player count byte: the number of human players at the game start.
+     * The offset of the active player count byte: the number of session members, observers included, at the game start and at the last departure
+     * of a player ({@link GameContext#storeActivePlayerCount()}).
      */
     public static final int ACTIVE_PLAYER_COUNT_OFFSET = 0xF1;
     /**
@@ -127,7 +132,7 @@ public final class GameStructureView implements GameContextBytes {
                                                                world.getPlayerTable().getPlayerRelations(),
                                                                world.getSelection());
         this.gameData.setMapAndView(world.getMap(), this.view);
-        this.gameData.setFields(new GameContextFields(world, triggers == null ? -1 : triggers.getLocalPlayer()));
+        this.gameData.setFields(new GameContextFields(world, triggers == null ? -1 : triggers.getSessionPlayer()));
 
         this.tail = new ClassicContextTailRegion(world);
 

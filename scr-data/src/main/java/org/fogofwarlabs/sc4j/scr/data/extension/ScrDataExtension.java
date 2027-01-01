@@ -7,9 +7,16 @@ import java.util.List;
 
 /**
  * Extends the data reading of the SC:R mod. A mod built from the SC:R mod's sources adds an implementation with a public no-argument
- * constructor and names it in the resource {@code META-INF/services/org.fogofwarlabs.sc4j.scr.data.extension.ScrDataExtension} of its jar;
- * {@link ScrDataExtensionUtils} reads the named implementations. The SC:R mod itself names none, so its map reader keeps the native limits
- * and its map files the native extensions {@code .scm} and {@code .scx}.
+ * constructor and names it in the resource {@code META-INF/services/org.fogofwarlabs.sc4j.scr.data.extension.ScrDataExtension} of its jar.
+ * The SC:R mod itself names none, so its map reader keeps the native limits and its map files the native extensions {@code .scm} and
+ * {@code .scx}.
+ * <ul>
+ *     <li>Scope: every map file the mod reads, lists, hosts or transfers.</li>
+ *     <li>Lifetime: one instance per loaded mod ({@link ScrExtensionUtils#load}). Each method is called once, when the mod reads or
+ *     lists maps for the first time.</li>
+ *     <li>Thread: the thread of that first use.</li>
+ *     <li>Several extensions: the largest scenario size applies, and the map file extensions of all are added in extension order, each once.</li>
+ * </ul>
  */
 public interface ScrDataExtension {
     /**

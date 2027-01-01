@@ -256,10 +256,6 @@ public final class StatusButtonPanel {
      * The mask of an unsigned WORD value.
      */
     private static final int WORD_MASK = 0xFFFF;
-    /**
-     * The multiplier that combines each value into the state hash.
-     */
-    private static final int HASH_MULTIPLIER = 31;
 
     /**
      * Creates a {@link StatusButtonPanel} instance for the status-button panel as it stands after its startup: every button a hidden tab stop
@@ -355,15 +351,10 @@ public final class StatusButtonPanel {
 
         panel.initializeReplayLabels(labels, initialText, new int[LABEL_SLOT_COUNT], 0);
 
-        panel.replayProgressResources = new byte[progressResources.length][];
-
-        for (int index = 0; index < progressResources.length; index++) {
-            if (progressResources[index].length == 0) {
+        for (byte[] progressResource : progressResources) {
+            if (progressResource.length == 0) {
                 throw Exceptions.newIllegalArgumentException("Native replay progress resources must contain their actual loaded data.");
             }
-
-            panel.replayProgressResources[index] = progressResources[index].clone();
-            panel.replayProgressResourceHash     = HASH_MULTIPLIER * panel.replayProgressResourceHash + Arrays.hashCode(progressResources[index]);
         }
 
         return panel;
@@ -442,9 +433,6 @@ public final class StatusButtonPanel {
     private byte @Nullable [] @NotNull [] labelText;
     private int @Nullable [] labelVisibilityCounters;
 
-    private byte @Nullable [] @NotNull [] replayProgressResources;
-    private int replayProgressResourceHash;
-
     /**
      * Creates a {@link StatusButtonPanel} instance from explicit node and panel state. The digest of the definition selects the status-button
      * panel or the replay panel.
@@ -512,9 +500,6 @@ public final class StatusButtonPanel {
         this.replayLabels            = null;
         this.labelText               = null;
         this.labelVisibilityCounters = null;
-
-        this.replayProgressResources    = null;
-        this.replayProgressResourceHash = 0;
     }
 
     /**
@@ -803,74 +788,6 @@ public final class StatusButtonPanel {
         }
 
         return inside ? DEFAULT_ROOT_IDENTITY : 0;
-    }
-
-    /**
-     * Combines the panel state into a state hash.
-     *
-     * @param hash the state hash so far
-     * @return the hash including the panel state
-     */
-    public int computeStateHash(int hash) {
-        hash = HASH_MULTIPLIER * hash + this.focusedChild;
-
-        for (int value : this.flags) {
-            hash = HASH_MULTIPLIER * hash + value;
-        }
-
-        for (int value : this.styles) {
-            hash = HASH_MULTIPLIER * hash + value;
-        }
-
-        for (int value : this.order) {
-            hash = HASH_MULTIPLIER * hash + value;
-        }
-
-        for (int value : this.bounds) {
-            hash = HASH_MULTIPLIER * hash + value;
-        }
-
-        for (int value : this.icons) {
-            hash = HASH_MULTIPLIER * hash + value;
-        }
-
-        for (long value : this.buttonData) {
-            hash = HASH_MULTIPLIER * hash + Long.hashCode(value);
-        }
-
-        for (int value : this.references) {
-            hash = HASH_MULTIPLIER * hash + value;
-        }
-
-        for (long value : this.tooltipValues) {
-            hash = HASH_MULTIPLIER * hash + Long.hashCode(value);
-        }
-
-        hash = HASH_MULTIPLIER * hash + this.hoverChild;
-
-        if (this.replayLabels != null) {
-            hash = this.replayLabels.computeStateHash(hash);
-        }
-
-        if (this.labelText != null) {
-            for (byte[] text : this.labelText) {
-                for (byte value : text) {
-                    hash = HASH_MULTIPLIER * hash + (value & BYTE_MASK);
-                }
-            }
-        }
-
-        if (this.labelVisibilityCounters != null) {
-            for (int value : this.labelVisibilityCounters) {
-                hash = HASH_MULTIPLIER * hash + value;
-            }
-        }
-
-        if (this.replayProgressResources != null) {
-            hash = HASH_MULTIPLIER * hash + this.replayProgressResourceHash;
-        }
-
-        return hash;
     }
 
     private boolean isInsideRoot(int pointerX, int pointerY) {

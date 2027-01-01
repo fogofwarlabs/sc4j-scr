@@ -1,32 +1,56 @@
 package org.fogofwarlabs.sc4j.scr.client.configuration;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
+import org.fogofwarlabs.sc4j.base.permission.Permission;
+import org.fogofwarlabs.sc4j.base.permission.PermissionPrompt;
+import org.fogofwarlabs.sc4j.base.permission.PermissionStatus;
+import org.fogofwarlabs.sc4j.base.permission.Permissions;
+import org.fogofwarlabs.sc4j.engine.mod.*;
+import org.fogofwarlabs.sc4j.engine.mod.host.InstanceModSource;
+import org.fogofwarlabs.sc4j.engine.mod.host.ModHost;
+import org.fogofwarlabs.sc4j.engine.mod.host.ModHostOptions;
+import org.fogofwarlabs.sc4j.manifest.ModManifest;
+import org.fogofwarlabs.sc4j.manifest.ModManifestReader;
+import org.fogofwarlabs.sc4j.manifest.settings.DisplayMode;
 import org.fogofwarlabs.sc4j.manifest.settings.EngineSettings;
+import org.fogofwarlabs.sc4j.manifest.settings.IntegerPair;
 import org.fogofwarlabs.sc4j.manifest.settings.VsyncMode;
+import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesException;
+import org.fogofwarlabs.sc4j.manifest.version.EngineVersion;
+import org.fogofwarlabs.sc4j.net.NetworkAddress;
+import org.fogofwarlabs.sc4j.scr.ScrModTestResources;
 import org.fogofwarlabs.sc4j.scr.client.audio.SoundSettings;
 import org.fogofwarlabs.sc4j.scr.client.ui.input.HotkeyBindingsUtils;
 import org.fogofwarlabs.sc4j.scr.client.ui.input.HotkeyProfile;
 import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.SoundPathResolver;
+import org.fogofwarlabs.sc4j.scr.net.discovery.LanPresenceInformation;
 import org.fogofwarlabs.sc4j.scr.render.hd.HdRenderAssets;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
-import java.util.LinkedHashMap;
-import java.util.Locale;
-import java.util.Map;
+import java.util.*;
+import java.util.concurrent.CompletableFuture;
 
 /**
- * Verifies the launch options schema and the rules between launch options, the replay camera, audio set, renderer and seek options, the
- * startup tips and the end of hidden runs, the LAN start of a melee or Use Map Settings game, and file paths under the mod's storage folder;
- * and the run's options with synthetic saved values: the client starts with the values the options hold, applies the options changed later in
- * the run, and launch options override the options for the run.
+ * Verifies the launch options schema and the rules between launch options, the replay camera, audio set, renderer and seek options, the startup tips
+ * of hidden runs, the hosted and the joined LAN game, the briefing of a Use Map Settings game, and file paths under the mod's storage folder; and
+ * the run's options with synthetic saved values: the client starts with the values the options hold, applies the options changed later in the run,
+ * and launch options override the options for the run.
  */
 final class ClientOptionsTest {
-    private static final int SMOKE_FRAME_LIMIT = 120;
+    private static final int DEFAULT_LAN_PORT = 6118;
+
+    private static final @NotNull String MANIFEST = """
+                                                    {"format": 1, "id": "options", "name": {"en": "Options"}, "version": "1.0.0", "engine": "%s",
+                                                     "entry": "org.example.EmptyMod"}
+                                                    """.formatted(EngineVersion.CURRENT);
 
     /**
      * The speed index of {@code x2}.
@@ -69,13 +93,36 @@ final class ClientOptionsTest {
     private static final int CHANGED_GAME_SPEED = 6;
 
     /**
-     * The native frame limit of a game, the manifest's engine default.
-     */
-    private static final int GAME_FRAME_LIMIT = 300;
-    /**
      * The frame rate limit of {@code --max-fps 60}.
      */
     private static final int RUN_FRAME_RATE_LIMIT = 60;
+
+    /**
+     * Registers nothing.
+     */
+    private static final class EmptyMod implements Mod {
+        @Override
+        public void load(@NotNull ModContext context, @NotNull ModRegistration registration) {
+        }
+
+        @Override
+        public void close() {
+        }
+    }
+
+    /**
+     * Creates the options of a hosted LAN game from the other launch options of the host.
+     */
+    private static ClientOptions.@NotNull LanHost createLanHost(@NotNull String @NotNull ... arguments) throws SettingValuesException {
+        List<String> launched = new ArrayList<>(List.of("--ums", "b.scx", "--lan"));
+
+        launched.addAll(List.of(arguments));
+
+        ClientOptions.Melee melee = ClientLaunchScenario.createOptions(launched.toArray(String[]::new)).getMelee();
+
+        return Objects.requireNonNull(Objects.requireNonNull(melee).findLanHost());
+    }
+
 
     @Test
     void create_should_inspect_map_only_with_inspect_map_or_focus_unit() throws SettingValuesException {
@@ -85,28 +132,59 @@ final class ClientOptionsTest {
     }
 
     @Test
-    void create_should_reject_hidden_window_without_positive_frame_limit() {
+    void create_should_reject_a_hidden_window_without_an_input_script_or_a_control_port() {
         Assertions.assertThrows(IllegalArgumentException.class, () -> ClientLaunchScenario.createOptions("--hidden"));
-        Assertions.assertThrows(SettingValuesException.class, () -> ClientLaunchScenario.createOptions("--frames", "0"));
-        Assertions.assertThrows(SettingValuesException.class, () -> ClientLaunchScenario.createOptions("--frames", "-1"));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> ClientLaunchScenario.createOptions("--replay", "a.rep", "--hidden"));
     }
 
     @Test
-    void create_should_run_a_hidden_window_with_an_input_script_without_a_frame_limit() throws SettingValuesException {
-        ClientOptions options = ClientLaunchScenario.createOptions("--ums", "b.scx", "--hidden", "--input-script", "steps.txt");
+    void create_should_run_a_hidden_window_with_an_input_script() throws SettingValuesException {
+        Assertions.assertTrue(ClientLaunchScenario.createOptions("--ums", "b.scx", "--hidden", "--input-script", "steps.txt").isHidden());
+    }
+
+    @Test
+    void create_should_run_a_hidden_window_with_a_control_port() throws SettingValuesException {
+        ClientOptions options = ClientLaunchScenario.createOptions("--ums", "b.scx", "--hidden", "--control", "0");
 
         Assertions.assertTrue(options.isHidden());
-        Assertions.assertEquals(0, options.getFrameLimit(), "the game's end and the score screen end the run, not a frame count");
+        Assertions.assertTrue(options.isControlled());
+        Assertions.assertFalse(ClientLaunchScenario.createOptions("--ums", "b.scx").isControlled());
+    }
+
+    @Test
+    void create_should_reject_seek_and_inspection_options_with_a_control_port() {
+        List<List<String>> refused = List.of(List.of("--replay", "a.rep", "--seek", "20"),
+                                             List.of("--replay", "a.rep", "--inspect-map"), List.of("--replay", "a.rep", "--focus-unit", "0"));
+
+        for (List<String> arguments : refused) {
+            List<String> controlled = new ArrayList<>(arguments);
+
+            controlled.addAll(List.of("--control", "0"));
+
+            Assertions.assertDoesNotThrow(() -> ClientLaunchScenario.createOptions(arguments.toArray(String[]::new)), arguments::toString);
+            Assertions.assertThrows(IllegalArgumentException.class, () -> ClientLaunchScenario.createOptions(controlled.toArray(String[]::new)),
+                                    arguments::toString);
+        }
+    }
+
+    @Test
+    void create_should_turn_the_startup_tips_off_for_a_controlled_run_and_read_no_options() throws SettingValuesException {
+        OptionStore store = ClientLaunchScenario.createStore(Map.of("game.showTips", true, "game.tipNumber", 7L));
+        ClientOptions controlled = ClientLaunchScenario.createOptions(ClientLaunchScenario.createLayout(Path.of("")), store, "--control", "0");
+
+        Assertions.assertFalse(controlled.getInterfaceSettings().isTipsShown());
+        Assertions.assertEquals(0, controlled.getInterfaceSettings().getTipNumber());
+        Assertions.assertNotSame(store, controlled.getOptionStore(), "a controlled run does not use the option store of the run");
     }
 
     @Test
     void create_should_give_a_hidden_window_its_content_scale() throws SettingValuesException {
-        Assertions.assertEquals(1, ClientLaunchScenario.createOptions("--hidden", "--frames", "3").getContentScale());
-        Assertions.assertEquals(2, ClientLaunchScenario.createOptions("--hidden", "--frames", "3", "--content-scale", "2").getContentScale());
-        Assertions.assertEquals(1.5f, ClientLaunchScenario.createOptions("--hidden", "--frames", "3", "--content-scale", "1.5").getContentScale());
+        Assertions.assertEquals(1, ClientLaunchScenario.createOptions("--hidden", "--control", "0").getContentScale());
+        Assertions.assertEquals(2, ClientLaunchScenario.createOptions("--hidden", "--control", "0", "--content-scale", "2").getContentScale());
+        Assertions.assertEquals(1.5f, ClientLaunchScenario.createOptions("--hidden", "--control", "0", "--content-scale", "1.5").getContentScale());
         Assertions.assertThrows(IllegalArgumentException.class, () -> ClientLaunchScenario.createOptions("--content-scale", "2"));
         Assertions.assertThrows(IllegalArgumentException.class,
-                                () -> ClientLaunchScenario.createOptions("--hidden", "--frames", "3", "--content-scale", "0"));
+                                () -> ClientLaunchScenario.createOptions("--hidden", "--input-script", "steps.txt", "--content-scale", "0"));
     }
 
     @Test
@@ -115,9 +193,9 @@ final class ClientOptionsTest {
         InstallLayout layout = ClientLaunchScenario.createLayout(Path.of(""));
 
         Assertions.assertTrue(ClientLaunchScenario.createOptions("--replay", "test.rep").getInterfaceSettings().isTipsShown());
-        Assertions.assertFalse(ClientLaunchScenario.createOptions("--hidden", "--frames", "3").getInterfaceSettings().isTipsShown());
+        Assertions.assertFalse(ClientLaunchScenario.createOptions("--hidden", "--input-script", "steps.txt").getInterfaceSettings().isTipsShown());
 
-        ClientOptions hidden = ClientLaunchScenario.createOptions(layout, store, "--hidden", "--frames", "3");
+        ClientOptions hidden = ClientLaunchScenario.createOptions(layout, store, "--hidden", "--input-script", "steps.txt");
 
         Assertions.assertFalse(hidden.getInterfaceSettings().isTipsShown());
         Assertions.assertEquals(0, hidden.getInterfaceSettings().getTipNumber());
@@ -126,26 +204,20 @@ final class ClientOptionsTest {
     }
 
     @Test
-    void create_should_accept_bounded_replay_capture_with_spaces_in_paths() throws SettingValuesException {
+    void create_should_accept_a_hidden_replay_with_spaces_in_paths() throws SettingValuesException {
         ClientOptions options = ClientLaunchScenario.createOptions("--data", "game data", "--replay", "recordings/test game.rep",
-                                                                   "--hidden", "--frames", "3",
-                                                                   "--screenshot", "test output/frame.png", "--focus-unit", "14");
+                                                                   "--hidden", "--input-script", "steps.txt", "--focus-unit", "14");
 
-        Assertions.assertEquals(options.getInstallLayout().getRoot().resolve("game data"), options.getGameDirectory());
-        Assertions.assertEquals(options.getInstallLayout().getRoot().resolve("recordings/test game.rep"), options.getReplayPath());
-        Assertions.assertEquals(options.getInstallLayout().getRoot().resolve("test output/frame.png"), options.getScreenshotPath());
-        Assertions.assertEquals(3, options.getFrameLimit());
+        Assertions.assertEquals(options.getInstallLayout().getRoot().getFolder("game data"), options.getGameDirectory());
+        Assertions.assertEquals(options.getInstallLayout().getRoot().getFile("recordings/test game.rep"), options.getReplayPath());
         Assertions.assertEquals(14, options.getFocusUnit());
         Assertions.assertTrue(options.isHidden());
     }
 
     @Test
-    void create_should_accept_smoke_invocation_and_reject_invalid_arguments() throws SettingValuesException {
-        Assertions.assertEquals(SMOKE_FRAME_LIMIT, ClientLaunchScenario.createOptions("--smoke").getFrameLimit());
-        Assertions.assertEquals(SMOKE_FRAME_LIMIT, ClientLaunchScenario.createOptions("--smoke", "--hidden").getFrameLimit());
-        Assertions.assertEquals(3, ClientLaunchScenario.createOptions("--smoke", "--frames", "3").getFrameLimit());
-        Assertions.assertThrows(SettingValuesException.class, () -> ClientLaunchScenario.createOptions("smoke"));
-        Assertions.assertThrows(SettingValuesException.class, () -> ClientLaunchScenario.createOptions("--frames"));
+    void create_should_reject_invalid_arguments() {
+        Assertions.assertThrows(SettingValuesException.class, () -> ClientLaunchScenario.createOptions("replay"));
+        Assertions.assertThrows(SettingValuesException.class, () -> ClientLaunchScenario.createOptions("--focus-unit"));
         Assertions.assertThrows(SettingValuesException.class, () -> ClientLaunchScenario.createOptions("--unknown"));
         Assertions.assertThrows(SettingValuesException.class, () -> ClientLaunchScenario.createOptions("--focus-unit", "-1"));
         Assertions.assertThrows(IllegalArgumentException.class, () -> ClientLaunchScenario.createOptions("--focus-unit", "0"));
@@ -154,7 +226,7 @@ final class ClientOptionsTest {
     @Test
     void create_should_bound_unit_frame_and_mirror_unit_options() throws SettingValuesException {
         ClientOptions options = ClientLaunchScenario.createOptions("--replay", "test.rep", "--focus-unit", "14",
-                                                                   "--unit-frame", "17", "--mirror-unit", "--hidden", "--frames", "3");
+                                                                   "--unit-frame", "17", "--mirror-unit");
 
         Assertions.assertEquals(17, options.getUnitFrame());
         Assertions.assertTrue(options.isMirrorUnit());
@@ -189,11 +261,10 @@ final class ClientOptionsTest {
     }
 
     @Test
-    void create_should_bound_preview_steps_independently_of_frame_limit() throws SettingValuesException {
-        ClientOptions options = ClientLaunchScenario.createOptions("--replay", "test.rep", "--preview-steps", "12", "--frames", "3");
+    void create_should_bound_preview_steps() throws SettingValuesException {
+        ClientOptions options = ClientLaunchScenario.createOptions("--replay", "test.rep", "--preview-steps", "12");
 
         Assertions.assertEquals(12, options.getPreviewSteps());
-        Assertions.assertEquals(3, options.getFrameLimit());
         Assertions.assertEquals(0, ClientLaunchScenario.createOptions().getPreviewSteps());
         Assertions.assertThrows(IllegalArgumentException.class, () -> ClientLaunchScenario.createOptions("--preview-steps", "0"));
         Assertions.assertThrows(SettingValuesException.class,
@@ -209,8 +280,8 @@ final class ClientOptionsTest {
     }
 
     @Test
-    void create_should_reject_control_and_recording_options_as_unknown() {
-        for (String option : new String[]{"--control", "--recording", "--save-recording", "--control-steps", "--move-to"}) {
+    void create_should_reject_recording_options_as_unknown() {
+        for (String option : new String[]{"--recording", "--save-recording", "--control-steps", "--move-to"}) {
             SettingValuesException exception = Assertions.assertThrows(SettingValuesException.class,
                                                                        () -> ClientLaunchScenario.createOptions("--replay", "test.rep", option));
 
@@ -232,21 +303,190 @@ final class ClientOptionsTest {
         ClientOptions.Melee direct = ClientLaunchScenario.createOptions("--melee", "a.scm", "--computer", "zerg").getMelee();
 
         Assertions.assertNotNull(melee);
-        Assertions.assertTrue(melee.isLan());
+        Assertions.assertNotNull(melee.findLanHost());
+        Assertions.assertEquals(DEFAULT_LAN_PORT, melee.findLanHost().getPort());
+        Assertions.assertEquals(1, melee.findLanHost().getPlayers());
+        Assertions.assertNull(melee.findLanHost().findPlayerName(), "the name of the client's player");
         Assertions.assertArrayEquals(new int[]{ScrRaceIds.PROTOSS, ScrRaceIds.RANDOM}, melee.parseComputerRaces());
         Assertions.assertNotNull(ums);
-        Assertions.assertTrue(ums.isLan());
+        Assertions.assertNotNull(ums.findLanHost());
         Assertions.assertTrue(ums.isUsingMapSettings());
         Assertions.assertEquals(0, ums.parseComputerRaces().length);
         Assertions.assertNotNull(direct);
-        Assertions.assertFalse(direct.isLan());
+        Assertions.assertNull(direct.findLanHost());
 
         Assertions.assertThrows(IllegalArgumentException.class, () -> ClientLaunchScenario.createOptions("--lan"));
         Assertions.assertThrows(IllegalArgumentException.class, () -> ClientLaunchScenario.createOptions("--campaign", "0", "--lan"));
         Assertions.assertThrows(IllegalArgumentException.class, () -> ClientLaunchScenario.createOptions("--ums", "b.scx", "--lan", "--slot", "1"));
-        Assertions.assertThrows(IllegalArgumentException.class, () -> ClientLaunchScenario.createOptions("--melee", "a.scm", "--lan", "--name", "x"));
         Assertions.assertThrows(IllegalArgumentException.class,
                                 () -> ClientLaunchScenario.createOptions("--melee", "a.scm", "--lan", "--computer", "elf"));
+    }
+
+    @Test
+    void create_should_give_a_hosted_lan_game_its_port_players_name_and_seed_with_a_control_port() throws SettingValuesException {
+        ClientOptions.Melee melee = ClientLaunchScenario.createOptions("--melee", "a.scm", "--lan", "--lan-port", "7000", "--lan-players", "3",
+                                                                       "--name", "host", "--random-seed", "7", "--control", "0").getMelee();
+
+        Assertions.assertNotNull(melee);
+        Assertions.assertEquals(7, melee.findRandomSeed());
+
+        ClientOptions.LanHost host = melee.findLanHost();
+
+        Assertions.assertNotNull(host);
+        Assertions.assertEquals(7000, host.getPort());
+        Assertions.assertEquals(3, host.getPlayers());
+        Assertions.assertEquals("host", host.findPlayerName());
+
+        Assertions.assertThrows(IllegalArgumentException.class, () -> ClientLaunchScenario.createOptions("--ums", "b.scx", "--lan-port", "7000"));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> ClientLaunchScenario.createOptions("--ums", "b.scx", "--lan-players", "2"));
+        Assertions.assertThrows(SettingValuesException.class,
+                                () -> ClientLaunchScenario.createOptions("--ums", "b.scx", "--lan", "--lan-port", "0"));
+        Assertions.assertThrows(SettingValuesException.class,
+                                () -> ClientLaunchScenario.createOptions("--ums", "b.scx", "--lan", "--lan-players", "9"));
+    }
+
+    @Test
+    void create_should_give_the_players_of_a_hosted_lan_game_their_slots() throws SettingValuesException {
+        ClientOptions.LanHost listed = createLanHost("--name", "alice", "--lan-slots", "alice:2,bob:1");
+        ClientOptions.LanHost partial = createLanHost("--name", "host", "--lan-players", "4", "--lan-slots", "a:b c:7,\uD64D\uAE38\uB3D9:0");
+
+        Assertions.assertEquals(Map.of("alice", 2, "bob", 1), listed.getPlayerSlots());
+        Assertions.assertEquals(2, listed.getPlayers(), "the listed players");
+        Assertions.assertEquals(Map.of("a:b c", 7, "\uD64D\uAE38\uB3D9", 0), partial.getPlayerSlots(), "the last colon separates the slot");
+        Assertions.assertEquals(4, partial.getPlayers());
+        Assertions.assertEquals(3, createLanHost("--name", "host", "--lan-slots", "alice:2,bob:1").getPlayers(), "the listed players and the host");
+        Assertions.assertEquals(2, createLanHost("--lan-slots", "alice:2,bob:1").getPlayers());
+        Assertions.assertEquals(Map.of(), createLanHost("--lan-players", "2").getPlayerSlots());
+    }
+
+    @Test
+    void create_should_refuse_player_slots_that_a_hosted_lan_game_cannot_give() {
+        for (String slots : List.of("alice", "alice:", ":1", "alice:8", "alice:-1", "alice:x", "alice:1,", ",alice:1", "alice:1,bob")) {
+            Assertions.assertThrows(SettingValuesException.class, () -> createLanHost("--lan-slots", slots), slots);
+        }
+
+        for (String slots : List.of("alice:1,alice:2", "alice:1,bob:1", " :1", "n".repeat(LanPresenceInformation.MAXIMUM_PLAYER_NAME_LENGTH + 1) + ":1")) {
+            Assertions.assertThrows(IllegalArgumentException.class, () -> createLanHost("--lan-slots", slots), slots);
+        }
+
+        String full = "a:0,b:1,c:2,d:3,e:4,f:5,g:6,h:7";
+
+        Assertions.assertThrows(IllegalArgumentException.class, () -> createLanHost("--lan-players", "1", "--lan-slots", "alice:1,bob:2"));
+        Assertions.assertThrows(IllegalArgumentException.class,
+                                () -> createLanHost("--lan-players", "2", "--name", "host", "--lan-slots", "alice:1,bob:2"));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> createLanHost("--name", "host", "--lan-slots", full));
+        Assertions.assertDoesNotThrow(() -> createLanHost("--name", "a", "--lan-slots", full));
+
+        for (List<String> arguments : List.of(List.of("--ums", "b.scx"), List.of("--join", "127.0.0.1:6118"))) {
+            List<String> launched = new ArrayList<>(arguments);
+
+            launched.addAll(List.of("--lan-slots", "alice:1"));
+
+            IllegalArgumentException refusal = Assertions.assertThrows(IllegalArgumentException.class,
+                                                                       () -> ClientLaunchScenario.createOptions(launched.toArray(String[]::new)));
+
+            Assertions.assertEquals("--lan-slots requires --lan.", refusal.getMessage());
+        }
+    }
+
+    @Test
+    void create_should_give_a_joined_lan_game_its_address_race_name_and_briefing() throws SettingValuesException {
+        ClientOptions.LanJoin plain = ClientLaunchScenario.createOptions("--join", "127.0.0.1:6118").findLanJoin();
+        ClientOptions.LanJoin join = ClientLaunchScenario.createOptions("--join", "192.0.2.1:7000", "--race", "zerg", "--name", "guest",
+                                                                        "--skip-briefing", "--control", "0").findLanJoin();
+
+        Assertions.assertNotNull(plain);
+        Assertions.assertEquals(NetworkAddress.ofLoopback(DEFAULT_LAN_PORT), plain.getAddress());
+        Assertions.assertEquals("random", plain.getRace());
+        Assertions.assertNull(plain.findPlayerName(), "the name of the client's player");
+        Assertions.assertFalse(plain.isBriefingSkipped());
+        Assertions.assertNotNull(join);
+        Assertions.assertEquals(NetworkAddress.parse("192.0.2.1", 7000), join.getAddress());
+        Assertions.assertEquals("zerg", join.getRace());
+        Assertions.assertEquals("guest", join.findPlayerName());
+        Assertions.assertTrue(join.isBriefingSkipped());
+        Assertions.assertNull(ClientLaunchScenario.createOptions("--ums", "b.scx", "--lan").findLanJoin());
+    }
+
+    @Test
+    void create_should_refuse_the_options_of_a_game_and_of_its_host_for_a_join() {
+        List<List<String>> refused = List.of(List.of("--melee", "a.scm"), List.of("--ums", "b.scx"), List.of("--campaign", "0"), List.of("--lan"),
+                                             List.of("--replay", "a.rep"), List.of("--slot", "1"), List.of("--computer", "zerg"),
+                                             List.of("--game-speed", "3"), List.of("--random-seed", "7"));
+
+        for (List<String> arguments : refused) {
+            List<String> joined = new ArrayList<>(arguments);
+
+            joined.addAll(List.of("--join", "127.0.0.1:6118"));
+
+            IllegalArgumentException refusal = Assertions.assertThrows(IllegalArgumentException.class,
+                                                                       () -> ClientLaunchScenario.createOptions(joined.toArray(String[]::new)));
+
+            Assertions.assertEquals("--join excludes " + arguments.getFirst() + ".", refusal.getMessage());
+        }
+
+        Assertions.assertThrows(IllegalArgumentException.class,
+                                () -> ClientLaunchScenario.createOptions("--join", "127.0.0.1:6118", "--race", "elf"));
+    }
+
+    @Test
+    void create_should_refuse_a_player_name_that_a_lan_cannot_publish() throws SettingValuesException {
+        String longest = "n".repeat(LanPresenceInformation.MAXIMUM_PLAYER_NAME_LENGTH);
+
+        Assertions.assertNotNull(ClientLaunchScenario.createOptions("--join", "127.0.0.1:6118", "--name", longest).findLanJoin());
+
+        for (String name : List.of(longest + "n", " ")) {
+            Assertions.assertThrows(IllegalArgumentException.class,
+                                    () -> ClientLaunchScenario.createOptions("--ums", "b.scx", "--lan", "--name", name));
+            Assertions.assertThrows(IllegalArgumentException.class,
+                                    () -> ClientLaunchScenario.createOptions("--join", "127.0.0.1:6118", "--name", name));
+        }
+    }
+
+    @Test
+    void create_should_show_the_briefing_of_a_use_map_settings_game_unless_it_is_skipped() throws SettingValuesException {
+        ClientOptions.Melee shown = ClientLaunchScenario.createOptions("--ums", "b.scx", "--hidden", "--control", "0").getMelee();
+        ClientOptions.Melee skipped = ClientLaunchScenario.createOptions("--ums", "b.scx", "--skip-briefing").getMelee();
+        ClientOptions.Melee melee = ClientLaunchScenario.createOptions("--melee", "a.scm", "--lan").getMelee();
+
+        Assertions.assertNotNull(shown);
+        Assertions.assertTrue(shown.isBriefingShown());
+        Assertions.assertNotNull(skipped);
+        Assertions.assertFalse(skipped.isBriefingShown());
+        Assertions.assertNotNull(melee);
+        Assertions.assertFalse(melee.isBriefingShown());
+
+        Assertions.assertThrows(IllegalArgumentException.class,
+                                () -> ClientLaunchScenario.createOptions("--melee", "a.scm", "--lan", "--skip-briefing"));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> ClientLaunchScenario.createOptions("--replay", "a.rep", "--skip-briefing"));
+    }
+
+    @Test
+    void create_should_give_a_game_of_the_launch_options_its_random_seed() throws SettingValuesException {
+        ClientOptions.Melee melee = ClientLaunchScenario.createOptions("--melee", "a.scm", "--computer", "zerg", "--random-seed", "0").getMelee();
+        ClientOptions.Melee ums = ClientLaunchScenario.createOptions("--ums", "b.scx", "--random-seed", "-5").getMelee();
+        ClientOptions.Melee campaign = ClientLaunchScenario.createOptions("--campaign", "0", "--random-seed", "2147483647").getMelee();
+        ClientOptions.Melee unseeded = ClientLaunchScenario.createOptions("--ums", "b.scx").getMelee();
+
+        Assertions.assertNotNull(melee);
+        Assertions.assertEquals(0, melee.findRandomSeed());
+        Assertions.assertNotNull(ums);
+        Assertions.assertEquals(-5, ums.findRandomSeed());
+        Assertions.assertNotNull(campaign);
+        Assertions.assertEquals(Integer.MAX_VALUE, campaign.findRandomSeed());
+        Assertions.assertNotNull(unseeded);
+        Assertions.assertNull(unseeded.findRandomSeed());
+    }
+
+    @Test
+    void create_should_refuse_a_random_seed_without_a_game() {
+        IllegalArgumentException withoutGame = Assertions.assertThrows(IllegalArgumentException.class,
+                                                                       () -> ClientLaunchScenario.createOptions("--random-seed", "7"));
+
+        Assertions.assertEquals("--random-seed requires --melee, --ums or --campaign.", withoutGame.getMessage());
+        Assertions.assertThrows(IllegalArgumentException.class,
+                                () -> ClientLaunchScenario.createOptions("--replay", "test.rep", "--random-seed", "7"));
+        Assertions.assertThrows(SettingValuesException.class, () -> ClientLaunchScenario.createOptions("--ums", "b.scx", "--random-seed", "x"));
     }
 
     @Test
@@ -268,15 +508,64 @@ final class ClientOptionsTest {
         InstallLayout layout = ClientLaunchScenario.createLayout(root);
 
         ClientOptions options = ClientLaunchScenario.createOptions(layout, null, "--data", "game data",
-                                                                   "--replay", "recordings/game.rep", "--screenshot", "captures/frame.png");
+                                                                   "--replay", "recordings/game.rep");
 
-        Assertions.assertEquals(root.resolve("game data"), options.getGameDirectory());
-        Assertions.assertEquals(root.resolve("recordings/game.rep"), options.getReplayPath());
-        Assertions.assertEquals(root.resolve("captures/frame.png"), options.getScreenshotPath());
+        Assertions.assertEquals(LocalFolder.of(root.resolve("game data")), options.getGameDirectory());
+        Assertions.assertEquals(LocalFile.of(Path.of("recordings/game.rep")), options.getReplayPath(), "the file of the launch request");
 
         ClientOptions absolute = ClientLaunchScenario.createOptions(layout, null, "--replay", absoluteReplay.toString());
 
-        Assertions.assertEquals(absoluteReplay, absolute.getReplayPath());
+        Assertions.assertEquals(LocalFile.of(absoluteReplay), absolute.getReplayPath());
+    }
+
+    @Test
+    void settle_permissions_should_allow_typed_files_and_ask_only_for_the_network_of_a_lan_game(@TempDir @NotNull Path folder) throws Exception {
+        String map = folder.resolve("outside").resolve("game.scm").toString();
+        String save = folder.resolve("outside").resolve("game.rep").toString();
+        String notTyped = folder.resolve("outside").resolve("other.scx").toString();
+        List<Permission> asked = new ArrayList<>();
+        PermissionPrompt prompt = permissions -> {
+            asked.addAll(permissions);
+
+            return CompletableFuture.completedFuture(permissions);
+        };
+        ModManifest manifest = ModManifestReader.parse(MANIFEST.getBytes(StandardCharsets.UTF_8));
+        ModHostOptions options = ScrModTestResources.createOptions(folder.resolve("install"), manifest, prompt)
+                                                    .setArguments(List.of("--melee", map, "--lan", "--save", save))
+                                                    .setArgumentsTyped(true).build();
+
+        try (ModHost host = ModHost.open(InstanceModSource.of(manifest, new EmptyMod()), options)) {
+            SettingValues launchOptions = SettingValues.resolve(ScrLaunchOptions.SCHEMA, Map.of("melee", map, "lan", true, "save", save,
+                                                                                                "ums", notTyped));
+
+            ClientOptions.settlePermissions(launchOptions, new LaunchRequest.Builder().build(), host.getRun().getContext());
+
+            Permissions permissions = host.getRun().getContext().getPermissions();
+
+            Assertions.assertEquals(List.of(Permission.ofNetwork()), asked);
+            Assertions.assertEquals(PermissionStatus.GRANTED, permissions.getStatus(Permission.ofReadFile(map)));
+            Assertions.assertEquals(PermissionStatus.GRANTED, permissions.getStatus(Permission.ofWriteFile(save)));
+            Assertions.assertEquals(PermissionStatus.UNDECIDED, permissions.getStatus(Permission.ofReadFile(notTyped)), "an option nobody typed");
+        }
+    }
+
+    @Test
+    void settle_permissions_should_ask_for_the_network_of_a_joined_lan_game(@TempDir @NotNull Path folder) throws Exception {
+        List<Permission> asked = new ArrayList<>();
+        PermissionPrompt prompt = permissions -> {
+            asked.addAll(permissions);
+
+            return CompletableFuture.completedFuture(permissions);
+        };
+        ModManifest manifest = ModManifestReader.parse(MANIFEST.getBytes(StandardCharsets.UTF_8));
+        LaunchRequest request = new LaunchRequest.Builder().setJoin(JoinTarget.parse("127.0.0.1:6118")).build();
+
+        try (ModHost host = ModHost.open(InstanceModSource.of(manifest, new EmptyMod()),
+                                         ScrModTestResources.createOptions(folder.resolve("install"), manifest, prompt).build())) {
+            ClientOptions.settlePermissions(SettingValues.ofDefaults(ScrLaunchOptions.SCHEMA), request, host.getRun().getContext());
+
+            Assertions.assertEquals(List.of(Permission.ofNetwork()), asked);
+        }
     }
 
     @Test
@@ -287,10 +576,10 @@ final class ClientOptionsTest {
         ClientOptions.Melee melee = options.getMelee();
 
         Assertions.assertSame(layout, options.getInstallLayout());
-        Assertions.assertEquals(layout.getRoot().resolve("game data"), options.getGameDirectory());
+        Assertions.assertEquals(layout.getRoot().getFolder("game data"), options.getGameDirectory());
         Assertions.assertTrue(options.getOptionStore().getOptions().toSavedValues().isEmpty(), "a run without options starts from the defaults");
         Assertions.assertNotNull(melee);
-        Assertions.assertEquals(layout.getMapDirectory().resolve("game.scm"), melee.getMap());
+        Assertions.assertEquals(layout.getMapDirectory().getFile("game.scm"), melee.getMap());
     }
 
     @Test
@@ -301,16 +590,16 @@ final class ClientOptionsTest {
                                                                    "--save", "replays/game.rep");
         ClientOptions.Melee melee = options.getMelee();
 
-        Assertions.assertEquals(root.resolve("game data"), options.getGameDirectory());
+        Assertions.assertEquals(LocalFolder.of(root.resolve("game data")), options.getGameDirectory());
         Assertions.assertNotNull(melee);
-        Assertions.assertEquals(root.resolve("maps/game.scx"), melee.getMap());
-        Assertions.assertEquals(root.resolve("replays/game.rep"), melee.getSave());
+        Assertions.assertEquals(LocalFile.of(root.resolve("maps/game.scx")), melee.getMap());
+        Assertions.assertEquals(LocalFile.of(root.resolve("replays/game.rep")), melee.getSave());
 
         ClientOptions campaign = ClientLaunchScenario.createOptions(layout, null, "--campaign", "bw-terran-1");
         ClientOptions.Melee campaignGame = campaign.getMelee();
 
         Assertions.assertNotNull(campaignGame);
-        Assertions.assertEquals(Path.of("bw-terran-1"), campaignGame.getMap());
+        Assertions.assertNull(campaignGame.getMap(), "a mission has no map file");
         Assertions.assertEquals("bw-terran-1", campaignGame.getCampaign());
     }
 
@@ -366,49 +655,25 @@ final class ClientOptionsTest {
     }
 
     @Test
-    void create_should_read_forward_and_backward_seek_targets_in_order() throws SettingValuesException {
-        ClientOptions options = ClientLaunchScenario.createOptions("--replay", "a.rep", "--seek", "900", "--seek", "100", "--seek", "2000",
-                                                                   "--frames", "10");
-
-        Assertions.assertArrayEquals(new long[]{900, 100, 2000}, options.getSeekFrames());
-        Assertions.assertEquals(900, options.getSeekFrame());
-    }
-
-    @Test
-    void create_should_keep_single_seek_target_and_empty_default() throws SettingValuesException {
-        Assertions.assertArrayEquals(new long[]{42}, ClientLaunchScenario.createOptions("--replay", "a.rep", "--seek", "42").getSeekFrames());
-
-        ClientOptions none = ClientLaunchScenario.createOptions("--replay", "a.rep");
-
-        Assertions.assertEquals(0, none.getSeekFrames().length);
-        Assertions.assertEquals(-1, none.getSeekFrame());
-    }
-
-    @Test
-    void create_should_reject_negative_seek_targets() {
+    void create_should_read_one_seek_frame() throws SettingValuesException {
+        Assertions.assertEquals(42, ClientLaunchScenario.createOptions("--replay", "a.rep", "--seek", "42").getSeekFrame());
+        Assertions.assertEquals(-1, ClientLaunchScenario.createOptions("--replay", "a.rep").getSeekFrame());
         Assertions.assertThrows(SettingValuesException.class,
-                                () -> ClientLaunchScenario.createOptions("--replay", "a.rep", "--seek", "10", "--seek", "-1"));
-    }
-
-    @Test
-    void create_should_reject_overflowing_launch_wait_count() {
-        IllegalArgumentException exception = Assertions.assertThrows(IllegalArgumentException.class,
-                                                                     () -> ClientLaunchScenario.createOptions("--command", "/wait 99999999999999999999"));
-
-        Assertions.assertTrue(exception.getMessage().contains("--command"), exception.getMessage());
+                                () -> ClientLaunchScenario.createOptions("--replay", "a.rep", "--seek", "900", "--seek", "100"));
     }
 
     @Test
     void create_should_read_the_window_size_as_a_pair_of_integers() throws SettingValuesException {
         ClientOptions options = ClientLaunchScenario.createOptions("--window", "640x480");
 
-        Assertions.assertEquals(640, options.getWindowWidth());
-        Assertions.assertEquals(480, options.getWindowHeight());
+        Assertions.assertEquals(new IntegerPair(640, 480), options.findWindowSize());
+        Assertions.assertEquals(DisplayMode.WINDOWED, options.findDisplayModeOverride());
         Assertions.assertThrows(SettingValuesException.class, () -> ClientLaunchScenario.createOptions("--window", "0x480"));
         Assertions.assertThrows(SettingValuesException.class, () -> ClientLaunchScenario.createOptions("--window", "640,480"));
         Assertions.assertThrows(SettingValuesException.class, () -> ClientLaunchScenario.createOptions("--window", "319x240"));
         Assertions.assertThrows(SettingValuesException.class, () -> ClientLaunchScenario.createOptions("--window", "320x239"));
-        Assertions.assertEquals(320, ClientLaunchScenario.createOptions("--window", "320x240").getWindowWidth());
+        Assertions.assertEquals(new IntegerPair(320, 240), ClientLaunchScenario.createOptions("--window", "320x240").findWindowSize());
+        Assertions.assertNull(ClientLaunchScenario.createOptions().findWindowSize());
     }
 
     @Test
@@ -422,7 +687,8 @@ final class ClientOptionsTest {
     void create_should_skip_the_lan_refusals_under_help() throws SettingValuesException {
         Assertions.assertTrue(ClientLaunchScenario.createOptions("--help", "--lan").isHelp());
         Assertions.assertTrue(ClientLaunchScenario.createOptions("--help", "--ums", "b.scx", "--lan", "--slot", "1").isHelp());
-        Assertions.assertTrue(ClientLaunchScenario.createOptions("--help", "--melee", "a.scm", "--lan", "--name", "x").isHelp());
+        Assertions.assertTrue(ClientLaunchScenario.createOptions("--help", "--ums", "b.scx", "--lan", "--lan-slots", "a:1,a:2").isHelp());
+        Assertions.assertTrue(ClientLaunchScenario.createOptions("--help", "--ums", "b.scx", "--join", "127.0.0.1:6118").isHelp());
         Assertions.assertTrue(ClientLaunchScenario.createOptions("--help", "--melee", "a.scm", "--lan", "--computer", "elf").isHelp());
     }
 
@@ -462,7 +728,7 @@ final class ClientOptionsTest {
         Assertions.assertTrue(options.isNoGrab());
         Assertions.assertEquals(DOUBLE_SPEED_INDEX, options.getSpeedIndex());
         Assertions.assertTrue(options.isMapCompatibility());
-        Assertions.assertEquals(ClientOptions.DEFAULT_GAME_SPEED, options.getGameSpeed(), "an option without a saved value has its default");
+        Assertions.assertEquals(ScrOptions.DEFAULT_GAME_SPEED, options.getGameSpeed(), "an option without a saved value has its default");
     }
 
     @Test
@@ -478,7 +744,7 @@ final class ClientOptionsTest {
         store.getOptions().set(ScrOptions.MOUSE_CONFINE, false);
         store.getOptions().set(ScrOptions.HOTKEYS, HotkeyBindingsUtils.toBindings(keys));
         store.getEngineSettings().set(EngineSettings.VSYNC, VsyncMode.ADAPTIVE);
-        store.getEngineSettings().set(EngineSettings.WINDOW_MODE, OptionStore.toWindowModeChoice(GraphicsSettings.WINDOWED_FULLSCREEN));
+        store.getEngineSettings().set(EngineSettings.WINDOW_MODE, DisplayMode.BORDERLESS);
 
         Assertions.assertEquals(CHANGED_SOUND_EFFECTS_VOLUME, options.getSoundSettings().getSoundEffectsVolume());
         Assertions.assertEquals(BRIGHT_GAMMA, options.getGraphicsSettings().getGamma());
@@ -486,8 +752,44 @@ final class ClientOptionsTest {
         Assertions.assertEquals(CHANGED_GAME_SPEED, options.getGameSpeed());
         Assertions.assertTrue(options.isNoGrab());
         Assertions.assertEquals(keys, options.getHotkeys());
-        Assertions.assertEquals(VsyncMode.ADAPTIVE, options.getGraphicsSettings().getVsync());
-        Assertions.assertEquals(GraphicsSettings.WINDOWED_FULLSCREEN, options.getGraphicsSettings().getWindowMode());
+        Assertions.assertEquals(VsyncMode.ADAPTIVE, options.getVsync());
+        Assertions.assertEquals(DisplayMode.BORDERLESS, options.getDisplayMode());
+    }
+
+    @Test
+    void create_should_let_a_choice_replace_the_display_values_of_the_launch_options() throws SettingValuesException {
+        OptionStore store = ClientLaunchScenario.createStore(Map.of());
+        ClientOptions options = ClientLaunchScenario.createOptions(ClientLaunchScenario.createLayout(Path.of("")), store,
+                                                                   "--window", "640x480", "--vsync", "adaptive");
+
+        Assertions.assertEquals(DisplayMode.WINDOWED, options.findDisplayModeOverride());
+        Assertions.assertEquals(VsyncMode.ADAPTIVE, options.findVsyncOverride());
+
+        store.getEngineSettings().set(EngineSettings.WINDOW_MODE, DisplayMode.FULLSCREEN);
+        store.getEngineSettings().set(EngineSettings.VSYNC, VsyncMode.ON);
+
+        Assertions.assertNull(options.findDisplayModeOverride());
+        Assertions.assertNull(options.findVsyncOverride());
+        Assertions.assertEquals(DisplayMode.FULLSCREEN, options.getDisplayMode());
+        Assertions.assertEquals(VsyncMode.ON, options.getVsync());
+    }
+
+    @Test
+    void create_should_keep_the_display_values_of_a_controlled_run_apart_from_the_engine_settings() throws SettingValuesException {
+        OptionStore store = ClientLaunchScenario.createStore(Map.of());
+
+        store.getEngineSettings().set(EngineSettings.WINDOW_MODE, DisplayMode.BORDERLESS);
+        store.getEngineSettings().set(EngineSettings.VSYNC, VsyncMode.ON);
+
+        ClientOptions options = ClientLaunchScenario.createOptions(ClientLaunchScenario.createLayout(Path.of("")), store, "--control", "0");
+
+        Assertions.assertEquals(DisplayMode.WINDOWED, options.findDisplayModeOverride());
+        Assertions.assertEquals(VsyncMode.OFF, options.findVsyncOverride());
+
+        options.getOptionStore().getEngineSettings().set(EngineSettings.WINDOW_MODE, DisplayMode.FULLSCREEN);
+
+        Assertions.assertEquals(DisplayMode.FULLSCREEN, options.findDisplayModeOverride());
+        Assertions.assertEquals(DisplayMode.BORDERLESS, store.getEngineSettings().get(EngineSettings.WINDOW_MODE));
     }
 
     @Test
@@ -499,24 +801,26 @@ final class ClientOptionsTest {
 
         ClientOptions fromOptions = ClientLaunchScenario.createOptions(layout, store);
 
-        Assertions.assertEquals(VsyncMode.ADAPTIVE, fromOptions.getGraphicsSettings().getVsync());
+        Assertions.assertEquals(VsyncMode.ADAPTIVE, fromOptions.getVsync());
         Assertions.assertEquals(144, fromOptions.getGraphicsSettings().getFrameRateLimit());
         Assertions.assertEquals(HdRenderAssets.Quality.HD, fromOptions.getSceneQuality(GraphicsChoice.HD_VIDEO_MEMORY));
         Assertions.assertEquals("Carbot", fromOptions.getHdSkin());
         Assertions.assertEquals(SoundPathResolver.AudioSet.CLASSIC, fromOptions.getAudioSet());
         Assertions.assertNull(fromOptions.getLocale(), "the locale comes from --locale only");
-        Assertions.assertNull(fromOptions.getVsyncOverride());
-        Assertions.assertNull(fromOptions.getFrameRateLimitOverride());
+        Assertions.assertNull(fromOptions.findVsyncOverride());
+        Assertions.assertEquals(144, fromOptions.getEffectiveFrameRateLimit());
+
+        // Another run of the client reads the same options.
+        store = new OptionStore(store.getOptions(), store.getEngineSettings());
 
         ClientOptions overridden = ClientLaunchScenario.createOptions(layout, store, "--vsync", "off", "--max-fps", "60",
                                                                       "--hd-skin", "default", "--renderer", "sd",
                                                                       "--audio", "remastered",
                                                                       "--locale", "enUS");
 
-        Assertions.assertEquals(VsyncMode.ADAPTIVE, overridden.getGraphicsSettings().getVsync(), "--vsync applies to the run only");
+        Assertions.assertEquals(VsyncMode.ADAPTIVE, store.getEngineSettings().get(EngineSettings.VSYNC), "--vsync applies to the run only");
         Assertions.assertEquals(144, overridden.getGraphicsSettings().getFrameRateLimit(), "--max-fps applies to the run only");
-        Assertions.assertEquals(VsyncMode.OFF, overridden.getVsyncOverride());
-        Assertions.assertEquals(60, overridden.getFrameRateLimitOverride());
+        Assertions.assertEquals(VsyncMode.OFF, overridden.findVsyncOverride());
         Assertions.assertEquals(60, overridden.getEffectiveFrameRateLimit());
         Assertions.assertNull(overridden.getHdSkin());
         Assertions.assertNull(overridden.getSceneQuality(GraphicsChoice.HD_VIDEO_MEMORY));
@@ -531,7 +835,7 @@ final class ClientOptionsTest {
     }
 
     @Test
-    void find_frame_limit_override_should_return_the_default_limit_when_max_fps_is_zero() throws SettingValuesException {
+    void find_frame_limit_override_should_prefer_max_fps_to_the_limit_of_the_options() throws SettingValuesException {
         OptionStore store = ClientLaunchScenario.createStore(SAVED_OPTIONS);
         InstallLayout layout = ClientLaunchScenario.createLayout(Path.of(""));
 
@@ -539,9 +843,9 @@ final class ClientOptionsTest {
         ClientOptions limited = ClientLaunchScenario.createOptions(layout, store, "--max-fps", String.valueOf(RUN_FRAME_RATE_LIMIT));
         ClientOptions unlimited = ClientLaunchScenario.createOptions(layout, store, "--max-fps", "0");
 
-        Assertions.assertNull(fromOptions.findFrameLimitOverride(GAME_FRAME_LIMIT));
-        Assertions.assertEquals(RUN_FRAME_RATE_LIMIT, limited.findFrameLimitOverride(GAME_FRAME_LIMIT));
-        Assertions.assertEquals(GAME_FRAME_LIMIT, unlimited.findFrameLimitOverride(GAME_FRAME_LIMIT));
+        Assertions.assertEquals(144, fromOptions.findFrameLimitOverride());
+        Assertions.assertEquals(RUN_FRAME_RATE_LIMIT, limited.findFrameLimitOverride());
+        Assertions.assertNull(unlimited.findFrameLimitOverride(), "--max-fps 0 leaves the limits of the engine settings");
         Assertions.assertEquals(0, unlimited.getEffectiveFrameRateLimit(), "--max-fps 0 throttles nothing");
         Assertions.assertTrue(unlimited.getGraphicsSettings().isFrameRateLimitEnabled(), "--max-fps applies to the run only");
     }
@@ -553,24 +857,20 @@ final class ClientOptionsTest {
 
         ClientOptions fromOptions = ClientLaunchScenario.createOptions(layout, store);
 
-        Assertions.assertEquals(fromOptions.getInstallLayout().getRoot().resolve("games").resolve("SC"), fromOptions.getGameDirectory());
+        Assertions.assertEquals(fromOptions.getInstallLayout().getRoot().getFolder("games/SC"), fromOptions.getGameDirectory());
         Assertions.assertEquals("option paths.data", fromOptions.getDataDirectory().getSource());
 
         ClientOptions overridden = ClientLaunchScenario.createOptions(layout, store, "--data", "other");
 
-        Assertions.assertEquals(overridden.getInstallLayout().getRoot().resolve("other"), overridden.getGameDirectory());
+        Assertions.assertEquals(overridden.getInstallLayout().getRoot().getFolder("other"), overridden.getGameDirectory());
         Assertions.assertEquals("--data", overridden.getDataDirectory().getSource());
 
         // Without --data or paths.data: -Dsc4j.data (set by the build for tests) or <install root>/data.
         ClientOptions none = ClientLaunchScenario.createOptions(layout, null);
         String property = System.getProperty(InstallLayout.DATA_PROPERTY, "");
-        Path expectedDirectory = property.isBlank() ? none.getInstallLayout().getRoot().resolve("data") : Path.of(property);
+        Path expectedDirectory = Path.of("").toAbsolutePath().resolve(property.isBlank() ? "data" : property).normalize();
 
-        if (!expectedDirectory.isAbsolute()) {
-            expectedDirectory = none.getInstallLayout().getRoot().resolve(expectedDirectory).normalize();
-        }
-
-        Assertions.assertEquals(expectedDirectory, none.getGameDirectory());
+        Assertions.assertEquals(LocalFolder.of(expectedDirectory), none.getGameDirectory());
     }
 
     @Test
@@ -596,7 +896,7 @@ final class ClientOptionsTest {
 
     @Test
     void create_should_keep_the_native_graphics_defaults_until_set() throws SettingValuesException {
-        GraphicsSettings defaults = new GraphicsSettings();
+        GraphicsSettings defaults = new GraphicsSettings(OptionStore.createDefaults());
 
         Assertions.assertTrue(defaults.isSmoothTurning(), "SC:R's UseHDRotation defaults to on");
         Assertions.assertTrue(defaults.isShadowStacking(), "SC:R's ShadowStacking defaults to on");
@@ -633,6 +933,35 @@ final class ClientOptionsTest {
         Assertions.assertFalse(sound.isUnitSpeech());
         Assertions.assertTrue(sound.isUnitAcknowledgments());
         Assertions.assertFalse(sound.isGameSubtitles());
+    }
+
+    @Test
+    void create_should_keep_the_sound_set_of_the_start_after_another_one_is_chosen() throws SettingValuesException {
+        OptionStore store = ClientLaunchScenario.createStore(Map.of());
+        ClientOptions options = ClientLaunchScenario.createOptions(ClientLaunchScenario.createLayout(Path.of("")), store);
+
+        store.getOptions().set(ScrOptions.AUDIO_SET, SoundPathResolver.AudioSet.CLASSIC);
+
+        Assertions.assertEquals(SoundPathResolver.AudioSet.REMASTERED, options.getAudioSet());
+    }
+
+    @Test
+    void create_should_let_a_choice_replace_the_values_of_the_launch_options() throws SettingValuesException {
+        OptionStore store = ClientLaunchScenario.createStore(Map.of());
+        ClientOptions options = ClientLaunchScenario.createOptions(ClientLaunchScenario.createLayout(Path.of("")), store,
+                                                                   "--gamma", String.valueOf(BRIGHT_GAMMA), "--sd-filter", "3",
+                                                                   "--hd-console", "centered", "--smooth-turning", "false");
+
+        Assertions.assertEquals(BRIGHT_GAMMA, options.getGraphicsSettings().getGamma());
+        Assertions.assertEquals(3, options.getGraphicsSettings().getSdFilterMode());
+        Assertions.assertFalse(options.getInterfaceSettings().isConsoleSplit());
+        Assertions.assertFalse(options.getGraphicsSettings().isSmoothTurning());
+        Assertions.assertTrue(store.getOptions().toSavedValues().isEmpty(), "the launch options apply to the run only");
+
+        store.getOptions().set(ScrOptions.GAMMA, BRIGHT_GAMMA + 1);
+
+        Assertions.assertEquals(BRIGHT_GAMMA + 1, options.getGraphicsSettings().getGamma());
+        Assertions.assertEquals(3, options.getGraphicsSettings().getSdFilterMode(), "the other launch options still apply");
     }
 
     @Test

@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.net.room;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
 import org.fogofwarlabs.sc4j.engine.game.MapReference;
 import org.fogofwarlabs.sc4j.engine.map.storage.MapFolders;
 import org.fogofwarlabs.sc4j.engine.net.lobby.FileMapReceiver;
@@ -15,8 +16,6 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.Locale;
 
 /**
@@ -43,8 +42,8 @@ public final class ScrLobbyMaps implements LobbyMaps {
      * @return the created {@link MapReference} instance
      * @throws IOException if the file cannot be read
      */
-    public static @NotNull MapReference createReference(@NotNull Path file) throws IOException {
-        return MapReference.create(file.getFileName().toString(), file);
+    public static @NotNull MapReference createReference(@NotNull LocalFile file) throws IOException {
+        return MapReference.create(file.getName(), file);
     }
 
     /**
@@ -56,24 +55,24 @@ public final class ScrLobbyMaps implements LobbyMaps {
      * @return the scenario bytes
      * @throws IOException if the file cannot be read, a raw scenario file exceeds {@link ScrDataExtensionUtils#getMaximumScenarioSize()}, or the file is no map archive with a scenario
      */
-    public static byte @NotNull [] readScenarioData(@NotNull String fileName, @NotNull Path file) throws IOException {
+    public static byte @NotNull [] readScenarioData(@NotNull String fileName, @NotNull LocalFile file) throws IOException {
         if (!fileName.toLowerCase(Locale.ROOT).endsWith(RAW_SCENARIO_EXTENSION)) {
             return MpqArchive.readArchivedFile(file, ChkFile.ARCHIVE_ENTRY);
         }
 
-        long size = Files.size(file);
+        long size = file.getSize();
 
         if (size > ScrDataExtensionUtils.getMaximumScenarioSize()) {
             throw Exceptions.newIOException("The scenario size {0} exceeds the map list limit: {1}", size, fileName);
         }
 
-        return Files.readAllBytes(file);
+        return file.readAllBytes();
     }
 
     /**
      * Checks a received map file before it is kept: its scenario must parse.
      */
-    private static void checkScenario(@NotNull MapReference map, @NotNull Path file) throws IOException {
+    private static void checkScenario(@NotNull MapReference map, @NotNull LocalFile file) throws IOException {
         ChkFile.parseTolerant(readScenarioData(map.getName(), file));
     }
 
@@ -145,19 +144,19 @@ public final class ScrLobbyMaps implements LobbyMaps {
      * @param map the map reference
      * @return the first file of the map folders with the reference's size and digest, or {@code null} if no folder holds one
      */
-    public @Nullable Path findFile(@NotNull MapReference map) {
+    public @Nullable LocalFile findFile(@NotNull MapReference map) {
         return this.files.findFile(map);
     }
 
     /**
-     * Reads the scenario of a map this machine has ({@link #readScenarioData(String, Path)}).
+     * Reads the scenario of a map this machine has ({@link #readScenarioData(String, LocalFile)}).
      *
      * @param map the map reference
      * @return the scenario bytes
      * @throws IOException if this machine does not have the map, or its file is no map archive with a scenario
      */
     public byte @NotNull [] readScenarioData(@NotNull MapReference map) throws IOException {
-        Path file = this.findFile(map);
+        LocalFile file = this.findFile(map);
 
         if (file == null) {
             throw Exceptions.newIOException("This machine does not have the map {0}.", map.getName());

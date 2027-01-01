@@ -1,6 +1,5 @@
 package org.fogofwarlabs.sc4j.scr.game.unit;
 
-import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
 import org.fogofwarlabs.sc4j.scr.game.terrain.GameMap;
 import org.jetbrains.annotations.NotNull;
@@ -33,8 +32,8 @@ public final class UnitCreationBoundsUtils {
         int upperExtent = (short) unitTypes.getDimensionUp(unitType);
         int rightExtent = (short) unitTypes.getDimensionRight(unitType);
         int lowerExtent = (short) unitTypes.getDimensionDown(unitType);
-        int mapWidthPixels = (map.getWidth() << TerrainTileset.TILE_SHIFT) & WORD_MASK;
-        int mapHeightPixels = (map.getHeight() << TerrainTileset.TILE_SHIFT) & WORD_MASK;
+        int mapWidthPixels = map.getPixelWidth() & WORD_MASK;
+        int mapHeightPixels = map.getPixelHeight() & WORD_MASK;
 
         return positionX - leftExtent >= 0 && positionX + rightExtent < mapWidthPixels &&
                positionY - upperExtent >= 0 && positionY + lowerExtent < mapHeightPixels;

@@ -4,6 +4,7 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.scr.client.ui.command.CommandInput;
 import org.fogofwarlabs.sc4j.scr.client.ui.command.InterfaceSelection;
 import org.fogofwarlabs.sc4j.scr.client.ui.command.RequirementEvaluator;
+import org.fogofwarlabs.sc4j.scr.client.ui.command.SelectedUnits;
 import org.fogofwarlabs.sc4j.scr.client.ui.text.StatText;
 import org.fogofwarlabs.sc4j.scr.client.world.ScrGameView;
 import org.fogofwarlabs.sc4j.scr.client.world.ScrPresentation;
@@ -12,21 +13,25 @@ import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUpgradeTypeView;
 import org.fogofwarlabs.sc4j.scr.data.type.constant.UnitTypeFlags;
 import org.fogofwarlabs.sc4j.scr.game.order.UnitOrderEligibility;
-import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerUpgrades;
 import org.fogofwarlabs.sc4j.scr.game.player.UnitAccounting;
+import org.fogofwarlabs.sc4j.scr.game.presentation.HostStatusTable;
+import org.fogofwarlabs.sc4j.scr.game.presentation.StatusFunction;
+import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.LocalInterfaceState;
 import org.fogofwarlabs.sc4j.scr.game.unit.*;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.HashMap;
-import java.util.Locale;
-import java.util.Map;
+import java.util.*;
+import java.util.function.Supplier;
 
 /**
- * Recomputes the shown selection-panel controls from the selected units and game state.
+ * Builds the shown selection-panel controls from the selected units and game state.
  * Each control carries text, progress, icon and enablement values keyed by its {@code statdata} ID.
- * The hit points of a single selected unit go to the status cache of the local interface before its view is built.
+ * <p>
+ * The panel is built again only when the local interface state asks for it ({@link LocalInterfaceState#isStatusPanelRefreshRequested}), when a
+ * value that the panel compares changed ({@link StatusPanelCache}), or when the shown game or its texts changed; until then the controls keep
+ * what they showed.
  */
 public final class StatusPanel {
     private static final int LARGE_CARGO_SPACE_SHIFT = 2;
@@ -308,6 +313,31 @@ public final class StatusPanel {
         }
     }
 
+    /**
+     * Holds a string the shown controls hold and the reader that reads it again.
+     */
+    private static final class ShownString {
+        private final @NotNull Supplier<@NotNull String> reader;
+        private final @NotNull String value;
+
+        /**
+         * Creates a {@link ShownString} instance with the string the reader reads now.
+         *
+         * @param reader the reader of the string
+         */
+        private ShownString(@NotNull Supplier<@NotNull String> reader) {
+            this.reader = reader;
+            this.value  = reader.get();
+        }
+
+        /**
+         * @return {@code true} if the reader reads another string now, {@code false} otherwise
+         */
+        private boolean isChanged() {
+            return !this.reader.get().equals(this.value);
+        }
+    }
+
 
     /**
      * Reads a player's level of an upgrade for the status interface, the stat icons, their tooltips and the observer production: any player and
@@ -326,12 +356,19 @@ public final class StatusPanel {
 
 
     private final @NotNull StatText text;
+    /**
+     * The strings the shown controls hold, in the order they were read.
+     */
+    private final @NotNull List<@NotNull ShownString> shownStrings;
+    private boolean mapTextsPresented;
+    private long stringOverrideCount;
 
     private final @NotNull Map<Integer, Control> controls;
     private int mode;
 
     private @Nullable ScrGameView view;
     private @Nullable ScrPresentation presentation;
+    private @Nullable StatusPanelCache cache;
     private boolean replay;
     private int localPlayer;
 
@@ -343,11 +380,16 @@ public final class StatusPanel {
     public StatusPanel(@NotNull StatText text) {
         this.text = text;
 
+        this.shownStrings        = new ArrayList<>();
+        this.mapTextsPresented   = false;
+        this.stringOverrideCount = 0;
+
         this.controls = new HashMap<>();
         this.mode     = NO_MODE;
 
         this.view         = null;
         this.presentation = null;
+        this.cache        = null;
         this.replay       = false;
         this.localPlayer  = 0;
     }
@@ -395,19 +437,47 @@ public final class StatusPanel {
     }
 
     /**
-     * Requires the presentation state assigned by the current panel update.
+     * Requires the recorded values assigned by the current panel update.
      *
-     * @return the assigned presentation state
-     * @throws IllegalStateException if no presentation state has been assigned
+     * @return the assigned values
+     * @throws IllegalStateException if no game has been assigned
      */
-    private @NotNull ScrPresentation requirePresentation() {
-        ScrPresentation current = this.presentation;
+    private @NotNull StatusPanelCache requireCache() {
+        StatusPanelCache current = this.cache;
 
         if (current == null) {
             throw Exceptions.newIllegalStateException("The panel has no game state.");
         }
 
         return current;
+    }
+
+    /**
+     * Reads an interface string of the current game for a control ({@link StatText#getString(ScrGameView, int)}).
+     *
+     * @param stringId the one-based string ID
+     * @return the string
+     */
+    private @NotNull String readString(int stringId) {
+        return this.readShownString(() -> this.text.getString(this.view, stringId));
+    }
+
+    /**
+     * Reads the name of a unit type of the current game for a control ({@link StatText#getUnitName(ScrGameView, int)}).
+     *
+     * @param unitType the unit type ID
+     * @return the name
+     */
+    private @NotNull String readUnitName(int unitType) {
+        return this.readShownString(() -> this.text.getUnitName(this.requireView(), unitType));
+    }
+
+    private @NotNull String readShownString(@NotNull Supplier<@NotNull String> reader) {
+        ShownString shown = new ShownString(reader);
+
+        this.shownStrings.add(shown);
+
+        return shown.value;
     }
 
     /**
@@ -546,18 +616,18 @@ public final class StatusPanel {
         }
 
         if (type == ScrUnitIds.HERO_GANTRITHOR) {
-            return units.getMapStringIndex(ScrUnitIds.HERO_GANTRITHOR) == 0 ? this.text.getString(this.view, GANTRITHOR_RANK_STRING) : "";
+            return units.getMapStringIndex(ScrUnitIds.HERO_GANTRITHOR) == 0 ? this.readString(GANTRITHOR_RANK_STRING) : "";
         }
 
         if ((type == ScrUnitIds.TERRAN_BATTLECRUISER || type == ScrUnitIds.HERO_HYPERION || type == ScrUnitIds.HERO_NORAD_II) &&
             (flags & UnitTypeFlags.HERO) != 0 && units.getMapStringIndex(type) != 0) {
-            return this.text.getString(this.view, HERO_BATTLECRUISER_RANK_STRING);
+            return this.readString(HERO_BATTLECRUISER_RANK_STRING);
         }
 
         if (this.getRace(type) == ScrRaceIds.TERRAN) {
             int stringId = FIRST_RANK_STRING + UnitQueries.getRank(units, unit);
 
-            return this.text.getString(this.view, stringId);
+            return this.readString(stringId);
         }
 
         return "";
@@ -565,71 +635,96 @@ public final class StatusPanel {
 
 
     /**
-     * Recomputes the panel for a selection.
+     * Tests whether the shown strings changed for another reason than the game: a plugin overrides other strings, or the text presenter shows a map
+     * text in another way.
+     *
+     * @param view         the game view
+     * @param presentation the presentation state of the game
+     * @return {@code true} if the panel has to be built again, {@code false} otherwise
+     */
+    private boolean arePresentedStringsChanged(@NotNull ScrGameView view, @NotNull ScrPresentation presentation) {
+        if (presentation.getInterfaceLink().getStatTextOverrides().getChangeCount() != this.stringOverrideCount ||
+            view.presentsMapTexts() != this.mapTextsPresented) {
+            return true;
+        }
+
+        return this.mapTextsPresented && this.shownStrings.stream().anyMatch(ShownString::isChanged);
+    }
+
+    /**
+     * Shows a selection: builds the panel again when it has to change, otherwise leaves the shown controls.
      *
      * @param view         the game view
      * @param presentation the presentation state of the game, whose local interface caches the shown values
-     * @param selection    the interface selection
+     * @param selection    the selection the console shows
      * @param replay       whether replay viewing is active
      * @param localPlayer  the local player
      */
-    public void update(@NotNull ScrGameView view, @NotNull ScrPresentation presentation, @NotNull InterfaceSelection selection, boolean replay,
+    public void update(@NotNull ScrGameView view, @NotNull ScrPresentation presentation, @NotNull SelectedUnits selection, boolean replay,
                        int localPlayer) {
+        LocalInterfaceState localInterface = presentation.getInterfaceLink().getLocalInterface();
+        boolean refresh = localInterface.isStatusPanelRefreshRequested() || replay != this.replay || localPlayer != this.localPlayer;
+        StatusPanelCache current = this.cache;
+
+        if (current == null || view != this.view || presentation != this.presentation) {
+            current = new StatusPanelCache(view, presentation.getInterfaceLink());
+            refresh = true;
+        }
+
         this.view         = view;
         this.presentation = presentation;
+        this.cache        = current;
         this.replay       = replay;
         this.localPlayer  = localPlayer;
 
-        this.controls.clear();
-
         Unit active = selection.getActiveUnit();
+
+        if (!refresh && !this.arePresentedStringsChanged(view, presentation) &&
+            (active == null ||
+             !(selection.getCount() == 1 ? current.isUnitChanged(active, this.isOwnedOrReplay(active)) : current.isGroupChanged(selection)))) {
+            return;
+        }
+
+        localInterface.clearStatusPanelRefresh();
+
+        this.shownStrings.clear();
+        this.mapTextsPresented   = view.presentsMapTexts();
+        this.stringOverrideCount = presentation.getInterfaceLink().getStatTextOverrides().getChangeCount();
+
+        this.controls.clear();
 
         if (active == null) {
             this.mode = NO_MODE;
-
-            return;
-        }
-
-        if (selection.getCount() != 1) {
+        } else if (selection.getCount() != 1) {
             this.populateMultiSelectionView(selection);
+        } else {
+            int row = ScrUnitIds.requireValidOrAdded(active.getUnitId());
+            // A type without a row shows the unit view.
+            StatusFunction function = row == ScrUnitIds.NONE ? StatusFunction.DRAW_UNIT
+                                                             : view.getGameContext().getHostStatusTable().getDrawFunction(row);
 
-            return;
+            this.populateView(active, function);
         }
+    }
 
-        // Single-unit panels publish the active unit hit points before building their controls.
-        presentation.getInterfaceLink().getLocalInterface().setStatusPanelCacheEntry(0, active.getHitPoints());
-
-        int type = active.getUnitId();
-
-        switch (ScrUnitIds.requireValidOrAdded(type)) {
-            case ScrUnitIds.ZERG_OVERLORD, ScrUnitIds.HERO_YGGDRASILL -> this.populateOverlordView(active);
-            case ScrUnitIds.TERRAN_DROPSHIP, ScrUnitIds.PROTOSS_SHUTTLE, ScrUnitIds.TERRAN_BUNKER -> this.populateTransportView(active);
-            case ScrUnitIds.PROTOSS_CARRIER, ScrUnitIds.HERO_WARBRINGER, ScrUnitIds.HERO_GANTRITHOR,
-                 ScrUnitIds.PROTOSS_REAVER -> this.populateHangarView(active);
-            case ScrUnitIds.ZERG_EGG, ScrUnitIds.ZERG_COCOON, ScrUnitIds.ZERG_LURKER_EGG -> this.populateEggView(active);
-            case ScrUnitIds.PROTOSS_DARK_ARCHON, ScrUnitIds.PROTOSS_ARCHON -> this.populateArchonView(active);
-            case ScrUnitIds.TERRAN_VULTURE_SPIDER_MINE, ScrUnitIds.POWERUP_URAJ_CRYSTAL, ScrUnitIds.POWERUP_KHALIS_CRYSTAL,
-                 ScrUnitIds.SPECIAL_FLOOR_MISSILE_TRAP, ScrUnitIds.SPECIAL_FLOOR_GUN_TRAP, ScrUnitIds.SPECIAL_WALL_MISSILE_TRAP,
-                 ScrUnitIds.SPECIAL_WALL_FLAME_TRAP, ScrUnitIds.SPECIAL_RIGHT_WALL_MISSILE_TRAP, ScrUnitIds.SPECIAL_RIGHT_WALL_FLAME_TRAP,
-                 ScrUnitIds.POWERUP_FLAG, ScrUnitIds.POWERUP_YOUNG_CHRYSALIS, ScrUnitIds.POWERUP_PSI_EMITTER, ScrUnitIds.POWERUP_DATA_DISK,
-                 ScrUnitIds.POWERUP_KHAYDARIN_CRYSTAL, ScrUnitIds.POWERUP_MINERAL_CLUSTER_TYPE_1, ScrUnitIds.POWERUP_MINERAL_CLUSTER_TYPE_2,
-                 ScrUnitIds.POWERUP_PROTOSS_GAS_ORB_TYPE_1, ScrUnitIds.POWERUP_PROTOSS_GAS_ORB_TYPE_2, ScrUnitIds.POWERUP_ZERG_GAS_SAC_TYPE_1,
-                 ScrUnitIds.POWERUP_ZERG_GAS_SAC_TYPE_2, ScrUnitIds.POWERUP_TERRAN_GAS_TANK_TYPE_1,
-                 ScrUnitIds.POWERUP_TERRAN_GAS_TANK_TYPE_2 -> this.populateItemView(active);
-            case ScrUnitIds.TERRAN_GOLIATH_TURRET, ScrUnitIds.TERRAN_NUCLEAR_MISSILE, ScrUnitIds.HERO_ALAN_SCHEZAR_TURRET,
-                 ScrUnitIds.SPELL_SCANNER_SWEEP, ScrUnitIds.SPECIAL_CARGO_SHIP, ScrUnitIds.SPECIAL_MERCENARY_GUNSHIP, ScrUnitIds.SPELL_DISRUPTION_WEB,
-                 ScrUnitIds.UNUSED_ZERG_MARKER, ScrUnitIds.UNUSED_TERRAN_MARKER, ScrUnitIds.UNUSED_PROTOSS_MARKER, ScrUnitIds.SPECIAL_FLOOR_HATCH,
-                 ScrUnitIds.SPECIAL_UPPER_LEVEL_DOOR, ScrUnitIds.SPECIAL_RIGHT_UPPER_LEVEL_DOOR, ScrUnitIds.SPECIAL_PIT_DOOR,
-                 ScrUnitIds.SPECIAL_RIGHT_PIT_DOOR, ScrUnitIds.PROTOSS_SCARAB, ScrUnitIds.SPECIAL_MAP_REVEALER, ScrUnitIds.UNUSED_TERRAN1,
-                 ScrUnitIds.UNUSED_ZERG2, ScrUnitIds.UNUSED_PROTOSS1 -> this.populateEmptyView(active);
-            default -> {
-                if (type >= ScrUnitIds.TERRAN_COMMAND_CENTER && type <= ScrUnitIds.SPELL_DARK_SWARM ||
-                    type == ScrUnitIds.SPECIAL_START_LOCATION) {
-                    this.populateBuildingView(active);
-                } else {
-                    this.populateUnitView(active);
-                }
-            }
+    /**
+     * Populates the view of a draw function of the status panel table ({@link HostStatusTable}). Another function leaves the panel empty.
+     *
+     * @param unit     the displayed unit
+     * @param function the function
+     */
+    private void populateView(@NotNull Unit unit, @NotNull StatusFunction function) {
+        switch (function) {
+            case DRAW_NAME -> this.populateEmptyView(unit);
+            case DRAW_ITEM -> this.populateItemView(unit);
+            case DRAW_UNIT -> this.populateUnitView(unit);
+            case DRAW_EGG -> this.populateEggView(unit);
+            case DRAW_ARCHON -> this.populateArchonView(unit);
+            case DRAW_HANGAR -> this.populateHangarView(unit);
+            case DRAW_BUILDING -> this.populateBuildingView(unit);
+            case DRAW_TRANSPORT -> this.populateTransportView(unit);
+            case DRAW_OVERLORD -> this.populateOverlordView(unit);
+            default -> this.mode = NO_MODE;
         }
     }
 
@@ -640,6 +735,8 @@ public final class StatusPanel {
      */
     private void populateUnitView(@NotNull Unit unit) {
         this.mode = UNIT_MODE;
+
+        this.requireCache().recordUnit(unit);
 
         this.populateStatIcons(unit);
         this.populateStatusLine(unit);
@@ -659,6 +756,8 @@ public final class StatusPanel {
         int race = this.getRace(unit.getUnitId());
         int type = unit.getUnitId();
 
+        this.requireCache().recordProducer(unit, this.isOwnedOrReplay(unit));
+
         if (this.requireView().requireGameData().getUnitTypes().isMineralField(type) || type == ScrUnitIds.RESOURCE_VESPENE_GEYSER) {
             this.populateResourceView(unit);
         } else if (!this.isOwnedOrReplay(unit)) {
@@ -667,7 +766,7 @@ public final class StatusPanel {
             this.mode = CONSTRUCTION_MODE;
 
             this.getOrCreateControl(CONSTRUCTION_PROGRESS_CONTROL).value = this.getBuildPercent(unit);
-            this.getOrCreateControl(CONSTRUCTION_LABEL_CONTROL).text     = this.text.getString(this.view, CONSTRUCTION_LABEL_STRING + race);
+            this.getOrCreateControl(CONSTRUCTION_LABEL_CONTROL).text     = this.readString(CONSTRUCTION_LABEL_STRING + race);
         } else if (type == ScrUnitIds.TERRAN_NUCLEAR_SILO) {
             this.populateNuclearSiloView(unit);
         } else if (this.requireView().getUnitQueries().isTransport(unit)) {
@@ -690,7 +789,7 @@ public final class StatusPanel {
             Control label = this.getOrCreateControl(EGG_ADDON_LABEL_CONTROL);
             int stringId = ADDON_LABEL_STRING + (child == null ? race : this.getRace(child.getUnitId()));
 
-            label.text = this.text.getString(this.view, stringId);
+            label.text = this.readString(stringId);
         } else if (UnitQueries.isResearching(unit)) {
             this.populateResearchView(unit);
         } else if (UnitQueries.isUpgrading(unit)) {
@@ -740,7 +839,7 @@ public final class StatusPanel {
         Control label = this.getOrCreateControl(EGG_ADDON_LABEL_CONTROL);
         int stringId = MORPH_LABEL_STRING + this.getRace(unit.getUnitId());
 
-        label.text = this.text.getString(this.view, stringId);
+        label.text = this.readString(stringId);
 
         this.populateHealthLine(unit);
         this.populateNameLine(unit);
@@ -756,7 +855,7 @@ public final class StatusPanel {
             this.mode = CONSTRUCTION_MODE;
 
             this.getOrCreateControl(CONSTRUCTION_PROGRESS_CONTROL).value = this.getBuildPercent(unit);
-            this.getOrCreateControl(CONSTRUCTION_LABEL_CONTROL).text     = this.text.getString(this.view, ARCHON_LABEL_STRING);
+            this.getOrCreateControl(CONSTRUCTION_LABEL_CONTROL).text     = this.readString(ARCHON_LABEL_STRING);
 
             this.populateHealthLine(unit);
             this.populateNameLine(unit);
@@ -773,12 +872,16 @@ public final class StatusPanel {
      * @param unit the displayed unit
      */
     private void populateHangarView(@NotNull Unit unit) {
-        if (this.isOwnedOrReplay(unit) && UnitQueries.hasQueuedUnit(this.requireView().requireGameData().getUnitTypes(), unit, 0)) {
-            this.populateProductionQueue(unit);
-            this.populateHealthLine(unit);
-            this.populateNameLine(unit);
+        if (this.isOwnedOrReplay(unit)) {
+            this.requireCache().recordProducer(unit, true);
 
-            return;
+            if (UnitQueries.hasQueuedUnit(this.requireView().requireGameData().getUnitTypes(), unit, 0)) {
+                this.populateProductionQueue(unit);
+                this.populateHealthLine(unit);
+                this.populateNameLine(unit);
+
+                return;
+            }
         }
 
         this.populateUnitView(unit);
@@ -792,7 +895,11 @@ public final class StatusPanel {
      */
     private void populateOverlordView(@NotNull Unit unit) {
         if (!this.isOwnedOrReplay(unit) || this.isHallucination(unit)) {
-            this.populateUnitView(unit);
+            if (UnitQueries.isGroundedBuilding(unit)) {
+                this.populateBuildingView(unit);
+            } else {
+                this.populateUnitView(unit);
+            }
 
             return;
         }
@@ -809,6 +916,7 @@ public final class StatusPanel {
             return;
         }
 
+        this.requireCache().recordTransport(unit);
         this.populateCargoView(unit);
     }
 
@@ -819,7 +927,13 @@ public final class StatusPanel {
      * @throws IllegalStateException if no game has been assigned
      */
     private void populateTransportView(@NotNull Unit unit) {
-        if (!this.isOwnedOrReplay(unit) || this.isHallucination(unit) || !this.requireView().getUnitTransport().hasLoadedUnits(unit)) {
+        boolean cargoShown = this.isOwnedOrReplay(unit) && !this.isHallucination(unit);
+
+        if (cargoShown) {
+            this.requireCache().recordTransport(unit);
+        }
+
+        if (!cargoShown || !this.requireView().getUnitTransport().hasLoadedUnits(unit)) {
             if (UnitQueries.isGroundedBuilding(unit)) {
                 this.populateBuildingView(unit);
             } else {
@@ -853,6 +967,8 @@ public final class StatusPanel {
     private void populateItemView(@NotNull Unit unit) {
         this.mode = ITEM_MODE;
 
+        this.requireCache().recordHitPoints(unit);
+
         this.populateStatIcons(unit);
         this.populateHealthLine(unit);
         this.populateStatusLine(unit);
@@ -873,10 +989,12 @@ public final class StatusPanel {
     /**
      * Populates occupied selection slots in slot order.
      *
-     * @param selection the interface selection
+     * @param selection the selection the console shows
      */
-    private void populateMultiSelectionView(@NotNull InterfaceSelection selection) {
+    private void populateMultiSelectionView(@NotNull SelectedUnits selection) {
         this.mode = MULTI_SELECTION_MODE;
+
+        this.requireCache().recordGroup(selection);
 
         int next = FIRST_MULTI_SELECTION_CONTROL;
 
@@ -976,22 +1094,22 @@ public final class StatusPanel {
         String status;
 
         if (this.isHallucination(unit) && (this.replay || unit.getOwnerIndex() == this.localPlayer)) {
-            status = this.text.getString(this.view, HALLUCINATION_LABEL_STRING);
+            status = this.readString(HALLUCINATION_LABEL_STRING);
         } else if (building && UnitOrderEligibility.isDisabled(unit) && this.isCompleted(unit) && !UnitQueries.isProducing(unit) &&
                    !UnitQueries.isResearching(unit) && !UnitQueries.isUpgrading(unit)) {
-            status = this.text.getString(this.view, DISABLED_LABEL_STRING + race);
+            status = this.readString(DISABLED_LABEL_STRING + race);
         } else if (unit.getAcidSporeCount() != 0 && this.isCompleted(unit)) {
-            status = String.format(Locale.ROOT, "%s (%d)", this.text.getString(this.view, ACID_SPORE_LABEL_STRING), unit.getAcidSporeCount());
+            status = String.format(Locale.ROOT, "%s (%d)", this.readString(ACID_SPORE_LABEL_STRING), unit.getAcidSporeCount());
         } else if (unit.getBlindnessState() != 0 && this.isCompleted(unit)) {
-            status = this.text.getString(this.view, BLINDNESS_LABEL_STRING);
+            status = this.readString(BLINDNESS_LABEL_STRING);
         } else if (unit.getParasiteFlags() != 0 && this.isCompleted(unit)) {
-            status = this.text.getString(this.view, PARASITE_LABEL_STRING);
+            status = this.readString(PARASITE_LABEL_STRING);
         } else {
             int detectorUnitType = unit.getUnitId();
 
             if ((this.requireView().requireGameData().getUnitTypes().getFlags(detectorUnitType) & UnitTypeFlags.DETECTOR) != 0 &&
                 this.isCompleted(unit) && !UnitOrderEligibility.isDisabled(unit) && unit.getBlindnessState() == 0) {
-                status = this.text.getString(this.view, DETECTOR_LABEL_STRING);
+                status = this.readString(DETECTOR_LABEL_STRING);
             } else if (!building) {
                 status = this.getRankText(unit);
             } else {
@@ -1020,7 +1138,7 @@ public final class StatusPanel {
         }
 
         if (this.requireView().getUnitQueries().canAttack(unit) || unit.getKillCount() != 0) {
-            this.getOrCreateControl(KILLS_CONTROL).text = this.text.getString(this.view, KILLS_LABEL_STRING) + " " + unit.getKillCount();
+            this.getOrCreateControl(KILLS_CONTROL).text = this.readString(KILLS_LABEL_STRING) + " " + unit.getKillCount();
         }
     }
 
@@ -1162,11 +1280,11 @@ public final class StatusPanel {
         String label;
 
         if (UnitQueries.isGroundedBuilding(unit) && UnitOrderEligibility.isDisabled(unit)) {
-            label = this.text.getString(this.view, DISABLED_LABEL_STRING + race);
+            label = this.readString(DISABLED_LABEL_STRING + race);
         } else if (displayType == ScrUnitIds.PROTOSS_GATEWAY || displayType == ScrUnitIds.PROTOSS_STARGATE) {
-            label = this.text.getString(this.view, MORPH_LABEL_STRING + race);
+            label = this.readString(MORPH_LABEL_STRING + race);
         } else {
-            label = this.text.getString(this.view, TRAINING_LABEL_STRING + race);
+            label = this.readString(TRAINING_LABEL_STRING + race);
         }
 
         this.getOrCreateControl(QUEUE_LABEL_CONTROL).text = label;
@@ -1195,7 +1313,7 @@ public final class StatusPanel {
             Control label = this.getOrCreateControl(QUEUE_LABEL_CONTROL);
             int stringId = NUCLEAR_LABEL_STRING + this.getRace(unit.getUnitId());
 
-            label.text = this.text.getString(this.view, stringId);
+            label.text = this.readString(stringId);
 
             return;
         }
@@ -1236,8 +1354,8 @@ public final class StatusPanel {
         int race = this.getRace(unit.getUnitId());
 
         this.getOrCreateControl(RESEARCH_UPGRADE_LABEL_CONTROL).text = UnitOrderEligibility.isDisabled(unit)
-                                                                       ? this.text.getString(this.view, DISABLED_LABEL_STRING + race)
-                                                                       : this.text.getString(this.view, RESEARCH_LABEL_STRING + race);
+                                                                       ? this.readString(DISABLED_LABEL_STRING + race)
+                                                                       : this.readString(RESEARCH_LABEL_STRING + race);
     }
 
     /**
@@ -1271,8 +1389,8 @@ public final class StatusPanel {
         int race = this.getRace(unit.getUnitId());
 
         this.getOrCreateControl(RESEARCH_UPGRADE_LABEL_CONTROL).text = UnitOrderEligibility.isDisabled(unit)
-                                                                       ? this.text.getString(this.view, DISABLED_LABEL_STRING + race)
-                                                                       : this.text.getString(this.view, UPGRADE_LABEL_STRING + race);
+                                                                       ? this.readString(DISABLED_LABEL_STRING + race)
+                                                                       : this.readString(UPGRADE_LABEL_STRING + race);
     }
 
     /**
@@ -1291,24 +1409,23 @@ public final class StatusPanel {
 
         this.mode = SUPPLY_MODE;
 
+        this.requireCache().recordSupply(unit);
+
         UnitAccounting accounting = this.requireView().getPlayerTable().getUnitAccounting();
         int race = this.getRace(unit.getUnitId());
-        int supplyRace = Math.clamp(race, 0, ScrRaceIds.PLAYABLE_COUNT - 1);
-        int owner = unit.getOwnerIndex();
-        // Supply counters are indexed by race (Zerg 0, Terran 12, Protoss 24) plus the player.
-        int counter = supplyRace * PlayerTable.PLAYER_SLOTS + owner;
+        int counter = this.requireCache().getSupplyCounter(unit);
         int used = accounting == null ? 0 : accounting.getSupplyUsed(counter);
         int available = accounting == null ? 0 : accounting.getSupplyAvailable(counter);
         int maximum = accounting == null ? 0 : accounting.getSupplyCap(counter);
         int provided = this.requireView().requireGameData().getUnitTypes().getSupplyProvided(this.getDisplayedType(unit));
 
-        this.getOrCreateControl(SUPPLY_USED_CONTROL).text      = this.text.getString(this.view, SUPPLY_USED_STRING + race) + " " +
+        this.getOrCreateControl(SUPPLY_USED_CONTROL).text      = this.readString(SUPPLY_USED_STRING + race) + " " +
                                                                  (used + 1) / SUPPLY_POINTS_PER_UNIT;
-        this.getOrCreateControl(SUPPLY_PROVIDED_CONTROL).text  = this.text.getString(this.view, SUPPLY_PROVIDED_STRING + race) + " " +
+        this.getOrCreateControl(SUPPLY_PROVIDED_CONTROL).text  = this.readString(SUPPLY_PROVIDED_STRING + race) + " " +
                                                                  (provided + 1) / SUPPLY_POINTS_PER_UNIT;
-        this.getOrCreateControl(SUPPLY_AVAILABLE_CONTROL).text = this.text.getString(this.view, SUPPLY_AVAILABLE_STRING + race) + " " +
+        this.getOrCreateControl(SUPPLY_AVAILABLE_CONTROL).text = this.readString(SUPPLY_AVAILABLE_STRING + race) + " " +
                                                                  (available + 1) / SUPPLY_POINTS_PER_UNIT;
-        this.getOrCreateControl(SUPPLY_CAP_CONTROL).text       = this.text.getString(this.view, SUPPLY_CAP_STRING + race) + " " +
+        this.getOrCreateControl(SUPPLY_CAP_CONTROL).text       = this.readString(SUPPLY_CAP_STRING + race) + " " +
                                                                  ((maximum + 1) >>> SUPPLY_FRACTION_BITS);
 
         if (this.requireView().requireGameData().getUnitTypes().getShieldEnabled(unit.getUnitId()) != 0) {
@@ -1336,6 +1453,8 @@ public final class StatusPanel {
     private void populateResourceView(@NotNull Unit unit) {
         this.mode = RESOURCE_MODE;
 
+        this.requireCache().recordResources(unit);
+
         this.getOrCreateControl(SUPPLY_USED_CONTROL);
         this.getOrCreateControl(SUPPLY_AVAILABLE_CONTROL);
         this.getOrCreateControl(SUPPLY_CAP_CONTROL);
@@ -1345,11 +1464,11 @@ public final class StatusPanel {
         String line;
 
         if (this.requireView().requireGameData().getUnitTypes().isMineralField(type)) {
-            line = this.text.getString(this.view, MINERALS_STRING) + " " + amount;
+            line = this.readString(MINERALS_STRING) + " " + amount;
         } else if (amount != 0) {
-            line = this.text.getString(this.view, GAS_STRING) + " " + amount;
+            line = this.readString(GAS_STRING) + " " + amount;
         } else {
-            line = this.text.getString(this.view, DEPLETED_GAS_STRING);
+            line = this.readString(DEPLETED_GAS_STRING);
         }
 
         this.getOrCreateControl(SUPPLY_PROVIDED_CONTROL).text = line;
@@ -1362,7 +1481,7 @@ public final class StatusPanel {
     }
 
     /**
-     * Publishes loaded-unit hit points, then lays out cargo controls in decreasing space-size order.
+     * Lays out cargo controls in decreasing space-size order.
      *
      * @param unit the displayed unit
      * @throws IllegalStateException if no game has been assigned
@@ -1374,8 +1493,6 @@ public final class StatusPanel {
         int largeCargoControl = small ? NARROW_LARGE_CARGO_CONTROL : WIDE_LARGE_CARGO_CONTROL;
         int mediumCargoControl = small ? NARROW_MEDIUM_CARGO_CONTROL : WIDE_MEDIUM_CARGO_CONTROL;
         int smallCargoControl = small ? NARROW_SMALL_CARGO_CONTROL : WIDE_SMALL_CARGO_CONTROL;
-
-        this.requirePresentation().getInterfaceLink().cacheCargoHitPoints(this.requireView().getUnitTransport(), unit);
 
         for (int size : new int[]{LARGE_CARGO_SPACE, MEDIUM_CARGO_SPACE, SMALL_CARGO_SPACE}) {
             for (int slot = 0; slot < Unit.LOADED_UNIT_SLOTS; slot++) {
@@ -1419,7 +1536,7 @@ public final class StatusPanel {
         int displayType = this.getDisplayedType(unit);
 
         this.getOrCreateControl(UNIT_NAME_CONTROL).text = this.requireView().requireGameData().getUnitTypes().hasEntry(displayType)
-                                                          ? this.text.getUnitName(this.requireView(), displayType)
+                                                          ? this.readUnitName(displayType)
                                                           : "";
     }
 }

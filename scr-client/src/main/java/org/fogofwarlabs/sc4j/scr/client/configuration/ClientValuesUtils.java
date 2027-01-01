@@ -56,22 +56,6 @@ public final class ClientValuesUtils {
     }
 
     /**
-     * Parses a decimal long integer of a launch option.
-     *
-     * @param name  the option reported for invalid input
-     * @param value the supplied value
-     * @return the long integer
-     * @throws IllegalArgumentException if the value is not a decimal integer
-     */
-    static long parseLong(@NotNull String name, @NotNull String value) {
-        try {
-            return Long.parseLong(value);
-        } catch (NumberFormatException exception) {
-            throw Exceptions.newIllegalArgumentException(exception, NUMBER_MESSAGE, name, value);
-        }
-    }
-
-    /**
      * Parses one of the allowed values from an option or settings value and returns its canonical spelling, using locale-independent case
      * conversion.
      *

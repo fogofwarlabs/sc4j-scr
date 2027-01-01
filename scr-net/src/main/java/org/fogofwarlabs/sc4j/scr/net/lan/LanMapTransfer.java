@@ -1,6 +1,8 @@
 package org.fogofwarlabs.sc4j.scr.net.lan;
 
 import org.fogofwarlabs.sc4j.base.binary.LittleEndianUtils;
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.engine.map.storage.MapFileMatch;
 import org.fogofwarlabs.sc4j.engine.map.storage.MapFolders;
@@ -14,8 +16,6 @@ import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.zip.CRC32;
@@ -25,7 +25,6 @@ import java.util.zip.CRC32;
  * <p>
  * Owners pair idle players missing bytes with idle holders. Transfers retain newest-first player and file order, resume from reported byte counts,
  * and verify the complete checksum before writing. Mismatched chunks stop the sender and report progress; checksum mismatches restart from zero.
- * A mod's downloader ({@link #setDownloader}) can take over the download of a missing map instead of the chunks.
  * <p>
  * Local files are searched in the configured map folders ({@link MapFolders}): the first file of the transfer's size and checksum, whatever
  * its name ({@link #createFileMatch}). A download is saved into their save folder, by default the {@link #DOWNLOAD_FOLDER} subfolder of the
@@ -184,11 +183,11 @@ public final class LanMapTransfer {
         private final int id;
         private final int size;
         private final int checksum;
-        private final @NotNull Path path;
+        private final @NotNull LocalFile path;
 
         private final @NotNull List<PlayerState> players;
 
-        private SharedFile(int id, int size, int checksum, @NotNull Path path) {
+        private SharedFile(int id, int size, int checksum, @NotNull LocalFile path) {
             this.id       = id;
             this.size     = size;
             this.checksum = checksum;
@@ -198,30 +197,9 @@ public final class LanMapTransfer {
         }
 
         /**
-         * @return the file id
-         */
-        public int getId() {
-            return this.id;
-        }
-
-        /**
-         * @return the file size
-         */
-        public int getSize() {
-            return this.size;
-        }
-
-        /**
-         * @return the checksum
-         */
-        public int getChecksum() {
-            return this.checksum;
-        }
-
-        /**
          * @return the file
          */
-        public @NotNull Path getPath() {
+        public @NotNull LocalFile getPath() {
             return this.path;
         }
     }
@@ -262,8 +240,7 @@ public final class LanMapTransfer {
         private int bytes;
 
         private final byte @NotNull [] data;
-        private @Nullable Path file;
-        private boolean downloading;
+        private @Nullable LocalFile file;
 
         private Transfer(int id, int owner, int size, int checksum) {
             this.id       = id;
@@ -280,16 +257,8 @@ public final class LanMapTransfer {
             this.source = 0;
             this.bytes  = 0;
 
-            this.data        = new byte[size];
-            this.file        = null;
-            this.downloading = false;
-        }
-
-        /**
-         * @return the file id
-         */
-        public int getId() {
-            return this.id;
+            this.data = new byte[size];
+            this.file = null;
         }
 
         /**
@@ -304,20 +273,6 @@ public final class LanMapTransfer {
          */
         public int getSize() {
             return this.size;
-        }
-
-        /**
-         * @return the checksum
-         */
-        public int getChecksum() {
-            return this.checksum;
-        }
-
-        /**
-         * @return the received name a download is saved under, empty when a local copy was found
-         */
-        public @NotNull String getName() {
-            return this.name;
         }
 
         /**
@@ -337,7 +292,7 @@ public final class LanMapTransfer {
         /**
          * @return the local file: the one found in the map folders, the shared one, or the downloaded one once written; {@code null} before
          */
-        public @Nullable Path getFile() {
+        public @Nullable LocalFile getFile() {
             return this.file;
         }
     }
@@ -357,12 +312,6 @@ public final class LanMapTransfer {
         return (int) ~crc.getValue();
     }
 
-    private static @NotNull String getFileName(@NotNull Path path) {
-        Path name = path.getFileName();
-
-        return name == null ? path.toString() : name.toString();
-    }
-
     /**
      * Creates a {@link MapFileMatch} instance that accepts a file of the given size whose {@link #calculateChecksum} is the given checksum,
      * whatever its name.
@@ -373,11 +322,11 @@ public final class LanMapTransfer {
      */
     public static @NotNull MapFileMatch createFileMatch(int size, int checksum) {
         return file -> {
-            if (Files.size(file) != Integer.toUnsignedLong(size)) {
+            if (file.getSize() != Integer.toUnsignedLong(size)) {
                 return false;
             }
 
-            byte[] contents = Files.readAllBytes(file);
+            byte[] contents = file.readAllBytes();
 
             return calculateChecksum(contents, contents.length) == checksum;
         };
@@ -396,12 +345,11 @@ public final class LanMapTransfer {
             return true;
         }
 
-        for (Path folder : folders.getReadFolders()) {
-            String separator = folder.getFileSystem().getSeparator();
-            String path = folder.toAbsolutePath().toString();
-            String folderPath = path.endsWith(separator) ? path : path + separator;
+        for (LocalFolder folder : folders.getReadFolders()) {
+            String path = folder.getLocation();
+            int separatorLength = path.endsWith("/") || path.endsWith("\\") ? 0 : 1;
 
-            if (folderPath.getBytes(StandardCharsets.UTF_8).length + nameLength < PATH_LIMIT) {
+            if (path.getBytes(StandardCharsets.UTF_8).length + separatorLength + nameLength < PATH_LIMIT) {
                 return true;
             }
         }
@@ -421,7 +369,6 @@ public final class LanMapTransfer {
     private int nextId;
 
     private @NotNull MapFolders folders;
-    private @Nullable LanMapDownloader downloader;
 
     /**
      * Creates a {@link LanMapTransfer} instance.
@@ -441,8 +388,7 @@ public final class LanMapTransfer {
 
         this.nextId = 0;
 
-        this.folders    = new MapFolders(List.of(), null);
-        this.downloader = null;
+        this.folders = new MapFolders(List.of(), null);
     }
 
     /**
@@ -483,29 +429,6 @@ public final class LanMapTransfer {
         this.folders = folders;
     }
 
-    /**
-     * @return the mod's downloader of missing maps, {@code null} when the chunks carry them
-     */
-    public @Nullable LanMapDownloader getDownloader() {
-        return this.downloader;
-    }
-
-    /**
-     * Sets the mod's downloader of missing maps: it gets the files shared before and after this call, and the maps whose information arrives
-     * after it.
-     *
-     * @param downloader the downloader, or {@code null} for the chunks
-     */
-    public void setDownloader(@Nullable LanMapDownloader downloader) {
-        this.downloader = downloader;
-
-        if (downloader != null) {
-            for (SharedFile shared : this.sharedFiles) {
-                downloader.share(shared);
-            }
-        }
-    }
-
 
     /**
      * Shares a file as its owner: its name must be shorter than {@code 0x80} bytes and the file must load with a size other than {@code 0}.
@@ -513,8 +436,8 @@ public final class LanMapTransfer {
      * @param path the file
      * @return the shared file, or {@code null} if it cannot be shared
      */
-    public @Nullable SharedFile share(@NotNull Path path) {
-        String name = getFileName(path);
+    public @Nullable SharedFile share(@NotNull LocalFile path) {
+        String name = path.getName();
 
         if (name.getBytes(StandardCharsets.UTF_8).length >= NAME_LIMIT || this.localPlayer == ProviderPeer.UNKNOWN_ID) {
             return null;
@@ -523,7 +446,7 @@ public final class LanMapTransfer {
         byte[] contents;
 
         try {
-            contents = Files.readAllBytes(path);
+            contents = path.readAllBytes();
         } catch (IOException exception) {
             LOGGER.warning("LAN MAP SHARE FAILED: " + exception.getMessage());
 
@@ -537,12 +460,6 @@ public final class LanMapTransfer {
         SharedFile shared = new SharedFile(this.nextId++ & BYTE_MASK, contents.length, calculateChecksum(contents, contents.length), path);
 
         this.sharedFiles.add(shared);
-
-        LanMapDownloader current = this.downloader;
-
-        if (current != null) {
-            current.share(shared);
-        }
 
         return shared;
     }
@@ -562,7 +479,7 @@ public final class LanMapTransfer {
 
         shared.players.addFirst(new PlayerState(player));
 
-        String name = getFileName(shared.path);
+        String name = shared.path.getName();
         byte[] encoded = name.getBytes(StandardCharsets.UTF_8);
 
         // The name and its NUL within 0x80 bytes, else nothing is sent.
@@ -580,7 +497,7 @@ public final class LanMapTransfer {
      * Removes a player that left.
      * <p>
      * Removes its record from every shared file, deletes the first transfer it owned and stops the transfers it fed or that fed it.
-     * Every transfer then reports its status, except one a downloader took over.
+     * Every transfer then reports its status.
      *
      * @param player the network player ID
      */
@@ -606,9 +523,7 @@ public final class LanMapTransfer {
                 transfer.flags &= ~FLAG_SENDING;
             }
 
-            if (!transfer.downloading) {
-                this.sendStatus(transfer);
-            }
+            this.sendStatus(transfer);
         }
     }
 
@@ -744,7 +659,7 @@ public final class LanMapTransfer {
      * Handles an information of at least {@code 10} bytes with a size other than {@code 0} and a valid file name that fits a map folder's path.
      * <p>
      * Creates a transfer and loads its local copy ({@link #findLocalFile}); without one the transfer keeps the name for the download.
-     * The status then goes to the owner, unless the downloader took the download over.
+     * The status then goes to the owner.
      *
      * @param sender the transfer's owner
      * @param data   the information
@@ -789,11 +704,11 @@ public final class LanMapTransfer {
 
         this.transfers.addFirst(transfer);
 
-        Path local = this.findLocalFile(transfer);
+        LocalFile local = this.findLocalFile(transfer);
 
         if (local != null) {
             try {
-                byte[] contents = Files.readAllBytes(local);
+                byte[] contents = local.readAllBytes();
                 int length = Math.min(contents.length, size);
 
                 System.arraycopy(contents, 0, transfer.data, 0, length);
@@ -812,14 +727,6 @@ public final class LanMapTransfer {
 
             LOGGER.info("LAN MAP MISSING: " + name + " (" + Integer.toUnsignedString(size) + " bytes, crc " + Integer.toHexString(transfer.checksum) +
                         "), downloading from player " + sender);
-
-            LanMapDownloader current = this.downloader;
-
-            if (current != null && current.download(transfer)) {
-                transfer.downloading = true;
-
-                return;
-            }
         }
 
         this.sendStatus(transfer);
@@ -875,7 +782,7 @@ public final class LanMapTransfer {
      * <p>
      * A chunk at the bytes held and within the size is taken and acknowledged with the new byte count; once complete the checksum is
      * checked (a mismatch drops all bytes) and the file written. Any other chunk makes the receiver tell the sender to stop and report its
-     * status. A chunk of a transfer a downloader took over is dropped.
+     * status.
      *
      * @param sender the sending player
      * @param data   the chunk
@@ -893,7 +800,7 @@ public final class LanMapTransfer {
 
         Transfer transfer = this.findTransfer(data[ID_OFFSET] & BYTE_MASK, data[OWNER_OFFSET] & BYTE_MASK);
 
-        if (transfer == null || transfer.downloading) {
+        if (transfer == null) {
             return;
         }
 
@@ -1020,80 +927,6 @@ public final class LanMapTransfer {
     }
 
     /**
-     * Sets the bytes a downloader holds of a map it downloads, for the download percent; at most one less than the size.
-     *
-     * @param transfer the transfer the downloader took over
-     * @param bytes    the bytes held
-     */
-    public void reportProgress(@NotNull Transfer transfer, int bytes) {
-        if (this.transfers.contains(transfer) && transfer.file == null) {
-            transfer.bytes = Math.clamp(bytes, 0, transfer.size - 1);
-        }
-    }
-
-    /**
-     * Completes a download a downloader took over with the whole file: a file of the transfer's size and checksum is saved as a received one
-     * and the status with every byte goes to the owner; another file hands the map back to the chunks ({@link #downloadNatively}).
-     *
-     * @param transfer the transfer the downloader took over
-     * @param contents the downloaded file
-     * @return {@code true} if the file was saved, {@code false} otherwise
-     */
-    public boolean completeDownload(@NotNull Transfer transfer, byte @NotNull [] contents) {
-        if (!this.transfers.contains(transfer) || transfer.file != null) {
-            return false;
-        }
-
-        if (contents.length != transfer.size || calculateChecksum(contents, contents.length) != transfer.checksum) {
-            LOGGER.warning("LAN MAP DOWNLOAD: file " + transfer.id + " does not match its information, downloading it in chunks");
-            this.downloadNatively(transfer);
-
-            return false;
-        }
-
-        System.arraycopy(contents, 0, transfer.data, 0, contents.length);
-        transfer.bytes       = transfer.size;
-        transfer.downloading = false;
-
-        if (!this.writeDownloadedFile(transfer)) {
-            transfer.flags = FLAG_FAILED;
-
-            return false;
-        }
-
-        this.sendStatus(transfer);
-
-        return true;
-    }
-
-    /**
-     * Hands a download a downloader took over back to the chunks: the transfer holds no byte, and its status goes to the owner.
-     *
-     * @param transfer the transfer the downloader took over
-     */
-    public void downloadNatively(@NotNull Transfer transfer) {
-        if (!this.transfers.contains(transfer) || transfer.file != null) {
-            return;
-        }
-
-        transfer.bytes       = 0;
-        transfer.downloading = false;
-
-        this.sendStatus(transfer);
-    }
-
-    /**
-     * Closes the downloader, if any; the transfers it took over stay where they are.
-     */
-    public void closeDownloader() {
-        LanMapDownloader current = this.downloader;
-
-        if (current != null) {
-            current.close();
-        }
-    }
-
-    /**
      * Sends the status to the transfer's owner.
      *
      * @param transfer the transfer
@@ -1112,7 +945,7 @@ public final class LanMapTransfer {
      * @param transfer the transfer
      * @return the local copy, or {@code null} if none is found
      */
-    private @Nullable Path findLocalFile(@NotNull Transfer transfer) {
+    private @Nullable LocalFile findLocalFile(@NotNull Transfer transfer) {
         if (transfer.owner == this.localPlayer) {
             SharedFile shared = this.findShared(transfer.id);
 
@@ -1131,7 +964,7 @@ public final class LanMapTransfer {
      * @return {@code true} if the file was written or found, {@code false} otherwise
      */
     private boolean writeDownloadedFile(@NotNull Transfer transfer) {
-        Path written;
+        LocalFile written;
 
         try {
             written = this.folders.saveFile(transfer.name, transfer.data);
@@ -1170,7 +1003,7 @@ public final class LanMapTransfer {
 
     /**
      * Ends the transfers when the local player leaves the game: the players of the lobby's map, if it is shared, are sent a
-     * cancel, newest first; then every transfer and shared file is dropped without another message, and the downloader is closed.
+     * cancel, newest first; then every transfer and shared file is dropped without another message.
      *
      * @param lobbyMap the lobby's shared map, {@code null} if the local player shares none
      */
@@ -1183,6 +1016,5 @@ public final class LanMapTransfer {
 
         this.transfers.clear();
         this.sharedFiles.clear();
-        this.closeDownloader();
     }
 }

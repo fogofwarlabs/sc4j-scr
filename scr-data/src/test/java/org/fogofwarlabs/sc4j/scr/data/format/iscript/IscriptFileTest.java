@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.data.format.iscript;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
@@ -49,7 +50,7 @@ final class IscriptFileTest {
             return;
         }
 
-        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (CascStorage storage = CascStorage.open(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             scriptBytes = storage.readFile("scripts/iscript.bin");
             iscriptFile = IscriptFile.parse(scriptBytes);
         }

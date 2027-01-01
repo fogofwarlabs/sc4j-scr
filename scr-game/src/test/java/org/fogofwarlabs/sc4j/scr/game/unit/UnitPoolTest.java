@@ -1,14 +1,18 @@
 package org.fogofwarlabs.sc4j.scr.game.unit;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
 import org.fogofwarlabs.sc4j.scr.game.order.WorkerCommandScenario;
+import org.fogofwarlabs.sc4j.scr.game.sprite.Sprite;
 import org.fogofwarlabs.sc4j.scr.game.sprite.SpriteScenario;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
+import org.fogofwarlabs.sc4j.scr.game.terrain.GameMap;
+import org.fogofwarlabs.sc4j.scr.game.test.StateHashTestUtils;
 import org.fogofwarlabs.sc4j.scr.game.test.UnitTestUtils;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicAddressSpace;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.unit.ClassicUnitPointerRegion;
@@ -23,6 +27,8 @@ import java.nio.ByteOrder;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
+import java.util.List;
+import java.util.function.Consumer;
 
 /**
  * Verifies the unit pool: owner, created, dead and free list bookkeeping, slot generations, the free list links that EUD reads and writes
@@ -140,6 +146,19 @@ final class UnitPoolTest {
      */
     private static final int OVERSIZED_CAPACITY = 8192;
     private static final int SPRITE_POSITION = 100;
+
+    /**
+     * The capacity of the pools whose state hash is compared.
+     */
+    private static final int HASHED_CAPACITY = 4;
+
+    private static @NotNull UnitPool createAllocatedPool() {
+        UnitPool pool = new UnitPool(HASHED_CAPACITY);
+
+        UnitPoolScenario.allocate(pool);
+
+        return pool;
+    }
 
     private static int getUnitAddress(int poolIndex) {
         return UNITS + (poolIndex - 1) * UNIT_ENTRY;
@@ -549,7 +568,7 @@ final class UnitPoolTest {
     @RequiresInstallation
     @Test
     void resolve_handle_should_check_full_generation_death_state_and_retained_sprite() throws IOException {
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             Game game = WorkerCommandScenario.createGame(gameData, ScrUnitIds.ZERG_DRONE);
             UnitPool pool = game.getUnitSystem().getUnitPool();
 
@@ -605,7 +624,42 @@ final class UnitPoolTest {
         Assertions.assertEquals(THIRD_UNIT, pool.getFirstOwnerIndex(NEUTRAL_PLAYER));
         Assertions.assertEquals(SECOND_UNIT, pool.getNextOwnerIndex(THIRD_UNIT));
         Assertions.assertEquals(THIRD_UNIT, pool.getPreviousOwnerIndex(SECOND_UNIT));
-        Assertions.assertThrows(IllegalStateException.class, () -> pool.moveToOwnerList(pool.getUnit(FOURTH_UNIT), OTHER_OWNER));
+    }
+
+    @Test
+    void owner_unlink_should_replace_only_a_head_that_is_the_unit() {
+        UnitPool pool = new UnitPool(POOL_CAPACITY);
+
+        for (int allocated = 0; allocated < POOL_CAPACITY; allocated++) {
+            UnitPoolScenario.allocate(pool);
+        }
+
+        for (int index = FIRST_UNIT; index <= FOURTH_UNIT; index++) {
+            Unit unit = pool.getUnit(index);
+            int owner = index == FOURTH_UNIT ? OTHER_OWNER : FIRST_OWNER;
+
+            unit.setStatus(UnitStatusFlags.GROUNDED_BUILDING);
+            unit.setOwnerIndex(owner);
+            pool.prependToOwnerList(unit, owner);
+            pool.insertCreatedUnit(unit);
+        }
+
+        // The head of its list names another owner without joining that owner's list.
+        pool.getUnit(THIRD_UNIT).setOwnerIndex(OTHER_OWNER);
+        pool.moveToOwnerList(pool.getUnit(THIRD_UNIT), NEUTRAL_PLAYER);
+        pool.getUnit(THIRD_UNIT).setOwnerIndex(NEUTRAL_PLAYER);
+
+        Assertions.assertEquals(THIRD_UNIT, pool.getFirstOwnerIndex(FIRST_OWNER));
+        Assertions.assertEquals(FOURTH_UNIT, pool.getFirstOwnerIndex(OTHER_OWNER));
+        Assertions.assertEquals(THIRD_UNIT, pool.getFirstOwnerIndex(NEUTRAL_PLAYER));
+        Assertions.assertEquals(NO_UNIT, pool.getPreviousOwnerIndex(SECOND_UNIT));
+
+        pool.getUnit(SECOND_UNIT).setOwnerIndex(OTHER_OWNER);
+        pool.transferUnitToDead(pool.getUnit(SECOND_UNIT), false);
+
+        Assertions.assertEquals(FOURTH_UNIT, pool.getFirstOwnerIndex(OTHER_OWNER), "The removal keeps the head of the other owner.");
+        Assertions.assertEquals(NO_UNIT, pool.getPreviousOwnerIndex(FIRST_UNIT));
+        Assertions.assertEquals(NO_UNIT, pool.getNextOwnerIndex(SECOND_UNIT));
     }
 
     @Test
@@ -668,5 +722,50 @@ final class UnitPoolTest {
         Assertions.assertThrows(IllegalArgumentException.class, () -> pool.releaseScratch(pool.getUnit(FIRST_UNIT)));
 
         pool.releaseScratch(standIn);
+    }
+
+    @Test
+    void contribute_state_hash_should_follow_the_lists_and_the_creation_tags() {
+        List<Consumer<UnitPool>> changes = List.of(
+                pool -> pool.setFirstOwnerIndexRaw(0, 1),
+                pool -> pool.setPreviousOwnerIndexRaw(1, 2),
+                pool -> pool.setNextCreatedIndexRaw(1, 2),
+                pool -> pool.setListHeadRaw(UnitPool.ListHead.FIRST_HIDDEN, 1),
+                pool -> pool.setCreationTag(1, 1)
+        );
+        long initial = StateHashTestUtils.compute(createAllocatedPool()::contributeStateHash);
+
+        for (int index = 0; index < changes.size(); index++) {
+            UnitPool changed = createAllocatedPool();
+
+            changes.get(index).accept(changed);
+
+            Assertions.assertNotEquals(initial, StateHashTestUtils.compute(changed::contributeStateHash), "change " + index);
+        }
+    }
+
+    @Test
+    void contribute_state_hash_should_follow_the_presence_of_the_sprites() {
+        Game game = Game.create(null, new GameMap(1, 1, 0, new int[1]), 0);
+
+        game.getSpriteSystem().initializeSpritePool(HASHED_CAPACITY);
+
+        UnitPool pool = UnitPoolScenario.createPool(game, HASHED_CAPACITY);
+        Sprite sprite = game.getSpriteSystem().requireSpritePool().allocate();
+        Unit unit = pool.getUnit(1);
+        long initial = StateHashTestUtils.compute(pool::contributeStateHash);
+
+        unit.setSprite(sprite);
+
+        long withSprite = StateHashTestUtils.compute(pool::contributeStateHash);
+
+        unit.setSprite(null);
+        unit.setPsiFieldSprite(sprite);
+
+        long withPsiField = StateHashTestUtils.compute(pool::contributeStateHash);
+
+        Assertions.assertNotEquals(initial, withSprite);
+        Assertions.assertNotEquals(initial, withPsiField);
+        Assertions.assertNotEquals(withSprite, withPsiField);
     }
 }

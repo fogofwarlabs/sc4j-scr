@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.test;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
 import org.fogofwarlabs.sc4j.scr.core.test.golden.GoldenValues;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayFile;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
@@ -187,7 +188,7 @@ public final class ReplaySurveyCheck {
             return new ReplaySurveyCheck(headerFrames, values, validity, System.nanoTime() - start);
         }
 
-        runtime.setSourceFile(GameSourceFile.create(replay, contents));
+        runtime.setSourceFile(GameSourceFile.create(LocalFile.of(replay), contents));
         runtime.setCommandObserver(validity);
         runtime.start(0);
 

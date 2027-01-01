@@ -1,16 +1,23 @@
 package org.fogofwarlabs.sc4j.scr.render.hd;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.engine.client.render.*;
+import org.fogofwarlabs.sc4j.engine.resource.ResourceTypes;
+import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet;
 import org.fogofwarlabs.sc4j.engine.resource.texel.TexelFormat;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
+import org.fogofwarlabs.sc4j.scr.data.color.ColorTables;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.CascStorage;
 import org.fogofwarlabs.sc4j.scr.data.format.dat.DatTable;
 import org.fogofwarlabs.sc4j.scr.data.format.dat.ImagesDat;
 import org.fogofwarlabs.sc4j.scr.data.format.image.AnimFile;
 import org.fogofwarlabs.sc4j.scr.data.format.image.GrpFile;
 import org.fogofwarlabs.sc4j.scr.data.format.text.TblFile;
+import org.fogofwarlabs.sc4j.scr.data.resource.ScrImageSheet;
+import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceKeys;
+import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceProvider;
 import org.fogofwarlabs.sc4j.scr.data.resource.importer.ScrFrameProperties;
 import org.fogofwarlabs.sc4j.scr.render.HiddenContextScenario;
 import org.fogofwarlabs.sc4j.scr.render.RenderInstallationTestUtils;
@@ -57,6 +64,16 @@ final class HdSceneRendererTest {
      */
     private static final int JUNGLE_TILESET = 4;
     private static final int TILE = 0x20;
+    /**
+     * A palette entry of a colour cycle of the Jungle tileset, one outside the cycles and a colour.
+     */
+    private static final int CYCLING_ENTRY = 1;
+    private static final int FIXED_ENTRY = 0x6F;
+    private static final int COLOR = 0x00FF00FF;
+    /**
+     * A picture of palette indices.
+     */
+    private static final @NotNull String INDEXED_PICTURE = "game/twire.pcx";
 
     /**
      * The number of SD frames that the checked count of the SD frame placement must exceed.
@@ -103,17 +120,20 @@ final class HdSceneRendererTest {
     }
 
     /**
-     * Records the sizes of the sprite and team colour textures bound at each draw; everything else is the wrapped device's.
+     * Records the sizes of the sprite and team colour textures bound at each draw and counts the created textures; everything else
+     * is the wrapped device's.
      */
     private static final class TextureBindingDevice implements GraphicsDevice {
         private final @NotNull GraphicsDevice device;
 
         private final @NotNull List<int[]> draws;
+        private int createdTextures;
 
         private TextureBindingDevice(@NotNull GraphicsDevice device) {
             this.device = device;
 
-            this.draws = new ArrayList<>();
+            this.draws           = new ArrayList<>();
+            this.createdTextures = 0;
         }
 
         /**
@@ -178,6 +198,8 @@ final class HdSceneRendererTest {
          */
         @Override
         public @NotNull Texture createTexture(@NotNull TextureLayout layout, @NotNull TextureSampling sampling) {
+            this.createdTextures++;
+
             return this.device.createTexture(layout, sampling);
         }
 
@@ -303,7 +325,7 @@ final class HdSceneRendererTest {
 
 
         /**
-         * Tells whether a recorded draw bound a sprite texture and a team colour texture of the given sizes.
+         * Returns whether a recorded draw bound a sprite texture and a team colour texture of the given sizes.
          *
          * @param spriteWidth     the sprite texture width
          * @param spriteHeight    the sprite texture height
@@ -502,6 +524,19 @@ final class HdSceneRendererTest {
         }
     }
 
+    /**
+     * Loads every image, so that a draw does not skip an image that is not uploaded yet.
+     */
+    private static void loadImages(@NotNull HdSceneRenderer scene) {
+        scene.startPreload(index -> TILE);
+
+        for (int step = 0; step < MAXIMUM_PRELOAD_STEPS && scene.isPreloading(); step++) {
+            scene.continuePreload(PRELOAD_BUDGET_NANOSECONDS);
+        }
+
+        Assertions.assertFalse(scene.isPreloading(), "the images are not loaded in time");
+    }
+
     private static void drawScene(@NotNull WorldRenderer world, @NotNull HdSceneRenderer scene, @NotNull Scene drawing) throws IOException {
         world.beginFrame(SIZE, SIZE, SIZE, SIZE, 0, 0, SCREEN_SCALE);
 
@@ -516,7 +551,7 @@ final class HdSceneRendererTest {
 
     @Test
     void sd_frames_are_stored_with_their_grp_offset() throws IOException {
-        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (CascStorage storage = CascStorage.open(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             DatTable images = ImagesDat.createSchema().parse(storage.readFile("arr/images.dat"));
             TblFile names = TblFile.parse(storage.readFile("arr/images.tbl"));
             int checked = 0;
@@ -568,7 +603,7 @@ final class HdSceneRendererTest {
 
             Arrays.fill(tiles, TILE);
 
-            try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute());
+            try (CascStorage storage = CascStorage.open(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute());
                  WorldRenderer world = new WorldRenderer(device)) {
                 RenderInstallationTestUtils.loadMap(world, storage, JUNGLE_TILESET, MAP_TILES, MAP_TILES, tiles);
                 world.setRenderScaleLimit(HdRenderAssets.Quality.HD2.getScale());
@@ -577,6 +612,8 @@ final class HdSceneRendererTest {
                 HdSceneRenderer scene = new HdSceneRenderer(TestWorkUtils.getScope(), world, assets);
 
                 try {
+                    loadImages(scene);
+
                     Assertions.assertThrows(IOException.class,
                                             () -> drawScene(world, scene,
                                                             renderer -> renderer.drawImage(ZEALOT, 0,
@@ -607,7 +644,7 @@ final class HdSceneRendererTest {
 
             Arrays.fill(tiles, TILE);
 
-            try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute());
+            try (CascStorage storage = CascStorage.open(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute());
                  WorldRenderer world = new WorldRenderer(device)) {
                 RenderInstallationTestUtils.loadMap(world, storage, JUNGLE_TILESET, MAP_TILES, MAP_TILES, tiles);
                 world.setRenderScaleLimit(HdRenderAssets.Quality.HD2.getScale());
@@ -616,7 +653,6 @@ final class HdSceneRendererTest {
                 HdSceneRenderer scene = new HdSceneRenderer(TestWorkUtils.getScope(), world, assets);
 
                 try {
-                    scene.setStreaming(true);
                     scene.startPreload(index -> TILE);
 
                     Assertions.assertTrue(scene.isPreloading());
@@ -652,7 +688,7 @@ final class HdSceneRendererTest {
 
             Arrays.fill(tiles, TILE);
 
-            try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute());
+            try (CascStorage storage = CascStorage.open(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute());
                  WorldRenderer world = new WorldRenderer(recorder)) {
                 RenderInstallationTestUtils.loadMap(world, storage, JUNGLE_TILESET, MAP_TILES, MAP_TILES, tiles);
                 world.setRenderScaleLimit(HdRenderAssets.Quality.HD2.getScale());
@@ -662,6 +698,7 @@ final class HdSceneRendererTest {
 
                 try {
                     scene.setLightingEnabled(true);
+                    loadImages(scene);
 
                     for (int imageId : UNLIT_TEAM_COLOR_IMAGES) {
                         AnimFile animation = AnimFile.parse(storage.readFile(String.format(HD2_ANIMATION_PATH, imageId)));
@@ -689,6 +726,70 @@ final class HdSceneRendererTest {
     }
 
     @Test
+    void palette_textures_are_kept_over_a_cycling_color_and_remade_after_a_fixed_color() throws IOException {
+        Assumptions.assumeTrue(Boolean.getBoolean(RENDER_SMOKE_PROPERTY), RENDER_SMOKE_MESSAGE);
+
+        HiddenContextScenario.run(SIZE, SIZE, "HD palette texture verification", device -> {
+            TextureBindingDevice recorder = new TextureBindingDevice(device);
+            int[] tiles = new int[MAP_TILES * MAP_TILES];
+
+            Arrays.fill(tiles, TILE);
+
+            try (CascStorage storage = CascStorage.open(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute());
+                 WorldRenderer world = new WorldRenderer(recorder)) {
+                RenderInstallationTestUtils.loadMap(world, storage, JUNGLE_TILESET, MAP_TILES, MAP_TILES, tiles);
+
+                ScrResourceProvider resources = ScrResourceProvider.borrow(storage);
+                ColorTables colors = new ColorTables();
+                HdRenderAssets assets = RenderInstallationTestUtils.loadHdAssets(storage, JUNGLE_TILESET, HdRenderAssets.Quality.HD);
+                HdSceneRenderer scene = new HdSceneRenderer(TestWorkUtils.getScope(), world, assets);
+                SpriteSheet picture = resources.load(ResourceTypes.SPRITE_SHEET, ScrResourceKeys.ofPcx(INDEXED_PICTURE));
+                ScrImageSheet sheet = new ScrImageSheet() {
+                    @Override
+                    public int getFrameCount() {
+                        return 1;
+                    }
+
+                    @Override
+                    public @NotNull SpriteSheet getFrame(int frameIndex) {
+                        return picture;
+                    }
+                };
+                Scene drawing = renderer -> renderer.drawImageSheet(sheet, ZEALOT, 0, SceneRenderer.DRAW_FUNCTION_NORMAL, 0, 0,
+                                                                    SPRITE_X, SPRITE_Y, false);
+
+                try {
+                    colors.load(resources, JUNGLE_TILESET);
+                    world.setColorTables(colors);
+                    drawScene(world, scene, drawing);
+
+                    int created = recorder.createdTextures;
+
+                    colors.setShownPaletteDword(CYCLING_ENTRY, COLOR);
+                    world.setColorTables(colors);
+                    drawScene(world, scene, drawing);
+
+                    Assertions.assertEquals(created, recorder.createdTextures);
+
+                    colors.setPaletteDword(FIXED_ENTRY, COLOR);
+                    world.setColorTables(colors);
+                    drawScene(world, scene, drawing);
+
+                    Assertions.assertEquals(created + 1, recorder.createdTextures, "the player colours show the written palette");
+
+                    colors.showPalette();
+                    world.setColorTables(colors);
+                    drawScene(world, scene, drawing);
+
+                    Assertions.assertEquals(created + 2, recorder.createdTextures, "the other entries show the shown palette");
+                } finally {
+                    scene.close();
+                }
+            }
+        });
+    }
+
+    @Test
     void draw_shadow_image_should_reject_a_closed_renderer_like_the_other_draws() throws IOException {
         Assumptions.assumeTrue(Boolean.getBoolean(RENDER_SMOKE_PROPERTY), RENDER_SMOKE_MESSAGE);
 
@@ -697,7 +798,7 @@ final class HdSceneRendererTest {
 
             Arrays.fill(tiles, TILE);
 
-            try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute());
+            try (CascStorage storage = CascStorage.open(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute());
                  WorldRenderer world = new WorldRenderer(device)) {
                 RenderInstallationTestUtils.loadMap(world, storage, JUNGLE_TILESET, MAP_TILES, MAP_TILES, tiles);
                 world.setRenderScaleLimit(HdRenderAssets.Quality.HD2.getScale());

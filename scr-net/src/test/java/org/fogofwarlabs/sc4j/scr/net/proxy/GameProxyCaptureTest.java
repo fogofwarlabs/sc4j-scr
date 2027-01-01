@@ -1,11 +1,11 @@
 package org.fogofwarlabs.sc4j.scr.net.proxy;
 
+import org.fogofwarlabs.sc4j.net.NetworkAddress;
 import org.fogofwarlabs.sc4j.scr.net.provider.ProviderTransportMessage;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
-import java.net.InetAddress;
 import java.util.HexFormat;
 
 /**
@@ -63,8 +63,8 @@ final class GameProxyCaptureTest {
 
         Assertions.assertEquals(JOINER_KEY, probe.getScalarField(GameProxyDatagram.PAYLOAD_HASH_FIELD) ^ payloadHash);
 
-        int publicAddress = GameProxySocket.toNativeAddress(InetAddress.getByName("203.0.113.200"));
-        int host = GameProxySocket.toNativeAddress(InetAddress.getByName("192.168.0.88"));
+        int publicAddress = GameProxySocket.toNativeAddress(NetworkAddress.parse("203.0.113.200", NetworkAddress.ANY_PORT));
+        int host = GameProxySocket.toNativeAddress(NetworkAddress.parse("192.168.0.88", NetworkAddress.ANY_PORT));
         byte[] addressInformation = GameProxyDatagram.encodeAddressInformation(publicAddress, GameProxySocket.GAME_PORT,
                                                                                null,
                                                                                host, GameProxySocket.GAME_PORT);

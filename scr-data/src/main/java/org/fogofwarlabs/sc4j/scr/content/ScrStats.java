@@ -23,8 +23,18 @@ public final class ScrStats {
      * The maximum energy of a unit type, with eight fraction bits.
      */
     public static final @NotNull Stat<UnitType> MAXIMUM_ENERGY = new Stat<>(ScrContentIds.of("maximum energy"), UnitType.KIND);
+    /**
+     * The speed upgrade steps of a unit type: a unit with a value above {@code 0} has the speed upgrade.
+     */
+    public static final @NotNull Stat<UnitType> SPEED_UPGRADE = new Stat<>(ScrContentIds.of("speed upgrade"), UnitType.KIND);
+    /**
+     * The cooldown upgrade steps of a unit type: a unit with a value above {@code 0} has the cooldown upgrade.
+     */
+    public static final @NotNull Stat<UnitType> COOLDOWN_UPGRADE = new Stat<>(ScrContentIds.of("cooldown upgrade"), UnitType.KIND);
 
-    private static final @NotNull List<@NotNull Stat<UnitType>> TYPE_LIST = List.of(HANGAR_CAPACITY, SHIELD_ARMOR, MAXIMUM_ENERGY);
+    private static final @NotNull List<@NotNull Stat<UnitType>> TYPE_LIST = List.of(
+            HANGAR_CAPACITY, SHIELD_ARMOR, MAXIMUM_ENERGY, SPEED_UPGRADE, COOLDOWN_UPGRADE
+    );
 
     /**
      * @return every SC:R stat in registration order

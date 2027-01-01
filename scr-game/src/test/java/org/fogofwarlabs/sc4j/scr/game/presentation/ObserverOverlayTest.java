@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.presentation;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
@@ -42,7 +43,7 @@ final class ObserverOverlayTest {
 
     @Test
     void parse_should_separate_parsed_visibility_from_runtime_flags_and_reject_altered_node() throws IOException {
-        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (CascStorage storage = CascStorage.open(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             byte[] contents = storage.readFile(OVERLAY_DEFINITION);
             ObserverOverlay overlay = ObserverOverlay.parse(contents);
 

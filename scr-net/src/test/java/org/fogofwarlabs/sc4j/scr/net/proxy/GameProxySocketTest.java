@@ -1,7 +1,10 @@
 package org.fogofwarlabs.sc4j.scr.net.proxy;
 
+import org.fogofwarlabs.sc4j.net.NetworkAddress;
+import org.fogofwarlabs.sc4j.net.access.NetworkAccess;
 import org.fogofwarlabs.sc4j.scr.net.discovery.ProtobufUtils;
 import org.fogofwarlabs.sc4j.scr.net.provider.ProviderPacket;
+import org.fogofwarlabs.sc4j.scr.net.test.TestModAccess;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
@@ -10,6 +13,7 @@ import org.junit.jupiter.api.Test;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.net.*;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HexFormat;
@@ -53,6 +57,8 @@ final class GameProxySocketTest {
      */
     private static final int HASH_CANCEL_TAG = 0x79;
 
+    private static final @NotNull NetworkAccess NETWORK = TestModAccess.createAllowing(Path.of("")).getNetwork();
+
     private static final int RECEIVE_TIMEOUT_MILLISECONDS = 100;
     private static final int POLL_ATTEMPTS = 50;
     private static final int SILENCE_TIMEOUT_MILLISECONDS = 300;
@@ -74,7 +80,7 @@ final class GameProxySocketTest {
      */
     private static byte @Nullable [] pollAnswer(@NotNull GameProxySocket socket,
                                                 @NotNull DatagramSocket peer,
-                                                @NotNull List<InetSocketAddress> sources) throws IOException {
+                                                @NotNull List<NetworkAddress> sources) throws IOException {
         DatagramPacket packet = new DatagramPacket(new byte[MAXIMUM_DATAGRAM], MAXIMUM_DATAGRAM);
 
         peer.setSoTimeout(RECEIVE_TIMEOUT_MILLISECONDS);
@@ -108,13 +114,13 @@ final class GameProxySocketTest {
     void send_should_address_a_probe_to_the_destination_only() throws Exception {
         ProviderPacket packet = ProviderPacket.createTurn(0x1234, 0xABCD, 7, new byte[]{0x15, 0x34, 0x12});
 
-        try (GameProxySocket socket = GameProxySocket.open(0);
+        try (GameProxySocket socket = GameProxySocket.open(NETWORK, NetworkAddress.ofEveryInterface(NetworkAddress.ANY_PORT));
              DatagramSocket peer = new DatagramSocket(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0))) {
             DatagramPacket received = new DatagramPacket(new byte[MAXIMUM_DATAGRAM], MAXIMUM_DATAGRAM);
             ByteArrayOutputStream addressInformation = new ByteArrayOutputStream();
             ByteArrayOutputStream expected = new ByteArrayOutputStream();
 
-            socket.send(new InetSocketAddress(InetAddress.getLoopbackAddress(), peer.getLocalPort()), packet);
+            socket.send(NetworkAddress.ofLoopback(peer.getLocalPort()), packet);
             peer.setSoTimeout(PROBE_TIMEOUT_MILLISECONDS);
             peer.receive(received);
 
@@ -152,9 +158,9 @@ final class GameProxySocketTest {
 
     @Test
     void poll_should_answer_a_probe_with_the_address_the_prober_addressed() throws Exception {
-        try (GameProxySocket socket = GameProxySocket.open(0);
+        try (GameProxySocket socket = GameProxySocket.open(NETWORK, NetworkAddress.ofEveryInterface(NetworkAddress.ANY_PORT));
              DatagramSocket peer = new DatagramSocket(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0))) {
-            List<InetSocketAddress> sources = new ArrayList<>();
+            List<NetworkAddress> sources = new ArrayList<>();
 
             sendDatagram(peer, socket, HexFormat.of().parseHex(GameProxyCaptureTest.PROBE));
 
@@ -162,7 +168,7 @@ final class GameProxySocketTest {
 
             Assertions.assertNotNull(answer);
             Assertions.assertEquals(GameProxyCaptureTest.PROBE_ANSWER, HexFormat.of().formatHex(answer));
-            Assertions.assertEquals(List.of(peer.getLocalSocketAddress()), sources);
+            Assertions.assertEquals(List.of(NetworkAddress.ofLoopback(peer.getLocalPort())), sources);
         }
     }
 
@@ -176,9 +182,9 @@ final class GameProxySocketTest {
 
         Assertions.assertEquals(0, GameProxyDatagram.calculatePayloadHash(gated.toByteArray()));
 
-        try (GameProxySocket socket = GameProxySocket.open(0);
+        try (GameProxySocket socket = GameProxySocket.open(NETWORK, NetworkAddress.ofEveryInterface(NetworkAddress.ANY_PORT));
              DatagramSocket peer = new DatagramSocket(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0))) {
-            List<InetSocketAddress> sources = new ArrayList<>();
+            List<NetworkAddress> sources = new ArrayList<>();
 
             sendDatagram(peer, socket, gated.toByteArray());
             sendDatagram(peer, socket, HexFormat.of().parseHex(GameProxyCaptureTest.PROBE));
@@ -198,9 +204,9 @@ final class GameProxySocketTest {
 
     @Test
     void poll_should_answer_a_relayed_probe_without_delivering_it() throws Exception {
-        try (GameProxySocket socket = GameProxySocket.open(0);
+        try (GameProxySocket socket = GameProxySocket.open(NETWORK, NetworkAddress.ofEveryInterface(NetworkAddress.ANY_PORT));
              DatagramSocket peer = new DatagramSocket(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0))) {
-            List<InetSocketAddress> sources = new ArrayList<>();
+            List<NetworkAddress> sources = new ArrayList<>();
 
             sendDatagram(peer, socket, HexFormat.of().parseHex(RELAYED_PROBE));
 

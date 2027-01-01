@@ -7,6 +7,7 @@ import org.fogofwarlabs.sc4j.engine.client.camera.MapAlignment;
 import org.fogofwarlabs.sc4j.engine.client.display.DisplayScale;
 import org.fogofwarlabs.sc4j.engine.client.display.UiSurface;
 import org.fogofwarlabs.sc4j.engine.client.projection.SquareProjection;
+import org.fogofwarlabs.sc4j.engine.simulation.StatePart;
 import org.jetbrains.annotations.NotNull;
 
 /**
@@ -20,7 +21,7 @@ import org.jetbrains.annotations.NotNull;
  * <p>
  * Camera movement and zoom affect only client inspection.
  */
-public final class ClientCamera {
+public final class ClientCamera implements StatePart {
     /**
      * The time constant of the animated zoom ({@link #zoomToward}) in seconds: the remaining zoom ratio shrinks by {@code 1/e} per time constant, so
      * about {@code 95} percent of a step is done after {@code 300} ms.
@@ -42,6 +43,14 @@ public final class ClientCamera {
      * The divisor that takes a viewport dimension to its center.
      */
     private static final float CENTER_DIVISOR = 2.0f;
+    /**
+     * The tolerance for treating the zoom as the native scale.
+     */
+    private static final float NATIVE_ZOOM_TOLERANCE = 1e-4f;
+    /**
+     * The distance from the edge of a pixel to its center in pixels.
+     */
+    private static final float PIXEL_CENTER = 0.5f;
 
     /**
      * The kind of the running animated zoom ({@link #advanceZoom}).
@@ -132,6 +141,7 @@ public final class ClientCamera {
     private float startZoom;
     private double zoomDurationSeconds;
     private double zoomElapsedSeconds;
+
     /**
      * The anchor of the animated zoom: the screen position that keeps showing the anchor's map position.
      */
@@ -170,10 +180,11 @@ public final class ClientCamera {
         this.startZoom           = 1.0f;
         this.zoomDurationSeconds = 0;
         this.zoomElapsedSeconds  = 0;
-        this.anchorScreenX       = 0;
-        this.anchorScreenY       = 0;
-        this.anchorWorldX        = 0;
-        this.anchorWorldY        = 0;
+
+        this.anchorScreenX = 0;
+        this.anchorScreenY = 0;
+        this.anchorWorldX  = 0;
+        this.anchorWorldY  = 0;
 
         this.camera.setMapAlignment(MapAlignment.START);
         this.camera.setZoomLimits(GameViewport.MINIMUM_ZOOM, GameViewport.MAXIMUM_ZOOM);
@@ -254,6 +265,27 @@ public final class ClientCamera {
      */
     public float getNativeZoom() {
         return this.viewport.getNativeZoom();
+    }
+
+    /**
+     * @return {@code true} if the zoom is the native scale ({@link #getNativeZoom()}), {@code false} otherwise
+     */
+    public boolean isNativeZoom() {
+        return Math.abs(this.getZoom() - this.getNativeZoom()) < NATIVE_ZOOM_TOLERANCE;
+    }
+
+    /**
+     * @return the map column at the game screen's left edge, rounded to a whole map pixel
+     */
+    public int getGameScreenMapX() {
+        return Math.round(this.screenToWorldX(this.viewport.getGameLeft()));
+    }
+
+    /**
+     * @return the map row at the game screen's top edge, rounded to a whole map pixel
+     */
+    public int getGameScreenMapY() {
+        return Math.round(this.getY());
     }
 
     /**
@@ -366,6 +398,32 @@ public final class ClientCamera {
     }
 
     /**
+     * Centers the view on a map point within the columns of the game screen. The view position is limited to the map.
+     *
+     * @param mapX the horizontal map position in map pixels
+     * @param mapY the vertical map position in map pixels
+     * @throws IllegalArgumentException if either coordinate is not finite
+     */
+    public void centerGameScreenOn(float mapX, float mapY) {
+        float gameCenter = (this.viewport.getGameLeft() + this.viewport.getGameRight()) / CENTER_DIVISOR;
+        float offset = (gameCenter - this.viewport.getWindowWidth() / CENTER_DIVISOR) / this.getZoom();
+
+        this.centerOn(mapX - offset, mapY);
+    }
+
+    /**
+     * Zooms and centers the view so that it shows the whole map as far as the zoom limits permit. A running animated zoom stops.
+     */
+    public void fitMap() {
+        float width = this.viewport.getWindowWidth();
+        float height = this.viewport.getWindowHeight();
+        float zoom = Math.min(width / this.mapWidth, height / this.mapHeight);
+
+        this.zoomAt(zoom / this.getZoom(), width / CENTER_DIVISOR, height / CENTER_DIVISOR);
+        this.centerOn(this.mapWidth / CENTER_DIVISOR, this.mapHeight / CENTER_DIVISOR);
+    }
+
+    /**
      * Changes zoom at once while retaining the map position under the pointer when boundaries permit. A running animated zoom ({@link #zoomToward},
      * {@link #approachZoom}, {@link #zoomTo}) stops.
      *
@@ -408,10 +466,11 @@ public final class ClientCamera {
             return;
         }
 
-        this.anchorScreenX       = horizontal;
-        this.anchorScreenY       = vertical;
-        this.anchorWorldX        = this.screenToWorldX(horizontal);
-        this.anchorWorldY        = this.screenToWorldY(vertical);
+        this.anchorScreenX = horizontal;
+        this.anchorScreenY = vertical;
+        this.anchorWorldX  = this.screenToWorldX(horizontal);
+        this.anchorWorldY  = this.screenToWorldY(vertical);
+
         this.targetZoom          = target;
         this.startZoom           = this.getZoom();
         this.zoomDurationSeconds = durationSeconds;
@@ -452,6 +511,46 @@ public final class ClientCamera {
         checkZoomArguments(zoom, horizontal, vertical);
 
         this.startApproach(this.clampZoom(zoom), horizontal, vertical);
+    }
+
+    /**
+     * Saves the current values, between two ticks.
+     * <p>
+     * Saves the position, the zoom and the animated zoom.
+     *
+     * @return the saved values
+     */
+    @Override
+    public StatePart.@NotNull SavedValues saveValues() {
+        float savedX = this.getX();
+        float savedY = this.getY();
+        float savedZoom = this.getZoom();
+
+        ZoomAnimation savedAnimation = this.zoomAnimation;
+        float savedTarget = this.targetZoom;
+        float savedStart = this.startZoom;
+        double savedDuration = this.zoomDurationSeconds;
+        double savedElapsed = this.zoomElapsedSeconds;
+
+        float savedScreenX = this.anchorScreenX;
+        float savedScreenY = this.anchorScreenY;
+        float savedWorldX = this.anchorWorldX;
+        float savedWorldY = this.anchorWorldY;
+
+        return () -> {
+            this.place(savedX, savedY, savedZoom);
+
+            this.zoomAnimation       = savedAnimation;
+            this.targetZoom          = savedTarget;
+            this.startZoom           = savedStart;
+            this.zoomDurationSeconds = savedDuration;
+            this.zoomElapsedSeconds  = savedElapsed;
+
+            this.anchorScreenX = savedScreenX;
+            this.anchorScreenY = savedScreenY;
+            this.anchorWorldX  = savedWorldX;
+            this.anchorWorldY  = savedWorldY;
+        };
     }
 
     /**
@@ -563,6 +662,58 @@ public final class ClientCamera {
      */
     public float worldToScreenY(float vertical) {
         return (vertical - this.getY()) * this.getZoom();
+    }
+
+    /**
+     * Converts a viewport coordinate to a column of the game screen, which is the horizontal mouse position in the game's memory. At the native
+     * zoom the column is a pixel of the game screen, which has {@code 480} rows; at any other zoom it is the number of map pixels from the left edge
+     * of the game screen.
+     *
+     * @param screenX the viewport coordinate
+     * @return the column
+     */
+    public int screenToGameScreenX(float screenX) {
+        return this.isNativeZoom()
+               ? (int) Math.floor(this.viewport.toSurfaceX(screenX))
+               : (int) Math.floor(this.screenToWorldX(screenX)) - this.getGameScreenMapX();
+    }
+
+    /**
+     * Converts a viewport coordinate to a row of the game screen, which is the vertical mouse position in the game's memory
+     * ({@link #screenToGameScreenX}).
+     *
+     * @param screenY the viewport coordinate
+     * @return the row
+     */
+    public int screenToGameScreenY(float screenY) {
+        return this.isNativeZoom()
+               ? (int) Math.floor(this.viewport.toSurfaceY(screenY))
+               : (int) Math.floor(this.screenToWorldY(screenY)) - this.getGameScreenMapY();
+    }
+
+    /**
+     * Converts a column of the game screen to the viewport coordinate of its center, which {@link #screenToGameScreenX} converts back to the
+     * column.
+     *
+     * @param gameX the column, whose fraction is ignored
+     * @return the viewport coordinate
+     */
+    public float gameScreenToScreenX(float gameX) {
+        float center = (float) Math.floor(gameX) + PIXEL_CENTER;
+
+        return this.isNativeZoom() ? this.viewport.surfaceToScreenX(center) : this.worldToScreenX(this.getGameScreenMapX() + center);
+    }
+
+    /**
+     * Converts a row of the game screen to the viewport coordinate of its center, which {@link #screenToGameScreenY} converts back to the row.
+     *
+     * @param gameY the row, whose fraction is ignored
+     * @return the viewport coordinate
+     */
+    public float gameScreenToScreenY(float gameY) {
+        float center = (float) Math.floor(gameY) + PIXEL_CENTER;
+
+        return this.isNativeZoom() ? this.viewport.surfaceToScreenY(center) : this.worldToScreenY(this.getGameScreenMapY() + center);
     }
 
     /**

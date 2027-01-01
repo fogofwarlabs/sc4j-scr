@@ -54,4 +54,17 @@ final class ScrWeaponTypeViewTest {
                                                 WeaponsDat::createSchema, WeaponsDat::createTypeTable,
                                                 WeaponsDat.class, ScrWeaponTypeView.class);
     }
+
+    @Test
+    void set_forward_offset_should_store_an_unsigned_byte_and_ignore_weapon_130() throws IOException {
+        DatTable data = WeaponsDat.createSchema().parse(new byte[WeaponsDat.createSchema().getExpectedSize()]);
+        ScrWeaponTypeView weapons = WeaponsDat.createTypeTable(data);
+
+        weapons.setForwardOffset(ScrWeaponIds.GAUSS_RIFLE, 0x1F0);
+        weapons.setForwardOffset(EMPTY_WEAPON, 1);
+
+        Assertions.assertEquals(0xF0, weapons.getForwardOffset(ScrWeaponIds.GAUSS_RIFLE));
+        Assertions.assertEquals(0xF0, data.get(WeaponsDat.FORWARD_OFFSET, ScrWeaponIds.GAUSS_RIFLE));
+        Assertions.assertEquals(0, weapons.getForwardOffset(EMPTY_WEAPON));
+    }
 }

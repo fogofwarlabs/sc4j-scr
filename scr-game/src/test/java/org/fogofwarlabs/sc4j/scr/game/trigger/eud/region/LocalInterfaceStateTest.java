@@ -1,12 +1,14 @@
 package org.fogofwarlabs.sc4j.scr.game.trigger.eud.region;
 
+import org.fogofwarlabs.sc4j.scr.game.presentation.LocalSelection;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 /**
- * Checks the interface tick clock: ticks per second at several pass rates, the tick limit of one pass and the stamp it leaves.
+ * Checks the interface tick clock (ticks per second at several pass rates, the tick limit of one pass and the stamp it leaves), the open chat, the
+ * interface selection copy and the request for a new status panel.
  */
 final class LocalInterfaceStateTest {
     /**
@@ -105,5 +107,40 @@ final class LocalInterfaceStateTest {
         state.setChatMode(0);
 
         Assertions.assertFalse(state.isChatOpen());
+    }
+
+    @Test
+    void the_interface_selection_counts_its_units_and_clears_the_refresh_byte() {
+        LocalInterfaceState state = new LocalInterfaceState();
+        int[] units = new int[LocalSelection.CAPACITY];
+
+        units[0] = 5;
+        units[2] = 9;
+
+        state.requestSelectionRefresh();
+
+        Assertions.assertNotEquals(0, state.getSelectionRefresh());
+
+        state.setInterfaceSelection(units, 9);
+
+        Assertions.assertEquals(0, state.getSelectionRefresh());
+        Assertions.assertEquals(2, state.getInterfaceUnitCount());
+        Assertions.assertEquals(9, state.getInterfaceLeader());
+        Assertions.assertEquals(5, state.getInterfaceSelectedPoolIndex(0));
+    }
+
+    @Test
+    void a_panel_request_stays_until_the_panel_is_built() {
+        LocalInterfaceState state = new LocalInterfaceState();
+
+        Assertions.assertTrue(state.isStatusPanelRefreshRequested(), "a new game has no panel");
+
+        state.clearStatusPanelRefresh();
+
+        Assertions.assertFalse(state.isStatusPanelRefreshRequested());
+
+        state.requestPanelRefresh();
+
+        Assertions.assertTrue(state.isStatusPanelRefreshRequested());
     }
 }

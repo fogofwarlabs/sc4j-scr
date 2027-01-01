@@ -1,6 +1,8 @@
 package org.fogofwarlabs.sc4j.scr.client.ui.input;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.scr.client.ClientSession;
 import org.fogofwarlabs.sc4j.scr.client.ClientSessionScenario;
 import org.fogofwarlabs.sc4j.scr.client.world.ScrGameView;
@@ -26,7 +28,6 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -190,8 +191,8 @@ final class PlacementPreviewTest {
     }
 
     private static @NotNull ClientSession startMelee(int slot) throws IOException {
-        Path gameDirectory = ExternalInput.INSTALLATION.getPath();
-        Path map = ExternalInput.INSTALLATION.resolveFile(ExternalInput.MAPS_FOLDER, MAP);
+        LocalFolder gameDirectory = LocalFolder.of(ExternalInput.INSTALLATION.getPath());
+        LocalFile map = LocalFile.of(ExternalInput.INSTALLATION.resolveFile(ExternalInput.MAPS_FOLDER, MAP));
         MeleeGameSetup setup = MeleeGameSetup.load(map, "tester", "terran", "zerg", slot, FASTEST_SPEED);
         ClientSession session = ClientSession.startMelee(TestWorkUtils.getScope(), gameDirectory, map, setup, ClientSessionScenario.GAME_SEED, null);
 

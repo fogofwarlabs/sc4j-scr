@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.session;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.engine.session.InputMode;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
@@ -239,7 +240,7 @@ final class OutgoingTurnRerunTest {
 
     @Test
     void client_commands_queued_during_a_rerun_go_out_at_the_next_first_run() throws IOException {
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             SessionMapGameScenario scenario = start(gameData);
             LiveGame leading = scenario.getLiveGame(LEADING_PEER);
             OutgoingTurnBuffer turn = leading.getOutgoingTurn();
@@ -307,7 +308,7 @@ final class OutgoingTurnRerunTest {
         recording.setFrameProbe(probe);
 
         RecordingSimulationPluginSource.record(recording, () -> {
-            try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+            try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
                 SessionMapGameScenario scenario = start(gameData);
                 LiveGame leading = scenario.getLiveGame(LEADING_PEER);
 

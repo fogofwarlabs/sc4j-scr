@@ -4,7 +4,7 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.command.CommandRegistry;
 import org.fogofwarlabs.sc4j.engine.command.CommandType;
 import org.fogofwarlabs.sc4j.engine.file.GameFileFormat;
-import org.fogofwarlabs.sc4j.engine.file.RecordingStart;
+import org.fogofwarlabs.sc4j.engine.file.GameFileStart;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.GameSetup;
 import org.fogofwarlabs.sc4j.engine.game.GameSource;
@@ -32,8 +32,8 @@ import org.jetbrains.annotations.Nullable;
  * Creates the SC:R parts of a {@link NetworkGame} of an SC:R game room on the engine lobby. The game is the started runtime's
  * ({@link ReplayRuntime}): the network game takes it once the runtime is attached ({@link #attachGame}); the transport, the messages and the
  * start stages run while the runtime loads. The session runs the runtime's simulation with the attached session loop ({@link ScrSessionLoop})
- * as its inputs wrapper and recorder, and with the attached state hash history; the owner adds the receivers of the desyncs and departures to
- * the network game ({@link NetworkGame#addDesyncListener}, {@link NetworkGame#addDepartureListener}).
+ * as its inputs wrapper and recorder, and with the attached state hash history; the owner adds the listeners of the desyncs and departures to
+ * the network game ({@link NetworkGame#getEvents()}).
  * <p>
  * The transport waits by the given waiting times; the native waiting dialog's ({@link #WAITING_TIMES}) make a participant overdue after
  * {@value #OVERDUE_MILLIS} ms, let a person drop it {@value #DROP_COUNTDOWN_MILLIS} ms later and never drop it by itself, in every
@@ -241,7 +241,7 @@ public final class ScrNetworkGameFactory<A> implements NetworkGameFactory<A> {
 
     /**
      * Creates this machine's game of a start. The network game asks at the start and at every poll until a game is returned; then it creates
-     * the simulation, the session and the recorder. The transport, the messages and the start stages ({@link NetworkGame#getStartBarrier()})
+     * the simulation, the session and the recorder. The transport, the messages and the start stages ({@link NetworkGame#findStartBarrier()})
      * run from the start on. A game that loads later returns {@code null} until it is ready.
      *
      * @param start the started game
@@ -300,7 +300,7 @@ public final class ScrNetworkGameFactory<A> implements NetworkGameFactory<A> {
      * @return the history of this machine's state hashes for a desync report, or {@code null} (the default) to keep none
      */
     @Override
-    public synchronized @Nullable StateHashHistory getStateHashHistory() {
+    public synchronized @Nullable StateHashHistory findStateHashHistory() {
         return this.hashHistory;
     }
 
@@ -326,13 +326,13 @@ public final class ScrNetworkGameFactory<A> implements NetworkGameFactory<A> {
     /**
      * Creates the recorder of this machine's game, which hears every tick and command from the first tick on, for example a replay recorder
      * ({@link GameFileFormat#createRecording}). The start holds the members of the room in peer number order with
-     * their names and players, and the session's rules ({@link NetworkGameStart#createRecordingStart}).
+     * their names and players, and the session's rules ({@link NetworkGameStart#createFileStart}).
      *
      * @param start the start of this machine's game, created from the start's setup, before its first tick
      * @return the created recorder, or {@code null} (the default) to record nothing
      */
     @Override
-    public synchronized @Nullable TickRecorder createRecorder(@NotNull RecordingStart start) {
+    public synchronized @Nullable TickRecorder createRecorder(@NotNull GameFileStart start) {
         return this.loop;
     }
 }

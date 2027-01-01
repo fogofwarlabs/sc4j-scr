@@ -739,11 +739,11 @@ public final class ComputerOrders {
             int type = unit.getUnitId();
             int positionX = UnitPositioning.clampCoordinate((short) (sprite.getX() + (int) vector),
                                                             units.getDimensionLeft(type), units.getDimensionRight(type),
-                                                            this.game.getMap().getWidth() * TerrainTileset.TILE_SIZE,
+                                                            this.game.getMap().getPixelWidth(),
                                                             0);
             int positionY = UnitPositioning.clampCoordinate((short) (sprite.getY() + (int) (vector >>> Integer.SIZE)),
                                                             units.getDimensionUp(type), units.getDimensionDown(type),
-                                                            this.game.getMap().getHeight() * TerrainTileset.TILE_SIZE,
+                                                            this.game.getMap().getPixelHeight(),
                                                             TerrainTileset.TILE_SIZE);
 
             unit.setOrderTargetX(positionX);
@@ -1306,8 +1306,8 @@ public final class ComputerOrders {
         int region = candidates[Integer.remainderUnsigned(random.next(MINE_SITE_REGION_RANDOM_SOURCE), found)];
         int positionX = terrain.getCenterX(region) + ((random.next(MINE_SITE_X_RANDOM_SOURCE) & MINE_SITE_SPREAD_MASK) - MINE_SITE_SPREAD);
         int positionY = terrain.getCenterY(region) + ((random.next(MINE_SITE_Y_RANDOM_SOURCE) & MINE_SITE_SPREAD_MASK) - MINE_SITE_SPREAD);
-        int width = this.game.getMap().getWidth() * TerrainTileset.TILE_SIZE;
-        int height = this.game.getMap().getHeight() * TerrainTileset.TILE_SIZE;
+        int width = this.game.getMap().getPixelWidth();
+        int height = this.game.getMap().getPixelHeight();
 
         if (positionX < 0) {
             positionX = 0;

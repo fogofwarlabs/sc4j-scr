@@ -1,6 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.client;
 
-import org.fogofwarlabs.sc4j.scr.game.extension.ScrGamePlugin;
+import org.fogofwarlabs.sc4j.scr.game.extension.ScrMessagePlugin;
 import org.fogofwarlabs.sc4j.scr.game.session.PauseNotice;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -22,7 +22,7 @@ final class PauseNoticeTextTest {
     @Test
     void pause_notice_text_should_come_from_the_first_plugin_in_the_text_language_of_the_client() {
         List<Locale> targets = new ArrayList<>();
-        ScrGamePlugin silent = new ScrGamePlugin() {
+        ScrMessagePlugin silent = new ScrMessagePlugin() {
             @Override
             public @Nullable String findPauseNoticeText(@NotNull PauseNotice notice, @NotNull String playerName, @NotNull Locale target) {
                 targets.add(target);
@@ -30,7 +30,7 @@ final class PauseNoticeTextTest {
                 return null;
             }
         };
-        ScrGamePlugin naming = new ScrGamePlugin() {
+        ScrMessagePlugin naming = new ScrMessagePlugin() {
             @Override
             public @NotNull String findPauseNoticeText(@NotNull PauseNotice notice, @NotNull String playerName, @NotNull Locale target) {
                 targets.add(target);
@@ -40,8 +40,9 @@ final class PauseNoticeTextTest {
         };
         PauseNotice notice = new PauseNotice(PAUSING_SLOT, true, PAUSES_LEFT);
 
-        Assertions.assertEquals("Player B ko-KR", Main.findPauseNoticeText(new ScrGamePlugin[]{silent, naming}, notice, "Player B", Locale.KOREA));
+        Assertions.assertEquals("Player B ko-KR",
+                                GamePresenter.findPauseNoticeText(new ScrMessagePlugin[]{silent, naming}, notice, "Player B", Locale.KOREA));
         Assertions.assertEquals(List.of(Locale.KOREA, Locale.KOREA), targets);
-        Assertions.assertNull(Main.findPauseNoticeText(new ScrGamePlugin[]{silent}, notice, "Player B", Locale.US), "the native message");
+        Assertions.assertNull(GamePresenter.findPauseNoticeText(new ScrMessagePlugin[]{silent}, notice, "Player B", Locale.US), "the native message");
     }
 }

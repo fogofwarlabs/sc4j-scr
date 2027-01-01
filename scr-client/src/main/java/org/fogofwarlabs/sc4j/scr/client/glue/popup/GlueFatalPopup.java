@@ -5,6 +5,7 @@ import org.fogofwarlabs.sc4j.scr.client.glue.GlueCanvas;
 import org.fogofwarlabs.sc4j.scr.client.glue.GlueContext;
 import org.fogofwarlabs.sc4j.scr.client.glue.GluePopup;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.DialogPainter;
+import org.fogofwarlabs.sc4j.scr.data.color.ColorTables;
 import org.fogofwarlabs.sc4j.scr.render.ui.InterfaceFont;
 import org.fogofwarlabs.sc4j.scr.render.ui.InterfaceFonts;
 import org.fogofwarlabs.sc4j.scr.render.ui.InterfaceText;
@@ -135,14 +136,16 @@ public final class GlueFatalPopup extends GluePopup {
                      ? id == this.requireDialogState().getHoveredId() ? DialogPainter.CODE_HIGHLIGHT : DialogPainter.CODE_BUTTON
                      : this.requireDialogState().requireControl(id).isHighlighted() ? DialogPainter.CODE_WHITE : DialogPainter.CODE_TEXT;
         InterfaceFont font = this.fonts.getFont(canvas.getControlFontSlot(control));
+        ColorTables gameColors = canvas.getGameColors();
+        int[] codeColors = gameColors != null ? gameColors.copyTextColors() : InterfaceText.GAME_CODE_COLORS;
 
         canvas.drawText(font,
                         text,
                         left, top,
                         control.getWidth(), control.getHeight(),
                         TEXT_FORMAT,
-                        InterfaceFont.getCodeColor(code),
-                        InterfaceText.GAME_CODE_COLORS);
+                        InterfaceText.getCodeColor(codeColors, code),
+                        codeColors);
     }
 
     /**

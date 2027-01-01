@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.client.ui.menu;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.scr.client.ui.text.GluText;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
@@ -21,7 +22,7 @@ final class KeystrokeHelpTest {
 
     @Test
     void keystroke_help_has_fifty_two_rows_with_blank_gaps_and_tips_load_by_number() throws IOException {
-        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (CascStorage storage = CascStorage.open(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             ScrResourceProvider resources = ScrResourceProvider.borrow(storage);
             GluText table = GluText.load(resources, "enUS", KeystrokeHelp.TABLE);
             List<String> rows = new KeystrokeHelp(table).getRows();

@@ -4,6 +4,7 @@ import org.fogofwarlabs.sc4j.scr.client.extension.RecordingTextPresenter;
 import org.fogofwarlabs.sc4j.scr.client.extension.ScrChatSurface;
 import org.fogofwarlabs.sc4j.scr.client.extension.ScrTextPresenter;
 import org.fogofwarlabs.sc4j.scr.client.ui.menu.ChatHistory;
+import org.fogofwarlabs.sc4j.scr.game.player.LocalPlayerIds;
 import org.fogofwarlabs.sc4j.scr.game.presentation.MessageLines;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -107,7 +108,7 @@ final class MessageAreaTextsTest {
         lines.setHostClock(() -> HOST_CLOCK);
         lines.setPlayerNames(new byte[][]{"Alpha".getBytes(StandardCharsets.UTF_8), "Bravo".getBytes(StandardCharsets.UTF_8)});
         lines.setNameColors(sender -> NAME_COLOR);
-        lines.setLocalPlayer(SECOND_PLAYER);
+        lines.setLocalPlayerIds(new LocalPlayerIds(SECOND_PLAYER, SECOND_PLAYER));
 
         return lines;
     }

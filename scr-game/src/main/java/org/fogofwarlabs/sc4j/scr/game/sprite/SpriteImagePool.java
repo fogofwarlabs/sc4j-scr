@@ -152,10 +152,35 @@ public final class SpriteImagePool {
         return gameData.getGrpFile(imageTypeId);
     }
 
+    /**
+     * Zeroes an entry of the extended block before a free-list commit links it: a listed image leaves its sprite's image list and an allocated one
+     * is freed.
+     *
+     * @param bound the slots of the pool
+     * @param image the image of the entry
+     */
+    private static void resetImage(@NotNull Slots bound, @NotNull SpriteImage image) {
+        Sprite sprite = image.getSprite();
+
+        if (sprite != null) {
+            sprite.removeImage(image);
+        }
+
+        if (bound.pool.isAllocated(image.getIndex())) {
+            bound.allocator.free(image);
+        }
+
+        image.clearStorage();
+    }
+
     private final @NotNull ImageSlotPolicy slotPolicy;
 
     private @Nullable Slots slots;
     private @Nullable VisualState visualState;
+    /**
+     * The capacity the pool was established with, unchanged by {@link #expandFreeList(int)}.
+     */
+    private int nativeCapacity;
 
     /**
      * Creates a {@link SpriteImagePool} instance outside an engine game, over a pool of its own, with zeroed image storage.
@@ -179,8 +204,9 @@ public final class SpriteImagePool {
     SpriteImagePool() {
         this.slotPolicy = new ImageSlotPolicy();
 
-        this.slots       = null;
-        this.visualState = null;
+        this.slots          = null;
+        this.visualState    = null;
+        this.nativeCapacity = 0;
     }
 
     /**
@@ -271,19 +297,29 @@ public final class SpriteImagePool {
 
 
     /**
-     * Replaces the free list with {@code count + 1} fresh zeroed entries appended to the pool, as the EUD emulation's free-list commit does when a
-     * map writes the classic free-list head: the pool grows by these entries, the first one becomes the head, then each further entry is inserted
-     * after the head, giving {@code new[0], new[count], ..., new[1]} ({@link ImageSlotPolicy#append}). The entries free before leave the free
-     * list; allocated entries return to the new list when freed.
+     * Replaces the free list with the extended block, {@code count + 1} zeroed entries after the native capacity, as the EUD emulation's free-list
+     * commit does when a map writes the classic free-list head: the first one becomes the head, then each further entry is inserted after the head,
+     * giving {@code new[0], new[count], ..., new[1]} ({@link ImageSlotPolicy#append}). The pool grows by the entries it lacks. The entries of an
+     * earlier commit are zeroed again; one that a sprite lists leaves the image list. The entries free before leave the free list; the allocated
+     * entries outside the block return to the new list when freed.
      *
      * @param count the length of the classic chain the map built
      * @return the pool index of {@code new[0]}
      */
     public int expandFreeList(int count) {
         Slots bound = this.requireSlots();
-        int first = bound.pool.getCapacity();
+        int first = this.nativeCapacity;
+        int capacity = first + count + 1;
 
-        this.grow(bound, first + count + 1);
+        for (int poolIndex = first; poolIndex < Math.min(capacity, bound.pool.getCapacity()); poolIndex++) {
+            resetImage(bound, bound.pool.get(poolIndex));
+        }
+
+        if (capacity > bound.pool.getCapacity()) {
+            this.grow(bound, capacity);
+        }
+
+        this.slotPolicy.append(bound.freeSlots, first + 1, capacity);
 
         return first;
     }
@@ -476,6 +512,8 @@ public final class SpriteImagePool {
         }
 
         this.grow(bound, capacity);
+
+        this.nativeCapacity = capacity;
     }
 
     /**

@@ -1,6 +1,8 @@
 package org.fogofwarlabs.sc4j.scr.net.room;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.base.identity.SessionIdentity;
 import org.fogofwarlabs.sc4j.beaconlink.api.LinkParticipant;
 import org.fogofwarlabs.sc4j.beaconlink.api.LinkRoomDirectory;
@@ -13,23 +15,26 @@ import org.fogofwarlabs.sc4j.engine.lockstep.WaitingTimes;
 import org.fogofwarlabs.sc4j.engine.map.storage.MapFolders;
 import org.fogofwarlabs.sc4j.engine.net.game.NetworkGame;
 import org.fogofwarlabs.sc4j.engine.net.lobby.*;
-import org.fogofwarlabs.sc4j.engine.session.SessionRules;
 import org.fogofwarlabs.sc4j.net.AddressCodec;
 import org.fogofwarlabs.sc4j.net.DatagramLink;
 import org.fogofwarlabs.sc4j.net.GameNetwork;
 import org.fogofwarlabs.sc4j.net.PeerReachability;
 import org.fogofwarlabs.sc4j.net.discovery.FoundRoom;
+import org.fogofwarlabs.sc4j.net.discovery.JoinRefusal;
 import org.fogofwarlabs.sc4j.net.discovery.RoomDirectory;
 import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
+import org.fogofwarlabs.sc4j.scr.game.player.PlayerTypes;
 import org.fogofwarlabs.sc4j.scr.game.session.NativePeerIds;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.LobbyResolution;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.MeleeGameSetup;
 import org.fogofwarlabs.sc4j.scr.net.beaconlink.BeaconLinkProvider;
-import org.fogofwarlabs.sc4j.scr.net.extension.ScrNetworkExtensionUtils;
+import org.fogofwarlabs.sc4j.scr.net.extension.ScrNetworkRules;
+import org.fogofwarlabs.sc4j.scr.net.lan.LobbyTable;
 import org.fogofwarlabs.sc4j.scr.net.provider.ProviderSession;
+import org.fogofwarlabs.sc4j.scr.net.test.TestModAccess;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
@@ -49,11 +54,12 @@ import java.util.function.BooleanSupplier;
  * shows the latency bars of the measured round trips, gives a guest the options and the turns per second of the joined room, handles booted and lost
  * players, joins the next room of a host after their game ended, fails a join the network cannot make with the rejected state, keeps a room
  * through a transient network error, ends a room, a ready room or a join whose network game fails or whose network is closed with the network
- * failure error, and takes the waiting times and map length of the room extension.
+ * failure error, refuses a join of a room without a free slot, and uses the waiting times and map length of the room extension.
  */
 final class EngineRoomClientTest {
     private static final @NotNull String HOST_NAME = "host";
     private static final @NotNull String GUEST_NAME = "guest";
+    private static final @NotNull String LATE_GUEST_NAME = "late guest";
     /**
      * The room name: longer than a Beacon.Link room listing takes, with characters of more than one UTF-8 byte.
      */
@@ -143,9 +149,9 @@ final class EngineRoomClientTest {
      * Wraps the provider's network; its poll fails as the test sets.
      */
     private static final class FailingNetwork implements GameNetwork<LinkParticipant> {
-        private final @NotNull FailingRoomNetwork owner;
+        private final @NotNull FailingRoomAccess owner;
 
-        private FailingNetwork(@NotNull FailingRoomNetwork owner) {
+        private FailingNetwork(@NotNull FailingRoomAccess owner) {
             this.owner = owner;
         }
 
@@ -198,13 +204,13 @@ final class EngineRoomClientTest {
     /**
      * Holds the rooms of a Beacon.Link provider as the engine room client finds them, over a network that fails on demand.
      */
-    private static final class FailingRoomNetwork implements EngineRoomClient.RoomNetwork<LinkParticipant> {
+    private static final class FailingRoomAccess implements EngineRoomClient.RoomAccess<LinkParticipant> {
         private final @NotNull BeaconLinkProvider provider;
         private final @NotNull FailingNetwork network;
 
         private @NotNull PollFailure failure;
 
-        private FailingRoomNetwork(@NotNull BeaconLinkProvider provider) {
+        private FailingRoomAccess(@NotNull BeaconLinkProvider provider) {
             this.provider = provider;
             this.network  = new FailingNetwork(this);
 
@@ -244,34 +250,36 @@ final class EngineRoomClientTest {
     }
 
     /**
-     * Opens a Beacon.Link session of an engine room tests' mod on 127.0.0.1, waits until it registers at the node and opens a room client on
-     * it.
+     * Opens a Beacon.Link session whose games play by the given rules on 127.0.0.1, waits until it registers at the node and opens a room
+     * client on it.
      */
     private static @NotNull EngineRoomClient<?> openClient(@NotNull ClientScenario link, @NotNull PeerSocket node, @NotNull Path folder,
-                                                           @NotNull String name, @NotNull String modId) throws IOException {
-        SessionIdentity identity = ClientScenario.createIdentity(ClientScenario.ENGINE_VERSION, modId, "1.0.0");
+                                                           @NotNull String name, @NotNull ScrNetworkRules rules) throws IOException {
+        SessionIdentity identity = ClientScenario.createIdentity("1.0.0");
         BeaconLinkClient session = link.openClient(ParticipantIdentity.of(identity), List.of(ClientScenario.listed(node)));
         Path maps = Files.createDirectories(folder.resolve(name));
 
-        link.await(() -> session.getObservedAddress() != null, "the session registers");
+        ScrRoomTestExtension.setRules(session, rules);
+        link.await(() -> session.findObservedAddress() != null, "the session registers");
 
         ScrRoomClient client = ScrRoomClients.open(TestWorkUtils.getScope(), name, new BeaconLinkProvider(session, identity),
-                                                   new MapFolders(List.of(maps), maps));
+                                                   new MapFolders(List.of(LocalFolder.of(maps)), LocalFolder.of(maps)),
+                                                   TestModAccess.createAllowing(folder).getFiles());
 
         return Assertions.assertInstanceOf(EngineRoomClient.class, client);
     }
 
     /**
-     * Opens a Beacon.Link session of the engine room tests' mod on 127.0.0.1, waits until it registers at the node and opens the rooms of its
-     * provider over a network that can be made to fail.
+     * Opens a Beacon.Link session on 127.0.0.1, waits until it registers at the node and opens the rooms of its provider over a network that
+     * can be made to fail.
      */
-    private static @NotNull FailingRoomNetwork openFailingNetwork(@NotNull ClientScenario link, @NotNull PeerSocket node) throws IOException {
-        SessionIdentity identity = ClientScenario.createIdentity(ClientScenario.ENGINE_VERSION, ScrRoomTestExtension.ENGINE_MOD_ID, "1.0.0");
+    private static @NotNull FailingRoomAccess openFailingNetwork(@NotNull ClientScenario link, @NotNull PeerSocket node) throws IOException {
+        SessionIdentity identity = ClientScenario.createIdentity("1.0.0");
         BeaconLinkClient session = link.openClient(ParticipantIdentity.of(identity), List.of(ClientScenario.listed(node)));
 
-        link.await(() -> session.getObservedAddress() != null, "the session registers");
+        link.await(() -> session.findObservedAddress() != null, "the session registers");
 
-        return new FailingRoomNetwork(new BeaconLinkProvider(session, identity));
+        return new FailingRoomAccess(new BeaconLinkProvider(session, identity));
     }
 
     /**
@@ -282,7 +290,7 @@ final class EngineRoomClientTest {
                                                               ScrRoomTestUtils.MELEE_FORCES);
         Path mapFile = Files.write(folder.resolve(HOST_NAME).resolve(MAP_FILE_NAME), scenario);
 
-        host.host(ROOM_NAME, ScrRoomClient.HostedMap.read(mapFile, ChkFile.parseTolerant(scenario), MAP_TITLE), RoomGameOptions.MELEE,
+        host.host(ROOM_NAME, ScrRoomClient.HostedMap.read(LocalFile.of(mapFile), ChkFile.parseTolerant(scenario), MAP_TITLE), RoomGameOptions.MELEE,
                   GameSpeed.FASTEST);
     }
 
@@ -352,6 +360,15 @@ final class EngineRoomClientTest {
     }
 
     /**
+     * Checks whether a client lists one room of a number of places for players.
+     */
+    private static boolean isListedWithPlaces(@NotNull EngineRoomClient<?> client, int places) {
+        List<FoundRoom<LinkParticipant>> rooms = Assertions.assertInstanceOf(BeaconLinkProvider.class, client.getNetwork()).getRooms();
+
+        return rooms.size() == 1 && rooms.getFirst().getDescription().getCapacity() == places;
+    }
+
+    /**
      * Leaves a network game the game thread took, answers the other machine until the departure finished and closes the game.
      */
     private static void finishGame(@NotNull Driver driver, @NotNull NetworkGame<?> game) throws IOException, InterruptedException {
@@ -372,7 +389,7 @@ final class EngineRoomClientTest {
     private static boolean hasStart(@NotNull EngineRoomClient<?> client) {
         NetworkGame<?> game = client.getNetworkGame();
 
-        return game != null && game.getStart() != null && game.getStartBarrier() != null;
+        return game != null && game.findStart() != null && game.findStartBarrier() != null;
     }
 
     /**
@@ -383,7 +400,7 @@ final class EngineRoomClientTest {
 
         Assertions.assertNotNull(source);
 
-        NetworkGameStart<?> start = source.getStart();
+        NetworkGameStart<?> start = source.findStart();
         ScrRoomResolution resolution = source.getResolution();
         NativePeerIds peerIds = source.createPeerIds();
 
@@ -409,8 +426,8 @@ final class EngineRoomClientTest {
         try (ClientScenario link = new ClientScenario()) {
             PeerSocket node = link.openNode(ClientScenario.createNodeConfiguration());
             Driver driver = new Driver(link);
-            EngineRoomClient<?> host = openClient(link, node, folder, HOST_NAME, ScrRoomTestExtension.ENGINE_MOD_ID);
-            EngineRoomClient<?> guest = openClient(link, node, folder, GUEST_NAME, ScrRoomTestExtension.ENGINE_MOD_ID);
+            EngineRoomClient<?> host = openClient(link, node, folder, HOST_NAME, ScrRoomTestExtension.RULES);
+            EngineRoomClient<?> guest = openClient(link, node, folder, GUEST_NAME, ScrRoomTestExtension.RULES);
 
             driver.clients.addAll(List.of(host, guest));
 
@@ -457,8 +474,8 @@ final class EngineRoomClientTest {
         try (ClientScenario link = new ClientScenario()) {
             PeerSocket node = link.openNode(ClientScenario.createNodeConfiguration());
             Driver driver = new Driver(link);
-            EngineRoomClient<?> host = openClient(link, node, folder, HOST_NAME, ScrRoomTestExtension.ENGINE_MOD_ID);
-            EngineRoomClient<?> guest = openClient(link, node, folder, GUEST_NAME, ScrRoomTestExtension.ENGINE_MOD_ID);
+            EngineRoomClient<?> host = openClient(link, node, folder, HOST_NAME, ScrRoomTestExtension.RULES);
+            EngineRoomClient<?> guest = openClient(link, node, folder, GUEST_NAME, ScrRoomTestExtension.RULES);
 
             driver.clients.addAll(List.of(host, guest));
 
@@ -487,8 +504,8 @@ final class EngineRoomClientTest {
         try (ClientScenario link = new ClientScenario()) {
             PeerSocket node = link.openNode(ClientScenario.createNodeConfiguration());
             Driver driver = new Driver(link);
-            EngineRoomClient<?> host = openClient(link, node, folder, HOST_NAME, ScrRoomTestExtension.ENGINE_MOD_ID);
-            EngineRoomClient<?> guest = openClient(link, node, folder, GUEST_NAME, ScrRoomTestExtension.ENGINE_MOD_ID);
+            EngineRoomClient<?> host = openClient(link, node, folder, HOST_NAME, ScrRoomTestExtension.RULES);
+            EngineRoomClient<?> guest = openClient(link, node, folder, GUEST_NAME, ScrRoomTestExtension.RULES);
 
             driver.clients.addAll(List.of(host, guest));
 
@@ -522,8 +539,8 @@ final class EngineRoomClientTest {
         try (ClientScenario link = new ClientScenario()) {
             PeerSocket node = link.openNode(ClientScenario.createNodeConfiguration());
             Driver driver = new Driver(link);
-            EngineRoomClient<?> host = openClient(link, node, folder, HOST_NAME, ScrRoomTestExtension.ENGINE_MOD_ID);
-            EngineRoomClient<?> guest = openClient(link, node, folder, GUEST_NAME, ScrRoomTestExtension.ENGINE_MOD_ID);
+            EngineRoomClient<?> host = openClient(link, node, folder, HOST_NAME, ScrRoomTestExtension.RULES);
+            EngineRoomClient<?> guest = openClient(link, node, folder, GUEST_NAME, ScrRoomTestExtension.RULES);
 
             driver.clients.addAll(List.of(host, guest));
 
@@ -549,8 +566,8 @@ final class EngineRoomClientTest {
         try (ClientScenario link = new ClientScenario()) {
             PeerSocket node = link.openNode(ClientScenario.createNodeConfiguration());
             Driver driver = new Driver(link);
-            EngineRoomClient<?> host = openClient(link, node, folder, HOST_NAME, ScrRoomTestExtension.ENGINE_MOD_ID);
-            EngineRoomClient<?> guest = openClient(link, node, folder, GUEST_NAME, ScrRoomTestExtension.ENGINE_MOD_ID);
+            EngineRoomClient<?> host = openClient(link, node, folder, HOST_NAME, ScrRoomTestExtension.RULES);
+            EngineRoomClient<?> guest = openClient(link, node, folder, GUEST_NAME, ScrRoomTestExtension.RULES);
 
             driver.clients.addAll(List.of(host, guest));
 
@@ -584,8 +601,8 @@ final class EngineRoomClientTest {
         try (ClientScenario link = new ClientScenario()) {
             PeerSocket node = link.openNode(ClientScenario.createNodeConfiguration());
             Driver driver = new Driver(link);
-            EngineRoomClient<?> host = openClient(link, node, folder, HOST_NAME, ScrRoomTestExtension.ENGINE_MOD_ID);
-            EngineRoomClient<?> guest = openClient(link, node, folder, GUEST_NAME, ScrRoomTestExtension.ENGINE_MOD_ID);
+            EngineRoomClient<?> host = openClient(link, node, folder, HOST_NAME, ScrRoomTestExtension.RULES);
+            EngineRoomClient<?> guest = openClient(link, node, folder, GUEST_NAME, ScrRoomTestExtension.RULES);
 
             driver.clients.addAll(List.of(host, guest));
 
@@ -617,8 +634,8 @@ final class EngineRoomClientTest {
         try (ClientScenario link = new ClientScenario()) {
             PeerSocket node = link.openNode(ClientScenario.createNodeConfiguration());
             Driver driver = new Driver(link);
-            EngineRoomClient<?> host = openClient(link, node, folder, HOST_NAME, ScrRoomTestExtension.ENGINE_MOD_ID);
-            EngineRoomClient<?> guest = openClient(link, node, folder, GUEST_NAME, ScrRoomTestExtension.ENGINE_MOD_ID);
+            EngineRoomClient<?> host = openClient(link, node, folder, HOST_NAME, ScrRoomTestExtension.RULES);
+            EngineRoomClient<?> guest = openClient(link, node, folder, GUEST_NAME, ScrRoomTestExtension.RULES);
 
             driver.clients.addAll(List.of(host, guest));
 
@@ -649,19 +666,18 @@ final class EngineRoomClientTest {
         try (ClientScenario link = new ClientScenario()) {
             PeerSocket node = link.openNode(ClientScenario.createNodeConfiguration());
             Driver driver = new Driver(link);
-            EngineRoomClient<?> host = openClient(link, node, folder, HOST_NAME, ScrRoomTestExtension.ENGINE_MOD_ID);
-            FailingRoomNetwork failing = openFailingNetwork(link, node);
+            EngineRoomClient<?> host = openClient(link, node, folder, HOST_NAME, ScrRoomTestExtension.RULES);
+            FailingRoomAccess failing = openFailingNetwork(link, node);
             Path maps = Files.createDirectories(folder.resolve(GUEST_NAME));
-            SessionRules rules = ScrNetworkExtensionUtils.createSessionRules(failing.provider);
             SessionIdentity identity = failing.provider.getSessionIdentity();
 
-            Assertions.assertNotNull(rules);
             Assertions.assertNotNull(identity);
 
+            MapFolders mapFolders = new MapFolders(List.of(LocalFolder.of(maps)), LocalFolder.of(maps));
             EngineRoomClient<LinkParticipant> guest = new EngineRoomClient<>(TestWorkUtils.getScope(), GUEST_NAME, failing.provider, failing,
-                                                                             identity, rules, ScrNetworkGameFactory.WAITING_TIMES,
-                                                                             new ScrLobbyMaps(new MapFolders(List.of(maps), maps),
-                                                                                              FolderLobbyMaps.DEFAULT_MAXIMUM_MAP_LENGTH),
+                                                                             identity, ScrRoomTestExtension.RULES.getSessionRules(),
+                                                                             ScrNetworkGameFactory.WAITING_TIMES,
+                                                                             new ScrLobbyMaps(mapFolders, FolderLobbyMaps.DEFAULT_MAXIMUM_MAP_LENGTH),
                                                                              () -> TimeUnit.NANOSECONDS.toMillis(System.nanoTime()), () -> 0);
 
             driver.clients.addAll(List.of(host, guest));
@@ -708,8 +724,8 @@ final class EngineRoomClientTest {
         try (ClientScenario link = new ClientScenario()) {
             PeerSocket node = link.openNode(ClientScenario.createNodeConfiguration());
             Driver driver = new Driver(link);
-            EngineRoomClient<?> host = openClient(link, node, folder, HOST_NAME, ScrRoomTestExtension.ENGINE_MOD_ID);
-            EngineRoomClient<?> guest = openClient(link, node, folder, GUEST_NAME, ScrRoomTestExtension.ENGINE_MOD_ID);
+            EngineRoomClient<?> host = openClient(link, node, folder, HOST_NAME, ScrRoomTestExtension.RULES);
+            EngineRoomClient<?> guest = openClient(link, node, folder, GUEST_NAME, ScrRoomTestExtension.RULES);
 
             driver.clients.addAll(List.of(host, guest));
 
@@ -745,8 +761,8 @@ final class EngineRoomClientTest {
         try (ClientScenario link = new ClientScenario()) {
             PeerSocket node = link.openNode(ClientScenario.createNodeConfiguration());
             Driver driver = new Driver(link);
-            EngineRoomClient<?> host = openClient(link, node, folder, HOST_NAME, ScrRoomTestExtension.ENGINE_MOD_ID);
-            EngineRoomClient<?> guest = openClient(link, node, folder, GUEST_NAME, ScrRoomTestExtension.ENGINE_MOD_ID);
+            EngineRoomClient<?> host = openClient(link, node, folder, HOST_NAME, ScrRoomTestExtension.RULES);
+            EngineRoomClient<?> guest = openClient(link, node, folder, GUEST_NAME, ScrRoomTestExtension.RULES);
 
             driver.clients.addAll(List.of(host, guest));
 
@@ -774,15 +790,70 @@ final class EngineRoomClientTest {
     }
 
     @Test
+    void a_join_of_a_room_without_a_free_slot_is_refused_until_a_slot_opens(@TempDir @NotNull Path folder) throws Exception {
+        try (ClientScenario link = new ClientScenario()) {
+            PeerSocket node = link.openNode(ClientScenario.createNodeConfiguration());
+            Driver driver = new Driver(link);
+            EngineRoomClient<?> host = openClient(link, node, folder, HOST_NAME, ScrRoomTestExtension.RULES);
+            EngineRoomClient<?> guest = openClient(link, node, folder, GUEST_NAME, ScrRoomTestExtension.RULES);
+            EngineRoomClient<?> late = openClient(link, node, folder, LATE_GUEST_NAME, ScrRoomTestExtension.RULES);
+
+            driver.clients.addAll(List.of(host, guest, late));
+
+            try {
+                joinRoom(driver, host, guest, folder);
+
+                EngineGameRoom hostRoom = host.getRoom();
+
+                Assertions.assertNotNull(hostRoom);
+
+                int openSlot = -1;
+
+                for (int slot = 0; slot < PlayerTable.PLAYABLE_PLAYER_SLOTS; slot++) {
+                    if (hostRoom.getRecord(slot).getType() == LobbyTable.TYPE_OPEN) {
+                        Assertions.assertTrue(hostRoom.setSlotState(slot, LobbyTable.SLOT_CLOSED));
+
+                        openSlot = slot;
+                    }
+                }
+
+                while (hostRoom.pollNotice() != null) {
+                    // The guest's join notice.
+                }
+
+                driver.runUntil(() -> isListedWithPlaces(late, 2), "the late guest lists the full room");
+                late.join(late.getGames().getFirst());
+                driver.runUntil(() -> late.getState() == ScrRoomClient.State.FAILED, "the host refuses the late guest");
+
+                Assertions.assertEquals(JoinRefusal.ROOM_FULL, late.getJoinRefusal());
+                Assertions.assertEquals(ProviderSession.JoinState.REJECTED, late.getJoinFailure());
+                Assertions.assertNull(hostRoom.pollNotice(), "the refused guest was no member");
+
+                Assertions.assertTrue(hostRoom.setSlotState(openSlot, LobbyTable.SLOT_OPEN));
+                driver.runUntil(() -> isListedWithPlaces(late, 3), "the late guest lists the opened slot");
+                late.join(late.getGames().getFirst());
+                driver.runUntil(() -> late.getState() == ScrRoomClient.State.LOBBY, "the late guest enters the room");
+
+                Assertions.assertNull(late.getJoinRefusal());
+                Assertions.assertEquals(PlayerTypes.HUMAN, hostRoom.getRecord(openSlot).getType());
+            } finally {
+                late.close();
+                guest.close();
+                host.close();
+            }
+        }
+    }
+
+    @Test
     void the_rooms_take_the_waiting_times_and_map_length_the_extension_gives(@TempDir @NotNull Path folder) throws Exception {
         try (ClientScenario link = new ClientScenario()) {
             PeerSocket node = link.openNode(ClientScenario.createNodeConfiguration());
-            EngineRoomClient<?> host = openClient(link, node, folder, HOST_NAME, ScrRoomTestExtension.TIMED_MOD_ID);
+            EngineRoomClient<?> host = openClient(link, node, folder, HOST_NAME, ScrRoomTestExtension.TIMED_RULES);
 
             try {
                 hostRoom(host, folder);
-                assertWaitingTimes(ScrRoomTestExtension.WAITING_TIMES, host);
-                assertMaximumMapLength(ScrRoomTestExtension.MAXIMUM_MAP_LENGTH, host);
+                assertWaitingTimes(ScrRoomTestExtension.TIMED_RULES.getWaitingTimes(), host);
+                assertMaximumMapLength(ScrRoomTestExtension.TIMED_RULES.getMaximumMapLength(), host);
             } finally {
                 host.close();
             }

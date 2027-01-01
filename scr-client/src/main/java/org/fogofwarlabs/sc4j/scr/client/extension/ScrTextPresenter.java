@@ -17,10 +17,10 @@ public interface ScrTextPresenter {
     };
 
     /**
-     * Tells whether every surface shows the original texts in place of the shown texts, such as while a key is held. The client asks
-     * each time it draws a presented text: the chat logs, the room chat, the message area, the chat history and the map texts it draws
-     * through the presenter show their original texts while this is {@code true} and their shown texts again after. Only what is drawn
-     * changes; the shown texts stay known.
+     * Returns whether every surface shows the original texts in place of the shown texts, such as while a key is held. The client calls the method
+     * each time it draws a presented text: the chat logs, the room chat, the message area, the chat history and the map texts it draws through the
+     * presenter show their original texts while this is {@code true} and their shown texts again after. Only what is drawn changes; the shown texts
+     * stay known.
      *
      * @return {@code true} if the surfaces show the original texts, {@code false} otherwise
      */
@@ -29,7 +29,7 @@ public interface ScrTextPresenter {
     }
 
     /**
-     * Tells whether the presenter changes how map texts are shown; the client looks for the texts a map changed only when it does.
+     * Returns whether the presenter changes how map texts are shown; the client looks for the texts a map changed only when it does.
      *
      * @return {@code true} if {@link #presentMapText} may return another text, {@code false} otherwise
      */
@@ -49,10 +49,10 @@ public interface ScrTextPresenter {
     }
 
     /**
-     * Returns how a chat text of another player is shown, on every chat surface: the lines, emotes and whispers of other players in a
-     * Beacon.Link channel, the chat of other human players in a game lobby, in a game and in a replay's playback, and the whispers other
-     * players send. The client asks once per written line and shares the answer between every view of the line; it never asks for its own
-     * lines and notices.
+     * Returns how a chat text of another player is shown, on every chat surface: the lines, emotes and whispers of other players in a Beacon.Link
+     * channel, the chat of other human players in a game lobby, in a game and in a replay's playback, and the whispers other players send. The client
+     * calls the method once per written line and shares the result between every view of the line; it does not call the method for its own lines and
+     * notices.
      *
      * @param chat the chat text
      * @return the shown text, or {@code null} when the text is shown as it is
@@ -63,7 +63,7 @@ public interface ScrTextPresenter {
 
     /**
      * Returns how a map text that a line of a game's message area shows is shown, which may come later: a paragraph of trigger text, or the
-     * text a map wrote into a line. The message area asks while {@link #presentsMapTexts} is {@code true} for a text a map wrote, and for
+     * text a map wrote into a line. The message area calls the method while {@link #presentsMapTexts} is {@code true} for a text a map wrote, and for
      * every paragraph of trigger text.
      *
      * @param text   the map text

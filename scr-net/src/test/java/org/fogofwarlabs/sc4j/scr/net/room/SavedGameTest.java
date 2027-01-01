@@ -1,10 +1,14 @@
 package org.fogofwarlabs.sc4j.scr.net.room;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.engine.map.storage.MapFolders;
 import org.fogofwarlabs.sc4j.scr.game.save.SaveGameKind;
 import org.fogofwarlabs.sc4j.scr.game.save.ScrSaveFormat;
 import org.fogofwarlabs.sc4j.scr.game.test.GameTestResources;
+import org.fogofwarlabs.sc4j.scr.net.test.TestModAccess;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -30,8 +34,10 @@ final class SavedGameTest {
     private static final @NotNull String SHORT_ENOUGH_STEM = "a".repeat(27);
     private static final @NotNull String TOO_LONG_STEM = "a".repeat(28);
 
-    private static @NotNull MapFolders createMapFolders(@NotNull Path mapDirectory) {
-        return MapFolders.of(List.of(mapDirectory), MapFolders.DOWNLOAD_FOLDER);
+    private static @Nullable SavedGame find(@NotNull Path mapDirectory, int saveGameId) {
+        MapFolders folders = MapFolders.of(List.of(LocalFolder.of(mapDirectory)), MapFolders.DOWNLOAD_FOLDER);
+
+        return SavedGame.find(folders, MULTIPLAYER_FORMAT, saveGameId, TestModAccess.createAllowing(mapDirectory).getFiles());
     }
 
     private static @NotNull Path copySave(@NotNull String resource, @NotNull Path file) throws IOException {
@@ -46,12 +52,12 @@ final class SavedGameTest {
         copySave(GameTestResources.SAVE_MULTIPLAYER_WITH_COMPUTER, maps.resolve("first.mlx"));
 
         Path nested = copySave(GameTestResources.SAVE_TOM_AND_JERRY, maps.resolve("Save").resolve("Team").resolve("Second.MLX"));
-        SavedGame found = SavedGame.find(createMapFolders(maps), MULTIPLAYER_FORMAT, TOM_AND_JERRY_SAVE_GAME_ID);
+        SavedGame found = find(maps, TOM_AND_JERRY_SAVE_GAME_ID);
 
         Assertions.assertNotNull(found);
-        Assertions.assertEquals(nested, found.getFile());
+        Assertions.assertEquals(LocalFile.of(nested), found.getFile());
         Assertions.assertEquals(TOM_AND_JERRY_SAVE_GAME_ID, found.getInformation().getSaveGameId());
-        Assertions.assertNull(SavedGame.find(createMapFolders(maps), MULTIPLAYER_FORMAT, MISSING_SAVE_GAME_ID));
+        Assertions.assertNull(find(maps, MISSING_SAVE_GAME_ID));
     }
 
     @Test
@@ -59,13 +65,13 @@ final class SavedGameTest {
         copySave(GameTestResources.SAVE_TOM_AND_JERRY, maps.resolve("original.mlt"));
         copySave(GameTestResources.SAVE_TOM_AND_JERRY, maps.resolve(TOO_LONG_STEM + ".mlx"));
 
-        Assertions.assertNull(SavedGame.find(createMapFolders(maps), MULTIPLAYER_FORMAT, TOM_AND_JERRY_SAVE_GAME_ID));
+        Assertions.assertNull(find(maps, TOM_AND_JERRY_SAVE_GAME_ID));
 
         Path shortName = copySave(GameTestResources.SAVE_TOM_AND_JERRY, maps.resolve("Save").resolve(SHORT_ENOUGH_STEM + ".mlx"));
-        SavedGame found = SavedGame.find(createMapFolders(maps), MULTIPLAYER_FORMAT, TOM_AND_JERRY_SAVE_GAME_ID);
+        SavedGame found = find(maps, TOM_AND_JERRY_SAVE_GAME_ID);
 
         Assertions.assertNotNull(found);
-        Assertions.assertEquals(shortName, found.getFile());
+        Assertions.assertEquals(LocalFile.of(shortName), found.getFile());
     }
 
     /**
@@ -77,10 +83,10 @@ final class SavedGameTest {
 
         copySave(GameTestResources.SAVE_TOM_AND_JERRY, maps.resolve("Save").resolve("GAME.mlx"));
 
-        SavedGame found = SavedGame.find(createMapFolders(maps), MULTIPLAYER_FORMAT, TOM_AND_JERRY_SAVE_GAME_ID);
+        SavedGame found = find(maps, TOM_AND_JERRY_SAVE_GAME_ID);
 
         Assertions.assertNotNull(found);
-        Assertions.assertEquals(sameName, found.getFile());
+        Assertions.assertEquals(LocalFile.of(sameName), found.getFile());
         Assertions.assertEquals(MULTIPLAYER_SAVE_GAME_ID, found.getInformation().getSaveGameId());
     }
 }

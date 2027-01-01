@@ -24,6 +24,10 @@ import java.util.Arrays;
  *     BYTE, the waiting-for-players stamp and countdown, the portrait refresh BYTE, the chat recipient label and the status
  *     panel's cached hit points.</li>
  * </ul>
+ * The console shows the interface selection copy, its leading unit and its unit count, which the interface takes from the local selection only
+ * while the refresh BYTE is nonzero ({@link #requestSelectionRefresh}). A request for a new status panel ({@link #requestPanelRefresh}) stays
+ * until the interface built the panel; it is no part of the snapshot.
+ * <p>
  * Each value the interface supplies is unknown until it does, and a read before then throws {@link UnsupportedOperationException}. An EUD
  * write stores the value, which the interface takes over ({@link #takeWritten()}).
  * <p>
@@ -115,6 +119,10 @@ public final class LocalInterfaceState implements MachineInputSource, LocalSnaps
     public static final int SCROLL_STEP_COUNT = 7;
 
     /**
+     * The milliseconds the waiting-for-players stamp of a game start lies before the clock ({@link #startStallStamp}).
+     */
+    private static final int STALL_STAMP_START_MILLISECONDS = 120000;
+    /**
      * The mask of the low WORD.
      */
     private static final int WORD_MASK = 0xFFFF;
@@ -171,7 +179,20 @@ public final class LocalInterfaceState implements MachineInputSource, LocalSnaps
 
     private boolean interfaceSelectionKnown;
     private final int @NotNull [] interfaceSelection;
+    /**
+     * The number of units the interface counted in its selection copy, which a write to a slot leaves.
+     */
+    private int interfaceUnitCount;
+    /**
+     * The pool index of the unit that leads the interface's selection copy, or {@code 0} for none.
+     */
+    private int interfaceLeader;
     private int selectionRefresh;
+
+    /**
+     * Whether the interface has to build the status panel again.
+     */
+    private boolean statusPanelRefresh;
 
     private boolean stallStampKnown;
     private int stallStamp;
@@ -225,7 +246,11 @@ public final class LocalInterfaceState implements MachineInputSource, LocalSnaps
 
         this.interfaceSelectionKnown = false;
         this.interfaceSelection      = new int[LocalSelection.CAPACITY];
+        this.interfaceUnitCount      = 0;
+        this.interfaceLeader         = LocalSelection.EMPTY_SLOT;
         this.selectionRefresh        = 0;
+
+        this.statusPanelRefresh = true;
 
         this.stallStampKnown = false;
         this.stallStamp      = 0;
@@ -404,18 +429,32 @@ public final class LocalInterfaceState implements MachineInputSource, LocalSnaps
     }
 
     /**
-     * Sets the interface selection copy after the interface made it.
+     * Sets the interface selection copy after the interface made it: counts its units, stores the leading unit and clears the selection refresh
+     * BYTE.
      *
-     * @param poolIndices the twelve slots' pool indices, {@code 0} for an empty slot
+     * @param poolIndices     the twelve slots' pool indices, {@code 0} for an empty slot
+     * @param leaderPoolIndex the pool index of the leading unit, or {@code 0} without units
      */
-    public void setInterfaceSelection(int @NotNull [] poolIndices) {
+    public void setInterfaceSelection(int @NotNull [] poolIndices, int leaderPoolIndex) {
         int[] selection = poolIndices.clone();
+        int count = (int) Arrays.stream(selection).filter(index -> index != LocalSelection.EMPTY_SLOT).count();
 
         this.runAction(() -> {
             System.arraycopy(selection, 0, this.interfaceSelection, 0, this.interfaceSelection.length);
 
+            this.interfaceUnitCount      = count;
+            this.interfaceLeader         = leaderPoolIndex;
             this.interfaceSelectionKnown = true;
+
+            this.selectionRefresh = 0;
         });
+    }
+
+    /**
+     * @return {@code true} if the interface supplied its selection copy, {@code false} otherwise
+     */
+    public boolean isInterfaceSelectionKnown() {
+        return this.interfaceSelectionKnown;
     }
 
     /**
@@ -449,10 +488,31 @@ public final class LocalInterfaceState implements MachineInputSource, LocalSnaps
     }
 
     /**
-     * @return the selection refresh BYTE, {@code 0} whenever triggers run; nonzero asks the interface to re-copy the selection
+     * @return the number of units of the interface selection copy when the interface made it
+     */
+    public int getInterfaceUnitCount() {
+        return this.interfaceUnitCount;
+    }
+
+    /**
+     * @return the pool index of the unit that leads the interface selection copy, or {@code 0} for none
+     */
+    public int getInterfaceLeader() {
+        return this.interfaceLeader;
+    }
+
+    /**
+     * @return the selection refresh BYTE; nonzero asks the interface to copy the local selection again
      */
     public int getSelectionRefresh() {
         return this.selectionRefresh;
+    }
+
+    /**
+     * Asks the interface to copy the local selection again: sets the selection refresh BYTE, which the copy clears.
+     */
+    public void requestSelectionRefresh() {
+        this.runAction(() -> this.selectionRefresh = 1);
     }
 
     void writeSelectionRefresh(int value) {
@@ -482,6 +542,15 @@ public final class LocalInterfaceState implements MachineInputSource, LocalSnaps
         }
 
         return this.stallStamp;
+    }
+
+    /**
+     * Stamps the waiting-for-players dialog at the game start: long enough before the clock that the first dialog counts from its full countdown.
+     *
+     * @param clock the host clock in milliseconds
+     */
+    public void startStallStamp(int clock) {
+        this.setStallStamp(clock - STALL_STAMP_START_MILLISECONDS);
     }
 
     void writeStallStamp(int value) {
@@ -538,6 +607,32 @@ public final class LocalInterfaceState implements MachineInputSource, LocalSnaps
     }
 
     /**
+     * Asks the interface to build the status panel again and to refresh the portrait of the displayed unit, whether or not the values the panel
+     * compares changed.
+     */
+    public void requestPanelRefresh() {
+        this.statusPanelRefresh = true;
+
+        if (this.portraitRefreshKnown) {
+            this.setPortraitRefresh(1);
+        }
+    }
+
+    /**
+     * @return {@code true} if the status panel has to be built again ({@link #requestPanelRefresh}), {@code false} otherwise
+     */
+    public boolean isStatusPanelRefreshRequested() {
+        return this.statusPanelRefresh;
+    }
+
+    /**
+     * Ends the request for a new status panel after the interface built it.
+     */
+    public void clearStatusPanelRefresh() {
+        this.statusPanelRefresh = false;
+    }
+
+    /**
      * Sets the first {@link #CHAT_LABEL_SIZE} bytes of the chat recipient label.
      *
      * @param label the bytes, zero-padded; kept (EUD writes change them)
@@ -573,8 +668,8 @@ public final class LocalInterfaceState implements MachineInputSource, LocalSnaps
 
     /**
      * Sets one DWORD of the status panel cache as the panel builders do (DWORD 0 with the displayed unit's hit points,
-     * the cargo view DWORDs 1..8 with the carried units'); the other DWORDs keep their values. A cache the interface never
-     * supplied starts as zeros.
+     * the cargo view DWORDs 1..8 with the carried units', the group view every DWORD with those of its slot's unit); the
+     * other DWORDs keep their values. A cache the interface never supplied starts as zeros.
      *
      * @param index the DWORD index {@code 0..11}
      * @param value the value
@@ -587,6 +682,14 @@ public final class LocalInterfaceState implements MachineInputSource, LocalSnaps
 
             this.statusPanelCache[index] = value;
         });
+    }
+
+    /**
+     * @param index the DWORD index {@code 0..11}
+     * @return the DWORD of the status panel cache, {@code 0} before the interface supplied the cache
+     */
+    public int getStatusPanelCacheEntry(int index) {
+        return this.statusPanelCache == null ? 0 : this.statusPanelCache[index];
     }
 
     /**
@@ -728,9 +831,9 @@ public final class LocalInterfaceState implements MachineInputSource, LocalSnaps
     /**
      * Writes the local values of this part into the local section of a state snapshot.
      * <p>
-     * Writes the unit-speech mute, the interface selection copy with its refresh BYTE, the waiting-for-players stamp and countdown, the
-     * portrait refresh BYTE, the chat label, the status panel cache, the interface tick stamp and the scroll steps, each value the interface
-     * supplies with whether it is known.
+     * Writes the unit-speech mute, the interface selection copy with its unit count, leading unit and refresh BYTE, the waiting-for-players
+     * stamp and countdown, the portrait refresh BYTE, the chat label, the status panel cache, the interface tick stamp and the scroll steps,
+     * each value the interface supplies with whether it is known.
      *
      * @param writer the writer of the snapshot
      */
@@ -740,6 +843,8 @@ public final class LocalInterfaceState implements MachineInputSource, LocalSnaps
 
         writer.writeBoolean(this.interfaceSelectionKnown);
         writer.writeInts(this.interfaceSelection);
+        writer.writeInt(this.interfaceUnitCount);
+        writer.writeInt(this.interfaceLeader);
         writer.writeInt(this.selectionRefresh);
 
         writer.writeBoolean(this.stallStampKnown);
@@ -775,7 +880,9 @@ public final class LocalInterfaceState implements MachineInputSource, LocalSnaps
 
         this.interfaceSelectionKnown = reader.readBoolean();
         reader.readInts(this.interfaceSelection);
-        this.selectionRefresh = reader.readInt();
+        this.interfaceUnitCount = reader.readInt();
+        this.interfaceLeader    = reader.readInt();
+        this.selectionRefresh   = reader.readInt();
 
         this.stallStampKnown = reader.readBoolean();
         this.stallStamp      = reader.readInt();

@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.scr.game.trigger;
 
 import org.fogofwarlabs.sc4j.base.binary.LittleEndianUtils;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
@@ -29,7 +30,7 @@ import java.util.Map;
  * <p>
  * The state snapshot holds the heads, the allocation past the nodes and, for every node, its base, the position of its running trigger, the
  * execution of a trigger that left the running triggers and its links ({@link #writeSnapshot}); the head and node regions write nothing
- * themselves. The state hash holds the same values ({@link #computeStateHash}).
+ * themselves. The state hash holds the same values ({@link #contributeStateHash}).
  */
 final class ClassicTriggerMirror {
     /**
@@ -65,10 +66,6 @@ final class ClassicTriggerMirror {
      * The offset of the head's link field, which the empty list's links name.
      */
     private static final int PREVIOUS_FIELD = LAST_LINK_DWORD * Integer.BYTES;
-    /**
-     * The multiplier that combines the lists into the state hash ({@link #computeStateHash}).
-     */
-    private static final int HASH_MULTIPLIER = 31;
 
     /**
      * Serves the eight list heads; their twelve bytes are the region's own storage, so writes only change the stored
@@ -275,7 +272,7 @@ final class ClassicTriggerMirror {
 
 
         /**
-         * Tells whether the running triggers hold the node's trigger at the node's position. A running trigger list emptied without the
+         * Returns whether the running triggers hold the node's trigger at the node's position. A running trigger list emptied without the
          * release of its classic list, or a node no release reaches, leaves the trigger only in the node.
          *
          * @param records the running triggers of every trigger player, or {@code null}
@@ -458,39 +455,34 @@ final class ClassicTriggerMirror {
     }
 
     /**
-     * Adds the values {@link #writeSnapshot} writes to a diagnostic hash: the heads, the base of the next node and the node count, then for every
+     * Mixes the values {@link #writeSnapshot} writes into the state hash: the heads, the base of the next node and the node count, then for every
      * node its base, the player and position of its running trigger, whether the running triggers still hold the trigger there
-     * ({@link NodeRegion#isAttached}) or else the state of the trigger's execution ({@link ScrRunningTrigger#computeStateHash}), and its links.
+     * ({@link NodeRegion#isAttached}) or else the state of the trigger's execution ({@link ScrRunningTrigger#contributeStateHash}), and its links.
      *
-     * @param hash    the hash so far
+     * @param hash    the hash being computed
      * @param context the trigger context whose running triggers the nodes show
-     * @return the hash with the lists mixed in
      */
-    int computeStateHash(int hash, @NotNull ScrTriggerContext context) {
-        for (int value : this.heads) {
-            hash = HASH_MULTIPLIER * hash + value;
-        }
+    void contributeStateHash(@NotNull StateHash hash, @NotNull ScrTriggerContext context) {
+        hash.mixArray(this.heads);
 
-        hash = HASH_MULTIPLIER * hash + this.nextBase;
-        hash = HASH_MULTIPLIER * hash + this.nodes.size();
+        hash.mix(this.nextBase);
+        hash.mix(this.nodes.size());
 
         for (NodeRegion node : this.nodes) {
             boolean attached = node.isAttached(context.playerRecords);
 
-            hash = HASH_MULTIPLIER * hash + node.base;
-            hash = HASH_MULTIPLIER * hash + node.player;
-            hash = HASH_MULTIPLIER * hash + node.index;
-            hash = HASH_MULTIPLIER * hash + (attached ? 1 : 0);
+            hash.mix(node.base);
+            hash.mix(node.player);
+            hash.mix(node.index);
+            hash.mixBoolean(attached);
 
             if (!attached) {
-                hash = node.trigger.computeStateHash(hash);
+                node.trigger.contributeStateHash(hash);
             }
 
-            hash = HASH_MULTIPLIER * hash + node.previous;
-            hash = HASH_MULTIPLIER * hash + node.next;
+            hash.mix(node.previous);
+            hash.mix(node.next);
         }
-
-        return hash;
     }
 
     /**

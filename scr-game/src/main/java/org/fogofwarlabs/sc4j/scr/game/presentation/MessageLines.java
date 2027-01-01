@@ -4,6 +4,7 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.*;
 import org.fogofwarlabs.sc4j.scr.core.TerminatedStringUtils;
 import org.fogofwarlabs.sc4j.scr.game.map.MapStringSection;
+import org.fogofwarlabs.sc4j.scr.game.player.LocalPlayerIds;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTypes;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
@@ -16,6 +17,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.function.BooleanSupplier;
 import java.util.function.IntFunction;
 import java.util.function.IntSupplier;
 import java.util.function.IntUnaryOperator;
@@ -414,9 +416,9 @@ public final class MessageLines implements LocalSnapshotContributor, MachineInpu
 
     private int nextLine;
 
-    private int localPlayer;
+    private @NotNull LocalPlayerIds localPlayerIds;
     private boolean multiplayerSession;
-    private boolean replayPlayback;
+    private @Nullable BooleanSupplier replayFlag;
     private @Nullable IntUnaryOperator nameColors;
     private @Nullable IntFunction<@Nullable String> teamForceNames;
 
@@ -464,9 +466,9 @@ public final class MessageLines implements LocalSnapshotContributor, MachineInpu
 
         this.nextLine = INITIAL_NEXT_LINE;
 
-        this.localPlayer        = -1;
+        this.localPlayerIds     = new LocalPlayerIds(LocalPlayerIds.NONE, LocalPlayerIds.NONE);
         this.multiplayerSession = false;
-        this.replayPlayback     = false;
+        this.replayFlag         = null;
         this.nameColors         = null;
         this.teamForceNames     = null;
 
@@ -657,6 +659,13 @@ public final class MessageLines implements LocalSnapshotContributor, MachineInpu
     }
 
     /**
+     * @return the local host tick source ({@link #setHostClock}), or {@code null} when none is available
+     */
+    public @Nullable IntSupplier getHostClock() {
+        return this.hostClock;
+    }
+
+    /**
      * Sets the local host tick source used to calculate message deadlines: a write between ticks reads it, a run of a tick reads the value its
      * first run recorded ({@link #writeMachineInputs}).
      *
@@ -754,21 +763,21 @@ public final class MessageLines implements LocalSnapshotContributor, MachineInpu
     }
 
     /**
-     * Sets the local commanded player used to select the own-chat style.
+     * Sets the player IDs whose local player has the own-chat style, except in replay playback ({@link #setReplayFlag}).
      *
-     * @param localPlayer the local commanded player, or {@code -1} for none (replay playback)
+     * @param localPlayerIds the player IDs of the local machine
      */
-    public void setLocalPlayer(int localPlayer) {
-        this.localPlayer = localPlayer;
+    public void setLocalPlayerIds(@NotNull LocalPlayerIds localPlayerIds) {
+        this.localPlayerIds = localPlayerIds;
     }
 
     /**
-     * Sets whether chat uses the replay playback format.
+     * Sets the source of the game's replay flag, which every chat line reads to choose the replay playback format.
      *
-     * @param replayPlayback whether the game is a replay's playback
+     * @param replayFlag tells whether the game replays, or {@code null} for lines that always use the live format
      */
-    public void setReplayPlayback(boolean replayPlayback) {
-        this.replayPlayback = replayPlayback;
+    public void setReplayFlag(@Nullable BooleanSupplier replayFlag) {
+        this.replayFlag = replayFlag;
     }
 
     /**
@@ -1078,12 +1087,15 @@ public final class MessageLines implements LocalSnapshotContributor, MachineInpu
             return;
         }
 
+        BooleanSupplier flag = this.replayFlag;
+        boolean replaying = flag != null && flag.getAsBoolean();
         byte[] senderName = observer ? this.observerNames[sender - PlayerTable.FIRST_OBSERVER_SLOT] : this.playerNames[sender];
-        byte[] name = this.replayPlayback ? TerminatedStringUtils.copyPrintableText(senderName, REPLAY_CHAT_NAME_LIMIT)
-                                          : TerminatedStringUtils.cutTextWithoutControlBytes(senderName, CHAT_NAME_SIZE);
-        TextSource source = sender != this.localPlayer ? TextSource.CHAT : null;
+        byte[] name = replaying ? TerminatedStringUtils.copyPrintableText(senderName, REPLAY_CHAT_NAME_LIMIT)
+                                : TerminatedStringUtils.cutTextWithoutControlBytes(senderName, CHAT_NAME_SIZE);
+        boolean own = !replaying && sender == this.localPlayerIds.getLocalPlayer();
+        TextSource source = own ? null : TextSource.CHAT;
 
-        if (this.replayPlayback) {
+        if (replaying) {
             byte[] line = new byte[name.length + REPLAY_CHAT_PREFIX_SIZE + text.length];
 
             System.arraycopy(name, 0, line, 0, name.length);
@@ -1116,7 +1128,7 @@ public final class MessageLines implements LocalSnapshotContributor, MachineInpu
             prefix = force == null ? new byte[0] : encloseInBrackets(force.getBytes(StandardCharsets.UTF_8));
         }
 
-        int style = sender == this.localPlayer ? STYLE_OWN_CHAT_TEXT : STYLE_CHAT_TEXT;
+        int style = own ? STYLE_OWN_CHAT_TEXT : STYLE_CHAT_TEXT;
         byte[] line = new byte[prefix.length + name.length + CHAT_PREFIX_SIZE + text.length];
 
         System.arraycopy(prefix, 0, line, 0, prefix.length);

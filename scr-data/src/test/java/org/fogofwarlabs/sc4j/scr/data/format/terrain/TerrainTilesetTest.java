@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.data.format.terrain;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
@@ -215,7 +216,7 @@ final class TerrainTilesetTest {
 
         Assertions.assertNotNull(installationDirectory);
 
-        try (CascStorage storage = CascStorage.open(installationDirectory, TestWorkUtils.getCompute())) {
+        try (CascStorage storage = CascStorage.open(LocalFolder.of(installationDirectory), TestWorkUtils.getCompute())) {
             for (int tilesetIndex = 0; tilesetIndex < TerrainTileset.TILESET_COUNT; tilesetIndex++) {
                 TerrainTileset terrain = TerrainTileset.load(storage, tilesetIndex);
 

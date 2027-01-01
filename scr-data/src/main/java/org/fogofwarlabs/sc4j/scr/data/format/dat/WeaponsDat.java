@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.data.format.dat;
 
+import org.fogofwarlabs.sc4j.scr.data.type.ColumnOverrunReader;
 import org.fogofwarlabs.sc4j.scr.data.type.DatColumn;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrWeaponTypeView;
 import org.jetbrains.annotations.NotNull;
@@ -188,14 +189,18 @@ public final class WeaponsDat {
             added.put(column, addedColumns.apply(getColumnName(column)));
         }
 
-        return new ScrWeaponTypeView(column -> weapons.getColumnOrEmpty(getColumnName(column)), (column, element) -> {
+        ColumnOverrunReader<ScrWeaponTypeView.Column> overrunReader = (column, element) -> {
             DatColumn values = added.get(column);
             int addedElement = element - FIRST_ADDED_WEAPON;
 
             return addedElement >= 0 && addedElement < values.getLength()
                    ? values.get(addedElement)
                    : weapons.readNativeElement(getColumnName(column), element);
-        });
+        };
+
+        return new ScrWeaponTypeView(column -> weapons.getColumnOrEmpty(getColumnName(column)),
+                                     added.get(ScrWeaponTypeView.Column.FORWARD_OFFSET),
+                                     overrunReader);
     }
 
     /**

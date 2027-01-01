@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.unit.finder;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
@@ -206,7 +207,7 @@ final class UnitPositioningTest {
 
     @BeforeAll
     static void loadGameData() throws IOException {
-        gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute());
+        gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute());
     }
 
     @AfterAll
@@ -322,7 +323,7 @@ final class UnitPositioningTest {
 
     @Test
     void partial_walkability_should_use_the_cached_megatile_instead_of_the_tile_id() throws IOException {
-        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData data = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             ReplayRuntime runtime = RunningGameScenario.start(data);
             Game game = runtime.getGame();
             TerrainTileset terrain = data.getTerrainTileset(game.getMap().getTileset());
@@ -361,7 +362,7 @@ final class UnitPositioningTest {
 
     @Test
     void partial_walkability_should_divide_signed_miniature_coordinates_toward_zero() throws IOException {
-        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData data = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             ReplayRuntime runtime = RunningGameScenario.start(data);
             Game game = runtime.getGame();
             TerrainTileset terrain = data.getTerrainTileset(game.getMap().getTileset());
@@ -398,7 +399,7 @@ final class UnitPositioningTest {
 
     @Test
     void fixed_saved_tail_flags_should_decide_walkability_before_any_graphics_cache_query() throws IOException {
-        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData data = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             ReplayRuntime runtime = RunningGameScenario.start(data);
             Game game = runtime.getGame();
             GameMap map = game.getMap();
@@ -662,6 +663,50 @@ final class UnitPositioningTest {
         Assertions.assertNotNull(spatialIndex);
         Assertions.assertEquals(0, spatialIndex.getCount());
         Assertions.assertFalse(game.hasInitializedWorldState());
+    }
+
+    @Test
+    void place_should_relocate_a_marine_and_keep_its_destination_and_direction_target() {
+        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, TILESET, new int[MAP_TILE_COUNT]), 0);
+
+        game.getUnitSystem().initializeUnitPool(MOVE_UNIT_CAPACITY);
+        game.getSpriteSystem().initializeSpritePool(MOVE_SPRITE_CAPACITY);
+        game.getSpriteSystem().initializeImagePool(MOVE_IMAGE_CAPACITY);
+        game.initializeUnitSpatialIndex();
+
+        Unit unit = game.getUnitStorageConstructor()
+                        .createStorage(new UnitCreationContext(false, false, false, false, CREATION_LOCAL_PLAYER),
+                                       PlayerProgressTestUtils.createUnitAccounting(),
+                                       ScrUnitIds.TERRAN_MARINE,
+                                       CREATION_POSITION_X, CREATION_POSITION_Y,
+                                       CREATION_OWNER,
+                                       0,
+                                       CREATION_INSTRUCTION_LIMIT);
+
+        Assertions.assertNotNull(unit);
+
+        UnitMemoryScenario memory = UnitMemoryScenario.of(unit);
+
+        memory.writeMemoryWord(MOVEMENT_DESTINATION_X_OFFSET, DESTINATION_X);
+        memory.writeMemoryWord(MOVEMENT_DESTINATION_Y_OFFSET, DESTINATION_Y);
+        memory.writeMemoryWord(DIRECTION_TARGET_X_OFFSET, DESTINATION_X);
+        memory.writeMemoryWord(DIRECTION_TARGET_Y_OFFSET, DESTINATION_Y);
+
+        game.getUnitPositioning().place(unit, MOVED_X, MOVED_Y);
+
+        Sprite sprite = unit.getSpriteOrNull();
+
+        Assertions.assertNotNull(sprite);
+        Assertions.assertEquals(MOVED_X, unit.getPositionX());
+        Assertions.assertEquals(MOVED_Y, unit.getPositionY());
+        Assertions.assertEquals(MOVED_X, sprite.getX());
+        Assertions.assertEquals(MOVED_Y, sprite.getY());
+        Assertions.assertEquals(MOVED_X << FIXED_POINT_SHIFT, memory.readMemoryInteger(FIXED_POSITION_X_OFFSET));
+        Assertions.assertEquals(MOVED_Y << FIXED_POINT_SHIFT, memory.readMemoryInteger(FIXED_POSITION_Y_OFFSET));
+        Assertions.assertEquals(DESTINATION_X, memory.readMemoryUnsignedWord(MOVEMENT_DESTINATION_X_OFFSET));
+        Assertions.assertEquals(DESTINATION_Y, memory.readMemoryUnsignedWord(MOVEMENT_DESTINATION_Y_OFFSET));
+        Assertions.assertEquals(DESTINATION_X, memory.readMemoryUnsignedWord(DIRECTION_TARGET_X_OFFSET));
+        Assertions.assertEquals(DESTINATION_Y, memory.readMemoryUnsignedWord(DIRECTION_TARGET_Y_OFFSET));
     }
 
     @Test

@@ -1,5 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.net.lan;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
@@ -148,7 +150,7 @@ final class LanObserverGameTest {
     private static void play(@NotNull InMemoryLanScenario network,
                              @NotNull ChkFile scenario, byte @NotNull [] mapData,
                              @NotNull Path installationPath) throws Exception {
-        try (GameData data = GameData.loadFrom(installationPath, TestWorkUtils.getCompute())) {
+        try (GameData data = GameData.loadFrom(LocalFolder.of(installationPath), TestWorkUtils.getCompute())) {
             Client host = start(network, HOST, scenario, mapData, data);
             Client observer = start(network, OBSERVER_CLIENT, scenario, mapData, data);
             Game game = host.game;
@@ -179,10 +181,10 @@ final class LanObserverGameTest {
             }
 
             Assertions.assertEquals(OBSERVER_LEAVE_FRAME, observer.game.getCurrentFrame(), "the observer's game ran until it left");
-            Assertions.assertEquals(0, observer.live.getSyncMismatches());
+            Assertions.assertEquals(0, observer.live.getNetworkEvents().getDesyncCount());
             Assertions.assertEquals(FRAMES, game.getCurrentFrame(), "the host's game ran on with the observer and after it left");
             Assertions.assertEquals(NO_COUNTDOWN, host.live.getWaitCountdown(), "no waiting for players");
-            Assertions.assertEquals(0, host.live.getSyncMismatches());
+            Assertions.assertEquals(0, host.live.getNetworkEvents().getDesyncCount());
         }
     }
 
@@ -190,7 +192,7 @@ final class LanObserverGameTest {
     @Test
     void observer_joins_with_an_observer_id_watches_and_leaves() throws Exception {
         Path mapPath = ExternalInput.INSTALLATION.resolveFile(ExternalInput.MAPS_FOLDER, MAP_NAME);
-        byte[] mapData = MpqArchive.open(mapPath).readFile("staredit\\scenario.chk");
+        byte[] mapData = MpqArchive.open(LocalFile.of(mapPath)).readFile("staredit\\scenario.chk");
         ChkFile scenario = ChkFile.parseTolerant(mapData);
         RoomGameOptions options = RoomGameOptions.MELEE;
         LanLobby.Setup setup = LanLobby.Setup.create(scenario, options, "host");
@@ -261,7 +263,7 @@ final class LanObserverGameTest {
     @Test
     void player_moved_to_the_observers_leaves_without_stopping_the_game() throws Exception {
         Path mapPath = ExternalInput.INSTALLATION.resolveFile(ExternalInput.MAPS_FOLDER, MAP_NAME);
-        byte[] mapData = MpqArchive.open(mapPath).readFile("staredit\\scenario.chk");
+        byte[] mapData = MpqArchive.open(LocalFile.of(mapPath)).readFile("staredit\\scenario.chk");
         ChkFile scenario = ChkFile.parseTolerant(mapData);
         RoomGameOptions options = RoomGameOptions.MELEE;
         LanLobby.Setup setup = LanLobby.Setup.create(scenario, options, "host");

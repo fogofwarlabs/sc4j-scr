@@ -1,5 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.client.glue;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayFile;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayWriter;
 import org.jetbrains.annotations.NotNull;
@@ -101,7 +103,7 @@ final class CharacterFileTest {
         // The 96-byte name loses its last byte, which ends a whole character.
         byte[] name = ("ab" + HANGUL.repeat(LONG_NAME_LENGTH - 1) + "c").getBytes(StandardCharsets.UTF_8);
         byte[] cut = Arrays.copyOf(name, MAXIMUM_NAME_LENGTH);
-        CharacterFile created = CharacterFile.create(directory, FILE_NAME, name);
+        CharacterFile created = CharacterFile.create(LocalFolder.of(directory), FILE_NAME, name);
         Path file = directory.resolve(FILE_NAME + EXTENSION);
         List<byte[]> sections = readSections(file);
 
@@ -115,7 +117,7 @@ final class CharacterFileTest {
 
     @Test
     void open_should_create_the_player_file_when_it_is_missing_or_invalid(@TempDir @NotNull Path directory) throws IOException {
-        CharacterFile created = CharacterFile.open(directory, FILE_NAME, "Raynor");
+        CharacterFile created = CharacterFile.open(LocalFolder.of(directory), FILE_NAME, "Raynor");
         Path file = directory.resolve(FILE_NAME + EXTENSION);
 
         Assertions.assertEquals("Raynor", created.getName());
@@ -125,26 +127,26 @@ final class CharacterFileTest {
 
         Files.writeString(file, "not a character file");
 
-        CharacterFile replaced = CharacterFile.open(directory, FILE_NAME, "Raynor");
+        CharacterFile replaced = CharacterFile.open(LocalFolder.of(directory), FILE_NAME, "Raynor");
 
         Assertions.assertEquals(0, replaced.getCampaignProgress(false, CharacterFile.Race.TERRAN));
-        Assertions.assertNotNull(CharacterFile.read(file), "the invalid file is written again");
+        Assertions.assertNotNull(CharacterFile.read(LocalFile.of(file)), "the invalid file is written again");
     }
 
     @Test
     void open_should_keep_the_progress_of_the_player_file_under_the_current_name(@TempDir @NotNull Path directory) throws IOException {
         Path file = directory.resolve(FILE_NAME + EXTENSION);
 
-        CharacterFile.open(directory, FILE_NAME, "Raynor").setCampaignProgress(true, CharacterFile.Race.ZERG, NEXT_MISSION);
+        CharacterFile.open(LocalFolder.of(directory), FILE_NAME, "Raynor").setCampaignProgress(true, CharacterFile.Race.ZERG, NEXT_MISSION);
 
-        CharacterFile renamed = CharacterFile.open(directory, FILE_NAME, "Kerrigan");
+        CharacterFile renamed = CharacterFile.open(LocalFolder.of(directory), FILE_NAME, "Kerrigan");
 
         Assertions.assertEquals("Kerrigan", renamed.getName());
         Assertions.assertEquals(NEXT_MISSION, renamed.getCampaignProgress(true, CharacterFile.Race.ZERG));
 
         renamed.setCampaignProgress(true, CharacterFile.Race.ZERG, NEXT_MISSION + 1);
 
-        CharacterFile read = CharacterFile.read(file);
+        CharacterFile read = CharacterFile.read(LocalFile.of(file));
 
         Assertions.assertNotNull(read);
         Assertions.assertEquals("Kerrigan", read.getName());
@@ -160,12 +162,12 @@ final class CharacterFileTest {
         ByteArrayOutputStream contents = new ByteArrayOutputStream();
 
         // A created file gives the record section.
-        CharacterFile.create(directory, "x", "x".getBytes(StandardCharsets.UTF_8));
+        CharacterFile.create(LocalFolder.of(directory), "x", "x".getBytes(StandardCharsets.UTF_8));
         contents.writeBytes(ReplayWriter.encodeSection(readSections(source).get(RECORD_SECTION)));
         contents.writeBytes(ReplayWriter.encodeSection(Arrays.copyOf(name, NAME_SIZE)));
         Files.write(file, contents.toByteArray());
 
-        CharacterFile read = CharacterFile.read(file);
+        CharacterFile read = CharacterFile.read(LocalFile.of(file));
 
         Assertions.assertNotNull(read);
         Assertions.assertEquals(HANGUL.repeat(LONG_NAME_LENGTH - 1) + REPLACEMENT, read.getName());
@@ -177,16 +179,17 @@ final class CharacterFileTest {
 
     @Test
     void create_named_should_name_the_file_after_the_name_and_keep_an_existing_file(@TempDir @NotNull Path directory) throws IOException {
-        CharacterFile created = CharacterFile.createNamed(directory, "Raynor".getBytes(StandardCharsets.UTF_8));
+        CharacterFile created = CharacterFile.createNamed(LocalFolder.of(directory), "Raynor".getBytes(StandardCharsets.UTF_8));
 
         Assertions.assertEquals("Raynor", created.getFileName());
         Assertions.assertTrue(Files.isRegularFile(directory.resolve("Raynor" + EXTENSION)));
 
         created.setCampaignProgress(false, CharacterFile.Race.TERRAN, NEXT_MISSION);
 
-        Assertions.assertThrows(IOException.class, () -> CharacterFile.createNamed(directory, "Raynor".getBytes(StandardCharsets.UTF_8)));
+        Assertions.assertThrows(IOException.class,
+                                () -> CharacterFile.createNamed(LocalFolder.of(directory), "Raynor".getBytes(StandardCharsets.UTF_8)));
 
-        CharacterFile read = CharacterFile.read(directory.resolve("Raynor" + EXTENSION));
+        CharacterFile read = CharacterFile.read(LocalFile.of(directory.resolve("Raynor" + EXTENSION)));
 
         Assertions.assertNotNull(read);
         Assertions.assertEquals(NEXT_MISSION, read.getCampaignProgress(false, CharacterFile.Race.TERRAN));
@@ -194,21 +197,21 @@ final class CharacterFileTest {
         // A name cut inside a character converts to no file name.
         byte[] split = HANGUL.repeat(LONG_NAME_LENGTH).getBytes(StandardCharsets.UTF_8);
 
-        Assertions.assertThrows(IOException.class, () -> CharacterFile.createNamed(directory, split));
+        Assertions.assertThrows(IOException.class, () -> CharacterFile.createNamed(LocalFolder.of(directory), split));
     }
 
     @Test
     void list_should_return_the_local_ids_whose_name_is_their_file_name(@TempDir @NotNull Path directory) throws IOException {
-        CharacterFile.createNamed(directory, "Kerrigan".getBytes(StandardCharsets.UTF_8));
-        CharacterFile.createNamed(directory, HANGUL.getBytes(StandardCharsets.UTF_8));
+        CharacterFile.createNamed(LocalFolder.of(directory), "Kerrigan".getBytes(StandardCharsets.UTF_8));
+        CharacterFile.createNamed(LocalFolder.of(directory), HANGUL.getBytes(StandardCharsets.UTF_8));
         // An account's file is named after the account id and holds the account name.
-        CharacterFile.open(directory, FILE_NAME, "Raynor");
+        CharacterFile.open(LocalFolder.of(directory), FILE_NAME, "Raynor");
         Files.writeString(directory.resolve("broken" + EXTENSION), "not a character file");
 
-        List<String> names = CharacterFile.list(directory).stream().map(CharacterFile::getName).sorted().toList();
+        List<String> names = CharacterFile.list(LocalFolder.of(directory)).stream().map(CharacterFile::getName).sorted().toList();
 
         Assertions.assertEquals(List.of("Kerrigan", HANGUL), names);
-        Assertions.assertEquals(List.of(), CharacterFile.list(directory.resolve("missing")));
+        Assertions.assertEquals(List.of(), CharacterFile.list(LocalFolder.of(directory.resolve("missing"))));
     }
 
     @Test
@@ -219,14 +222,15 @@ final class CharacterFileTest {
             boolean sameSecond = true;
 
             for (String name : SAME_SECOND_NAMES) {
-                CharacterFile created = CharacterFile.createNamed(folder, name.getBytes(StandardCharsets.UTF_8));
+                CharacterFile created = CharacterFile.createNamed(LocalFolder.of(folder), name.getBytes(StandardCharsets.UTF_8));
 
                 sameSecond &= creationTime < 0 || created.getCreationTime() == creationTime;
                 creationTime = created.getCreationTime();
             }
 
             if (sameSecond) {
-                Assertions.assertEquals(FILE_NAME_ORDER, CharacterFile.list(folder).stream().map(CharacterFile::getFileName).toList());
+                Assertions.assertEquals(FILE_NAME_ORDER,
+                                        CharacterFile.list(LocalFolder.of(folder)).stream().map(CharacterFile::getFileName).toList());
 
                 return;
             }
@@ -239,26 +243,26 @@ final class CharacterFileTest {
     void delete_should_remove_the_file_and_the_saved_games(@TempDir @NotNull Path directory) throws IOException {
         Path characters = directory.resolve("characters");
         Path savedGames = directory.resolve("save");
-        CharacterFile created = CharacterFile.createNamed(characters, "Raynor".getBytes(StandardCharsets.UTF_8));
+        CharacterFile created = CharacterFile.createNamed(LocalFolder.of(characters), "Raynor".getBytes(StandardCharsets.UTF_8));
 
         Files.createDirectories(savedGames);
         Files.write(savedGames.resolve(SAVED_GAME), new byte[]{0});
-        created.delete(savedGames);
+        created.delete(LocalFolder.of(savedGames));
 
         Assertions.assertEquals(0, countFiles(characters));
-        Assertions.assertEquals(List.of(), CharacterFile.list(characters));
+        Assertions.assertEquals(List.of(), CharacterFile.list(LocalFolder.of(characters)));
         Assertions.assertFalse(Files.exists(savedGames));
     }
 
     @Test
     void delete_should_keep_a_saved_game_folder_with_other_files(@TempDir @NotNull Path directory) throws IOException {
         Path savedGames = directory.resolve("save");
-        CharacterFile created = CharacterFile.createNamed(directory.resolve("characters"), "Raynor".getBytes(StandardCharsets.UTF_8));
+        CharacterFile created = CharacterFile.createNamed(LocalFolder.of(directory.resolve("characters")), "Raynor".getBytes(StandardCharsets.UTF_8));
 
         Files.createDirectories(savedGames);
         Files.write(savedGames.resolve(SAVED_GAME), new byte[]{0});
         Files.write(savedGames.resolve(OTHER_FILE), new byte[]{0});
-        created.delete(savedGames);
+        created.delete(LocalFolder.of(savedGames));
 
         try (Stream<Path> files = Files.list(savedGames)) {
             Assertions.assertEquals(List.of(savedGames.resolve(OTHER_FILE)), files.toList());

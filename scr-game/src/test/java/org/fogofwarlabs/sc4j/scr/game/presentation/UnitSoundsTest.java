@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.presentation;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.engine.animation.Animated;
 import org.fogofwarlabs.sc4j.engine.animation.effect.SoundEffects;
 import org.fogofwarlabs.sc4j.engine.content.type.SoundType;
@@ -110,7 +111,7 @@ final class UnitSoundsTest {
          * @return the visual type the entity shows, or {@code null} for none
          */
         @Override
-        public @Nullable VisualType getVisualType() {
+        public @Nullable VisualType findVisualType() {
             return null;
         }
 
@@ -134,7 +135,7 @@ final class UnitSoundsTest {
 
     @BeforeAll
     static void loadGameData() throws IOException {
-        gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute());
+        gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute());
     }
 
     @AfterAll
@@ -176,8 +177,8 @@ final class UnitSoundsTest {
 
         Assertions.assertEquals(1, sounds.getCount());
         Assertions.assertEquals(sprite.getX(), sounds.getX(0));
-        Assertions.assertSame(unit, sounds.getSource(0));
-        Assertions.assertEquals(unit.getUnitId(), sounds.getValues(0).getVoice());
+        Assertions.assertSame(unit, sounds.findSource(0));
+        Assertions.assertEquals(unit.getUnitId(), sounds.findValues(0).getVoice());
 
         sounds.clear();
         game.getLocalVision().setComparisonMask(OWNER_BIT);
@@ -207,8 +208,8 @@ final class UnitSoundsTest {
         Assertions.assertEquals(1, sounds.getCount());
         Assertions.assertEquals(POSITION_X, sounds.getX(0));
         Assertions.assertEquals(POSITION_Y, sounds.getY(0));
-        Assertions.assertSame(source, sounds.getSource(0));
-        Assertions.assertEquals(ScrUnitIds.NONE, sounds.getValues(0).getVoice());
+        Assertions.assertSame(source, sounds.findSource(0));
+        Assertions.assertEquals(ScrUnitIds.NONE, sounds.findValues(0).getVoice());
     }
 
     @Test
@@ -222,14 +223,14 @@ final class UnitSoundsTest {
         sounds.playAtPosition(SILENT_SOUND, OUTSIDE_POSITION_X, POSITION_Y);
 
         Assertions.assertEquals(2, sounds.getCount());
-        Assertions.assertNull(sounds.getSource(0));
+        Assertions.assertNull(sounds.findSource(0));
         Assertions.assertSame(ScrSounds.NYDUS_CANAL_TRANSIT, sounds.getSound(0));
         Assertions.assertEquals(POSITION_X, sounds.getX(0));
         Assertions.assertEquals(POSITION_Y, sounds.getY(0));
-        Assertions.assertEquals(SOUND, sounds.getValues(0).getSoundId());
-        Assertions.assertEquals(ScrUnitIds.NONE, sounds.getValues(0).getVoice());
-        Assertions.assertNull(sounds.getSource(1));
-        Assertions.assertEquals(SILENT_SOUND, sounds.getValues(1).getSoundId());
+        Assertions.assertEquals(SOUND, sounds.findValues(0).getSoundId());
+        Assertions.assertEquals(ScrUnitIds.NONE, sounds.findValues(0).getVoice());
+        Assertions.assertNull(sounds.findSource(1));
+        Assertions.assertEquals(SILENT_SOUND, sounds.findValues(1).getSoundId());
         Assertions.assertEquals(OUTSIDE_POSITION_X, sounds.getX(1));
     }
 
@@ -246,10 +247,10 @@ final class UnitSoundsTest {
         Assertions.assertEquals(HELD_SOUND_COUNT, sounds.getCount());
 
         for (int index = 0; index < HELD_SOUND_COUNT; index++) {
-            Assertions.assertEquals(index, sounds.getValues(index).getSoundId());
+            Assertions.assertEquals(index, sounds.findValues(index).getSoundId());
             Assertions.assertSame(ScrSounds.get(index), sounds.getSound(index));
-            Assertions.assertSame(source, sounds.getSource(index));
-            Assertions.assertEquals(ScrUnitIds.NONE, sounds.getValues(index).getVoice());
+            Assertions.assertSame(source, sounds.findSource(index));
+            Assertions.assertEquals(ScrUnitIds.NONE, sounds.findValues(index).getVoice());
             Assertions.assertEquals(0, sounds.getX(index));
             Assertions.assertEquals(0, sounds.getY(index));
         }
@@ -257,7 +258,7 @@ final class UnitSoundsTest {
         sounds.clear();
 
         Assertions.assertEquals(0, sounds.getCount());
-        Assertions.assertThrows(IndexOutOfBoundsException.class, () -> sounds.getValues(0));
+        Assertions.assertThrows(IndexOutOfBoundsException.class, () -> sounds.findValues(0));
     }
 
     @Test
@@ -275,8 +276,8 @@ final class UnitSoundsTest {
         Assertions.assertSame(first, sounds.getSound(2));
         Assertions.assertNotSame(first, sounds.getSound(1));
         Assertions.assertFalse(ScrSounds.getTypes().contains(first));
-        Assertions.assertEquals(PLUGIN_SOUND, sounds.getValues(0).getSoundId());
-        Assertions.assertEquals(PLUGIN_SOUND + 1, sounds.getValues(1).getSoundId());
+        Assertions.assertEquals(PLUGIN_SOUND, sounds.findValues(0).getSoundId());
+        Assertions.assertEquals(PLUGIN_SOUND + 1, sounds.findValues(1).getSoundId());
     }
 
     @Test
@@ -300,10 +301,10 @@ final class UnitSoundsTest {
         sounds.playSound(new EntityAnimated(source), ScrSounds.NYDUS_CANAL_TRANSIT);
 
         Assertions.assertEquals(2, sounds.getCount());
-        Assertions.assertSame(unit, sounds.getSource(0));
-        Assertions.assertEquals(SOUND, sounds.getValues(0).getSoundId());
-        Assertions.assertEquals(unit.getUnitId(), sounds.getValues(0).getVoice());
-        Assertions.assertSame(source, sounds.getSource(1));
+        Assertions.assertSame(unit, sounds.findSource(0));
+        Assertions.assertEquals(SOUND, sounds.findValues(0).getSoundId());
+        Assertions.assertEquals(unit.getUnitId(), sounds.findValues(0).getVoice());
+        Assertions.assertSame(source, sounds.findSource(1));
         Assertions.assertSame(ScrSounds.NYDUS_CANAL_TRANSIT, sounds.getSound(1));
         Assertions.assertEquals(POSITION_X, sounds.getX(1));
         Assertions.assertEquals(POSITION_Y, sounds.getY(1));

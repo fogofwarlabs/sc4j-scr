@@ -63,6 +63,7 @@ final class ScrRulesRoom {
 
 
     private final @NotNull RoomGameOptions options;
+    private final @NotNull ScrRoomTable table;
     private final @NotNull ScrRoomRules rules;
     private final @NotNull LobbyTable nativeTable;
 
@@ -73,6 +74,7 @@ final class ScrRulesRoom {
         ScrRoomTable table = ScrRoomTable.create(map, options, computersInHumanSlots);
 
         this.options     = options;
+        this.table       = table;
         this.rules       = new ScrRoomRules(table, "");
         this.nativeTable = LobbyTable.create(map, options);
 
@@ -84,6 +86,10 @@ final class ScrRulesRoom {
 
     @NotNull RoomGameOptions getOptions() {
         return this.options;
+    }
+
+    @NotNull ScrRoomTable getTable() {
+        return this.table;
     }
 
     @NotNull ScrRoomRules getRules() {
@@ -123,43 +129,41 @@ final class ScrRulesRoom {
 
 
     /**
-     * Joins a member of a participant number to the room as the rules resolve its join and places it, and the native table places the player of
-     * the same id.
+     * Joins a member of a participant number to the room as the rules resolve its join, and the native table places the player of the same id.
+     * The rules refuse the join exactly if the native table finds no slot.
      *
      * @param number the participant number
+     * @return {@code true} if the member joined, {@code false} if the rules refused it
      */
-    void join(int number) {
+    boolean join(int number) {
         LockstepPeer peer = new LockstepPeer(number);
         String name = "player " + number;
         RoomMember joining = new RoomMember(peer, name, false, LobbyMapState.PRESENT);
         RoomChange join = RoomChange.join();
+        RoomState joined = this.rules.allows(this.room, joining, join) ? this.rules.resolve(this.room, joining, join) : null;
+        int nativeIndex = this.nativeTable.placePlayer(this.options, new boolean[LobbyTable.RECORDS], null, null, number, name, 0, 0);
 
-        Assertions.assertTrue(this.rules.allows(this.room, joining, join));
+        Assertions.assertEquals(nativeIndex >= 0, joined != null);
 
-        RoomState joined = this.rules.resolve(this.room, joining, join);
-
-        Assertions.assertNotNull(joined);
+        if (joined == null) {
+            return false;
+        }
 
         this.peers.put(number, peer);
         this.room = joined;
 
-        boolean placed = this.rules.placeMember(this.room, peer);
+        Assertions.assertEquals(nativeIndex, this.getSlotIndex(number));
 
-        this.applyFollowUps();
-
-        int nativeIndex = this.nativeTable.placePlayer(this.options, new boolean[LobbyTable.RECORDS], null, null, number, name, 0, 0);
-
-        Assertions.assertEquals(nativeIndex >= 0, placed);
+        return true;
     }
 
     /**
-     * Removes a member from the room as the rules resolve its leave and releases its slot.
+     * Removes a member from the room as the rules resolve its leave.
      *
      * @param number the participant number
      */
     void leave(int number) {
         RoomMember member = this.room.findMember(this.getPeer(number));
-        int index = this.getSlotIndex(number);
 
         Assertions.assertNotNull(member);
 
@@ -168,12 +172,10 @@ final class ScrRulesRoom {
         Assertions.assertNotNull(left);
 
         this.room = left;
-        this.rules.releaseSlot(this.room, index);
-        this.applyFollowUps();
     }
 
     /**
-     * Requests a change of a member as the host applies it, and the follow-ups after it.
+     * Requests a change of a member as the host applies it.
      *
      * @param number the participant number
      * @param change the change
@@ -195,24 +197,8 @@ final class ScrRulesRoom {
         }
 
         this.room = resolved;
-        this.applyFollowUps();
 
         return true;
-    }
-
-    private void applyFollowUps() {
-        for (RoomChange followUp = this.rules.pollFollowUp(); followUp != null; followUp = this.rules.pollFollowUp()) {
-            RoomMember host = this.room.getHost();
-
-            Assertions.assertNotNull(host);
-            Assertions.assertTrue(this.rules.allows(this.room, host, followUp));
-
-            RoomState resolved = this.rules.resolve(this.room, host, followUp);
-
-            Assertions.assertEquals(followUp.apply(this.room, host), resolved);
-
-            this.room = resolved;
-        }
     }
 
     /**
@@ -241,6 +227,6 @@ final class ScrRulesRoom {
      * Asserts that the room's lobby table equals the native table.
      */
     void assertSameTable() {
-        ScrRoomTestUtils.assertSameTable(this.nativeTable, this.rules.getTable().createTable(this.room));
+        ScrRoomTestUtils.assertSameTable(this.nativeTable, this.table.createTable(this.room));
     }
 }

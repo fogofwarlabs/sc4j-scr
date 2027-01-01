@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.session;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
@@ -11,12 +12,11 @@ import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayCommandIds;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayFile;
+import org.fogofwarlabs.sc4j.scr.game.ai.ComputerPlayerPhase;
+import org.fogofwarlabs.sc4j.scr.game.combat.ProjectilePhase;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameFrame;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
-import org.fogofwarlabs.sc4j.scr.game.player.Player;
-import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
-import org.fogofwarlabs.sc4j.scr.game.player.ProductionStatistics;
-import org.fogofwarlabs.sc4j.scr.game.player.UnitAccounting;
+import org.fogofwarlabs.sc4j.scr.game.player.*;
 import org.fogofwarlabs.sc4j.scr.game.replay.ReplayRuntime;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.MeleeGameSetup;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
@@ -25,7 +25,9 @@ import org.fogofwarlabs.sc4j.scr.game.state.GameRulesVersion;
 import org.fogofwarlabs.sc4j.scr.game.terrain.MapTileFlags;
 import org.fogofwarlabs.sc4j.scr.game.test.GameTestResources;
 import org.fogofwarlabs.sc4j.scr.game.test.RunningGameScenario;
+import org.fogofwarlabs.sc4j.scr.game.test.StateHashTestUtils;
 import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerContext;
+import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.ClassicGameInfoRegion;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitPool;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitRegistry;
@@ -43,12 +45,13 @@ import java.util.List;
  * Checks that a saved single-player replay reproduces the live simulation frame by frame.
  */
 final class LiveGameReplayTest {
-    private static final int SIMULATION_HASH_MULTIPLIER = 31;
-    private static final long PLAYER_RESOURCE_HASH_MULTIPLIER = 7L;
-
     private static final int FRAMES = 1500;
     private static final int MAP_SETTINGS_FRAME_COUNT = 600;
     private static final int DETAIL_FRAME_LIMIT = 20;
+    /**
+     * The frames that run after the defeat of a player.
+     */
+    private static final int DEFEAT_FRAMES = 24;
     private static final int GRANTED_MINERALS_THRESHOLD = 9000;
 
     private static final int SELECT_WORKERS_FRAME = 10;
@@ -79,6 +82,12 @@ final class LiveGameReplayTest {
      */
     private static final int TEXT_DISCARDED = 0;
     private static final int TEXT_CHEAT = 1;
+
+    /**
+     * The teams option byte of the game information and the written team count.
+     */
+    private static final int TEAMS_ADDRESS = 0x596875;
+    private static final int WRITTEN_TEAMS = 2;
 
     /**
      * The game type of a Use Map Settings game.
@@ -169,7 +178,7 @@ final class LiveGameReplayTest {
 
     /**
      * Hashes the synchronized game state: random generator and its source counters, players, triggers, accounting, statistics, bullets,
-     * tiles, requested game speed and every unit slot.
+     * tiles, requested game speed, every unit slot with the unit lists, and the computer players.
      * <p>
      * Leaves out the replay viewer's progress display, which depends on the header frame count.
      *
@@ -177,13 +186,14 @@ final class LiveGameReplayTest {
      * @return the ordered simulation hash
      */
     private static long computeSimulationHash(@NotNull Game state) {
-        long hash = state.getCurrentFrame();
+        StateHash hash = new StateHash();
 
-        hash = hash * SIMULATION_HASH_MULTIPLIER + state.getRandom().getState();
-        hash = hash * SIMULATION_HASH_MULTIPLIER + state.getRandom().getTotalRandomCounts();
+        hash.mix(state.getCurrentFrame());
+        hash.mix(state.getRandom().getState());
+        hash.mixLong(state.getRandom().getTotalRandomCounts());
 
         for (int source = 0; source < LcgRandom.SOURCE_COUNT; source++) {
-            hash = hash * SIMULATION_HASH_MULTIPLIER + state.getRandom().getCallCount(source);
+            hash.mix(state.getRandom().getCallCount(source));
         }
 
         for (int player = 0; player < PlayerTable.PLAYER_SLOTS; player++) {
@@ -191,58 +201,57 @@ final class LiveGameReplayTest {
 
             Assertions.assertNotNull(slotPlayer);
 
-            hash = hash * SIMULATION_HASH_MULTIPLIER + slotPlayer.getMinerals();
-            hash = hash * SIMULATION_HASH_MULTIPLIER + slotPlayer.getGas();
-            hash = hash * SIMULATION_HASH_MULTIPLIER + slotPlayer.getVictoryState();
+            hash.mix(slotPlayer.getMinerals());
+            hash.mix(slotPlayer.getGas());
+            hash.mix(slotPlayer.getVictoryState());
         }
 
         ScrTriggerContext triggers = state.getTriggerContext();
 
         Assertions.assertNotNull(triggers);
 
-        hash = hash * SIMULATION_HASH_MULTIPLIER + triggers.getElapsedClockTicks();
+        hash.mix(triggers.getElapsedClockTicks());
 
         UnitAccounting accounting = state.getPlayerTable().getUnitAccounting();
 
         Assertions.assertNotNull(accounting);
 
-        StateHash accountingHash = new StateHash();
-
-        accounting.contributeStateHash(accountingHash, StateScope.MACHINE);
-
-        hash = hash * SIMULATION_HASH_MULTIPLIER + accountingHash.getValue();
+        accounting.contributeStateHash(hash, StateScope.MACHINE);
 
         ProductionStatistics statistics = state.getPlayerTable().getProductionStatistics();
 
         Assertions.assertNotNull(statistics);
 
-        hash = hash * SIMULATION_HASH_MULTIPLIER + statistics.computeStateHash(0);
+        statistics.contributeStateHash(hash);
 
+        contributeProjectiles(hash, state);
+
+        for (int tile = 0; tile < state.getMap().getTileFlagCount(); tile++) {
+            hash.mix(state.getMap().getTileFlags(tile) & ~MapTileFlags.TEMPORARY_CREEP);
+        }
+
+        hash.mix(state.getRequestedGameSpeed());
+
+        state.getEngineGame().getPool(Unit.KIND).contributeStateHash(hash, StateScope.SHARED);
+        state.getUnitSystem().contributeStateHash(hash, StateScope.SHARED);
+
+        ComputerPlayerPhase computerPlayers = state.getComputerPlayerPhase();
+
+        if (computerPlayers != null) {
+            computerPlayers.contributeStateHash(hash);
+        }
+
+        return hash.getValue();
+    }
+
+    private static void contributeProjectiles(@NotNull StateHash hash, @NotNull Game state) {
         GameFrame frame = state.getFrame();
 
         Assertions.assertNotNull(frame);
 
-        hash = hash * SIMULATION_HASH_MULTIPLIER + frame.getProjectiles().computeStateHash(0);
+        frame.getProjectiles().contributeStateHash(hash);
 
-        for (int tile = 0; tile < state.getMap().getTileFlagCount(); tile++) {
-            hash = hash * SIMULATION_HASH_MULTIPLIER + (state.getMap().getTileFlags(tile) & ~MapTileFlags.TEMPORARY_CREEP);
-        }
-
-        hash = hash * SIMULATION_HASH_MULTIPLIER + state.getRequestedGameSpeed();
-
-        UnitPool pool = state.getUnitSystem().getUnitPool();
-
-        Assertions.assertNotNull(pool);
-
-        hash = hash * SIMULATION_HASH_MULTIPLIER + pool.getAllocatedCount();
-
-        for (int index = 1; index <= pool.getCapacity(); index++) {
-            hash = hash * SIMULATION_HASH_MULTIPLIER + pool.getGeneration(index);
-            hash = hash * SIMULATION_HASH_MULTIPLIER + (pool.isAllocated(index) ? 1 : 0);
-            hash = pool.getUnit(index).computeStateHash((int) hash);
-        }
-
-        return hash;
+        state.getEngineGame().getPool(ProjectilePhase.Bullet.KIND).contributeStateHash(hash, StateScope.SHARED);
     }
 
     /**
@@ -256,74 +265,68 @@ final class LiveGameReplayTest {
 
         text.append("rng=").append(state.getRandom().getState()).append('/').append(state.getRandom().getTotalRandomCounts());
 
-        long players = 0;
+        StateHash players = new StateHash();
 
         for (int player = 0; player < PlayerTable.PLAYER_SLOTS; player++) {
             Player slotPlayer = state.getPlayerTable().getPlayer(player);
 
             Assertions.assertNotNull(slotPlayer);
 
-            long resourceContribution = slotPlayer.getMinerals() * PLAYER_RESOURCE_HASH_MULTIPLIER;
-
-            players = players * SIMULATION_HASH_MULTIPLIER + resourceContribution + slotPlayer.getVictoryState();
+            players.mix(slotPlayer.getMinerals());
+            players.mix(slotPlayer.getVictoryState());
         }
 
-        text.append(" players=").append(players);
+        text.append(" players=").append(players.getValue());
         text.append(" trig=");
 
         ScrTriggerContext triggers = state.getTriggerContext();
 
         Assertions.assertNotNull(triggers);
 
-        text.append(triggers.computeStateHash(0));
+        text.append(StateHashTestUtils.compute(triggers::contributeStateHash, StateScope.SHARED));
         text.append(" acc=");
 
         UnitAccounting accounting = state.getPlayerTable().getUnitAccounting();
 
         Assertions.assertNotNull(accounting);
 
-        StateHash accountingHash = new StateHash();
-
-        accounting.contributeStateHash(accountingHash, StateScope.MACHINE);
-
-        text.append(accountingHash.getValue());
+        text.append(StateHashTestUtils.compute(accounting::contributeStateHash, StateScope.MACHINE));
         text.append(" reg=");
 
         UnitRegistry registry = state.getUnitRegistrySystem().getRegistry();
 
         Assertions.assertNotNull(registry);
 
-        text.append(registry.computeStateHash(0));
+        text.append(StateHashTestUtils.compute(registry::contributeStateHash));
         text.append(" stat=");
 
         ProductionStatistics statistics = state.getPlayerTable().getProductionStatistics();
 
         Assertions.assertNotNull(statistics);
 
-        text.append(statistics.computeStateHash(0));
+        text.append(StateHashTestUtils.compute(statistics::contributeStateHash));
         text.append(" proj=");
+        text.append(StateHashTestUtils.compute(hash -> contributeProjectiles(hash, state)));
 
-        GameFrame frame = state.getFrame();
-
-        Assertions.assertNotNull(frame);
-
-        text.append(frame.getProjectiles().computeStateHash(0));
-
-        long tiles = 0;
+        StateHash tiles = new StateHash();
 
         for (int tile = 0; tile < state.getMap().getTileFlagCount(); tile++) {
-            tiles = tiles * SIMULATION_HASH_MULTIPLIER + (state.getMap().getTileFlags(tile) & ~MapTileFlags.TEMPORARY_CREEP);
+            tiles.mix(state.getMap().getTileFlags(tile) & ~MapTileFlags.TEMPORARY_CREEP);
         }
 
-        text.append(" tiles=").append(tiles);
+        text.append(" tiles=").append(tiles.getValue());
 
         UnitPool pool = state.getUnitSystem().getUnitPool();
 
         Assertions.assertNotNull(pool);
 
+        text.append(" units=").append(StateHashTestUtils.compute(state.getEngineGame().getPool(Unit.KIND)::contributeStateHash, StateScope.SHARED));
+
         for (int index = 1; index <= pool.getCapacity(); index++) {
             if (pool.isAllocated(index)) {
-                text.append(" u").append(index).append('=').append(pool.getUnit(index).computeStateHash(0));
+                long unitHash = StateHashTestUtils.compute(pool.getUnit(index)::contributeStateHash, StateScope.SHARED);
+
+                text.append(" u").append(index).append('=').append(unitHash);
             }
         }
 
@@ -388,6 +391,43 @@ final class LiveGameReplayTest {
     }
 
     /**
+     * Writes the teams option of a running game as a map does, then removes its computer from play.
+     *
+     * @param runtime the started runtime of the game
+     */
+    private static void defeatComputer(@NotNull ReplayRuntime runtime) {
+        Game game = runtime.getGame();
+        byte[] information = game.getGameContext().getGameInformation();
+
+        Assertions.assertNotNull(information);
+
+        new ClassicGameInfoRegion(information, game, game.getTriggerContext()).writeByte(TEAMS_ADDRESS - ClassicGameInfoRegion.BASE, WRITTEN_TEAMS);
+
+        for (int slot = 0; slot < PlayerTable.PLAYABLE_PLAYER_SLOTS; slot++) {
+            int player = slot;
+
+            if (game.getPlayerTable().requirePlayer(player).getType() == PlayerTypes.COMPUTER) {
+                RunningGameScenario.runInCommandDispatch(runtime,
+                                                         () -> game.getPlayerDeparture().removePlayer(player, RunningGameScenario.INSTRUCTION_LIMIT));
+
+                return;
+            }
+        }
+
+        Assertions.fail("The game must have a computer.");
+    }
+
+    private static @NotNull List<@NotNull Integer> readPlayerTypes(@NotNull ReplayRuntime runtime) {
+        List<Integer> types = new ArrayList<>();
+
+        for (int player = 0; player < PlayerTable.PLAYER_SLOTS; player++) {
+            types.add(runtime.getGame().getPlayerTable().requirePlayer(player).getType());
+        }
+
+        return types;
+    }
+
+    /**
      * Writes the low integer bits as two little-endian bytes.
      *
      * @param data   the destination bytes
@@ -417,7 +457,7 @@ final class LiveGameReplayTest {
     void saved_replay_reproduces_scripted_live_melee_game_frame_by_frame() throws IOException {
         byte[] mapData = LiveSessionScenario.readBottleneckScenario();
 
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             MeleeGameSetup setup = new MeleeGameSetup(mapData, PLAYER_NAME, ScrRaceIds.TERRAN, 0, new int[]{ScrRaceIds.RANDOM}, GameSpeed.FASTEST);
             LiveGame game = new LiveGame(setup, GAME_SEED);
             ReplayRuntime live = ReplayRuntime.createLiveGame(game.getReplay(), ChkFile.parseTolerant(mapData), gameData,
@@ -502,13 +542,63 @@ final class LiveGameReplayTest {
 
     @RequiresInstallation
     @Test
+    void replay_of_a_single_player_game_with_a_written_teams_option_keeps_the_rules_of_the_live_game() throws IOException {
+        byte[] mapData = ReplayFile.parse(GameTestResources.readAllBytes(GameTestResources.REPLAY_TERRAN_VS_COMPUTER)).getMapData();
+
+        Assertions.assertNotNull(mapData);
+
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
+            MeleeGameSetup setup = new MeleeGameSetup(mapData, PLAYER_NAME, ScrRaceIds.TERRAN, 0, new int[]{ScrRaceIds.ZERG}, GameSpeed.FASTEST);
+            LiveGame game = new LiveGame(setup, GAME_SEED);
+            ReplayRuntime live = ReplayRuntime.createLiveGame(game.getReplay(), ChkFile.parseTolerant(mapData), gameData,
+                                                              game.getLocalPlayer(),
+                                                              RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT,
+                                                              RunningGameScenario.INSTRUCTION_LIMIT);
+
+            live.start(0);
+
+            Assertions.assertNull(live.getFailure());
+
+            defeatComputer(live);
+
+            for (int frame = 0; frame < DEFEAT_FRAMES; frame++) {
+                game.exchangeTurn(live.getGame().getCurrentFrame());
+
+                Assertions.assertTrue(live.step(GameSpeed.FASTEST_DURATION));
+            }
+
+            ReplayFile saved = ReplayFile.parse(game.writeReplay(live.getGame().getCurrentFrame(), 0));
+            ReplayRuntime playback = new ReplayRuntime(saved, ChkFile.parseTolerant(mapData), gameData,
+                                                       RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT,
+                                                       RunningGameScenario.INSTRUCTION_LIMIT);
+
+            playback.start(0);
+
+            Assertions.assertNull(playback.getFailure());
+
+            defeatComputer(playback);
+
+            for (int frame = 0; frame < DEFEAT_FRAMES; frame++) {
+                Assertions.assertTrue(playback.step(GameSpeed.FASTEST_DURATION));
+            }
+
+            Assertions.assertFalse(live.getGame().isTeamGame());
+            Assertions.assertFalse(playback.getGame().isTeamGame());
+            Assertions.assertEquals(PlayerTypes.HUMAN, live.getGame().getPlayerTable().requirePlayer(game.getLocalPlayer()).getType());
+            Assertions.assertEquals(readPlayerTypes(live), readPlayerTypes(playback));
+            Assertions.assertEquals(computeSimulationHash(live.getGame()), computeSimulationHash(playback.getGame()));
+        }
+    }
+
+    @RequiresInstallation
+    @Test
     void use_map_settings_live_game_replays_identically() throws IOException {
         Path recording = GameTestResources.getPath(GameTestResources.REPLAY_UMS_SURVIVAL);
         byte[] mapData = ReplayFile.parse(Files.readAllBytes(recording)).getMapData();
 
         Assertions.assertNotNull(mapData);
 
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             MeleeGameSetup setup = MeleeGameSetup.createUseMapSettings(mapData, PLAYER_NAME, ScrRaceIds.TERRAN, 0, GameSpeed.FASTEST);
             LiveGame game = new LiveGame(setup, GAME_SEED);
 

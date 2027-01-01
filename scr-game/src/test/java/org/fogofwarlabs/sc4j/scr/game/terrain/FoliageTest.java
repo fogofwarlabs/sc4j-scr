@@ -1,11 +1,13 @@
 package org.fogofwarlabs.sc4j.scr.game.terrain;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.fogofwarlabs.sc4j.scr.game.test.GameTestResources;
+import org.fogofwarlabs.sc4j.scr.game.test.StateHashTestUtils;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
@@ -42,10 +44,9 @@ final class FoliageTest {
      */
     private static final int NAN_FOOTPRINT_HEIGHT_BITS = 0x7FA12345;
     /**
-     * The number of definitions of the mutated definition input and the seed of the state hashes compared across its mutation.
+     * The number of definitions of the mutated definition input.
      */
     private static final int MUTATED_DEFINITION_COUNT = 2;
-    private static final int STATE_HASH_SEED = 123;
 
     /**
      * The map width and the blocked foliage flag of the installed foliage cases.
@@ -111,11 +112,11 @@ final class FoliageTest {
 
         Assertions.assertFalse(foliage.isInitializationActive());
 
-        int finishedHash = foliage.computeStateHash(0);
+        long finishedHash = StateHashTestUtils.compute(foliage::contributeStateHash);
 
         foliage.markResourceFootprint(0, 0, 0, 0);
 
-        Assertions.assertEquals(finishedHash, foliage.computeStateHash(0));
+        Assertions.assertEquals(finishedHash, StateHashTestUtils.compute(foliage::contributeStateHash));
     }
 
     @Test
@@ -131,19 +132,19 @@ final class FoliageTest {
         source.putInt(FOOTPRINT_HEIGHT_OFFSET, NAN_FOOTPRINT_HEIGHT_BITS);
 
         Foliage foliage = new Foliage(MEDIUM_MAP_WIDTH, definitions);
-        int previousHash = foliage.computeStateHash(STATE_HASH_SEED);
+        long previousHash = StateHashTestUtils.compute(foliage::contributeStateHash);
 
         Arrays.fill(definitions, (byte) 0);
         foliage.markResourceFootprint(0, 0, 1, 1);
 
         Assertions.assertEquals(0, foliage.getFlags(0));
-        Assertions.assertEquals(previousHash, foliage.computeStateHash(STATE_HASH_SEED));
+        Assertions.assertEquals(previousHash, StateHashTestUtils.compute(foliage::contributeStateHash));
     }
 
     @RequiresInstallation
     @Test
     void create_foliage_should_return_cleared_context_for_every_installed_tileset() throws IOException {
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             for (int tileset = 0; tileset < TerrainTileset.TILESET_COUNT; tileset++) {
                 Foliage foliage = gameData.createFoliage(FOLIAGE_MAP_WIDTH, tileset);
 
@@ -162,7 +163,7 @@ final class FoliageTest {
     @RequiresInstallation
     @Test
     void matches_native_foliage_population_cases() throws IOException {
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             byte[] fixture = GameTestResources.readNativeCapture(GameTestResources.CAPTURE_FOLIAGE_POPULATION);
             ByteBuffer cases = ByteBuffer.wrap(fixture).order(ByteOrder.LITTLE_ENDIAN);
             int caseCount = cases.getInt();

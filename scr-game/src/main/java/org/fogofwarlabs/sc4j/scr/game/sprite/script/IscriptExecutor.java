@@ -719,9 +719,7 @@ public final class IscriptExecutor {
                     throw Exceptions.newIllegalStateException("The native sprite has no owning pool.");
                 }
 
-                if (!pool.recycleEmptySprite(sprite, this.game.getMap().getHeight())) {
-                    return false;
-                }
+                pool.recycleEmptySprite(sprite);
             }
 
             image = nextImage;
@@ -940,7 +938,7 @@ public final class IscriptExecutor {
 
             this.game.getSelectionImages().updateFlash(sprite, sprite.getOwner());
 
-            int unitType = spriteEffect.getLife() & WORD_MASK;
+            int unitType = spriteEffect.getRememberedUnitTypeId();
             int boxWidth = (short) this.game.requireGameData().getUnitTypes().getPlacementWidth(unitType);
             int boxHeight = (short) this.game.requireGameData().getUnitTypes().getPlacementHeight(unitType);
             int firstColumn = (short) (((short) sprite.getX() - boxWidth / PLACEMENT_BOX_CENTER_DIVISOR) / TerrainTileset.TILE_SIZE);
@@ -967,9 +965,7 @@ public final class IscriptExecutor {
 
                 sprite.clearImages();
 
-                if (!spritePool.recycleEmptySprite(sprite, map.getHeight())) {
-                    throw Exceptions.newUnsupportedOperationException("Native fog sprite retirement references an unrepresented row.");
-                }
+                spritePool.recycleEmptySprite(sprite);
 
                 secondaryPool.recycle(spriteEffect);
             }
@@ -1047,7 +1043,8 @@ public final class IscriptExecutor {
      * Allocates and initializes a sprite.
      * <p>
      * A position outside the map or no free slot for the main image frees the slot again and returns {@code null}. The main image runs its Init
-     * script before the sprite takes the dimensions of its GRP, registers with the value {@code 0} and joins the row list of its position.
+     * script before the sprite takes the dimensions of its GRP, registers with the value {@code 0} and joins the row list of its position. A map
+     * whose height the game changed to {@code 0} has no row: the sprite keeps its slot in no row list, and the result is {@code null}.
      *
      * @param spriteType       the {@code sprites.dat} index
      * @param positionX        the horizontal coordinate, truncated to an unsigned WORD
@@ -1055,7 +1052,7 @@ public final class IscriptExecutor {
      * @param owner            the owner byte
      * @param unit             the active unit context, or {@code null}
      * @param instructionLimit the shared limit for image Init
-     * @return the initialized sprite, or {@code null} on allocation or bounds failure
+     * @return the initialized sprite, or {@code null} on allocation or bounds failure or without a row
      * @throws IllegalArgumentException if the limit is not positive
      * @throws NullPointerException     if the world was built without game data
      * @throws IllegalStateException    if the sprite pool is missing, sprite initialization leaves no graphics or the sprite row lies outside the row lists
@@ -1078,8 +1075,7 @@ public final class IscriptExecutor {
         positionX &= WORD_MASK;
         positionY &= WORD_MASK;
 
-        if (positionX >= this.game.getMap().getWidth() * TerrainTileset.TILE_SIZE ||
-            positionY >= this.game.getMap().getHeight() * TerrainTileset.TILE_SIZE) {
+        if (positionX >= this.game.getMap().getPixelWidth() || positionY >= this.game.getMap().getPixelHeight()) {
             pool.recycleFailedInitialization(sprite);
 
             return null;
@@ -1110,13 +1106,13 @@ public final class IscriptExecutor {
         sprite.setNativeDimensions(graphics.getWidth(), graphics.getHeight());
         pool.register(sprite, 0);
 
-        int rowIndex = SpritePool.decodeRow(positionY, this.game.getMap().getHeight());
+        int mapHeight = this.game.getMap().getHeight();
 
-        if (rowIndex >= GameMap.MAXIMUM_DIMENSION) {
-            throw Exceptions.newIllegalStateException("The sprite row {0} is outside the native row lists.", rowIndex);
+        if (mapHeight == 0) {
+            return null;
         }
 
-        pool.attachToRow(sprite, rowIndex);
+        pool.attachToRow(sprite, SpritePool.decodeRow(positionY, mapHeight));
 
         return sprite;
     }
@@ -1128,7 +1124,7 @@ public final class IscriptExecutor {
      * @param source           the original sprite whose image list is copied in reverse order
      * @param instructionLimit the instruction budget for the initial sprite construction
      * @return the copied sprite, or {@code null} on allocation failure
-     * @throws IllegalStateException if the image or sprite pool is missing, or a copy whose image allocation failed cannot leave its row
+     * @throws IllegalStateException if the image or sprite pool is missing
      */
     public @Nullable Sprite copyFogSprite(@NotNull Sprite source, int instructionLimit) {
         Sprite destination = this.createSprite(source.getSpriteTypeId(), source.getX(), source.getY(), source.getOwner(), null, instructionLimit);
@@ -1167,9 +1163,7 @@ public final class IscriptExecutor {
 
                 destination.clearImages();
 
-                if (!spritePool.recycleEmptySprite(destination, this.game.getMap().getHeight())) {
-                    throw Exceptions.newIllegalStateException("Fog sprite copying could not unlink its sprite row.");
-                }
+                spritePool.recycleEmptySprite(destination);
 
                 return null;
             }
@@ -1793,6 +1787,8 @@ public final class IscriptExecutor {
             image.setFlags(image.getFlags() | SpriteImage.FLAG_USES_SPECIAL_OFFSET);
             this.updateSpecialOffset(image);
         }
+
+        this.game.getInterfaceLink().requestDisplayRefresh();
     }
 
     /**

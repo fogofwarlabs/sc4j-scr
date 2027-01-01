@@ -176,6 +176,7 @@ public final class UnitTraining {
 
                 producer.setCurrentBuildUnit(null);
                 producer.setSecondaryOrderState(TRAINING_STATE_START);
+                this.game.getInterfaceLink().requestDisplayRefresh();
 
                 return;
             }
@@ -207,6 +208,7 @@ public final class UnitTraining {
 
             producer.setCurrentBuildUnit(null);
             producer.setSecondaryOrderState(TRAINING_STATE_START);
+            this.game.getInterfaceLink().requestDisplayRefresh();
 
             this.game.getScrEvents().notifyUnitProduced(producer, worker);
         }

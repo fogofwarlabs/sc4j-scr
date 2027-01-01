@@ -98,11 +98,11 @@ public final class SyncSample implements Sample {
         }
 
         if (visibilityRows.length != VISIBILITY_ROWS_BYTES) {
-            throw Exceptions.newIllegalArgumentException("Invalid blockE77C90 block size: {0}", visibilityRows.length);
+            throw Exceptions.newIllegalArgumentException("Invalid visibility rows block size: {0}", visibilityRows.length);
         }
 
         if (spriteVector.length != SPRITE_VECTOR_BYTES) {
-            throw Exceptions.newIllegalArgumentException("Invalid blockE76C70 block size: {0}", spriteVector.length);
+            throw Exceptions.newIllegalArgumentException("Invalid sprite vector block size: {0}", spriteVector.length);
         }
 
         if (vision.length != VISION_BYTES) {

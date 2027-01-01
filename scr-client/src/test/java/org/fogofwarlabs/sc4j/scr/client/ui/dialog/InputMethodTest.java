@@ -1,8 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.client.ui.dialog;
 
-import org.fogofwarlabs.sc4j.engine.client.host.NoTextInputMethod;
 import org.fogofwarlabs.sc4j.engine.client.host.TextComposition;
-import org.fogofwarlabs.sc4j.engine.client.host.TextCompositionListener;
 import org.fogofwarlabs.sc4j.engine.client.host.TextInputMethod;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.platform.HeadlessTextInputMethod;
@@ -17,14 +15,16 @@ import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
- * Verifies the input language mapping of keyboard layout locales, the language marks, the unbound input method, the caret of a composition in
- * an edit control, a composition while no edit control takes text, the text input state and the composition a dialog hands its text input
- * edit control.
+ * Verifies the input language mapping of keyboard layout locales, the input language of the window's input method, the language marks, the
+ * caret of a composition in an edit text, the edit text a composition belongs to, a refused character and the composition a dialog passes to
+ * its text input edit control.
  */
 final class InputMethodTest {
     private static final int NO_LANGUAGE = 0;
@@ -55,74 +55,15 @@ final class InputMethodTest {
     private static final @NotNull String KANA = "かな";
 
     /**
-     * The edit control of the dialog that hands it its composition, its rectangle and the dialog's size.
+     * The edit controls of the dialog that passes them its composition, their rectangle and the dialog's size.
      */
     private static final int EDIT_CONTROL = 1;
+    private static final int OTHER_EDIT_CONTROL = 2;
     private static final int EDIT_CONTROL_LEFT = 10;
     private static final int EDIT_CONTROL_TOP = 10;
     private static final int EDIT_CONTROL_WIDTH = 100;
     private static final int EDIT_CONTROL_HEIGHT = 20;
     private static final int DIALOG_SIZE = 200;
-
-    /**
-     * A Korean input method that is always on; the client keeps its composition listener.
-     */
-    private static final class KoreanTextInputMethod implements TextInputMethod {
-        @Override
-        public boolean isEnabled() {
-            return true;
-        }
-
-        @Override
-        public void setEnabled(boolean enabled) {
-        }
-
-        @Override
-        public void setListener(@Nullable TextCompositionListener listener) {
-        }
-
-        @Override
-        public @Nullable Locale getCompositionLocale() {
-            return Locale.KOREA;
-        }
-
-        @Override
-        public void cancelComposition() {
-        }
-    }
-
-    /**
-     * Sends the composition's key presses and characters to an edit text.
-     */
-    private static final class EditSink implements InputMethod.Sink {
-        private final @NotNull EditText edit;
-
-        private EditSink(@NotNull EditText edit) {
-            this.edit = edit;
-        }
-
-        @Override
-        public void onKeyEvent(@NotNull InputEvent event) {
-            if (event.getType() != InputEvent.Type.KEY_PRESSED) {
-                return;
-            }
-
-            switch (event.getKey()) {
-                case LEFT -> this.edit.press(TextEditKey.LEFT, TIME);
-                case RIGHT -> this.edit.press(TextEditKey.RIGHT, TIME);
-                case BACKSPACE -> this.edit.press(TextEditKey.BACKSPACE, TIME);
-                default -> {
-                }
-            }
-        }
-
-        @Override
-        public void onCharacterTyped(int codePoint) {
-            if (!this.edit.type(codePoint, TIME)) {
-                InputMethod.rejectInsertion();
-            }
-        }
-    }
 
     private static @NotNull EditText createEdit(@NotNull String text) {
         EditText edit = new EditText("", MAXIMUM_LENGTH, "");
@@ -132,38 +73,76 @@ final class InputMethodTest {
         return edit;
     }
 
+    private static @NotNull InputMethod createInputMethod(@NotNull EditText edit) {
+        return createInputMethod(new HeadlessTextInputMethod(), List.of(edit));
+    }
+
     /**
-     * Binds a Korean input method that types into an edit text, with text input on.
+     * Creates an input method that types into the last edit text of a list.
      *
-     * @param edit the edit text the input method types into
-     * @return the bound input method
+     * @param method the window's input method
+     * @param edits  the edit texts, the one that takes text last
+     * @return the input method
      */
-    private static @NotNull InputMethod install(@NotNull EditText edit) {
-        InputMethod method = InputMethod.install(new KoreanTextInputMethod(), new EditSink(edit));
+    private static @NotNull InputMethod createInputMethod(@NotNull TextInputMethod method, @NotNull List<@NotNull EditText> edits) {
+        AtomicReference<@Nullable InputMethod> created = new AtomicReference<>();
+        InputMethod inputMethod = new InputMethod(() -> method, event -> {
+            InputMethod typing = created.get();
+            EditText edit = edits.getLast();
 
-        InputMethod.setTextInput(true);
+            Assertions.assertNotNull(typing);
 
-        return method;
+            if (event.getType() == InputEvent.Type.CHARACTER_TYPED && !edit.type(event.getCodePoint(), TIME)) {
+                typing.rejectInsertion();
+            }
+
+            if (event.getType() != InputEvent.Type.KEY_PRESSED) {
+                return;
+            }
+
+            switch (event.getKey()) {
+                case LEFT -> edit.press(TextEditKey.LEFT, TIME);
+                case RIGHT -> edit.press(TextEditKey.RIGHT, TIME);
+                case BACKSPACE -> edit.press(TextEditKey.BACKSPACE, TIME);
+                default -> {
+                }
+            }
+        });
+
+        created.set(inputMethod);
+
+        return inputMethod;
     }
 
-    private static boolean change(@NotNull TextComposition composition) {
-        return InputMethod.handleComposition(InputEvent.createCompositionChanged(composition));
+    private static @NotNull TextComposition createComposition(@NotNull String text) {
+        return new TextComposition(text, 0, 0, 0);
     }
 
-    private static boolean commit(@NotNull String text) {
-        return InputMethod.handleComposition(InputEvent.createCompositionCommitted(text));
+    private static @NotNull ControlDefinition createEditDefinition(int id) {
+        return ScrDialogControlUtils.createControl(ScrControlKinds.of(ScrControlType.EDITTEXT), id,
+                                                   EDIT_CONTROL_LEFT, EDIT_CONTROL_TOP, EDIT_CONTROL_WIDTH, EDIT_CONTROL_HEIGHT,
+                                                   Set.of("WS_VISIBLE"), "", List.of());
     }
 
     /**
      * Draws a focused edit control with the shared edit draw.
      *
-     * @param edit the edit text to draw
+     * @param edit        the edit text to draw
+     * @param inputMethod the input method whose composition is drawn
      * @return the drawn edit text, caret included
      */
-    private static @NotNull String drawEditText(@NotNull EditText edit) {
+    private static @NotNull String drawEditText(@NotNull EditText edit, @NotNull InputMethod inputMethod) {
         RecordingDialogPainter painter = new RecordingDialogPainter();
 
-        ControlPainterUtils.drawEditText(painter, FONT_SLOT, edit, EditText.ScrollMode.CARET, 0, 0, EDIT_RIGHT, EDIT_HEIGHT, EDIT_RIGHT, true,
+        ControlPainterUtils.drawEditText(painter,
+                                         FONT_SLOT,
+                                         edit,
+                                         inputMethod,
+                                         EditText.ScrollMode.CARET,
+                                         0, 0,
+                                         EDIT_RIGHT, EDIT_HEIGHT,
+                                         EDIT_RIGHT,
+                                         true,
                                          EditTextStyle.CLASSIC);
 
         // The language mark is drawn first, the edit text second.
@@ -201,140 +180,147 @@ final class InputMethodTest {
     }
 
     @Test
+    void get_input_language_should_follow_the_input_method_of_the_window() {
+        HeadlessTextInputMethod method = new HeadlessTextInputMethod();
+        InputMethod inputMethod = createInputMethod(method, List.of(createEdit("")));
+
+        method.setCompositionLocale(Locale.KOREA);
+
+        Assertions.assertEquals(NO_LANGUAGE, inputMethod.getInputLanguage(), "text input is off");
+
+        method.setEnabled(true);
+
+        Assertions.assertEquals(KOREAN, inputMethod.getInputLanguage());
+
+        method.setCompositionLocale(null);
+
+        Assertions.assertEquals(NO_LANGUAGE, inputMethod.getInputLanguage(), "the input method is in alphanumeric mode");
+        Assertions.assertEquals(NO_LANGUAGE, new InputMethod(() -> null, event -> {
+        }).getInputLanguage(), "there is no window");
+    }
+
+    @Test
     void composition_without_clauses_should_keep_the_caret_after_its_text() {
         EditText edit = createEdit("ab");
+        InputMethod inputMethod = createInputMethod(edit);
 
-        install(edit);
+        inputMethod.showComposition(edit, createComposition(HANGUL_INITIAL));
+        inputMethod.showComposition(edit, createComposition(HANGUL_SYLLABLE));
 
-        try {
-            Assertions.assertTrue(change(new TextComposition(HANGUL_INITIAL, 0, 0, 0)));
-            Assertions.assertTrue(change(new TextComposition(HANGUL_SYLLABLE, 0, 0, 0)));
+        Assertions.assertEquals("ab" + HANGUL_SYLLABLE, edit.getText());
+        Assertions.assertEquals(3, edit.getCaret());
+        Assertions.assertEquals("ab" + HANGUL_SYLLABLE + EditText.CARET, drawEditText(edit, inputMethod));
+        Assertions.assertNull(inputMethod.getCompositionClause(edit));
 
-            Assertions.assertEquals("ab" + HANGUL_SYLLABLE, edit.getText());
-            Assertions.assertEquals(3, edit.getCaret());
-            Assertions.assertEquals("ab" + HANGUL_SYLLABLE + EditText.CARET, drawEditText(edit));
-            Assertions.assertNull(InputMethod.getCompositionClause());
+        // The committed syllable stays and the next composition follows it.
+        inputMethod.commitComposition(edit, HANGUL_SYLLABLE);
+        inputMethod.showComposition(edit, createComposition(HANGUL_INITIAL));
 
-            // The committed syllable stays and the next composition follows it.
-            Assertions.assertTrue(commit(HANGUL_SYLLABLE));
-            Assertions.assertTrue(change(new TextComposition(HANGUL_INITIAL, 0, 0, 0)));
-
-            Assertions.assertEquals("ab" + HANGUL_SYLLABLE + HANGUL_INITIAL, edit.getText());
-            Assertions.assertEquals(4, edit.getCaret());
-            Assertions.assertEquals("ab" + HANGUL_SYLLABLE + HANGUL_INITIAL + EditText.CARET, drawEditText(edit));
-        } finally {
-            InputMethod.install(new NoTextInputMethod(), new EditSink(edit));
-        }
+        Assertions.assertEquals("ab" + HANGUL_SYLLABLE + HANGUL_INITIAL, edit.getText());
+        Assertions.assertEquals(4, edit.getCaret());
+        Assertions.assertEquals("ab" + HANGUL_SYLLABLE + HANGUL_INITIAL + EditText.CARET, drawEditText(edit, inputMethod));
     }
 
     @Test
     void composition_with_clauses_should_move_the_caret_to_its_cursor() {
         EditText edit = createEdit("ab");
-        InputMethod method = install(edit);
+        InputMethod inputMethod = createInputMethod(edit);
 
-        try {
-            Assertions.assertTrue(change(new TextComposition(KANA, 0, KANA.length(), 1)));
+        inputMethod.showComposition(edit, new TextComposition(KANA, 0, KANA.length(), 1));
 
-            Assertions.assertEquals("ab" + KANA, edit.getText());
-            Assertions.assertEquals(3, edit.getCaret());
-            Assertions.assertEquals("ab" + KANA.charAt(0) + EditText.CARET + KANA.charAt(1), drawEditText(edit));
-            Assertions.assertArrayEquals(new int[]{0, KANA.length(), 1}, InputMethod.getCompositionClause());
-            Assertions.assertTrue(method.isComposing());
+        Assertions.assertEquals("ab" + KANA, edit.getText());
+        Assertions.assertEquals(3, edit.getCaret());
+        Assertions.assertEquals("ab" + KANA.charAt(0) + EditText.CARET + KANA.charAt(1), drawEditText(edit, inputMethod));
+        Assertions.assertArrayEquals(new int[]{0, KANA.length(), 1}, inputMethod.getCompositionClause(edit));
+        Assertions.assertTrue(inputMethod.isComposing(edit));
+        Assertions.assertFalse(inputMethod.isComposing(createEdit("")), "another edit text shows no composition");
+        Assertions.assertNull(inputMethod.getCompositionClause(createEdit("")));
 
-            // The next update takes the composition back from its end.
-            Assertions.assertTrue(commit(KANA));
+        // The next update takes the composition back from its end.
+        inputMethod.commitComposition(edit, KANA);
 
-            Assertions.assertEquals("ab" + KANA, edit.getText());
-            Assertions.assertEquals(4, edit.getCaret());
-            Assertions.assertNull(InputMethod.getCompositionClause());
-            Assertions.assertFalse(method.isComposing());
-        } finally {
-            InputMethod.install(new NoTextInputMethod(), new EditSink(edit));
-        }
+        Assertions.assertEquals("ab" + KANA, edit.getText());
+        Assertions.assertEquals(4, edit.getCaret());
+        Assertions.assertNull(inputMethod.getCompositionClause(edit));
+        Assertions.assertFalse(inputMethod.isComposing(edit));
     }
 
     @Test
-    void handle_composition_should_leave_the_edit_text_when_no_edit_control_takes_text() {
-        EditText edit = createEdit("ab");
+    void composition_of_another_edit_text_should_leave_both_texts_as_typed() {
+        EditText first = createEdit("ab");
+        EditText second = createEdit("cd");
+        List<EditText> edits = new ArrayList<>(List.of(first));
+        InputMethod inputMethod = createInputMethod(new HeadlessTextInputMethod(), edits);
 
-        install(edit);
+        inputMethod.showComposition(first, createComposition(HANGUL_SYLLABLE));
+        edits.add(second);
+        inputMethod.showComposition(second, createComposition(HANGUL_INITIAL));
 
-        try {
-            InputMethod.setTextInput(false);
+        Assertions.assertEquals("ab" + HANGUL_SYLLABLE, first.getText());
+        Assertions.assertEquals("cd" + HANGUL_INITIAL, second.getText());
+        Assertions.assertFalse(inputMethod.isComposing(first));
+        Assertions.assertTrue(inputMethod.isComposing(second));
 
-            Assertions.assertFalse(change(new TextComposition(HANGUL_INITIAL, 0, 0, 0)));
-            Assertions.assertFalse(commit(HANGUL_SYLLABLE));
-            Assertions.assertFalse(InputMethod.handleComposition(InputEvent.createCompositionCanceled()));
-            Assertions.assertEquals("ab", edit.getText());
-            Assertions.assertEquals(2, edit.getCaret());
-        } finally {
-            InputMethod.install(new NoTextInputMethod(), new EditSink(edit));
-        }
+        // Ending the composition of the edit text without one leaves the other's.
+        inputMethod.endComposition(first);
+
+        Assertions.assertTrue(inputMethod.isComposing(second));
+
+        inputMethod.endComposition(second);
+        inputMethod.showComposition(second, createComposition(HANGUL_SYLLABLE));
+
+        Assertions.assertEquals("cd" + HANGUL_INITIAL + HANGUL_SYLLABLE, second.getText());
     }
 
     @Test
-    void set_text_input_should_leave_the_input_method_to_the_client() {
+    void refused_character_should_take_the_composition_back_and_cancel_it() {
         HeadlessTextInputMethod method = new HeadlessTextInputMethod();
-        EditText edit = createEdit("");
+        EditText edit = new EditText("", 1, "");
+        InputMethod inputMethod = createInputMethod(method, List.of(edit));
 
-        InputMethod.install(method, new EditSink(edit));
+        inputMethod.showComposition(edit, createComposition(KANA));
 
-        try {
-            InputMethod.setTextInput(true);
-
-            Assertions.assertTrue(InputMethod.isTakingText());
-            Assertions.assertFalse(method.isEnabled());
-
-            // The engine client turns the input method on while a dialog's text input control or the scene takes text.
-            method.setEnabled(true);
-
-            InputMethod.setTextInput(false);
-
-            Assertions.assertFalse(InputMethod.isTakingText());
-            Assertions.assertTrue(method.isEnabled());
-        } finally {
-            InputMethod.install(new NoTextInputMethod(), new EditSink(edit));
-        }
-    }
-
-    @Test
-    void text_input_stays_off_and_language_stays_zero_without_bound_window() {
-        InputMethod.setTextInput(true);
-
-        Assertions.assertEquals(NO_LANGUAGE, InputMethod.getInputLanguage());
-        Assertions.assertNull(InputMethod.getCompositionClause());
+        Assertions.assertEquals("", edit.getText());
+        Assertions.assertFalse(inputMethod.isComposing(edit));
+        Assertions.assertEquals(1, method.getCancelCount());
 
         // A refusal outside a composition update changes nothing.
-        InputMethod.rejectInsertion();
+        inputMethod.rejectInsertion();
+        inputMethod.showComposition(edit, createComposition(HANGUL_SYLLABLE));
 
-        Assertions.assertNull(InputMethod.getCompositionClause());
-
-        InputMethod.setTextInput(false);
+        Assertions.assertEquals(HANGUL_SYLLABLE, edit.getText());
+        Assertions.assertEquals(1, method.getCancelCount());
     }
 
     @Test
-    void handle_input_should_hand_a_composition_to_the_text_input_edit_control() {
-        ControlDefinition control = ScrDialogControlUtils.createControl(ScrControlKinds.of(ScrControlType.EDITTEXT), EDIT_CONTROL,
-                                                                        EDIT_CONTROL_LEFT, EDIT_CONTROL_TOP, EDIT_CONTROL_WIDTH, EDIT_CONTROL_HEIGHT,
-                                                                        Set.of("WS_VISIBLE"), "", List.of());
-        ScrDialog dialog = new ScrDialog(new DialogDefinition("edit", 0, 0, DIALOG_SIZE, DIALOG_SIZE, List.of(control)));
+    void dialog_should_pass_a_composition_to_its_text_input_and_end_it_with_the_focus() {
+        ControlDefinition control = createEditDefinition(EDIT_CONTROL);
+        ControlDefinition other = createEditDefinition(OTHER_EDIT_CONTROL);
+        ScrDialog dialog = new ScrDialog(new DialogDefinition("edit", 0, 0, DIALOG_SIZE, DIALOG_SIZE, List.of(control, other)));
         EditText edit = createEdit("ab");
-        EditControl editControl = dialog.attach(new EditControl(control, edit));
+        InputMethod inputMethod = createInputMethod(edit);
+        EditControl editControl = dialog.attach(new EditControl(control, edit, inputMethod));
+        EditControl otherControl = dialog.attach(new EditControl(other, createEdit(""), inputMethod));
 
-        install(edit);
+        Assertions.assertFalse(dialog.isTakingText());
+        Assertions.assertFalse(dialog.handleInput(InputEvent.createCompositionChanged(createComposition(HANGUL_INITIAL))));
+        Assertions.assertEquals("ab", edit.getText());
 
-        try {
-            Assertions.assertFalse(dialog.isTakingText());
-            Assertions.assertFalse(dialog.handleInput(InputEvent.createCompositionChanged(new TextComposition(HANGUL_INITIAL, 0, 0, 0))));
+        dialog.setTextInput(editControl);
 
-            dialog.setTextInput(editControl);
+        Assertions.assertTrue(dialog.isTakingText());
+        Assertions.assertTrue(dialog.handleInput(InputEvent.createCompositionChanged(createComposition(HANGUL_INITIAL))));
+        Assertions.assertTrue(dialog.handleInput(InputEvent.createCompositionCommitted(HANGUL_SYLLABLE)));
+        Assertions.assertEquals("ab" + HANGUL_SYLLABLE, edit.getText());
 
-            Assertions.assertTrue(dialog.isTakingText());
-            Assertions.assertTrue(dialog.handleInput(InputEvent.createCompositionChanged(new TextComposition(HANGUL_SYLLABLE, 0, 0, 0))));
-            Assertions.assertTrue(dialog.handleInput(InputEvent.createCompositionCommitted(HANGUL_SYLLABLE)));
-            Assertions.assertEquals("ab" + HANGUL_SYLLABLE, edit.getText());
-        } finally {
-            InputMethod.install(new NoTextInputMethod(), new EditSink(edit));
-        }
+        // The focus goes to another edit control and comes back during a composition: the composed character stays.
+        Assertions.assertTrue(dialog.handleInput(InputEvent.createCompositionChanged(createComposition(HANGUL_INITIAL))));
+
+        dialog.setTextInput(otherControl);
+        dialog.setTextInput(editControl);
+
+        Assertions.assertFalse(inputMethod.isComposing(edit));
+        Assertions.assertTrue(dialog.handleInput(InputEvent.createCompositionChanged(createComposition(HANGUL_SYLLABLE))));
+        Assertions.assertEquals("ab" + HANGUL_SYLLABLE + HANGUL_INITIAL + HANGUL_SYLLABLE, edit.getText());
     }
 }

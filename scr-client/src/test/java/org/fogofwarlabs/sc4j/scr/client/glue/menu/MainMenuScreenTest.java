@@ -1,5 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.client.glue.menu;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.beaconlink.api.LinkAccount;
 import org.fogofwarlabs.sc4j.beaconlink.api.community.PlayerStatus;
 import org.fogofwarlabs.sc4j.beaconlink.api.community.RecordingCommunitySession;
@@ -18,7 +20,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
 
 /**
@@ -60,7 +61,7 @@ final class MainMenuScreenTest {
 
         try (BeaconLinkGlueScenario scenario = BeaconLinkGlueScenario.open(install, "enUS", SMALL_WIDTH, SMALL_HEIGHT, GlueCanvas.SD_PREFIX,
                                                                            createCommunity())) {
-            LinkAccount account = scenario.getBeaconLink().getAccount();
+            LinkAccount account = scenario.getBeaconLink().findAccount();
 
             Assertions.assertNotNull(account);
 
@@ -73,10 +74,11 @@ final class MainMenuScreenTest {
 
             Assertions.assertFalse(scenario.isPopupOpen(), "no ID is asked for");
 
-            Path character = ClientLaunchScenario.createLayout(install).getCharacterDirectory().resolve(account.getId() + CharacterFile.EXTENSION);
+            LocalFolder characters = ClientLaunchScenario.createLayout(install).getCharacterDirectory();
+            LocalFile character = characters.getFile(account.getId() + CharacterFile.EXTENSION);
             CharacterFile read = CharacterFile.read(character);
 
-            Assertions.assertTrue(Files.isRegularFile(character), "the campaigns play with the account's character file");
+            Assertions.assertTrue(character.exists(), "the campaigns play with the account's character file");
             Assertions.assertNotNull(read);
             Assertions.assertEquals(BeaconLinkGlueScenario.ACCOUNT_NAME, read.getName());
         }

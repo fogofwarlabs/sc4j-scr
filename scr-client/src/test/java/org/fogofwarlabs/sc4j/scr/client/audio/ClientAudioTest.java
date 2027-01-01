@@ -7,6 +7,7 @@ import org.fogofwarlabs.sc4j.engine.client.lwjgl.LwjglPlatform;
 import org.fogofwarlabs.sc4j.engine.client.video.VideoDecoder;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesException;
+import org.fogofwarlabs.sc4j.scr.client.configuration.OptionStore;
 import org.fogofwarlabs.sc4j.scr.client.configuration.ScrOptions;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -39,7 +40,9 @@ final class ClientAudioTest {
     @Test
     void client_audio_volumes_follow_their_options_with_the_gains_of_sound_settings() throws SettingValuesException {
         int[] volumes = {0, 1, SoundSettings.DEFAULT_MUSIC_VOLUME, SoundSettings.DEFAULT_SOUND_EFFECTS_VOLUME, SoundSettings.MAXIMUM_VOLUME};
-        SettingValues options = SettingValues.ofDefaults(ScrOptions.SCHEMA);
+        OptionStore store = OptionStore.createDefaults();
+        SettingValues options = store.getOptions();
+        SoundSettings settings = new SoundSettings(store);
 
         try (AudioMixer mixer = new AudioMixer(new SilentAudioDevice(() -> 0L))) {
             ClientAudio audio = new ClientAudio(mixer, new LwjglPlatform(VideoDecoder.NONE).getSoundCodecs(), options);
@@ -47,16 +50,12 @@ final class ClientAudioTest {
             VolumeSource effects = audio.getEffectsVolume();
 
             Assertions.assertEquals(ClientAudio.getGain(SoundSettings.DEFAULT_MUSIC_VOLUME), music.getGain(), DELTA, "default music");
-            Assertions.assertEquals(new SoundSettings().getSoundEffectsGain(), effects.getGain(), DELTA, "default sound effects");
+            Assertions.assertEquals(settings.getSoundEffectsGain(), effects.getGain(), DELTA, "default sound effects");
 
             for (int volume : volumes) {
                 for (boolean enabled : new boolean[]{true, false}) {
-                    SoundSettings settings = new SoundSettings();
                     int musicVolume = SoundSettings.MAXIMUM_VOLUME - volume;
                     String values = "sound effects volume " + volume + ", enabled " + enabled;
-
-                    settings.setSoundEffectsVolume(volume);
-                    settings.setSoundEffectsEnabled(enabled);
 
                     // Sets the music options to other values than the sound effects options.
                     options.set(ScrOptions.MUSIC_VOLUME, musicVolume);

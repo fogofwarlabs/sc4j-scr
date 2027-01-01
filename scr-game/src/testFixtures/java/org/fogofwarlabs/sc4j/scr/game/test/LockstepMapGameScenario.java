@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.test;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
 import org.fogofwarlabs.sc4j.engine.lockstep.InMemoryLockstepNetwork;
 import org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer;
 import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
@@ -64,7 +65,7 @@ public final class LockstepMapGameScenario {
      * @throws IOException if the map cannot be read or a game cannot start
      */
     public static @NotNull LockstepMapGameScenario startUseMapSettings(@NotNull GameData gameData, @NotNull Path mapPath, int humanCount, int seed) throws IOException {
-        MpqArchive mapArchive = MpqArchive.open(mapPath);
+        MpqArchive mapArchive = MpqArchive.open(LocalFile.of(mapPath));
         byte[] mapData = mapArchive.readFile(ChkFile.ARCHIVE_ENTRY);
         LobbyResolution.Table table = createTable(ChkFile.parseTolerant(mapData), humanCount);
         List<LockstepPeer> peers = new ArrayList<>();
@@ -208,16 +209,16 @@ public final class LockstepMapGameScenario {
     }
 
     /**
-     * @return the number of Sync records of other peers that did not match a peer's own, summed over every peer
+     * @return the number of desyncs that were detected in the games of every peer so far
      */
-    public int getSyncMismatches() {
-        int mismatches = 0;
+    public int getDesyncCount() {
+        int count = 0;
 
         for (LiveGame live : this.liveGames) {
-            mismatches += live.getSyncMismatches();
+            count += live.getNetworkEvents().getDesyncCount();
         }
 
-        return mismatches;
+        return count;
     }
 
     /**
@@ -268,7 +269,7 @@ public final class LockstepMapGameScenario {
                 throw Exceptions.newIllegalStateException("The game of peer {0} failed: {1}", peer, runtime.getFailure());
             }
 
-            for (ScrGamePlugin plugin : game.getPlugins()) {
+            for (ScrGamePlugin plugin : game.getGamePlugins().getPlugins()) {
                 plugin.onFramePlayed(game.getCurrentFrame());
             }
         }

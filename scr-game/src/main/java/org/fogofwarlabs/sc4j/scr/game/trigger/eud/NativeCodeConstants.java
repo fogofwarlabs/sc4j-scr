@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.trigger.eud;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.ClassicCodeConstantRegion;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -9,8 +10,6 @@ import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Map;
@@ -612,17 +611,17 @@ public final class NativeCodeConstants {
      * @param executable the {@code x86_64/StarCraft.exe} of the installation
      * @return {@code true} if all three loading stages complete, {@code false} otherwise
      */
-    public boolean loadExecutable(@NotNull Path executable) {
+    public boolean loadExecutable(@NotNull LocalFile executable) {
         this.values = null;
 
         try {
-            if (!Files.isRegularFile(executable)) {
+            if (!executable.exists()) {
                 this.reason = "the executable " + executable + " is missing";
 
                 return false;
             }
 
-            byte[] image = Files.readAllBytes(executable);
+            byte[] image = executable.readAllBytes();
 
             this.values        = parse(image);
             this.stormArchives = parseStormArchives(image);

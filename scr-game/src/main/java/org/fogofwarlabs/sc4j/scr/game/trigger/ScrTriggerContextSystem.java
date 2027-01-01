@@ -15,9 +15,9 @@ import java.io.IOException;
  * installs.
  * <p>
  * The engine game registers the instance under {@link #KEY}. The engine state hash and the state snapshot hold the trigger context through this
- * system, its state that follows the machine included ({@link ScrTriggerContext#computeMachineStateHash}); the local section of the snapshot holds
- * the context's values that follow the local player ({@link ScrTriggerContext#writeLocalSnapshot}). A state hash breakdown names the parts of the
- * context's hash ({@link ScrTriggerContext#contributeStateHashParts}).
+ * system ({@link ScrTriggerContext#contributeStateHash}); the local section of the snapshot holds the context's values that follow the local player
+ * ({@link ScrTriggerContext#writeLocalSnapshot}). A state hash breakdown names the parts of the context's hash
+ * ({@link ScrTriggerContext#contributeStateHashParts}).
  */
 public final class ScrTriggerContextSystem implements GameSystem, StateHashPartContributor, SnapshotContributor, LocalSnapshotContributor {
     /**
@@ -66,8 +66,7 @@ public final class ScrTriggerContextSystem implements GameSystem, StateHashPartC
     /**
      * Mixes this part of the simulation state into the hash, as the pass of a scope holds it.
      * <p>
-     * Mixes whether the trigger context is installed, then its state ({@link ScrTriggerContext#computeStateHash}) and its state that follows
-     * the machine ({@link ScrTriggerContext#computeMachineStateHash}), the same in every pass. The game holds this system as
+     * Mixes whether the trigger context is installed, then its state ({@link ScrTriggerContext#contributeStateHash}). The game holds this system as
      * {@link StateScope#MACHINE} state, so only the full pass reaches it.
      *
      * @param hash  the hash being computed
@@ -80,8 +79,7 @@ public final class ScrTriggerContextSystem implements GameSystem, StateHashPartC
         hash.mixBoolean(triggerContext != null);
 
         if (triggerContext != null) {
-            hash.mix(triggerContext.computeStateHash(0));
-            hash.mix(triggerContext.computeMachineStateHash(0));
+            triggerContext.contributeStateHash(hash, scope);
         }
     }
 

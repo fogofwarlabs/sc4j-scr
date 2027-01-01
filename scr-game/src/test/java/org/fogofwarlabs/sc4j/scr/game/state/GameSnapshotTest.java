@@ -137,7 +137,7 @@ final class GameSnapshotTest {
 
         Assertions.assertTrue(game.canSnapshot());
 
-        try (WorkService service = WorkService.create(WorkSettings.builder().setComputeThreads(COMPUTE_THREADS).build())) {
+        try (WorkService service = WorkService.create(new WorkSettings.Builder().setComputeThreads(COMPUTE_THREADS).build())) {
             ComputeLane compute = service.getRoot().getCompute();
 
             while (running && game.getTick() < frames) {

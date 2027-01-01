@@ -84,8 +84,8 @@ public final class GrpSheetUtils {
 
         byte[] atlas = new byte[plan.getWidth() * plan.getHeight()];
         Set<Object> copiedKeys = new HashSet<>();
-        SpriteLayout.Builder layout = SpriteLayout.builder(file.getWidth(), file.getHeight(), plan.getWidth(), plan.getHeight())
-                                                  .setAnchor(file.getWidth() / HALF_DIVISOR, file.getHeight() / HALF_DIVISOR);
+        SpriteLayout.Builder layout = new SpriteLayout.Builder(file.getWidth(), file.getHeight(), plan.getWidth(), plan.getHeight())
+                .setAnchor(file.getWidth() / HALF_DIVISOR, file.getHeight() / HALF_DIVISOR);
 
         for (int frameIndex = 0; frameIndex < frameCount; frameIndex++) {
             int left = file.getFrameXOffset(frameIndex);
@@ -95,7 +95,7 @@ public final class GrpSheetUtils {
             int atlasX = plan.getX(frameIndex);
             int atlasY = plan.getY(frameIndex);
 
-            if (copiedKeys.add(requests.get(frameIndex).getContentKey())) {
+            if (copiedKeys.add(requests.get(frameIndex).findContentKey())) {
                 byte[] canvas = file.decodeFrame(frameIndex).getPixels();
 
                 for (int row = 0; row < height; row++) {

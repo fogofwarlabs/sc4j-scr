@@ -47,10 +47,6 @@ public final class UnitPicker implements UnitPickOrder, TargetPicker {
     private static final int CANVAS_HEIGHT_INDEX = 5;
 
     /**
-     * The mask of the low WORD of a remembered building's life value, which holds its type.
-     */
-    private static final int WORD_MASK = 0xFFFF;
-    /**
      * The shift of the image type in a frame bounds key ({@code imageType << 16 | frame}).
      */
     private static final int IMAGE_TYPE_SHIFT = 16;
@@ -87,16 +83,6 @@ public final class UnitPicker implements UnitPickOrder, TargetPicker {
         }
 
         return (unit.getStatus() & DETECTION_STATUS) == 0 || (unit.getDetectionFlags() & visionMask) != 0;
-    }
-
-    /**
-     * Returns the type of a remembered building: the low WORD of its fog sprite effect's life value.
-     *
-     * @param remembered the remembered building's fog sprite effect
-     * @return the units.dat type
-     */
-    static int getRememberedBuildingType(@NotNull SpriteEffect remembered) {
-        return remembered.getLife() & WORD_MASK;
     }
 
     /**
@@ -385,9 +371,10 @@ public final class UnitPicker implements UnitPickOrder, TargetPicker {
 
     /**
      * Finds the remembered building under a map position: the first entry of the remembered building list (the active list of
-     * {@link GameFrame#getSecondarySpriteEffects}) whose type (the life value's low WORD) can be selected ({@link #canBeSelected(int)}) and whose
-     * fog sprite covers the point. The covered box is measured from the sprite position plus half the units.dat placement box (signed WORDs halved
-     * toward zero) and spans the sprite's width and height bytes toward the top-left, both differences compared unsigned.
+     * {@link GameFrame#getSecondarySpriteEffects}) whose type ({@link SpriteEffect#getRememberedUnitTypeId}) can be selected
+     * ({@link #canBeSelected(int)}) and whose fog sprite covers the point. The covered box is measured from the sprite position plus half the
+     * units.dat placement box (signed WORDs halved toward zero) and spans the sprite's width and height bytes toward the top-left, both differences
+     * compared unsigned.
      * <p>
      * A left-click selection never reads the list.
      *
@@ -408,7 +395,7 @@ public final class UnitPicker implements UnitPickOrder, TargetPicker {
 
         for (int index = remembered.getFirstActiveIndex(); index >= 0; index = remembered.getNextIndex(index)) {
             SpriteEffect entry = remembered.getSpriteEffect(index);
-            int type = getRememberedBuildingType(entry);
+            int type = entry.getRememberedUnitTypeId();
 
             if (!canBeSelected(type)) {
                 continue;

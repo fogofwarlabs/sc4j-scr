@@ -208,6 +208,18 @@ public final class NativeUnitUnion {
         public boolean isSpritePointer() {
             return this == PYLON_PSI_SPRITE;
         }
+
+        /**
+         * @return the number of bytes, from the first one of the DWORD, that the member covers
+         */
+        public int getSize() {
+            return switch (this) {
+                case VULTURE_MINES, FIGHTER_OUTSIDE -> 1;
+                case BUILDING_CREEP_AND_LEVEL, RESOURCE_AREA -> 2;
+                case HANGAR_COUNTS -> 3;
+                default -> Integer.BYTES;
+            };
+        }
     }
 
 

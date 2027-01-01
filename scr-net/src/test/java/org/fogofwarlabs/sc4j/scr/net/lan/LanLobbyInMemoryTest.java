@@ -1,6 +1,9 @@
 package org.fogofwarlabs.sc4j.scr.net.lan;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.engine.net.lobby.LobbyState;
+import org.fogofwarlabs.sc4j.net.NetworkAddress;
 import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
@@ -30,7 +33,6 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-import java.net.InetSocketAddress;
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -42,8 +44,8 @@ import java.util.*;
  * departures, force, race and slot changes, the placement of joining players, download percents and the game name's speed override.
  */
 final class LanLobbyInMemoryTest {
-    private static final @NotNull InetSocketAddress HOST = new InetSocketAddress("192.168.0.88", GameProxySocket.GAME_PORT);
-    private static final @NotNull InetSocketAddress JOINER = new InetSocketAddress("192.168.0.2", GameProxySocket.GAME_PORT);
+    private static final @NotNull NetworkAddress HOST = NetworkAddress.parse("192.168.0.88", GameProxySocket.GAME_PORT);
+    private static final @NotNull NetworkAddress JOINER = NetworkAddress.parse("192.168.0.2", GameProxySocket.GAME_PORT);
     private static final byte @NotNull [] GAME_DATA = new byte[RoomGameOptions.SIZE];
     /**
      * The maximum players of the two-client network's game.
@@ -274,10 +276,10 @@ final class LanLobbyInMemoryTest {
     private static final int RANDOM_RACE = 6;
 
     private static final class Datagram {
-        private final @NotNull InetSocketAddress source;
+        private final @NotNull NetworkAddress source;
         private final byte @NotNull [] packet;
 
-        private Datagram(@NotNull InetSocketAddress source, byte @NotNull [] packet) {
+        private Datagram(@NotNull NetworkAddress source, byte @NotNull [] packet) {
             this.source = source;
             this.packet = packet;
         }
@@ -660,7 +662,7 @@ final class LanLobbyInMemoryTest {
     }
 
     /**
-     * Tells whether a client sent a message.
+     * Returns whether a client sent a message.
      *
      * @param network the network
      * @param client  the client
@@ -678,7 +680,7 @@ final class LanLobbyInMemoryTest {
     }
 
     /**
-     * Tells whether one of a client's turns holds a command.
+     * Returns whether one of a client's turns holds a command.
      *
      * @param network the network
      * @param client  the client
@@ -704,7 +706,7 @@ final class LanLobbyInMemoryTest {
     }
 
     /**
-     * Tells whether a client sent a slot table {@code 0x5e} of a player, from one of its packets on.
+     * Returns whether a client sent a slot table {@code 0x5e} of a player, from one of its packets on.
      *
      * @param network     the network
      * @param client      the client
@@ -827,6 +829,38 @@ final class LanLobbyInMemoryTest {
         Assertions.assertEquals(BRIEFING_NONE, network.requireJoinerLobby().getBriefingState());
         Assertions.assertTrue(network.briefingEnd[HOST_CLIENT] > 0);
         Assertions.assertEquals(network.briefingEnd[HOST_CLIENT], network.briefingEnd[JOINER_CLIENT], "both rooms end after the same turn");
+    }
+
+    /**
+     * Checks a start right after a join: the joiner that receives the start before its room slot cannot start the game.
+     */
+    @Test
+    void start_reaches_a_joiner_after_its_slot_only_if_the_slots_are_sent() {
+        for (boolean waiting : new boolean[]{false, true}) {
+            InMemoryLanScenario network = new InMemoryLanScenario(TWO_CLIENTS);
+
+            network.latency = LATENCY;
+            network.host(LanTestResources.createCapturedLobbySetup("host"), GAME_DATA, null);
+
+            LanLobby host = requireLobby(network, HOST_CLIENT);
+
+            // The host starts in the step in which it gives the joiner a slot, or in the first step after it with all slots sent.
+            network.afterStep = () -> {
+                if (host.getPlayerSlot(JOINER_PLAYER) >= 0 && (!waiting || host.areSlotsSent())) {
+                    host.startGame();
+
+                    network.afterStep = () -> {
+                    };
+                }
+            };
+
+            network.join(JOINER_CLIENT, null, null);
+            network.run(LOBBY_SETTLE_MILLISECONDS);
+
+            LanLobby joiner = requireLobby(network, JOINER_CLIENT);
+
+            Assertions.assertEquals(waiting ? null : ScrGameRoom.LobbyError.UNJOINABLE, joiner.getLobbyError(), "waiting: " + waiting);
+        }
     }
 
     /**
@@ -1473,7 +1507,7 @@ final class LanLobbyInMemoryTest {
     @Test
     void started_game_refuses_a_late_join() {
         int[] now = {CLOCK_BASE};
-        InetSocketAddress late = new InetSocketAddress("192.168.0.3", GameProxySocket.GAME_PORT);
+        NetworkAddress late = NetworkAddress.parse("192.168.0.3", GameProxySocket.GAME_PORT);
         ArrayDeque<Datagram> toHost = new ArrayDeque<>();
         ArrayDeque<Datagram> toLate = new ArrayDeque<>();
         ProviderSession hostSession = new ProviderSession((address, packet) -> toLate.add(new Datagram(HOST, packet.getEncodedBytes())),
@@ -1536,8 +1570,17 @@ final class LanLobbyInMemoryTest {
 
         network.runUntil(JOIN_COMMAND_MILLISECONDS, lan -> joiner.getState().compareTo(ScrGameRoom.State.JOINED) >= 0);
         host.swapSlots(HOST_SLOT, JOINER_SLOT);
+        network.runUntil(SETTLE_MILLISECONDS, lan -> {
+            boolean executed = host.getPlayerSlot(HOST_PLAYER) != HOST_SLOT;
+
+            Assertions.assertTrue(executed || host.hasPendingSlots(), "the swap is pending until it is executed, also while a player joins");
+
+            return executed;
+        });
         network.waitForSlot(JOINER_CLIENT);
         network.run(SETTLE_MILLISECONDS);
+
+        Assertions.assertFalse(host.hasPendingSlots());
 
         for (LanLobby lobby : new LanLobby[]{host, joiner}) {
             Assertions.assertEquals(JOINER_SLOT, lobby.getPlayerSlot(HOST_PLAYER), "the host took the slot it swapped with");
@@ -1838,7 +1881,7 @@ final class LanLobbyInMemoryTest {
     void every_client_runs_the_game_and_writes_the_replay_with_the_speed_override_of_the_game_name(@TempDir @NotNull Path maps) throws Exception {
         Path mapPath = Files.copy(ExternalInput.INSTALLATION.resolveFile(ExternalInput.MAPS_FOLDER, LanTestResources.CAPTURED_MAP_FILE_NAME),
                                   maps.resolve(LanTestResources.CAPTURED_MAP_FILE_NAME));
-        byte[] mapData = MpqArchive.open(mapPath).readFile(SCENARIO_ENTRY);
+        byte[] mapData = MpqArchive.open(LocalFile.of(mapPath)).readFile(SCENARIO_ENTRY);
         ChkFile scenario = ChkFile.parseTolerant(mapData);
         InMemoryLanScenario network = new InMemoryLanScenario(TWO_CLIENTS);
         LanLobby.Setup setup = LanLobby.Setup.create(scenario, RoomGameOptions.MELEE, "host");
@@ -1873,7 +1916,7 @@ final class LanLobbyInMemoryTest {
             return true;
         });
 
-        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData data = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             for (int client = 0; client < TWO_CLIENTS; client++) {
                 LanLobby lobby = network.lobbies[client];
                 ProviderSession session = network.sessions[client];

@@ -1,5 +1,8 @@
 package org.fogofwarlabs.sc4j.scr.client.glue.campaign;
 
+import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.scr.client.glue.*;
 import org.fogofwarlabs.sc4j.scr.client.glue.popup.GlueSavePopup;
@@ -13,8 +16,6 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.List;
 
 /**
@@ -46,7 +47,7 @@ public final class LoadSavedGameScreen extends GlueScreen {
     private @Nullable ListBox list;
     private @NotNull List<String> names;
 
-    private @Nullable Path directory;
+    private @Nullable LocalFolder directory;
     private @NotNull String extension;
 
     private @Nullable ScrControl okButton;
@@ -71,9 +72,9 @@ public final class LoadSavedGameScreen extends GlueScreen {
     /**
      * @return the selected saved game file, or {@code null} when the list or the character folder has no selection
      */
-    private @Nullable Path getSelectedFile() {
+    private @Nullable LocalFile getSelectedFile() {
         ListBox files = this.list;
-        Path folder = this.directory;
+        LocalFolder folder = this.directory;
 
         if (files == null || folder == null) {
             return null;
@@ -81,7 +82,7 @@ public final class LoadSavedGameScreen extends GlueScreen {
 
         int selection = files.getSelection();
 
-        return selection < 0 || selection >= this.names.size() ? null : folder.resolve(this.names.get(selection) + this.extension);
+        return selection < 0 || selection >= this.names.size() ? null : folder.getFile(this.names.get(selection) + this.extension);
     }
 
 
@@ -113,7 +114,7 @@ public final class LoadSavedGameScreen extends GlueScreen {
 
     private void fillSavedGames() {
         ListBox files = this.list;
-        Path folder = this.directory;
+        LocalFolder folder = this.directory;
 
         if (files == null) {
             return;
@@ -173,7 +174,7 @@ public final class LoadSavedGameScreen extends GlueScreen {
      * Starts the picked saved game, or shows why it does not load.
      */
     private void loadSavedGame() {
-        Path file = this.getSelectedFile();
+        LocalFile file = this.getSelectedFile();
 
         if (file == null) {
             return;
@@ -183,7 +184,7 @@ public final class LoadSavedGameScreen extends GlueScreen {
         MeleeGameSetup setup;
 
         try {
-            setup = SaveGameSession.read(SaveGameFile.parse(Files.readAllBytes(file))).getSetup();
+            setup = SaveGameSession.read(SaveGameFile.parse(file.readAllBytes())).getSetup();
         } catch (IOException | RuntimeException exception) {
             LOGGER.warning("LOAD SAVED GAME: " + file + " does not load: " + exception.getMessage());
             this.showError(glueContext.getGluText().get(INVALID_ERROR_KEY));
@@ -200,13 +201,13 @@ public final class LoadSavedGameScreen extends GlueScreen {
      * Asks {@code loadCONFIRMDELETE} and deletes the picked saved game.
      */
     private void confirmDelete() {
-        Path file = this.getSelectedFile();
+        LocalFile file = this.getSelectedFile();
 
         if (file == null) {
             return;
         }
 
-        String fileName = file.getFileName() == null ? "" : file.getFileName().toString();
+        String fileName = file.getName();
         String question = this.getContext().getGluText().get(CONFIRM_DELETE_KEY);
 
         this.showPopup(new GlueMessagePopup(GlueMessagePopup.Kind.OK_CANCEL,
@@ -226,9 +227,11 @@ public final class LoadSavedGameScreen extends GlueScreen {
      * @param file     the saved game file
      * @param fileName the file name shown in the error
      */
-    private void deleteSavedGame(@NotNull Path file, @NotNull String fileName) {
+    private void deleteSavedGame(@NotNull LocalFile file, @NotNull String fileName) {
         try {
-            Files.delete(file);
+            if (!file.delete()) {
+                throw Exceptions.newIOException("The file is missing.");
+            }
         } catch (IOException exception) {
             LOGGER.warning("LOAD SAVED GAME: " + file + " cannot be deleted: " + exception.getMessage());
             this.showError(this.getContext().getNetworkText().get(DELETE_ERROR_KEY).replace(NAME_PLACEHOLDER, fileName));

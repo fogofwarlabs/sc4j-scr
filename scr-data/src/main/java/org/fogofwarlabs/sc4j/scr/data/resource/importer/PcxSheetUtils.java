@@ -101,9 +101,9 @@ public final class PcxSheetUtils {
             }
         }
 
-        SpriteLayout layout = SpriteLayout.builder(width, height, width, height)
-                                          .addFrame(new SpriteFrame(0, 0, width, height, 0, 0))
-                                          .build();
+        SpriteLayout layout = new SpriteLayout.Builder(width, height, width, height)
+                .addFrame(new SpriteFrame(0, 0, width, height, 0, 0))
+                .build();
 
         return new SpriteSheet(layout, List.of(SheetLayer.of(LayerRoles.COLOR, PixelStorage.ofIndexed(width, height, result))));
     }

@@ -1,5 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.net.room;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.engine.game.MapReference;
 import org.fogofwarlabs.sc4j.engine.map.storage.MapFolders;
 import org.fogofwarlabs.sc4j.engine.net.lobby.FileMapReceiver;
@@ -37,7 +39,7 @@ final class ScrLobbyMapsTest {
     private static final long MAXIMUM_MAP_LENGTH = 1L << 20;
 
     private static @NotNull ScrLobbyMaps createMaps(@NotNull Path folder) {
-        return new ScrLobbyMaps(new MapFolders(List.of(folder), folder), MAXIMUM_MAP_LENGTH);
+        return new ScrLobbyMaps(new MapFolders(List.of(LocalFolder.of(folder)), LocalFolder.of(folder)), MAXIMUM_MAP_LENGTH);
     }
 
     private static byte @NotNull [] createScenario() {
@@ -66,11 +68,11 @@ final class ScrLobbyMapsTest {
             channel.write(ByteBuffer.wrap(new byte[1]));
         }
 
-        MapReference map = ScrLobbyMaps.createReference(file);
+        MapReference map = ScrLobbyMaps.createReference(LocalFile.of(file));
         ScrLobbyMaps maps = createMaps(folder);
 
         Assertions.assertEquals(LARGE_FILE_NAME, map.getName());
-        Assertions.assertEquals(file, maps.findFile(map));
+        Assertions.assertEquals(LocalFile.of(file), maps.findFile(map));
     }
 
     @Test
@@ -79,11 +81,11 @@ final class ScrLobbyMapsTest {
         Path replays = Files.createDirectories(folder.resolve(REPLAY_FOLDER));
         Path replay = Files.write(replays.resolve(REPLAY_FILE_NAME), new byte[scenario.length + 1]);
         Path file = Files.write(Files.createDirectories(folder.resolve(MAP_FOLDER)).resolve(MAP_FILE_NAME), scenario);
-        MapReference map = ScrLobbyMaps.createReference(file);
+        MapReference map = ScrLobbyMaps.createReference(LocalFile.of(file));
         ScrLobbyMaps maps = createMaps(folder);
 
         Assertions.assertEquals(scenario.length, map.getSize());
-        Assertions.assertEquals(file, maps.findFile(map));
+        Assertions.assertEquals(LocalFile.of(file), maps.findFile(map));
         Assertions.assertNull(maps.findFile(new MapReference(MAP_FILE_NAME, Files.size(replay), map.getDigest())),
                               "a file of the reference's size is a copy only with the reference's digest");
     }
@@ -92,7 +94,7 @@ final class ScrLobbyMapsTest {
     void the_host_sends_a_map_from_its_file(@TempDir @NotNull Path folder) throws IOException {
         byte[] scenario = createScenario();
         Path file = Files.write(folder.resolve(MAP_FILE_NAME), scenario);
-        MapReference map = ScrLobbyMaps.createReference(file);
+        MapReference map = ScrLobbyMaps.createReference(LocalFile.of(file));
         ScrLobbyMaps maps = createMaps(folder);
 
         Assertions.assertTrue(MapReference.create(MAP_FILE_NAME, scenario).isSameMap(map));
@@ -122,10 +124,10 @@ final class ScrLobbyMapsTest {
 
         receive(maps, map, scenario);
 
-        Path file = maps.findFile(map);
+        LocalFile file = maps.findFile(map);
 
         Assertions.assertNotNull(file);
-        Assertions.assertEquals(MAP_FILE_NAME, file.getFileName().toString());
+        Assertions.assertEquals(MAP_FILE_NAME, file.getName());
         Assertions.assertArrayEquals(scenario, maps.readScenarioData(map));
     }
 

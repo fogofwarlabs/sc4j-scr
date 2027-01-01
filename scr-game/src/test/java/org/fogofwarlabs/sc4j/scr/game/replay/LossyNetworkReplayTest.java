@@ -118,7 +118,7 @@ final class LossyNetworkReplayTest {
                 List<Long> confirmed = scenario.getConfirmedHashes(peer).subList(0, ticks - first);
 
                 Assertions.assertEquals(sharedHashes.subList(first, ticks), confirmed, "peer " + peer);
-                Assertions.assertEquals(0, scenario.getSession(peer).getHashExchange().getDesyncMonitor().getMismatchCount(), "peer " + peer);
+                Assertions.assertEquals(0, scenario.getSession(peer).getHashExchange().getDesyncMonitor().getDesyncCount(), "peer " + peer);
 
                 rollbacks += scenario.getSession(peer).getStatistics().getRollbackCount();
             }

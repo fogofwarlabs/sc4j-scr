@@ -1,7 +1,11 @@
 package org.fogofwarlabs.sc4j.scr.client.glue.lobby;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.base.log.Logger;
+import org.fogofwarlabs.sc4j.base.permission.Permission;
+import org.fogofwarlabs.sc4j.base.permission.PermissionStatus;
 import org.fogofwarlabs.sc4j.beaconlink.api.community.ChatChannel;
 import org.fogofwarlabs.sc4j.beaconlink.chat.ChannelChat;
 import org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition;
@@ -25,8 +29,8 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
-import java.nio.file.Path;
 import java.util.*;
+import java.util.concurrent.CompletableFuture;
 
 /**
  * Lists maps and network saved games with game type, subtype and speed choices, then hosts the selected game.
@@ -62,9 +66,9 @@ public final class CreateGameScreen extends FileBrowserScreen {
     /**
      * The message keys for a network that cannot be opened, a game that cannot be created and a map that cannot be read or has no start slots.
      */
-    static final @NotNull String NETWORK_ERROR_KEY = "gameNETWORKERROR";
-    static final @NotNull String CREATE_ERROR_KEY = "gameCREATEERROR";
-    static final @NotNull String INVALID_MAP_KEY = "gameINVALIDMAP";
+    private static final @NotNull String NETWORK_ERROR_KEY = "gameNETWORKERROR";
+    private static final @NotNull String CREATE_ERROR_KEY = "gameCREATEERROR";
+    private static final @NotNull String INVALID_MAP_KEY = "gameINVALIDMAP";
 
     /**
      * The height of a drop-down's control: the local network's create game drop-downs ({@code gluCreat} {@code 17}, {@code 18}: {@code 172}
@@ -493,7 +497,7 @@ public final class CreateGameScreen extends FileBrowserScreen {
     private @Nullable EditControl password;
 
     private @Nullable ComboBox mapChoice;
-    private @NotNull List<Path> mapFiles;
+    private @NotNull List<LocalFile> mapFiles;
     private @Nullable EditControl mapSearch;
 
     private final @NotNull LobbyChatLog chatLog;
@@ -501,8 +505,14 @@ public final class CreateGameScreen extends FileBrowserScreen {
     private @Nullable EditControl chatInput;
 
     private boolean browserShown;
-    private @Nullable Path selectedFile;
-    private @Nullable Path formFile;
+    private @Nullable LocalFile selectedFile;
+    private @Nullable LocalFile formFile;
+
+    /**
+     * The saved game that is hosted once the user answered whether the client may read its map, or {@code null} for none.
+     */
+    private @Nullable SavedGame hostedSave;
+    private @Nullable CompletableFuture<@NotNull PermissionStatus> mapAnswer;
 
     /**
      * Creates a {@link CreateGameScreen} instance.
@@ -545,6 +555,9 @@ public final class CreateGameScreen extends FileBrowserScreen {
         this.browserShown = false;
         this.selectedFile = null;
         this.formFile     = null;
+
+        this.hostedSave = null;
+        this.mapAnswer  = null;
     }
 
     /**
@@ -760,7 +773,7 @@ public final class CreateGameScreen extends FileBrowserScreen {
         this.chatLog.setScrollBar(this.requireDialogState().attach(new WebScrollBar(this.bindControl(CHAT_SCROLL).getDefinition())));
 
         // The create page always has a map while the folder has one: the first file when no file is remembered.
-        List<Path> files = this.getListedFiles();
+        List<LocalFile> files = this.getListedFiles();
 
         if (this.selectedFile == null && !files.isEmpty()) {
             this.showFile(files.getFirst());
@@ -919,13 +932,13 @@ public final class CreateGameScreen extends FileBrowserScreen {
     private void updateMapChoice() {
         ComboBox maps = this.mapChoice;
         RecentMapFiles recent = this.recentMaps;
-        Path chosen = this.selectedFile;
+        LocalFile chosen = this.selectedFile;
 
         if (maps == null || recent == null) {
             return;
         }
 
-        List<Path> files = recent.getFiles();
+        List<LocalFile> files = recent.getFiles();
         int selected = NO_MAP;
 
         if (chosen != null && !files.contains(chosen)) {
@@ -957,7 +970,7 @@ public final class CreateGameScreen extends FileBrowserScreen {
      *
      * @param file the map file
      */
-    private void showMapFile(@NotNull Path file) {
+    private void showMapFile(@NotNull LocalFile file) {
         EditControl search = this.mapSearch;
 
         if (this.showFile(file)) {
@@ -1004,7 +1017,7 @@ public final class CreateGameScreen extends FileBrowserScreen {
      * @return the root folder of the list
      */
     @Override
-    protected @NotNull Path getRoot(@NotNull GlueContext glueContext) {
+    protected @NotNull LocalFolder getRoot(@NotNull GlueContext glueContext) {
         return glueContext.getFolders().getMapDirectory();
     }
 
@@ -1013,7 +1026,7 @@ public final class CreateGameScreen extends FileBrowserScreen {
      * @return the file to show selected when the screen opens (its folder is opened), or {@code null} for the root
      */
     @Override
-    protected @Nullable Path getRememberedFile(@NotNull GlueContext glueContext) {
+    protected @Nullable LocalFile getRememberedFile(@NotNull GlueContext glueContext) {
         return glueContext.getLastMap();
     }
 
@@ -1025,7 +1038,7 @@ public final class CreateGameScreen extends FileBrowserScreen {
      * @return {@code true} if the file is a map or a network saved game of the current edition in the save folder, {@code false} otherwise
      */
     @Override
-    protected boolean isListed(@NotNull Path file) {
+    protected boolean isListed(@NotNull LocalFile file) {
         return super.isListed(file) || this.isSavedGame(file);
     }
 
@@ -1033,7 +1046,7 @@ public final class CreateGameScreen extends FileBrowserScreen {
      * @param file a file
      * @return {@code true} if the file is a network saved game of the current edition in the save folder, {@code false} otherwise
      */
-    private boolean isSavedGame(@NotNull Path file) {
+    private boolean isSavedGame(@NotNull LocalFile file) {
         GlueContext glueContext = this.getContext();
 
         return glueContext.getFolders().isNetworkSavedGame(file, SaveGameKind.of(glueContext.isExpansion(), true));
@@ -1047,7 +1060,7 @@ public final class CreateGameScreen extends FileBrowserScreen {
      * @param file the selected file, or {@code null} for a folder or no selection
      */
     @Override
-    protected void onFileSelected(@Nullable Path file) {
+    protected void onFileSelected(@Nullable LocalFile file) {
         this.selectedFile = file;
 
         if (file != null && !this.isSavedGame(file)) {
@@ -1141,7 +1154,7 @@ public final class CreateGameScreen extends FileBrowserScreen {
      * Called by {@link #update} for screen-specific timers.
      * <p>
      * Keeps the stored speed and turn rate and their labels current, over Beacon.Link the slider rows' values too; over Beacon.Link polls the
-     * network, which hands the channel's lines to the chat.
+     * network, which hands the channel's lines to the chat. Hosts a saved game that waits for the user's answer once he gave it.
      *
      * @param time the time in milliseconds
      */
@@ -1155,6 +1168,7 @@ public final class CreateGameScreen extends FileBrowserScreen {
 
         this.updateSpeed();
         this.updateTurnRate();
+        this.hostAnsweredGame();
 
         if (this.gameName != null) {
             this.bindControl(SPEED_VALUE).setReplacedText(GameListScreen.getSpeedName(this.getContext(), this.getSpeed()));
@@ -1324,7 +1338,7 @@ public final class CreateGameScreen extends FileBrowserScreen {
             case HOTKEYS_ENABLED, HOTKEYS_DISABLED -> this.setGameFlag(HOTKEYS_DISABLED_FLAG, control == HOTKEYS_DISABLED);
             case LIMITS_EXTENDED, LIMITS_ORIGINAL -> this.setGameFlag(ORIGINAL_LIMITS_FLAG, control == LIMITS_ORIGINAL);
             case OK -> {
-                Path file = this.selectedFile;
+                LocalFile file = this.selectedFile;
 
                 if (this.browserShown) {
                     super.onActivate(control);
@@ -1335,7 +1349,7 @@ public final class CreateGameScreen extends FileBrowserScreen {
                 }
             }
             case CANCEL -> {
-                Path file = this.formFile;
+                LocalFile file = this.formFile;
 
                 if (!this.browserShown) {
                     super.onActivate(control);
@@ -1365,7 +1379,7 @@ public final class CreateGameScreen extends FileBrowserScreen {
      * @param file the file
      */
     @Override
-    protected void onFileChosen(@NotNull Path file) {
+    protected void onFileChosen(@NotNull LocalFile file) {
         if (this.browserShown) {
             this.showBrowser(false);
 
@@ -1429,33 +1443,75 @@ public final class CreateGameScreen extends FileBrowserScreen {
     }
 
     /**
-     * Hosts a multiplayer saved game with its saved speed and game type.
+     * Hosts a multiplayer saved game with its saved speed and game type. Its map may lie outside the map folders: the game is hosted once the
+     * user answered whether the client may read it ({@link #hostAnsweredGame}).
      *
      * @param file the saved game file
      */
-    private void hostSavedGame(@NotNull Path file) {
+    private void hostSavedGame(@NotNull LocalFile file) {
         GlueContext glueContext = this.getContext();
-        ScrRoomClient client = glueContext.getRoomClient();
 
-        if (client == null) {
+        if (glueContext.getRoomClient() == null) {
             this.showError(glueContext.getGluText().get(NETWORK_ERROR_KEY));
 
             return;
         }
 
+        SavedGame saved;
+
+        try {
+            saved = SavedGame.read(file, glueContext.getInstallLayout().getFiles());
+        } catch (IOException | RuntimeException exception) {
+            this.showHostSavedError(file, exception);
+
+            return;
+        }
+
+        LocalFile map = saved.findMapFile();
+        Permission @NotNull [] permissions = map == null ? new Permission[0] : new Permission[]{Permission.ofReadFile(map.getLocation())};
+
+        this.hostedSave = saved;
+        this.mapAnswer  = glueContext.getPermissions().request(permissions);
+
+        this.hostAnsweredGame();
+    }
+
+    /**
+     * Hosts the saved game that waits for the user's answer once he gave it. Without its map the game is hosted as one whose map is missing.
+     */
+    private void hostAnsweredGame() {
+        GlueContext glueContext = this.getContext();
+        ScrRoomClient client = glueContext.getRoomClient();
+        SavedGame saved = this.hostedSave;
+
+        if (client == null || saved == null || this.mapAnswer == null || !this.mapAnswer.isDone()) {
+            return;
+        }
+
+        this.forgetHostedSave();
+
         try {
             client.setGameFlags(this.gameFlags);
             client.setTurnRate(this.getTurnRate());
             client.getNetwork().setPassword(this.getPassword());
-            client.hostSaved(this.getGameName(client), SavedGame.read(file), GameProxySocket.GAME_PORT);
+            client.hostSaved(this.getGameName(client), saved, GameProxySocket.GAME_PORT);
         } catch (IOException | RuntimeException exception) {
-            LOGGER.warning("LAN CREATE SAVED GAME FAILED: " + file.getFileName() + ": " + exception.getMessage());
-            this.showError(glueContext.getGluText().get(CREATE_ERROR_KEY));
+            this.showHostSavedError(saved.getFile(), exception);
 
             return;
         }
 
         this.leave(() -> glueContext.getNavigator().show(GlueNavigator.Destination.GAME_LOBBY));
+    }
+
+    private void showHostSavedError(@NotNull LocalFile file, @NotNull Exception exception) {
+        LOGGER.warning("LAN CREATE SAVED GAME FAILED: " + file.getName() + ": " + exception.getMessage());
+        this.showError(this.getContext().getGluText().get(CREATE_ERROR_KEY));
+    }
+
+    private void forgetHostedSave() {
+        this.hostedSave = null;
+        this.mapAnswer  = null;
     }
 
     /**
@@ -1689,15 +1745,16 @@ public final class CreateGameScreen extends FileBrowserScreen {
     /**
      * Called when Cancel is chosen: returns to the campaign screen (the single player screens).
      * <p>
-     * Returns to the game list instead, or over Beacon.Link to the channel chat.
+     * Returns to the game list instead, or over Beacon.Link to the channel chat, and hosts no saved game that still waits for an answer.
      */
     @Override
     protected void onCancel() {
+        this.forgetHostedSave();
         this.leave(() -> this.getContext().getNavigator().show(this.getContext().getMultiplayerHome()));
     }
 
     /**
-     * Closes the open popup and releases the screen's timers, text input and videos.
+     * Closes the open popup and releases the screen's timers and videos.
      * <p>
      * Detaches the screen's log from the chat first; the chat keeps listening and the player stays in the channel.
      */

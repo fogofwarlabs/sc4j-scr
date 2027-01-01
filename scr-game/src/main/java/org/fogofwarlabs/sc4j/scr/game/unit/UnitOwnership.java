@@ -222,6 +222,7 @@ public final class UnitOwnership {
         }
 
         this.game.getUnitSpeed().updateUpgradeFlags(unit, instructionLimit);
+        this.game.getInterfaceLink().requestDisplayRefresh();
 
         this.game.getScrEvents().notifyOwnerChanged(unit, instructionLimit);
     }

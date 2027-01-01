@@ -13,14 +13,15 @@ import org.jetbrains.annotations.Nullable;
 
 import java.io.Closeable;
 import java.io.IOException;
-import java.nio.ByteBuffer;
-import java.nio.ByteOrder;
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Plays glue sound effects, music and cinematic audio through the client audio: glue sounds on four channels of the effects bus, on which the
- * oldest sound gives way, and cinematic audio as streams on the master bus. Data playback failures are logged.
+ * oldest sound gives way, and cinematic audio as streams on the master bus. Each {@link Sound} is read, decoded and uploaded at its first play
+ * and kept until {@link #close()}. Data playback failures are logged.
  */
 public final class GlueAudio implements AutoCloseable {
     private static final @NotNull Logger LOGGER = Logger.of(GlueAudio.class);
@@ -112,11 +113,18 @@ public final class GlueAudio implements AutoCloseable {
 
     private final @Nullable ClientAudio audio;
     /**
+     * The samples of the played glue sounds, or {@code null} without audio.
+     */
+    private final @Nullable SoundBank soundBank;
+    /**
+     * The files of the played glue sounds, the keys of the sound bank.
+     */
+    private final @NotNull Map<@NotNull Sound, @NotNull EncodedSound> soundFiles;
+    /**
      * The glue sound channels, created by the first glue sound.
      */
     private @Nullable SoundChannels channels;
 
-    private final @NotNull List<PlayingSound> sounds;
     /**
      * The open streams, closed with the glue audio.
      */
@@ -133,10 +141,11 @@ public final class GlueAudio implements AutoCloseable {
         this.resources = resources;
         this.music     = music;
 
-        this.audio    = audio;
-        this.channels = null;
+        this.audio      = audio;
+        this.soundBank  = audio != null ? new SoundBank(audio.getMixer(), audio.getSoundCodecs()) : null;
+        this.soundFiles = new EnumMap<>(Sound.class);
+        this.channels   = null;
 
-        this.sounds  = new ArrayList<>();
         this.streams = new ArrayList<>();
     }
 
@@ -146,31 +155,46 @@ public final class GlueAudio implements AutoCloseable {
      * @param sound the sound
      */
     public void play(@NotNull Sound sound) {
-        PlayingSound playing = this.playFile(SOUND_FOLDER + sound.getFileName(), SD_SOUND_FOLDER + sound.getFileName());
+        ClientAudio output = this.findEffectsAudio();
+        SoundBank bank = this.soundBank;
 
-        if (playing != null) {
-            this.sounds.add(playing);
+        if (output == null || bank == null) {
+            return;
+        }
+
+        try {
+            EncodedSound file = this.findSoundFile(sound);
+
+            if (file != null) {
+                this.openChannels(output).play(GLUE_CUE, bank.load(file), false, ClientAudio.getGain(FULL_VOLUME), CENTER);
+            }
+        } catch (IOException | RuntimeException exception) {
+            LOGGER.warning("GLUE SOUND SKIPPED: " + sound.getFileName() + ": " + exception.getMessage());
         }
     }
 
-    private @Nullable PlayingSound playFile(@NotNull String path, @NotNull String fallback) {
-        ClientAudio output = this.findEffectsAudio();
+    /**
+     * Finds the file of a glue sound, read at the first call: the file of {@link #SOUND_FOLDER}, else the one of {@link #SD_SOUND_FOLDER}.
+     *
+     * @param sound the sound
+     * @return the file, or {@code null} if the installation has none
+     * @throws IOException if the file cannot be read
+     */
+    private @Nullable EncodedSound findSoundFile(@NotNull Sound sound) throws IOException {
+        EncodedSound file = this.soundFiles.get(sound);
 
-        if (output == null) {
-            return null;
+        if (file != null) {
+            return file;
         }
 
-        for (String candidate : new String[]{path, fallback}) {
-            if (!this.resources.containsFile(candidate)) {
-                continue;
-            }
+        for (String folder : new String[]{SOUND_FOLDER, SD_SOUND_FOLDER}) {
+            String path = folder + sound.getFileName();
 
-            try {
-                return this.playContents(output, this.resources.readFile(candidate));
-            } catch (IOException | RuntimeException exception) {
-                LOGGER.warning("GLUE SOUND SKIPPED: " + candidate + ": " + exception.getMessage());
+            if (this.resources.containsFile(path)) {
+                file = EncodedSound.of(this.resources.readFile(path));
+                this.soundFiles.put(sound, file);
 
-                return null;
+                return file;
             }
         }
 
@@ -178,7 +202,8 @@ public final class GlueAudio implements AutoCloseable {
     }
 
     /**
-     * Plays WAVE or Ogg Vorbis data at full volume on the effects bus. {@link #stopSounds} stops it with the other glue sounds.
+     * Plays WAVE or Ogg Vorbis data at full volume on the effects bus; its samples are released when its channel stops or plays another sound.
+     * {@link #stopSounds} stops it with the other glue sounds.
      *
      * @param contents the WAVE or Ogg Vorbis file
      */
@@ -190,27 +215,22 @@ public final class GlueAudio implements AutoCloseable {
         }
 
         try {
-            PlayingSound playing = this.playContents(output, contents);
+            SoundClip clip = output.getSoundCodecs().decode(EncodedSound.of(contents));
 
-            if (playing != null) {
-                this.sounds.add(playing);
-            }
+            this.openChannels(output).play(GLUE_CUE, output.getMixer().createBuffer(clip), true, ClientAudio.getGain(FULL_VOLUME), CENTER);
         } catch (IOException | RuntimeException exception) {
             LOGGER.warning("GLUE SOUND SKIPPED: " + exception.getMessage());
         }
     }
 
     /**
-     * Decodes a sound file and plays it on the glue sound channels, which own its samples; the oldest glue sound gives way when all four play.
+     * Returns the glue sound channels, created at the first call; the oldest glue sound gives way when all four play.
      *
-     * @param output   the client audio
-     * @param contents the WAVE or Ogg Vorbis file
-     * @return the playing sound, or {@code null} if it did not start
-     * @throws IOException           if decoding fails
-     * @throws IllegalStateException if a device operation fails
+     * @param output the client audio
+     * @return the glue sound channels
+     * @throws IllegalStateException if a voice cannot be created
      */
-    private @Nullable PlayingSound playContents(@NotNull ClientAudio output, byte @NotNull [] contents) throws IOException {
-        SoundClip clip = output.getSoundCodecs().decode(EncodedSound.of(contents));
+    private @NotNull SoundChannels openChannels(@NotNull ClientAudio output) {
         SoundChannels current = this.channels;
 
         if (current == null) {
@@ -218,18 +238,16 @@ public final class GlueAudio implements AutoCloseable {
             this.channels = current;
         }
 
-        return current.play(GLUE_CUE, output.getMixer().createBuffer(clip), true, ClientAudio.getGain(FULL_VOLUME), CENTER);
+        return current;
     }
 
     /**
      * Stops all playing glue sounds.
      */
     public void stopSounds() {
-        for (PlayingSound sound : this.sounds) {
-            sound.stop();
+        if (this.channels != null) {
+            this.channels.stopAll();
         }
-
-        this.sounds.clear();
     }
 
     /**
@@ -288,24 +306,14 @@ public final class GlueAudio implements AutoCloseable {
     }
 
     /**
-     * Queues 16-bit PCM on a stream at full volume; empty samples are ignored.
+     * Queues a sound on a stream at full volume.
      *
-     * @param stream     the stream of {@link #openStream}
-     * @param samples    little-endian signed 16-bit samples, interleaved
-     * @param channels   {@code 1} or {@code 2}
-     * @param sampleRate the sample rate in hertz
+     * @param stream the stream of {@link #openStream}
+     * @param sound  the sound
      * @throws IllegalStateException if a device operation fails
      */
-    public void queueStream(@NotNull AudioStream stream, byte @NotNull [] samples, int channels, int sampleRate) {
-        if (samples.length == 0) {
-            return;
-        }
-
-        short[] pcm = new short[samples.length / Short.BYTES];
-
-        ByteBuffer.wrap(samples).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer().get(pcm);
-
-        stream.queue(new SoundClip(sampleRate, channels, pcm), ClientAudio.getGain(FULL_VOLUME));
+    public void queueStream(@NotNull AudioStream stream, @NotNull SoundClip sound) {
+        stream.queue(sound, ClientAudio.getGain(FULL_VOLUME));
     }
 
     /**
@@ -318,7 +326,7 @@ public final class GlueAudio implements AutoCloseable {
         this.streams.remove(stream);
     }
 
-    private void closeChannels() {
+    private void closeOutput() {
         for (AudioStream stream : this.streams) {
             stream.close();
         }
@@ -330,6 +338,10 @@ public final class GlueAudio implements AutoCloseable {
         }
 
         this.channels = null;
+
+        if (this.soundBank != null) {
+            this.soundBank.close();
+        }
     }
 
 
@@ -381,15 +393,15 @@ public final class GlueAudio implements AutoCloseable {
      *         <p>
      *         However, implementers of this interface are strongly encouraged
      *         to make their {@code close} methods idempotent.
-     * @implSpec Fades the music, stops glue sounds and closes the glue sound channels and open streams; the client retains ownership of the music and
-     *         the client audio.
+     * @implSpec Fades the music, stops glue sounds and closes the open streams, the glue sound channels and the kept glue sounds; the client
+     *         retains ownership of the music and the client audio.
      */
     @Override
     public void close() {
         IgnoreException.execute(
                 this::stopMusic,
                 this::stopSounds,
-                this::closeChannels
+                this::closeOutput
         );
     }
 }

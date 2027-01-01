@@ -64,7 +64,6 @@ public final class LoopbackTurns implements OutgoingTurnBuffer.TurnSender, Snaps
      *
      * @param transitTurns the turns kept in transit after the exchange
      * @return the received turn, empty while no turn was in transit
-     * @throws UnsupportedOperationException if the outgoing turn cannot be sent
      */
     public byte @NotNull [] exchangeTurn(int transitTurns) {
         byte[] received = this.turnsInTransit.isEmpty() ? EMPTY_TURN : this.turnsInTransit.removeFirst();

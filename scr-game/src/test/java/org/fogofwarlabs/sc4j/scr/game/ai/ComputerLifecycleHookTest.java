@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.ai;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
@@ -214,7 +215,7 @@ final class ComputerLifecycleHookTest {
     @Test
     @RequiresInstallation
     void register_hooks_bind_worker_and_town_building_to_town_of_town_record_producer() throws IOException {
-        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData data = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             ReplayRuntime runtime = RunningGameScenario.start(data);
 
             RunningGameScenario.runInCommandDispatch(runtime, () -> {
@@ -260,7 +261,7 @@ final class ComputerLifecycleHookTest {
     @Test
     @RequiresInstallation
     void computer_pool_reuse_preserves_imported_building_guard_and_activated_town_payloads() throws IOException {
-        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData data = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             ReplayRuntime runtime = RunningGameScenario.start(data);
 
             RunningGameScenario.runInCommandDispatch(runtime, () -> {
@@ -351,7 +352,7 @@ final class ComputerLifecycleHookTest {
     @Test
     @RequiresInstallation
     void neutral_medic_death_and_owner_change_keep_tracked_computer_medic() throws IOException {
-        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData data = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             ReplayRuntime runtime = RunningGameScenario.start(data);
 
             RunningGameScenario.runInCommandDispatch(runtime, () -> {
@@ -385,7 +386,7 @@ final class ComputerLifecycleHookTest {
 
 
     private void runTurretCase(int turretCount, boolean exhaustBuildings, boolean queueTurret, boolean existingTarget, boolean addsGuard) throws IOException {
-        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData data = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             ReplayRuntime runtime = RunningGameScenario.start(data);
 
             RunningGameScenario.runInCommandDispatch(runtime, () -> {
@@ -526,7 +527,7 @@ final class ComputerLifecycleHookTest {
      * @throws IOException if the game data cannot be loaded
      */
     private void runRecordProducerCases(@NotNull ProducerCase check) throws IOException {
-        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData data = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             ReplayRuntime runtime = RunningGameScenario.start(data);
 
             RunningGameScenario.runInCommandDispatch(runtime, () -> {

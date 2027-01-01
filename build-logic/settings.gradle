@@ -1,4 +1,4 @@
-// The conventions of the SC:R builds (the SC:R mod and SC:R Crossover).
+// The conventions of the SC:R builds (the SC:R mod and its patch mods).
 dependencyResolutionManagement {
     repositories {
         mavenCentral()

@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.replay;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -23,7 +24,7 @@ final class GameSourceFileTest {
 
     @Test
     void create_should_hold_the_absolute_normalized_path_in_utf8() {
-        GameSourceFile source = GameSourceFile.create(Path.of(FOLDER, PARENT, FOLDER, FILE_NAME), new byte[0]);
+        GameSourceFile source = GameSourceFile.create(LocalFile.of(Path.of(FOLDER, PARENT, FOLDER, FILE_NAME)), new byte[0]);
 
         Assertions.assertArrayEquals(Path.of(FOLDER, FILE_NAME).toAbsolutePath().toString().getBytes(StandardCharsets.UTF_8), source.getPath());
     }

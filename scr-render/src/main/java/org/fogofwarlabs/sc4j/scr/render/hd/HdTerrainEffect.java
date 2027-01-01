@@ -67,6 +67,8 @@ final class HdTerrainEffect implements AutoCloseable {
     private static final int DETAIL_UNIT = 2;
     private static final int NOISE_UNIT = 1;
 
+    private static final @NotNull TextureSampling NOISE_SAMPLING = TextureSampling.of(TextureFilter.LINEAR, TextureFilter.LINEAR, TextureWrap.REPEAT);
+
     /**
      * The vertex attributes: position, texture coordinates and the two map coordinates, two floats each.
      */
@@ -196,44 +198,38 @@ final class HdTerrainEffect implements AutoCloseable {
     /**
      * Creates an {@link HdTerrainEffect} instance for animated water.
      *
-     * @param device     the graphics device
-     * @param masks      the tileset water-mask frames
-     * @param normals    the first normal set ({@code water_normal_2})
-     * @param details    the detail normal set ({@code water_normal_1})
-     * @param compressed whether S3TC textures can be uploaded compressed
+     * @param device  the graphics device
+     * @param masks   the tileset water-mask frames
+     * @param normals the first normal set ({@code water_normal_2})
+     * @param details the detail normal set ({@code water_normal_1})
      * @return the created {@link HdTerrainEffect} instance
      * @throws IOException if a frame is invalid
      */
     static @NotNull HdTerrainEffect createWater(@NotNull GraphicsDevice device,
                                                 @NotNull DdsGrpFile masks,
-                                                @NotNull DdsGrpFile normals, @NotNull DdsGrpFile details,
-                                                boolean compressed) throws IOException {
-        return new HdTerrainEffect(device, masks, normals, details, null, compressed);
+                                                @NotNull DdsGrpFile normals, @NotNull DdsGrpFile details) throws IOException {
+        return new HdTerrainEffect(device, masks, normals, details, null);
     }
 
     /**
      * Creates an {@link HdTerrainEffect} instance for heat distortion.
      *
-     * @param device     the graphics device
-     * @param masks      the tileset mask frames
-     * @param noise      the {@code effect/noise.dds} texture
-     * @param compressed whether S3TC textures can be uploaded compressed
+     * @param device the graphics device
+     * @param masks  the tileset mask frames
+     * @param noise  the {@code effect/noise.dds} texture
      * @return the created {@link HdTerrainEffect} instance
      * @throws IOException if a frame is invalid
      */
     static @NotNull HdTerrainEffect createHeatDistortion(@NotNull GraphicsDevice device,
                                                          @NotNull DdsGrpFile masks,
-                                                         @NotNull DdsFile noise,
-                                                         boolean compressed) throws IOException {
-        return new HdTerrainEffect(device, masks, null, null, noise, compressed);
+                                                         @NotNull DdsFile noise) throws IOException {
+        return new HdTerrainEffect(device, masks, null, null, noise);
     }
 
-    private static @NotNull TextureArray uploadArray(@NotNull GraphicsDevice device, @NotNull DdsGrpFile frames,
-                                                     boolean compressed, @NotNull TextureWrap wrap) throws IOException {
+    private static @NotNull TextureArray uploadArray(@NotNull GraphicsDevice device, @NotNull DdsGrpFile frames, @NotNull TextureWrap wrap) throws IOException {
         DdsFile firstFrame = frames.getFrame(0);
-        boolean compressedUpload = compressed && firstFrame.getFormat() == DdsFile.Format.DXT1;
         int frameCount = frames.getFrameCount();
-        TexelFormat format = compressedUpload ? TexelFormat.BC1 : TexelFormat.RGBA8;
+        TexelFormat format = DdsTextureUtils.getTexelFormat(firstFrame);
         TextureArray texture = device.createTextureArray(firstFrame.getWidth(), firstFrame.getHeight(), frameCount, format,
                                                          TextureSampling.of(TextureFilter.LINEAR, TextureFilter.LINEAR, wrap));
 
@@ -246,17 +242,11 @@ final class HdTerrainEffect implements AutoCloseable {
                     throw Exceptions.newIOException("DDS container frame {0} size differs from frame 0.", frame);
                 }
 
-                ByteBuffer upload;
-
-                if (compressedUpload) {
-                    upload = ByteBuffer.allocateDirect(frameTexture.getLevelSize(0));
-                    frameTexture.copyLevel(0, upload);
-                    upload.flip();
-                } else {
-                    upload = ByteBuffer.wrap(frameTexture.decodeRgba());
+                if (DdsTextureUtils.getTexelFormat(frameTexture) != format) {
+                    throw Exceptions.newIOException("DDS container frame {0} format differs from frame 0.", frame);
                 }
 
-                texture.writeLayer(frame, upload);
+                texture.writeLayer(frame, DdsTextureUtils.readTexels(frameTexture));
             }
         } catch (IOException | RuntimeException exception) {
             texture.close();
@@ -265,15 +255,6 @@ final class HdTerrainEffect implements AutoCloseable {
         }
 
         return texture;
-    }
-
-    private static @NotNull Texture uploadTexture(@NotNull GraphicsDevice device, @NotNull DdsFile texture) {
-        Texture uploaded = device.createTexture(texture.getWidth(), texture.getHeight(), TexelFormat.RGBA8,
-                                                TextureSampling.of(TextureFilter.LINEAR, TextureFilter.LINEAR, TextureWrap.REPEAT));
-
-        uploaded.write(0, 0, texture.getWidth(), texture.getHeight(), ByteBuffer.wrap(texture.decodeRgba()));
-
-        return uploaded;
     }
 
 
@@ -311,8 +292,7 @@ final class HdTerrainEffect implements AutoCloseable {
     private HdTerrainEffect(@NotNull GraphicsDevice device,
                             @NotNull DdsGrpFile masks,
                             @Nullable DdsGrpFile normals, @Nullable DdsGrpFile details,
-                            @Nullable DdsFile noise,
-                            boolean compressed) throws IOException {
+                            @Nullable DdsFile noise) throws IOException {
         this.device = device;
         this.heat   = noise != null;
 
@@ -339,10 +319,10 @@ final class HdTerrainEffect implements AutoCloseable {
                                           .asFloatBuffer();
             this.vertexBuffer.allocate(GraphicsDevice.QUAD_VERTICES);
 
-            this.maskTexture   = uploadArray(device, masks, compressed, TextureWrap.CLAMP);
-            this.normalTexture = normals != null ? uploadArray(device, normals, compressed, TextureWrap.REPEAT) : null;
-            this.detailTexture = details != null ? uploadArray(device, details, compressed, TextureWrap.REPEAT) : null;
-            this.noiseTexture  = noise != null ? uploadTexture(device, noise) : null;
+            this.maskTexture   = uploadArray(device, masks, TextureWrap.CLAMP);
+            this.normalTexture = normals != null ? uploadArray(device, normals, TextureWrap.REPEAT) : null;
+            this.detailTexture = details != null ? uploadArray(device, details, TextureWrap.REPEAT) : null;
+            this.noiseTexture  = noise != null ? DdsTextureUtils.createTexture(device, noise, NOISE_SAMPLING) : null;
 
             this.normalFrames = normals != null ? normals.getFrameCount() : 1;
             this.detailFrames = details != null ? details.getFrameCount() : 1;

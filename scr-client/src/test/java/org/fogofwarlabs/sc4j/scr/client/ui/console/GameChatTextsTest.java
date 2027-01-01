@@ -5,6 +5,7 @@ import org.fogofwarlabs.sc4j.scr.client.extension.ScrChatKind;
 import org.fogofwarlabs.sc4j.scr.client.extension.ScrChatSurface;
 import org.fogofwarlabs.sc4j.scr.client.ui.menu.ChatHistory;
 import org.fogofwarlabs.sc4j.scr.client.ui.text.ShownChatText;
+import org.fogofwarlabs.sc4j.scr.game.player.LocalPlayerIds;
 import org.fogofwarlabs.sc4j.scr.game.presentation.MessageLines;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -54,7 +55,7 @@ final class GameChatTextsTest {
             this.lines.setHostClock(() -> HOST_CLOCK);
             this.lines.setPlayerNames(new byte[][]{"Alpha".getBytes(StandardCharsets.UTF_8), "Bravo".getBytes(StandardCharsets.UTF_8),
                                                    "Computer".getBytes(StandardCharsets.UTF_8)});
-            this.lines.setLocalPlayer(SECOND_PLAYER);
+            this.lines.setLocalPlayerIds(new LocalPlayerIds(SECOND_PLAYER, SECOND_PLAYER));
             this.lines.setChatListener(texts);
             this.lines.setTextListener(new MessageLines.TextListener() {
                 @Override
@@ -123,7 +124,7 @@ final class GameChatTextsTest {
     void replay_chat_is_presented_on_the_replay_surface() {
         Game game = new Game(ScrChatSurface.REPLAY);
 
-        game.lines.setReplayPlayback(true);
+        game.lines.setReplayFlag(() -> true);
         game.lines.writeChat(FIRST_PLAYER, "gg".getBytes(StandardCharsets.UTF_8));
 
         Assertions.assertEquals(1, game.presenter.getChats().size());

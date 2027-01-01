@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.production;
 
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.engine.action.ActionRequest;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.scr.content.*;
@@ -90,7 +91,7 @@ final class AddedUnitTypeTest {
 
     @BeforeAll
     static void loadGameData() throws IOException {
-        GameData installedData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute());
+        GameData installedData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute());
         ScrAddedUnitType trooper = new ScrAddedUnitType.Builder(new UnitType(ScrContentIds.of(ADDED_NAME)), ADDED_NAME, ScrUnits.TERRAN_MARINE,
                                                                 installedData.getUnits())
                 .setRequirementType(ScrUnits.TERRAN_SCV)
@@ -449,16 +450,16 @@ final class AddedUnitTypeTest {
             Unit added = createUnit(game, addedId, base.getX(), base.getY() + FIGHT_OFFSET_Y, RunningGameScenario.HUMAN);
 
             Assertions.assertTrue(added.isInGame());
-            Assertions.assertSame(addedType, added.getType());
-            Assertions.assertSame(game.getEngineGame().getPlayer(RunningGameScenario.HUMAN), added.getOwner());
+            Assertions.assertSame(addedType, added.findType());
+            Assertions.assertSame(game.getEngineGame().getPlayer(RunningGameScenario.HUMAN), added.findOwner());
 
             added.setUnitId(ScrUnitIds.TERRAN_MARINE);
 
-            Assertions.assertSame(ScrUnits.TERRAN_MARINE, added.getType());
+            Assertions.assertSame(ScrUnits.TERRAN_MARINE, added.findType());
 
             added.setUnitId(addedId);
 
-            Assertions.assertSame(addedType, added.getType());
+            Assertions.assertSame(addedType, added.findType());
         });
     }
 

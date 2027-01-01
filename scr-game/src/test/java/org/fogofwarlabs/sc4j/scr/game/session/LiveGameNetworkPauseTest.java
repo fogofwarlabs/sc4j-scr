@@ -1,9 +1,11 @@
 package org.fogofwarlabs.sc4j.scr.game.session;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
+import org.fogofwarlabs.sc4j.scr.data.color.ColorTables;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
 import org.fogofwarlabs.sc4j.scr.game.replay.ReplayRuntime;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.MeleeGameSetup;
@@ -39,11 +41,17 @@ final class LiveGameNetworkPauseTest {
     private static final @NotNull String PLAYER_NAME = "tester";
     private static final int GAME_SEED = 12345;
 
+    /**
+     * A palette entry that is written while the game is paused, and its value.
+     */
+    private static final int WRITTEN_ENTRY = 0x6F;
+    private static final int WRITTEN_COLOR = 0x00FF00FF;
+
     @Test
     void network_pause_holds_frames_until_resume_and_limits_pauses_per_player() throws IOException {
         byte[] mapData = LiveSessionScenario.readBottleneckScenario();
 
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             LiveGame game = new LiveGame(MeleeGameSetup.createUseMapSettings(mapData, PLAYER_NAME, ScrRaceIds.TERRAN, 0, MATCHED_PROFILE_SPEED),
                                          GAME_SEED);
 
@@ -87,10 +95,17 @@ final class LiveGameNetworkPauseTest {
 
             Assertions.assertTrue(live.takePauseNotices().isEmpty(), "a pause of a paused game does nothing");
 
+            ColorTables colors = state.getInterfaceLink().getColorTables();
+
+            colors.setPaletteDword(WRITTEN_ENTRY, WRITTEN_COLOR);
+
+            Assertions.assertEquals(0, colors.getShownPaletteDword(WRITTEN_ENTRY));
+
             game.requestResume();
             iteration = this.runUntilPaused(game, live, iteration, false);
 
             Assertions.assertFalse(live.takePauseNotices().getFirst().isPaused());
+            Assertions.assertEquals(WRITTEN_COLOR, colors.getShownPaletteDword(WRITTEN_ENTRY), "the resume shows the palette");
 
             LiveSessionScenario.runIterations(game, live, iteration, 3);
 

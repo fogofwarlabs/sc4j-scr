@@ -10,12 +10,12 @@ import org.jetbrains.annotations.Nullable;
  * position. A target unit replaces the target position with its sprite position, as for any issued order. An order the routine does not represent
  * fails as it fails without a plugin.
  * <p>
- * An issued order replaces the unit's interruptible orders or is queued after them; a rejected issued order leaves the unit's orders unchanged. The
+ * An issued order replaces the unit's interruptible orders or is queued after them; a cancelled issued order leaves the unit's orders unchanged. The
  * requested position is the position the order was asked for: a player command moves its target position off terrain the unit cannot stand on and
  * spreads a group around it, and keeps the command's position as the requested position; any other issued order requests its target position.
  * <p>
  * An inserted order is an order a game routine puts into the unit's queue itself, in front of or behind the queued orders, as a follow-up order;
- * the computer players give some orders this way, such as the return of a guard to its post. A rejected inserted order is not inserted, as when
+ * the computer players give some orders this way, such as the return of a guard to its post. A cancelled inserted order is not inserted, as when
  * the order pool has no free order, and the routine continues as it does then. Its requested position is its target position, and it reports no
  * {@link OrderIssuedEvent}. The queue work of an issued order and the unburrowing before an order becomes current offer no decision of their own.
  * <p>
@@ -36,10 +36,10 @@ public final class OrderDecision extends SimulationDecision {
     private final boolean queued;
     private final boolean inserted;
 
-    private boolean rejected;
+    private boolean cancelled;
 
     /**
-     * Creates an {@link OrderDecision} instance that is not rejected.
+     * Creates an {@link OrderDecision} instance that is not cancelled.
      *
      * @param unit               the receiving unit
      * @param orderId            the orders.dat entry
@@ -74,7 +74,7 @@ public final class OrderDecision extends SimulationDecision {
         this.queued   = queued;
         this.inserted = inserted;
 
-        this.rejected = false;
+        this.cancelled = false;
     }
 
     /**
@@ -177,18 +177,18 @@ public final class OrderDecision extends SimulationDecision {
     }
 
     /**
-     * @return {@code true} if the order is rejected, {@code false} otherwise
+     * @return {@code true} if the order is cancelled, {@code false} otherwise
      */
-    public boolean isRejected() {
-        return this.rejected;
+    public boolean isCancelled() {
+        return this.cancelled;
     }
 
     /**
-     * Sets whether the order is rejected.
+     * Sets whether the order is cancelled.
      *
-     * @param rejected whether the unit's orders stay unchanged
+     * @param cancelled whether the unit's orders stay unchanged
      */
-    public void setRejected(boolean rejected) {
-        this.rejected = rejected;
+    public void setCancelled(boolean cancelled) {
+        this.cancelled = cancelled;
     }
 }

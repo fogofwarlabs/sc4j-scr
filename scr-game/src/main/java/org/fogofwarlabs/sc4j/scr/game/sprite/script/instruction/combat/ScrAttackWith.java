@@ -9,14 +9,9 @@ import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Runs {@code attackwith}: attacks with the weapon of the operand at its own forward offset.
+ * Runs {@code attackwith}: attacks with the weapon of the operand.
  */
 public final class ScrAttackWith extends ScrInstruction {
-    /**
-     * The forward offset with which {@code attackwith} launches at the weapon's own offset.
-     */
-    private static final int WEAPON_OWN_FORWARD_OFFSET = -1;
-
     private final int weaponNumber;
 
     /**
@@ -44,7 +39,7 @@ public final class ScrAttackWith extends ScrInstruction {
         Unit unit = target.getUnit();
 
         if (unit != null) {
-            target.getGame().getUnitAttack().attackWith(unit, this.weaponNumber, WEAPON_OWN_FORWARD_OFFSET, getRemainingInstructions(context));
+            target.getGame().getUnitAttack().attackWith(unit, this.weaponNumber, getRemainingInstructions(context));
         }
 
         return AnimationStep.CONTINUE;

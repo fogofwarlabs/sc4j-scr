@@ -27,6 +27,8 @@ final class ScrOptionsTest {
      * A gamma above the options' range.
      */
     private static final int TOO_HIGH_GAMMA = 150;
+    private static final int TOO_FAST_SCROLL_SPEED = 7;
+    private static final int NEGATIVE_VOLUME = -5;
 
     /**
      * Reads the values of the client options that the run's options set, by option name; the display's vertical sync and window mode are the
@@ -96,7 +98,6 @@ final class ScrOptionsTest {
         values.put("game.apmAlertSound", settings.isActionsPerMinuteAlertSoundEnabled());
 
         values.put("logging.level", options.getLogLevel());
-        values.put("logging.file", options.isLogFileEnabled());
         values.put("paths.data", options.getGameDirectory());
         values.put("maps.compatibility", options.isMapCompatibility());
 
@@ -120,6 +121,8 @@ final class ScrOptionsTest {
 
         Assertions.assertThrows(IllegalArgumentException.class, () -> options.set(ScrOptions.FRAME_RATE_LIMIT, TOO_HIGH_FRAME_RATE_LIMIT));
         Assertions.assertThrows(IllegalArgumentException.class, () -> options.set(ScrOptions.GAMMA, TOO_HIGH_GAMMA));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> options.set(ScrOptions.KEY_SCROLL, TOO_FAST_SCROLL_SPEED));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> options.set(ScrOptions.SOUND_EFFECTS_VOLUME, NEGATIVE_VOLUME));
         Assertions.assertThrows(IllegalArgumentException.class, () -> options.set(ScrOptions.HD_SKIN, "hd"));
         Assertions.assertThrows(IllegalArgumentException.class, () -> options.set(SettingKey.of("graphics.smoothTurning", Integer.class), 1));
         Assertions.assertEquals(0, options.getChangeCount(), "a refused value is not kept");

@@ -273,10 +273,10 @@ public final class PathSystem implements GameSystem, StateHashContributor, Snaps
     /**
      * Mixes this part of the simulation state into the hash, as the pass of a scope holds it.
      * <p>
-     * Mixes whether the path pool is installed and its state ({@link PathPool#computeStateHash}), the same for the local path search
-     * ({@link LocalPathSearch#computeStateHash}) and for the unit path workspace ({@link UnitPath#computeStateHash}), then whether the terrain
+     * Mixes whether the path pool is installed and its state ({@link PathPool#contributeStateHash}), the same for the local path search
+     * ({@link LocalPathSearch#contributeStateHash}) and for the unit path workspace ({@link UnitPath#contributeStateHash}), then whether the terrain
      * contours are installed, their boundaries of every direction, their controls and the state of their regions
-     * ({@link TerrainRegions#computeStateHash}).
+     * ({@link TerrainRegions#contributeStateHash}).
      *
      * @param hash  the hash being computed
      * @param scope the scope of the pass, {@link StateScope#SHARED} for the shared state hash or {@link StateScope#MACHINE} for the full one
@@ -288,7 +288,7 @@ public final class PathSystem implements GameSystem, StateHashContributor, Snaps
         hash.mixBoolean(paths != null);
 
         if (paths != null) {
-            hash.mix(paths.computeStateHash(0));
+            paths.contributeStateHash(hash);
         }
 
         LocalPathSearch search = this.localPathSearch;
@@ -296,7 +296,7 @@ public final class PathSystem implements GameSystem, StateHashContributor, Snaps
         hash.mixBoolean(search != null);
 
         if (search != null) {
-            hash.mix(search.computeStateHash(0));
+            search.contributeStateHash(hash);
         }
 
         UnitPath path = this.unitPath;
@@ -304,7 +304,7 @@ public final class PathSystem implements GameSystem, StateHashContributor, Snaps
         hash.mixBoolean(path != null);
 
         if (path != null) {
-            hash.mix(path.computeStateHash(0));
+            path.contributeStateHash(hash);
         }
 
         TerrainContours contours = this.terrainContours;
@@ -329,7 +329,7 @@ public final class PathSystem implements GameSystem, StateHashContributor, Snaps
             hash.mix(contours.getControl(controlIndex));
         }
 
-        hash.mixLong(contours.getRegions().computeStateHash(0));
+        contours.getRegions().contributeStateHash(hash);
     }
 
     /**

@@ -38,7 +38,7 @@ public final class ScrResourceDisplay implements ResourceDisplay {
      * @return the player whose resources a session without local player shows, or {@code null} for none
      */
     @Override
-    public @Nullable Player getViewedPlayer() {
+    public @Nullable Player findViewedPlayer() {
         return this.viewedPlayer;
     }
 

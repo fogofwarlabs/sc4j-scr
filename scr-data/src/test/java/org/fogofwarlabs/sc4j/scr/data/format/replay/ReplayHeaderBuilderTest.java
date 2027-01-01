@@ -4,8 +4,10 @@ import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
+import java.util.Arrays;
+
 /**
- * Tests the player records that the replay header builder writes.
+ * Tests the player records and the start command that the replay header builder writes.
  */
 final class ReplayHeaderBuilderTest {
     private static final int PLAYERS_OFFSET = 0xA1;
@@ -43,5 +45,15 @@ final class ReplayHeaderBuilderTest {
         System.arraycopy(header, PLAYERS_OFFSET + PLAYER_NAME_OFFSET, actual, 0, PLAYER_NAME_SIZE);
 
         Assertions.assertArrayEquals(expected, actual);
+    }
+
+    @Test
+    void set_start_command_should_write_the_thirteen_command_bytes_around_the_seed() {
+        byte[] slots = {0, 1, 8, 8, 8, 8, 8, 2};
+        byte[] header = new ReplayHeaderBuilder().setSeed(0x11223344).setStartCommand(ReplayCommandIds.SAVED_DATA, slots).build();
+        byte[] expected = {ReplayCommandIds.SAVED_DATA, 0x44, 0x33, 0x22, 0x11, 0, 1, 8, 8, 8, 8, 8, 2};
+
+        Assertions.assertArrayEquals(expected, Arrays.copyOfRange(header, ReplayHeaderBuilder.START_COMMAND_OFFSET,
+                                                                  ReplayHeaderBuilder.START_COMMAND_OFFSET + expected.length));
     }
 }

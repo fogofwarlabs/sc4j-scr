@@ -178,4 +178,17 @@ final class ScrTerrainLayersTest {
         Assertions.assertArrayEquals(new int[]{firstColumn, firstRow, lastColumn, lastRow}, reports.getFirst());
         assertWalkCellsFollowTerrain(game.getTerrain(), terrain);
     }
+
+    @ExtendWith(GameResourcesExtension.class)
+    @Test
+    void the_engine_terrain_refuses_a_write_of_a_tile_and_keeps_the_map(@NotNull InstallationTestResources resources) throws Exception {
+        org.fogofwarlabs.sc4j.engine.game.Game engineGame = createPlayer(resources).getSimulation().getGame();
+        GameTerrain terrain = engineGame.getTerrain();
+        GameMap map = engineGame.getSystem(Game.SYSTEM_KEY).getMap();
+        int tileId = map.getTileId(0);
+
+        Assertions.assertEquals(tileId, terrain.get(TerrainLayerKey.TILE, 0, 0));
+        Assertions.assertThrows(UnsupportedOperationException.class, () -> terrain.set(TerrainLayerKey.TILE, 0, 0, tileId + 1));
+        Assertions.assertEquals(tileId, map.getTileId(0));
+    }
 }

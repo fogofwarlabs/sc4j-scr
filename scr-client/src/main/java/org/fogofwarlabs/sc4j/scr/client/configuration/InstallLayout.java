@@ -1,11 +1,10 @@
 package org.fogofwarlabs.sc4j.scr.client.configuration;
 
-import org.fogofwarlabs.sc4j.install.ModFiles;
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
+import org.fogofwarlabs.sc4j.engine.mod.ModFiles;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-
-import java.nio.file.Files;
-import java.nio.file.Path;
 
 /**
  * Resolves the client's folders in the mod's files ({@link ModFiles}): the map folder of the mod's storage folder with the replays and the
@@ -47,7 +46,6 @@ public final class InstallLayout {
     public static final @NotNull String DATA_PROPERTY = "sc4j.data";
 
     private static final @NotNull String BUILD_INFO_FILE = ".build.info";
-    private static final @NotNull String DATA_PACK_CONTENT_FOLDER = "data";
 
     private static final @NotNull String DEFAULT_SOURCE = "default";
     private static final @NotNull String OPTION_SOURCE = "option paths.data";
@@ -57,7 +55,7 @@ public final class InstallLayout {
      * A StarCraft: Remastered data directory and the setting it came from.
      */
     public static final class DataDirectory {
-        private final @NotNull Path path;
+        private final @NotNull LocalFolder path;
         private final @NotNull String source;
 
         /**
@@ -66,7 +64,7 @@ public final class InstallLayout {
          * @param path   the data directory
          * @param source the configuration source of the directory
          */
-        public DataDirectory(@NotNull Path path, @NotNull String source) {
+        public DataDirectory(@NotNull LocalFolder path, @NotNull String source) {
             this.path   = path;
             this.source = source;
         }
@@ -74,7 +72,7 @@ public final class InstallLayout {
         /**
          * @return the directory
          */
-        public @NotNull Path getPath() {
+        public @NotNull LocalFolder getPath() {
             return this.path;
         }
 
@@ -86,7 +84,8 @@ public final class InstallLayout {
         }
 
         /**
-         * @return {@code true} if the directory holds a StarCraft: Remastered installation ({@link InstallLayout#isDataDirectory(Path)}), {@code false} otherwise
+         * @return {@code true} if the directory holds a StarCraft: Remastered installation ({@link InstallLayout#isDataDirectory}), {@code false}
+         *         otherwise
          */
         public boolean isPresent() {
             return isDataDirectory(this.path);
@@ -98,7 +97,7 @@ public final class InstallLayout {
          * @return the message shown when the installation is missing: the path tried, its source and how to set it
          */
         public @NotNull String describeMissing() {
-            return "StarCraft: Remastered data not found at " + this.path.toAbsolutePath() + " (" + this.source + "). " +
+            return "StarCraft: Remastered data not found at " + this.path.getLocation() + " (" + this.source + "). " +
                    "Copy the game's data (the folder holding .build.info and Data) to " +
                    (this.source.equals(DEFAULT_SOURCE) ? "that folder" : "the default folder next to the executable") +
                    ", or point to it with --data <folder> or the option paths.data.";
@@ -109,14 +108,10 @@ public final class InstallLayout {
      * Checks whether a directory holds a StarCraft: Remastered installation.
      *
      * @param directory a candidate data directory
-     * @return {@code true} if {@code .build.info} is in it (with its {@code Data} folder) or it is the {@code Data} folder of an installation, {@code false} otherwise
+     * @return {@code true} if {@code .build.info} is in it (with its {@code Data} folder), {@code false} otherwise
      */
-    public static boolean isDataDirectory(@NotNull Path directory) {
-        Path parent = directory.toAbsolutePath().getParent();
-
-        return Files.isRegularFile(directory.resolve(BUILD_INFO_FILE)) ||
-               parent != null && Files.isRegularFile(parent.resolve(BUILD_INFO_FILE)) &&
-               Files.isDirectory(directory.resolve(DATA_PACK_CONTENT_FOLDER));
+    public static boolean isDataDirectory(@NotNull LocalFolder directory) {
+        return directory.getFile(BUILD_INFO_FILE).exists();
     }
 
     /**
@@ -142,72 +137,91 @@ public final class InstallLayout {
     }
 
     /**
+     * @return the files of the mod
+     */
+    public @NotNull ModFiles getFiles() {
+        return this.files;
+    }
+
+    /**
      * @return the mod's storage folder, the root of relative user paths
      */
-    public @NotNull Path getRoot() {
-        return this.files.getStorageDirectory();
+    public @NotNull LocalFolder getRoot() {
+        return this.files.getStorageFolder();
     }
 
     /**
      * @return {@code <storage>/data}, the data directory used when none is given explicitly
      */
-    public @NotNull Path getDefaultDataDirectory() {
-        return this.files.resolve(DATA_FOLDER);
+    public @NotNull LocalFolder getDefaultDataDirectory() {
+        return this.files.getFolder(DATA_FOLDER);
     }
 
     /**
-     * Returns the mod's map folder ({@link ModFiles#getMapsDirectory}), the only folder the map browser lists and the only folder a network
+     * Returns the mod's map folder ({@link ModFiles#getMapsFolder}), the only folder the map browser lists and the only folder a network
      * joiner searches for a map or a saved game, with all its subfolders, the replay and saved game folders among them.
      *
      * @return the mod's map folder
      */
-    public @NotNull Path getMapDirectory() {
-        return this.files.getMapsDirectory();
+    public @NotNull LocalFolder getMapDirectory() {
+        return this.files.getMapsFolder();
     }
 
     /**
      * @return {@code <maps>/Replays}, the folder of the replays the client writes and lists
      */
-    public @NotNull Path getReplayDirectory() {
-        return this.getMapDirectory().resolve(REPLAY_FOLDER);
+    public @NotNull LocalFolder getReplayDirectory() {
+        return this.getMapDirectory().getFolder(REPLAY_FOLDER);
     }
 
     /**
      * @return {@code <storage>/desyncs}
      */
-    public @NotNull Path getDesyncDirectory() {
-        return this.files.resolve(DESYNC_FOLDER);
+    public @NotNull LocalFolder getDesyncDirectory() {
+        return this.files.getFolder(DESYNC_FOLDER);
     }
 
     /**
      * @return {@code <maps>/Save}, the folder of the saved games of network games and of the single player IDs' saved game folders
      */
-    public @NotNull Path getSaveDirectory() {
-        return this.getMapDirectory().resolve(SAVE_FOLDER);
+    public @NotNull LocalFolder getSaveDirectory() {
+        return this.getMapDirectory().getFolder(SAVE_FOLDER);
     }
 
     /**
      * @return {@code <storage>/characters}
      */
-    public @NotNull Path getCharacterDirectory() {
-        return this.files.resolve(CHARACTER_FOLDER);
+    public @NotNull LocalFolder getCharacterDirectory() {
+        return this.files.getFolder(CHARACTER_FOLDER);
     }
 
     /**
      * @return {@code <storage>/recent-maps.txt}
      */
-    public @NotNull Path getRecentMapsFile() {
-        return this.files.resolve(RECENT_MAPS_FILE);
+    public @NotNull LocalFile getRecentMapsFile() {
+        return this.files.getFile(RECENT_MAPS_FILE);
     }
 
     /**
      * Resolves a relative user path under the storage folder and preserves an absolute user path.
      *
      * @param path the input or output path
-     * @return the normalized path in the storage folder, or the unchanged absolute path
+     * @return the file in the storage folder, or the file of the absolute path
+     * @throws IllegalArgumentException if the text names no file, or a relative path leaves the storage folder
      */
-    public @NotNull Path resolveUserPath(@NotNull Path path) {
-        return path.isAbsolute() ? path : this.getRoot().resolve(path).normalize();
+    public @NotNull LocalFile resolveUserPath(@NotNull String path) {
+        return this.files.getFile(path);
+    }
+
+    /**
+     * Resolves the path of a user's folder as {@link #resolveUserPath} does.
+     *
+     * @param path the path
+     * @return the folder in the storage folder, or the folder of the absolute path
+     * @throws IllegalArgumentException if the text names no folder, or a relative path leaves the storage folder
+     */
+    public @NotNull LocalFolder resolveUserFolder(@NotNull String path) {
+        return this.files.getFolder(path);
     }
 
     /**
@@ -220,13 +234,13 @@ public final class InstallLayout {
      */
     public @NotNull DataDirectory resolveDataDirectory(@Nullable String configured) {
         if (configured != null) {
-            return new DataDirectory(this.resolveUserPath(Path.of(configured)), OPTION_SOURCE);
+            return new DataDirectory(this.resolveUserFolder(configured), OPTION_SOURCE);
         }
 
         String property = System.getProperty(DATA_PROPERTY, "");
 
         if (!property.isBlank()) {
-            return new DataDirectory(this.resolveUserPath(Path.of(property)), PROPERTY_SOURCE_PREFIX + DATA_PROPERTY);
+            return new DataDirectory(this.resolveUserFolder(property), PROPERTY_SOURCE_PREFIX + DATA_PROPERTY);
         }
 
         return new DataDirectory(this.getDefaultDataDirectory(), DEFAULT_SOURCE);

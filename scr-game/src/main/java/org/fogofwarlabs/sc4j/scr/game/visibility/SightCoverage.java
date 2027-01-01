@@ -212,7 +212,8 @@ public final class SightCoverage {
     /**
      * Reveals the tiles of a sight descriptor around a position: an air reveal writes every record but the last nine; a ground reveal writes the
      * central records, then each further record with a predecessor record whose cached flags hold none of the blocking bits (the players' bits and
-     * the terrain heights above the unit's ground). Both clip at the map edges.
+     * the terrain heights above the unit's ground). Both clip at the map edges. The records address their tiles with the width the descriptors were
+     * made for, the width the map was loaded with; the center and the edges follow the map's current size ({@link GameMap#setSize}).
      *
      * @param map            the map owning the initialized visibility DWORDs
      * @param positionX      the signed pixel X coordinate
@@ -221,15 +222,10 @@ public final class SightCoverage {
      * @param visibilityMask the unsigned player mask
      * @param radiusIndex    the sight descriptor index
      * @param terrainHeight  the terrain height of the position, for a ground reveal
-     * @throws IllegalArgumentException if the map width differs from the descriptors' width
      */
     public void reveal(@NotNull GameMap map, int positionX, int positionY, boolean air, int visibilityMask, int radiusIndex, int terrainHeight) {
         if (!canReveal(visibilityMask, radiusIndex)) {
             return;
-        }
-
-        if (map.getWidth() != this.descriptors.getMapWidth()) {
-            throw Exceptions.newIllegalArgumentException("Native fog offsets belong to a different map width.");
         }
 
         int column = positionX / TerrainTileset.TILE_SIZE;

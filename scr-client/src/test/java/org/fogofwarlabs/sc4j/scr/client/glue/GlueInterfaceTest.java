@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.client.glue;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.engine.client.audio.AudioMixer;
 import org.fogofwarlabs.sc4j.engine.client.audio.SilentAudioDevice;
 import org.fogofwarlabs.sc4j.engine.client.host.ClientHost;
@@ -9,20 +10,22 @@ import org.fogofwarlabs.sc4j.engine.client.lwjgl.LwjglPlatform;
 import org.fogofwarlabs.sc4j.engine.client.platform.ClientPlatform;
 import org.fogofwarlabs.sc4j.engine.client.ui.UiLayerStack;
 import org.fogofwarlabs.sc4j.engine.client.video.VideoDecoder;
+import org.fogofwarlabs.sc4j.engine.mod.ModFiles;
 import org.fogofwarlabs.sc4j.scr.client.BeaconLinkAccess;
 import org.fogofwarlabs.sc4j.scr.client.ClientContext;
 import org.fogofwarlabs.sc4j.scr.client.ScrInstallation;
 import org.fogofwarlabs.sc4j.scr.client.audio.ClientAudio;
 import org.fogofwarlabs.sc4j.scr.client.audio.FixedVolume;
-import org.fogofwarlabs.sc4j.scr.client.configuration.ClientLaunchScenario;
 import org.fogofwarlabs.sc4j.scr.client.configuration.InstallLayout;
 import org.fogofwarlabs.sc4j.scr.client.extension.ScrTextPresenter;
 import org.fogofwarlabs.sc4j.scr.client.glue.lobby.BeaconLinkGlueScenario;
 import org.fogofwarlabs.sc4j.scr.client.glue.score.GlueResume;
+import org.fogofwarlabs.sc4j.scr.client.ui.dialog.InputMethod;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.GameTemplate;
+import org.fogofwarlabs.sc4j.scr.net.test.TestModAccess;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
@@ -60,7 +63,7 @@ final class GlueInterfaceTest {
      * @return the created window
      */
     private static @NotNull HostWindow createHiddenWindow(@NotNull ClientHost host) {
-        return host.createWindow(WindowSettings.builder(GlueInterfaceTest.class.getSimpleName(), WINDOW_WIDTH, WINDOW_HEIGHT).build());
+        return host.createWindow(new WindowSettings.Builder(GlueInterfaceTest.class.getSimpleName(), WINDOW_WIDTH, WINDOW_HEIGHT).build());
     }
 
     /**
@@ -97,14 +100,15 @@ final class GlueInterfaceTest {
 
         Assertions.assertNotNull(root);
 
-        GlueGameRequest played = GlueGameRequest.createCustom(root.resolve(PLAYED_MAP_NAME),
+        ModFiles files = TestModAccess.createAllowing(root).getFiles();
+        GlueGameRequest played = GlueGameRequest.createCustom(files.getFile(PLAYED_MAP_NAME),
                                                               PLAYER_NAME,
                                                               true,
                                                               GameTemplate.USE_MAP_SETTINGS,
                                                               TERRAN,
                                                               new int[0]);
 
-        return GlueResume.createAfterGame(played, true).withNextScenario(MISSING_SCENARIO_NAME);
+        return GlueResume.createAfterGame(played, true).withNextScenario(MISSING_SCENARIO_NAME, files);
     }
 
     /**
@@ -117,7 +121,7 @@ final class GlueInterfaceTest {
     private void checkCampaignLinkError(@Nullable GlueResume openResume, @Nullable GlueResume leaveResume) throws IOException {
         Assumptions.assumeTrue(Boolean.getBoolean(RENDER_SMOKE_PROPERTY), RENDER_SMOKE_MESSAGE);
 
-        Path installationPath = ExternalInput.INSTALLATION.getPath();
+        LocalFolder installationPath = LocalFolder.of(ExternalInput.INSTALLATION.getPath());
         Path root = this.directory;
 
         Assertions.assertNotNull(root);
@@ -128,15 +132,18 @@ final class GlueInterfaceTest {
         try {
             HostWindow window = createHiddenWindow(host);
 
-            InstallLayout layout = ClientLaunchScenario.createLayout(root);
+            TestModAccess access = TestModAccess.createAllowing(root);
+            InstallLayout layout = InstallLayout.of(access.getFiles());
             GlueFolders folders = GlueFolders.of(layout);
             DirectGlueScreenSwitch screenSwitch = new DirectGlueScreenSwitch();
 
             try (ScrInstallation installation = ScrInstallation.open(installationPath, TestWorkUtils.getCompute());
                  AudioMixer mixer = new AudioMixer(new SilentAudioDevice(System::nanoTime));
                  ClientContext client = ClientContext.open(platform, TestWorkUtils.getScope(), window.getGraphicsDevice(),
-                                                           layout, installation, LOCALE,
+                                                           layout, access.getPermissions(), access.getNetwork(), installation, LOCALE,
                                                            new UiLayerStack(), () -> null,
+                                                           new InputMethod(() -> null, event -> {
+                                                           }),
                                                            createAudio(mixer),
                                                            BeaconLinkAccess.NONE, ScrTextPresenter.UNCHANGED,
                                                            BeaconLinkGlueScenario.UNKNOWN_RELEASE);

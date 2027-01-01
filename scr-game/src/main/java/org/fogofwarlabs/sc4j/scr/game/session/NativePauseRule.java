@@ -37,7 +37,7 @@ public final class NativePauseRule implements PauseRule {
     }
 
     /**
-     * Tells whether a player's Pause command pauses the running game.
+     * Returns whether a player's Pause command pauses the running game.
      *
      * @param state the game's pause view
      * @param slot  the command slot of the sender, {@code -1} for an observer
@@ -57,7 +57,7 @@ public final class NativePauseRule implements PauseRule {
     }
 
     /**
-     * Tells whether a player's Resume command resumes the paused game.
+     * Returns whether a player's Resume command resumes the paused game.
      *
      * @param state the game's pause view
      * @param slot  the command slot of the sender, {@code -1} for an observer
@@ -93,8 +93,8 @@ public final class NativePauseRule implements PauseRule {
     }
 
     /**
-     * Tells whether the game resumes by itself, asked once per executed turn step while a Pause command's pause is in effect, after the step's
-     * commands.
+     * Returns whether the game resumes by itself. The method is called once per executed turn step while a Pause command's pause is in effect, after
+     * the step's commands.
      *
      * @param state the game's pause view, counting the step
      * @return {@code false} always: only a Resume command resumes

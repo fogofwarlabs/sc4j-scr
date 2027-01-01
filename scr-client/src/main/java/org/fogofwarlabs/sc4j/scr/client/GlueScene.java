@@ -16,12 +16,12 @@ final class GlueScene extends ScrClientScene {
     /**
      * Creates a {@link GlueScene} instance of an SC:R client.
      *
-     * @param main   the client, which the scenes share
-     * @param glue   the client's glue
-     * @param screen the screen the scene shows
+     * @param scrClient the client, which the scenes share
+     * @param glue      the client's glue
+     * @param screen    the screen the scene shows
      */
-    GlueScene(@NotNull Main main, @NotNull GlueState glue, @NotNull GlueScreen screen) {
-        super(main);
+    GlueScene(@NotNull ScrClient scrClient, @NotNull GlueState glue, @NotNull GlueScreen screen) {
+        super(scrClient);
 
         this.glue   = glue;
         this.screen = screen;
@@ -29,20 +29,22 @@ final class GlueScene extends ScrClientScene {
 
     /**
      * @return the client state that takes the window's input while the scene is current
-     * @implSpec The glue while it shows its menus, else the client state over the game the glue asked for ({@link Main#getGameInputState}).
+     * @implSpec The glue while it shows its menus, else the client state over the game the glue requested ({@link ClientInput#getGameInputState}).
      */
     @Override
     @NotNull ClientState getInputState() {
-        return this.isShowingMenus() ? this.glue : this.getMain().getGameInputState();
+        return this.isShowingMenus() ? this.glue : this.getScrClient().input.getGameInputState();
     }
 
     /**
      * @return {@code true} if the scene shows the glue's menus and they take the window's input, {@code false} otherwise
-     * @implSpec Whether no game the glue asked for loads or runs ({@link Main#isGamePending}).
+     * @implSpec Whether no game runs or is pending.
      */
     @Override
     boolean isShowingMenus() {
-        return !this.getMain().isGamePending();
+        ScrClient scrClient = this.getScrClient();
+
+        return !scrClient.games.isLoaded() && !scrClient.requests.isPending();
     }
 
 
@@ -58,20 +60,20 @@ final class GlueScene extends ScrClientScene {
     }
 
     /**
-     * Runs the scene's pass of a frame after the SC:R client began it ({@link Main#beginPass}): its steps of the client, the glue it shows and
-     * whether the engine client draws the frame. A scene that makes another scene current hands the rest of the pass over to it
+     * Runs the scene's pass of a frame after the SC:R client began it ({@link ScrClient#beginPass}): its steps of the client, the glue it shows and
+     * whether the engine client draws the frame. A scene that makes another scene current runs the rest of the pass in it
      * ({@link #handOver}).
      *
      * @param time the scene time in milliseconds
-     * @implSpec A game the glue asked for that started at the start of the pass makes the glue enter the game ({@link GlueState#enterGame}),
+     * @implSpec A game the glue requested that started at the start of the pass makes the glue enter the game ({@link GlueState#enterGame}),
      *         which shows the game scene, and the game scene runs the pass. Otherwise shows the loading scene while the client's loading runs,
-     *         or runs the client's steps without a game ({@link Main#updateClient}) and updates the glue ({@link Main#updateGlue}).
+     *         or runs the client's steps without a game ({@link ScrClient#updateClient}) and updates the glue ({@link ScrClient#updateGlue}).
      */
     @Override
     void runPass(long time) {
-        Main main = this.getMain();
+        ScrClient scrClient = this.getScrClient();
 
-        if (main.session != null) {
+        if (scrClient.games.isLoaded()) {
             this.glue.enterGame();
 
             if (this.handOver(time)) {
@@ -85,30 +87,30 @@ final class GlueScene extends ScrClientScene {
             return;
         }
 
-        if (main.updateClient(time)) {
-            main.updateGlue(time, false);
+        if (scrClient.updateClient(time)) {
+            scrClient.updateGlue(time, false);
         }
     }
 
     /**
      * Draws the frame of what the scene shows into the window's target, without the status overlay and the cursor.
      *
-     * @implSpec Draws the glue's current screen and its popups ({@link Main#drawGlue}).
+     * @implSpec Draws the glue's current screen and its popups ({@link ClientFrame#drawMenus}).
      */
     @Override
     void drawFrame() {
-        this.getMain().drawGlue();
+        this.getScrClient().frame.drawMenus();
     }
 
     /**
      * Draws the loading frame of what the scene shows into the window's target while the loading scene covers it, without the status overlay
      * and the cursor.
      *
-     * @implSpec Draws the glue's current screen with its loading panel ({@link Main#drawGlue}).
+     * @implSpec Draws the glue's current screen with its loading panel ({@link ClientFrame#drawMenus}).
      */
     @Override
     void drawLoadingFrame() {
-        this.getMain().drawGlue();
+        this.getScrClient().frame.drawMenus();
     }
 
     /**

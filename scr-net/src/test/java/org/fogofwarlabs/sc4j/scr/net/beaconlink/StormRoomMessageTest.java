@@ -2,12 +2,12 @@ package org.fogofwarlabs.sc4j.scr.net.beaconlink;
 
 import org.fogofwarlabs.sc4j.beaconlink.api.LinkParticipant;
 import org.fogofwarlabs.sc4j.beaconlink.api.LinkPlayer;
+import org.fogofwarlabs.sc4j.net.NetworkAddress;
 import org.fogofwarlabs.sc4j.scr.net.discovery.LanRecord;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
-import java.net.InetSocketAddress;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -34,8 +34,8 @@ final class StormRoomMessageTest {
         return LinkParticipant.of(LinkPlayer.of(key), seed);
     }
 
-    private static @NotNull Map<@NotNull LinkParticipant, @NotNull InetSocketAddress> createMembers(int count) {
-        Map<LinkParticipant, InetSocketAddress> members = new LinkedHashMap<>();
+    private static @NotNull Map<@NotNull LinkParticipant, @NotNull NetworkAddress> createMembers(int count) {
+        Map<LinkParticipant, NetworkAddress> members = new LinkedHashMap<>();
 
         for (int index = 0; index < count; index++) {
             LinkParticipant member = createParticipant(index + 1);
@@ -50,7 +50,7 @@ final class StormRoomMessageTest {
     void parse_should_read_the_written_record_and_members() {
         LanRecord record = LanRecord.createBuilder("s4jgame", 1).add("_type", "2").add("map_name", "Bottleneck").build();
         StormRoomMessage game = StormRoomMessage.parse(StormRoomMessage.encodeGame(record));
-        Map<LinkParticipant, InetSocketAddress> members = createMembers(MEMBER_COUNT);
+        Map<LinkParticipant, NetworkAddress> members = createMembers(MEMBER_COUNT);
         StormRoomMessage list = StormRoomMessage.parse(StormRoomMessage.encodeMembers(members));
 
         Assertions.assertNotNull(game);

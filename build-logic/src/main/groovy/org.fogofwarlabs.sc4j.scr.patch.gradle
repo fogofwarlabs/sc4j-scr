@@ -1,0 +1,152 @@
+import org.fogofwarlabs.sc4j.scr.gradle.patch.CloneOverlay
+import org.fogofwarlabs.sc4j.scr.gradle.patch.ScrModClone
+
+// The build of a patch mod: the SC:R mod with replaced files and additional classes, as a mod jar with its own mod id. The root project of the
+// patch applies this plugin after the mod plugin org.fogofwarlabs.sc4j.mod. Its repository holds no copy of the SC:R mod's sources, but:
+//   scr/                          the SC:R build, which settings.gradle includes
+//   overlay/                      the files that replace a file of the SC:R mod or add one, in the module folders (overlay/<module>/src/main/...)
+//   overlay.lock, overlay-base/   the hash and a copy of the SC:R mod file of each overlay file
+//   src/mod/                      the patch's own classes and resources
+// cloneScrMod writes the main sources and resources of every SC:R mod module with the overlay into build/clone, one folder per module. The
+// source set "mod" compiles that clone with src/mod, and jar packs it. The main source set stays empty.
+pluginManager.apply('org.fogofwarlabs.sc4j.scr.java')
+
+// The module folders of the SC:R mod and their compiler arguments.
+def scrFolder = file('scr')
+def scrModProperties = new File(scrFolder, 'mod.properties')
+def scrProperties = new Properties()
+scrModProperties.withReader('UTF-8') { reader -> scrProperties.load(reader) }
+def scrModuleNames = scrProperties.getProperty('modules').split(',').toList()
+def scrCompilerArgs = scrProperties.getProperty('compilerArgs').split(' ').toList()
+
+// The dependency notations of an engine module, of the engine version that the SC:R build names, and of a project of the SC:R build.
+def scrBuildProperties = new Properties()
+new File(scrFolder, 'gradle.properties').withReader('UTF-8') { reader -> scrBuildProperties.load(reader) }
+def engineModule = { String name -> 'org.fogofwarlabs.sc4j:' + name + ':' + scrBuildProperties.getProperty('sc4jVersion') }
+def scrModule = { String name -> 'org.fogofwarlabs.sc4j:' + name }
+ext.engineModule = engineModule
+ext.scrModule = scrModule
+
+def overlayFolder = file('overlay')
+def overlayLock = file('overlay.lock')
+def overlayBase = file('overlay-base')
+def cloneFolder = layout.buildDirectory.dir('clone')
+
+sourceSets {
+    mod {
+        java {
+            srcDirs = [file('src/mod/java')] + scrModuleNames.collect { name -> cloneFolder.map { folder -> folder.dir(name + '/src/main/java') } }
+        }
+        resources {
+            srcDirs = [file('src/mod/resources')] +
+                      scrModuleNames.collect { name -> cloneFolder.map { folder -> folder.dir(name + '/src/main/resources') } }
+        }
+    }
+}
+
+sc4jMod {
+    sourceSets = [project.sourceSets.mod]
+}
+
+// The third-party libraries of the SC:R mod modules (LWJGL, FFmpeg/JavaCPP, ...), resolved from the modules themselves so that the clone
+// compiles against what the SC:R mod uses.
+def scrModuleDependencies = configurations.dependencyScope('scrModules')
+def scrModuleClasspath = configurations.resolvable('scrModuleClasspath') {
+    extendsFrom scrModuleDependencies.get()
+    attributes {
+        attribute(Usage.USAGE_ATTRIBUTE, objects.named(Usage, Usage.JAVA_RUNTIME))
+        attribute(Category.CATEGORY_ATTRIBUTE, objects.named(Category, Category.LIBRARY))
+        attribute(LibraryElements.LIBRARY_ELEMENTS_ATTRIBUTE, objects.named(LibraryElements, LibraryElements.JAR))
+    }
+}
+def scrLibraries = files(scrModuleClasspath.map { configuration ->
+    configuration.incoming.artifactView {
+        componentFilter { component -> component instanceof ModuleComponentIdentifier && component.group != 'org.fogofwarlabs.sc4j' }
+    }.files
+})
+ext.scrLibraries = scrLibraries
+
+// scr.jar of the SC:R mod, as the variant of its project.
+def scrModJarDependencies = configurations.dependencyScope('scrModJar')
+def scrModJarFiles = configurations.resolvable('scrModJarFiles') {
+    extendsFrom scrModJarDependencies.get()
+    attributes.attribute(Usage.USAGE_ATTRIBUTE, objects.named(Usage, 'sc4j-mod-jar'))
+}
+
+dependencies {
+    // The runtime provides the engine modules; the mod jar does not hold them.
+    modImplementation engineModule('sc4j-base')
+    modImplementation scrLibraries
+
+    testImplementation scrLibraries
+
+    scrModuleNames.each { name -> scrModules scrModule(name) }
+    scrModJar scrModule('scr')
+}
+
+// Runs an action with the overlay; the message of its failure becomes the failure message of the build.
+def runWithOverlay = { Closure action ->
+    try {
+        action(new CloneOverlay(overlayFolder.toPath(), overlayLock.toPath(), overlayBase.toPath()))
+    } catch (IOException exception) {
+        throw new GradleException(exception.message, exception)
+    }
+}
+
+def cloneScrMod = tasks.register('cloneScrMod') {
+    description = 'Clones the main sources of the SC:R mod into build/clone and copies the overlay over them.'
+    group = 'build'
+    scrModuleNames.each { name -> inputs.dir(new File(scrFolder, name + '/src/main')).withPropertyName('scrSources-' + name) }
+    inputs.files(scrModProperties).withPropertyName('scrModProperties')
+    inputs.dir(overlayFolder).withPropertyName('overlay')
+    inputs.files(overlayLock).withPropertyName('overlayLock')
+    outputs.dir(cloneFolder)
+    doLast {
+        def clone = cloneFolder.get().asFile
+        if (!clone.deleteDir()) {
+            throw new GradleException('The clone folder ' + clone + ' cannot be deleted.')
+        }
+        runWithOverlay { overlay -> new ScrModClone(scrFolder.toPath(), scrModuleNames, overlay).write(clone.toPath()) }
+    }
+}
+
+tasks.register('overlayDiff') {
+    description = "Shows, for each overlay file whose SC:R mod file changed, the SC:R mod's change and the overlay's change."
+    group = 'build'
+    doLast {
+        runWithOverlay { overlay -> print overlay.describeChanges(scrFolder.toPath()) }
+    }
+}
+
+tasks.register('acceptOverlay') {
+    description = 'Records the SC:R mod file of each overlay file in overlay.lock and overlay-base, after a change was merged by hand.'
+    group = 'build'
+    doLast {
+        runWithOverlay { overlay -> overlay.accept(scrFolder.toPath()).each { entry -> println entry } }
+    }
+}
+
+// The clone compiles with the SC:R mod's compiler arguments, so that the classes of the unchanged SC:R sources equal those of scr.jar.
+tasks.named('compileModJava') {
+    dependsOn cloneScrMod
+    options.compilerArgs += scrCompilerArgs
+}
+
+tasks.named('processModResources') {
+    dependsOn cloneScrMod
+}
+
+// The Javadoc of the source set "mod" covers the patch's own classes, not the clone, whose Javadoc the SC:R build makes.
+tasks.withType(Javadoc).configureEach { task ->
+    if (task.name == sourceSets.mod.javadocTaskName) {
+        def clonePath = cloneFolder.get().asFile.toPath()
+        task.exclude { element -> element.file.toPath().startsWith(clonePath) }
+    }
+}
+
+// The tests read the mod jar of the patch and scr.jar, whose path is the system property sc4j.scr.jar.
+tasks.withType(Test).configureEach {
+    dependsOn tasks.named('jar')
+    inputs.files(scrModJarFiles).withPropertyName('scrModJar')
+    jvmArgumentProviders.add({ ['-Dsc4j.scr.jar=' + scrModJarFiles.get().singleFile.absolutePath] } as CommandLineArgumentProvider)
+}

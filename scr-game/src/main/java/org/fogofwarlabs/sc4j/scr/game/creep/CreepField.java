@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.creep;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
@@ -252,13 +253,9 @@ public final class CreepField {
      * The divisor that centers a footprint on its building position.
      */
     private static final int FOOTPRINT_CENTER_DIVISOR = 2;
-    /**
-     * The multiplier of the state hash.
-     */
-    private static final int HASH_MULTIPLIER = 31;
 
     /**
-     * Hears the writes that change the megatile of a graphics-cache WORD ({@link #GRAPHICS_MEGATILE_MASK}): creep added or removed in view, the
+     * Receives the writes that change the megatile of a graphics-cache WORD ({@link #GRAPHICS_MEGATILE_MASK}): creep added or removed in view, the
      * graphics the view update catches up and a saved game's cache.
      */
     @FunctionalInterface
@@ -358,7 +355,10 @@ public final class CreepField {
     private final @NotNull GameMap map;
     private final @NotNull TerrainTileset terrain;
 
-    private final int @NotNull [] graphicsCache;
+    /**
+     * The graphics-cache WORDs, one per tile of the map's tile arrays ({@link #matchTileStorage}).
+     */
+    private int @NotNull [] graphicsCache;
     private final byte @NotNull [] edges;
 
     private final int @NotNull [] creepFlags;
@@ -425,7 +425,7 @@ public final class CreepField {
     }
 
     /**
-     * @param tileIndex the row-major tile index
+     * @param tileIndex the row-major tile index in the loaded size ({@link GameMap#getLoadedTileIndex})
      * @return the stored topology BYTE
      */
     public int getEdgeId(int tileIndex) {
@@ -434,13 +434,20 @@ public final class CreepField {
 
     /**
      * Reads a graphics-cache WORD: inside the map from the live cache, past it from the cache a saved game retained
-     * ({@link GameMap#getSavedGraphicsCache}).
+     * ({@link GameMap#getSavedGraphicsCache}). Once the game changed the map's size, the cache covers the fixed tile arrays and an index outside
+     * them reads {@code 0}.
      *
      * @param tileIndex the row-major tile index
      * @return the live or retained unsigned graphics-cache WORD
      * @throws IllegalStateException if the index lies past the map and no saved game's cache is retained
      */
     public int getGraphicsCache(int tileIndex) {
+        this.matchTileStorage();
+
+        if (this.isOutsideStorage(tileIndex)) {
+            return 0;
+        }
+
         if (tileIndex < this.graphicsCache.length) {
             return this.graphicsCache[tileIndex];
         }
@@ -584,17 +591,17 @@ public final class CreepField {
 
         if (left < 0) {
             left = 0;
-        } else if (right >= this.map.getWidth()) {
-            right = this.map.getWidth() - 1;
+        } else if (right >= this.map.getLoadedWidth()) {
+            right = this.map.getLoadedWidth() - 1;
         }
 
         if (upper < 0) {
             upper = 0;
-        } else if (lower >= this.map.getHeight()) {
-            lower = this.map.getHeight() - 1;
+        } else if (lower >= this.map.getLoadedHeight()) {
+            lower = this.map.getLoadedHeight() - 1;
         }
 
-        if (right >= this.map.getWidth() || lower >= this.map.getHeight()) {
+        if (right >= this.map.getLoadedWidth() || lower >= this.map.getLoadedHeight()) {
             throw Exceptions.newUnsupportedOperationException("The creep scan references unrepresented tile storage.");
         }
 
@@ -606,13 +613,11 @@ public final class CreepField {
 
         for (int vertical = upper; vertical <= lower; vertical++) {
             for (int horizontal = left; horizontal <= right; horizontal++) {
-                int tileIndex = vertical * this.map.getWidth() + horizontal;
-
-                if (TerrainTileset.isCreepTile(this.map.getTileId(tileIndex)) || this.isBlocked(horizontal, vertical)) {
+                if (this.hasCreepTile(horizontal, vertical) || this.isBlocked(horizontal, vertical)) {
                     continue;
                 }
 
-                if ((this.map.getTileFlags(tileIndex) & MapTileFlags.OCCUPIED) != 0) {
+                if ((this.map.getTileFlags(horizontal, vertical) & MapTileFlags.OCCUPIED) != 0) {
                     result = SPREAD_BLOCKED;
 
                     continue;
@@ -624,8 +629,8 @@ public final class CreepField {
                     int neighborX = horizontal + HORIZONTAL_STEPS[step];
                     int neighborY = vertical + VERTICAL_STEPS[step];
 
-                    if (neighborX >= 0 && neighborX < this.map.getWidth() && neighborY >= 0 && neighborY < this.map.getHeight() &&
-                        TerrainTileset.isCreepTile(this.map.getTileId(neighborX, neighborY))) {
+                    if (neighborX >= 0 && neighborX < this.map.getLoadedWidth() && neighborY >= 0 && neighborY < this.map.getLoadedHeight() &&
+                        this.hasCreepTile(neighborX, neighborY)) {
                         neighbors++;
                     }
                 }
@@ -647,7 +652,7 @@ public final class CreepField {
                     throw Exceptions.newUnsupportedOperationException("The creep candidate bucket exceeds represented storage.");
                 }
 
-                candidates[bucket * BUCKET_CAPACITY + counts[bucket]++] = tileIndex;
+                candidates[bucket * BUCKET_CAPACITY + counts[bucket]++] = this.map.getLoadedTileIndex(horizontal, vertical);
             }
         }
 
@@ -664,7 +669,7 @@ public final class CreepField {
         int selected = (game.getRandom().next(SPREAD_RANDOM_SOURCE) >>> SPREAD_RANDOM_SHIFT) % counts[bucket];
         int tileIndex = candidates[bucket * BUCKET_CAPACITY + selected];
 
-        this.addTile(game, tileIndex % this.map.getWidth(), tileIndex / this.map.getWidth());
+        this.addTile(game, tileIndex % this.map.getLoadedWidth(), tileIndex / this.map.getLoadedWidth());
 
         return SPREAD_ADDED;
     }
@@ -710,12 +715,12 @@ public final class CreepField {
         }
 
         for (int vertical = upper; vertical < lower; vertical++) {
-            if (vertical < 0 || vertical >= this.map.getHeight()) {
+            if (vertical < 0 || vertical >= this.map.getLoadedHeight()) {
                 continue;
             }
 
             for (int horizontal = left; horizontal < right; horizontal++) {
-                if (horizontal < 0 || horizontal >= this.map.getWidth()) {
+                if (horizontal < 0 || horizontal >= this.map.getLoadedWidth()) {
                     continue;
                 }
 
@@ -850,7 +855,7 @@ public final class CreepField {
             int differenceY = vertical * TerrainTileset.TILE_SIZE - positionY + HALF_TILE;
 
             for (int horizontal = left; horizontal <= right; horizontal++) {
-                if (!TerrainTileset.isCreepTile(this.map.getTileId(horizontal, vertical))) {
+                if (!this.hasCreepTile(horizontal, vertical)) {
                     continue;
                 }
 
@@ -897,7 +902,7 @@ public final class CreepField {
             throw Exceptions.newUnsupportedOperationException("Creep recession requires the receding creep records.");
         }
 
-        if (!TerrainTileset.isCreepTile(this.map.getTileId(horizontal, vertical)) ||
+        if (!this.hasCreepTile(horizontal, vertical) ||
             (this.map.getTileFlags(horizontal, vertical) & (MapTileFlags.CREEP_RECEDING | MapTileFlags.OCCUPIED)) != 0 ||
             this.isSustained(game, horizontal, vertical)) {
             return false;
@@ -958,7 +963,7 @@ public final class CreepField {
             int differenceY = vertical * TerrainTileset.TILE_SIZE - positionY + HALF_TILE;
 
             for (int horizontal = left; horizontal <= right; horizontal++) {
-                if (!TerrainTileset.isCreepTile(this.map.getTileId(horizontal, vertical))) {
+                if (!this.hasCreepTile(horizontal, vertical)) {
                     continue;
                 }
 
@@ -990,11 +995,11 @@ public final class CreepField {
             throw Exceptions.newIllegalArgumentException("Creep fill requires its retained map.");
         }
 
-        if (horizontal < 0 || horizontal >= this.map.getWidth() || vertical < 0 || vertical >= this.map.getHeight()) {
+        if (horizontal < 0 || horizontal >= this.map.getLoadedWidth() || vertical < 0 || vertical >= this.map.getLoadedHeight()) {
             throw Exceptions.newIndexOutOfBoundsException("The tile {0}, {1} is outside the map.", horizontal, vertical);
         }
 
-        if (TerrainTileset.isCreepTile(this.map.getTileId(horizontal, vertical)) || this.isBlocked(horizontal, vertical) ||
+        if (this.hasCreepTile(horizontal, vertical) || this.isBlocked(horizontal, vertical) ||
             (this.map.getTileFlags(horizontal, vertical) & MapTileFlags.OCCUPIED) != 0) {
             return false;
         }
@@ -1017,9 +1022,10 @@ public final class CreepField {
      */
     public void removeTile(@NotNull Game game, int horizontal, int vertical) {
         int tileIndex = vertical * this.map.getWidth() + horizontal;
+        int loadedTileIndex = this.map.getLoadedTileIndex(horizontal, vertical);
 
-        if (this.map.restoreTerrainUnderCreep(tileIndex)) {
-            int restored = this.map.getTileId(tileIndex);
+        if (this.map.restoreTerrainUnderCreep(loadedTileIndex)) {
+            int restored = this.map.getTileId(loadedTileIndex);
             LocalVision vision = game.getLocalVision();
             boolean hidden = vision.isTileHidden(this.map.getTileFlags(tileIndex));
 
@@ -1033,7 +1039,7 @@ public final class CreepField {
             this.map.applyCreepTerrainFlags(tileIndex, this.terrain.expandTileFlags(this.restoredTile)[0], false);
 
             if (!hidden) {
-                this.map.refreshCreepGraphicsFlag(tileIndex);
+                this.map.refreshCreepGraphicsFlag(tileIndex, restored);
             }
 
             this.updateRecedingNeighbors(game, horizontal, vertical);
@@ -1053,11 +1059,13 @@ public final class CreepField {
      * @param vertical   the changed tile row
      */
     public void refreshGraphicsEdges(int horizontal, int vertical) {
+        this.matchTileStorage();
+
         for (int step = 0; step < ALL_STEPS; step++) {
             int neighborX = horizontal + HORIZONTAL_STEPS[step];
             int neighborY = vertical + VERTICAL_STEPS[step];
 
-            if (neighborX < 0 || neighborX >= this.map.getWidth() || neighborY < 0 || neighborY >= this.map.getHeight()) {
+            if (neighborX < 0 || neighborX >= this.map.getLoadedWidth() || neighborY < 0 || neighborY >= this.map.getLoadedHeight()) {
                 continue;
             }
 
@@ -1073,37 +1081,37 @@ public final class CreepField {
                 int candidateX = neighborX + HORIZONTAL_STEPS[neighborStep];
                 int candidateY = neighborY + VERTICAL_STEPS[neighborStep];
 
-                if (candidateX >= 0 && candidateX < this.map.getWidth() && candidateY >= 0 && candidateY < this.map.getHeight() &&
+                if (candidateX >= 0 && candidateX < this.map.getLoadedWidth() && candidateY >= 0 && candidateY < this.map.getLoadedHeight() &&
                     (this.map.getTileFlags(candidateX, candidateY) & MapTileFlags.TEMPORARY_CREEP) != 0) {
                     neighborMask |= 1 << neighborStep;
                 }
             }
 
-            this.edges[neighborIndex] = EDGE_IDS[neighborMask & BYTE_MASK];
-            this.graphicsCache[neighborIndex] |= GRAPHICS_REFRESH_FLAG;
+            this.edges[this.map.getLoadedTileIndex(neighborX, neighborY)] = EDGE_IDS[neighborMask & BYTE_MASK];
+
+            if (!this.isOutsideStorage(neighborIndex)) {
+                this.graphicsCache[neighborIndex] |= GRAPHICS_REFRESH_FLAG;
+            }
 
             this.graphicsInvalidationPending = true;
         }
     }
 
     /**
-     * Folds the shared creep state into a state hash: the removal retry countdown and the initialization state. The graphics edges, the
+     * Mixes the shared creep state into the state hash: the removal retry countdown and the initialization state. The graphics edges, the
      * graphics cache and its invalidation follow the local player's vision and the runtime random generator, so they differ between machines
      * and stay out.
      *
-     * @param hash the preceding state hash
-     * @return the hash including the shared creep state
+     * @param hash the hash being computed
      */
-    public int computeStateHash(int hash) {
-        hash = HASH_MULTIPLIER * hash + this.removalRetryCountdown;
-        hash = HASH_MULTIPLIER * hash + (this.initializationActive ? 1 : 0);
-
-        return hash;
+    public void contributeStateHash(@NotNull StateHash hash) {
+        hash.mix(this.removalRetryCountdown);
+        hash.mixBoolean(this.initializationActive);
     }
 
     /**
      * Writes the shared creep state into a state snapshot: the removal retry countdown and the initialization state, the values
-     * {@link #computeStateHash} folds.
+     * {@link #contributeStateHash} mixes.
      *
      * @param writer the writer of the snapshot
      */
@@ -1125,11 +1133,13 @@ public final class CreepField {
 
     /**
      * Writes the creep state that follows the local view into the local section of a state snapshot: the graphics cache, the graphics edges and
-     * whether a graphics invalidation is pending, the values {@link #computeStateHash} leaves out.
+     * whether a graphics invalidation is pending, the values {@link #contributeStateHash} leaves out.
      *
      * @param writer the writer of the snapshot
      */
     public void writeLocalSnapshot(@NotNull StateSnapshotWriter writer) {
+        this.matchTileStorage();
+
         writer.writeInts(this.graphicsCache);
         writer.writeBytes(this.edges);
         writer.writeBoolean(this.graphicsInvalidationPending);
@@ -1143,6 +1153,8 @@ public final class CreepField {
      * @throws IOException if the snapshot ends early or holds another number of tiles
      */
     public void readLocalSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+        this.matchTileStorage();
+
         int[] cache = new int[this.graphicsCache.length];
 
         reader.readInts(cache);
@@ -1157,12 +1169,43 @@ public final class CreepField {
     }
 
     /**
+     * Gives the graphics cache the tiles of the map's tile arrays, whose number changes with the first change of the map's size
+     * ({@link GameMap#setSize}). A new tile holds the graphics-cache WORD a saved game's reader filled, else {@code 0}.
+     */
+    private void matchTileStorage() {
+        int count = this.map.getStoredTileCount();
+        int previousCount = this.graphicsCache.length;
+
+        if (previousCount == count) {
+            return;
+        }
+
+        this.graphicsCache = Arrays.copyOf(this.graphicsCache, count);
+
+        if (this.map.hasSavedArrays()) {
+            for (int tileIndex = previousCount; tileIndex < count; tileIndex++) {
+                this.graphicsCache[tileIndex] = this.map.getSavedGraphicsCache(tileIndex);
+            }
+        }
+    }
+
+    private boolean isOutsideStorage(int tileIndex) {
+        return this.map.isResized() && (tileIndex < 0 || tileIndex >= this.graphicsCache.length);
+    }
+
+    /**
      * Writes a graphics-cache WORD and lets the listener hear a change of its megatile.
      *
      * @param tileIndex the row-major cache position
      * @param value     the graphics-cache WORD
      */
     private void writeGraphicsCache(int tileIndex, int value) {
+        this.matchTileStorage();
+
+        if (this.isOutsideStorage(tileIndex)) {
+            return;
+        }
+
         int previousValue = this.graphicsCache[tileIndex];
         GraphicsCacheListener listener = this.graphicsCacheListener;
 
@@ -1182,7 +1225,7 @@ public final class CreepField {
         int right = left + width / TerrainTileset.TILE_SIZE;
         int lower = upper + height / TerrainTileset.TILE_SIZE;
 
-        if (left < 0 || upper < 0 || right > this.map.getWidth() || lower > this.map.getHeight()) {
+        if (left < 0 || upper < 0 || right > this.map.getLoadedWidth() || lower > this.map.getLoadedHeight()) {
             throw Exceptions.newUnsupportedOperationException("The creep footprint references unrepresented tile storage.");
         }
 
@@ -1218,14 +1261,14 @@ public final class CreepField {
 
         if (left < 0) {
             left = 0;
-        } else if (right >= this.map.getWidth() * TerrainTileset.TILE_SIZE) {
-            right = this.map.getWidth() * TerrainTileset.TILE_SIZE - 1;
+        } else if (right >= this.map.getPixelWidth()) {
+            right = this.map.getPixelWidth() - 1;
         }
 
         if (top < 0) {
             top = 0;
-        } else if (bottom >= this.map.getHeight() * TerrainTileset.TILE_SIZE) {
-            bottom = this.map.getHeight() * TerrainTileset.TILE_SIZE - 1;
+        } else if (bottom >= this.map.getPixelHeight()) {
+            bottom = this.map.getPixelHeight() - 1;
         }
 
         int found = finder.collectPlacementCandidates(left, top, right, bottom);
@@ -1304,8 +1347,8 @@ public final class CreepField {
 
         bounds[BOUNDS_LEFT]   = fromX <= 0 ? 0 : fromX / TerrainTileset.TILE_SIZE;
         bounds[BOUNDS_TOP]    = fromY <= 0 ? 0 : fromY / TerrainTileset.TILE_SIZE;
-        bounds[BOUNDS_RIGHT]  = toX >= this.map.getWidth() * TerrainTileset.TILE_SIZE ? this.map.getWidth() - 1 : toX / TerrainTileset.TILE_SIZE;
-        bounds[BOUNDS_BOTTOM] = toY >= this.map.getHeight() * TerrainTileset.TILE_SIZE ? this.map.getHeight() - 1 : toY / TerrainTileset.TILE_SIZE;
+        bounds[BOUNDS_RIGHT]  = toX >= this.map.getPixelWidth() ? this.map.getLoadedWidth() - 1 : toX / TerrainTileset.TILE_SIZE;
+        bounds[BOUNDS_BOTTOM] = toY >= this.map.getPixelHeight() ? this.map.getLoadedHeight() - 1 : toY / TerrainTileset.TILE_SIZE;
 
         return bounds;
     }
@@ -1324,11 +1367,15 @@ public final class CreepField {
             int neighborY = vertical + VERTICAL_STEPS[step];
 
             if (neighborX >= 0 && neighborX < this.map.getWidth() && neighborY >= 0 && neighborY < this.map.getHeight() &&
-                TerrainTileset.isCreepTile(this.map.getTileId(neighborX, neighborY)) &&
+                this.hasCreepTile(neighborX, neighborY) &&
                 (this.map.getTileFlags(neighborX, neighborY) & MapTileFlags.CREEP_RECEDING) != 0) {
                 throw Exceptions.newUnsupportedOperationException("Creep recession requires an adjacent queued recession record.");
             }
         }
+    }
+
+    private boolean hasCreepTile(int horizontal, int vertical) {
+        return TerrainTileset.isCreepTile(this.map.getTileId(this.map.getLoadedTileIndex(horizontal, vertical)));
     }
 
     private boolean isBlocked(int horizontal, int vertical) {
@@ -1341,15 +1388,16 @@ public final class CreepField {
 
     private void addTile(@NotNull Game game, int horizontal, int vertical) {
         int tileIndex = vertical * this.map.getWidth() + horizontal;
+        int loadedTileIndex = this.map.getLoadedTileIndex(horizontal, vertical);
 
-        this.map.retainTerrainUnderCreep(tileIndex);
+        this.map.retainTerrainUnderCreep(loadedTileIndex);
 
         RuntimeRandom runtimeRandom = game.getRuntimeRandom();
         int first = runtimeRandom.draw();
         int second = runtimeRandom.draw();
         int variant = first % PERCENT < RARE_VARIANT_PERCENT ? FIRST_RARE_VARIANT + second % RARE_VARIANTS : second % COMMON_VARIANTS;
 
-        this.map.setCreepVariant(tileIndex, variant);
+        this.map.setCreepVariant(loadedTileIndex, variant);
 
         LocalVision vision = game.getLocalVision();
         boolean hidden = vision.isTileHidden(this.map.getTileFlags(tileIndex));

@@ -31,7 +31,11 @@ public enum ExternalInput {
     /**
      * The replay corpus folder whose replays the corpus survey plays, in any folder layout.
      */
-    CORPUS("sc4j.corpus", "The replay corpus folder");
+    CORPUS("sc4j.corpus", "The replay corpus folder"),
+    /**
+     * The folder of the extracted wasmtime C API release archive of this platform, whose library the script tests load.
+     */
+    WASMTIME("sc4j.wasmtime.dir", "The wasmtime folder");
 
     /**
      * The maps folder of {@link #INSTALLATION}, the first name for {@link #resolveFile}.

@@ -11,6 +11,7 @@ import org.fogofwarlabs.sc4j.engine.content.table.GameContent;
 import org.fogofwarlabs.sc4j.engine.content.type.Stat;
 import org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
+import org.fogofwarlabs.sc4j.engine.content.type.WeaponType;
 import org.fogofwarlabs.sc4j.engine.economy.EconomySystem;
 import org.fogofwarlabs.sc4j.engine.economy.HarvestSystem;
 import org.fogofwarlabs.sc4j.engine.entity.Projectile;
@@ -43,6 +44,8 @@ import org.fogofwarlabs.sc4j.scr.content.load.ScrContentImporter;
 import org.fogofwarlabs.sc4j.scr.core.GameSettings;
 import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayFile;
+import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayHeaderBuilder;
+import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplaySettings;
 import org.fogofwarlabs.sc4j.scr.game.ability.*;
 import org.fogofwarlabs.sc4j.scr.game.ai.*;
 import org.fogofwarlabs.sc4j.scr.game.combat.*;
@@ -75,6 +78,9 @@ import org.fogofwarlabs.sc4j.scr.game.terrain.Foliage;
 import org.fogofwarlabs.sc4j.scr.game.terrain.GameMap;
 import org.fogofwarlabs.sc4j.scr.game.terrain.MapTileFlags;
 import org.fogofwarlabs.sc4j.scr.game.trigger.*;
+import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicMemoryAccess;
+import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicMemoryReader;
+import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicMemoryRefusalException;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicMemorySource;
 import org.fogofwarlabs.sc4j.scr.game.unit.*;
 import org.fogofwarlabs.sc4j.scr.game.unit.finder.ScrGameUnitBounds;
@@ -107,15 +113,17 @@ import java.util.Map;
  * units and the view marks of the sprites are local columns ({@link UnitInterfaceState}, {@link SpriteViewMarks}).
  * <p>
  * The state hash covers the state this game system keeps itself ({@link #contributeStateHash}) and the state of each data-owning system. The
- * state snapshot holds this game system's part ({@link #writeSnapshot}), the simulation plugins included, and the game plugins through
- * {@link ScrGamePluginSystem}. The values that follow the local machine are in the local section ({@link #writeLocalSnapshot}) and are linked
- * or rebuilt after a restore ({@link #rebuildLocalState}). The C runtime generator and the values the client supplies before every tick are
- * per-tick machine inputs ({@link #writeMachineInputs}); the client's writes to the local state between ticks run through the engine game's
- * local action journal ({@link InterfaceLink#runLocalAction}). A game whose simulation plugins or game plugins cannot write their state takes
- * no snapshot ({@link #canSnapshot()}, {@link ScrGamePluginSystem#canSnapshot()}).
+ * state snapshot holds this game system's part ({@link #writeSnapshot}) and the parts of those systems. The values that follow the local
+ * machine are in the local section ({@link #writeLocalSnapshot}) and are linked or rebuilt after a restore ({@link #rebuildLocalState}). The C
+ * runtime generator and the values the client supplies before every tick are per-tick machine inputs ({@link #writeMachineInputs}); the client's
+ * writes to the local state between ticks run through the engine game's local action journal ({@link InterfaceLink#runLocalAction}).
+ * <p>
+ * The simulation plugins and the game plugins are parts of the game of their own ({@link ScrSimulationPluginSystem},
+ * {@link ScrGamePluginSystem}). A game with a plugin that cannot write its state takes no snapshot. The plugins close with the engine game
+ * ({@link org.fogofwarlabs.sc4j.engine.game.Game#close()}), after which the game has none.
  */
 public final class Game implements GameSystem, StateHashContributor, SnapshotContributor, LocalSnapshotContributor, MachineInputSource,
-                                   LocalStateRebuilder, AutoCloseable {
+                                   LocalStateRebuilder {
     /**
      * The key of the SC:R game system.
      */
@@ -140,10 +148,26 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
     private static final int NO_GAME_END = -1;
 
     /**
-     * The definition of SC:R games without game data, as {@link #register} sets it up without content; games with game data use the definition
-     * of their installed data, which also holds the content ({@link GameData#getGameDefinition()}).
+     * Holds the definition of SC:R games without game data: the SC:R simulation ({@link #register}) without content, extended by the simulation
+     * extensions ({@link ScrSimulationExtensionUtils#extendDefinition}). Games with game data use the definition of their installed data, which
+     * also holds the content ({@link GameData#getGameDefinition()}).
+     * <p>
+     * The definition is created with the first such game, not when the {@link Game} class is loaded.
      */
-    private static final @NotNull GameDefinition DEFINITION = register(new GameDefinition.Builder()).build();
+    private static final class ContentlessDefinition {
+        private static final @NotNull GameDefinition DEFINITION = create();
+
+        private static @NotNull GameDefinition create() {
+            GameDefinition.Builder definition = register(new GameDefinition.Builder());
+
+            ScrSimulationExtensionUtils.extendDefinition(definition);
+
+            return definition.build();
+        }
+
+        private ContentlessDefinition() {
+        }
+    }
 
     /**
      * Registers the SC:R simulation on a game definition: the SC:R stats ({@link ScrStats}) and upgrade effects ({@link ScrStatModifierUtils}), the
@@ -160,10 +184,11 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
      * their parts in the state hash, with the trigger context system ({@link ScrTriggerContextSystem}) and the unit registry system
      * ({@link ScrUnitRegistrySystem}) of the machine scope, as no game rule outside the triggers reads trigger state and none reads the unit
      * registry, the SC:R systems under the engine system keys ({@link ScrOrderSystem}, {@link ScrRequirementSystem}, {@link ScrProjectileSystem},
-     * {@link ScrTriggerSystem}, {@link ScrComputerPlayerSystem}, {@link UnitSounds} and the stateless views), the game plugin system
-     * ({@link ScrGamePluginSystem}) and the SC:R event listeners ({@link ScrEvents#register}). The tick phases are the steps of the
-     * {@link FrameSequence} in native order, with the trigger system's phase between the foliage and the display clock steps. A setup with a world
-     * start runs the world initialization ({@link WorldStart#INITIALIZER}) and the map objects ({@link WorldStart#POPULATOR}).
+     * {@link ScrTriggerSystem}, {@link ScrComputerPlayerSystem}, {@link UnitSounds} and the stateless views), the systems of the simulation
+     * plugins and of the game plugins ({@link ScrSimulationPluginSystem}, {@link ScrGamePluginSystem}) and the SC:R event listeners
+     * ({@link ScrEvents#register}). The tick phases are the steps of the {@link FrameSequence} in native order, with the trigger system's phase
+     * between the foliage and the display clock steps. A setup with a world start runs the world initialization ({@link WorldStart#INITIALIZER})
+     * and the map objects ({@link WorldStart#POPULATOR}).
      *
      * @param definition the open definition builder
      * @return the definition builder
@@ -241,6 +266,7 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
                         .useSystem(TriggerSystem.KEY, context -> new ScrTriggerSystem())
                         .useSystem(ComputerPlayerSystem.KEY, context -> new ScrComputerPlayerSystem())
                         .useSystem(SoundEffects.KEY, context -> context.require(SYSTEM_KEY).unitSounds)
+                        .useSystem(ScrSimulationPluginSystem.KEY, context -> context.require(SYSTEM_KEY).simulationPluginSystem)
                         .useSystem(ScrGamePluginSystem.KEY, context -> context.require(SYSTEM_KEY).pluginSystem)
                         .addTickPhase(SYSTEM_KEY, game -> game.frameSequence.getPhase(FrameSequence.Step.FRAME_START))
                         .addTickPhase(SYSTEM_KEY, game -> game.frameSequence.getPhase(FrameSequence.Step.PRODUCTION_STATISTICS))
@@ -283,14 +309,14 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
      */
     public static @NotNull Game create(@NotNull GameSetup setup) {
         GameData gameData = setup.getGameData();
-        GameDefinition definition = gameData != null ? gameData.getGameDefinition() : DEFINITION;
+        GameDefinition definition = gameData != null ? gameData.getGameDefinition() : ContentlessDefinition.DEFINITION;
 
         return org.fogofwarlabs.sc4j.engine.game.Game.create(definition, setup.createEngineSetup()).getSystem(SYSTEM_KEY);
     }
 
     /**
      * Creates the definition of the games of installed data without a run: the SC:R simulation ({@link #register}) and the content of the data
-     * ({@link GameData#registerContent}).
+     * ({@link GameData#registerContent}), extended by the simulation extensions ({@link ScrSimulationExtensionUtils#extendDefinition}).
      *
      * @param installed the installed game data
      * @return the created {@link GameDefinition} instance
@@ -299,6 +325,7 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
         GameDefinition.Builder definition = register(new GameDefinition.Builder());
 
         installed.registerContent(definition);
+        ScrSimulationExtensionUtils.extendDefinition(definition);
 
         return definition.build();
     }
@@ -358,7 +385,11 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
     private @NotNull GameRulesVersion rulesVersion;
     private @Nullable GameSettings gameSettings;
     private boolean cheatsEnabled;
-    private boolean replayPlayback;
+    private boolean replayGame;
+    /**
+     * The replay flag, nonzero while the world plays a replay.
+     */
+    private int replayFlag;
     private @Nullable PlayerSlots playerSlots;
 
     private org.fogofwarlabs.sc4j.engine.game.@Nullable Game engineGame;
@@ -367,9 +398,7 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
     private @Nullable ScrEvents scrEvents;
     private @Nullable ScrStatModifiers statModifiers;
 
-    private @NotNull ScrGamePlugin @NotNull [] plugins;
-    private @NotNull ClassicMemorySource @NotNull [] memorySources;
-    private @Nullable ScrSimulationPlugins simulationPlugins;
+    private final @NotNull ClassicMemoryAccess memoryAccess;
     private final @NotNull Map<String, byte @NotNull []> replaySections;
 
     private int currentFrame;
@@ -413,6 +442,7 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
     private final @NotNull SpriteSystem spriteSystem;
     private final @NotNull ScrCreepSystem creepSystem;
     private final @NotNull ScrSightSystem sightSystem;
+    private final @NotNull ScrSimulationPluginSystem simulationPluginSystem;
     private final @NotNull ScrGamePluginSystem pluginSystem;
     private final @NotNull InterfaceLink interfaceLink;
 
@@ -466,6 +496,7 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
     private final @NotNull UnitTargeting unitTargeting;
     private final @NotNull UnitTurret unitTurret;
 
+    private final @NotNull ChatRecipients chatRecipients;
     private final @NotNull PlayerDeparture playerDeparture;
 
     private final @NotNull LarvaSpawner larvaSpawner;
@@ -553,11 +584,12 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
         this.random        = null;
         this.runtimeRandom = setup.getRuntimeRandom();
 
-        this.rulesVersion   = setup.getRulesVersion();
-        this.gameSettings   = null;
-        this.cheatsEnabled  = setup.getCheatsEnabled() == CHEATS_PERMITTED;
-        this.replayPlayback = false;
-        this.playerSlots    = null;
+        this.rulesVersion  = setup.getRulesVersion();
+        this.gameSettings  = null;
+        this.cheatsEnabled = setup.getCheatsEnabled() == CHEATS_PERMITTED;
+        this.replayGame    = false;
+        this.replayFlag    = 0;
+        this.playerSlots   = null;
 
         this.engineGame      = null;
         this.bulletAllocator = null;
@@ -565,10 +597,8 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
         this.scrEvents       = null;
         this.statModifiers   = null;
 
-        this.plugins           = new ScrGamePlugin[0];
-        this.memorySources     = new ClassicMemorySource[0];
-        this.simulationPlugins = null;
-        this.replaySections    = new LinkedHashMap<>();
+        this.memoryAccess   = new ClassicMemoryAccess(this);
+        this.replaySections = new LinkedHashMap<>();
 
         this.currentFrame               = 0;
         this.turnCount                  = 0;
@@ -598,18 +628,21 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
         this.mapUnitCreations         = List.of();
         this.startingUnitCreations    = List.of();
 
-        this.playerTable          = new PlayerTable(gameData);
-        this.pathSystem           = new PathSystem();
-        this.triggerContextSystem = new ScrTriggerContextSystem();
-        this.unitRegistrySystem   = new ScrUnitRegistrySystem();
-        this.unitSystem           = new UnitSystem(gameData != null ? gameData.getUnitFinderSearchCounter() : new SearchCounter());
-        this.gameContext          = new GameContext(gameData, map);
-        this.resourceAreaSystem   = new ScrResourceAreaSystem();
-        this.spriteSystem         = new SpriteSystem();
-        this.creepSystem          = new ScrCreepSystem();
-        this.sightSystem          = new ScrSightSystem();
-        this.pluginSystem         = new ScrGamePluginSystem(this);
-        this.interfaceLink        = new InterfaceLink();
+        this.playerTable            = new PlayerTable(gameData);
+        this.pathSystem             = new PathSystem();
+        this.triggerContextSystem   = new ScrTriggerContextSystem();
+        this.unitRegistrySystem     = new ScrUnitRegistrySystem();
+        this.unitSystem             = new UnitSystem(gameData != null ? gameData.getUnitFinderSearchCounter() : new SearchCounter());
+        this.gameContext            = new GameContext(gameData, map);
+        this.resourceAreaSystem     = new ScrResourceAreaSystem();
+        this.spriteSystem           = new SpriteSystem();
+        this.creepSystem            = new ScrCreepSystem();
+        this.sightSystem            = new ScrSightSystem();
+        this.simulationPluginSystem = new ScrSimulationPluginSystem(this);
+        this.pluginSystem           = new ScrGamePluginSystem(this);
+        this.interfaceLink          = new InterfaceLink(this);
+
+        this.interfaceLink.getMessageLines().setReplayFlag(this::isReplayPlayback);
 
         this.frameSequence  = new FrameSequence(this);
         this.orderBehaviors = new NativeOrderTable(this).createBehaviors();
@@ -661,6 +694,7 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
         this.unitTargeting   = new UnitTargeting(this);
         this.unitTurret      = new UnitTurret(this);
 
+        this.chatRecipients  = new ChatRecipients(this);
         this.playerDeparture = new PlayerDeparture(this);
 
         this.larvaSpawner            = new LarvaSpawner(this);
@@ -841,8 +875,7 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
     /**
      * Resolves what this system uses from the game. Called once, after every system exists.
      * <p>
-     * Replaces the setup's game data with the game's own copy over the engine content ({@link GameData#createGameCopy(GameContent)}) and
-     * creates the plugins of the mod's game and simulation extensions.
+     * Replaces the setup's game data with the game's own copy over the engine content ({@link GameData#createGameCopy(GameContent)}).
      * <p>
      * Registers this system as a part of the game's state under the name of its key.
      *
@@ -875,18 +908,45 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
 
         this.interfaceLink.setLocalActions(game.getLocalActions());
 
-        this.plugins           = ScrGameExtensionUtils.createPlugins(this);
-        this.memorySources     = ScrGameExtensionUtils.createMemorySources(this);
-        this.simulationPlugins = ScrSimulationExtensionUtils.createPlugins(this);
-
         game.addStateContributor(SYSTEM_KEY.getName(), this, StateScope.SHARED);
     }
 
     /**
-     * Applies the modifiers of a stat to a value ({@link ScrStatModifiers#apply}): through the engine rules for a player slot and entries that
-     * name content types, otherwise the SC:R effect on the native values, because the owners and type entries of the SC:R simulation may lie
-     * past the player slots and the DAT tables (values EUD wrote). A stat without an SC:R effect, and every stat before the game attaches, keeps
-     * the value.
+     * Applies the modifiers of a unit stat to a value of a unit ({@link ScrStatModifiers#apply(Stat, Unit, int)}): those of the SC:R simulation and
+     * those an extension adds to the content. Every stat before the game attaches keeps the value.
+     *
+     * @param stat  the stat
+     * @param unit  the unit
+     * @param value the value before the modifiers
+     * @return the modified value
+     */
+    public int applyModifiers(@NotNull Stat<UnitType> stat, @NotNull Unit unit, int value) {
+        ScrStatModifiers modifiers = this.statModifiers;
+
+        return modifiers != null ? modifiers.apply(stat, unit, value) : value;
+    }
+
+    /**
+     * Applies the modifiers of a weapon stat to a value of a unit's weapon ({@link ScrStatModifiers#apply(Stat, Unit, int, int)}): those of the SC:R
+     * simulation and those an extension adds to the content. Every stat before the game attaches keeps the value.
+     *
+     * @param stat            the stat
+     * @param unit            the unit that has the weapon
+     * @param weaponTypeIndex the {@code weapons.dat} entry of the weapon
+     * @param value           the value before the modifiers
+     * @return the modified value
+     */
+    public int applyModifiers(@NotNull Stat<WeaponType> stat, @NotNull Unit unit, int weaponTypeIndex, int value) {
+        ScrStatModifiers modifiers = this.statModifiers;
+
+        return modifiers != null ? modifiers.apply(stat, unit, weaponTypeIndex, value) : value;
+    }
+
+    /**
+     * Applies the modifiers of a stat to a value of a type without a unit ({@link ScrStatModifiers#apply(Stat, int, int, int, int)}): through the
+     * engine rules for a player slot and entries that name content types, otherwise the SC:R effect on the native values, because the owners and
+     * type entries of the SC:R simulation may lie past the player slots and the DAT tables (values EUD wrote). Every stat before the game attaches
+     * keeps the value.
      *
      * @param stat            the stat
      * @param player          the player DWORD of the owner
@@ -1018,19 +1078,104 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
     }
 
     /**
-     * @return the game options the world was started with, or {@code null} when not established
+     * @return the game options of the running game, or {@code null} when not established
      */
     public @Nullable GameSettings getGameSettings() {
         return this.gameSettings;
     }
 
     /**
-     * Sets the game options the world was started with (the game-option block, for example the victory condition).
+     * Sets the game options of the running game (the game-option block, for example the victory condition).
      *
      * @param gameSettings the established options
      */
     public void setGameSettings(@NotNull GameSettings gameSettings) {
         this.gameSettings = gameSettings;
+    }
+
+    /**
+     * Rebuilds the game options from the game information block ({@link GameContext#getGameInformation()}), whose option bytes a write or a
+     * restored state snapshot changed. The players that create melee units keep doing so. A game without the block keeps its options.
+     */
+    public void updateGameSettings() {
+        byte[] information = this.gameContext.getGameInformation();
+
+        if (information == null) {
+            return;
+        }
+
+        GameSettings current = this.gameSettings;
+        boolean[] meleeUnitPlayers = new boolean[PlayerTable.PLAYABLE_PLAYER_SLOTS];
+
+        for (int player = 0; player < meleeUnitPlayers.length; player++) {
+            meleeUnitPlayers[player] = current != null && current.createsMeleeUnitsForPlayer(player);
+        }
+
+        this.gameSettings = ReplaySettings.read(information,
+                                                ReplayHeaderBuilder.GAME_OPTIONS_OFFSET - GameContext.GAME_INFORMATION_OFFSET,
+                                                meleeUnitPlayers);
+    }
+
+    /**
+     * Makes the running game follow the option bytes of its game information block, which a write or a load changed: the game options
+     * ({@link #updateGameSettings()}), the cheats, the team size of the selections, and, when the teams option changed, the active-player walk
+     * of the triggers ({@link ScrTriggerContext#setTeamWalk}).
+     */
+    public void applyGameOptions() {
+        int previousTeams = this.gameSettings instanceof ReplaySettings previous ? previous.getTeamsEnabled() : 0;
+
+        this.updateGameSettings();
+
+        if (!(this.gameSettings instanceof ReplaySettings settings)) {
+            return;
+        }
+
+        this.setCheatsEnabled(settings.getCheatsEnabled());
+
+        UnitSelection selection = this.getSelection();
+        ScrTriggerContext triggers = this.getTriggerContext();
+
+        if (selection != null) {
+            selection.setTeamSize(this.isTeamGame() ? StartingUnitLoader.TeamStart.findTeamSize(settings.getTeamsEnabled()) : 0);
+        }
+
+        if (triggers != null && settings.getTeamsEnabled() != previousTeams) {
+            triggers.setTeamWalk(this.isTeamGame());
+        }
+    }
+
+    /**
+     * Tests whether the running game is a network game: a live game with a multiplayer session, or the playback of a recorded network game
+     * ({@link GameSetup#recordsNetworkGame()}).
+     *
+     * @return {@code true} if the game is a network game, {@code false} otherwise
+     */
+    public boolean isNetworkGame() {
+        ScrTriggerContext triggers = this.getTriggerContext();
+
+        return triggers != null && triggers.getMultiplayerSession() != 0 || this.isReplayPlayback() && this.setup.recordsNetworkGame();
+    }
+
+    /**
+     * Tests whether the running game is a team game: a network game ({@link #isNetworkGame()}) whose teams option is set. A game without triggers
+     * is one by its teams option alone.
+     *
+     * @return {@code true} if the game is a team game, {@code false} otherwise
+     */
+    public boolean isTeamGame() {
+        return this.gameSettings instanceof ReplaySettings settings && settings.getTeamsEnabled() != 0 &&
+               (this.getTriggerContext() == null || this.isNetworkGame());
+    }
+
+    /**
+     * Tests whether the options of the running game allow alliances ({@link PlayerRelations#areAlliancesAllowed(int, int)}); a game without
+     * recorded options allows none.
+     *
+     * @return {@code true} if the game options allow alliances, {@code false} otherwise
+     */
+    public boolean areAlliancesAllowed() {
+        return this.gameSettings instanceof ReplaySettings settings &&
+               PlayerRelations.areAlliancesAllowed(settings.getAlliesEnabled(), settings.getTournamentMode());
     }
 
     /**
@@ -1064,19 +1209,44 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
     }
 
     /**
-     * @return {@code true} if the world plays a replay, {@code false} otherwise
+     * @return {@code true} if the game was started as the playback of a replay, whatever the replay flag ({@link #getReplayFlag()}) holds, {@code false} otherwise
      */
-    public boolean isReplayPlayback() {
-        return this.replayPlayback;
+    public boolean isReplayGame() {
+        return this.replayGame;
     }
 
     /**
-     * Sets whether the world plays a replay.
+     * @return {@code true} if the world plays a replay, {@code false} otherwise
+     */
+    public boolean isReplayPlayback() {
+        return this.replayFlag != 0;
+    }
+
+    /**
+     * @return the replay flag: {@code 1} in replay playback and {@code 0} in a live game, or the value an EUD write stored
+     */
+    public int getReplayFlag() {
+        return this.replayFlag;
+    }
+
+    /**
+     * Sets whether the world plays a replay, and the replay flag to match.
      *
      * @param replayPlayback {@code true} if the world plays a replay
      */
     public void setReplayPlayback(boolean replayPlayback) {
-        this.replayPlayback = replayPlayback;
+        this.replayGame = replayPlayback;
+        this.replayFlag = replayPlayback ? 1 : 0;
+    }
+
+    /**
+     * Sets the replay flag. A nonzero value makes the rules that ask {@link #isReplayPlayback()} take the game for a replay; the running replay
+     * session keeps the source of its commands.
+     *
+     * @param replayFlag the replay flag
+     */
+    public void setReplayFlag(int replayFlag) {
+        this.replayFlag = replayFlag;
     }
 
     /**
@@ -1685,6 +1855,8 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
         this.triggerContextSystem.setContext(triggerContext);
 
         triggerContext.setWorld(this);
+
+        this.memoryAccess.reset();
     }
 
     /**
@@ -1813,6 +1985,13 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
     }
 
     /**
+     * @return the local client of this game as the extensions of the mod read it
+     */
+    public @NotNull ScrLocalClient getLocalClient() {
+        return this.interfaceLink;
+    }
+
+    /**
      * @return the behavior of every order id, created with the game; the order types' behaviors are registered in a frozen engine order registry
      */
     public @NotNull ScrOrderBehaviors getOrderBehaviors() {
@@ -1834,27 +2013,87 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
     }
 
     /**
-     * @return the plugins of the running mod's game extensions ({@link ScrGameExtensionUtils}), empty without extensions
+     * @return the plugins of the running mod's game extensions ({@link ScrGamePluginSystem#getPlugins()}), none if no extension created one and after the game closes
      */
-    public @NotNull ScrGamePlugin @NotNull [] getPlugins() {
-        return this.plugins;
+    public @NotNull ScrGamePlugins getGamePlugins() {
+        return this.pluginSystem.getPlugins();
     }
 
     /**
-     * @return the memory sources of the running mod's game extensions ({@link ScrGameExtensionUtils#createMemorySources}), empty without any
+     * @return the memory sources of the running mod's simulation extensions ({@link ScrSimulationPluginSystem#getMemorySources()}), empty without any
      */
     public @NotNull ClassicMemorySource @NotNull [] getMemorySources() {
-        return this.memorySources;
+        return this.simulationPluginSystem.getMemorySources();
     }
 
     /**
-     * Returns the plugins of the running mod's simulation extensions, created when the game system attached
-     * ({@link ScrSimulationExtensionUtils#createPlugins}), which the simulation routines report to and ask.
+     * Returns a read-only view of the classic StarCraft memory layout that SC4J serves from the state of the game
+     * ({@link ClassicMemoryAccess#getView()}). Every game has it, with or without EUD triggers. Call it on the thread that runs the game. The view is
+     * valid until the next tick.
      *
-     * @return the plugins, or {@code null} if no extension created one or the plugins closed ({@link #closeSimulationPlugins()})
+     * @return the read-only view
+     * @throws UnsupportedOperationException if the game has no unit accounting or a player colour lies outside the remapping tables
+     * @throws NullPointerException          if the game was built without game data
+     */
+    public @NotNull ClassicMemoryReader getMemoryView() {
+        return this.memoryAccess.getView();
+    }
+
+    /**
+     * Writes bytes into the classic StarCraft memory layout of the game ({@link ClassicMemoryAccess#write}), with or without EUD triggers in the map.
+     * Call it on the thread that runs the game, between two ticks of a game that is not a replay. The games of a network game stay equal only if
+     * every machine does the same write at the same tick. Restoring an earlier state of the game also removes the writes after that state.
+     * <p>
+     * A write has the effect of Set Deaths actions of an EUD trigger on the aligned DWORDs that hold the bytes. The first write creates the address
+     * space of a game that has none ({@link ScrTriggerContext#requireAddressSpace()}), which changes the state hash of the game.
+     * <p>
+     * All addresses are checked before the first byte is stored. If the game then refuses a value, the write ends there, and the bytes before it stay
+     * written.
+     * <p>
+     * A replay and a saved game do not contain the writes. A replay of the game can therefore run differently, and a saved game keeps the written
+     * values only as far as its format holds them.
+     *
+     * @param address the classic address of the first byte
+     * @param bytes   the bytes; an empty array writes nothing
+     * @throws ClassicMemoryRefusalException if the game cannot be written now, a write cannot change one of the bytes or the game refuses a value
+     * @throws UnsupportedOperationException if SC4J cannot provide the memory of the game, or cannot apply the stored bytes
+     * @throws NullPointerException          if the game was built without game data
+     */
+    public void writeMemory(int address, byte @NotNull [] bytes) {
+        this.memoryAccess.write(address, bytes);
+    }
+
+    /**
+     * Returns the plugins of the running mod's simulation extensions ({@link ScrSimulationPluginSystem#getPlugins()}), which the simulation
+     * routines report to and call.
+     *
+     * @return the plugins, or {@code null} if no extension created one and after the game closes
      */
     public @Nullable ScrSimulationPlugins getSimulationPlugins() {
-        return this.simulationPlugins;
+        return this.simulationPluginSystem.getPlugins();
+    }
+
+    /**
+     * Finds the first simulation plugin of a type, in extension order: a plugin class, or an interface that plugins of the mod implement.
+     *
+     * @param type the class or interface
+     * @param <T>  the type
+     * @return the plugin, or {@code null} if no simulation plugin has the type and after the game closes
+     */
+    public <T> @Nullable T findSimulationPlugin(@NotNull Class<T> type) {
+        ScrSimulationPlugins plugins = this.getSimulationPlugins();
+
+        if (plugins == null) {
+            return null;
+        }
+
+        for (ScrSimulationPlugin plugin : plugins.getPlugins()) {
+            if (type.isInstance(plugin)) {
+                return type.cast(plugin);
+            }
+        }
+
+        return null;
     }
 
     /**
@@ -1891,7 +2130,9 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
      * @return {@code true} if the game can be saved, {@code false} otherwise
      */
     public boolean isSaveAllowed() {
-        return this.simulationPlugins == null || this.simulationPlugins.allowsSave();
+        ScrSimulationPlugins plugins = this.getSimulationPlugins();
+
+        return plugins == null || plugins.allowsSave();
     }
 
     /**
@@ -1900,25 +2141,9 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
      * @return {@code true} if the replay is recorded, {@code false} otherwise
      */
     public boolean isReplayAllowed() {
-        return this.simulationPlugins == null || this.simulationPlugins.allowsReplay();
-    }
+        ScrSimulationPlugins plugins = this.getSimulationPlugins();
 
-    /**
-     * Closes the simulation plugins of this game ({@link ScrSimulationPlugins#close()}) when its owner is done with it; the game has no simulation
-     * plugins afterwards ({@link #getSimulationPlugins()}), so a second call does nothing. A game without simulation plugins is left as it is.
-     *
-     * @throws RuntimeException if a plugin's close fails: the first failure, with the later ones suppressed
-     */
-    public void closeSimulationPlugins() {
-        ScrSimulationPlugins closed = this.simulationPlugins;
-
-        if (closed == null) {
-            return;
-        }
-
-        this.simulationPlugins = null;
-
-        closed.close();
+        return plugins == null || plugins.allowsReplay();
     }
 
     /**
@@ -2206,6 +2431,13 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
      */
     public @NotNull UnitTurret getUnitTurret() {
         return this.unitTurret;
+    }
+
+    /**
+     * @return the {@link ChatRecipients} system of this game
+     */
+    public @NotNull ChatRecipients getChatRecipients() {
+        return this.chatRecipients;
     }
 
     /**
@@ -2764,13 +2996,13 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
      * Mixes this part of the simulation state into the hash, as the pass of a scope holds it.
      * <p>
      * Mixes the state this game system keeps itself, without the values that follow the local player: the counters, the frame
-     * ({@link GameFrame#computeStateHash}), the execution scope, the foliage ({@link Foliage#computeStateHash}), the random generator, the map's
-     * tiles as every client shares them ({@link GameMap#getSharedTileId}) and their flags without the temporary creep flag, whether the order pool
-     * is initialized, the unit strength tables and the selection ({@link UnitSelection#computeStateHash}). The orders are mixed with the engine
-     * order pool ({@link OrderPool.Order#contributeStateHash}). It mixes no state of the simulation plugins ({@link ScrSimulationPlugin}).
+     * ({@link GameFrame#contributeStateHash}), the execution scope, the foliage ({@link Foliage#contributeStateHash}), the random generator, the
+     * map's tiles as every client shares them ({@link GameMap#getSharedTileId}) and their flags without the temporary creep flag, whether the order
+     * pool is initialized, the unit strength tables and the selection ({@link UnitSelection#contributeStateHash}). The orders are mixed with the
+     * engine order pool ({@link OrderPool.Order#contributeStateHash}). It mixes no state of the simulation plugins ({@link ScrSimulationPlugin}).
      * <p>
      * The command dispatch marker count, the call counts of the random generator and the registered map strings
-     * ({@link MapStringSection#computeRegisteredStringHash}) are machine state: the full pass mixes them, the shared pass leaves them out. The
+     * ({@link MapStringSection#contributeRegisteredStringHash}) are machine state: the full pass mixes them, the shared pass leaves them out. The
      * frame and the selection leave out their machine state in the shared pass as well.
      *
      * @param hash  the hash being computed
@@ -2791,7 +3023,7 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
         hash.mixBoolean(this.frame != null);
 
         if (this.frame != null) {
-            hash.mix(this.frame.computeStateHash(0, scope));
+            this.frame.contributeStateHash(hash, scope);
         }
 
         hash.mixBoolean(this.executionScope != null);
@@ -2804,7 +3036,7 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
         hash.mixBoolean(this.foliage != null);
 
         if (this.foliage != null) {
-            hash.mix(this.foliage.computeStateHash(0));
+            this.foliage.contributeStateHash(hash);
         }
 
         LcgRandom generator = this.getRandom();
@@ -2824,7 +3056,7 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
             MapStringSection mapStrings = this.interfaceLink.getMessageLines().getMapStringSection();
 
             if (mapStrings != null && mapStrings.getRegisteredStringCount() != 0) {
-                hash.mix(mapStrings.computeRegisteredStringHash(0));
+                mapStrings.contributeRegisteredStringHash(hash);
             }
         }
 
@@ -2838,7 +3070,7 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
         hash.mixBoolean(this.selection != null);
 
         if (this.selection != null) {
-            hash.mixLong(this.selection.computeStateHash(scope));
+            this.selection.contributeStateHash(hash, scope);
         }
     }
 
@@ -2865,8 +3097,7 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
      */
     @Override
     public boolean canSnapshot() {
-        return (this.simulationPlugins == null || this.simulationPlugins.canSnapshot()) &&
-               (this.replaySession == null || this.replaySession.canSnapshot());
+        return this.replaySession == null || this.replaySession.canSnapshot();
     }
 
     /**
@@ -2877,14 +3108,13 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
      * too ({@link SnapshotContributor#isConcurrentCaptureReady}). A part that answers {@code false} is written alone, after every part before it and
      * before every part after it, as a single writer writes it.
      * <p>
-     * The simulation plugins and the replay session, when present, must be ready; the other parts this part writes only read.
+     * The replay session, when present, must be ready; the other parts this part writes only read.
      *
      * @return {@code true} if this part can write its state concurrently with other parts, {@code false} otherwise
      */
     @Override
     public boolean canCaptureConcurrently() {
-        return (this.simulationPlugins == null || this.simulationPlugins.canCaptureConcurrently()) &&
-               (this.replaySession == null || this.replaySession.canCaptureConcurrently());
+        return this.replaySession == null || this.replaySession.canCaptureConcurrently();
     }
 
     /**
@@ -2893,9 +3123,9 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
      * Writes the counters this game system keeps, the cheat switch, the world readiness and the reason the game ended; the execution scope, the
      * frame, the map strings and the foliage when present; the map's tiles and flags ({@link GameMap#writeSnapshot}) without the temporary creep
      * flag; the tables that EUD writes change (unit strengths, flee distances, damage multipliers and the costs of the cost tests); the psi
-     * providers and the head of the cloaked-unit list; then the selection, the game's data copy, the frame runner, the replay session and the
-     * simulation plugins when present. The random generator, the tick clock, the order pool and the projectiles are other parts of the snapshot.
-     * Writing changes no state.
+     * providers and the head of the cloaked-unit list; then the selection, the game's data copy, the frame runner and the replay session when
+     * present. The random generator, the tick clock, the order pool, the projectiles and the plugins are other parts of the snapshot. Writing
+     * changes no state.
      *
      * @param writer the writer of the snapshot
      */
@@ -2982,12 +3212,6 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
         if (writer.writePresence(session)) {
             session.writeSnapshot(writer);
         }
-
-        ScrSimulationPlugins plugins = this.simulationPlugins;
-
-        if (writer.writePresence(plugins)) {
-            plugins.writeSnapshot(writer);
-        }
     }
 
     /**
@@ -3000,6 +3224,8 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
      */
     @Override
     public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+        this.memoryAccess.reset();
+
         this.currentFrame               = reader.readInt();
         this.turnCount                  = reader.readInt();
         this.commandDispatchMarkerCount = reader.readInt();
@@ -3075,18 +3301,12 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
         if (reader.readPresence(session, "replay session")) {
             session.readSnapshot(reader);
         }
-
-        ScrSimulationPlugins plugins = this.simulationPlugins;
-
-        if (reader.readPresence(plugins, "simulation plugins")) {
-            plugins.readSnapshot(reader);
-        }
     }
 
     /**
      * Writes the local values of this part into the local section of a state snapshot.
      * <p>
-     * Writes the state of the C runtime generator ({@link RuntimeRandom#writeSnapshot}), the temporary creep flag of the map tiles
+     * Writes the state of the C runtime generator ({@link RuntimeRandom#writeSnapshot}), the replay flag, the temporary creep flag of the map tiles
      * ({@link GameMap#writeLocalSnapshot}), the local state of the interface link ({@link InterfaceLink#writeLocalSnapshot}), the local vision
      * ({@link LocalVision#writeLocalSnapshot}) and the linked selection nodes ({@link SelectionImages#writeLocalSnapshot}), the values that follow
      * the local machine and that the state hash and {@link #writeSnapshot} leave out.
@@ -3096,6 +3316,9 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
     @Override
     public void writeLocalSnapshot(@NotNull StateSnapshotWriter writer) {
         this.runtimeRandom.writeSnapshot(writer);
+
+        writer.writeInt(this.replayFlag);
+
         this.map.writeLocalSnapshot(writer, MapTileFlags.TEMPORARY_CREEP);
         this.interfaceLink.writeLocalSnapshot(writer);
         this.localVision.writeLocalSnapshot(writer);
@@ -3111,6 +3334,9 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
     @Override
     public void readLocalSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
         this.runtimeRandom.readSnapshot(reader);
+
+        this.replayFlag = reader.readInt();
+
         this.map.readLocalSnapshot(reader, MapTileFlags.TEMPORARY_CREEP);
         this.interfaceLink.readLocalSnapshot(reader);
         this.localVision.readLocalSnapshot(reader);
@@ -3148,21 +3374,21 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
         hash.mix(this.map.getHeight());
         hash.mix(this.map.getTileset());
 
-        for (int tileIndex = 0; tileIndex < this.map.getTileCount(); tileIndex++) {
+        for (int tileIndex = 0; tileIndex < this.map.getStoredTileCount(); tileIndex++) {
             hash.mix(this.map.getSharedTileId(tileIndex));
         }
 
         hash.mixBoolean(this.map.hasTileFlags());
-        hash.mix(this.map.hasOverlayTiles() ? this.map.getTileCount() : -1);
+        hash.mix(this.map.hasOverlayTiles() ? this.map.getStoredTileCount() : -1);
 
         if (this.map.hasOverlayTiles()) {
-            for (int tileIndex = 0; tileIndex < this.map.getTileCount(); tileIndex++) {
+            for (int tileIndex = 0; tileIndex < this.map.getStoredTileCount(); tileIndex++) {
                 hash.mix(this.map.getOverlayTileId(tileIndex));
             }
         }
 
         if (this.map.hasTileFlags()) {
-            for (int tileIndex = 0; tileIndex < this.map.getTileFlagCount(); tileIndex++) {
+            for (int tileIndex = 0; tileIndex < this.map.getStoredTileCount(); tileIndex++) {
                 hash.mix(this.map.getTileFlags(tileIndex) & ~MapTileFlags.TEMPORARY_CREEP);
             }
         }
@@ -3186,18 +3412,5 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
                 hash.mix(strengths.getStrength(ScrAddedUnitTypes.FIRST_ID + added, direction));
             }
         }
-    }
-
-
-    /**
-     * Closes this resource, relinquishing any underlying resources.
-     * <p>
-     * Closes the simulation plugins of this game ({@link #closeSimulationPlugins()}); a second call does nothing.
-     *
-     * @throws RuntimeException if a plugin's close fails: the first failure, with the later ones suppressed
-     */
-    @Override
-    public void close() {
-        this.closeSimulationPlugins();
     }
 }

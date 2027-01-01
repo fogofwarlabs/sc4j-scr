@@ -1,9 +1,9 @@
 package org.fogofwarlabs.sc4j.scr.client;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.permission.Permissions;
 import org.fogofwarlabs.sc4j.base.system.PlatformFonts;
 import org.fogofwarlabs.sc4j.base.work.WorkScope;
-import org.fogofwarlabs.sc4j.catalog.ReleaseStatus;
 import org.fogofwarlabs.sc4j.engine.client.display.UiSurface;
 import org.fogofwarlabs.sc4j.engine.client.host.HostWindow;
 import org.fogofwarlabs.sc4j.engine.client.platform.ClientPlatform;
@@ -14,6 +14,8 @@ import org.fogofwarlabs.sc4j.engine.client.ui.UiLayerStack;
 import org.fogofwarlabs.sc4j.engine.client.ui.model.TextClipboard;
 import org.fogofwarlabs.sc4j.engine.client.ui.model.WindowClipboard;
 import org.fogofwarlabs.sc4j.engine.content.registry.ContentDefinition;
+import org.fogofwarlabs.sc4j.manifest.version.ReleaseStatus;
+import org.fogofwarlabs.sc4j.net.access.NetworkAccess;
 import org.fogofwarlabs.sc4j.scr.client.audio.ClientAudio;
 import org.fogofwarlabs.sc4j.scr.client.audio.Music;
 import org.fogofwarlabs.sc4j.scr.client.audio.SoundTable;
@@ -22,6 +24,7 @@ import org.fogofwarlabs.sc4j.scr.client.cursor.GameCursor;
 import org.fogofwarlabs.sc4j.scr.client.extension.ScrTextPresenter;
 import org.fogofwarlabs.sc4j.scr.client.ui.PlayerColorMode;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.DialogSpaceUtils;
+import org.fogofwarlabs.sc4j.scr.client.ui.dialog.InputMethod;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.ScrDialog;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.SheetFrameRecords;
 import org.fogofwarlabs.sc4j.scr.client.ui.observer.ObserverProduction;
@@ -33,6 +36,7 @@ import org.fogofwarlabs.sc4j.scr.data.resource.ScrModGraphics;
 import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceProvider;
 import org.fogofwarlabs.sc4j.scr.game.presentation.InterfaceTimers;
 import org.fogofwarlabs.sc4j.scr.game.presentation.MusicRotation;
+import org.fogofwarlabs.sc4j.scr.game.replay.LastReplayHeader;
 import org.fogofwarlabs.sc4j.scr.game.state.GameCheats;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.fogofwarlabs.sc4j.scr.render.hd.HdImageSet;
@@ -85,10 +89,13 @@ public final class ClientContext implements AutoCloseable {
      * @param work          the client's work scope, which the engine client owns
      * @param device        the graphics device of the client window, which the interface renderer draws with
      * @param installLayout the selected client directories
+     * @param permissions   the permissions of the run
+     * @param network       the network of the run
      * @param installation  the opened StarCraft: Remastered installation, which stays open until its opener closes it
      * @param locale        the text locale, for example {@code koKR}
      * @param layers        the client's layer stack, which holds the open dialogs
      * @param surface       supplies the client's surface of the last frame, or {@code null} before the first frame
+     * @param inputMethod   the client's input method, which shows compositions in the edit controls of the dialogs
      * @param audio         the client audio, or {@code null} to play no sound
      * @param beaconLink    the Beacon.Link sessions of the multiplayer screens
      * @param textPresenter how the client shows map texts and the texts of other players
@@ -97,8 +104,10 @@ public final class ClientContext implements AutoCloseable {
      * @throws IOException if the renderer or the fonts cannot be loaded
      */
     public static @NotNull ClientContext open(@NotNull ClientPlatform platform, @NotNull WorkScope work, @NotNull GraphicsDevice device,
-                                              @NotNull InstallLayout installLayout, @NotNull ScrInstallation installation, @NotNull String locale,
+                                              @NotNull InstallLayout installLayout, @NotNull Permissions permissions, @NotNull NetworkAccess network,
+                                              @NotNull ScrInstallation installation, @NotNull String locale,
                                               @NotNull UiLayerStack layers, @NotNull Supplier<@Nullable UiSurface> surface,
+                                              @NotNull InputMethod inputMethod,
                                               @Nullable ClientAudio audio,
                                               @NotNull BeaconLinkAccess beaconLink, @NotNull ScrTextPresenter textPresenter,
                                               @NotNull ReleaseStatus releaseStatus) throws IOException {
@@ -115,8 +124,9 @@ public final class ClientContext implements AutoCloseable {
 
             renderer.setTextFonts(gameFonts);
 
-            return new ClientContext(platform, work, installLayout, installation, renderer, gameFonts, glueFonts,
-                                     new GameCursor(resources, renderer), layers, surface, audio, beaconLink, textPresenter, releaseStatus);
+            return new ClientContext(platform, work, installLayout, permissions, network, installation, renderer, gameFonts, glueFonts,
+                                     new GameCursor(resources, renderer), layers, surface, inputMethod, audio, beaconLink, textPresenter,
+                                     releaseStatus);
         } catch (IOException | RuntimeException exception) {
             if (glueFonts != null) {
                 glueFonts.close();
@@ -137,6 +147,8 @@ public final class ClientContext implements AutoCloseable {
     private final @NotNull ClientPlatform platform;
     private final @NotNull WorkScope work;
     private final @NotNull InstallLayout installLayout;
+    private final @NotNull Permissions permissions;
+    private final @NotNull NetworkAccess network;
 
     private final @NotNull Map<Integer, InterfaceAssets> tilesetAssets;
 
@@ -168,6 +180,7 @@ public final class ClientContext implements AutoCloseable {
      * The input procedure of the open dialogs, which runs the client's native procedures ({@link #setDialogInput}).
      */
     private ScrDialog.@Nullable InputProcedure dialogInput;
+    private final @NotNull InputMethod inputMethod;
 
     private final @NotNull InterfaceTimers timers;
     private final @NotNull SheetFrameRecords sheetFrameRecords;
@@ -178,6 +191,10 @@ public final class ClientContext implements AutoCloseable {
      * The game music rotation of this client process, which every non-campaign game start advances.
      */
     private final @NotNull MusicRotation musicRotation;
+    /**
+     * The header fields the last replay and the last game of this client process left, which the next live game shows.
+     */
+    private final @NotNull LastReplayHeader lastReplayHeader;
 
     /**
      * The player colour mode of this client process, which Shift+Tab cycles in every game.
@@ -245,6 +262,8 @@ public final class ClientContext implements AutoCloseable {
      * @param platform          the client platform the client runs on
      * @param work              the client's work scope, which the engine client owns
      * @param installLayout     the selected client directories
+     * @param permissions       the permissions of the run
+     * @param network           the network of the run
      * @param installation      the opened installation
      * @param interfaceRenderer the shared interface renderer
      * @param gameFonts         the game font set
@@ -252,24 +271,28 @@ public final class ClientContext implements AutoCloseable {
      * @param cursor            the drawn cursor
      * @param layers            the client's layer stack, which holds the open dialogs
      * @param surface           supplies the client's surface of the last frame, or {@code null} before the first frame
+     * @param inputMethod       the client's input method
      * @param audio             the client audio, or {@code null} without sound
      * @param beaconLink        the Beacon.Link sessions of the multiplayer screens
      * @param textPresenter     how the client shows map texts and the texts of other players
      * @param releaseStatus     the running SC4J version and how it stands against the latest SC4J release
      */
     private ClientContext(@NotNull ClientPlatform platform, @NotNull WorkScope work,
-                          @NotNull InstallLayout installLayout,
+                          @NotNull InstallLayout installLayout, @NotNull Permissions permissions, @NotNull NetworkAccess network,
                           @NotNull ScrInstallation installation,
                           @NotNull InterfaceRenderer interfaceRenderer,
                           @NotNull InterfaceFonts gameFonts, @NotNull InterfaceFonts glueFonts,
                           @NotNull GameCursor cursor,
                           @NotNull UiLayerStack layers, @NotNull Supplier<@Nullable UiSurface> surface,
+                          @NotNull InputMethod inputMethod,
                           @Nullable ClientAudio audio,
                           @NotNull BeaconLinkAccess beaconLink, @NotNull ScrTextPresenter textPresenter,
                           @NotNull ReleaseStatus releaseStatus) {
         this.platform      = platform;
         this.work          = work;
         this.installLayout = installLayout;
+        this.permissions   = permissions;
+        this.network       = network;
 
         this.tilesetAssets = new HashMap<>();
 
@@ -285,13 +308,16 @@ public final class ClientContext implements AutoCloseable {
         this.glueSpace    = new ScaledUiSpace(InterfaceTransform.ORIGINAL_WIDTH, InterfaceTransform.INTERFACE_HEIGHT);
         this.consoleSpace = new ScaledUiSpace(InterfaceTransform.ORIGINAL_WIDTH, InterfaceTransform.INTERFACE_HEIGHT);
         this.dialogInput  = null;
+        this.inputMethod  = inputMethod;
 
         this.timers            = new InterfaceTimers();
         this.sheetFrameRecords = new SheetFrameRecords(installation.getResources());
 
         this.audio         = audio;
-        this.music         = new Music(installation.getResources(), audio);
+        this.music         = new Music(installation.getResources(), audio, work.getBackground());
         this.musicRotation = new MusicRotation();
+
+        this.lastReplayHeader = new LastReplayHeader();
 
         this.playerColorMode = new PlayerColorMode();
 
@@ -369,6 +395,20 @@ public final class ClientContext implements AutoCloseable {
     }
 
     /**
+     * @return the permissions of the run, for asking ahead of a use
+     */
+    public @NotNull Permissions getPermissions() {
+        return this.permissions;
+    }
+
+    /**
+     * @return the network of the run, for the LAN
+     */
+    public @NotNull NetworkAccess getNetwork() {
+        return this.network;
+    }
+
+    /**
      * @return the resource provider of the installation, open for the whole run
      */
     public @NotNull ScrResourceProvider getResources() {
@@ -415,6 +455,13 @@ public final class ClientContext implements AutoCloseable {
      */
     public @NotNull UiLayerStack getLayers() {
         return this.layers;
+    }
+
+    /**
+     * @return the client's input method, which shows compositions in the edit controls and the chat line
+     */
+    public @NotNull InputMethod getInputMethod() {
+        return this.inputMethod;
     }
 
     /**
@@ -497,6 +544,13 @@ public final class ClientContext implements AutoCloseable {
     }
 
     /**
+     * @return the header fields the last replay and the last game of this client process left
+     */
+    public @NotNull LastReplayHeader getLastReplayHeader() {
+        return this.lastReplayHeader;
+    }
+
+    /**
      * @return the player colour mode of this client process, which Shift+Tab cycles in every game
      */
     public @NotNull PlayerColorMode getPlayerColorMode() {
@@ -518,12 +572,13 @@ public final class ClientContext implements AutoCloseable {
     }
 
     /**
-     * Sets the cheat flags of the last game of this client process, read by the glue and kept in part by the next game.
+     * Keeps the random state and the cheat flags of an ending game, which the menus and the next game read.
      *
-     * @param cheatFlags the cheat flags at the end of the game
+     * @param session the open session of the game
      */
-    public void setCheatFlags(int cheatFlags) {
-        this.cheatFlags = cheatFlags;
+    void keepGlobalState(@NotNull ClientSession session) {
+        this.globalRandom.setState(session.getView().getRandomState());
+        this.cheatFlags = session.getView().getCheatFlags();
     }
 
     /**
@@ -576,7 +631,7 @@ public final class ClientContext implements AutoCloseable {
 
     /**
      * Sets the input procedure of the dialogs opened from now on: the client's route to its native procedures, which takes the pointer, key
-     * and character events and the dropped files the layer stack hands an open dialog, and the composition of the input method while the
+     * and character events and the dropped files that the layer stack routes to an open dialog, and the composition of the input method while the
      * client's own text route takes text ({@link ScrDialog#setInputProcedure}).
      *
      * @param dialogInput the input procedure, or {@code null} while the dialogs take no input but the composition of their text input controls
@@ -587,7 +642,8 @@ public final class ClientContext implements AutoCloseable {
 
     /**
      * Opens a dialog over the others on the client's layer stack, in the space it has, else in the console's space ({@link #placeConsoleDialogs}),
-     * with the client's input procedure ({@link #setDialogInput}); a dialog already open moves to the top and keeps its press and hover.
+     * with the client's input procedure ({@link #setDialogInput}); a dialog already open moves to the top and keeps its press and hover. When a
+     * modal dialog opens, the composition shown under it ends, except in the client's own text route while the dialog leaves it the text input.
      *
      * @param dialog the dialog
      */
@@ -598,7 +654,13 @@ public final class ClientContext implements AutoCloseable {
 
         dialog.setInputProcedure(this.dialogInput);
 
+        boolean open = this.layers.getLayers().contains(dialog);
+
         this.layers.push(dialog);
+
+        if (!open && dialog.isModal() && (dialog.getTextInput() != null || !dialog.isTakingText())) {
+            this.inputMethod.endComposition();
+        }
     }
 
     /**

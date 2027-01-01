@@ -60,7 +60,7 @@ final class MinimapDrag implements PointerDrag {
      */
     @Override
     public boolean release(@NotNull InputEvent event) {
-        return event.getButton() == PointerButton.LEFT || event.getButton() == PointerButton.RIGHT;
+        return event.findButton() == PointerButton.LEFT || event.findButton() == PointerButton.RIGHT;
     }
 
     /**

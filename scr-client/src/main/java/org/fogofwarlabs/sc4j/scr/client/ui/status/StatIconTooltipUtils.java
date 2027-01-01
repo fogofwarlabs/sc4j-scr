@@ -7,7 +7,8 @@ import org.fogofwarlabs.sc4j.scr.content.ScrUpgradeIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrWeaponIds;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrWeaponTypeView;
-import org.fogofwarlabs.sc4j.scr.data.type.constant.UnitTypeFlags;
+import org.fogofwarlabs.sc4j.scr.game.modifier.ScrArmorModifier;
+import org.fogofwarlabs.sc4j.scr.game.player.PlayerUpgrades;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.jetbrains.annotations.NotNull;
 
@@ -26,11 +27,6 @@ public final class StatIconTooltipUtils {
     private static final int NUKES_NAME = 793;
     private static final int SPIDER_MINES_NAME = 794;
     private static final int PER_ROCKET = 1301;
-
-    /**
-     * The chitinous plating armor bonus of Ultralisks.
-     */
-    private static final int CHITINOUS_BONUS = 2;
 
     private static final @NotNull String FORMAT = "%s\n%s %d";
     private static final @NotNull String BONUS_FORMAT = "%s\n%s %d+%d";
@@ -124,26 +120,17 @@ public final class StatIconTooltipUtils {
     }
 
     /**
-     * Calculates the armor bonus: the level of the unit type's armor upgrade, plus {@code 2} for an Ultralisk that is a hero or
-     * has Chitinous Plating (the expansion flag of the game is taken as set).
+     * Returns the armor that the upgrades of the unit's owner add ({@link ScrArmorModifier#getArmorBonus}).
      *
      * @param view the game view
      * @param unit the unit
-     * @return the armor bonus
+     * @return the armor bonus, {@code 0} without upgrade levels
      * @throws NullPointerException if the world was built without game data
      */
     private static int getArmorBonus(@NotNull ScrGameView view, @NotNull Unit unit) {
-        ScrUnitTypeView units = view.requireGameData().getUnitTypes();
-        int type = unit.getUnitId();
-        int bonus = StatusPanel.getUpgradeLevel(view, unit.getOwnerIndex(), units.getArmorUpgrade(type));
-        boolean ultralisk = type == ScrUnitIds.ZERG_ULTRALISK || type == ScrUnitIds.HERO_TORRASQUE;
-        boolean hero = (units.getFlags(type) & UnitTypeFlags.HERO) != 0;
+        PlayerUpgrades upgrades = view.getPlayerTable().getPlayerUpgrades();
 
-        if (ultralisk && (hero || StatusPanel.getUpgradeLevel(view, unit.getOwnerIndex(), ScrUpgradeIds.CHITINOUS_PLATING) != 0)) {
-            bonus += CHITINOUS_BONUS;
-        }
-
-        return bonus;
+        return upgrades == null ? 0 : ScrArmorModifier.getArmorBonus(view.requireGameData(), upgrades, unit.getOwnerIndex(), unit.getUnitId());
     }
 
 

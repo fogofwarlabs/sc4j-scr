@@ -28,7 +28,7 @@ import java.util.function.Function;
  * top-level control ({@link #findControlAt}: visible, enabled and pressable; {@link #findHoverAt}: visible, disabled ones too), a press does
  * not move the focus, keyboard tests select the first enabled matching control, and Esc and Enter are offered to the dialog's procedure first
  * ({@link #escape(Activator)}, {@link #enter(Activator)}). The dialog procedures press and release the controls under the pointer events the
- * layer stack hands the dialog ({@link #pressControl}, {@link #releaseControl}), take the released control and activate by control id, as the
+ * layer stack routes to the dialog ({@link #pressControl}, {@link #releaseControl}), take the released control and activate by control id, as the
  * native procedures switch on it; the layer's controller has no bindings. Coordinates are relative to the loaded dialog and its current control
  * shifts.
  * <p>
@@ -38,7 +38,7 @@ import java.util.function.Function;
  * An open dialog is a layer of the client's layer stack ({@link UiLayerStack}) in the interface units
  * of its screen, a space that the screen places where it shows them ({@link ScaledUiSpace},
  * {@link DialogSpaceUtils#place}); the stack routes the pointer by its order and modality, and the screen places the dialog in its interface
- * ({@link #setAnchor}). The stack dispatches the dialog's input: the pointer, key and character events it hands the dialog and the moves of
+ * ({@link #setAnchor}). The stack dispatches the dialog's input: the pointer, key and character events it routes to the dialog and the moves of
  * a press the dialog holds go to the dialog's input procedure ({@link #setInputProcedure}), which runs the native procedures; the composition
  * of the input method goes to the dialog's text input control ({@link #setTextInput}), else to the input procedure while the client's own
  * text route takes text ({@link InputProcedure#isTakingText}), and dropped files to the control under the pointer
@@ -115,15 +115,15 @@ public final class ScrDialog extends UiLayer {
     }
 
     /**
-     * Runs the client's native procedures for the input the layer stack hands an open dialog ({@link #setInputProcedure}), and tells whether
+     * Runs the client's native procedures for the input the layer stack routes to an open dialog ({@link #setInputProcedure}), and returns whether
      * the client's own text route takes typed text, for example a chat line under the dialogs.
      */
     public interface InputProcedure {
         /**
-         * Handles an input event the layer stack hands a dialog: a pointer, key or character event, a wheel movement, dropped files no control
+         * Handles an input event the layer stack routes to a dialog: a pointer, key or character event, a wheel movement, dropped files no control
          * takes, or the composition of the input method while the client's own text route takes text.
          *
-         * @param dialog the dialog the stack hands the event to
+         * @param dialog the dialog the stack routes the event to
          * @param event  the event, pointer positions in the dialog's space
          * @return {@code true} if the procedure used the event, {@code false} to leave it to what lies under the dialog
          */
@@ -140,7 +140,7 @@ public final class ScrDialog extends UiLayer {
 
         /**
          * Returns whether the client's own text route takes typed text, so that a dialog without a text input control of its own lets the
-         * input method compose text and hands the composition to the procedure.
+         * input method compose text and passes the composition to the procedure.
          *
          * @return {@code true} if the client's text route takes typed text, {@code false} otherwise
          */
@@ -349,7 +349,7 @@ public final class ScrDialog extends UiLayer {
 
     /**
      * Sets the input procedure of the dialog: what runs the native procedures for the pointer, key and character events and the dropped files
-     * the layer stack hands the dialog ({@link #handleInput}), for the moves of a press the dialog holds ({@link #handleHeldMove}), and for the
+     * the layer stack routes to the dialog ({@link #handleInput}), for the moves of a press the dialog holds ({@link #handleHeldMove}), and for the
      * composition of the input method while the dialog has no text input control and the client's own text route takes text
      * ({@link #handleComposition}).
      *
@@ -368,12 +368,19 @@ public final class ScrDialog extends UiLayer {
 
     /**
      * Sets the edit control that takes typed text and the composition of the input method: the edit control the dialog's procedure gives the
-     * keyboard focus. The layer's focus stays with the push buttons, as the native default button rule needs ({@link #isButtonFocused}).
+     * keyboard focus. The layer's focus stays with the push buttons, as the native default button rule needs ({@link #isButtonFocused}). A
+     * composition shown in the edit control before ends.
      *
      * @param textInput the edit control, or {@code null} if none takes text
      */
     public void setTextInput(@Nullable EditControl textInput) {
+        EditControl replaced = this.textInput;
+
         this.textInput = textInput;
+
+        if (replaced != null && replaced != textInput) {
+            replaced.handleCompositionCancelled();
+        }
     }
 
     /**
@@ -396,14 +403,14 @@ public final class ScrDialog extends UiLayer {
      * @return the hovered control's id, or {@link #NONE}: the native form the procedures compare with their control ids
      */
     public int getHoveredId() {
-        return getId(this.getHovered());
+        return getId(this.findHovered());
     }
 
     /**
      * @return the pressed control's id, or {@link #NONE}: the native form the procedures compare with their control ids
      */
     public int getPressedId() {
-        return getId(this.getPressed());
+        return getId(this.findPressed());
     }
 
     /**
@@ -412,7 +419,7 @@ public final class ScrDialog extends UiLayer {
      * @return the id of the control with the keyboard focus, or {@link #NONE}
      */
     public int getFocusedId() {
-        return getId(this.getFocused());
+        return getId(this.findFocused());
     }
 
     /**
@@ -474,7 +481,7 @@ public final class ScrDialog extends UiLayer {
      */
     public boolean isButtonFocused(@NotNull ControlDefinition control) {
         ScrControl button = this.requireControl(control);
-        Widget focused = this.getFocused();
+        Widget focused = this.findFocused();
 
         if (!button.isActive()) {
             return false;
@@ -497,7 +504,7 @@ public final class ScrDialog extends UiLayer {
 
 
     /**
-     * Presses the control under a pointer press the layer stack hands the dialog ({@link #findControlAt}), or the dialog's empty area; the
+     * Presses the control under a pointer press the layer stack routes to the dialog ({@link #findControlAt}), or the dialog's empty area; the
      * focus does not move.
      *
      * @param event the press, its position in the dialog's space
@@ -508,7 +515,7 @@ public final class ScrDialog extends UiLayer {
     }
 
     /**
-     * Releases the press the dialog holds at a pointer release the layer stack hands it: the pressed control activates when the pointer is still
+     * Releases the press the dialog holds at a pointer release the layer stack routes to it: the pressed control activates when the pointer is still
      * on it.
      *
      * @param event the release, its position in the dialog's space
@@ -519,7 +526,7 @@ public final class ScrDialog extends UiLayer {
     }
 
     /**
-     * Hovers the control under a pointer move the layer stack hands the dialog ({@link #findHoverAt}), also while the dialog holds a press.
+     * Hovers the control under a pointer move the layer stack routes to the dialog ({@link #findHoverAt}), also while the dialog holds a press.
      *
      * @param event the pointer move, its position in the dialog's space
      */
@@ -628,12 +635,12 @@ public final class ScrDialog extends UiLayer {
             return procedure != null && procedure.isTakingText() && procedure.handleInput(this, event);
         }
 
-        TextComposition composition = event.getComposition();
+        TextComposition composition = event.findComposition();
 
         return switch (event.getType()) {
             case COMPOSITION_CHANGED -> composition != null && control.handleCompositionChanged(composition);
             case COMPOSITION_COMMITTED -> control.handleCompositionCommitted(event.getText());
-            case COMPOSITION_CANCELED -> control.handleCompositionCanceled();
+            case COMPOSITION_CANCELLED -> control.handleCompositionCancelled();
             default -> false;
         };
     }
@@ -657,7 +664,7 @@ public final class ScrDialog extends UiLayer {
         if (event.getType() == InputEvent.Type.FILES_DROPPED) {
             Widget target = this.findWidgetAt(event.getX() - this.getX(), event.getY() - this.getY());
 
-            if (target != null && target.handleFilesDropped(event.getFiles())) {
+            if (target != null && target.handleFilesDropped(event.getFiles(), event.getFolders())) {
                 return true;
             }
         }
@@ -756,7 +763,7 @@ public final class ScrDialog extends UiLayer {
      * @return {@code true} if something handled the key, {@code false} otherwise
      */
     public boolean enter(@NotNull Activator activator) {
-        ScrControl focus = (ScrControl) this.getFocused();
+        ScrControl focus = (ScrControl) this.findFocused();
 
         if (focus != null && focus.isActive() && (focus.getType() == ScrControlType.PUSHBUTTON || focus.getType() == ScrControlType.DEFPUSHBUTTON)) {
             return activator.activate(focus.getId());

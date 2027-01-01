@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.sprite.script;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
@@ -167,7 +168,7 @@ final class IscriptSpriteEffectTest {
 
     @Test
     void execute_sprite_should_lower_directional_underlay_elevation_and_saturate_at_zero() throws Exception {
-        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData data = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             Assertions.assertEquals(UNDERLAY_OPCODE, data.getIscript().decodeInstruction(UNDERLAY_OFFSET).getOpcode());
 
             for (int elevation : new int[]{LOWEST_ELEVATION, ELEVATION}) {
@@ -209,7 +210,7 @@ final class IscriptSpriteEffectTest {
 
     @Test
     void birth_effect_spawns_independently_and_recycles_its_sprite_and_images() throws Exception {
-        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData data = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             Game game = Game.create(data,
                                     new GameMap(MAP_DIMENSION, MAP_DIMENSION, TILESET, new int[MAP_TILE_COUNT], new int[MAP_TILE_COUNT]),
                                     RANDOM_SEED);

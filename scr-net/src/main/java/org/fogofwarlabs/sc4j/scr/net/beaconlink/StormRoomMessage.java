@@ -2,14 +2,12 @@ package org.fogofwarlabs.sc4j.scr.net.beaconlink;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.beaconlink.api.LinkParticipant;
+import org.fogofwarlabs.sc4j.net.NetworkAddress;
 import org.fogofwarlabs.sc4j.scr.net.discovery.LanRecord;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
-import java.net.InetAddress;
-import java.net.InetSocketAddress;
-import java.net.UnknownHostException;
 import java.nio.ByteBuffer;
 import java.util.*;
 
@@ -101,7 +99,7 @@ final class StormRoomMessage {
      * @return the datagram
      * @throws IllegalArgumentException if there are more than {@value #MAXIMUM_MEMBERS} members or an address is not an IPv4 address
      */
-    static byte @NotNull [] encodeMembers(@NotNull Map<@NotNull LinkParticipant, @NotNull InetSocketAddress> members) {
+    static byte @NotNull [] encodeMembers(@NotNull Map<@NotNull LinkParticipant, @NotNull NetworkAddress> members) {
         if (members.size() > MAXIMUM_MEMBERS) {
             throw Exceptions.newIllegalArgumentException("A room lists at most {0} members, not {1}.", MAXIMUM_MEMBERS, members.size());
         }
@@ -110,8 +108,8 @@ final class StormRoomMessage {
 
         buffer.put((byte) Kind.MEMBERS.code).put((byte) members.size());
 
-        for (Map.Entry<LinkParticipant, InetSocketAddress> member : members.entrySet()) {
-            byte[] address = member.getValue().getAddress().getAddress();
+        for (Map.Entry<LinkParticipant, NetworkAddress> member : members.entrySet()) {
+            byte[] address = member.getValue().getIp();
 
             if (address.length != IPV4_ADDRESS_SIZE) {
                 throw Exceptions.newIllegalArgumentException("The member address {0} is not an IPv4 address.", member.getValue());
@@ -181,7 +179,7 @@ final class StormRoomMessage {
             return null;
         }
 
-        Map<LinkParticipant, InetSocketAddress> members = new LinkedHashMap<>();
+        Map<LinkParticipant, NetworkAddress> members = new LinkedHashMap<>();
         ByteBuffer input = ByteBuffer.wrap(datagram, Byte.BYTES + Byte.BYTES, count * MEMBER_LENGTH);
 
         for (int index = 0; index < count; index++) {
@@ -193,11 +191,7 @@ final class StormRoomMessage {
             int port = input.getShort() & UNSIGNED_SHORT_MASK;
             LinkParticipant member = LinkParticipant.of(participant);
 
-            try {
-                if (members.put(member, new InetSocketAddress(InetAddress.getByAddress(address), port)) != null) {
-                    return null;
-                }
-            } catch (UnknownHostException exception) {
+            if (members.put(member, NetworkAddress.of(address, port)) != null) {
                 return null;
             }
         }
@@ -225,11 +219,11 @@ final class StormRoomMessage {
     private final @NotNull Kind kind;
 
     private final @Nullable LanRecord record;
-    private final @NotNull Map<@NotNull LinkParticipant, @NotNull InetSocketAddress> members;
+    private final @NotNull Map<@NotNull LinkParticipant, @NotNull NetworkAddress> members;
     private final @NotNull List<@NotNull LinkParticipant> connected;
 
     private StormRoomMessage(@NotNull Kind kind, @Nullable LanRecord record,
-                             @NotNull Map<@NotNull LinkParticipant, @NotNull InetSocketAddress> members,
+                             @NotNull Map<@NotNull LinkParticipant, @NotNull NetworkAddress> members,
                              @NotNull List<@NotNull LinkParticipant> connected) {
         this.kind = kind;
 
@@ -255,7 +249,7 @@ final class StormRoomMessage {
     /**
      * @return the room's members with the addresses the host assigned them, in the host's order, empty unless the kind is {@link Kind#MEMBERS}
      */
-    @NotNull Map<@NotNull LinkParticipant, @NotNull InetSocketAddress> getMembers() {
+    @NotNull Map<@NotNull LinkParticipant, @NotNull NetworkAddress> getMembers() {
         return this.members;
     }
 

@@ -58,8 +58,7 @@ public final class UnitVitals {
     public static final @NotNull ColumnKey<IntColumn> KILL_COUNT_COLUMN = ColumnKey.ofInt("killCount", 0, ColumnReset.KEEP)
                                                                                    .withScope(StateScope.MACHINE);
     /**
-     * The unit pool columns of the vitals, in the order the SC:R unit hash mixes them ({@link Unit#computeStateHash(long)}); that hash leaves out
-     * the wireframe randomizer and the kill count.
+     * The unit pool columns of the vitals, in registration order.
      */
     public static final @NotNull List<@NotNull ColumnKey<?>> COLUMNS = List.of(
             HIT_POINTS_COLUMN, SHIELD_POINTS_COLUMN, ENERGY_COLUMN, DAMAGE_OVERLAY_COUNT_COLUMN, REMAINING_LIFETIME_COLUMN,

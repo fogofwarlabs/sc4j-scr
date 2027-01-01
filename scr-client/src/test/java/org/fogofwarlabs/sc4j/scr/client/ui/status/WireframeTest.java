@@ -6,6 +6,7 @@ import org.fogofwarlabs.sc4j.scr.client.ui.command.InterfaceSelection;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitTraits;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
+import org.fogofwarlabs.sc4j.scr.data.color.ColorTables;
 import org.fogofwarlabs.sc4j.scr.data.format.dat.DatTable;
 import org.fogofwarlabs.sc4j.scr.data.format.dat.UnitsDat;
 import org.fogofwarlabs.sc4j.scr.data.type.ArrayDatColumn;
@@ -139,7 +140,7 @@ final class WireframeTest {
 
             selection.set(PLAYER, createUnit(FIRST_POOL_INDEX, type));
 
-            Wireframe wireframe = Wireframe.createStatusWireframe(selection, units, readMaximumHitPoints(units));
+            Wireframe wireframe = Wireframe.createStatusWireframe(selection, units, new ColorTables(), readMaximumHitPoints(units));
 
             Assertions.assertNotNull(wireframe, String.valueOf(type));
             Assertions.assertEquals(type, wireframe.getFrame(), String.valueOf(type));
@@ -151,11 +152,11 @@ final class WireframeTest {
         ScrUnitTypeView units = createUnitTypes();
         InterfaceSelection selection = new InterfaceSelection(units);
 
-        Assertions.assertNull(Wireframe.createStatusWireframe(selection, units, readMaximumHitPoints(units)));
+        Assertions.assertNull(Wireframe.createStatusWireframe(selection, units, new ColorTables(), readMaximumHitPoints(units)));
 
         selection.set(PLAYER, createUnit(FIRST_POOL_INDEX, ScrUnitIds.TERRAN_MARINE), createUnit(SECOND_POOL_INDEX, ScrUnitIds.TERRAN_MARINE));
 
-        Assertions.assertNull(Wireframe.createStatusWireframe(selection, units, readMaximumHitPoints(units)));
+        Assertions.assertNull(Wireframe.createStatusWireframe(selection, units, new ColorTables(), readMaximumHitPoints(units)));
     }
 
     @Test
@@ -168,11 +169,12 @@ final class WireframeTest {
         hatchery.setFirstBuildQueueType(ScrUnitIds.ZERG_LAIR);
         selection.set(PLAYER, hatchery);
 
-        Wireframe wireframe = Wireframe.createStatusWireframe(selection, units, readMaximumHitPoints(units));
+        Wireframe wireframe = Wireframe.createStatusWireframe(selection, units, new ColorTables(), readMaximumHitPoints(units));
 
         Assertions.assertNotNull(wireframe);
         Assertions.assertEquals(LAIR_FRAME, wireframe.getFrame());
-        Assertions.assertEquals(HATCHERY_FRAME, Wireframe.createSlotWireframe(hatchery, units, readMaximumHitPoints(units)).getFrame());
+        Assertions.assertEquals(HATCHERY_FRAME,
+                                Wireframe.createSlotWireframe(hatchery, units, new ColorTables(), readMaximumHitPoints(units)).getFrame());
     }
 
     @Test
@@ -184,7 +186,7 @@ final class WireframeTest {
         marine.setWireframeRandomizer(EVEN_RANDOMIZER);
 
         Assertions.assertArrayEquals(new int[]{0, 1, 1, 1, -1, -1},
-                                     getCellEntries(Wireframe.createSlotWireframe(marine, units, readMaximumHitPoints(units))));
+                                     getCellEntries(Wireframe.createSlotWireframe(marine, units, new ColorTables(), readMaximumHitPoints(units))));
     }
 
     @Test
@@ -196,7 +198,7 @@ final class WireframeTest {
         marine.setWireframeRandomizer(ODD_RANDOMIZER);
 
         Assertions.assertArrayEquals(new int[]{RED_ENTRY, RED_ENTRY, RED_ENTRY, RED_ENTRY, -1, -1},
-                                     getCellEntries(Wireframe.createSlotWireframe(marine, units, readMaximumHitPoints(units))));
+                                     getCellEntries(Wireframe.createSlotWireframe(marine, units, new ColorTables(), readMaximumHitPoints(units))));
     }
 
     @Test
@@ -207,7 +209,7 @@ final class WireframeTest {
         larva.setHitPoints(NEGATIVE_HIT_POINTS << HIT_POINT_FRACTION_BITS);
 
         Assertions.assertArrayEquals(new int[]{0x04, 0x05, 0x03, 0x04, -1, -1},
-                                     getCellEntries(Wireframe.createSlotWireframe(larva, units, readMaximumHitPoints(units))));
+                                     getCellEntries(Wireframe.createSlotWireframe(larva, units, new ColorTables(), readMaximumHitPoints(units))));
     }
 
     @Test
@@ -218,7 +220,7 @@ final class WireframeTest {
         zealot.setHitPoints(ZEALOT_HIT_POINTS << HIT_POINT_FRACTION_BITS);
         zealot.setShieldPoints(OVER_MAXIMUM_SHIELDS << HIT_POINT_FRACTION_BITS);
 
-        int[] entries = getCellEntries(Wireframe.createSlotWireframe(zealot, units, readMaximumHitPoints(units)));
+        int[] entries = getCellEntries(Wireframe.createSlotWireframe(zealot, units, new ColorTables(), readMaximumHitPoints(units)));
 
         Assertions.assertArrayEquals(new int[]{0x0e, 0x06}, new int[]{entries[DAMAGE_CELL_COUNT], entries[DAMAGE_CELL_COUNT + 1]});
     }
@@ -232,7 +234,7 @@ final class WireframeTest {
         marine.setWireframeRandomizer(ODD_RANDOMIZER);
 
         Assertions.assertArrayEquals(new int[]{0, 0, 0, 0, -1, -1},
-                                     getCellEntries(Wireframe.createSlotWireframe(marine, units, readMaximumHitPoints(units))));
+                                     getCellEntries(Wireframe.createSlotWireframe(marine, units, new ColorTables(), readMaximumHitPoints(units))));
     }
 
     @RequiresInstallation
@@ -267,7 +269,7 @@ final class WireframeTest {
 
             Assertions.assertNotNull(damaged, "The replay state has a damaged unit.");
 
-            Wireframe wireframe = Wireframe.createSlotWireframe(damaged, types, readMaximumHitPoints(types));
+            Wireframe wireframe = Wireframe.createSlotWireframe(damaged, types, new ColorTables(), readMaximumHitPoints(types));
             boolean anyRed = false;
 
             for (int cell = 0; cell < DAMAGE_CELL_COUNT; cell++) {

@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.sprite.script;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.data.format.iscript.IscriptFile;
@@ -30,10 +31,6 @@ public final class IscriptMotionPrediction {
      * The fraction bits of a fixed-point unit position.
      */
     private static final int FIXED_POINT_FRACTION_BITS = 8;
-    /**
-     * The multiplier of the state hash.
-     */
-    private static final int HASH_MULTIPLIER = 31;
 
     private final @NotNull IscriptModeOneInterpreter interpreter;
 
@@ -177,17 +174,15 @@ public final class IscriptMotionPrediction {
     }
 
     /**
-     * Mixes the retained scratch state into a state hash.
+     * Mixes the retained scratch state into the state hash.
      *
-     * @param hash the hash so far
-     * @return the updated hash
+     * @param hash the hash being computed
      */
-    public int computeStateHash(int hash) {
-        hash = hash * HASH_MULTIPLIER + this.scriptId;
-        hash = hash * HASH_MULTIPLIER + this.interpreter.getProgramCounter();
-        hash = hash * HASH_MULTIPLIER + this.interpreter.getReturnAddress();
-        hash = hash * HASH_MULTIPLIER + this.animation;
-
-        return hash * HASH_MULTIPLIER + this.interpreter.getWait();
+    public void contributeStateHash(@NotNull StateHash hash) {
+        hash.mix(this.scriptId);
+        hash.mix(this.interpreter.getProgramCounter());
+        hash.mix(this.interpreter.getReturnAddress());
+        hash.mix(this.animation);
+        hash.mix(this.interpreter.getWait());
     }
 }

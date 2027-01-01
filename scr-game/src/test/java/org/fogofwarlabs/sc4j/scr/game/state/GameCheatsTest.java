@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.state;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.scr.content.ScrTechIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
@@ -112,7 +113,7 @@ final class GameCheatsTest {
 
     @BeforeAll
     static void loadGameData() throws IOException {
-        gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute());
+        gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute());
         runtime  = RunningGameScenario.start(gameData);
     }
 
@@ -288,7 +289,7 @@ final class GameCheatsTest {
             Assertions.assertEquals(0, map.getTileFlags(tileIndex) & MapTileFlags.NOT_VISIBLE_OR_EXPLORED, "tile " + tileIndex);
         }
 
-        Assertions.assertEquals(0, scenario.getSyncMismatches());
+        Assertions.assertEquals(0, scenario.getDesyncCount());
     }
 
     @Test
@@ -318,7 +319,7 @@ final class GameCheatsTest {
             Assertions.assertTrue(countUnexploredTiles(peerGame.getMap(), scenario.getLiveGame(peer).getLocalPlayer()) > 0, "peer " + peer);
         }
 
-        Assertions.assertEquals(0, scenario.getSyncMismatches());
+        Assertions.assertEquals(0, scenario.getDesyncCount());
     }
 
     @Test

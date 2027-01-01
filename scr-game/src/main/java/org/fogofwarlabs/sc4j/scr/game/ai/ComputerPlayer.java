@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.ai;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
@@ -206,10 +207,6 @@ public final class ComputerPlayer {
      * The state snapshot value of a request without town or guard.
      */
     private static final int NO_POOL_INDEX = -1;
-    /**
-     * The multiplier of each state-hash step.
-     */
-    private static final int HASH_MULTIPLIER = 31;
     /**
      * The children of a request heap entry.
      */
@@ -1451,67 +1448,60 @@ public final class ComputerPlayer {
     }
 
     /**
-     * Mixes the player's state into a state hash.
+     * Mixes the player's state into the state hash.
      *
-     * @param hash the hash so far
-     * @return the updated hash
+     * @param hash the hash being computed
      */
-    int computeStateHash(int hash) {
-        hash = HASH_MULTIPLIER * hash + this.reservedMinerals;
-        hash = HASH_MULTIPLIER * hash + this.reservedGas;
-        hash = HASH_MULTIPLIER * hash + this.reservedSupply;
-        hash = HASH_MULTIPLIER * hash + this.mineralBudget;
-        hash = HASH_MULTIPLIER * hash + this.gasBudget;
-        hash = HASH_MULTIPLIER * hash + this.supplyBudget;
-        hash = HASH_MULTIPLIER * hash + this.requestCount;
+    void contributeStateHash(@NotNull StateHash hash) {
+        hash.mix(this.reservedMinerals);
+        hash.mix(this.reservedGas);
+        hash.mix(this.reservedSupply);
+        hash.mix(this.mineralBudget);
+        hash.mix(this.gasBudget);
+        hash.mix(this.supplyBudget);
+        hash.mix(this.requestCount);
 
         for (int index = 0; index < this.requestCount; index++) {
-            hash = HASH_MULTIPLIER * hash + Byte.toUnsignedInt(this.requestPriorities[index]);
-            hash = HASH_MULTIPLIER * hash + Byte.toUnsignedInt(this.requestKinds[index]);
-            hash = HASH_MULTIPLIER * hash + this.requestTypes[index];
-            hash = HASH_MULTIPLIER * hash + (this.requestTowns[index] == null ? -1 : this.requestTowns[index].getPoolIndex());
-            hash = HASH_MULTIPLIER * hash + this.requestRegions[index];
-            hash = HASH_MULTIPLIER * hash + (this.requestGuards[index] == null ? -1 : this.requestGuards[index].getPoolIndex());
+            hash.mix(Byte.toUnsignedInt(this.requestPriorities[index]));
+            hash.mix(Byte.toUnsignedInt(this.requestKinds[index]));
+            hash.mix(this.requestTypes[index]);
+            hash.mix(this.requestTowns[index] == null ? -1 : this.requestTowns[index].getPoolIndex());
+            hash.mix(this.requestRegions[index]);
+            hash.mix(this.requestGuards[index] == null ? -1 : this.requestGuards[index].getPoolIndex());
         }
 
-        hash = HASH_MULTIPLIER * hash + this.placementCountdown;
-        hash = HASH_MULTIPLIER * hash + this.attackPreparation;
-        hash = HASH_MULTIPLIER * hash + this.flags;
-        hash = HASH_MULTIPLIER * hash + this.panicAddress;
-        hash = HASH_MULTIPLIER * hash + this.strengthLimit;
-        hash = HASH_MULTIPLIER * hash + this.pendingUnitRequest;
-        hash = HASH_MULTIPLIER * hash + this.regionStrengthScale;
-        hash = HASH_MULTIPLIER * hash + this.defenseCountdown;
-        hash = HASH_MULTIPLIER * hash + this.lastBuildingHitClock;
-        hash = HASH_MULTIPLIER * hash + this.strengthAttackCountdown;
-        hash = HASH_MULTIPLIER * hash + this.spellCountdown;
-        hash = HASH_MULTIPLIER * hash + this.attackSearchCountdown;
-        hash = HASH_MULTIPLIER * hash + this.difficulty;
+        hash.mix(this.placementCountdown);
+        hash.mix(this.attackPreparation);
+        hash.mix(this.flags);
+        hash.mix(this.panicAddress);
+        hash.mix(this.strengthLimit);
+        hash.mix(this.pendingUnitRequest);
+        hash.mix(this.regionStrengthScale);
+        hash.mix(this.defenseCountdown);
+        hash.mix(this.lastBuildingHitClock);
+        hash.mix(this.strengthAttackCountdown);
+        hash.mix(this.spellCountdown);
+        hash.mix(this.attackSearchCountdown);
+        hash.mix(this.difficulty);
 
-        for (int value : this.generalCommandRectangle) {
-            hash = HASH_MULTIPLIER * hash + value;
-        }
+        hash.mixArray(this.generalCommandRectangle);
 
         for (short entry : this.attackTypes) {
-            hash = HASH_MULTIPLIER * hash + entry;
+            hash.mix(entry);
         }
 
-        hash = HASH_MULTIPLIER * hash + this.attackRegion;
-        hash = HASH_MULTIPLIER * hash + this.attackFrame;
-        hash = HASH_MULTIPLIER * hash + (this.medic == null ? 0 : this.medic.getIndex());
-        hash = HASH_MULTIPLIER * hash + this.nukeRate;
-        hash = HASH_MULTIPLIER * hash + this.lastNukeClock;
+        hash.mix(this.attackRegion);
+        hash.mix(this.attackFrame);
+        hash.mix(this.medic == null ? 0 : this.medic.getIndex());
+        hash.mix(this.nukeRate);
+        hash.mix(this.lastNukeClock);
 
         for (short[] list : this.defenseLists) {
             for (short entry : list) {
-                hash = HASH_MULTIPLIER * hash + entry;
+                hash.mix(entry);
             }
         }
 
-        for (byte maximum : this.maximumCounts) {
-            hash = HASH_MULTIPLIER * hash + Byte.toUnsignedInt(maximum);
-        }
-
-        return hash;
+        hash.mixBytes(this.maximumCounts, 0, this.maximumCounts.length);
     }
 }

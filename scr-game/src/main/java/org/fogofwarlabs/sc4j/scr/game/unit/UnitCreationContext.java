@@ -1,8 +1,11 @@
 package org.fogofwarlabs.sc4j.scr.game.unit;
 
+import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
+import org.fogofwarlabs.sc4j.scr.game.player.LocalPlayerIds;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
 
@@ -11,25 +14,22 @@ import java.io.IOException;
  */
 public final class UnitCreationContext {
     /**
-     * The multiplier of the state hash.
-     */
-    private static final int HASH_MULTIPLIER = 31;
-
-    /**
      * Creates a {@link UnitCreationContext} instance from the creation inputs a state snapshot holds ({@link #writeSnapshot}).
      *
-     * @param reader the reader of the snapshot
+     * @param reader         the reader of the snapshot
+     * @param localPlayerIds the player IDs of the local machine, which keep their values, or {@code null} to create them from the snapshot
      * @return the created {@link UnitCreationContext} instance
      * @throws IOException if the snapshot ends early or a flag is no {@code boolean}
      */
-    static @NotNull UnitCreationContext readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+    static @NotNull UnitCreationContext readSnapshot(@NotNull StateSnapshotReader reader, @Nullable LocalPlayerIds localPlayerIds) throws IOException {
         boolean preserveNegativeTypeCounts = reader.readBoolean();
         boolean registryPresent = reader.readBoolean();
         boolean foliageEnabled = reader.readBoolean();
         boolean completionRefreshSuppressed = reader.readBoolean();
         int localPlayer = reader.readInt();
 
-        return new UnitCreationContext(preserveNegativeTypeCounts, registryPresent, foliageEnabled, completionRefreshSuppressed, localPlayer);
+        return new UnitCreationContext(preserveNegativeTypeCounts, registryPresent, foliageEnabled, completionRefreshSuppressed,
+                                       localPlayerIds != null ? localPlayerIds : new LocalPlayerIds(localPlayer, localPlayer));
     }
 
 
@@ -38,10 +38,10 @@ public final class UnitCreationContext {
     private final boolean foliageEnabled;
     private final boolean completionRefreshSuppressed;
 
-    private final int localPlayer;
+    private final @NotNull LocalPlayerIds localPlayerIds;
 
     /**
-     * Creates a {@link UnitCreationContext} instance with the creation inputs.
+     * Creates a {@link UnitCreationContext} instance with the creation inputs and player IDs of its own.
      *
      * @param preserveNegativeTypeCounts  whether negative accounting type counts are preserved
      * @param registryPresent             whether the unit registry exists
@@ -54,12 +54,29 @@ public final class UnitCreationContext {
                                boolean foliageEnabled,
                                boolean completionRefreshSuppressed,
                                int localPlayer) {
+        this(preserveNegativeTypeCounts, registryPresent, foliageEnabled, completionRefreshSuppressed, new LocalPlayerIds(localPlayer, localPlayer));
+    }
+
+    /**
+     * Creates a {@link UnitCreationContext} instance with the creation inputs.
+     *
+     * @param preserveNegativeTypeCounts  whether negative accounting type counts are preserved
+     * @param registryPresent             whether the unit registry exists
+     * @param foliageEnabled              whether foliage is enabled
+     * @param completionRefreshSuppressed whether the completion refresh is suppressed
+     * @param localPlayerIds              the player IDs of the local machine
+     */
+    public UnitCreationContext(boolean preserveNegativeTypeCounts,
+                               boolean registryPresent,
+                               boolean foliageEnabled,
+                               boolean completionRefreshSuppressed,
+                               @NotNull LocalPlayerIds localPlayerIds) {
         this.preserveNegativeTypeCounts  = preserveNegativeTypeCounts;
         this.registryPresent             = registryPresent;
         this.foliageEnabled              = foliageEnabled;
         this.completionRefreshSuppressed = completionRefreshSuppressed;
 
-        this.localPlayer = localPlayer;
+        this.localPlayerIds = localPlayerIds;
     }
 
     /**
@@ -94,22 +111,27 @@ public final class UnitCreationContext {
      * @return the native local player comparison DWORD
      */
     public int getLocalPlayer() {
-        return this.localPlayer;
+        return this.localPlayerIds.getLocalPlayer();
+    }
+
+    /**
+     * @return the player IDs of the local machine
+     */
+    public @NotNull LocalPlayerIds getLocalPlayerIds() {
+        return this.localPlayerIds;
     }
 
 
     /**
-     * Mixes the creation inputs that are the same on every machine into a state hash; the local player and the completion refresh
+     * Mixes the creation inputs that are the same on every machine into the state hash; the local player and the completion refresh
      * suppression flag stay out.
      *
-     * @param hash the preceding state hash
-     * @return the hash including the creation inputs
+     * @param hash the hash being computed
      */
-    public int computeStateHash(int hash) {
-        hash = HASH_MULTIPLIER * hash + (this.preserveNegativeTypeCounts ? 1 : 0);
-        hash = HASH_MULTIPLIER * hash + (this.registryPresent ? 1 : 0);
-
-        return HASH_MULTIPLIER * hash + (this.foliageEnabled ? 1 : 0);
+    public void contributeStateHash(@NotNull StateHash hash) {
+        hash.mixBoolean(this.preserveNegativeTypeCounts);
+        hash.mixBoolean(this.registryPresent);
+        hash.mixBoolean(this.foliageEnabled);
     }
 
     /**
@@ -122,6 +144,6 @@ public final class UnitCreationContext {
         writer.writeBoolean(this.registryPresent);
         writer.writeBoolean(this.foliageEnabled);
         writer.writeBoolean(this.completionRefreshSuppressed);
-        writer.writeInt(this.localPlayer);
+        writer.writeInt(this.getLocalPlayer());
     }
 }

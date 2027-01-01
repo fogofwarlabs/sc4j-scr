@@ -4,6 +4,7 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.column.ColumnKey;
 import org.fogofwarlabs.sc4j.engine.column.ColumnReset;
 import org.fogofwarlabs.sc4j.engine.column.IntColumn;
+import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.scr.game.save.SaveFileReader;
 import org.fogofwarlabs.sc4j.scr.game.save.SaveReferences;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
@@ -114,11 +115,6 @@ public final class ComputerUnitRecord {
     private static final int SAVED_BUILDING_UNIT = 0x10;
     private static final int SAVED_BUILDING_TOWN = 0x14;
     private static final int SAVED_BUILDING_QUEUE_TARGETS = 0x18;
-
-    /**
-     * The multiplier of each record state-hash step.
-     */
-    private static final int HASH_MULTIPLIER = 31;
 
     /**
      * The state hash adds this to the pool index of a guard record queue target.
@@ -591,44 +587,42 @@ public final class ComputerUnitRecord {
     }
 
     /**
-     * Mixes the record's state into a state hash.
+     * Mixes the record's state into the state hash.
      *
-     * @param hash the hash so far
-     * @return the hash with the record's state
+     * @param hash the hash being computed
      * @throws ClassCastException if a nonnull queue target is not a town, a computer unit record or an {@link Integer} region index
      */
-    public long computeStateHash(long hash) {
-        hash = HASH_MULTIPLIER * hash + this.kind;
-        hash = HASH_MULTIPLIER * hash + this.poolIndex;
-        hash = HASH_MULTIPLIER * hash + (this.unit == null ? 0 : this.unit.getIndex());
-        hash = HASH_MULTIPLIER * hash + (this.town == null ? -1 : this.town.getPoolIndex());
-        hash = HASH_MULTIPLIER * hash + (this.previous == null ? -1 : this.previous.poolIndex);
-        hash = HASH_MULTIPLIER * hash + (this.next == null ? -1 : this.next.poolIndex);
-        hash = HASH_MULTIPLIER * hash + this.workerAssignment;
-        hash = HASH_MULTIPLIER * hash + this.workerState;
-        hash = HASH_MULTIPLIER * hash + this.workerDelay;
+    public void contributeStateHash(@NotNull StateHash hash) {
+        hash.mix(this.kind);
+        hash.mix(this.poolIndex);
+        hash.mix(this.unit == null ? 0 : this.unit.getIndex());
+        hash.mix(this.town == null ? -1 : this.town.getPoolIndex());
+        hash.mix(this.previous == null ? -1 : this.previous.poolIndex);
+        hash.mix(this.next == null ? -1 : this.next.poolIndex);
+        hash.mix(this.workerAssignment);
+        hash.mix(this.workerState);
+        hash.mix(this.workerDelay);
 
         for (int slot = 0; slot < Unit.BUILD_QUEUE_SLOTS; slot++) {
-            hash = HASH_MULTIPLIER * hash + this.queueKinds[slot];
+            hash.mix(this.queueKinds[slot]);
 
             Object target = this.queueTargets[slot];
 
-            hash = HASH_MULTIPLIER * hash + (target == null ? -1 : target instanceof ComputerTown targetTown
-                                                                   ? targetTown.getPoolIndex()
-                                                                   : target instanceof ComputerUnitRecord record
-                                                                     ? HASH_RECORD_TARGET_BASE + record.poolIndex
-                                                                     : HASH_REGION_TARGET_BASE + (Integer) target);
+            hash.mix(target == null ? -1 : target instanceof ComputerTown targetTown
+                                           ? targetTown.getPoolIndex()
+                                           : target instanceof ComputerUnitRecord record
+                                             ? HASH_RECORD_TARGET_BASE + record.poolIndex
+                                             : HASH_REGION_TARGET_BASE + (Integer) target);
         }
 
-        hash = HASH_MULTIPLIER * hash + this.regionIndex;
-        hash = HASH_MULTIPLIER * hash + this.guardRetries;
-        hash = HASH_MULTIPLIER * hash + this.guardType;
-        hash = HASH_MULTIPLIER * hash + this.guardX;
-        hash = HASH_MULTIPLIER * hash + this.guardY;
-        hash = HASH_MULTIPLIER * hash + this.homeX;
-        hash = HASH_MULTIPLIER * hash + this.homeY;
-        hash = HASH_MULTIPLIER * hash + this.guardRequest;
-
-        return HASH_MULTIPLIER * hash + this.lastUpdateClock;
+        hash.mix(this.regionIndex);
+        hash.mix(this.guardRetries);
+        hash.mix(this.guardType);
+        hash.mix(this.guardX);
+        hash.mix(this.guardY);
+        hash.mix(this.homeX);
+        hash.mix(this.homeY);
+        hash.mix(this.guardRequest);
+        hash.mix(this.lastUpdateClock);
     }
 }

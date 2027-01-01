@@ -2,7 +2,6 @@ package org.fogofwarlabs.sc4j.scr.game.resource;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
-import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
 import org.fogofwarlabs.sc4j.scr.data.type.constant.UnitTypeFlags;
 import org.fogofwarlabs.sc4j.scr.game.player.UnitAccounting;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
@@ -68,7 +67,7 @@ public final class UnitResourceSearch {
 
         return index.findNearest(worker,
                                  0, 0,
-                                 this.game.getMap().getWidth() * TerrainTileset.TILE_SIZE, this.game.getMap().getHeight() * TerrainTileset.TILE_SIZE,
+                                 this.game.getMap().getPixelWidth(), this.game.getMap().getPixelHeight(),
                                  this.depotPredicate);
     }
 

@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.render.hd;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
@@ -44,7 +45,7 @@ final class HdRenderAssetsTest {
 
     @Test
     void hd_bunker_fire_overlay_is_anchored_at_the_bunker() throws IOException {
-        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (CascStorage storage = CascStorage.open(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             HdRenderAssets assets = RenderInstallationTestUtils.loadHdAssets(storage, JUNGLE_TILESET, HdRenderAssets.Quality.HD);
             AnimFile.Entry hdEntry = AnimFile.parse(storage.readFile("anim/main_" + BUNKER_FLASH + ".anim")).getEntry(0);
             GrpFile classic = GrpFile.parse(storage.readFile("unit/terran/PillBoxT.grp"));

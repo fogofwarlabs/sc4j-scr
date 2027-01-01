@@ -29,7 +29,7 @@ public final class UnitCargoState {
     public static final @NotNull ColumnKey<IntColumn> LOADED_HANDLES_COLUMN = ColumnKey.ofInts("loadedHandles", Unit.LOADED_UNIT_SLOTS, 0,
                                                                                                ColumnReset.KEEP);
     /**
-     * The unit pool columns of the cargo, in the order the SC:R unit hash mixes them ({@link Unit#computeStateHash(long)}).
+     * The unit pool columns of the cargo, in registration order.
      */
     public static final @NotNull List<@NotNull ColumnKey<?>> COLUMNS = List.of(
             LOADED_HANDLE_EXTENSION_BITS_COLUMN, CARRYING_FLAGS_COLUMN, LOADED_HANDLES_COLUMN

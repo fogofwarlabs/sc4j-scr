@@ -43,7 +43,7 @@ public final class EngineGameChat<A> implements ScrGameChat {
      * @return the network game's messages, or {@code null} before the start or once this machine left
      */
     private @Nullable PeerMessages<A> findMessages() {
-        PeerMessages<A> messages = this.game.getMessages();
+        PeerMessages<A> messages = this.game.findMessages();
 
         return messages == null || messages.isLeft() ? null : messages;
     }

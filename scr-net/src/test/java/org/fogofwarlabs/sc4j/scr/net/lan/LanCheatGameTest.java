@@ -1,5 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.net.lan;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
@@ -87,7 +89,7 @@ final class LanCheatGameTest {
         Path mapPath = ExternalInput.INSTALLATION.resolveFile(ExternalInput.MAPS_FOLDER, MAP_NAME);
 
         byte[] mapFile = Files.readAllBytes(mapPath);
-        byte[] mapData = MpqArchive.open(mapPath).readFile(SCENARIO);
+        byte[] mapData = MpqArchive.open(LocalFile.of(mapPath)).readFile(SCENARIO);
         ChkFile scenario = ChkFile.parseTolerant(mapData);
         RoomGameOptions options = RoomGameOptions.MELEE;
         InMemoryLanScenario network = new InMemoryLanScenario(players);
@@ -135,7 +137,7 @@ final class LanCheatGameTest {
             return true;
         });
 
-        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData data = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             List<LiveGame> games = new ArrayList<>();
             List<ReplayRuntime> runtimes = new ArrayList<>();
 
@@ -155,7 +157,7 @@ final class LanCheatGameTest {
                                                                      VIEWPORT_WIDTH, VIEWPORT_HEIGHT,
                                                                      INSTRUCTION_LIMIT);
 
-                runtime.setSourceFile(GameSourceFile.create(mapPath, mapFile));
+                runtime.setSourceFile(GameSourceFile.create(LocalFile.of(mapPath), mapFile));
                 live.setSyncSource(runtime.getGame(), () -> 0);
                 runtime.start(0);
 
@@ -266,7 +268,7 @@ final class LanCheatGameTest {
                 }
 
                 for (LiveGame live : games) {
-                    Assertions.assertEquals(0, live.getSyncMismatches());
+                    Assertions.assertEquals(0, live.getNetworkEvents().getDesyncCount());
                 }
 
                 return;
@@ -285,7 +287,7 @@ final class LanCheatGameTest {
 
                 Assertions.assertNotNull(actualPlayer);
                 Assertions.assertEquals(expectedMinerals, actualPlayer.getMinerals());
-                Assertions.assertEquals(0, games.get(index).getSyncMismatches());
+                Assertions.assertEquals(0, games.get(index).getNetworkEvents().getDesyncCount());
             }
 
             // Replay playback: the saved replay applies the recorded Cheat command too.

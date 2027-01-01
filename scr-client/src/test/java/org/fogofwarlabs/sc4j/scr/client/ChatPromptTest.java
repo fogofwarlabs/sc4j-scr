@@ -1,18 +1,18 @@
 package org.fogofwarlabs.sc4j.scr.client;
 
-import org.fogofwarlabs.sc4j.engine.client.host.NoTextInputMethod;
 import org.fogofwarlabs.sc4j.engine.client.host.TextComposition;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.input.Key;
 import org.fogofwarlabs.sc4j.engine.client.input.KeyModifier;
 import org.fogofwarlabs.sc4j.engine.client.platform.HeadlessTextInputMethod;
-import org.fogofwarlabs.sc4j.scr.client.ui.dialog.CompositionState;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.EditText;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.InputMethod;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
+
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * Checks the chat box mode selected when it opens, the route of a typed line and the keys the open line takes.
@@ -58,84 +58,28 @@ final class ChatPromptTest {
     private static final @NotNull String KANA = "かな";
 
     /**
-     * The composition state of a chat line without an input method: no composition is shown.
+     * Creates a chat line and the input method that types its compositions into it.
+     *
+     * @param caretKeys whether the open line takes Left, Right, Home and End
+     * @return the chat line
      */
-    private static final @NotNull CompositionState NO_COMPOSITION = () -> false;
+    private static @NotNull ChatPrompt createPrompt(boolean caretKeys) {
+        AtomicReference<@Nullable ChatPrompt> created = new AtomicReference<>();
+        ChatPrompt prompt = new ChatPrompt(caretKeys, new InputMethod(HeadlessTextInputMethod::new, event -> {
+            ChatPrompt line = created.get();
 
-    /**
-     * The composition state of the input method a test binds after the chat line it types into exists.
-     */
-    private static final class BoundComposition implements CompositionState {
-        private @Nullable InputMethod method;
+            Assertions.assertNotNull(line);
 
-        /**
-         * Creates a {@link BoundComposition} instance without a bound input method.
-         */
-        private BoundComposition() {
-            this.method = null;
-        }
-
-        /**
-         * Binds the input method whose composition state the chat line reads.
-         *
-         * @param method the bound input method
-         */
-        private void bind(@NotNull InputMethod method) {
-            this.method = method;
-        }
-
-        /**
-         * Tells whether a composition is shown in the focused text input. The window's input method then takes the caret keys that move within
-         * the composition.
-         *
-         * @return {@code true} if a composition is shown, {@code false} otherwise
-         */
-        @Override
-        public boolean isComposing() {
-            InputMethod bound = this.method;
-
-            return bound != null && bound.isComposing();
-        }
-    }
-
-    /**
-     * Sends the key presses, releases and characters of an input method's composition to a chat line.
-     */
-    private static final class PromptSink implements InputMethod.Sink {
-        private final @NotNull ChatPrompt prompt;
-
-        /**
-         * Creates a {@link PromptSink} instance for a chat line.
-         *
-         * @param prompt the chat line that takes the events
-         */
-        private PromptSink(@NotNull ChatPrompt prompt) {
-            this.prompt = prompt;
-        }
-
-        /**
-         * Sends a keyboard event.
-         *
-         * @param event the key press or release
-         */
-        @Override
-        public void onKeyEvent(@NotNull InputEvent event) {
-            if (event.getType() == InputEvent.Type.KEY_PRESSED) {
-                this.prompt.pressKey(event.getKey(), event.getModifiers(), TIME);
-            } else {
-                this.prompt.releaseKey(event.getKey());
+            switch (event.getType()) {
+                case KEY_PRESSED -> line.pressKey(event.getKey(), event.getModifiers(), TIME);
+                case KEY_RELEASED -> line.releaseKey(event.getKey());
+                default -> line.type(event.getCodePoint(), TIME);
             }
-        }
+        }));
 
-        /**
-         * Sends a typed code point.
-         *
-         * @param codePoint the typed code point
-         */
-        @Override
-        public void onCharacterTyped(int codePoint) {
-            this.prompt.type(codePoint, TIME);
-        }
+        created.set(prompt);
+
+        return prompt;
     }
 
     private static @NotNull EditText requireLine(@NotNull ChatPrompt prompt) {
@@ -186,34 +130,20 @@ final class ChatPromptTest {
      */
     @Test
     void route_should_keep_slash_lines_local_in_every_mode_and_route_other_text() {
-        Assertions.assertEquals(ChatPrompt.Route.COMMAND, ChatPrompt.route("/help", true, false));
-        Assertions.assertEquals(ChatPrompt.Route.COMMAND, ChatPrompt.route("/debug", false, false));
-        Assertions.assertEquals(ChatPrompt.Route.COMMAND, ChatPrompt.route("/nonsense", true, false), "An unknown command stays local too.");
-        Assertions.assertEquals(ChatPrompt.Route.COMMAND, ChatPrompt.route("/cheat", true, false), "The cheat switch is local.");
-        Assertions.assertEquals(ChatPrompt.Route.GAME_TEXT, ChatPrompt.route("show me the money", true, false), "A typed code is game text.");
-        Assertions.assertEquals(ChatPrompt.Route.GAME_TEXT, ChatPrompt.route("gg", true, false));
-        Assertions.assertEquals(ChatPrompt.Route.DROPPED, ChatPrompt.route("gg", false, false));
-        Assertions.assertEquals(ChatPrompt.Route.DROPPED, ChatPrompt.route("  ", true, false));
-    }
-
-    /**
-     * Checks that the community commands go to the channel chat while the game has one, and that the client's commands stay local.
-     */
-    @Test
-    void route_should_send_community_commands_to_the_channel_chat_only_with_one() {
-        Assertions.assertEquals(ChatPrompt.Route.COMMUNITY, ChatPrompt.route("/w Zeratul#abcd12 gg", true, true));
-        Assertions.assertEquals(ChatPrompt.Route.COMMUNITY, ChatPrompt.route("/R thanks", true, true));
-        Assertions.assertEquals(ChatPrompt.Route.COMMUNITY, ChatPrompt.route("/whois Zeratul", true, true));
-        Assertions.assertEquals(ChatPrompt.Route.COMMAND, ChatPrompt.route("/w Zeratul gg", true, false), "Without the channel chat it is local.");
-        Assertions.assertEquals(ChatPrompt.Route.COMMAND, ChatPrompt.route("/help", true, true), "The client's help stays local.");
-        Assertions.assertEquals(ChatPrompt.Route.COMMAND, ChatPrompt.route("/join SC4J", true, true), "Channel commands stay out of the game.");
-        Assertions.assertEquals(ChatPrompt.Route.COMMAND, ChatPrompt.route("/wx", true, true));
-        Assertions.assertEquals(ChatPrompt.Route.GAME_TEXT, ChatPrompt.route("gg", true, true));
+        Assertions.assertEquals(ChatPrompt.Route.COMMAND, ChatPrompt.route("/help", true));
+        Assertions.assertEquals(ChatPrompt.Route.COMMAND, ChatPrompt.route("/debug", false));
+        Assertions.assertEquals(ChatPrompt.Route.COMMAND, ChatPrompt.route("/nonsense", true), "An unknown command stays local too.");
+        Assertions.assertEquals(ChatPrompt.Route.COMMAND, ChatPrompt.route("/cheat", true), "The cheat switch is local.");
+        Assertions.assertEquals(ChatPrompt.Route.COMMAND, ChatPrompt.route("  /w Zeratul gg", true), "Blanks before the command stay local too.");
+        Assertions.assertEquals(ChatPrompt.Route.GAME_TEXT, ChatPrompt.route("show me the money", true), "A typed code is game text.");
+        Assertions.assertEquals(ChatPrompt.Route.GAME_TEXT, ChatPrompt.route("gg", true));
+        Assertions.assertEquals(ChatPrompt.Route.DROPPED, ChatPrompt.route("gg", false));
+        Assertions.assertEquals(ChatPrompt.Route.DROPPED, ChatPrompt.route("  ", true));
     }
 
     @Test
     void press_key_should_move_the_caret_and_extend_the_selection_with_the_caret_keys_on() {
-        ChatPrompt prompt = new ChatPrompt(true, NO_COMPOSITION);
+        ChatPrompt prompt = createPrompt(true);
 
         prompt.open(LINE, MODE_SINGLE_PLAYER, false);
 
@@ -244,7 +174,7 @@ final class ChatPromptTest {
 
     @Test
     void press_key_should_leave_the_caret_keys_to_the_map_with_the_caret_keys_off() {
-        ChatPrompt prompt = new ChatPrompt(false, NO_COMPOSITION);
+        ChatPrompt prompt = createPrompt(false);
 
         prompt.open(LINE, MODE_SINGLE_PLAYER, false);
 
@@ -266,7 +196,7 @@ final class ChatPromptTest {
 
     @Test
     void chat_line_holds_a_key_it_took_until_its_release_also_after_closing() {
-        ChatPrompt prompt = new ChatPrompt(true, NO_COMPOSITION);
+        ChatPrompt prompt = createPrompt(true);
 
         prompt.open(LINE, MODE_SINGLE_PLAYER, false);
 
@@ -286,42 +216,47 @@ final class ChatPromptTest {
     }
 
     /**
-     * Checks that the caret keys of a composition update move the caret, and that a caret key pressed while a composition is shown goes to the
-     * input method: the line holds it and keeps its caret.
+     * Checks that the caret keys of a composition update move the caret, that a caret key pressed while a composition is shown goes to the
+     * input method (the line holds it and keeps its caret), and that a composition ends with its line.
      */
     @Test
     void press_key_should_leave_the_caret_to_the_input_method_while_a_composition_is_shown() {
-        BoundComposition composition = new BoundComposition();
-        ChatPrompt prompt = new ChatPrompt(true, composition);
-        PromptSink sink = new PromptSink(prompt);
+        ChatPrompt prompt = createPrompt(true);
 
-        composition.bind(InputMethod.install(new HeadlessTextInputMethod(), sink));
+        prompt.open("ab", MODE_SINGLE_PLAYER, false);
 
-        try {
-            prompt.open("ab", MODE_SINGLE_PLAYER, false);
+        EditText line = requireLine(prompt);
 
-            EditText line = requireLine(prompt);
+        // The update moves the caret back to the composition's cursor with a Left press of its own.
+        Assertions.assertTrue(prompt.handleComposition(InputEvent.createCompositionChanged(new TextComposition(KANA, 0, KANA.length(), 1))));
+        Assertions.assertEquals("ab" + KANA, line.getText());
+        Assertions.assertEquals(3, line.getCaret());
+        Assertions.assertFalse(prompt.isHoldingKey(Key.LEFT));
 
-            // The update moves the caret back to the composition's cursor with a Left press of its own.
-            Assertions.assertTrue(InputMethod.showComposition(new TextComposition(KANA, 0, KANA.length(), 1)));
-            Assertions.assertEquals("ab" + KANA, line.getText());
-            Assertions.assertEquals(3, line.getCaret());
-            Assertions.assertFalse(prompt.isHoldingKey(Key.LEFT));
+        Assertions.assertTrue(prompt.pressKey(Key.LEFT, NO_MODIFIERS, TIME));
+        Assertions.assertEquals(3, line.getCaret());
+        Assertions.assertTrue(prompt.isHoldingKey(Key.LEFT));
 
-            Assertions.assertTrue(prompt.pressKey(Key.LEFT, NO_MODIFIERS, TIME));
-            Assertions.assertEquals(3, line.getCaret());
-            Assertions.assertTrue(prompt.isHoldingKey(Key.LEFT));
+        prompt.releaseKey(Key.LEFT);
 
-            prompt.releaseKey(Key.LEFT);
+        Assertions.assertTrue(prompt.handleComposition(InputEvent.createCompositionCommitted(KANA)));
+        Assertions.assertEquals("ab" + KANA, line.getText());
+        Assertions.assertEquals(4, line.getCaret());
+        Assertions.assertTrue(prompt.pressKey(Key.LEFT, NO_MODIFIERS, TIME));
+        Assertions.assertEquals(3, line.getCaret());
 
-            Assertions.assertTrue(InputMethod.commitComposition(KANA));
-            Assertions.assertEquals("ab" + KANA, line.getText());
-            Assertions.assertEquals(4, line.getCaret());
-            Assertions.assertTrue(prompt.pressKey(Key.LEFT, NO_MODIFIERS, TIME));
-            Assertions.assertEquals(3, line.getCaret());
-        } finally {
-            prompt.close();
-            InputMethod.install(new NoTextInputMethod(), sink);
-        }
+        // A composition event while the line is closed goes nowhere, and a new line starts without composition.
+        Assertions.assertTrue(prompt.handleComposition(InputEvent.createCompositionChanged(new TextComposition(KANA, 0, KANA.length(), 1))));
+
+        prompt.close();
+
+        Assertions.assertFalse(prompt.handleComposition(InputEvent.createCompositionCommitted(KANA)));
+
+        prompt.open("cd", MODE_SINGLE_PLAYER, false);
+
+        Assertions.assertTrue(prompt.handleComposition(InputEvent.createCompositionCommitted(KANA)));
+        Assertions.assertEquals("cd" + KANA, requireLine(prompt).getText());
+
+        prompt.close();
     }
 }

@@ -1,14 +1,15 @@
 package org.fogofwarlabs.sc4j.scr.data.format.casc;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
+import org.fogofwarlabs.sc4j.base.io.ChannelUtils;
 import org.fogofwarlabs.sc4j.base.work.ComputeLane;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
-import java.io.RandomAccessFile;
-import java.nio.file.Files;
-import java.nio.file.Path;
+import java.nio.ByteBuffer;
+import java.nio.channels.SeekableByteChannel;
 import java.util.*;
 
 /**
@@ -31,7 +32,6 @@ public final class CascStorage implements AutoCloseable {
      * The name format of a data file, applied to its index.
      */
     private static final @NotNull String DATA_FILE_NAME_FORMAT = "data.%03d";
-    private static final @NotNull String READ_ONLY_MODE = "r";
 
     /**
      * The build configuration key of the encoding file.
@@ -64,23 +64,17 @@ public final class CascStorage implements AutoCloseable {
     /**
      * Creates a {@link CascStorage} instance by opening the CASC storage of the given game installation.
      *
-     * @param gameRoot the game installation directory that holds {@code .build.info}, or the {@code Data} directory itself
+     * @param gameRoot the game installation directory that holds {@code .build.info}
      * @param compute  the compute lane that inflates the chunks of large files in parallel
      * @return the created {@link CascStorage} instance
      * @throws IOException if the storage cannot be opened
      */
-    public static @NotNull CascStorage open(@NotNull Path gameRoot, @NotNull ComputeLane compute) throws IOException {
-        Path dataRoot = Files.isDirectory(gameRoot.resolve(DATA_DIRECTORY_NAME)) ? gameRoot.resolve(DATA_DIRECTORY_NAME) : gameRoot;
-        Path buildInfoFile = gameRoot.resolve(BuildInfo.FILE_NAME);
-
-        if (!Files.isRegularFile(buildInfoFile)) {
-            buildInfoFile = dataRoot.getParent() != null ? dataRoot.getParent().resolve(BuildInfo.FILE_NAME) : buildInfoFile;
-        }
-
-        BuildInfo buildInfo = BuildInfo.readFrom(buildInfoFile);
-        BuildConfig buildConfig = BuildConfig.readFrom(dataRoot.resolve(CONFIGURATION_DIRECTORY_NAME), buildInfo.getBuildKey());
-        CascIndex cascIndex = CascIndex.loadFrom(dataRoot.resolve(DATA_FILES_DIRECTORY_NAME));
-        CascStorage storage = new CascStorage(dataRoot, buildInfo, cascIndex, compute);
+    public static @NotNull CascStorage open(@NotNull LocalFolder gameRoot, @NotNull ComputeLane compute) throws IOException {
+        LocalFolder dataRoot = gameRoot.getFolder(DATA_DIRECTORY_NAME);
+        BuildInfo buildInfo = BuildInfo.readFrom(gameRoot.getFile(BuildInfo.FILE_NAME));
+        BuildConfig buildConfig = BuildConfig.readFrom(dataRoot.getFolder(CONFIGURATION_DIRECTORY_NAME), buildInfo.getBuildKey());
+        CascIndex cascIndex = CascIndex.loadFrom(dataRoot.getFolder(DATA_FILES_DIRECTORY_NAME));
+        CascStorage storage = new CascStorage(gameRoot, buildInfo, cascIndex, compute);
 
         try {
             // The encoding entry holds the content key and the encoding key of the encoding file.
@@ -101,11 +95,11 @@ public final class CascStorage implements AutoCloseable {
     }
 
 
-    private final @NotNull Path dataRoot;
+    private final @NotNull LocalFolder gameRoot;
     private final @NotNull BuildInfo buildInfo;
 
     private @Nullable CascIndex cascIndex;
-    private final @NotNull Map<Integer, RandomAccessFile> dataFiles;
+    private final @NotNull Map<Integer, SeekableByteChannel> dataFiles;
 
     private @Nullable EncodingFile encodingFile;
     private @Nullable RootFile rootFile;
@@ -117,13 +111,13 @@ public final class CascStorage implements AutoCloseable {
     /**
      * Creates a {@link CascStorage} instance.
      *
-     * @param dataRoot  the CASC {@code Data} directory
+     * @param gameRoot  the installation directory that holds the CASC {@code Data} directory
      * @param buildInfo the build information
      * @param cascIndex the loaded index files
      * @param compute   the compute lane that inflates the chunks of large files in parallel
      */
-    private CascStorage(@NotNull Path dataRoot, @NotNull BuildInfo buildInfo, @NotNull CascIndex cascIndex, @NotNull ComputeLane compute) {
-        this.dataRoot  = dataRoot;
+    private CascStorage(@NotNull LocalFolder gameRoot, @NotNull BuildInfo buildInfo, @NotNull CascIndex cascIndex, @NotNull ComputeLane compute) {
+        this.gameRoot  = gameRoot;
         this.buildInfo = buildInfo;
 
         this.cascIndex = cascIndex;
@@ -140,10 +134,8 @@ public final class CascStorage implements AutoCloseable {
     /**
      * @return the installation directory that holds the CASC {@code Data} directory (and {@code x86_64/StarCraft.exe})
      */
-    public @NotNull Path getInstallRoot() {
-        Path parent = this.dataRoot.getParent();
-
-        return parent == null ? this.dataRoot : parent;
+    public @NotNull LocalFolder getInstallRoot() {
+        return this.gameRoot;
     }
 
     /**
@@ -291,13 +283,10 @@ public final class CascStorage implements AutoCloseable {
             throw Exceptions.newIOException("The encoding key misses from the index files: {0}", HexFormat.of().formatHex(encodingKey));
         }
 
-        RandomAccessFile dataFile = this.openDataFile(entry.getDataFileIndex());
+        SeekableByteChannel dataFile = this.openDataFile(entry.getDataFileIndex());
         byte[] localData = new byte[(int) entry.getSize()];
 
-        synchronized (dataFile) {
-            dataFile.seek(entry.getOffset());
-            dataFile.readFully(localData);
-        }
+        ChannelUtils.readFully(dataFile, entry.getOffset(), ByteBuffer.wrap(localData));
 
         if (localData.length < LOCAL_HEADER_SIZE) {
             throw Exceptions.newIOException("The local data is too small: {0}", localData.length);
@@ -306,15 +295,15 @@ public final class CascStorage implements AutoCloseable {
         return BlteUtils.decode(localData, LOCAL_HEADER_SIZE, localData.length - LOCAL_HEADER_SIZE, this.compute);
     }
 
-    private @NotNull RandomAccessFile openDataFile(int dataFileIndex) throws IOException {
+    private @NotNull SeekableByteChannel openDataFile(int dataFileIndex) throws IOException {
         // Each data file handle serializes its own seek and read.
         synchronized (this.dataFiles) {
-            RandomAccessFile dataFile = this.dataFiles.get(dataFileIndex);
+            SeekableByteChannel dataFile = this.dataFiles.get(dataFileIndex);
 
             if (dataFile == null) {
-                Path dataFilePath = this.dataRoot.resolve(DATA_FILES_DIRECTORY_NAME).resolve(String.format(DATA_FILE_NAME_FORMAT, dataFileIndex));
+                LocalFolder dataFolder = this.gameRoot.getFolder(DATA_DIRECTORY_NAME).getFolder(DATA_FILES_DIRECTORY_NAME);
 
-                dataFile = new RandomAccessFile(dataFilePath.toFile(), READ_ONLY_MODE);
+                dataFile = dataFolder.getFile(String.format(DATA_FILE_NAME_FORMAT, dataFileIndex)).openChannel();
                 this.dataFiles.put(dataFileIndex, dataFile);
             }
 
@@ -383,7 +372,7 @@ public final class CascStorage implements AutoCloseable {
         this.rootFile     = null;
         this.encodingFile = null;
 
-        for (RandomAccessFile dataFile : this.dataFiles.values()) {
+        for (SeekableByteChannel dataFile : this.dataFiles.values()) {
             try {
                 dataFile.close();
             } catch (IOException exception) {

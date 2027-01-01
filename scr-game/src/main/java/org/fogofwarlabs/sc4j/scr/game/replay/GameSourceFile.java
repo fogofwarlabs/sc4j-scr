@@ -1,12 +1,11 @@
 package org.fogofwarlabs.sc4j.scr.game.replay;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
 import org.fogofwarlabs.sc4j.scr.game.state.GameContext;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
 
 /**
  * The file a game is loaded from: the replay file of replay playback, the map file of a live game.
@@ -22,8 +21,8 @@ public final class GameSourceFile {
      * @return the created {@link GameSourceFile} instance
      * @throws IOException if the file cannot be read
      */
-    public static @NotNull GameSourceFile read(@NotNull Path file) throws IOException {
-        return create(file, Files.readAllBytes(file));
+    public static @NotNull GameSourceFile read(@NotNull LocalFile file) throws IOException {
+        return create(file, file.readAllBytes());
     }
 
     /**
@@ -33,8 +32,8 @@ public final class GameSourceFile {
      * @param contents the file bytes, retained
      * @return the created {@link GameSourceFile} instance
      */
-    public static @NotNull GameSourceFile create(@NotNull Path file, byte @NotNull [] contents) {
-        return new GameSourceFile(file.toAbsolutePath().normalize().toString().getBytes(StandardCharsets.UTF_8), contents);
+    public static @NotNull GameSourceFile create(@NotNull LocalFile file, byte @NotNull [] contents) {
+        return new GameSourceFile(file.getLocation().getBytes(StandardCharsets.UTF_8), contents);
     }
 
 

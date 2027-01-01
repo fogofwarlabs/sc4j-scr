@@ -32,10 +32,10 @@ public final class ChannelChatTexts {
      * @return {@code true} if the entry shows another player's text, {@code false} otherwise
      */
     private static boolean isOtherPlayerText(@NotNull ChatEntry entry, @Nullable LinkPlayer self) {
-        LinkPlayer author = entry.getPlayer();
+        LinkPlayer author = entry.findPlayer();
 
         return switch (entry.getKind()) {
-            case SAY, EMOTE -> entry.getChannel() != null && author != null && !author.equals(self);
+            case SAY, EMOTE -> entry.findChannel() != null && author != null && !author.equals(self);
             case WHISPER -> !entry.isSent();
             case INFO, ERROR -> false;
         };
@@ -91,7 +91,7 @@ public final class ChannelChatTexts {
         ShownChatText created;
 
         if (isOtherPlayerText(entry, self)) {
-            String name = entry.getPlayerName();
+            String name = entry.findPlayerName();
             String text = entry.getText();
             int nameLength = entry.getKind() == ChatEntryKind.EMOTE && name != null && text.startsWith(name) ? name.length() : 0;
 

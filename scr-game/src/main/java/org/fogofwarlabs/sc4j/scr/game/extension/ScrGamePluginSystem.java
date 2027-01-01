@@ -2,7 +2,6 @@ package org.fogofwarlabs.sc4j.scr.game.extension;
 
 import org.fogofwarlabs.sc4j.engine.game.system.GameSystem;
 import org.fogofwarlabs.sc4j.engine.game.system.SystemKey;
-import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
 import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.*;
@@ -12,19 +11,22 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
+import java.util.List;
 
 /**
- * Holds the state of the game plugins of one SC:R game ({@link Game#getPlugins()}) in the game snapshot: in the shared part the state of every
- * plugin that is also a {@link SnapshotContributor}, and in the local section the state of every plugin that is also a
- * {@link LocalSnapshotContributor}, each in extension order ({@link ScrGamePlugin}). The state hash covers none of it; it covers the state of
- * the game's simulation plugins that hash their state ({@link ScrSimulationPlugins#contributeStateHash}), which this system mixes as the last
- * part of the game's shared state hash, and nothing for a game without them.
+ * Holds the plugins of the game extensions in one SC:R game ({@link Game#getGamePlugins()}), which it creates when it attaches and closes with the
+ * engine game.
+ * <p>
+ * The system is the part of the game snapshot the game plugins have: in the shared part the state of every plugin that is also a
+ * {@link SnapshotContributor}, and in the local section the state of every plugin that is also a {@link LocalSnapshotContributor}, each in
+ * extension order ({@link ScrGamePlugin}). The state hash covers none of it.
  * <p>
  * The SC:R game creates this system with itself, and the engine game registers that instance under {@link #KEY} after the systems of the
- * simulation state ({@link Game#register}), so a plugin reads its state after the rest of the game is restored, the EUD address space of the
- * trigger context included ({@link ScrTriggerContextSystem}).
+ * simulation state and the simulation plugins ({@link Game#register}, {@link ScrSimulationPluginSystem}). So a plugin is created after the
+ * simulation plugins and closes before them, and reads its state after the rest of the game is restored, the EUD address space of the trigger
+ * context included ({@link ScrTriggerContextSystem}).
  */
-public final class ScrGamePluginSystem implements GameSystem, SnapshotContributor, LocalSnapshotContributor, StateHashContributor {
+public final class ScrGamePluginSystem implements GameSystem, SnapshotContributor, LocalSnapshotContributor, AutoCloseable {
     /**
      * The key of the game plugin system of an SC:R game.
      */
@@ -53,25 +55,39 @@ public final class ScrGamePluginSystem implements GameSystem, SnapshotContributo
 
     private final @NotNull Game game;
 
+    private @NotNull ScrGamePlugins plugins;
+
     /**
-     * Creates a {@link ScrGamePluginSystem} instance for the plugins of an SC:R game.
+     * Creates a {@link ScrGamePluginSystem} instance without plugins, which the system creates when it attaches.
      *
      * @param game the SC:R game
      */
     public ScrGamePluginSystem(@NotNull Game game) {
         this.game = game;
+
+        this.plugins = ScrGamePlugins.NONE;
+    }
+
+    /**
+     * @return the plugins, none if no extension created one, before the system attaches and after it closes
+     */
+    public @NotNull ScrGamePlugins getPlugins() {
+        return this.plugins;
     }
 
 
     /**
      * Resolves what this system uses from the game. Called once, after every system exists.
      * <p>
-     * Registers this system as a part of the game's state under the name of its key.
+     * Creates the plugins of the game extensions ({@link ScrGameExtensionUtils#createPlugins}), and registers this system as a part of the game's
+     * state under the name of its key.
      *
      * @param game the game
      */
     @Override
     public void attach(org.fogofwarlabs.sc4j.engine.game.@NotNull Game game) {
+        this.plugins = ScrGameExtensionUtils.createPlugins(this.game);
+
         game.addStateContributor(KEY.getName(), this, StateScope.SHARED);
     }
 
@@ -84,7 +100,7 @@ public final class ScrGamePluginSystem implements GameSystem, SnapshotContributo
      */
     @Override
     public boolean canSnapshot() {
-        for (ScrGamePlugin plugin : this.game.getPlugins()) {
+        for (ScrGamePlugin plugin : this.plugins.getPlugins()) {
             SnapshotContributor contributor = findSnapshotPart(plugin);
 
             if (contributor != null && !contributor.canSnapshot()) {
@@ -109,7 +125,7 @@ public final class ScrGamePluginSystem implements GameSystem, SnapshotContributo
      */
     @Override
     public boolean canCaptureConcurrently() {
-        for (ScrGamePlugin plugin : this.game.getPlugins()) {
+        for (ScrGamePlugin plugin : this.plugins.getPlugins()) {
             if (!SnapshotContributor.isConcurrentCaptureReady(plugin)) {
                 return false;
             }
@@ -127,11 +143,9 @@ public final class ScrGamePluginSystem implements GameSystem, SnapshotContributo
      */
     @Override
     public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
-        ScrGamePlugin[] plugins = this.game.getPlugins();
+        writer.writeInt(this.plugins.getPlugins().length);
 
-        writer.writeInt(plugins.length);
-
-        for (ScrGamePlugin plugin : plugins) {
+        for (ScrGamePlugin plugin : this.plugins.getPlugins()) {
             SnapshotContributor contributor = findSnapshotPart(plugin);
 
             if (writer.writePresence(contributor)) {
@@ -148,11 +162,9 @@ public final class ScrGamePluginSystem implements GameSystem, SnapshotContributo
      */
     @Override
     public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
-        ScrGamePlugin[] plugins = this.game.getPlugins();
+        reader.readLength(this.plugins.getPlugins().length);
 
-        reader.readLength(plugins.length);
-
-        for (ScrGamePlugin plugin : plugins) {
+        for (ScrGamePlugin plugin : this.plugins.getPlugins()) {
             SnapshotContributor contributor = findSnapshotPart(plugin);
 
             if (reader.readPresence(contributor, "game plugin state")) {
@@ -170,11 +182,9 @@ public final class ScrGamePluginSystem implements GameSystem, SnapshotContributo
      */
     @Override
     public void writeLocalSnapshot(@NotNull StateSnapshotWriter writer) {
-        ScrGamePlugin[] plugins = this.game.getPlugins();
+        writer.writeInt(this.plugins.getPlugins().length);
 
-        writer.writeInt(plugins.length);
-
-        for (ScrGamePlugin plugin : plugins) {
+        for (ScrGamePlugin plugin : this.plugins.getPlugins()) {
             LocalSnapshotContributor contributor = findLocalSnapshotPart(plugin);
 
             if (writer.writePresence(contributor)) {
@@ -191,11 +201,9 @@ public final class ScrGamePluginSystem implements GameSystem, SnapshotContributo
      */
     @Override
     public void readLocalSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
-        ScrGamePlugin[] plugins = this.game.getPlugins();
+        reader.readLength(this.plugins.getPlugins().length);
 
-        reader.readLength(plugins.length);
-
-        for (ScrGamePlugin plugin : plugins) {
+        for (ScrGamePlugin plugin : this.plugins.getPlugins()) {
             LocalSnapshotContributor contributor = findLocalSnapshotPart(plugin);
 
             if (reader.readPresence(contributor, "game plugin local state")) {
@@ -206,34 +214,19 @@ public final class ScrGamePluginSystem implements GameSystem, SnapshotContributo
 
 
     /**
-     * Mixes this part of the simulation state into the hash, as the pass of a scope holds it.
+     * Closes this resource, relinquishing any underlying resources.
      * <p>
-     * Mixes the state of the game's simulation plugins that hash their state ({@link ScrSimulationPlugins#contributeStateHash}).
+     * Closes every plugin ({@link ScrGamePlugin#close()}) in reverse extension order; a plugin whose close fails does not keep the others from
+     * closing. The game has no game plugins afterwards, so a second call does nothing.
      *
-     * @param hash  the hash being computed
-     * @param scope the scope of the pass, {@link StateScope#SHARED} for the shared state hash or {@link StateScope#MACHINE} for the full one
+     * @throws RuntimeException if a plugin's close fails: the first failure, with the later ones suppressed
      */
     @Override
-    public void contributeStateHash(@NotNull StateHash hash, @NotNull StateScope scope) {
-        ScrSimulationPlugins plugins = this.game.getSimulationPlugins();
+    public void close() {
+        List<ScrGamePlugin> closed = List.of(this.plugins.getPlugins());
 
-        if (plugins != null) {
-            plugins.contributeStateHash(hash, scope);
-        }
-    }
+        this.plugins = ScrGamePlugins.NONE;
 
-    /**
-     * Checks whether this part holds state its shared pass leaves out. The game asks its content, pools and systems once, after its systems are
-     * attached ({@link org.fogofwarlabs.sc4j.engine.game.Game#hasMachineState()}). A part made of other contributors answers for them too.
-     * <p>
-     * Checks the game's simulation plugins ({@link ScrSimulationPlugins#hasMachineState()}).
-     *
-     * @return {@code true} if this part holds state its shared pass leaves out, {@code false} otherwise
-     */
-    @Override
-    public boolean hasMachineState() {
-        ScrSimulationPlugins plugins = this.game.getSimulationPlugins();
-
-        return plugins != null && plugins.hasMachineState();
+        ScrPluginUtils.closeAll(closed, ScrGamePlugin::close);
     }
 }

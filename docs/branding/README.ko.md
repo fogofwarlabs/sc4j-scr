@@ -2,26 +2,20 @@
 
 [English](README.md) | **한국어**
 
-SC:R 모드의 런처 그림: 아이콘, 배너, 넓은 배너입니다.
+SC:R 모드의 런처 그림입니다.
 
 - [파일](#파일)
 - [PNG 내보내기](#png-내보내기)
 
 ## 파일
 
-| 파일 | 내용 |
-|---|---|
-| `icon.svg` | 런처 아이콘, 원본(512 x 512) |
-| `banner.svg` | 런처 배너, 원본(1740 x 256) |
-| `banner-wide.svg` | 넓은 배너, 원본(950 x 150) |
-| `banner-wide-950x150.png`, `banner-wide-1900x300.png` | 넓은 배너, 950 x 150과 1900 x 300픽셀 |
+| 원본 | 크기 | 용도 | 내보낸 PNG |
+|---|---|---|---|
+| `icon.svg` | 512 x 512 | 런처 아이콘 | `scr-client/src/main/resources/meta/icon.png` |
+| `banner.svg` | 1740 x 256 | 런처 배너 | `scr-client/src/main/resources/meta/banner.png` |
+| `banner-wide.svg` | 950 x 150 | 넓은 배너 | `banner-wide-950x150.png`, `banner-wide-1900x300.png` |
 
-모드 jar에는 `scr-client`의 리소스에 있는 PNG 내보내기 파일이 들어갑니다.
-
-| 파일 | 원본 |
-|---|---|
-| `scr-client/src/main/resources/meta/icon.png`(512 x 512) | `icon.svg` |
-| `scr-client/src/main/resources/meta/banner.png`(1740 x 256) | `banner.svg` |
+모드 jar에는 `scr-client`의 아이콘과 배너 PNG가 들어갑니다.
 
 ## PNG 내보내기
 

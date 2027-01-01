@@ -1,6 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.client;
 
-import org.fogofwarlabs.sc4j.scr.game.extension.ScrGamePlugin;
+import org.fogofwarlabs.sc4j.scr.game.extension.ScrInputPlugin;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
@@ -10,17 +10,17 @@ import org.junit.jupiter.api.Test;
 final class UnpausePointerTest {
     @Test
     void is_pointer_recentred_at_unpause_should_hold_unless_a_plugin_keeps_the_pointer() {
-        ScrGamePlugin plain = new ScrGamePlugin() {
+        ScrInputPlugin plain = new ScrInputPlugin() {
         };
-        ScrGamePlugin keeping = new ScrGamePlugin() {
+        ScrInputPlugin keeping = new ScrInputPlugin() {
             @Override
             public boolean isPointerRecentredAtUnpause() {
                 return false;
             }
         };
 
-        Assertions.assertTrue(Main.isPointerRecentredAtUnpause(new ScrGamePlugin[0]), "the native recenter");
-        Assertions.assertTrue(Main.isPointerRecentredAtUnpause(new ScrGamePlugin[]{plain}));
-        Assertions.assertFalse(Main.isPointerRecentredAtUnpause(new ScrGamePlugin[]{plain, keeping}));
+        Assertions.assertTrue(GamePresenter.isPointerRecentredAtUnpause(new ScrInputPlugin[0]), "the native recenter");
+        Assertions.assertTrue(GamePresenter.isPointerRecentredAtUnpause(new ScrInputPlugin[]{plain}));
+        Assertions.assertFalse(GamePresenter.isPointerRecentredAtUnpause(new ScrInputPlugin[]{plain, keeping}));
     }
 }

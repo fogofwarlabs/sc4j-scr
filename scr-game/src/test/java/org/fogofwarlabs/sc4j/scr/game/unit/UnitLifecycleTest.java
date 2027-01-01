@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.unit;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
@@ -146,7 +147,7 @@ final class UnitLifecycleTest {
     @RequiresInstallation
     @Test
     void build_queue_cancel_shifts_later_entries_and_refunds_the_canceled_unit() throws IOException {
-        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData data = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             Player player = new Player(PLAYER, PLAYER, PlayerTypes.HUMAN, ScrRaceIds.TERRAN, 0);
             Game game = createGame(data, player);
             Unit barracks = UnitTestUtils.createUnit(1);
@@ -191,7 +192,7 @@ final class UnitLifecycleTest {
     @RequiresInstallation
     @Test
     void reset_build_queue_should_cancel_every_occupied_entry_and_move_the_queue_index_to_the_first_slot() throws IOException {
-        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData data = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             Player player = new Player(PLAYER, PLAYER, PlayerTypes.HUMAN, ScrRaceIds.TERRAN, 0);
             Game game = createGame(data, player);
             Unit barracks = UnitTestUtils.createUnit(1);
@@ -238,7 +239,7 @@ final class UnitLifecycleTest {
     @RequiresInstallation
     @Test
     void die_should_give_the_hallucination_death_sprite_the_visibility_of_the_hallucination() throws IOException {
-        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData data = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             ReplayRuntime runtime = RunningGameScenario.start(data);
 
             RunningGameScenario.runInCommandDispatch(runtime, () -> {
@@ -289,7 +290,7 @@ final class UnitLifecycleTest {
     @RequiresInstallation
     @Test
     void die_should_give_the_restored_geyser_the_neutral_sprite_owner_when_the_refinery_is_already_neutral() throws IOException {
-        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData data = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             ReplayRuntime runtime = RunningGameScenario.start(data);
 
             RunningGameScenario.runInCommandDispatch(runtime, () -> {
@@ -320,7 +321,7 @@ final class UnitLifecycleTest {
     void hidden_refinery_dies_without_restoring_the_geyser_and_leaves_the_hidden_list() throws Exception {
         ReplayFile replay = ReplayFile.parse(Files.readAllBytes(GameTestResources.getPath(GameTestResources.REPLAY_PVP_FORTRESS)));
 
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             ReplayRuntime runtime = RunningGameScenario.createRuntime(replay, gameData);
 
             runtime.start(0);

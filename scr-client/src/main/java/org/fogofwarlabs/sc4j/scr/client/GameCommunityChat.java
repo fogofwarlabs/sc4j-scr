@@ -4,14 +4,14 @@ import org.fogofwarlabs.sc4j.beaconlink.chat.ChannelChat;
 import org.fogofwarlabs.sc4j.beaconlink.chat.ChatCommand;
 import org.fogofwarlabs.sc4j.beaconlink.chat.ChatEntry;
 import org.fogofwarlabs.sc4j.beaconlink.chat.ChatEntryKind;
+import org.fogofwarlabs.sc4j.engine.client.console.ConsoleCommand;
+import org.fogofwarlabs.sc4j.engine.client.console.ConsoleCommandRegistry;
 import org.fogofwarlabs.sc4j.scr.game.presentation.MessageLines;
 import org.jetbrains.annotations.NotNull;
 
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
-import java.util.EnumSet;
 import java.util.List;
-import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Function;
 
@@ -21,31 +21,51 @@ import java.util.function.Function;
  * A received whisper shows as the installed text {@code bnet_chat_whisperFromPrefix} with the sender's tagged name, a space and the text, a
  * delivered whisper as {@code bnet_chat_whisperToPrefix} with the target's tagged name, both in the whisper style
  * ({@link MessageLines#writeWhisper(String, String, byte[], boolean)}); a whisper to a player who is not online shows
- * {@code bnet_chat_whisper_invalidUser}. The community commands typed in the chat box ({@link #isCommand}) run in the channel chat
+ * {@code bnet_chat_whisper_invalidUser}. The community's slash commands ({@link #registerCommands}) run in the channel chat
  * ({@link ChannelChat#submit}); their answers and errors show in the message area in the chat's order. Channel lines and member notices stay in
  * the channel screens, and the chat hides blocked players' whispers.
  * <p>
- * Every method runs under the network's lock; {@link #takeWrites} hands the collected writes to the thread that owns the message lines.
+ * Every method runs under the network's lock; {@link #takeWrites} passes the collected writes to the thread that owns the message lines.
  */
 public final class GameCommunityChat {
-    /**
-     * The community commands the chat box runs in a game: whispers, replies, player information, ignoring, friends and away.
-     */
-    private static final @NotNull Set<ChatCommand> COMMANDS = EnumSet.of(ChatCommand.WHISPER, ChatCommand.REPLY, ChatCommand.WHOIS,
-                                                                         ChatCommand.IGNORE, ChatCommand.UNIGNORE, ChatCommand.FRIENDS,
-                                                                         ChatCommand.AWAY);
     private static final @NotNull String WHISPER_FROM_KEY = "bnet_chat_whisperFromPrefix";
     private static final @NotNull String WHISPER_TO_KEY = "bnet_chat_whisperToPrefix";
     private static final @NotNull String INVALID_USER_KEY = "bnet_chat_whisper_invalidUser";
 
+    private static final @NotNull String PLAYER_SYNTAX = "<name#tag>";
+    private static final @NotNull String AVAILABILITY = "Beacon.Link games.";
+    private static final @NotNull String NO_REPLY = "";
+
     /**
-     * Tests whether a typed line is a community command the chat box runs in a game.
+     * Registers a community command under each of its names. The other names refer to the main name in the command list.
      *
-     * @param line the typed line
-     * @return {@code true} if the line runs one of the in-game community commands ({@link ChatCommand#find}), {@code false} otherwise
+     * @param registry the registry
+     * @param command  the community command
+     * @param syntax   the argument syntax
+     * @param summary  the one-line summary
+     * @param submit   receives the command line for the channel chat
+     * @param optional whether the command also runs without arguments
      */
-    public static boolean isCommand(@NotNull String line) {
-        return COMMANDS.contains(ChatCommand.find(line));
+    private static void register(@NotNull ConsoleCommandRegistry registry, @NotNull ChatCommand command, @NotNull String syntax,
+                                 @NotNull String summary, @NotNull Consumer<@NotNull String> submit, boolean optional) {
+        String mainName = command.getNames().getFirst();
+
+        for (String name : command.getNames()) {
+            ConsoleCommand.Handler handler = arguments -> {
+                submit.accept((name + " " + String.join(" ", arguments)).strip());
+
+                return NO_REPLY;
+            };
+            ConsoleCommand registered = ConsoleCommand.of(name, syntax, name.equals(mainName) ? summary : "the same as " + mainName)
+                                                      .otherwise(syntax, summary, handler)
+                                                      .availability(AVAILABILITY);
+
+            if (optional) {
+                registered.whenEmpty(summary, handler);
+            }
+
+            registry.register(registered);
+        }
     }
 
     private final @NotNull ChannelChat chat;
@@ -82,9 +102,26 @@ public final class GameCommunityChat {
     }
 
     /**
-     * Runs a typed community command in the channel chat.
+     * Registers the community commands of a game: whispers, replies, player information, ignoring, friends and away. A command has no reply of its
+     * own: the channel chat's answer is an entry of its log ({@link #takeWrites}).
      *
-     * @param line the typed line
+     * @param registry the registry of the client's slash commands
+     * @param submit   receives the command line of a run command and passes it to {@link #submit} under the network's lock
+     */
+    public void registerCommands(@NotNull ConsoleCommandRegistry registry, @NotNull Consumer<@NotNull String> submit) {
+        register(registry, ChatCommand.WHISPER, PLAYER_SYNTAX + " <text>", "whisper to a player", submit, false);
+        register(registry, ChatCommand.REPLY, "<text>", "reply to the last whisper", submit, false);
+        register(registry, ChatCommand.WHOIS, PLAYER_SYNTAX, "show information about a player", submit, false);
+        register(registry, ChatCommand.IGNORE, PLAYER_SYNTAX, "ignore a player", submit, false);
+        register(registry, ChatCommand.UNIGNORE, PLAYER_SYNTAX, "stop ignoring a player", submit, false);
+        register(registry, ChatCommand.FRIENDS, "add|remove|list [name#tag]", "add or remove a friend, or list the friends", submit, true);
+        register(registry, ChatCommand.AWAY, "[text]", "switch the away status on or off", submit, true);
+    }
+
+    /**
+     * Runs a community command in the channel chat.
+     *
+     * @param line the command line
      */
     public void submit(@NotNull String line) {
         this.chat.submit(line);
@@ -111,9 +148,9 @@ public final class GameCommunityChat {
      * @param entry the entry
      */
     private void addEntry(@NotNull ChatEntry entry) {
-        String name = entry.getPlayerName();
+        String name = entry.findPlayerName();
 
-        if (entry.getPlayer() == null || name == null) {
+        if (entry.findPlayer() == null || name == null) {
             byte[] text = (entry.getPrefix() + entry.getText()).getBytes(StandardCharsets.UTF_8);
 
             if (entry.getKind() == ChatEntryKind.ERROR) {

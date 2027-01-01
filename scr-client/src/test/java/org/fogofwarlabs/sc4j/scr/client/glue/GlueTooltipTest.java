@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.client.glue;
 
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.base.system.PlatformFonts;
 import org.fogofwarlabs.sc4j.engine.client.display.DisplayScale;
 import org.fogofwarlabs.sc4j.engine.client.display.UiSurface;
@@ -123,7 +124,7 @@ final class GlueTooltipTest {
             });
 
             OutlineFontReader fontReader = new HeadlessPlatform().getOutlineFontReader();
-            PlatformFonts systemFonts = new PlatformFonts(List.of());
+            PlatformFonts systemFonts = PlatformFonts.ofNone();
 
             this.renderer  = new InterfaceRenderer(recordingDevice);
             this.glueFonts = new InterfaceFonts(resources, this.renderer, fontReader, LOCALE, InterfaceFonts.Set.GLUE, systemFonts);
@@ -237,7 +238,7 @@ final class GlueTooltipTest {
     @RequiresInstallation
     @Test
     void draw_should_put_the_padded_box_of_the_rows_above_the_text_it_belongs_to() throws IOException {
-        try (ScrInstallation installation = ScrInstallation.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute());
+        try (ScrInstallation installation = ScrInstallation.open(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute());
              TooltipCanvas tooltips = new TooltipCanvas(installation.getResources())) {
             GlueCanvas canvas = tooltips.canvas;
             String latin = "en taro adun";
@@ -256,7 +257,7 @@ final class GlueTooltipTest {
     @RequiresInstallation
     @Test
     void draw_should_leave_out_the_spaces_a_line_starts_with() throws IOException {
-        try (ScrInstallation installation = ScrInstallation.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute());
+        try (ScrInstallation installation = ScrInstallation.open(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute());
              TooltipCanvas tooltips = new TooltipCanvas(installation.getResources())) {
             Assertions.assertEquals(tooltips.draw("gg\nwp"), tooltips.draw("  gg\n   wp"));
         }
@@ -265,7 +266,7 @@ final class GlueTooltipTest {
     @RequiresInstallation
     @Test
     void draw_should_draw_each_row_over_its_shadow_in_the_text_color() throws IOException {
-        try (ScrInstallation installation = ScrInstallation.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute());
+        try (ScrInstallation installation = ScrInstallation.open(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute());
              TooltipCanvas tooltips = new TooltipCanvas(installation.getResources())) {
             List<Object> colors = new ArrayList<>();
 

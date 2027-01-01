@@ -5,7 +5,6 @@ import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrTechIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkUnit;
-import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
 import org.fogofwarlabs.sc4j.scr.data.type.constant.UnitAvailabilityFlags;
 import org.fogofwarlabs.sc4j.scr.data.type.constant.UnitTypeFlags;
@@ -103,8 +102,8 @@ public final class PreplacedUnitLoaderUtils {
                 throw Exceptions.newUnsupportedOperationException("Native preplaced creation references unrepresented DAT memory.");
             }
 
-            int mapWidthPixels = (game.getMap().getWidth() << TerrainTileset.TILE_SHIFT) & WORD_MASK;
-            int mapHeightPixels = (game.getMap().getHeight() << TerrainTileset.TILE_SHIFT) & WORD_MASK;
+            int mapWidthPixels = game.getMap().getPixelWidth() & WORD_MASK;
+            int mapHeightPixels = game.getMap().getPixelHeight() & WORD_MASK;
             boolean alwaysOutside = positionX - ALWAYS_OUTSIDE_DISTANCE >= mapWidthPixels || positionY - ALWAYS_OUTSIDE_DISTANCE >= mapHeightPixels ||
                                     positionX + (ALWAYS_OUTSIDE_DISTANCE - 1) < 0 || positionY + (ALWAYS_OUTSIDE_DISTANCE - 1) < 0;
 

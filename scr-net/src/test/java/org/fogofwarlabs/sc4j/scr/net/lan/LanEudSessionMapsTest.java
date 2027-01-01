@@ -1,6 +1,9 @@
 package org.fogofwarlabs.sc4j.scr.net.lan;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.base.json.JsonReader;
+import org.fogofwarlabs.sc4j.net.NetworkAddress;
 import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.core.test.CorpusTest;
@@ -12,6 +15,7 @@ import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
 import org.fogofwarlabs.sc4j.scr.data.type.constant.ButtonSetIds;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
+import org.fogofwarlabs.sc4j.scr.game.presentation.LocalSelection;
 import org.fogofwarlabs.sc4j.scr.game.presentation.MessageLines;
 import org.fogofwarlabs.sc4j.scr.game.replay.GameSourceFile;
 import org.fogofwarlabs.sc4j.scr.game.replay.ReplayRuntime;
@@ -39,7 +43,6 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.IOException;
-import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -50,7 +53,7 @@ import java.util.*;
  */
 @CorpusTest({ExternalInput.INSTALLATION, ExternalInput.MAPS})
 final class LanEudSessionMapsTest {
-    private static final @NotNull InetSocketAddress HOST = new InetSocketAddress("192.168.0.88", GameProxySocket.GAME_PORT);
+    private static final @NotNull NetworkAddress HOST = NetworkAddress.parse("192.168.0.88", GameProxySocket.GAME_PORT);
     /**
      * The options of a Use Map Settings LAN game.
      */
@@ -80,7 +83,6 @@ final class LanEudSessionMapsTest {
     private static final int INSTRUCTION_LIMIT = 100_000;
     private static final int LOCAL_PLAYER = 0;
     private static final int SINGLE_PLAYER_SEED = 0x12345678;
-    private static final int SELECTION_CAPACITY = 12;
 
     /**
      * The classic address of the session's turns in transit.
@@ -227,7 +229,7 @@ final class LanEudSessionMapsTest {
     void map_runs_as_a_one_human_lan_game_with_lan_session_values_and_no_eud_failure(@NotNull String name) throws Exception {
         Path mapPath = ExternalInput.MAPS.resolveFile(name);
 
-        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData data = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             LanGame lanGame = this.startLanGame(data, mapPath);
             LiveGame live = lanGame.live;
             ReplayRuntime runtime = lanGame.runtime;
@@ -254,7 +256,7 @@ final class LanEudSessionMapsTest {
 
             Assertions.assertEquals(FRAMES, game.getCurrentFrame());
             Assertions.assertEquals(List.of(), notices, "no native EUD failure in the LAN game");
-            Assertions.assertEquals(0, live.getSyncMismatches());
+            Assertions.assertEquals(0, live.getNetworkEvents().getDesyncCount());
 
             // The session's classic regions read the LAN values: 1000 for every speed at 24 turns per second, the budget 1000, two
             // turns in transit (UDPA caps), and the header's game name, turns per second and host name.
@@ -284,7 +286,7 @@ final class LanEudSessionMapsTest {
     void snake_map_choice_squares_stay_on_the_centered_screen() throws Exception {
         Path mapPath = ExternalInput.MAPS.resolveFile(SNAKE_MAP);
 
-        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData data = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             LanGame lanGame = this.startLanGame(data, mapPath);
             Game game = lanGame.game;
             LocalView view = game.getInterfaceLink().getLocalView();
@@ -319,7 +321,7 @@ final class LanEudSessionMapsTest {
                 game.getInterfaceLink().getLocalKeyStates().setState('W', isHeld(frame, WALK_UP_FRAME, WALK_END_FRAME) ? KEY_DOWN : KEY_UP);
                 game.getInterfaceLink().getLocalInterface().setMouseButtons(clickHeld ? LEFT_BUTTON_DOWN : 0);
 
-                // The client's camera follows the moved local view (Main.applyLocalViewWrite) and supplies it again.
+                // The client's camera follows the moved local view and supplies it again.
                 view.takeWritten();
                 view.setView(view.getScreenX(), view.getScreenY(), width / HALF_DIVISOR, height / HALF_DIVISOR);
                 lanGame.runtime.step(FRAME_MILLISECONDS);
@@ -385,7 +387,7 @@ final class LanEudSessionMapsTest {
     void snow_map_starts_its_first_stage_as_a_one_human_lan_game() throws Exception {
         Path mapPath = ExternalInput.MAPS.resolveFile(SNOW_MAP);
 
-        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData data = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             LanGame lanGame = this.startLanGame(data, mapPath);
             Game game = lanGame.game;
             LocalView view = game.getInterfaceLink().getLocalView();
@@ -447,12 +449,12 @@ final class LanEudSessionMapsTest {
         Path mapPath = ExternalInput.MAPS.resolveFile(name);
 
         byte[] mapFile = Files.readAllBytes(mapPath);
-        byte[] mapData = MpqArchive.open(mapPath).readFile(SCENARIO);
+        byte[] mapData = MpqArchive.open(LocalFile.of(mapPath)).readFile(SCENARIO);
         ChkFile scenario = ChkFile.parseTolerant(mapData);
         LiveGame live = new LiveGame(MeleeGameSetup.createUseMapSettings(mapData, "player", ScrRaceIds.TERRAN, 0, GameSpeed.FASTEST),
                                      SINGLE_PLAYER_SEED);
 
-        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData data = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             ReplayRuntime runtime = ReplayRuntime.createLiveGame(live.getReplay(), scenario,
                                                                  data,
                                                                  live.getLocalPlayer(), false,
@@ -461,7 +463,7 @@ final class LanEudSessionMapsTest {
             Game game = runtime.getGame();
 
             this.prepareLocalInterface(game);
-            runtime.setSourceFile(GameSourceFile.create(mapPath, mapFile));
+            runtime.setSourceFile(GameSourceFile.create(LocalFile.of(mapPath), mapFile));
             live.startSession(game, runtime.getFrameTiming());
             runtime.start(0);
 
@@ -514,7 +516,7 @@ final class LanEudSessionMapsTest {
      */
     private @NotNull LanGame startLanGame(@NotNull GameData data, @NotNull Path mapPath) throws Exception {
         byte[] mapFile = Files.readAllBytes(mapPath);
-        byte[] mapData = MpqArchive.open(mapPath).readFile(SCENARIO);
+        byte[] mapData = MpqArchive.open(LocalFile.of(mapPath)).readFile(SCENARIO);
         ChkFile scenario = ChkFile.parseTolerant(mapData);
         byte[] gameData = HexFormat.of().parseHex(OPTIONS);
         RoomGameOptions options = RoomGameOptions.parse(gameData);
@@ -580,7 +582,7 @@ final class LanEudSessionMapsTest {
         Game game = runtime.getGame();
 
         this.prepareLocalInterface(game);
-        runtime.setSourceFile(GameSourceFile.create(mapPath, mapFile));
+        runtime.setSourceFile(GameSourceFile.create(LocalFile.of(mapPath), mapFile));
         live.startSession(game, runtime.getFrameTiming());
         live.setSyncSource(game, () -> 0);
         runtime.start(0);
@@ -611,7 +613,7 @@ final class LanEudSessionMapsTest {
         LocalInterfaceState localInterface = game.getInterfaceLink().getLocalInterface();
 
         localInterface.startInterfaceTick(0);
-        localInterface.setInterfaceSelection(new int[SELECTION_CAPACITY]);
+        localInterface.setInterfaceSelection(new int[LocalSelection.CAPACITY], LocalSelection.EMPTY_SLOT);
         localInterface.setPortraitRefresh(1);
         localInterface.setStallStamp(0);
         localInterface.setChatLabel(new byte[LocalInterfaceState.CHAT_LABEL_SIZE]);

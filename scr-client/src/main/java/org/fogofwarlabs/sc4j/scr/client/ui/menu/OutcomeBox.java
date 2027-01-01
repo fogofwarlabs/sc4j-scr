@@ -80,7 +80,7 @@ public final class OutcomeBox {
      * @param victory      whether to open the victory box instead of the defeat box
      * @param draw         whether the local result is a draw (result {@code 5})
      * @param multiplayer  whether the game is a multiplayer game
-     * @param disconnected whether the game ended after a disconnection
+     * @param disconnected whether the local player is disconnected from the others
      * @param controlTexts resolves the dialog's content keys ({@code RC3})
      * @return the created {@link OutcomeBox} instance
      * @throws IOException if the dialog definition cannot be read

@@ -1,6 +1,8 @@
 package org.fogofwarlabs.sc4j.scr.net.room;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
+import org.fogofwarlabs.sc4j.net.discovery.JoinRefusal;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
 import org.fogofwarlabs.sc4j.scr.game.save.SaveGameKind;
 import org.fogofwarlabs.sc4j.scr.game.session.LiveGame;
@@ -11,8 +13,6 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
@@ -91,8 +91,8 @@ public interface ScrRoomClient extends AutoCloseable {
          * @return the created {@link HostedMap} instance
          * @throws IOException if the file cannot be read
          */
-        public static @NotNull HostedMap read(@NotNull Path path, @NotNull ChkFile scenario, @NotNull String name) throws IOException {
-            byte[] contents = Files.readAllBytes(path);
+        public static @NotNull HostedMap read(@NotNull LocalFile path, @NotNull ChkFile scenario, @NotNull String name) throws IOException {
+            byte[] contents = path.readAllBytes();
             long checksum = Integer.toUnsignedLong(LanMapTransfer.calculateChecksum(contents, contents.length));
             String md5;
 
@@ -106,7 +106,7 @@ public interface ScrRoomClient extends AutoCloseable {
         }
 
 
-        private final @NotNull Path path;
+        private final @NotNull LocalFile path;
         private final @NotNull ChkFile scenario;
 
         private final long fileSize;
@@ -125,7 +125,7 @@ public interface ScrRoomClient extends AutoCloseable {
          * @param md5      the file MD5 in upper case hex ({@code map_md5})
          * @param name     the scenario name
          */
-        public HostedMap(@NotNull Path path, @NotNull ChkFile scenario, long fileSize, long crc, @NotNull String md5, @NotNull String name) {
+        public HostedMap(@NotNull LocalFile path, @NotNull ChkFile scenario, long fileSize, long crc, @NotNull String md5, @NotNull String name) {
             this.path     = path;
             this.scenario = scenario;
 
@@ -139,7 +139,7 @@ public interface ScrRoomClient extends AutoCloseable {
         /**
          * @return the map file
          */
-        public @NotNull Path getPath() {
+        public @NotNull LocalFile getPath() {
             return this.path;
         }
 
@@ -205,6 +205,11 @@ public interface ScrRoomClient extends AutoCloseable {
     ProviderSession.@Nullable JoinState getJoinFailure();
 
     /**
+     * @return why the host refused the join, or {@code null} without a refused join or a reason of the host
+     */
+    @Nullable JoinRefusal getJoinRefusal();
+
+    /**
      * @return the room of the hosted or joined game, or {@code null} outside a room
      */
     @Nullable ScrGameRoom getRoom();
@@ -233,7 +238,7 @@ public interface ScrRoomClient extends AutoCloseable {
     void setTurnRate(int turnRate);
 
     /**
-     * Tells whether the host chooses the turns per second of its games ({@link #setTurnRate}).
+     * Returns whether the host chooses the turns per second of its games ({@link #setTurnRate}).
      *
      * @return {@code true} if the host chooses them, {@code false} if the games run at a rate of their own
      */
@@ -265,7 +270,7 @@ public interface ScrRoomClient extends AutoCloseable {
      *
      * @return the map file, or {@code null} before the room's map transfer holds it
      */
-    @Nullable Path getMapPath();
+    @Nullable LocalFile getMapPath();
 
     /**
      * Sets the kind of the files a joiner searches its map folders for when an advertisement names a saved game. Takes effect for the next join.
@@ -297,7 +302,8 @@ public interface ScrRoomClient extends AutoCloseable {
      * @param map      the map
      * @param options  the game options
      * @param speed    the game speed, {@code 0}..{@code 6}
-     * @throws IOException if the game port cannot be opened
+     * @throws IOException              if the game port cannot be opened
+     * @throws IllegalArgumentException if the map and the game options give the host no open slot
      */
     void host(@NotNull String gameName, @NotNull HostedMap map, @NotNull RoomGameOptions options, int speed) throws IOException;
 
@@ -309,7 +315,8 @@ public interface ScrRoomClient extends AutoCloseable {
      * @param options  the game options
      * @param speed    the game speed, {@code 0}..{@code 6}
      * @param port     the game port
-     * @throws IOException if the game port cannot be opened
+     * @throws IOException              if the game port cannot be opened
+     * @throws IllegalArgumentException if the map and the game options give the host no open slot
      */
     void host(@NotNull String gameName, @NotNull HostedMap map, @NotNull RoomGameOptions options, int speed, int port) throws IOException;
 
@@ -325,10 +332,11 @@ public interface ScrRoomClient extends AutoCloseable {
     void hostSaved(@NotNull String gameName, @NotNull SavedGame saved, int port) throws IOException;
 
     /**
-     * Joins a listed game; {@link #update()} then follows the join until the room opens or the join fails.
+     * Joins a listed game; {@link #update()} then follows the join until the room opens or the join fails. On the local network the client uses
+     * the game port, or a free port if the game port cannot be opened.
      *
      * @param game the listed game
-     * @throws IOException if the game port cannot be opened
+     * @throws IOException if no port can be opened
      */
     void join(@NotNull ListedGame game) throws IOException;
 

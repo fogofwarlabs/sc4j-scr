@@ -281,8 +281,8 @@ public final class UnitCloaking {
         int upper = (short) (sprite.getY() - range);
         int right = (short) (sprite.getX() + range);
         int lower = (short) (sprite.getY() + range);
-        int mapWidth = this.game.getMap().getWidth() * TerrainTileset.TILE_SIZE;
-        int mapHeight = this.game.getMap().getHeight() * TerrainTileset.TILE_SIZE;
+        int mapWidth = this.game.getMap().getPixelWidth();
+        int mapHeight = this.game.getMap().getPixelHeight();
 
         if (left < 0) {
             left = 0;
@@ -299,6 +299,7 @@ public final class UnitCloaking {
         ScrUnitTypeView units = this.game.requireGameData().getUnitTypes();
         UnitSpatialIndex spatialIndex = this.game.getUnitSystem().requireUnitSpatialIndex();
         int count = spatialIndex.collectPlacementCandidates(left, upper, right, lower);
+        boolean changed = false;
 
         for (int index = 0; index < count; index++) {
             Unit target = spatialIndex.getPlacementCandidate(index);
@@ -319,7 +320,14 @@ public final class UnitCloaking {
             }
 
             this.setCloaked(target);
+
+            changed |= (target.getStatus() & UnitStatusFlags.PASSIVELY_CLOAKED) == 0;
+
             target.setStatus(target.getStatus() | UnitStatusFlags.PASSIVELY_CLOAKED);
+        }
+
+        if (changed) {
+            this.game.getInterfaceLink().requestDisplayRefresh();
         }
     }
 
@@ -331,6 +339,8 @@ public final class UnitCloaking {
      * @throws IllegalStateException if a burrowed unit that does not require a detector yet has no sprite
      */
     public void cloakUnit(@NotNull Unit unit) {
+        this.game.getInterfaceLink().requestOwnerDisplayRefresh(unit);
+
         if ((unit.getStatus() & UnitStatusFlags.BURROWED) == 0) {
             this.game.getUnitSounds().play(SoundIds.UNIT_CLOAK, unit);
             this.cloakImages(unit);
@@ -396,6 +406,8 @@ public final class UnitCloaking {
      * units.
      */
     public void updateCloakedUnits() {
+        boolean changed = false;
+
         for (Unit unit = this.firstCloakedUnit; unit != null; ) {
             Unit next = unit.getNextCloakedUnit();
 
@@ -403,18 +415,28 @@ public final class UnitCloaking {
                 this.unlink(unit);
                 unit.setStatus(unit.getStatus() & ~UnitStatusFlags.PASSIVELY_CLOAKED);
                 this.decloakUnit(unit);
+
+                changed = true;
             } else {
                 if ((unit.getStatus() & UnitStatusFlags.BURROWED) == 0 && unit.getSecondaryOrder() == ScrOrderIds.CLOAK &&
                     unit.getCloakCounter() == SINGLE_CLOAK_COUNT && (unit.getStatus() & UnitStatusFlags.PASSIVELY_CLOAKED) != 0) {
                     unit.setStatus(unit.getStatus() & ~UnitStatusFlags.PASSIVELY_CLOAKED);
+
+                    changed = true;
                 }
 
                 if ((unit.getStatus() & UnitStatusFlags.REQUIRES_DETECTOR) == 0) {
                     this.cloakUnit(unit);
+
+                    changed = true;
                 }
             }
 
             unit = next;
+        }
+
+        if (changed) {
+            this.game.getInterfaceLink().requestDisplayRefresh();
         }
     }
 
@@ -471,6 +493,8 @@ public final class UnitCloaking {
      * @throws IllegalStateException if a burrowed unit has no sprite
      */
     public void decloakUnit(@NotNull Unit unit) {
+        this.game.getInterfaceLink().requestOwnerDisplayRefresh(unit);
+
         if ((unit.getStatus() & UnitStatusFlags.BURROWED) == 0) {
             this.game.getUnitSounds().play(SoundIds.UNIT_DECLOAK, unit);
             decloakImages(unit);
@@ -590,7 +614,7 @@ public final class UnitCloaking {
         Sprite sprite = unit.requireSprite();
 
         if ((sprite.getFlags() & Sprite.FLAG_SELECTED) != 0) {
-            this.game.getInterfaceLink().getLocalSelection().removeUnit(unit);
+            this.game.getInterfaceLink().getLocalSelection().removeUnitWithCommand(unit);
         }
 
         this.game.getSelectionImages().hideSelectionCircle(sprite);
@@ -644,6 +668,7 @@ public final class UnitCloaking {
 
             this.firstCloakedUnit = unit;
             unit.setCloakedLinked(true);
+            this.game.getInterfaceLink().requestDisplayRefresh();
         }
     }
 
@@ -782,5 +807,7 @@ public final class UnitCloaking {
         unit.setPreviousCloakedUnit(null);
         unit.setNextCloakedUnit(null);
         unit.setCloakedLinked(false);
+
+        this.game.getInterfaceLink().requestDisplayRefresh();
     }
 }

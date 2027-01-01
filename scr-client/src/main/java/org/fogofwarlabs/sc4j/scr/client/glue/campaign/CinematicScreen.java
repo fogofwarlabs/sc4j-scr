@@ -4,6 +4,7 @@ import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.engine.client.audio.AudioStream;
 import org.fogofwarlabs.sc4j.engine.client.render.Texture;
 import org.fogofwarlabs.sc4j.engine.client.video.VideoStream;
+import org.fogofwarlabs.sc4j.engine.resource.audio.SoundClip;
 import org.fogofwarlabs.sc4j.scr.client.configuration.ScrOptions;
 import org.fogofwarlabs.sc4j.scr.client.glue.GlueCanvas;
 import org.fogofwarlabs.sc4j.scr.client.glue.GlueContext;
@@ -333,12 +334,12 @@ public final class CinematicScreen extends GlueScreen {
         }
 
         long elapsed = time - this.clipStart;
-        byte[] audioSamples = clip.readAudio(elapsed + AUDIO_LEAD_MILLISECONDS);
+        SoundClip sound = clip.readAudio(elapsed + AUDIO_LEAD_MILLISECONDS);
 
         AudioStream audio = this.audioStream;
 
-        if (audio != null && audioSamples.length > 0) {
-            this.getContext().getAudio().queueStream(audio, audioSamples, clip.getAudioChannels(), clip.getAudioSampleRate());
+        if (audio != null && sound != null) {
+            this.getContext().getAudio().queueStream(audio, sound);
         }
 
         byte[] pixels;
@@ -488,7 +489,7 @@ public final class CinematicScreen extends GlueScreen {
     }
 
     /**
-     * Closes the open popup and releases the screen's timers, text input and videos.
+     * Closes the open popup and releases the screen's timers and videos.
      * <p>
      * Closes the active cinematic audio, decoder and texture before releasing the inherited screen resources.
      */

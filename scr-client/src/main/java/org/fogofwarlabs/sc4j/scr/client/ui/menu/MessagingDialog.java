@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.client.ui.menu;
 
+import org.fogofwarlabs.sc4j.scr.game.player.ChatRecipients;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.ArrayList;
@@ -35,14 +36,6 @@ public final class MessagingDialog {
      * Cancel.
      */
     public static final int CANCEL = -3;
-    /**
-     * The recipient byte of every player.
-     */
-    public static final int RECIPIENT_ALL = 8;
-    /**
-     * The recipient byte of the allies.
-     */
-    public static final int RECIPIENT_ALLIES = 9;
 
     private final @NotNull List<VisionDialog.Row> rows;
 
@@ -96,9 +89,9 @@ public final class MessagingDialog {
      */
     public boolean isChecked(int control) {
         return switch (control) {
-            case PLAYER -> this.pending < RECIPIENT_ALL;
-            case EVERYONE -> this.pending == RECIPIENT_ALL;
-            case ALLIES -> this.pending == RECIPIENT_ALLIES;
+            case PLAYER -> this.pending < ChatRecipients.RECIPIENT_ALL;
+            case EVERYONE -> this.pending == ChatRecipients.RECIPIENT_ALL;
+            case ALLIES -> this.pending == ChatRecipients.RECIPIENT_ALLIES;
             default -> false;
         };
     }
@@ -140,7 +133,7 @@ public final class MessagingDialog {
         this.alliesEnabled = alliesEnabled;
         this.observer      = observer;
 
-        if (recipient < RECIPIENT_ALL) {
+        if (recipient < ChatRecipients.RECIPIENT_ALL) {
             for (int index = 0; index < this.rows.size(); index++) {
                 if (this.rows.get(index).getPlayer() == recipient) {
                     this.listIndex = index;
@@ -165,9 +158,9 @@ public final class MessagingDialog {
         if (control == PLAYER && !this.rows.isEmpty()) {
             this.pending = this.rows.get(this.listIndex).getPlayer();
         } else if (control == EVERYONE) {
-            this.pending = RECIPIENT_ALL;
+            this.pending = ChatRecipients.RECIPIENT_ALL;
         } else if (control == ALLIES) {
-            this.pending = RECIPIENT_ALLIES;
+            this.pending = ChatRecipients.RECIPIENT_ALLIES;
         }
     }
 
@@ -191,7 +184,7 @@ public final class MessagingDialog {
      * @return the new recipient byte
      */
     public int accept() {
-        if (this.pending < RECIPIENT_ALL && !this.rows.isEmpty()) {
+        if (this.pending < ChatRecipients.RECIPIENT_ALL && !this.rows.isEmpty()) {
             this.pending = this.rows.get(this.listIndex).getPlayer();
         }
 

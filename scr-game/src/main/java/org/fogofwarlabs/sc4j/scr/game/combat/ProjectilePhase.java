@@ -5,7 +5,9 @@ import org.fogofwarlabs.sc4j.engine.entity.Projectile;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityAllocator;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
 import org.fogofwarlabs.sc4j.engine.entity.pool.SlotList;
+import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
+import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotBuffer;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
@@ -235,10 +237,6 @@ public final class ProjectilePhase {
      */
     private static final int WORD_MASK = 0xFFFF;
     /**
-     * The multiplier of the state hash.
-     */
-    private static final int HASH_MULTIPLIER = 31;
-    /**
      * The fraction bits of a fixed-point position, speed or distance.
      */
     private static final int FIXED_POINT_FRACTION_BITS = 8;
@@ -259,6 +257,7 @@ public final class ProjectilePhase {
 
         private final @NotNull EntityAllocator<Projectile> allocator;
         private final @NotNull EntityPool<Projectile> pool;
+        private final @NotNull BulletSlotPolicy slotPolicy;
         /**
          * The links of both bullet lists, by slot position (bullet index {@code + 1}).
          */
@@ -331,6 +330,7 @@ public final class ProjectilePhase {
 
             this.allocator    = allocator;
             this.pool         = bulletPool;
+            this.slotPolicy   = policy;
             this.links        = policy.getLinks();
             this.flingyMotion = new FlingyMotion(bulletPool);
 
@@ -459,19 +459,61 @@ public final class ProjectilePhase {
         }
 
         /**
-         * Appends {@code count + 1} initialized entries and replaces the free head with the first new entry. Later entries are inserted after that
-         * head, giving {@code new[0], new[count], ..., new[1]}. The entries free before the call leave the free list; active entries keep their
-         * list and return to the new free list when released.
+         * Replaces the free list with the extended block, {@code count + 1} initialized entries after the native capacity: the first one becomes
+         * the free head, then each further entry is inserted after that head, giving {@code new[0], new[count], ..., new[1]}. The pool grows by the
+         * entries it lacks. The entries of an earlier commit are reset; an active one leaves the active list, and the active count stays. The
+         * entries free before the call leave the free list; the active entries outside the block keep their list and return to the new free list
+         * when released.
          *
          * @param count the length of the classic chain the map built
          * @return the pool index of {@code new[0]}
          */
         public int expandFreeList(int count) {
-            int first = this.pool.getCapacity();
+            int first = this.nativeCapacity;
+            int capacity = first + count + 1;
 
-            this.allocator.grow(first + count + 1);
+            for (int index = first; index < Math.min(capacity, this.pool.getCapacity()); index++) {
+                Bullet bullet = this.getBullet(index);
+
+                if (bullet.active) {
+                    this.release(bullet);
+                }
+
+                bullet.reset();
+            }
+
+            if (capacity > this.pool.getCapacity()) {
+                this.allocator.grow(capacity);
+            }
+
+            this.slotPolicy.append(this.links, first + 1, capacity);
 
             return first;
+        }
+
+        /**
+         * Unlinks an active bullet from the active list and frees its slot; the active count stays.
+         *
+         * @param bullet the active bullet
+         */
+        private void release(@NotNull Bullet bullet) {
+            int previous = this.getPrevious(bullet.getIndex());
+            int next = this.getNext(bullet.getIndex());
+
+            if (previous >= 0) {
+                this.setNext(previous, next);
+            } else {
+                this.firstActive = next;
+            }
+
+            if (next >= 0) {
+                this.setPrevious(next, previous);
+            }
+
+            bullet.active = false;
+
+            // The policy links the freed bullet right after the free head, or makes it the head of an empty free list.
+            this.allocator.free(bullet);
         }
 
         /**
@@ -673,60 +715,29 @@ public final class ProjectilePhase {
         }
 
         /**
-         * Folds the projectile lists and the retained bullet state into a state hash. The sprite of a bullet mixes only whether the bullet has one,
-         * as the sprite pool is machine state.
+         * Mixes into the state hash the state of the context that the bullets and their pool do not hash: whether the lists are initialized, the
+         * active list, the previous spinning launch, and the previous link and units of every bullet. The sprite pool is machine state, so of a
+         * bullet's sprite only its presence is mixed.
          *
-         * @param hash the preceding domain hash
-         * @return the hash including projectile lists and retained bullet state
+         * @param hash the hash being computed
          */
-        public int computeStateHash(int hash) {
-            hash = HASH_MULTIPLIER * hash + (this.emptyListsInitialized ? 1 : 0);
-            hash = HASH_MULTIPLIER * hash + this.getFirstFree();
-            hash = HASH_MULTIPLIER * hash + this.firstActive;
-            hash = HASH_MULTIPLIER * hash + this.activeCount;
-            hash = HASH_MULTIPLIER * hash + (this.previousSource == null ? -1 : this.previousSource.getIndex());
-            hash = HASH_MULTIPLIER * hash + (this.previousClockwise ? 1 : 0);
+        public void contributeStateHash(@NotNull StateHash hash) {
+            hash.mixBoolean(this.emptyListsInitialized);
+            hash.mix(this.firstActive);
+            hash.mix(this.activeCount);
+
+            hash.mix(this.previousSource == null ? -1 : this.previousSource.getIndex());
+            hash.mixBoolean(this.previousClockwise);
 
             for (int index = 0; index < this.pool.getCapacity(); index++) {
                 Bullet bullet = this.getBullet(index);
 
-                hash = HASH_MULTIPLIER * hash + this.getNext(index);
-                hash = HASH_MULTIPLIER * hash + this.getPrevious(index);
-                hash = HASH_MULTIPLIER * hash + (bullet.sprite == null ? 0 : 1);
-                hash = HASH_MULTIPLIER * hash + (bullet.ownerUnit == null ? -1 : bullet.ownerUnit.getIndex());
-                hash = HASH_MULTIPLIER * hash + (bullet.targetUnit == null ? -1 : bullet.targetUnit.getIndex());
-                hash = HASH_MULTIPLIER * hash + bullet.owner;
-                hash = HASH_MULTIPLIER * hash + bullet.weapon;
-                hash = HASH_MULTIPLIER * hash + bullet.behavior;
-                hash = HASH_MULTIPLIER * hash + bullet.orderState;
-                hash = HASH_MULTIPLIER * hash + bullet.orderSignal;
-                hash = HASH_MULTIPLIER * hash + bullet.getHeading();
-                hash = HASH_MULTIPLIER * hash + bullet.remainingTime;
-                hash = HASH_MULTIPLIER * hash + bullet.hitFlags;
-                hash = HASH_MULTIPLIER * hash + bullet.targetX;
-                hash = HASH_MULTIPLIER * hash + bullet.targetY;
-                hash = HASH_MULTIPLIER * hash + bullet.remainingBounces;
-                hash = HASH_MULTIPLIER * hash + (bullet.previousBounceTarget == null ? -1 : bullet.previousBounceTarget.getIndex());
-                hash = HASH_MULTIPLIER * hash + bullet.nearTargetIndex;
-                hash = HASH_MULTIPLIER * hash + bullet.getMovementFlags();
-                hash = HASH_MULTIPLIER * hash + bullet.getPositionX();
-                hash = HASH_MULTIPLIER * hash + bullet.getPositionY();
-                hash = HASH_MULTIPLIER * hash + bullet.getFixedPositionX();
-                hash = HASH_MULTIPLIER * hash + bullet.getFixedPositionY();
-                hash = HASH_MULTIPLIER * hash + (short) bullet.getMovementDestinationX();
-                hash = HASH_MULTIPLIER * hash + (short) bullet.getMovementDestinationY();
-                hash = HASH_MULTIPLIER * hash + bullet.getTargetHeading();
-                hash = HASH_MULTIPLIER * hash + bullet.getMovementDirection();
-                hash = HASH_MULTIPLIER * hash + bullet.getCurrentSpeed();
-                hash = HASH_MULTIPLIER * hash + bullet.getNextSpeed();
-
-                // Only a held bullet adds its flag, so a game without held bullets keeps its hash.
-                if (bullet.held) {
-                    hash = HASH_MULTIPLIER * hash + 1;
-                }
+                hash.mix(this.getPrevious(index));
+                hash.mixBoolean(bullet.sprite != null);
+                hash.mix(bullet.ownerUnit == null ? -1 : bullet.ownerUnit.getIndex());
+                hash.mix(bullet.targetUnit == null ? -1 : bullet.targetUnit.getIndex());
+                hash.mix(bullet.previousBounceTarget == null ? -1 : bullet.previousBounceTarget.getIndex());
             }
-
-            return hash;
         }
 
         /**
@@ -1271,6 +1282,35 @@ public final class ProjectilePhase {
         }
 
         /**
+         * Mixes this part of the simulation state into the hash, as the pass of a scope holds it.
+         * <p>
+         * After the position, mixes the owner, weapon and behavior, the order state and signal, the remaining time, the hit flags and whether the
+         * bullet is held, the target position, the remaining bounces and the near target index. The generation stays out.
+         *
+         * @param hash  the hash being computed
+         * @param scope the scope of the pass, {@link StateScope#SHARED} for the shared state hash or {@link StateScope#MACHINE} for the full one
+         */
+        @Override
+        public void contributeStateHash(@NotNull StateHash hash, @NotNull StateScope scope) {
+            super.contributeStateHash(hash, scope);
+
+            hash.mix(this.owner);
+            hash.mix(this.weapon);
+            hash.mix(this.behavior);
+
+            hash.mix(this.orderState);
+            hash.mix(this.orderSignal);
+            hash.mix(this.remainingTime);
+            hash.mix(this.hitFlags);
+            hash.mixBoolean(this.held);
+
+            hash.mix(this.targetX);
+            hash.mix(this.targetY);
+            hash.mix(this.remainingBounces);
+            hash.mix(this.nearTargetIndex);
+        }
+
+        /**
          * Tests whether this part can write its state concurrently with the other parts of its game that answer {@code true}
          * ({@link StateSnapshotBuffer#capture}). Such a part's {@link #writeSnapshot} only reads, or changes only state that no other part's
          * {@link #writeSnapshot}, {@link StateHashContributor#contributeStateHash} or getter reads, and writes the same values on any thread. It
@@ -1524,23 +1564,7 @@ public final class ProjectilePhase {
                 }
 
                 if (bullet.orderState == STATE_DYING && bullet.sprite == null) {
-                    int previous = context.getPrevious(index);
-                    int next = context.getNext(index);
-
-                    if (previous >= 0) {
-                        context.setNext(previous, next);
-                    } else {
-                        context.firstActive = next;
-                    }
-
-                    if (next >= 0) {
-                        context.setPrevious(next, previous);
-                    }
-
-                    bullet.active = false;
-
-                    // The policy links the freed bullet right after the free head, or makes it the head of an empty free list.
-                    context.allocator.free(bullet);
+                    context.release(bullet);
 
                     context.activeCount--;
                 }
@@ -2047,9 +2071,9 @@ public final class ProjectilePhase {
                             Sprite targetSprite = target.requireSprite();
                             int offset = bullet.nearTargetIndex * NEAR_TARGET_COORDINATE_COUNT;
                             int positionX = clamp(targetSprite.getX() + NEAR_TARGET_OFFSETS[offset],
-                                                  this.game.getMap().getWidth() * TerrainTileset.TILE_SIZE);
+                                                  this.game.getMap().getPixelWidth());
                             int positionY = clamp(targetSprite.getY() + NEAR_TARGET_OFFSETS[offset + NEAR_TARGET_Y_ENTRY],
-                                                  this.game.getMap().getHeight() * TerrainTileset.TILE_SIZE);
+                                                  this.game.getMap().getPixelHeight());
 
                             setMoveTarget(bullet, positionX, positionY);
 
@@ -2280,8 +2304,8 @@ public final class ProjectilePhase {
         FlingyMotionUtils.updateFacing(bullet, this.bulletFlingyProperties);
         IscriptExecutor.applySpriteDirection(this.game, sprite, bullet.getHeading());
 
-        int mapWidth = this.game.getMap().getWidth() * TerrainTileset.TILE_SIZE;
-        int mapHeight = this.game.getMap().getHeight() * TerrainTileset.TILE_SIZE;
+        int mapWidth = this.game.getMap().getPixelWidth();
+        int mapHeight = this.game.getMap().getPixelHeight();
 
         if (positionX < 0 || positionY < 0 || positionX >= mapWidth || positionY >= mapHeight) {
             bullet.remainingTime = 0;

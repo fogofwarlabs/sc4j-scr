@@ -1,5 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.session;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
@@ -72,7 +74,7 @@ final class PlayerColorStartTest {
     }
 
     private static byte @NotNull [] readMapData(@NotNull String map, @NotNull String section, byte @NotNull [] payload) throws IOException {
-        byte[] scenario = MpqArchive.open(GameTestResources.getPath(map)).readFile(SCENARIO);
+        byte[] scenario = MpqArchive.open(LocalFile.of(GameTestResources.getPath(map))).readFile(SCENARIO);
 
         return ByteBuffer.allocate(scenario.length + 2 * Integer.BYTES + payload.length)
                          .order(ByteOrder.LITTLE_ENDIAN)
@@ -124,7 +126,7 @@ final class PlayerColorStartTest {
             }
 
             Assertions.assertEquals(tables[color][PlayerColorRows.UNIT_ROW], rows.getMinimapColor(slot), "slot " + slot);
-            Assertions.assertEquals(named == slot ? 0 : named, rows.getMapColor(slot), "slot " + slot);
+            Assertions.assertEquals(named == slot ? 0 : named, game.getGameContext().getMapColor(slot), "slot " + slot);
         }
 
         Assertions.assertFalse(rows.isCustomColorsActive(), "a single-player game keeps no custom colors");
@@ -166,7 +168,7 @@ final class PlayerColorStartTest {
                                                   new int[]{ScrRaceIds.ZERG}, GameSpeed.FASTEST);
         LiveGame live = new LiveGame(setup, SEED);
 
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             int[][] tables = gameData.getPlayerColorTables();
 
             assertMapColorRows(start(createRuntime(live, gameData, false)), tables);
@@ -180,7 +182,7 @@ final class PlayerColorStartTest {
                                                             FIXED_START_MELEE, GameTemplate.MELEE, GameSpeed.FASTEST, true);
         LiveGame live = new LiveGame(setup, SEED, HOST_PLAYER);
 
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             for (Game game : new Game[]{start(createRuntime(live, gameData, true)), start(createPlayback(live, gameData))}) {
                 PlayerColorRows rows = game.getPlayerTable().getPlayerColorRows();
 
@@ -203,7 +205,7 @@ final class PlayerColorStartTest {
         MeleeGameSetup setup = new MeleeGameSetup(mapData, HOST_NAME, ScrRaceIds.TERRAN, HOST_SLOT, new int[]{ScrRaceIds.ZERG}, GameSpeed.FASTEST);
         LiveGame live = new LiveGame(setup, SEED);
 
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             Game game = start(createRuntime(live, gameData, false));
             PlayerColorRows rows = game.getPlayerTable().getPlayerColorRows();
 
@@ -214,7 +216,7 @@ final class PlayerColorStartTest {
                 int color = player != null ? player.getColor() : slot;
 
                 Assertions.assertEquals(gameData.getPlayerColorTables()[color][0], rows.getUnitColor(slot, 0), "slot " + slot);
-                Assertions.assertEquals(0, rows.getMapColor(slot), "slot " + slot);
+                Assertions.assertEquals(0, game.getGameContext().getMapColor(slot), "slot " + slot);
             }
         }
     }

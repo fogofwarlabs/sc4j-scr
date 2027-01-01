@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.ai;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
@@ -91,10 +92,6 @@ public final class ComputerTerrain {
      * The choke search status: the route or the depth is too short, or source and destination are equal.
      */
     private static final int CHOKE_SHORT_ROUTE = 4;
-    /**
-     * The multiplier of the state hash.
-     */
-    private static final int HASH_MULTIPLIER = 31;
 
     /**
      * Returns the region's walkable and inaccessible neighbor count: its total neighbor count less its region-zero
@@ -815,18 +812,17 @@ public final class ComputerTerrain {
     }
 
     /**
-     * Includes the retained chokes and the last search status in the state hash.
+     * Mixes the retained chokes and the last search status into the state hash.
      *
-     * @param hash the preceding diagnostic hash
-     * @return the hash including this storage
+     * @param hash the hash being computed
      */
-    int computeStateHash(int hash) {
-        hash = HASH_MULTIPLIER * hash + this.chokeRegionCount;
+    void contributeStateHash(@NotNull StateHash hash) {
+        hash.mix(this.chokeRegionCount);
 
         for (int index = 0; index < this.chokeRegionCount; index++) {
-            hash = HASH_MULTIPLIER * hash + this.chokeRegions[index];
+            hash.mix(this.chokeRegions[index]);
         }
 
-        return HASH_MULTIPLIER * hash + this.searchStatus;
+        hash.mix(this.searchStatus);
     }
 }

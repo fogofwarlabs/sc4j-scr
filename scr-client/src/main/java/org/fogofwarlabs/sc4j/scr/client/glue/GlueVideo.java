@@ -181,7 +181,7 @@ public final class GlueVideo implements AutoCloseable {
                 this.texture = canvas.updateTexture(this.textureKey, opened.getWidth(), opened.getHeight(), pixels);
             }
 
-            this.nextFrameTime = Math.max(this.nextFrameTime + opened.getFrameMilliseconds(), now);
+            this.nextFrameTime = Math.max(this.nextFrameTime + opened.getFrameMillis(), now);
         }
 
         Texture frame = this.texture;

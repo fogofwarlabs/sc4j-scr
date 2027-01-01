@@ -18,6 +18,7 @@ import org.fogofwarlabs.sc4j.scr.game.player.PlayerTypes;
 import org.fogofwarlabs.sc4j.scr.game.sprite.SelectionImages;
 import org.fogofwarlabs.sc4j.scr.game.sprite.Sprite;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
+import org.fogofwarlabs.sc4j.scr.game.state.GameContext;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.fogofwarlabs.sc4j.scr.game.unit.finder.UnitSpatialIndex;
 import org.jetbrains.annotations.NotNull;
@@ -143,7 +144,12 @@ final class TriggerActionsUtils {
                 break;
             }
 
+            int actionIndex = record.currentActionIndex;
             boolean succeeded = action.execute(context, record);
+
+            if (succeeded) {
+                context.notifyActionExecuted(actionIndex, actionType);
+            }
 
             if (context.isEvaluationStopped() || !succeeded) {
                 return;
@@ -373,18 +379,22 @@ final class TriggerActionsUtils {
     }
 
     /**
-     * Reads the sound file path of Play WAV and Transmission when the action runs: the map string of the index's low WORD as the strings hold
-     * it then (an EUD write to the strings changes it). No string gives an empty path.
+     * Reads the sound file path of Play WAV and Transmission when the action runs: the bytes of the map string of the index's low WORD, not
+     * converted, as the strings hold it then (an EUD write to the strings changes it). No string gives empty bytes.
      *
-     * @param context     the trigger context
-     * @param stringIndex the action's sound string DWORD
-     * @return the path bytes
+     * @param context    the trigger context
+     * @param soundIndex the action's sound DWORD
+     * @return the string bytes
      */
-    private static byte @NotNull [] readSoundPath(@NotNull ScrTriggerContext context, int stringIndex) {
-        MapStringSection strings = context.world == null ? null : context.world.getInterfaceLink().getMessageLines().getMapStringSection();
-        byte[] path = strings == null ? null : strings.getStringBytes(stringIndex & WORD_MASK);
+    private static byte @NotNull [] readSoundPath(@NotNull ScrTriggerContext context, int soundIndex) {
+        MapStringSection strings = findMapStrings(context);
+        byte[] path = strings == null ? null : strings.getStringBytes(soundIndex & WORD_MASK);
 
         return path == null ? new byte[0] : path;
+    }
+
+    private static @Nullable MapStringSection findMapStrings(@NotNull ScrTriggerContext context) {
+        return context.world == null ? null : context.world.getInterfaceLink().getMessageLines().getMapStringSection();
     }
 
     /**
@@ -396,7 +406,7 @@ final class TriggerActionsUtils {
                                                      TriggerDefinition.@NotNull Action action) {
         int player = context.currentPlayer;
 
-        if (player == context.localPlayer && (record.executionFlags & TriggerFlags.EXECUTION_IGNORE_INTERFACE_ACTIONS) == 0) {
+        if (player == context.getLocalPlayer() && (record.executionFlags & TriggerFlags.EXECUTION_IGNORE_INTERFACE_ACTIONS) == 0) {
             boolean alwaysDisplay = (action.getFlags() & TriggerFlags.ACTION_ALWAYS_DISPLAY) != 0;
 
             context.events.add(TriggerEvents.TEXT, action.getStringIndex(), alwaysDisplay ? 1 : 0, 0);
@@ -452,7 +462,7 @@ final class TriggerActionsUtils {
         if ((context.multiplayerSession & BYTE_MASK) != 0) {
             // The local camera moves at once, so the rest of the pass reads the new screen position; without the local
             // display geometry the interface centers its camera from the event instead.
-            if (player == context.localPlayer &&
+            if (player == context.getLocalPlayer() &&
                 (context.world == null ||
                  !context.world.getInterfaceLink().getLocalView().centerScreen(context.locations[location].getCenterX(),
                                                                                context.locations[location].getCenterY()))) {
@@ -480,7 +490,7 @@ final class TriggerActionsUtils {
             return true;
         }
 
-        if (player == context.localPlayer) {
+        if (player == context.getLocalPlayer()) {
             // The scroll arrival completes the view (ScrTriggerContext.completeCenterView).
             context.centerViewPending = true;
 
@@ -542,7 +552,7 @@ final class TriggerActionsUtils {
 
         context.beginWait(player, (context.multiplayerSession & BYTE_MASK) != 0 ? duration : WAIT_WITHOUT_EXPIRY);
 
-        if (player == context.localPlayer) {
+        if (player == context.getLocalPlayer()) {
             if (action.getSoundIndex() != 0) {
                 context.playSound(player, action.getSoundIndex(), readSoundPath(context, action.getSoundIndex()));
             }
@@ -710,17 +720,19 @@ final class TriggerActionsUtils {
             return true;
         }
 
-        int selected = TriggerPlayersUtils.resolveSinglePlayer(context, action.getPlayerSelector());
+        int single = TriggerPlayersUtils.resolveSinglePlayer(context, action.getPlayerSelector());
 
-        if (selected >= 0) {
-            TriggerScoreActionsUtils.setResources(context, selected, modifier, action.getUnitType(), action.getSecondaryOperand());
+        if (single >= 0) {
+            TriggerScoreActionsUtils.setResources(context, single, modifier, action.getUnitType(), action.getSecondaryOperand());
 
             return true;
         }
 
-        for (selected = TriggerPlayersUtils.getNextSelectedPlayer(context, action.getPlayerSelector(), ScrTriggerContext.WALK_START);
-             selected < PlayerTable.PLAYER_SLOTS;
-             selected = TriggerPlayersUtils.getNextSelectedPlayer(context, action.getPlayerSelector(), selected)) {
+        for (int position = TriggerPlayersUtils.getNextSelectedPosition(context, action.getPlayerSelector(), ScrTriggerContext.WALK_START);
+             position < PlayerTable.PLAYER_SLOTS;
+             position = TriggerPlayersUtils.getNextSelectedPosition(context, action.getPlayerSelector(), position)) {
+            int selected = TriggerPlayersUtils.getSelectedPlayer(context, action.getPlayerSelector(), position);
+
             TriggerScoreActionsUtils.setResources(context, selected, modifier, action.getUnitType(), action.getSecondaryOperand());
         }
 
@@ -759,14 +771,16 @@ final class TriggerActionsUtils {
 
         Game world = ScrTriggerSystem.requireWorld(context, "Kill and Remove Unit");
         int selector = action.getPlayerSelector();
-        int selected = TriggerPlayersUtils.resolveSinglePlayer(context, selector);
+        int single = TriggerPlayersUtils.resolveSinglePlayer(context, selector);
 
-        if (selected >= 0) {
-            world.getTriggerUnitActions().removeUnits(context, selected, action.getUnitType(), location, limit, remove);
+        if (single >= 0) {
+            world.getTriggerUnitActions().removeUnits(context, single, action.getUnitType(), location, limit, remove);
         } else {
-            for (selected = TriggerPlayersUtils.getNextSelectedPlayer(context, selector, ScrTriggerContext.WALK_START);
-                 selected < PlayerTable.PLAYER_SLOTS;
-                 selected = TriggerPlayersUtils.getNextSelectedPlayer(context, selector, selected)) {
+            for (int position = TriggerPlayersUtils.getNextSelectedPosition(context, selector, ScrTriggerContext.WALK_START);
+                 position < PlayerTable.PLAYER_SLOTS;
+                 position = TriggerPlayersUtils.getNextSelectedPosition(context, selector, position)) {
+                int selected = TriggerPlayersUtils.getSelectedPlayer(context, selector, position);
+
                 world.getTriggerUnitActions().removeUnits(context, selected, action.getUnitType(), location, limit, remove);
             }
         }
@@ -929,9 +943,11 @@ final class TriggerActionsUtils {
         int scoreType = action.getUnitType() & WORD_MASK;
         int selector = action.getPlayerSelector();
 
-        for (int selected = TriggerPlayersUtils.getNextSelectedPlayer(context, selector, ScrTriggerContext.WALK_START);
-             selected < PlayerTable.PLAYER_SLOTS;
-             selected = TriggerPlayersUtils.getNextSelectedPlayer(context, selector, selected)) {
+        for (int position = TriggerPlayersUtils.getNextSelectedPosition(context, selector, ScrTriggerContext.WALK_START);
+             position < PlayerTable.PLAYER_SLOTS;
+             position = TriggerPlayersUtils.getNextSelectedPosition(context, selector, position)) {
+            int selected = TriggerPlayersUtils.getSelectedPlayer(context, selector, position);
+
             if (selected < PlayerTable.PLAYABLE_PLAYER_SLOTS) {
                 context.setScore(selected, scoreType, modifier, action.getSecondaryOperand());
             }
@@ -1007,9 +1023,11 @@ final class TriggerActionsUtils {
         int properties = action.getSecondaryOperand();
 
         for (int round = 0; round < count; round++) {
-            for (int selected = TriggerPlayersUtils.getNextSelectedPlayer(context, selector, ScrTriggerContext.WALK_START);
-                 selected < PlayerTable.PLAYER_SLOTS;
-                 selected = TriggerPlayersUtils.getNextSelectedPlayer(context, selector, selected)) {
+            for (int position = TriggerPlayersUtils.getNextSelectedPosition(context, selector, ScrTriggerContext.WALK_START);
+                 position < PlayerTable.PLAYER_SLOTS;
+                 position = TriggerPlayersUtils.getNextSelectedPosition(context, selector, position)) {
+                int selected = TriggerPlayersUtils.getSelectedPlayer(context, selector, position);
+
                 if (selected >= PlayerTable.PLAYABLE_PLAYER_SLOTS) {
                     continue;
                 }
@@ -1259,21 +1277,23 @@ final class TriggerActionsUtils {
         Game world = ScrTriggerSystem.requireWorld(context, "Set Alliance Status");
         int status = action.getUnitType();
         int selector = action.getPlayerSelector();
-        int selected = Integer.compareUnsigned(selector, TriggerPlayerSelectors.COUNT) >= 0
-                       ? -1
-                       : selector == TriggerPlayerSelectors.NONE
-                         ? TriggerPlayerSelectors.NONE
-                         : TriggerPlayersUtils.resolveSinglePlayer(context, selector);
+        int single = Integer.compareUnsigned(selector, TriggerPlayerSelectors.COUNT) >= 0
+                     ? -1
+                     : selector == TriggerPlayerSelectors.NONE
+                       ? TriggerPlayerSelectors.NONE
+                       : TriggerPlayersUtils.resolveSinglePlayer(context, selector);
 
         int relation = status == STATUS_ALLY ? PlayerRelations.ALLIED
                                              : status == STATUS_ALLIED_VICTORY ? PlayerRelations.ALLIED_VICTORY : PlayerRelations.ENEMY;
 
-        if (selected >= 0) {
-            setAllianceStatus(context, player, selected, relation);
+        if (single >= 0) {
+            setAllianceStatus(context, player, single, relation);
         } else if (Integer.compareUnsigned(selector, TriggerPlayerSelectors.COUNT) < 0) {
-            for (selected = TriggerPlayersUtils.getNextSelectedPlayer(context, selector, ScrTriggerContext.WALK_START);
-                 selected < PlayerTable.PLAYER_SLOTS;
-                 selected = TriggerPlayersUtils.getNextSelectedPlayer(context, selector, selected)) {
+            for (int position = TriggerPlayersUtils.getNextSelectedPosition(context, selector, ScrTriggerContext.WALK_START);
+                 position < PlayerTable.PLAYER_SLOTS;
+                 position = TriggerPlayersUtils.getNextSelectedPosition(context, selector, position)) {
+                int selected = TriggerPlayersUtils.getSelectedPlayer(context, selector, position);
+
                 setAllianceStatus(context, player, selected, relation);
             }
         }
@@ -1302,13 +1322,16 @@ final class TriggerActionsUtils {
     }
 
     /**
-     * Executes Set Next Scenario: a nonzero string index names the scenario that the campaign flow loads after victory.
+     * Executes Set Next Scenario: a nonzero string DWORD copies the text of its low WORD's map string ({@link MapStringSection#readText})
+     * into the game context as the name of the scenario that follows the game ({@link GameContext#setNextScenario}).
      */
     private static boolean executeSetNextScenario(@NotNull ScrTriggerContext context,
                                                   @NotNull ScrRunningTrigger record,
                                                   TriggerDefinition.@NotNull Action action) {
-        if ((action.getStringIndex() & WORD_MASK) != 0) {
-            context.nextScenarioString = action.getStringIndex() & WORD_MASK;
+        Game world = context.world;
+
+        if (world != null && action.getStringIndex() != 0) {
+            world.getGameContext().setNextScenario(MapStringSection.readText(findMapStrings(context), action.getStringIndex() & WORD_MASK));
         }
 
         return true;

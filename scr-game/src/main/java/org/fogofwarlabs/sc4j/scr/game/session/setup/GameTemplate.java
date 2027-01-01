@@ -191,6 +191,16 @@ public final class GameTemplate {
         return sdkType == SDK_TOP_VS_BOTTOM ? TYPE_TOP_VS_BOTTOM : sdkType + 1;
     }
 
+    /**
+     * Tests whether a game type is one of the team game types: Team Melee, Team Free For All or Team Capture The Flag.
+     *
+     * @param typeId the type id
+     * @return {@code true} if the games of the type are team games, {@code false} otherwise
+     */
+    public static boolean isTeamType(int typeId) {
+        return typeId == TYPE_TEAM_MELEE || typeId == TYPE_TEAM_FREE_FOR_ALL || typeId == TYPE_TEAM_CAPTURE_THE_FLAG;
+    }
+
     private final int typeId;
     private final int leagueId;
 

@@ -21,6 +21,10 @@ public final class LanPresenceInformation {
      */
     public static final @NotNull String PREFIX = "PNM:";
     /**
+     * The number of UTF-8 bytes of the longest player name whose presence record can be published: the instance name with its prefix is one label.
+     */
+    public static final int MAXIMUM_PLAYER_NAME_LENGTH = MulticastDnsMessage.MAXIMUM_LABEL_LENGTH - PREFIX.length();
+    /**
      * {@code 'SEXP'}, the program ID of StarCraft.
      */
     public static final long STARCRAFT_PROGRAM_ID = 0x53455850L;

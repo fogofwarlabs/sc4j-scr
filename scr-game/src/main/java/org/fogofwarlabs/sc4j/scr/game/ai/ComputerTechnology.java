@@ -9,12 +9,6 @@ import org.jetbrains.annotations.NotNull;
  * Computes the mineral and gas costs of computer-player upgrades and research.
  */
 public final class ComputerTechnology {
-    /**
-     * Truncates a cost to a WORD.
-     */
-    private static final int WORD_MASK = 0xFFFF;
-
-
     private final @NotNull Game game;
 
     /**
@@ -39,8 +33,7 @@ public final class ComputerTechnology {
         ScrUpgradeTypeView upgrades = this.game.requireGameData().getUpgradeTypes();
         int level = this.game.getPlayerTable().requirePlayerUpgrades().getLevel(owner, upgrade);
 
-        return new int[]{upgrades.getMineralCost(upgrade) + upgrades.getMineralCostFactor(upgrade) * level & WORD_MASK,
-                         upgrades.getGasCost(upgrade) + upgrades.getGasCostFactor(upgrade) * level & WORD_MASK};
+        return new int[]{upgrades.getMineralCost(upgrade, level), upgrades.getGasCost(upgrade, level)};
     }
 
     /**

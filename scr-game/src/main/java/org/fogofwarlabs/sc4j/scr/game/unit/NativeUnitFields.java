@@ -24,13 +24,14 @@ public final class NativeUnitFields {
      */
     private static final int BYTE_MASK = 0xFF;
     /**
-     * The native offset of the four bytes of the classic event bytes ({@link Unit#getClassicEventBytes()}).
+     * The native offset and the width of the classic event bytes ({@link Unit#getClassicEventBytes()}).
      */
     private static final int CLASSIC_EVENT_BYTES = 0xD0;
+    private static final int CLASSIC_EVENT_WIDTH = 3;
     /**
      * The native offsets of the single-byte fields outside the field tables.
      */
-    private static final int @NotNull [] SINGLE_BYTE_FIELDS = {0xCA, 0xCB, 0xD6, 0xE9, 0x1B0};
+    private static final int @NotNull [] SINGLE_BYTE_FIELDS = {0xCA, 0xCB, 0xD3, 0xD6, 0xE9, 0x1B0};
 
     /**
      * The start of the field holding each native byte, or {@code -1}.
@@ -75,14 +76,15 @@ public final class NativeUnitFields {
             }
         }
 
-        // The classic event bytes are one DWORD here; one of their bytes is the rank increase.
-        FIELD_WIDTH[CLASSIC_EVENT_BYTES] = Integer.BYTES;
+        // The classic event bytes are one field here; one of their bytes is the rank increase.
+        FIELD_WIDTH[CLASSIC_EVENT_BYTES] = CLASSIC_EVENT_WIDTH;
 
-        for (int byteIndex = CLASSIC_EVENT_BYTES; byteIndex < CLASSIC_EVENT_BYTES + Integer.BYTES; byteIndex++) {
+        for (int byteIndex = CLASSIC_EVENT_BYTES; byteIndex < CLASSIC_EVENT_BYTES + CLASSIC_EVENT_WIDTH; byteIndex++) {
             FIELD_START[byteIndex] = CLASSIC_EVENT_BYTES;
         }
 
-        // Single bytes: unread storage, the under-attack area mark, the computer spell target bits, the generation and the irradiating player.
+        // Single bytes: unread storage, the under-attack area mark, the kill count, the computer spell target bits, the generation and the
+        // irradiating player.
         for (int single : SINGLE_BYTE_FIELDS) {
             FIELD_WIDTH[single] = Byte.BYTES;
             FIELD_START[single] = single;
@@ -238,6 +240,7 @@ public final class NativeUnitFields {
             case 0x144 -> unit.getCarryingFlags();
             case 0xD4 -> unit.getLastAttackingPlayer();
             case CLASSIC_EVENT_BYTES -> unit.getClassicEventBytes();
+            case 0xD3 -> unit.getKillCount();
             case 0xCA -> unit.getClassicUnusedByte();
             case 0xCB -> unit.getAlertMark();
             case 0xD6 -> unit.getSpellTargetFlags();
@@ -373,6 +376,7 @@ public final class NativeUnitFields {
             case 0x144 -> unit.setCarryingFlags(value);
             case 0xD4 -> unit.setLastAttackingPlayer(value);
             case CLASSIC_EVENT_BYTES -> unit.setClassicEventBytes(value);
+            case 0xD3 -> unit.setKillCount(value);
             case 0xCA -> unit.setClassicUnusedByte(value);
             case 0xCB -> unit.setAlertMark(value);
             case 0xD6 -> unit.setSpellTargetFlags(value);

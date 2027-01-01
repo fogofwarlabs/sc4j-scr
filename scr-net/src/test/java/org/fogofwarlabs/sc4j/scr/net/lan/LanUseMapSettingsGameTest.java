@@ -1,5 +1,8 @@
 package org.fogofwarlabs.sc4j.scr.net.lan;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
+import org.fogofwarlabs.sc4j.net.NetworkAddress;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
@@ -31,7 +34,6 @@ import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
-import java.net.InetSocketAddress;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.file.Files;
@@ -47,8 +49,8 @@ import java.util.List;
  */
 @RequiresInstallation
 final class LanUseMapSettingsGameTest {
-    private static final @NotNull InetSocketAddress HOST = new InetSocketAddress("192.168.0.88", GameProxySocket.GAME_PORT);
-    private static final @NotNull InetSocketAddress JOINER = new InetSocketAddress("192.168.0.2", GameProxySocket.GAME_PORT);
+    private static final @NotNull NetworkAddress HOST = NetworkAddress.parse("192.168.0.88", GameProxySocket.GAME_PORT);
+    private static final @NotNull NetworkAddress JOINER = NetworkAddress.parse("192.168.0.2", GameProxySocket.GAME_PORT);
 
     /**
      * The options of a Use Map Settings LAN game.
@@ -113,10 +115,10 @@ final class LanUseMapSettingsGameTest {
     private static final int JOINER_COMMANDS = 2;
 
     private static final class Datagram {
-        private final @NotNull InetSocketAddress source;
+        private final @NotNull NetworkAddress source;
         private final byte @NotNull [] packet;
 
-        private Datagram(@NotNull InetSocketAddress source, byte @NotNull [] packet) {
+        private Datagram(@NotNull NetworkAddress source, byte @NotNull [] packet) {
             this.source = source;
             this.packet = packet;
         }
@@ -235,7 +237,7 @@ final class LanUseMapSettingsGameTest {
                                                              INSTRUCTION_LIMIT);
         Game game = runtime.getGame();
 
-        runtime.setSourceFile(GameSourceFile.create(mapPath, mapFile));
+        runtime.setSourceFile(GameSourceFile.create(LocalFile.of(mapPath), mapFile));
         live.setSyncSource(game, () -> 0);
         runtime.start(0);
 
@@ -262,7 +264,7 @@ final class LanUseMapSettingsGameTest {
         Path mapPath = GameTestResources.getPath(GameTestResources.MAP_ZERGLING_BLOOD);
 
         byte[] mapFile = Files.readAllBytes(mapPath);
-        byte[] mapData = MpqArchive.open(mapPath).readFile("staredit\\scenario.chk");
+        byte[] mapData = MpqArchive.open(LocalFile.of(mapPath)).readFile("staredit\\scenario.chk");
         ChkFile scenario = ChkFile.parseTolerant(mapData);
         byte[] gameData = HexFormat.of().parseHex(OPTIONS);
         RoomGameOptions options = RoomGameOptions.parse(gameData);
@@ -339,7 +341,7 @@ final class LanUseMapSettingsGameTest {
 
         Assertions.assertEquals(roomEnd, network.joinerSession.getSelf().getChannel(ProviderPacket.TURN).getExpectedSequence());
 
-        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData data = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             Client hostClient = startGame(data, network, host, network.hostSession, scenario, mapData, mapPath, mapFile);
             Client joinerClient = startGame(data, network, joiner, network.joinerSession, scenario, mapData, mapPath, mapFile);
             Client[] clients = {hostClient, joinerClient};
@@ -408,8 +410,8 @@ final class LanUseMapSettingsGameTest {
                 Assertions.assertEquals(JOINER_COMMANDS, saved.stream().filter(command -> command.getPlayerId() == JOINER_PLAYER).count());
             }
 
-            Assertions.assertEquals(0, hostClient.live.getSyncMismatches(), "the host's checks of the joiner's Syncs");
-            Assertions.assertEquals(0, joinerClient.live.getSyncMismatches(), "the joiner's checks of the host's Syncs");
+            Assertions.assertEquals(0, hostClient.live.getNetworkEvents().getDesyncCount(), "the host's checks of the joiner's Syncs");
+            Assertions.assertEquals(0, joinerClient.live.getNetworkEvents().getDesyncCount(), "the joiner's checks of the host's Syncs");
         }
     }
 }

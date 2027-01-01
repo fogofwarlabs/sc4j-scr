@@ -29,7 +29,7 @@ import java.io.IOException;
  * ({@link UnitAttack}). A bullet flies at the order target of its source; a launch at a point and the removal of a bullet without its hit are
  * not supported. The units of an SC:R game do not enter engine containers ({@link org.fogofwarlabs.sc4j.engine.entity.Unit#isInWorld()}): the
  * native rules decide which unit launches and which unit is a target. The system holds no state and contributes nothing to the state hash: the
- * SC:R game hashes the bullet list with its frame ({@link GameFrame#computeStateHash}). The engine game snapshots the bullets with their pool;
+ * SC:R game hashes the bullet list with its frame ({@link GameFrame#contributeStateHash}). The engine game snapshots the bullets with their pool;
  * this system's snapshot writes the rest of the bullet list, its list state and the references of the bullets ({@link #writeSnapshot}).
  * <p>
  * The bullets move in the bullet step of the world phases ({@link ProjectilePhase#updateBullets}), which the SC:R frame runs in native order;

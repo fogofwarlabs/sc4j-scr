@@ -287,7 +287,7 @@ public final class SpriteEffectPool {
      * @return the allocated slot, or {@code null} when exhausted
      */
     public @Nullable SpriteEffect allocate(boolean initializeLife) {
-        SpriteEffect spriteEffect = this.pool.getFirstFree();
+        SpriteEffect spriteEffect = this.pool.findFirstFree();
 
         if (spriteEffect == null) {
             return null;

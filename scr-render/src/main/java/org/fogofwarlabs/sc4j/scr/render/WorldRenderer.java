@@ -3,10 +3,13 @@ package org.fogofwarlabs.sc4j.scr.render;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
 import org.fogofwarlabs.sc4j.engine.client.render.*;
+import org.fogofwarlabs.sc4j.engine.client.render.sprite.TextureAtlas;
 import org.fogofwarlabs.sc4j.engine.content.registry.ContentDefinition;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet;
 import org.fogofwarlabs.sc4j.engine.resource.texel.TexelFormat;
 import org.fogofwarlabs.sc4j.scr.content.ScrAddedGraphics;
+import org.fogofwarlabs.sc4j.scr.data.color.ColorTables;
+import org.fogofwarlabs.sc4j.scr.data.color.SharedColor;
 import org.fogofwarlabs.sc4j.scr.data.format.image.AnimFile;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
 import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceProvider;
@@ -151,11 +154,19 @@ public final class WorldRenderer implements AutoCloseable {
      * The world color with the shadow composite, gray by the luminance weights of the paused game's palette ({@link PaletteGrayscaleUtils}).
      */
     private static final int MODE_GRAY_COMPOSITE = 13;
+    /**
+     * A plain copy of a texture, gray by the luminance of its colors.
+     */
+    private static final int MODE_GRAY_COPY = 14;
+    /**
+     * A bicubic copy of a texture, gray by the luminance of its colors.
+     */
+    private static final int MODE_GRAY_BICUBIC = 15;
 
     /**
-     * The palette row of the opaque terrain draw, which writes every target pixel.
+     * The palette row of the terrain draw: the screen palette, whose index {@code 0} is transparent and changes no target.
      */
-    private static final int PALETTE_ROW_OPAQUE = -1;
+    private static final int PALETTE_ROW_SCREEN = 0;
     /**
      * The palette row value that marks a shadow quad.
      */
@@ -194,6 +205,13 @@ public final class WorldRenderer implements AutoCloseable {
     private static final int PALETTE_COLOR_BLUE_SHIFT = 16;
 
     /**
+     * The largest factor of {@link #multiplyFrame}, which turns every channel but {@code 0} white, and the blending of a pass that adds the frame
+     * times the drawn colour to itself.
+     */
+    private static final float MAXIMUM_FRAME_FACTOR = 256;
+    private static final @NotNull BlendMode FRAME_GAIN = BlendMode.of(BlendFactor.DESTINATION_COLOR, BlendFactor.ONE);
+
+    /**
      * The mask of an unsigned byte.
      */
     private static final int BYTE_MASK = 0xFF;
@@ -203,7 +221,7 @@ public final class WorldRenderer implements AutoCloseable {
     private static final int WORD_MASK = 0xFFFF;
 
     /**
-     * The side of a texture atlas in texels.
+     * The side of an atlas page in texels.
      */
     private static final int ATLAS_SIZE = 2048;
     /**
@@ -366,6 +384,7 @@ public final class WorldRenderer implements AutoCloseable {
                                                            uniform int shadowRow;
                                                            uniform int shadowStacking;
                                                            uniform int cloakValue;
+                                                           uniform vec4 shadowColor;
                                                            uniform float distortionScale;
                                                            layout(location = 0) out vec4 resultColor;
                                                            layout(location = 1) out vec4 resultEffect;
@@ -402,14 +421,17 @@ public final class WorldRenderer implements AutoCloseable {
                                                            void main() {
                                                                vec4 sampled = texture(imageTexture, sampleCoordinates);
                                                                resultIndex = vec4(0.0);
-                                                               if (indexed == 11 || indexed == 12) {
-                                                                   resultColor = vec4((indexed == 12 ? textureBicubic(imageTexture, sampleCoordinates) : sampled).rgb, 1.0);
+                                                               if (indexed == 11 || indexed == 12 || indexed == 14 || indexed == 15) {
+                                                                   bool bicubic = indexed == 12 || indexed == 15;
+                                                                   resultColor = vec4((bicubic ? textureBicubic(imageTexture, sampleCoordinates) : sampled).rgb, 1.0);
+                                                                   if (indexed >= 14)
+                                                                       resultColor.rgb = vec3(dot(resultColor.rgb, vec3(0.222, 0.707, 0.071)));
                                                                    resultEffect = vec4(0.0);
                                                                    return;
                                                                }
                                                                if (indexed == 2 || indexed == 13) {
                                                                    float shadow = texture(paletteTexture, sampleCoordinates).r;
-                                                                   resultColor = vec4(sampled.rgb * (1.0 - shadow * 0.5), sampled.a);
+                                                                   resultColor = vec4(mix(sampled.rgb, shadowColor.rgb, shadow * 0.5), sampled.a);
                                                                    resultEffect = vec4(0.0);
                                                                    if (indexed == 13) {
                                                                        // The paused game's gray: the palette's luminance weights 0x4D, 0x97 and 0x1C.
@@ -491,9 +513,9 @@ public final class WorldRenderer implements AutoCloseable {
                                                                        // A partly transparent shadow leaves no single palette index; the index stays.
                                                                        resultIndex = vec4(darkIndex, 0.0, 0.0, coverage == 1.0 ? 1.0 : 0.0);
                                                                        if (shadowStacking != 0) {
-                                                                           // Shadow Stacking (sprite_solid_frag.glsl, solid color (0, 0, 0, 0.5), multiply alpha
+                                                                           // Shadow Stacking (sprite_solid_frag.glsl, shadow color at alpha 0.5, multiply alpha
                                                                            // 0): every shadow darkens the color below it by half its sprite alpha.
-                                                                           resultColor = vec4(0.0, 0.0, 0.0, 0.5 * coverage);
+                                                                           resultColor = vec4(shadowColor.rgb, 0.5 * coverage);
                                                                            resultEffect = vec4(0.0);
                                                                        } else {
                                                                            // sprite_effect.glsl SPRITE_SHADOW: the shadow channel at the sprite alpha times the
@@ -518,6 +540,10 @@ public final class WorldRenderer implements AutoCloseable {
 
     private static final class AtlasEntry {
         private final int texture;
+        /**
+         * The place on the atlas, or {@code null} for a frame with a texture of its own.
+         */
+        private final @Nullable TextureAtlas.Place place;
 
         private final int horizontal;
         private final int vertical;
@@ -533,14 +559,14 @@ public final class WorldRenderer implements AutoCloseable {
         private final int opaqueRight;
         private final int opaqueBottom;
 
-        private AtlasEntry(int texture,
-                           int horizontal, int vertical,
+        private AtlasEntry(int texture, @Nullable TextureAtlas.Place place,
                            int width, int height,
                            int opaqueLeft, int opaqueTop, int opaqueRight, int opaqueBottom) {
             this.texture = texture;
+            this.place   = place;
 
-            this.horizontal = horizontal;
-            this.vertical   = vertical;
+            this.horizontal = place != null ? place.getX() : 0;
+            this.vertical   = place != null ? place.getY() : 0;
 
             this.width  = width;
             this.height = height;
@@ -624,29 +650,27 @@ public final class WorldRenderer implements AutoCloseable {
     }
 
     /**
-     * Computes the key of an atlas place size.
+     * Creates the atlas of the palette indices of the tiles and frames of a map, without pages.
      *
-     * @param width  the place width
-     * @param height the place height
-     * @return the key
+     * @param device the device that creates the pages
+     * @return the created {@link TextureAtlas} instance
      */
-    private static long getPlaceKey(int width, int height) {
-        return (long) width << Integer.SIZE | height;
+    private static @NotNull TextureAtlas createAtlas(@NotNull GraphicsDevice device) {
+        return new TextureAtlas(device, TextureSpec.of(ATLAS_SIZE, ATLAS_SIZE, TexelFormat.R8), TextureSampling.NEAREST, 0);
     }
 
     /**
      * Creates an {@link AtlasEntry} instance of pixels at a place: the place and the smallest rectangle holding every nonzero pixel (all of it
      * when none is).
      *
-     * @param texture    the atlas texture
-     * @param horizontal the left of the place in the atlas
-     * @param vertical   the top of the place in the atlas
-     * @param pixels     the row-major palette indices
-     * @param width      the place width
-     * @param height     the place height
+     * @param texture the texture slot of the place's page
+     * @param place   the place
+     * @param pixels  the row-major palette indices, of the place's size
      * @return the created {@link AtlasEntry} instance
      */
-    private static @NotNull AtlasEntry createEntry(int texture, int horizontal, int vertical, byte @NotNull [] pixels, int width, int height) {
+    private static @NotNull AtlasEntry createEntry(int texture, @NotNull TextureAtlas.Place place, byte @NotNull [] pixels) {
+        int width = place.getWidth();
+        int height = place.getHeight();
         int opaqueLeft = width;
         int opaqueTop = height;
         int opaqueRight = 0;
@@ -670,7 +694,7 @@ public final class WorldRenderer implements AutoCloseable {
             opaqueBottom = height;
         }
 
-        return new AtlasEntry(texture, horizontal, vertical, width, height, opaqueLeft, opaqueTop, opaqueRight, opaqueBottom);
+        return new AtlasEntry(texture, place, width, height, opaqueLeft, opaqueTop, opaqueRight, opaqueBottom);
     }
 
     private static int roundUpToPowerOfTwo(int value) {
@@ -721,6 +745,19 @@ public final class WorldRenderer implements AutoCloseable {
         return texture;
     }
 
+    /**
+     * Tests whether an entry of the palette rows is one of the entries {@code 8..15} that a player color remaps. The screen palette row has none.
+     *
+     * @param offset the byte offset of the entry in the palette rows
+     * @return {@code true} if a player color remaps the entry, {@code false} otherwise
+     */
+    private static boolean isRemappedEntry(int offset) {
+        int index = offset % RenderAssets.PALETTE_BYTES / RenderAssets.PALETTE_ENTRY_SIZE;
+
+        return offset >= RenderAssets.PALETTE_BYTES && index >= RenderAssets.REMAP_FIRST_INDEX &&
+               index < RenderAssets.REMAP_FIRST_INDEX + RenderAssets.REMAP_INDEX_COUNT;
+    }
+
     private static int putVertex(float horizontal, float vertical,
                                  float textureHorizontal, float textureVertical,
                                  float red, float green, float blue, float alpha,
@@ -756,6 +793,7 @@ public final class WorldRenderer implements AutoCloseable {
     private final @NotNull IntUniform shadowStackingUniform;
     private final @NotNull IntUniform cloakValueUniform;
     private final @NotNull FloatUniform distortionScaleUniform;
+    private final @NotNull Vector4Uniform shadowColorUniform;
 
     /**
      * The textures the program samples on its image unit, by slot ({@link #NO_TEXTURE} names none). Atlas entries, batches and held quads name
@@ -766,17 +804,28 @@ public final class WorldRenderer implements AutoCloseable {
 
     private final int whiteTexture;
 
+    /**
+     * The colors the world is drawn with and the change counts of their shown and written palettes when the palette rows were last uploaded.
+     */
+    private @NotNull ColorTables colorTables;
+    private long uploadedShownPaletteChange;
+    private long uploadedPaletteChange;
+
     private @Nullable Texture paletteTexture;
     /**
-     * Palette row {@code 0} (RGB, palette index in alpha), the base of the live player rows.
+     * Palette row {@code 0} (RGB, palette index in alpha), the base of the remapping rows and the live player rows outside their remapped entries.
      */
     private byte @Nullable [] basePaletteRow;
+    /**
+     * The palette rows {@code 0..16} the map was loaded with (RGB, palette index in alpha).
+     */
+    private byte @Nullable [] loadedPaletteRows;
     /**
      * The player color rows last uploaded as palette rows {@code 17..28}.
      */
     private final byte @NotNull [] playerColorRows;
     /**
-     * Whether the paused game's gray palette ({@link PaletteGrayscaleUtils}) replaces palette row {@code 0} and the player rows.
+     * Whether the paused game's gray applies ({@link #setPaletteGrayscale}).
      */
     private boolean paletteGrayscale;
 
@@ -784,10 +833,11 @@ public final class WorldRenderer implements AutoCloseable {
     private final int @NotNull [] lightingRowOffsets;
     private final int @NotNull [] lightingRowCounts;
 
+    /**
+     * The atlas of the palette indices of the loaded map's tiles and frames, and the texture slots of its pages in page order.
+     */
+    private @NotNull TextureAtlas atlas;
     private final @NotNull List<Integer> atlasTextures;
-    private int atlasHorizontal;
-    private int atlasVertical;
-    private int atlasRowHeight;
 
     private final @Nullable AtlasEntry @NotNull [] terrainEntries;
     /**
@@ -803,11 +853,10 @@ public final class WorldRenderer implements AutoCloseable {
 
     /**
      * The atlas entries of the frames and of the coverage frames of the override sheets ({@link #setImageSheet}), the one drawn least recently
-     * first, and the atlas places released by them, by size ({@link #getPlaceKey}).
+     * first.
      */
     private final @NotNull SequencedMap<SpriteSheet, AtlasEntry> sheetEntries;
     private final @NotNull SequencedMap<SpriteSheet, AtlasEntry> sheetCoverageMasks;
-    private final @NotNull Map<Long, Deque<AtlasEntry>> releasedSheetPlaces;
     /**
      * The sheet the image draws take their frames from instead of the image's installed graphics, or {@code null}.
      */
@@ -922,6 +971,10 @@ public final class WorldRenderer implements AutoCloseable {
      */
     private boolean sdPresentPending;
     /**
+     * Whether the pending SD present shows the luminance of the frame ({@link #setPaletteGrayscale}); a frame without a world keeps its colors.
+     */
+    private boolean sdPresentGray;
+    /**
      * Whether {@link #finishWorld} leaves an SD frame's present for the caller's interface ({@link #setSdInterfaceDeferred}).
      */
     private boolean sdInterfaceDeferred;
@@ -974,9 +1027,9 @@ public final class WorldRenderer implements AutoCloseable {
      */
     private @Nullable RenderPass pass;
     /**
-     * Whether the draws blend by their alpha ({@link BlendMode#ALPHA}) rather than replace ({@link BlendMode#REPLACE}).
+     * How the draws combine with the draw target.
      */
-    private boolean blending;
+    private @NotNull BlendMode blendMode;
     /**
      * The texture on the palette unit: the palette, or the world's effect target while the world frame is composed.
      */
@@ -1004,6 +1057,7 @@ public final class WorldRenderer implements AutoCloseable {
         this.shadowStackingUniform  = this.program.getIntUniform("shadowStacking");
         this.cloakValueUniform      = this.program.getIntUniform("cloakValue");
         this.distortionScaleUniform = this.program.getFloatUniform("distortionScale");
+        this.shadowColorUniform     = this.program.getVector4Uniform("shadowColor");
 
         this.textureSlots     = new ArrayList<>();
         this.freeTextureSlots = new ArrayDeque<>();
@@ -1016,19 +1070,22 @@ public final class WorldRenderer implements AutoCloseable {
 
         this.whiteTexture = this.addTextureSlot(white);
 
-        this.paletteTexture   = null;
-        this.basePaletteRow   = null;
-        this.playerColorRows  = new byte[SceneRenderer.PLAYER_COLOR_ROWS * RenderAssets.REMAP_INDEX_COUNT];
-        this.paletteGrayscale = false;
+        this.colorTables                = new ColorTables();
+        this.uploadedShownPaletteChange = 0;
+        this.uploadedPaletteChange      = 0;
+
+        this.paletteTexture    = null;
+        this.basePaletteRow    = null;
+        this.loadedPaletteRows = null;
+        this.playerColorRows   = new byte[SceneRenderer.PLAYER_COLOR_ROWS * RenderAssets.REMAP_INDEX_COUNT];
+        this.paletteGrayscale  = false;
 
         this.lightingTexture    = null;
         this.lightingRowOffsets = new int[RenderAssets.LIGHTING_TABLE_NAMES.length];
         this.lightingRowCounts  = new int[RenderAssets.LIGHTING_TABLE_NAMES.length];
 
-        this.atlasTextures   = new ArrayList<>();
-        this.atlasHorizontal = 0;
-        this.atlasVertical   = 0;
-        this.atlasRowHeight  = 0;
+        this.atlas         = createAtlas(device);
+        this.atlasTextures = new ArrayList<>();
 
         this.terrainEntries   = new AtlasEntry[TILE_ID_COUNT];
         this.megatileEntries  = new HashMap<>();
@@ -1039,13 +1096,12 @@ public final class WorldRenderer implements AutoCloseable {
         this.warpFrames       = new LinkedHashMap<>();
         this.coverageMasks    = new HashMap<>();
 
-        this.sheetEntries        = new LinkedHashMap<>();
-        this.sheetCoverageMasks  = new LinkedHashMap<>();
-        this.releasedSheetPlaces = new HashMap<>();
-        this.imageSheet          = null;
+        this.sheetEntries       = new LinkedHashMap<>();
+        this.sheetCoverageMasks = new LinkedHashMap<>();
+        this.imageSheet         = null;
 
         this.assets        = null;
-        this.loadedTileIds = tileIndex -> this.mapTiles[tileIndex];
+        this.loadedTileIds = tileIndex -> tileIndex < this.mapTiles.length ? this.mapTiles[tileIndex] : 0;
         this.mapTiles      = null;
         this.mapWidth      = 0;
         this.mapHeight     = 0;
@@ -1103,6 +1159,7 @@ public final class WorldRenderer implements AutoCloseable {
         this.windowScale             = 0;
 
         this.sdPresentPending    = false;
+        this.sdPresentGray       = false;
         this.sdInterfaceDeferred = false;
 
         this.sdSourceTarget  = null;
@@ -1137,7 +1194,7 @@ public final class WorldRenderer implements AutoCloseable {
 
         this.drawTarget         = null;
         this.pass               = null;
-        this.blending           = true;
+        this.blendMode          = BlendMode.ALPHA;
         this.paletteUnitTexture = null;
 
         this.closed = false;
@@ -1257,14 +1314,31 @@ public final class WorldRenderer implements AutoCloseable {
     }
 
     /**
-     * @return the loaded map width in tiles, or {@code 0} without a map
+     * Sets the size of the map a running game shows, when it differs from the loaded one ({@link #loadMap}): the terrain and the fog cover it, and
+     * the row-major tile indices count with its width. Loading a map sets its size.
+     *
+     * @param width  the map width in tiles
+     * @param height the map height in tiles
+     * @throws IllegalArgumentException if a dimension is not positive
+     */
+    public void setMapSize(int width, int height) {
+        if (width <= 0 || height <= 0) {
+            throw Exceptions.newIllegalArgumentException("A shown map requires positive dimensions: {0} x {1}", width, height);
+        }
+
+        this.mapWidth  = width;
+        this.mapHeight = height;
+    }
+
+    /**
+     * @return the shown map width in tiles ({@link #setMapSize}), or {@code 0} without a map
      */
     public int getMapWidth() {
         return this.mapTiles == null ? 0 : this.mapWidth;
     }
 
     /**
-     * @return the loaded map height in tiles, or {@code 0} without a map
+     * @return the shown map height in tiles ({@link #setMapSize}), or {@code 0} without a map
      */
     public int getMapHeight() {
         return this.mapTiles == null ? 0 : this.mapHeight;
@@ -1335,6 +1409,7 @@ public final class WorldRenderer implements AutoCloseable {
 
     /**
      * Sets the largest world render scale: {@code 1} (one target pixel per map pixel) for the SD graphics, {@code 2} for HD2 and {@code 4} for HD.
+     * The paused game's gray follows the graphics ({@link #setPaletteGrayscale}).
      *
      * @param limit the largest scale, {@code 1}, {@code 2} or {@code 4}
      * @throws IllegalArgumentException if the limit is below {@code 1}
@@ -1344,7 +1419,17 @@ public final class WorldRenderer implements AutoCloseable {
             throw Exceptions.newIllegalArgumentException("Invalid render scale limit: {0}", limit);
         }
 
+        boolean graphicsChanged = (limit == CLASSIC_SCALE_LIMIT) != (this.renderScaleLimit == CLASSIC_SCALE_LIMIT);
+
         this.renderScaleLimit = limit;
+
+        byte[] base = this.basePaletteRow;
+
+        if (graphicsChanged && this.paletteGrayscale && base != null) {
+            this.flush();
+            this.uploadScreenPaletteRows(base);
+            this.uploadPlayerColorRows(base);
+        }
     }
 
     /**
@@ -1375,20 +1460,6 @@ public final class WorldRenderer implements AutoCloseable {
      */
     public boolean isSdPresentPending() {
         return this.sdPresentPending;
-    }
-
-    /**
-     * @return the SD compose target's width in pixels
-     */
-    public int getSdInterfaceWidth() {
-        return this.sdTargetWidth;
-    }
-
-    /**
-     * @return the SD compose target's height in pixels
-     */
-    public int getSdInterfaceHeight() {
-        return this.sdTargetHeight;
     }
 
 
@@ -1498,11 +1569,18 @@ public final class WorldRenderer implements AutoCloseable {
         }
 
         RenderAssets loadedAssets = RenderAssets.load(resources, content, tileset);
+        ColorTables loadedColors = new ColorTables();
+
+        loadedColors.load(resources, tileset);
 
         this.flush();
         this.clearMap();
 
         try {
+            this.colorTables                = loadedColors;
+            this.uploadedShownPaletteChange = loadedColors.getShownPaletteChangeCount();
+            this.uploadedPaletteChange      = loadedColors.getPaletteChangeCount();
+
             this.uploadPalette(loadedAssets);
             this.uploadLightingTables(loadedAssets);
 
@@ -1554,7 +1632,8 @@ public final class WorldRenderer implements AutoCloseable {
                          paletteColors, colorRows.length,
                          SceneRenderer.PLAYER_COLOR_ROWS * RenderAssets.PALETTE_BYTES);
 
-        this.basePaletteRow = Arrays.copyOf(colorRows, RenderAssets.PALETTE_BYTES);
+        this.basePaletteRow    = Arrays.copyOf(colorRows, RenderAssets.PALETTE_BYTES);
+        this.loadedPaletteRows = colorRows;
         // A new map's palette starts as loaded (a pause of the previous game does not carry over).
         this.paletteGrayscale = false;
 
@@ -1691,7 +1770,7 @@ public final class WorldRenderer implements AutoCloseable {
         RenderTarget target = this.getWorldTarget();
 
         this.drawTarget         = target;
-        this.blending           = true;
+        this.blendMode          = BlendMode.ALPHA;
         this.paletteUnitTexture = this.paletteTexture;
 
         // Clears the world target to black before drawing terrain.
@@ -1705,6 +1784,9 @@ public final class WorldRenderer implements AutoCloseable {
         this.framebufferUniform.set(targetWidth, targetHeight);
         this.shadowRowUniform.set(this.lightingRowOffsets[RenderAssets.LIGHTING_TABLE_NAMES.length - 1] + SHADOW_LIGHTING_ROW);
         this.shadowStackingUniform.set(this.shadowStacking ? 1 : 0);
+        this.shadowColorUniform.set(this.colorTables.getSharedChannel(SharedColor.BLACK, ColorTables.RED),
+                                    this.colorTables.getSharedChannel(SharedColor.BLACK, ColorTables.GREEN),
+                                    this.colorTables.getSharedChannel(SharedColor.BLACK, ColorTables.BLUE), 1);
     }
 
     /**
@@ -1886,7 +1968,7 @@ public final class WorldRenderer implements AutoCloseable {
 
                 this.selectTexture(entry.texture, MODE_PALETTE);
 
-                // Palette index 0 changes no target except in the opaque terrain draw: creep edges write only within the frame's nonzero pixels.
+                // Palette index 0 changes no target: creep edges write only within the frame's nonzero pixels.
                 this.markIndicesChanged(horizontal, vertical, horizontal + entry.width * this.scale, vertical + entry.height * this.scale);
 
                 float terrainTextureLeft = (float) entry.horizontal / ATLAS_SIZE;
@@ -1895,7 +1977,7 @@ public final class WorldRenderer implements AutoCloseable {
                 this.appendQuad(horizontal, vertical, horizontal + entry.width * this.scale, vertical + entry.height * this.scale,
                                 terrainTextureLeft, (float) entry.vertical / ATLAS_SIZE,
                                 terrainTextureRight, (float) (entry.vertical + entry.height) / ATLAS_SIZE,
-                                this.entryColor, PALETTE_ROW_OPAQUE);
+                                this.entryColor, PALETTE_ROW_SCREEN);
 
                 if (TerrainTileset.isCreepTile(tileId)) {
                     continue;
@@ -2119,22 +2201,14 @@ public final class WorldRenderer implements AutoCloseable {
         }
 
         if (entries.size() >= MAXIMUM_SHEET_FRAMES) {
-            AtlasEntry released = entries.pollFirstEntry().getValue();
+            TextureAtlas.Place released = entries.pollFirstEntry().getValue().place;
 
-            this.releasedSheetPlaces.computeIfAbsent(getPlaceKey(released.width, released.height), key -> new ArrayDeque<>()).push(released);
+            if (released != null) {
+                this.atlas.release(released);
+            }
         }
 
-        Deque<AtlasEntry> places = this.releasedSheetPlaces.get(getPlaceKey(frame.getWidth(), frame.getHeight()));
-
-        if (places == null || places.isEmpty()) {
-            entry = this.uploadFrame(pixels, frame.getWidth(), frame.getHeight());
-        } else {
-            AtlasEntry place = places.pop();
-
-            entry = createEntry(place.texture, place.horizontal, place.vertical, pixels, place.width, place.height);
-            this.replaceFrame(entry, pixels);
-        }
-
+        entry = this.uploadFrame(pixels, frame.getWidth(), frame.getHeight());
         entries.put(sheet, entry);
 
         this.batchTexture = 0;
@@ -2143,38 +2217,84 @@ public final class WorldRenderer implements AutoCloseable {
     }
 
     /**
-     * Copies the palette a player color draws with: the screen palette with indices {@code 8..15} remapped by the player color's row, the live row
-     * of a player color {@link SceneRenderer#PLAYER_COLOR}{@code + player}.
+     * @return the colors the world is drawn with: those of the last {@link #setColorTables}, else the start colors of the loaded map's tileset
+     */
+    public @NotNull ColorTables getColorTables() {
+        return this.colorTables;
+    }
+
+    /**
+     * Copies the palette a player color draws with: the shown palette with indices {@code 8..15} remapped by the player color's row into the written
+     * palette ({@link ColorTables#getPaletteDword}), the live row of a player color {@link SceneRenderer#PLAYER_COLOR}{@code + player}. For the
+     * other player colors, the entries of the color cycles outside the remapped indices keep the colors the map was loaded with.
      *
      * @param playerColor the player color index {@code 0..15}, or {@link SceneRenderer#PLAYER_COLOR}{@code + player}
      * @return the {@link RenderAssets#PALETTE_ENTRIES} entries of {@link RenderAssets#PALETTE_ENTRY_SIZE} bytes, red, green and blue first, or {@code null} before a map is loaded
      */
     public byte @Nullable [] copyPlayerColorPalette(int playerColor) {
-        RenderAssets loadedAssets = this.assets;
+        if (playerColor < SceneRenderer.PLAYER_COLOR) {
+            return this.copyFixedPaletteRow(Math.clamp(playerColor, 0, RenderAssets.REMAP_ROWS - 1) + 1);
+        }
+
         byte[] base = this.basePaletteRow;
 
-        if (loadedAssets == null || base == null) {
+        if (this.assets == null || base == null) {
             return null;
         }
 
-        if (playerColor < SceneRenderer.PLAYER_COLOR) {
-            int row = Math.clamp(playerColor, 0, RenderAssets.REMAP_ROWS - 1) + 1;
-
-            return Arrays.copyOfRange(loadedAssets.copyPalette(), row * RenderAssets.PALETTE_BYTES, (row + 1) * RenderAssets.PALETTE_BYTES);
-        }
-
+        byte[] written = this.copyWrittenPalette();
         int player = Math.min(playerColor - SceneRenderer.PLAYER_COLOR, SceneRenderer.PLAYER_COLOR_ROWS - 1);
         byte[] row = base.clone();
 
         for (int index = 0; index < RenderAssets.REMAP_INDEX_COUNT; index++) {
             int remapped = this.playerColorRows[player * RenderAssets.REMAP_INDEX_COUNT + index] & BYTE_MASK;
 
-            System.arraycopy(base, remapped * RenderAssets.PALETTE_ENTRY_SIZE,
+            System.arraycopy(written, remapped * RenderAssets.PALETTE_ENTRY_SIZE,
                              row, (RenderAssets.REMAP_FIRST_INDEX + index) * RenderAssets.PALETTE_ENTRY_SIZE,
                              RenderAssets.PALETTE_FOURTH);
         }
 
         return row;
+    }
+
+    /**
+     * Copies the palette the terrain draws with: the shown palette, whose entries of the color cycles keep the colors the map was loaded with.
+     *
+     * @return the {@link RenderAssets#PALETTE_ENTRIES} entries of {@link RenderAssets#PALETTE_ENTRY_SIZE} bytes, red, green and blue first, or {@code null} before a map is loaded
+     */
+    public byte @Nullable [] copyTerrainPalette() {
+        return this.copyFixedPaletteRow(0);
+    }
+
+    /**
+     * Copies a palette row without the color cycles: its remapped entries in the colors of the written palette, the other entries in the colors of
+     * the shown palette, or in the colors the map was loaded with if they belong to a color cycle.
+     *
+     * @param row the palette row: {@code 0} for the screen palette, {@code 1..16} for a remapping row
+     * @return the entries of the row, or {@code null} before a map is loaded
+     */
+    private byte @Nullable [] copyFixedPaletteRow(int row) {
+        byte[] base = this.basePaletteRow;
+        byte[] loadedRows = this.loadedPaletteRows;
+
+        if (this.assets == null || base == null || loadedRows == null) {
+            return null;
+        }
+
+        byte[] written = this.copyWrittenPalette();
+        int start = row * RenderAssets.PALETTE_BYTES;
+        byte[] colors = Arrays.copyOfRange(loadedRows, start, start + RenderAssets.PALETTE_BYTES);
+
+        for (int offset = 0; offset < colors.length; offset += RenderAssets.PALETTE_ENTRY_SIZE) {
+            int shown = colors[offset + RenderAssets.PALETTE_FOURTH] & BYTE_MASK;
+            boolean remapped = isRemappedEntry(start + offset);
+
+            if (remapped || !this.colorTables.isCyclingEntry(shown)) {
+                System.arraycopy(remapped ? written : base, shown * RenderAssets.PALETTE_ENTRY_SIZE, colors, offset, RenderAssets.PALETTE_FOURTH);
+            }
+        }
+
+        return colors;
     }
 
     /**
@@ -2203,10 +2323,10 @@ public final class WorldRenderer implements AutoCloseable {
     }
 
     /**
-     * Sets whether the paused game's gray applies: the screen palette and the player rows are gray while retaining remapping indices, so every
-     * drawing from the palette is gray; with a render scale limit above {@code 1} (the HD graphics) the world frame is also composed gray, so the
-     * terrain, units, effects and fog drawn in direct colors are gray too. The interface art drawn in direct colors keeps its colors. Loading a
-     * map clears it.
+     * Sets whether the paused game's gray applies: the entries of the screen palette are gray ({@link PaletteGrayscaleUtils}) while retaining
+     * remapping indices. With render scale limit {@code 1} (the SD graphics) the player colors keep their colors in the palette and the SD
+     * present shows the luminance of the whole frame, world and interface. With a greater limit (the HD graphics) the player colors are gray in
+     * the palette too and the world frame is composed gray; the interface art drawn in direct colors keeps its colors. Loading a map clears it.
      *
      * @param grayscale whether the gray applies
      */
@@ -2219,29 +2339,37 @@ public final class WorldRenderer implements AutoCloseable {
 
         this.flush();
         this.paletteGrayscale = grayscale;
-        this.uploadScreenPaletteRow(base);
+        this.uploadScreenPaletteRows(base);
         this.uploadPlayerColorRows(base);
     }
 
     /**
-     * Sets screen palette RGB colors and updates the player rows, retaining any active grayscale conversion.
+     * Sets the colors the world is drawn with and uploads the palette rows if a palette changed since the last upload, retaining any active
+     * grayscale conversion. The world shows the shown palette, and the player colors the written palette ({@link ColorTables#getPaletteDword}).
+     * The caller calls it before each frame. Before a map is loaded it changes nothing.
      *
-     * @param colors the {@code 256} packed {@code 0x00BBGGRR} colors
+     * @param colors the colors of the shown game
      */
-    public void setPaletteColors(int @NotNull [] colors) {
+    public void setColorTables(@NotNull ColorTables colors) {
         byte[] base = this.basePaletteRow;
 
-        if (base == null) {
+        if (base == null || colors == this.colorTables && colors.getShownPaletteChangeCount() == this.uploadedShownPaletteChange &&
+                            colors.getPaletteChangeCount() == this.uploadedPaletteChange) {
             return;
         }
 
-        boolean changed = false;
+        boolean changed = colors != this.colorTables || colors.getPaletteChangeCount() != this.uploadedPaletteChange;
 
-        for (int index = 0; index < RenderAssets.PALETTE_ENTRIES && index < colors.length; index++) {
+        this.colorTables                = colors;
+        this.uploadedShownPaletteChange = colors.getShownPaletteChangeCount();
+        this.uploadedPaletteChange      = colors.getPaletteChangeCount();
+
+        for (int index = 0; index < RenderAssets.PALETTE_ENTRIES; index++) {
             int offset = index * RenderAssets.PALETTE_ENTRY_SIZE;
-            byte red = (byte) colors[index];
-            byte green = (byte) (colors[index] >> PALETTE_COLOR_GREEN_SHIFT);
-            byte blue = (byte) (colors[index] >> PALETTE_COLOR_BLUE_SHIFT);
+            int color = colors.getShownPaletteDword(index);
+            byte red = (byte) color;
+            byte green = (byte) (color >> PALETTE_COLOR_GREEN_SHIFT);
+            byte blue = (byte) (color >> PALETTE_COLOR_BLUE_SHIFT);
 
             if (base[offset] == red && base[offset + RenderAssets.PALETTE_GREEN] == green && base[offset + RenderAssets.PALETTE_BLUE] == blue) {
                 continue;
@@ -2259,22 +2387,71 @@ public final class WorldRenderer implements AutoCloseable {
         }
 
         this.flush();
-        this.uploadScreenPaletteRow(base);
+        this.uploadScreenPaletteRows(base);
         this.uploadPlayerColorRows(base);
     }
 
-    private void uploadScreenPaletteRow(byte @NotNull [] base) {
-        Texture palette = this.paletteTexture;
+    /**
+     * Copies the written palette ({@link ColorTables#getPaletteDword}), whose colors the remapped entries of the player colors show.
+     *
+     * @return the {@link RenderAssets#PALETTE_ENTRIES} entries of {@link RenderAssets#PALETTE_ENTRY_SIZE} bytes, red, green and blue first
+     */
+    private byte @NotNull [] copyWrittenPalette() {
+        byte[] written = new byte[RenderAssets.PALETTE_BYTES];
 
-        if (palette != null) {
-            byte[] row = this.paletteGrayscale ? PaletteGrayscaleUtils.apply(base) : base;
+        for (int index = 0; index < RenderAssets.PALETTE_ENTRIES; index++) {
+            int offset = index * RenderAssets.PALETTE_ENTRY_SIZE;
+            int color = this.colorTables.getPaletteDword(index);
 
-            palette.write(0, 0, RenderAssets.PALETTE_ENTRIES, 1, ByteBuffer.wrap(row));
+            written[offset]                              = (byte) color;
+            written[offset + RenderAssets.PALETTE_GREEN] = (byte) (color >> PALETTE_COLOR_GREEN_SHIFT);
+            written[offset + RenderAssets.PALETTE_BLUE]  = (byte) (color >> PALETTE_COLOR_BLUE_SHIFT);
         }
+
+        return written;
+    }
+
+    /**
+     * Copies the written palette ({@link #copyWrittenPalette}) as the player colors are drawn: gray with the HD graphics of a paused game
+     * ({@link #setPaletteGrayscale}).
+     */
+    private byte @NotNull [] copyDrawnWrittenPalette() {
+        byte[] written = this.copyWrittenPalette();
+
+        return this.paletteGrayscale && this.renderScaleLimit > CLASSIC_SCALE_LIMIT ? PaletteGrayscaleUtils.apply(written) : written;
+    }
+
+    /**
+     * Uploads the screen palette row and the remapping rows {@code 1..16}: their remapped entries in the colors of the written palette, the other
+     * entries in the colors of the screen palette.
+     *
+     * @param loadedBase the screen palette row
+     */
+    private void uploadScreenPaletteRows(byte @NotNull [] loadedBase) {
+        Texture palette = this.paletteTexture;
+        byte[] loadedRows = this.loadedPaletteRows;
+
+        if (palette == null || loadedRows == null) {
+            return;
+        }
+
+        byte[] base = this.paletteGrayscale ? PaletteGrayscaleUtils.apply(loadedBase) : loadedBase;
+        byte[] written = this.copyDrawnWrittenPalette();
+        byte[] rows = loadedRows.clone();
+
+        for (int offset = 0; offset < rows.length; offset += RenderAssets.PALETTE_ENTRY_SIZE) {
+            int shown = rows[offset + RenderAssets.PALETTE_FOURTH] & BYTE_MASK;
+            byte[] colors = isRemappedEntry(offset) ? written : base;
+
+            System.arraycopy(colors, shown * RenderAssets.PALETTE_ENTRY_SIZE, rows, offset, RenderAssets.PALETTE_FOURTH);
+        }
+
+        palette.write(0, 0, RenderAssets.PALETTE_ENTRIES, RenderAssets.PALETTE_ROWS, ByteBuffer.wrap(rows));
     }
 
     private void uploadPlayerColorRows(byte @NotNull [] loadedBase) {
         byte[] base = this.paletteGrayscale ? PaletteGrayscaleUtils.apply(loadedBase) : loadedBase;
+        byte[] written = this.copyDrawnWrittenPalette();
         byte[] rows = this.playerColorRows;
         byte[] upload = new byte[SceneRenderer.PLAYER_COLOR_ROWS * RenderAssets.PALETTE_BYTES];
         Texture palette = this.paletteTexture;
@@ -2286,7 +2463,7 @@ public final class WorldRenderer implements AutoCloseable {
                 int remapped = rows[player * RenderAssets.REMAP_INDEX_COUNT + index] & BYTE_MASK;
                 int target = (RenderAssets.REMAP_FIRST_INDEX + index) * RenderAssets.PALETTE_ENTRY_SIZE;
 
-                System.arraycopy(base, remapped * RenderAssets.PALETTE_ENTRY_SIZE, row, target, RenderAssets.PALETTE_FOURTH);
+                System.arraycopy(written, remapped * RenderAssets.PALETTE_ENTRY_SIZE, row, target, RenderAssets.PALETTE_FOURTH);
                 row[target + RenderAssets.PALETTE_FOURTH] = (byte) remapped;
             }
 
@@ -2385,7 +2562,7 @@ public final class WorldRenderer implements AutoCloseable {
 
             int texture = this.addTextureSlot(warp);
 
-            entry = new AtlasEntry(texture, 0, 0, frame.getWidth(), frame.getHeight(), 0, 0, frame.getWidth(), frame.getHeight());
+            entry = new AtlasEntry(texture, null, frame.getWidth(), frame.getHeight(), 0, 0, frame.getWidth(), frame.getHeight());
             this.warpFrames.put(key, entry);
 
             this.batchTexture = 0;
@@ -2659,7 +2836,7 @@ public final class WorldRenderer implements AutoCloseable {
      */
     public void endExternalWorldPass() {
         this.drawTarget         = this.worldTarget;
-        this.blending           = true;
+        this.blendMode          = BlendMode.ALPHA;
         this.paletteUnitTexture = this.paletteTexture;
         this.worldClipped       = false;
         this.batchTexture       = NO_TEXTURE;
@@ -2699,7 +2876,7 @@ public final class WorldRenderer implements AutoCloseable {
 
         this.flush();
         this.drawTarget   = this.device.getWindowTarget();
-        this.blending     = false;
+        this.blendMode    = BlendMode.REPLACE;
         this.worldClipped = false;
 
         // Restores the window viewport for screen-space overlays and interface drawing.
@@ -2717,6 +2894,7 @@ public final class WorldRenderer implements AutoCloseable {
             this.resolveClassicWorld();
             this.composeSd();
             this.sdPresentPending = true;
+            this.sdPresentGray    = this.paletteGrayscale;
 
             if (!this.sdInterfaceDeferred) {
                 this.presentSd();
@@ -2728,7 +2906,7 @@ public final class WorldRenderer implements AutoCloseable {
             this.flush();
         }
 
-        this.blending           = true;
+        this.blendMode          = BlendMode.ALPHA;
         this.paletteUnitTexture = this.paletteTexture;
 
         this.batchTexture  = 0;
@@ -2738,7 +2916,7 @@ public final class WorldRenderer implements AutoCloseable {
     /**
      * Returns the SD compose target for the caller's interface drawing before presentation.
      *
-     * @return the target, {@link #getSdInterfaceWidth} by {@link #getSdInterfaceHeight} pixels
+     * @return the target
      * @throws IllegalStateException if no SD present is pending
      */
     public @NotNull RenderTarget beginSdInterface() {
@@ -2757,7 +2935,7 @@ public final class WorldRenderer implements AutoCloseable {
      *
      * @param windowWidth  the window framebuffer width
      * @param windowHeight the window framebuffer height
-     * @return the target, {@link #getSdInterfaceWidth} by {@link #getSdInterfaceHeight} pixels
+     * @return the target
      * @throws IllegalStateException if the renderer is closed or the window dimensions are invalid
      */
     public @NotNull RenderTarget beginSdFrame(int windowWidth, int windowHeight) {
@@ -2781,6 +2959,7 @@ public final class WorldRenderer implements AutoCloseable {
         clearPass.end();
 
         this.sdPresentPending = true;
+        this.sdPresentGray    = false;
 
         return target;
     }
@@ -2809,17 +2988,67 @@ public final class WorldRenderer implements AutoCloseable {
 
         this.flush();
         this.drawTarget   = this.device.getWindowTarget();
-        this.blending     = false;
+        this.blendMode    = BlendMode.REPLACE;
         this.worldClipped = false;
         this.framebufferUniform.set(this.framebufferWidth, this.framebufferHeight);
 
         this.presentComposedClassicWorld();
 
-        this.blending           = true;
+        this.blendMode          = BlendMode.ALPHA;
         this.paletteUnitTexture = this.paletteTexture;
 
         this.batchTexture     = 0;
         this.sdPresentPending = false;
+    }
+
+    /**
+     * Multiplies the drawn window frame by {@link SharedColor#WHITE} without its alpha. A channel below {@code 0} counts as {@code 0}, one above
+     * {@value #MAXIMUM_FRAME_FACTOR} as {@value #MAXIMUM_FRAME_FACTOR}. The caller calls it after everything of the frame is drawn.
+     */
+    public void multiplyFrame() {
+        float red = this.getFrameFactor(ColorTables.RED);
+        float green = this.getFrameFactor(ColorTables.GREEN);
+        float blue = this.getFrameFactor(ColorTables.BLUE);
+
+        if (red == 1 && green == 1 && blue == 1) {
+            return;
+        }
+
+        this.flush();
+        this.drawTarget = this.device.getWindowTarget();
+        this.framebufferUniform.set(this.framebufferWidth, this.framebufferHeight);
+
+        // A pass multiplies each channel by at most two.
+        this.blendMode = FRAME_GAIN;
+
+        while (red > 1 || green > 1 || blue > 1) {
+            float redGain = Math.clamp(red - 1, 0, 1);
+            float greenGain = Math.clamp(green - 1, 0, 1);
+            float blueGain = Math.clamp(blue - 1, 0, 1);
+
+            this.fillFrame(redGain, greenGain, blueGain);
+
+            red /= 1 + redGain;
+            green /= 1 + greenGain;
+            blue /= 1 + blueGain;
+        }
+
+        this.blendMode = BlendMode.MULTIPLY;
+        this.fillFrame(red, green, blue);
+
+        this.blendMode = BlendMode.ALPHA;
+    }
+
+    private float getFrameFactor(int channel) {
+        return Math.clamp(this.colorTables.getSharedChannel(SharedColor.WHITE, channel), 0, MAXIMUM_FRAME_FACTOR);
+    }
+
+    private void fillFrame(float red, float green, float blue) {
+        int color = Math.round(red * BYTE_MASK) << 3 * Byte.SIZE | Math.round(green * BYTE_MASK) << 2 * Byte.SIZE |
+                    Math.round(blue * BYTE_MASK) << Byte.SIZE | BYTE_MASK;
+
+        this.fillRectangle(0, 0, this.framebufferWidth, this.framebufferHeight, color);
+        this.flush();
     }
 
     /**
@@ -3175,7 +3404,7 @@ public final class WorldRenderer implements AutoCloseable {
      */
     private void composeSd() {
         this.bindSdCompose(this.sdSourceWidth * SD_COMPOSE_SCALE, this.sdSourceHeight * SD_COMPOSE_SCALE);
-        this.blending = false;
+        this.blendMode = BlendMode.REPLACE;
         this.framebufferUniform.set(this.sdTargetWidth, this.sdTargetHeight);
 
         TextureSampling filter = this.sdFilterMode >= SD_FILTER_LINEAR_COMPOSE ? TextureSampling.LINEAR : TextureSampling.NEAREST;
@@ -3262,7 +3491,13 @@ public final class WorldRenderer implements AutoCloseable {
 
         requireTexture(this.sdTexture).setSampling(filter);
         this.batchTexture = NO_TEXTURE;
-        this.selectTexture(this.sdSlot, this.sdFilterMode == SD_FILTER_BICUBIC ? MODE_BICUBIC : MODE_COPY);
+
+        if (this.sdFilterMode == SD_FILTER_BICUBIC) {
+            this.selectTexture(this.sdSlot, this.sdPresentGray ? MODE_GRAY_BICUBIC : MODE_BICUBIC);
+        } else {
+            this.selectTexture(this.sdSlot, this.sdPresentGray ? MODE_GRAY_COPY : MODE_COPY);
+        }
+
         this.appendQuad(0, 0, this.framebufferWidth, this.framebufferHeight, 0, 1, 1, 0, OPAQUE_WHITE, 0);
         this.flush();
     }
@@ -3315,35 +3550,32 @@ public final class WorldRenderer implements AutoCloseable {
         this.batchTexture = 0;
     }
 
+    /**
+     * Uploads pixels to a place of the atlas.
+     *
+     * @param pixels the row-major palette indices
+     * @param width  the width in pixels
+     * @param height the height in pixels
+     * @return the atlas entry of the pixels
+     * @throws IOException if the pixels do not fit an atlas page
+     */
     private @NotNull AtlasEntry uploadFrame(byte @NotNull [] pixels, int width, int height) throws IOException {
-        if (width <= 0 || height <= 0 || width > ATLAS_SIZE || height > ATLAS_SIZE) {
+        TextureAtlas.Place place = width > 0 && height > 0 ? this.atlas.allocate(width, height) : null;
+
+        if (place == null) {
             throw Exceptions.newIOException("Sprite dimensions exceed the texture atlas: {0} by {1}", width, height);
         }
 
-        if (this.atlasHorizontal + width > ATLAS_SIZE) {
-            this.atlasHorizontal = 0;
-            this.atlasVertical += this.atlasRowHeight;
-            this.atlasRowHeight  = 0;
-        }
+        Texture page = place.getPage();
+        int pageIndex = this.atlas.getPages().indexOf(page);
 
-        if (this.atlasTextures.isEmpty() || this.atlasVertical + height > ATLAS_SIZE) {
-            Texture page = this.device.createTexture(ATLAS_SIZE, ATLAS_SIZE, TexelFormat.R8, TextureSampling.NEAREST);
-
+        if (pageIndex == this.atlasTextures.size()) {
             this.atlasTextures.add(this.addTextureSlot(page));
-            this.atlasHorizontal = 0;
-            this.atlasVertical   = 0;
-            this.atlasRowHeight  = 0;
         }
 
-        int texture = this.atlasTextures.getLast();
-        AtlasEntry entry = createEntry(texture, this.atlasHorizontal, this.atlasVertical, pixels, width, height);
+        page.write(place.getX(), place.getY(), width, height, ByteBuffer.wrap(pixels));
 
-        this.getSlotTexture(texture).write(entry.horizontal, entry.vertical, width, height, ByteBuffer.wrap(pixels));
-
-        this.atlasHorizontal += width;
-        this.atlasRowHeight = Math.max(this.atlasRowHeight, height);
-
-        return entry;
+        return createEntry(this.atlasTextures.get(pageIndex), place, pixels);
     }
 
     private void setWorldClipped(boolean clipped) {
@@ -3449,7 +3681,7 @@ public final class WorldRenderer implements AutoCloseable {
         }
 
         current = this.device.beginPass(target);
-        current.setBlendMode(this.blending ? BlendMode.ALPHA : BlendMode.REPLACE);
+        current.setBlendMode(this.blendMode);
 
         if (this.worldClipped) {
             current.setScissor(0, 0, this.viewWidth, this.viewHeight);
@@ -3479,7 +3711,7 @@ public final class WorldRenderer implements AutoCloseable {
     /**
      * Gives a texture a slot ({@link #textureSlots}).
      *
-     * @param texture the texture, closed with its slot
+     * @param texture the texture, closed with its slot ({@link #closeTextureSlot}); a page of the atlas is closed by the atlas
      * @return the slot
      */
     private int addTextureSlot(@NotNull Texture texture) {
@@ -3517,10 +3749,24 @@ public final class WorldRenderer implements AutoCloseable {
      * @param slot the slot
      */
     private void closeTextureSlot(int slot) {
+        Texture texture = this.freeTextureSlot(slot);
+
+        if (texture != null) {
+            texture.close();
+        }
+    }
+
+    /**
+     * Frees a slot without closing its texture; {@link #NO_TEXTURE} frees nothing.
+     *
+     * @param slot the slot
+     * @return the texture of the slot, or {@code null} if the slot holds none
+     */
+    private @Nullable Texture freeTextureSlot(int slot) {
         Texture texture = this.textureSlots.get(slot);
 
         if (texture == null) {
-            return;
+            return null;
         }
 
         this.textureSlots.set(slot, null);
@@ -3530,7 +3776,7 @@ public final class WorldRenderer implements AutoCloseable {
             this.batchTexture = NO_TEXTURE;
         }
 
-        texture.close();
+        return texture;
     }
 
     private void clearMap() {
@@ -3544,17 +3790,15 @@ public final class WorldRenderer implements AutoCloseable {
         this.coverageMasks.clear();
         this.sheetEntries.clear();
         this.sheetCoverageMasks.clear();
-        this.releasedSheetPlaces.clear();
 
-        for (int index = this.atlasTextures.size() - 1; index >= 0; index--) {
-            int texture = this.atlasTextures.get(index);
-
-            IgnoreException.execute(
-                    () -> this.closeTextureSlot(texture)
-            );
+        for (int texture : this.atlasTextures) {
+            this.freeTextureSlot(texture);
         }
 
         this.atlasTextures.clear();
+        this.atlas.close();
+
+        this.atlas = createAtlas(this.device);
 
         Texture lighting = this.lightingTexture;
         Texture palette = this.paletteTexture;
@@ -3584,10 +3828,7 @@ public final class WorldRenderer implements AutoCloseable {
         this.megatileEntries.clear();
         this.megatilePictures.clear();
 
-        this.batchTexture    = 0;
-        this.atlasRowHeight  = 0;
-        this.atlasVertical   = 0;
-        this.atlasHorizontal = 0;
+        this.batchTexture = 0;
     }
 
 

@@ -1,5 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.sprite.script;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
+import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
@@ -9,6 +11,7 @@ import org.fogofwarlabs.sc4j.scr.game.sprite.SpriteScenario;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.fogofwarlabs.sc4j.scr.game.terrain.GameMap;
+import org.fogofwarlabs.sc4j.scr.game.test.StateHashTestUtils;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitPool;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitPoolScenario;
@@ -229,10 +232,6 @@ final class IscriptUnitEffectsTest {
      * The top speed that {@code setflspeed 0} writes.
      */
     private static final int SET_TOP_SPEED = 0;
-    /**
-     * The initial state hash of the unit hash comparison.
-     */
-    private static final int INITIAL_HASH = 0;
 
     /**
      * The program counter advance over {@code setspawnframe 20} and {@code wait 1}.
@@ -295,7 +294,7 @@ final class IscriptUnitEffectsTest {
 
     @BeforeAll
     static void loadGameData() throws IOException {
-        gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute());
+        gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute());
 
         byte[] script = gameData.readInstalledFile(ISCRIPT_FILE);
 
@@ -318,6 +317,10 @@ final class IscriptUnitEffectsTest {
         if (gameData != null) {
             gameData.close();
         }
+    }
+
+    private static long computeUnitHash(@NotNull Game game) {
+        return StateHashTestUtils.compute(game.getEngineGame().getPool(Unit.KIND)::contributeStateHash, StateScope.SHARED);
     }
 
     private static @NotNull Unit createUnit(@NotNull Game game, int horizontalPosition, int verticalPosition) {
@@ -501,7 +504,7 @@ final class IscriptUnitEffectsTest {
 
             image.setProgramCounter(repeatAttackOffset);
 
-            long initialHash = unit.computeStateHash(INITIAL_HASH);
+            long initialHash = computeUnitHash(game);
 
             Assertions.assertTrue(game.getIscriptExecutor().execute(image, sprite, unit));
 
@@ -510,7 +513,7 @@ final class IscriptUnitEffectsTest {
             Assertions.assertEquals(REMAINING_WAIT, image.getWait());
 
             if ((movementFlags & REPEAT_ATTACK_FLAG) == 0) {
-                Assertions.assertEquals(initialHash, unit.computeStateHash(INITIAL_HASH), "without the repeat attack flag the unit is unchanged");
+                Assertions.assertEquals(initialHash, computeUnitHash(game), "without the repeat attack flag the unit is unchanged");
             }
 
             Assertions.assertEquals(TOP_SPEED, unit.getTopSpeed());

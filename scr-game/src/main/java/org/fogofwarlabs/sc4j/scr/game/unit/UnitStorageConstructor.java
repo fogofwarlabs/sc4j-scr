@@ -582,7 +582,7 @@ public final class UnitStorageConstructor {
 
             for (int row = 0; row < height; row++) {
                 for (int column = 0; column < width; column++) {
-                    if (position < 0 || position >= tileCount) {
+                    if (!map.isResized() && (position < 0 || position >= tileCount)) {
                         throw Exceptions.newUnsupportedOperationException("Occupancy registration reaches tile {0} outside the terrain tile flags.",
                                                                           Integer.toUnsignedString(position));
                     }

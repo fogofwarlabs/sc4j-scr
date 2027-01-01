@@ -285,25 +285,6 @@ public final class ComputerSpells {
         return found != null ? found : fallback[0];
     }
 
-    /**
-     * Returns the energy cost of an order: the techdata energy of the order's technology shifted by eight, or zero
-     * without one.
-     *
-     * @param game  the game
-     * @param order the order
-     * @return the energy cost in the fixed-point energy unit, at most {@code 0xFFFF}
-     * @throws NullPointerException if the world was built without game data
-     */
-    static int getOrderEnergyCost(@NotNull Game game, int order) {
-        int technology = game.requireGameData().getOrderTypes().getTechnology(order);
-
-        if (technology >= ScrTechIds.NONE) {
-            return 0;
-        }
-
-        return game.requireGameData().getTechTypes().getEnergyCost(technology) << FIXED_POINT_FRACTION_BITS & WORD_MASK;
-    }
-
 
     private final @NotNull ComputerPlayerPhase phase;
     private final @NotNull Game game;
@@ -336,7 +317,7 @@ public final class ComputerSpells {
      * Returns whether the caster has the order's energy and may use the technology.
      */
     private boolean canCast(int order, int technology) {
-        if (!this.game.getUnitEnergy().hasEnergy(this.caster, getOrderEnergyCost(this.game, order))) {
+        if (!this.game.getUnitEnergy().hasEnergy(this.caster, UnitEnergy.getOrderCost(this.game.requireGameData(), order))) {
             return false;
         }
 
@@ -738,7 +719,8 @@ public final class ComputerSpells {
             return result == CAST;
         }
 
-        int cost = getOrderEnergyCost(this.game, ScrOrderIds.CAST_MAELSTROM) + getOrderEnergyCost(this.game, ScrOrderIds.CAST_MIND_CONTROL);
+        int cost = UnitEnergy.getOrderCost(this.game.requireGameData(), ScrOrderIds.CAST_MAELSTROM) +
+                   UnitEnergy.getOrderCost(this.game.requireGameData(), ScrOrderIds.CAST_MIND_CONTROL);
         int maximum = this.game.getUnitInitializer().getMaximumEnergy(this.caster, this.units);
 
         if (cost > maximum) {

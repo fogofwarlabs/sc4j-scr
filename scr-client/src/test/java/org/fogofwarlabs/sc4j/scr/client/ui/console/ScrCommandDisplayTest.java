@@ -45,11 +45,11 @@ final class ScrCommandDisplayTest {
     };
 
     private static @NotNull CommandButton createButton(@NotNull String label) {
-        return CommandButton.builder(label, NO_ACTION).build();
+        return new CommandButton.Builder(label, NO_ACTION).build();
     }
 
     private static @NotNull CommandButton createButton(@NotNull String label, int column, int row) {
-        return CommandButton.builder(label, NO_ACTION).setCell(column, row).build();
+        return new CommandButton.Builder(label, NO_ACTION).setCell(column, row).build();
     }
 
     @Test

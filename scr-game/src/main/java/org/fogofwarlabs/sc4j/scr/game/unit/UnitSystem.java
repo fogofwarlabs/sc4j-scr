@@ -14,7 +14,7 @@ import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
 import org.fogofwarlabs.sc4j.scr.game.ai.ComputerPlayerPhase;
 import org.fogofwarlabs.sc4j.scr.game.ai.ComputerUnitRecord;
 import org.fogofwarlabs.sc4j.scr.game.order.OrderPool;
-import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
+import org.fogofwarlabs.sc4j.scr.game.player.LocalPlayerIds;
 import org.fogofwarlabs.sc4j.scr.game.sprite.Sprite;
 import org.fogofwarlabs.sc4j.scr.game.sprite.SpriteEffect;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
@@ -349,8 +349,8 @@ public final class UnitSystem implements GameSystem, StateHashContributor, Snaps
      * Mixes this part of the simulation state into the hash, as the pass of a scope holds it.
      * <p>
      * Mixes whether the unit finder is created, its query bounds, its sorted edges and its flying unit counts, then whether the unit pool is
-     * initialized, its lists and the slot state, hashed fields ({@link Unit#computeStateHash}) and links of every slot, then whether the creation
-     * inputs of the current phase are established and their state ({@link UnitCreationContext#computeStateHash}).
+     * initialized, its lists and creation tags and the sprite presence of its units ({@link UnitPool#contributeStateHash}), then whether the
+     * creation inputs of the current phase are established and their state ({@link UnitCreationContext#contributeStateHash}).
      *
      * @param hash  the hash being computed
      * @param scope the scope of the pass, {@link StateScope#SHARED} for the shared state hash or {@link StateScope#MACHINE} for the full one
@@ -358,14 +358,21 @@ public final class UnitSystem implements GameSystem, StateHashContributor, Snaps
     @Override
     public void contributeStateHash(@NotNull StateHash hash, @NotNull StateScope scope) {
         this.contributeSpatialIndexHash(hash);
-        this.contributeUnitPoolHash(hash);
+
+        UnitPool pool = this.unitPool;
+
+        hash.mixBoolean(pool != null);
+
+        if (pool != null) {
+            pool.contributeStateHash(hash);
+        }
 
         UnitCreationContext creationContext = this.unitCreationContext;
 
         hash.mixBoolean(creationContext != null);
 
         if (creationContext != null) {
-            hash.mix(creationContext.computeStateHash(0));
+            creationContext.contributeStateHash(hash);
         }
     }
 
@@ -436,7 +443,10 @@ public final class UnitSystem implements GameSystem, StateHashContributor, Snaps
             pool.readSnapshot(reader);
         }
 
-        this.unitCreationContext = reader.readBoolean() ? UnitCreationContext.readSnapshot(reader) : null;
+        UnitCreationContext creationContext = this.unitCreationContext;
+        LocalPlayerIds localPlayerIds = creationContext == null ? null : creationContext.getLocalPlayerIds();
+
+        this.unitCreationContext = reader.readBoolean() ? UnitCreationContext.readSnapshot(reader, localPlayerIds) : null;
     }
 
     /**
@@ -499,63 +509,6 @@ public final class UnitSystem implements GameSystem, StateHashContributor, Snaps
             for (byte count : flyingCounts) {
                 hash.mix(Byte.toUnsignedInt(count));
             }
-        }
-    }
-
-    private void contributeUnitPoolHash(@NotNull StateHash hash) {
-        UnitPool pool = this.unitPool;
-
-        hash.mixBoolean(pool != null);
-
-        if (pool == null) {
-            return;
-        }
-
-        hash.mix(pool.getCapacity());
-        hash.mix(pool.getFirstFreeIndex());
-        hash.mix(pool.getAllocatedCount());
-        hash.mix(pool.getFirstCreatedIndex(false));
-        hash.mix(pool.getFirstCreatedIndex(true));
-        hash.mix(pool.getFirstDeadIndex());
-        hash.mix(pool.getLastDeadIndex());
-        hash.mix(pool.getLastCreatedIndex(false));
-        hash.mix(pool.getLastCreatedIndex(true));
-
-        for (int owner = 0; owner < PlayerTable.PLAYER_SLOTS; owner++) {
-            hash.mix(pool.getFirstOwnerIndex(owner));
-        }
-
-        for (int poolIndex = 1; poolIndex <= pool.getCapacity(); poolIndex++) {
-            Unit unit = pool.getUnit(poolIndex);
-
-            hash.mix(pool.getGeneration(poolIndex));
-            hash.mix(pool.getNextFreeIndex(poolIndex));
-            hash.mix(pool.getPreviousOwnerIndex(poolIndex));
-            hash.mix(pool.getNextOwnerIndex(poolIndex));
-            hash.mix(pool.getCreationTag(poolIndex));
-            hash.mix(pool.getPreviousCreatedIndex(poolIndex));
-            hash.mix(pool.getNextCreatedIndex(poolIndex));
-            hash.mixBoolean(pool.isAllocated(poolIndex));
-            hash.mixLong(unit.computeStateHash(0));
-
-            Sprite sprite = unit.getSpriteOrNull();
-            Unit subunit = unit.getSubunit();
-
-            hash.mixBoolean(sprite != null);
-            hash.mix(subunit == null ? 0 : subunit.getIndex());
-
-            Unit targetUnit = unit.getOrderTargetUnit();
-            Unit parentUnit = unit.getParentUnit();
-            Unit movementTargetUnit = unit.getMovementTargetUnit();
-            OrderPool.Order firstOrder = unit.getFirstOrder();
-            OrderPool.Order lastOrder = unit.getLastOrder();
-
-            hash.mix(targetUnit == null ? 0 : targetUnit.getIndex());
-            hash.mix(parentUnit == null ? 0 : parentUnit.getIndex());
-            hash.mix(movementTargetUnit == null ? 0 : movementTargetUnit.getIndex());
-            hash.mix(unit.getPathIndex());
-            hash.mix(firstOrder == null ? -1 : firstOrder.getPoolIndex());
-            hash.mix(lastOrder == null ? -1 : lastOrder.getPoolIndex());
         }
     }
 }

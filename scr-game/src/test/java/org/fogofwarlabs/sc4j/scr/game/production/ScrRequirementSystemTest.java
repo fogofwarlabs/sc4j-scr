@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.production;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrTechIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
@@ -135,7 +136,7 @@ final class ScrRequirementSystemTest {
         Path path = GameTestResources.getPath(GameTestResources.REPLAY_TERRAN_VS_COMPUTER);
         ReplayFile replay = ReplayFile.parse(Files.readAllBytes(path));
 
-        gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute());
+        gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute());
         runtime  = RunningGameScenario.createRuntime(replay, gameData);
 
         runtime.start(0);
@@ -452,7 +453,7 @@ final class ScrRequirementSystemTest {
     @RequiresInstallation
     @Test
     void read_snapshot_should_restore_equal_state_and_ticks() throws IOException {
-        try (GameData installedData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData installedData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             SnapshotRoundTripScenario.checkRoundTrip(installedData, Game::getRequirements, target -> {
                 target.getGame().getRequirements().getScripts()[ScrRequirementSystem.BUILD][CHANGED_POSITION] = CHANGED_WORD;
             });

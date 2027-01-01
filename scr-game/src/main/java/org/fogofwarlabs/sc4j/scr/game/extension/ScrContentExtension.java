@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.extension;
 
+import org.fogofwarlabs.sc4j.scr.data.extension.ScrExtensionUtils;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.jetbrains.annotations.NotNull;
@@ -9,8 +10,13 @@ import java.io.IOException;
 /**
  * Extends the game data of the SC:R mod: the installed data once it is loaded, and each game's own tables once the game is created. A mod
  * built from the SC:R mod's sources adds an implementation with a public no-argument constructor and names it in the resource
- * {@code META-INF/services/org.fogofwarlabs.sc4j.scr.game.extension.ScrContentExtension} of its jar; {@link ScrContentExtensionUtils} calls
- * the named implementations in the order of that file. The SC:R mod itself names none.
+ * {@code META-INF/services/org.fogofwarlabs.sc4j.scr.game.extension.ScrContentExtension} of its jar. The SC:R mod itself names none.
+ * <ul>
+ *     <li>Scope: the installed data of the run and the tables of every game created from it.</li>
+ *     <li>Lifetime: one instance per loaded mod ({@link ScrExtensionUtils#load}), called once per loaded data and once per game.</li>
+ *     <li>Thread: the thread that loads the data or creates the game. Several threads can create games at the same time.</li>
+ *     <li>Several extensions: every extension is called in extension order and finds the values of the previous ones.</li>
+ * </ul>
  */
 public interface ScrContentExtension {
     /**

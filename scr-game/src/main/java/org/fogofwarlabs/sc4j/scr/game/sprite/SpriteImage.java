@@ -314,7 +314,7 @@ public final class SpriteImage extends Entity {
      * @return the visual type of the {@code images.dat} ID, or {@code null} for a free slot or an ID outside {@code images.dat}
      */
     public @Nullable VisualType getType() {
-        return this.visualState.getVisualType(this);
+        return this.visualState.findVisualType(this);
     }
 
     /**
@@ -739,16 +739,27 @@ public final class SpriteImage extends Entity {
     /**
      * Mixes this part of the simulation state into the hash, as the pass of a scope holds it.
      * <p>
-     * Mixes the frame index and the offset.
+     * Mixes the image type, the frame index and its offset, the image offset, the flags, the modifier with its data and the color remapping. The
+     * script position and wait are columns of the image pool.
      *
      * @param hash  the hash being computed
      * @param scope the scope of the pass, {@link StateScope#SHARED} for the shared state hash or {@link StateScope#MACHINE} for the full one
      */
     @Override
     public void contributeStateHash(@NotNull StateHash hash, @NotNull StateScope scope) {
+        hash.mix(this.imageTypeId);
+
         hash.mix(this.frameIndex);
+        hash.mix(this.frameIndexOffset);
         hash.mix(this.offsetX);
         hash.mix(this.offsetY);
+
+        hash.mix(this.flags);
+
+        hash.mix(this.modifier);
+        hash.mix(this.modifierData1);
+        hash.mix(this.modifierData2);
+        hash.mix(this.colorRemappingIndex);
     }
 
     /**

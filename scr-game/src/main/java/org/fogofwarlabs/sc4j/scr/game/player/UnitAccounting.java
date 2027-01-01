@@ -176,10 +176,6 @@ public final class UnitAccounting {
          */
         private static final int UNKNOWN_TOUCHED_COUNT = -1;
         /**
-         * The multiplier that folds each cached counter into the diagnostic hash.
-         */
-        private static final int HASH_MULTIPLIER = 31;
-        /**
          * The cached all-units type counts, one per player and unit type.
          */
         private static final @NotNull ColumnKey<IntColumn> TYPE_COUNTS = ColumnKey.ofInt("scr.triggerTypeCounts", 0, ColumnReset.KEEP);
@@ -458,68 +454,30 @@ public final class UnitAccounting {
         }
 
         /**
-         * Folds every cached counter into a diagnostic hash.
+         * Mixes every cached counter into the state hash.
          *
-         * @param hash the preceding hash
-         * @return the hash including every cached counter
+         * @param hash the hash being computed
          */
-        public int computeStateHash(int hash) {
-            for (int value : this.unitCounts) {
-                hash = HASH_MULTIPLIER * hash + value;
-            }
+        public void contributeStateHash(@NotNull StateHash hash) {
+            hash.mixArray(this.unitCounts);
+            hash.mixArray(this.completedUnitCounts);
+            hash.mixArray(this.producedUnitCounts);
+            hash.mixArray(this.unitProductionScores);
 
-            for (int value : this.completedUnitCounts) {
-                hash = HASH_MULTIPLIER * hash + value;
-            }
+            hash.mixArray(this.buildingCounts);
+            hash.mixArray(this.completedBuildingCounts);
+            hash.mixArray(this.producedBuildingCounts);
+            hash.mixArray(this.buildingProductionScores);
 
-            for (int value : this.producedUnitCounts) {
-                hash = HASH_MULTIPLIER * hash + value;
-            }
+            hash.mixArray(this.factoryCounts);
+            hash.mixArray(this.completedFactoryCounts);
 
-            for (int value : this.unitProductionScores) {
-                hash = HASH_MULTIPLIER * hash + value;
-            }
+            hash.mixArray(this.supplyProvided);
+            hash.mixArray(this.supplyUsed);
+            hash.mixArray(this.supplyCaps);
 
-            for (int value : this.buildingCounts) {
-                hash = HASH_MULTIPLIER * hash + value;
-            }
-
-            for (int value : this.completedBuildingCounts) {
-                hash = HASH_MULTIPLIER * hash + value;
-            }
-
-            for (int value : this.producedBuildingCounts) {
-                hash = HASH_MULTIPLIER * hash + value;
-            }
-
-            for (int value : this.buildingProductionScores) {
-                hash = HASH_MULTIPLIER * hash + value;
-            }
-
-            for (int value : this.factoryCounts) {
-                hash = HASH_MULTIPLIER * hash + value;
-            }
-
-            for (int value : this.completedFactoryCounts) {
-                hash = HASH_MULTIPLIER * hash + value;
-            }
-
-            for (int value : this.supplyProvided) {
-                hash = HASH_MULTIPLIER * hash + value;
-            }
-
-            for (int value : this.supplyUsed) {
-                hash = HASH_MULTIPLIER * hash + value;
-            }
-
-            for (int value : this.supplyCaps) {
-                hash = HASH_MULTIPLIER * hash + value;
-            }
-
-            hash = this.typeCounts.computeStateHash(hash);
-            hash = this.completedTypeCounts.computeStateHash(hash);
-
-            return hash;
+            this.typeCounts.contributeStateHash(hash);
+            this.completedTypeCounts.contributeStateHash(hash);
         }
 
         /**

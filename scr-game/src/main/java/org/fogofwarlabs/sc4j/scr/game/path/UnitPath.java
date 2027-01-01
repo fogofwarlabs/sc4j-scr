@@ -1,9 +1,9 @@
 package org.fogofwarlabs.sc4j.scr.game.path;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
-import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrFlingyTypeView;
 import org.fogofwarlabs.sc4j.scr.game.movement.FlingyMotionUtils;
 import org.fogofwarlabs.sc4j.scr.game.movement.FlingyMovementFlags;
@@ -71,10 +71,6 @@ public final class UnitPath {
      * The shift of the vertical WORD of a packed position.
      */
     private static final int WORD_BITS = 16;
-    /**
-     * The multiplier that combines the fields of {@link #computeStateHash(int)}.
-     */
-    private static final int HASH_MULTIPLIER = 31;
 
     /**
      * Applies the movement-state guard of the path states.
@@ -286,18 +282,17 @@ public final class UnitPath {
     }
 
     /**
-     * Adds the state written by {@link #writeSnapshot} to a diagnostic hash: the slot of the unit the workspace considers for collision
-     * ({@code 0} for none), then the route request ({@link PathRequest#computeStateHash}).
+     * Mixes the state written by {@link #writeSnapshot} into the state hash: the slot of the unit the workspace considers for collision
+     * ({@code 0} for none), then the route request ({@link PathRequest#contributeStateHash}).
      *
-     * @param hash the previous hash
-     * @return the updated hash
+     * @param hash the hash being computed
      */
-    int computeStateHash(int hash) {
+    void contributeStateHash(@NotNull StateHash hash) {
         Unit unit = this.consideredCollisionUnit;
 
-        hash = HASH_MULTIPLIER * hash + (unit == null ? 0 : unit.getIndex());
+        hash.mix(unit == null ? 0 : unit.getIndex());
 
-        return this.request.computeStateHash(hash);
+        this.request.contributeStateHash(hash);
     }
 
 
@@ -446,7 +441,7 @@ public final class UnitPath {
             applyAdjustedDestination(unit,
                                      game.requireGameData().getFlingyProperties(),
                                      destination,
-                                     game.getMap().getWidth() * TerrainTileset.TILE_SIZE, game.getMap().getHeight() * TerrainTileset.TILE_SIZE);
+                                     game.getMap().getPixelWidth(), game.getMap().getPixelHeight());
             unit.setStatus(unit.getStatus() & ~UnitStatusFlags.IMMOVABLE |
                            (this.request.destinationAdjusted & DESTINATION_ADJUSTED_BIT) << IMMOVABLE_STATUS_SHIFT);
         }

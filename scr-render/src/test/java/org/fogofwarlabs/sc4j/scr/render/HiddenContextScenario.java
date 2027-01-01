@@ -38,7 +38,7 @@ public final class HiddenContextScenario {
      */
     public static void run(int width, int height, @NotNull String title, @NotNull Check check) throws IOException {
         try (ClientHost host = new LwjglPlatform(VideoDecoder.NONE).createHost()) {
-            HostWindow window = host.createWindow(WindowSettings.builder(title, width, height).build());
+            HostWindow window = host.createWindow(new WindowSettings.Builder(title, width, height).build());
 
             check.run(window.getGraphicsDevice());
         }

@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.movement;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
@@ -48,10 +49,6 @@ public final class UnitMovement {
      * The mask of an unsigned coordinate WORD.
      */
     private static final int WORD_MASK = 0xFFFF;
-    /**
-     * The multiplier of the movement context state hash.
-     */
-    private static final int STATE_HASH_MULTIPLIER = 31;
     /**
      * The fraction bits of the prospective movement coordinates.
      */
@@ -578,82 +575,81 @@ public final class UnitMovement {
         }
 
         /**
-         * Adds the context to a diagnostic hash: the controls, then each prospective value after whether it is established, in declaration
-         * order, then the script state the avoidance prediction retains ({@link IscriptMotionPrediction#computeStateHash}).
+         * Mixes the context into the state hash: the controls, then each prospective value after whether it is established, in declaration
+         * order, then the script state the avoidance prediction retains ({@link IscriptMotionPrediction#contributeStateHash}).
          *
-         * @param hash the previous hash
-         * @return the updated hash
+         * @param hash the hash being computed
          */
-        public int computeStateHash(int hash) {
-            hash = STATE_HASH_MULTIPLIER * hash + this.sourceByte;
-            hash = STATE_HASH_MULTIPLIER * hash + this.result;
-            hash = STATE_HASH_MULTIPLIER * hash + (this.positionXInitialized ? 1 : 0);
+        public void contributeStateHash(@NotNull StateHash hash) {
+            hash.mix(this.sourceByte);
+            hash.mix(this.result);
+            hash.mixBoolean(this.positionXInitialized);
 
             if (this.positionXInitialized) {
-                hash = STATE_HASH_MULTIPLIER * hash + this.positionX;
+                hash.mix(this.positionX);
             }
 
-            hash = STATE_HASH_MULTIPLIER * hash + (this.positionYInitialized ? 1 : 0);
+            hash.mixBoolean(this.positionYInitialized);
 
             if (this.positionYInitialized) {
-                hash = STATE_HASH_MULTIPLIER * hash + this.positionY;
+                hash.mix(this.positionY);
             }
 
-            hash = STATE_HASH_MULTIPLIER * hash + (this.previousPositionXInitialized ? 1 : 0);
+            hash.mixBoolean(this.previousPositionXInitialized);
 
             if (this.previousPositionXInitialized) {
-                hash = STATE_HASH_MULTIPLIER * hash + this.previousPositionX;
+                hash.mix(this.previousPositionX);
             }
 
-            hash = STATE_HASH_MULTIPLIER * hash + (this.previousPositionYInitialized ? 1 : 0);
+            hash.mixBoolean(this.previousPositionYInitialized);
 
             if (this.previousPositionYInitialized) {
-                hash = STATE_HASH_MULTIPLIER * hash + this.previousPositionY;
+                hash.mix(this.previousPositionY);
             }
 
-            hash = STATE_HASH_MULTIPLIER * hash + (this.fixedPositionXInitialized ? 1 : 0);
+            hash.mixBoolean(this.fixedPositionXInitialized);
 
             if (this.fixedPositionXInitialized) {
-                hash = STATE_HASH_MULTIPLIER * hash + this.fixedPositionX;
+                hash.mix(this.fixedPositionX);
             }
 
-            hash = STATE_HASH_MULTIPLIER * hash + (this.fixedPositionYInitialized ? 1 : 0);
+            hash.mixBoolean(this.fixedPositionYInitialized);
 
             if (this.fixedPositionYInitialized) {
-                hash = STATE_HASH_MULTIPLIER * hash + this.fixedPositionY;
+                hash.mix(this.fixedPositionY);
             }
 
-            hash = STATE_HASH_MULTIPLIER * hash + (this.speedInitialized ? 1 : 0);
+            hash.mixBoolean(this.speedInitialized);
 
             if (this.speedInitialized) {
-                hash = STATE_HASH_MULTIPLIER * hash + this.speed;
+                hash.mix(this.speed);
             }
 
-            hash = STATE_HASH_MULTIPLIER * hash + (this.startingMovementInitialized ? 1 : 0);
+            hash.mixBoolean(this.startingMovementInitialized);
 
             if (this.startingMovementInitialized) {
-                hash = STATE_HASH_MULTIPLIER * hash + this.startingMovement;
+                hash.mix(this.startingMovement);
             }
 
-            hash = STATE_HASH_MULTIPLIER * hash + (this.stoppingMovementInitialized ? 1 : 0);
+            hash.mixBoolean(this.stoppingMovementInitialized);
 
             if (this.stoppingMovementInitialized) {
-                hash = STATE_HASH_MULTIPLIER * hash + this.stoppingMovement;
+                hash.mix(this.stoppingMovement);
             }
 
-            hash = STATE_HASH_MULTIPLIER * hash + (this.preMovementFlagsInitialized ? 1 : 0);
+            hash.mixBoolean(this.preMovementFlagsInitialized);
 
             if (this.preMovementFlagsInitialized) {
-                hash = STATE_HASH_MULTIPLIER * hash + this.preMovementFlags;
+                hash.mix(this.preMovementFlags);
             }
 
-            hash = STATE_HASH_MULTIPLIER * hash + (this.postMovementFlagsInitialized ? 1 : 0);
+            hash.mixBoolean(this.postMovementFlagsInitialized);
 
             if (this.postMovementFlagsInitialized) {
-                hash = STATE_HASH_MULTIPLIER * hash + this.postMovementFlags;
+                hash.mix(this.postMovementFlags);
             }
 
-            return this.avoidance.prediction.computeStateHash(hash);
+            this.avoidance.prediction.contributeStateHash(hash);
         }
     }
 
@@ -938,10 +934,10 @@ public final class UnitMovement {
                         ScrUnitTypeView unitTypes = this.game.requireGameData().getUnitTypes();
                         boolean outsideMap = positionX < (short) unitTypes.getDimensionLeft(unitType) ||
                                              positionX + (short) unitTypes.getDimensionRight(unitType) >=
-                                             this.game.getMap().getWidth() * TerrainTileset.TILE_SIZE ||
+                                             this.game.getMap().getPixelWidth() ||
                                              positionY < (short) unitTypes.getDimensionUp(unitType) ||
                                              positionY + (short) unitTypes.getDimensionDown(unitType) >=
-                                             this.game.getMap().getHeight() * TerrainTileset.TILE_SIZE;
+                                             this.game.getMap().getPixelHeight();
                         UnitSpatialIndex spatialIndex = this.game.getUnitSystem().getUnitSpatialIndex();
 
                         if (spatialIndex == null) {
@@ -1575,8 +1571,8 @@ public final class UnitMovement {
     private void updateFlyingState(@NotNull Context context, @NotNull Unit unit, int instructionLimit) {
         int unitType = unit.getUnitId();
         ScrUnitTypeView unitTypes = this.game.requireGameData().getUnitTypes();
-        int mapWidth = this.game.getMap().getWidth() * TerrainTileset.TILE_SIZE;
-        int mapHeight = this.game.getMap().getHeight() * TerrainTileset.TILE_SIZE;
+        int mapWidth = this.game.getMap().getPixelWidth();
+        int mapHeight = this.game.getMap().getPixelHeight();
         int targetX = UnitPositioning.clampCoordinate(unit.getMovementDestinationX(),
                                                       unitTypes.getDimensionLeft(unitType), unitTypes.getDimensionRight(unitType),
                                                       mapWidth,

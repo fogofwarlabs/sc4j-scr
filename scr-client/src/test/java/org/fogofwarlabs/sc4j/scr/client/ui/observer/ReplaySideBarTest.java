@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.client.ui.observer;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.engine.client.input.Key;
 import org.fogofwarlabs.sc4j.engine.client.input.KeyModifier;
 import org.fogofwarlabs.sc4j.scr.client.ui.text.GluText;
@@ -247,7 +248,7 @@ final class ReplaySideBarTest {
     @RequiresInstallation
     @Test
     void build_tooltip_should_use_installed_strings_and_hotkeys() throws IOException {
-        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (CascStorage storage = CascStorage.open(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             ScrResourceProvider resources = ScrResourceProvider.borrow(storage);
             GluText text = GluText.load(resources, "koKR");
             List<ReplaySideBar.TooltipPart> map = ReplaySideBar.buildTooltip(ReplaySideBar.Button.MAP, text);

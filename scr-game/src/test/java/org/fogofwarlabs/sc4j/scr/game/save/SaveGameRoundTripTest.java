@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.save;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
@@ -30,7 +31,7 @@ final class SaveGameRoundTripTest {
         Path path = GameTestResources.getPath(replayName);
         ReplayFile replay = ReplayFile.parse(Files.readAllBytes(path));
 
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             SaveGameRoundTripScenario.Result result = SaveGameRoundTripScenario.runReplay(gameData, replay, saveFrame, CONTINUE_FRAMES);
 
             System.out.println("SAVE ROUND TRIP " + replayName + " @" + saveFrame + ": " + result.describe());

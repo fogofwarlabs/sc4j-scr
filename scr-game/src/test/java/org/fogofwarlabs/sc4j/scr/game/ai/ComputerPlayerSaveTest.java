@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.ai;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
@@ -8,6 +9,7 @@ import org.fogofwarlabs.sc4j.scr.game.save.SaveReferences;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.fogofwarlabs.sc4j.scr.game.terrain.GameMap;
+import org.fogofwarlabs.sc4j.scr.game.test.StateHashTestUtils;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Assertions;
@@ -46,7 +48,6 @@ final class ComputerPlayerSaveTest {
     private static final int REQUEST_UNIT_TYPE = 41;
 
     private static final int SCHEDULER_COUNTER_COUNT = 8;
-    private static final int STATE_HASH_SEED = 123;
     /**
      * The size of each guard range around the saved players: one before and one after them.
      */
@@ -59,7 +60,7 @@ final class ComputerPlayerSaveTest {
 
     @BeforeAll
     static void loadGameData() throws IOException {
-        gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute());
+        gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute());
     }
 
     @AfterAll
@@ -109,7 +110,7 @@ final class ComputerPlayerSaveTest {
 
         int originalPosition = players.position();
         int originalLimit = players.limit();
-        int originalStateHash = phase.computeStateHash(STATE_HASH_SEED);
+        long originalStateHash = StateHashTestUtils.compute(phase::contributeStateHash);
         long originalRandomCount = game.getRandom().getTotalRandomCounts();
 
         phase.writeSavePlayers(players, new SaveReferences(game));
@@ -141,7 +142,7 @@ final class ComputerPlayerSaveTest {
 
         Assertions.assertEquals(originalPosition, players.position());
         Assertions.assertEquals(originalLimit, players.limit());
-        Assertions.assertEquals(originalStateHash, phase.computeStateHash(STATE_HASH_SEED));
+        Assertions.assertEquals(originalStateHash, StateHashTestUtils.compute(phase::contributeStateHash));
         Assertions.assertEquals(originalRandomCount, game.getRandom().getTotalRandomCounts());
     }
 }

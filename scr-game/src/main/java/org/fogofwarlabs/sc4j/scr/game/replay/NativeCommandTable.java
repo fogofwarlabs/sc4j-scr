@@ -165,11 +165,9 @@ final class NativeCommandTable {
                  (game, commandPlayer, command) -> game.getPlayerDeparture().setAlliances(commandPlayer, command.getValue()),
                  ReplayCommandIds.ALLIANCE);
         // The departure reason is the signed payload byte.
-        register(registry,
-                 ReplayValueCommand.BYTE,
-                 ScrCommandType.Dispatch.SELECTION,
-                 (game, commandPlayer, command) -> game.getPlayerDeparture().leave(commandPlayer, (byte) command.getValue(), this.instructionLimit),
-                 ReplayCommandIds.LEAVE_GAME);
+        registerWithIssuer(registry, ReplayValueCommand.BYTE, ScrCommandType.Dispatch.SELECTION, (game, issuer, commandPlayer, command) -> {
+            game.getPlayerDeparture().leaveSession(issuer, commandPlayer, (byte) command.getValue(), this.instructionLimit);
+        }, ReplayCommandIds.LEAVE_GAME);
     }
 
     private void registerProduction(@NotNull CommandRegistry<ScrCommandType<?>> registry) {

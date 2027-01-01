@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.scr.game.ai;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
+import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
@@ -239,10 +240,6 @@ public final class ComputerPlayerPhase implements ComputerUnitRecordPools {
      * Truncates a value to a WORD.
      */
     private static final int WORD_MASK = 0xFFFF;
-    /**
-     * The multiplier of each state-hash step.
-     */
-    private static final int HASH_MULTIPLIER = 31;
     /**
      * The position of the last letter in a four-letter script ID.
      */
@@ -3205,58 +3202,78 @@ public final class ComputerPlayerPhase implements ComputerUnitRecordPools {
     }
 
     /**
-     * Includes the scheduler counters and regional strengths in the state hash.
+     * Mixes the scheduler counters, the regional strengths and the computer record of every unit that has one into the state hash. A game with
+     * computer players also mixes the state of the regions, the terrain, the scripts, the military, the players and the towns.
      *
-     * @param hash the preceding diagnostic hash
-     * @return the hash including this context
+     * @param hash the hash being computed
      */
-    public int computeStateHash(int hash) {
-        hash = HASH_MULTIPLIER * hash + this.regionCount;
-        hash = HASH_MULTIPLIER * hash + this.playerUpdateCountdown;
-        hash = HASH_MULTIPLIER * hash + this.unitStatusRefreshCountdown;
-        hash = HASH_MULTIPLIER * hash + this.unitStatusRefreshCycle;
-        hash = HASH_MULTIPLIER * hash + this.unitStatusRefreshRequested;
-        hash = HASH_MULTIPLIER * hash + this.regionalStrengthPlayerCursor;
-        hash = HASH_MULTIPLIER * hash + this.regionalStrengthRegionCursor;
-        hash = HASH_MULTIPLIER * hash + this.playerUpdateCursor;
-        hash = HASH_MULTIPLIER * hash + this.townUpdatePlayerCursor;
+    public void contributeStateHash(@NotNull StateHash hash) {
+        hash.mix(this.regionCount);
+        hash.mix(this.playerUpdateCountdown);
+        hash.mix(this.unitStatusRefreshCountdown);
+        hash.mix(this.unitStatusRefreshCycle);
+        hash.mix(this.unitStatusRefreshRequested);
+        hash.mix(this.regionalStrengthPlayerCursor);
+        hash.mix(this.regionalStrengthRegionCursor);
+        hash.mix(this.playerUpdateCursor);
+        hash.mix(this.townUpdatePlayerCursor);
 
         for (int owner = 0; owner < PlayerTable.PLAYABLE_PLAYER_SLOTS; owner++) {
             for (int region = 0; region < this.regionCount; region++) {
-                hash = HASH_MULTIPLIER * hash + this.regions.getEnemyStrength(this.regions.getIndex(owner, region));
+                hash.mix(this.regions.getEnemyStrength(this.regions.getIndex(owner, region)));
             }
         }
 
         if (this.hasComputerPlayers) {
-            hash = this.regions.computeStateHash(hash);
-            hash = this.game.getComputerTerrain().computeStateHash(hash);
-            hash = HASH_MULTIPLIER * hash + this.lastError;
+            this.regions.contributeStateHash(hash);
+            this.game.getComputerTerrain().contributeStateHash(hash);
+            hash.mix(this.lastError);
 
             if (this.scripts != null) {
-                hash = this.scripts.computeStateHash(hash);
+                this.scripts.contributeStateHash(hash);
             }
 
-            hash = this.military.computeStateHash(hash);
+            this.military.contributeStateHash(hash);
 
             for (ComputerPlayer player : this.players) {
-                hash = player == null ? HASH_MULTIPLIER * hash : player.computeStateHash(hash);
+                hash.mixBoolean(player != null);
+
+                if (player != null) {
+                    player.contributeStateHash(hash);
+                }
             }
 
             for (ComputerTown town : this.towns) {
-                hash = town.computeStateHash(hash);
+                town.contributeStateHash(hash);
             }
 
             for (int owner = 0; owner < PlayerTable.PLAYABLE_PLAYER_SLOTS; owner++) {
-                hash = HASH_MULTIPLIER * hash + (this.firstTowns[owner] == null ? -1 : this.firstTowns[owner].getPoolIndex());
+                hash.mix(this.firstTowns[owner] == null ? -1 : this.firstTowns[owner].getPoolIndex());
             }
 
-            hash = HASH_MULTIPLIER * hash + (this.firstFreeTown == null ? -1 : this.firstFreeTown.getPoolIndex());
-            hash = HASH_MULTIPLIER * hash + (this.mergingTown ? 1 : 0);
-            hash = HASH_MULTIPLIER * hash + (this.spellSearchForced ? 1 : 0);
-            hash = HASH_MULTIPLIER * hash + (this.firstFreeWorkerRecord == null ? -1 : this.firstFreeWorkerRecord.getPoolIndex());
-            hash = HASH_MULTIPLIER * hash + (this.firstFreeBuildingRecord == null ? -1 : this.firstFreeBuildingRecord.getPoolIndex());
+            hash.mix(this.firstFreeTown == null ? -1 : this.firstFreeTown.getPoolIndex());
+            hash.mixBoolean(this.mergingTown);
+            hash.mixBoolean(this.spellSearchForced);
+            hash.mix(this.firstFreeWorkerRecord == null ? -1 : this.firstFreeWorkerRecord.getPoolIndex());
+            hash.mix(this.firstFreeBuildingRecord == null ? -1 : this.firstFreeBuildingRecord.getPoolIndex());
         }
 
-        return hash;
+        this.contributeUnitRecordHash(hash);
+    }
+
+    private void contributeUnitRecordHash(@NotNull StateHash hash) {
+        UnitPool pool = this.game.getUnitSystem().getUnitPool();
+
+        if (pool == null) {
+            return;
+        }
+
+        for (int poolIndex = 1; poolIndex <= pool.getCapacity(); poolIndex++) {
+            ComputerUnitRecord record = pool.getUnit(poolIndex).getComputerRecord();
+
+            if (record != null) {
+                record.contributeStateHash(hash);
+            }
+        }
     }
 }

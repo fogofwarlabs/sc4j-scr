@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.state;
 
+import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.MachineInputSource;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
@@ -23,8 +24,6 @@ public final class RuntimeRandom implements MachineInputSource {
      * The state of a generator that nothing has seeded yet.
      */
     public static final int DEFAULT_SEED = 1;
-
-    private static final int HASH_MULTIPLIER = 31;
 
     private int state;
     private int drawCount;
@@ -75,16 +74,13 @@ public final class RuntimeRandom implements MachineInputSource {
     }
 
     /**
-     * Folds the state and the draw count into a state hash.
+     * Mixes the state and the draw count into the state hash.
      *
-     * @param hash the preceding state hash
-     * @return the hash including the state and the draw count
+     * @param hash the hash being computed
      */
-    public int computeStateHash(int hash) {
-        hash = HASH_MULTIPLIER * hash + this.state;
-        hash = HASH_MULTIPLIER * hash + this.drawCount;
-
-        return hash;
+    public void contributeStateHash(@NotNull StateHash hash) {
+        hash.mix(this.state);
+        hash.mix(this.drawCount);
     }
 
     /**

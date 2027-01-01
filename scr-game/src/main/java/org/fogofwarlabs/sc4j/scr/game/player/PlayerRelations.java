@@ -4,6 +4,7 @@ import org.fogofwarlabs.sc4j.base.binary.LittleEndianUtils;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.PlayerRelation;
+import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.game.visibility.SightCoverage;
@@ -72,10 +73,6 @@ public final class PlayerRelations {
      * The mask of an unsigned byte: a player-type, force or force-flag byte, or one byte of a shared-vision DWORD.
      */
     private static final int BYTE_MASK = 0xFF;
-    /**
-     * The multiplier that folds each alliance byte and shared-vision DWORD into the diagnostic hash.
-     */
-    private static final int HASH_MULTIPLIER = 31;
 
     /**
      * Tests whether the game options allow alliances: the allies option is {@value #ALLIES_ALLOWED} and the tournament option is clear.
@@ -389,23 +386,16 @@ public final class PlayerRelations {
     }
 
     /**
-     * Folds the retained alliance and vision state into a diagnostic hash.
+     * Mixes the retained alliance and vision state into the state hash.
      *
-     * @param hash the preceding diagnostic hash
-     * @return the hash including the retained alliance and vision state
+     * @param hash the hash being computed
      */
-    public int computeStateHash(int hash) {
+    public void contributeStateHash(@NotNull StateHash hash) {
         for (byte[] row : this.alliances) {
-            for (byte alliance : row) {
-                hash = HASH_MULTIPLIER * hash + Byte.toUnsignedInt(alliance);
-            }
+            hash.mixBytes(row, 0, row.length);
         }
 
-        for (int mask : this.sharedVision) {
-            hash = HASH_MULTIPLIER * hash + mask;
-        }
-
-        return hash;
+        hash.mixArray(this.sharedVision);
     }
 
     /**

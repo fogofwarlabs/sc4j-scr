@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.data.format.replay;
 
+import org.fogofwarlabs.sc4j.base.binary.LittleEndianUtils;
 import org.fogofwarlabs.sc4j.scr.core.GameSettings;
 import org.jetbrains.annotations.NotNull;
 
@@ -7,6 +8,61 @@ import org.jetbrains.annotations.NotNull;
  * Represents the game setup fields stored in the replay header.
  */
 public final class ReplaySettings extends GameSettings {
+    /**
+     * The offset of the victory condition byte in the game options block.
+     */
+    public static final int VICTORY_CONDITION_OFFSET = 0x08;
+    /**
+     * The offset of the teams option byte in the game options block.
+     */
+    public static final int TEAMS_OFFSET = 0x10;
+
+    /**
+     * The offsets of the other settings in the game options block.
+     */
+    private static final int SUBTYPE_VALUE_OFFSET = 0x04;
+    private static final int RESOURCE_TYPE_OFFSET = 0x09;
+    private static final int STANDARD_UNIT_STATS_OFFSET = 0x0A;
+    private static final int FOG_OF_WAR_OFFSET = 0x0B;
+    private static final int INITIAL_UNITS_OFFSET = 0x0C;
+    private static final int FIXED_POSITIONS_OFFSET = 0x0D;
+    private static final int RESTRICTION_FLAGS_OFFSET = 0x0E;
+    private static final int ALLIES_OFFSET = 0x0F;
+    private static final int CHEATS_OFFSET = 0x11;
+    private static final int TOURNAMENT_MODE_OFFSET = 0x12;
+    private static final int VICTORY_CONDITION_VALUE_OFFSET = 0x13;
+    private static final int STARTING_MINERALS_OFFSET = 0x17;
+    private static final int STARTING_GAS_OFFSET = 0x1B;
+
+    private static final int BYTE_MASK = 0xFF;
+
+    /**
+     * Reads the settings from a game options block ({@link ReplayHeaderBuilder#GAME_OPTIONS_OFFSET} in a game header).
+     *
+     * @param data                      the bytes that hold the block
+     * @param offset                    the offset of the block in the bytes
+     * @param createMeleeUnitsForPlayer the per-player melee starting-unit flags, retained
+     * @return the created {@link ReplaySettings} instance
+     */
+    public static @NotNull ReplaySettings read(byte @NotNull [] data, int offset, boolean @NotNull [] createMeleeUnitsForPlayer) {
+        return new ReplaySettings(LittleEndianUtils.readUnsigned32(data, offset + SUBTYPE_VALUE_OFFSET),
+                                  data[offset + VICTORY_CONDITION_OFFSET] & BYTE_MASK,
+                                  data[offset + RESOURCE_TYPE_OFFSET] & BYTE_MASK,
+                                  data[offset + STANDARD_UNIT_STATS_OFFSET] & BYTE_MASK,
+                                  data[offset + FOG_OF_WAR_OFFSET] & BYTE_MASK,
+                                  data[offset + INITIAL_UNITS_OFFSET] & BYTE_MASK,
+                                  data[offset + FIXED_POSITIONS_OFFSET] & BYTE_MASK,
+                                  data[offset + RESTRICTION_FLAGS_OFFSET] & BYTE_MASK,
+                                  data[offset + ALLIES_OFFSET] & BYTE_MASK, data[offset + TEAMS_OFFSET] & BYTE_MASK,
+                                  data[offset + CHEATS_OFFSET] & BYTE_MASK,
+                                  data[offset + TOURNAMENT_MODE_OFFSET] & BYTE_MASK,
+                                  LittleEndianUtils.readUnsigned32(data, offset + VICTORY_CONDITION_VALUE_OFFSET),
+                                  LittleEndianUtils.readUnsigned32(data, offset + STARTING_MINERALS_OFFSET),
+                                  LittleEndianUtils.readUnsigned32(data, offset + STARTING_GAS_OFFSET),
+                                  createMeleeUnitsForPlayer);
+    }
+
+
     private final long subtypeValue;
 
     /**

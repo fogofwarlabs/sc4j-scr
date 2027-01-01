@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.ai;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
@@ -46,7 +47,7 @@ final class ComputerUnitRecordTest {
     @RequiresInstallation
     @Test
     void queue_slot_data_moves_with_canceled_build_queue_entry() throws IOException {
-        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData data = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             Game game = Game.create(data, new GameMap(32, 32, 0, new int[1024]), 1);
 
             game.getPlayerTable().setPlayer(0, new Player(0, 0, PlayerTypes.HUMAN, 1, 0));

@@ -1,5 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.client.glue.campaign;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.scr.client.glue.CharacterFile;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
@@ -56,7 +58,7 @@ final class CampaignScreenTest {
 
     @Test
     void cow_level_victory_advances_campaign_progress() throws IOException {
-        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute());
+        try (CascStorage storage = CascStorage.open(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute());
              GameData gameData = GameData.load(storage)) {
             ScrResourceProvider resources = ScrResourceProvider.borrow(storage);
             CampaignMissions missions = CampaignMissions.load(resources);
@@ -97,7 +99,8 @@ final class CampaignScreenTest {
 
             Assertions.assertNotNull(characterDirectory);
 
-            CharacterFile character = CharacterFile.create(characterDirectory, PLAYER_NAME, PLAYER_NAME.getBytes(StandardCharsets.UTF_8));
+            CharacterFile character = CharacterFile.create(LocalFolder.of(characterDirectory), PLAYER_NAME,
+                                                           PLAYER_NAME.getBytes(StandardCharsets.UTF_8));
             int before = character.getCampaignProgress(true, CharacterFile.Race.TERRAN);
             CampaignEpisodes.Entry won = CampaignEpisodes.findMissionEntry(missions.isExpansion(mission),
                                                                            game.getReplay().getHeader().getCampaignMission());
@@ -120,7 +123,7 @@ final class CampaignScreenTest {
             Assertions.assertNotNull(characterFiles);
             Assertions.assertNotNull(destinationDirectory);
 
-            CharacterFile reread = CharacterFile.read(destinationDirectory.resolve(characterFiles[0]));
+            CharacterFile reread = CharacterFile.read(LocalFile.of(destinationDirectory.resolve(characterFiles[0])));
 
             Assertions.assertNotNull(reread);
             Assertions.assertTrue(reread.getCampaignProgress(true, CharacterFile.Race.TERRAN) > before,

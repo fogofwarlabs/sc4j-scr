@@ -2,11 +2,10 @@ package org.fogofwarlabs.sc4j.scr.game.movement;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.content.type.Stat;
-import org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry;
+import org.fogofwarlabs.sc4j.scr.content.ScrStats;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrFlingyTypeView;
-import org.fogofwarlabs.sc4j.scr.game.extension.ScrSimulationPlugins;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameExecutionScope;
-import org.fogofwarlabs.sc4j.scr.game.modifier.ScrSpeedModifier;
+import org.fogofwarlabs.sc4j.scr.game.modifier.ScrSpeedUpgradeModifier;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerUpgrades;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
@@ -15,8 +14,8 @@ import org.jetbrains.annotations.NotNull;
 
 /**
  * Recalculates the movement fields of a unit (top speed, acceleration and turn rate) from {@code flingy.dat} and its speed modifiers, and refreshes
- * its speed and cooldown upgrade flags. The speeds and the acceleration after the speed modifiers go through the simulation plugins'
- * adjustments ({@link ScrSimulationPlugins#adjustMovementSpeed}, {@link ScrSimulationPlugins#adjustAcceleration}).
+ * its speed and cooldown upgrade flags. The modifiers of {@link Stat#TOP_SPEED} and {@link Stat#ACCELERATION} apply to the speeds and the
+ * acceleration after the speed modifiers of the unit.
  */
 public final class UnitSpeed {
     /**
@@ -83,11 +82,9 @@ public final class UnitSpeed {
         unit.setTopSpeed(this.calculateModifiedTopSpeed(unit));
 
         int modifier = unit.getSpeedModifier();
-
         int acceleration = applySpeedModifier(flingyTypes.getAcceleration(flingyType), modifier);
-        ScrSimulationPlugins plugins = this.game.getSimulationPlugins();
 
-        unit.setAcceleration(plugins != null ? plugins.adjustAcceleration(unit, acceleration) : acceleration);
+        unit.setAcceleration(this.game.applyModifiers(Stat.ACCELERATION, unit, acceleration));
         unit.setTurnRate(applySpeedModifier(flingyTypes.getTurnRate(flingyType), modifier));
     }
 
@@ -106,8 +103,8 @@ public final class UnitSpeed {
     }
 
     /**
-     * Calculates a speed of a unit after its speed modifiers ({@link Unit#calculateModifiedMovementSpeed}) and the simulation plugins' adjustment
-     * ({@link ScrSimulationPlugins#adjustMovementSpeed}): the {@code flingy.dat} top speed, and the speed of an iscript {@code move}.
+     * Calculates a speed of a unit after its speed modifiers ({@link Unit#calculateModifiedMovementSpeed}) and the modifiers of
+     * {@link Stat#TOP_SPEED}: the {@code flingy.dat} top speed, and the speed of an iscript {@code move}.
      *
      * @param unit  the unit
      * @param speed the DWORD speed in map pixels per frame, with eight fraction bits
@@ -116,9 +113,8 @@ public final class UnitSpeed {
      */
     public int calculateModifiedSpeed(@NotNull Unit unit, int speed) {
         int modified = unit.calculateModifiedMovementSpeed(this.game.requireGameData().getUnitTypes(), speed);
-        ScrSimulationPlugins plugins = this.game.getSimulationPlugins();
 
-        return plugins != null ? plugins.adjustMovementSpeed(unit, modified) : modified;
+        return this.game.applyModifiers(Stat.TOP_SPEED, unit, modified);
     }
 
     /**
@@ -129,9 +125,7 @@ public final class UnitSpeed {
      * @throws UnsupportedOperationException if the unit type has a speed upgrade and the player upgrade levels are absent
      */
     public void updateUpgradeFlags(@NotNull Unit unit, int instructionLimit) {
-        int unitType = unit.getUnitId();
-
-        if (!ScrSpeedModifier.hasSpeedRule(this.game.getBaseType(unitType))) {
+        if (!ScrSpeedUpgradeModifier.hasSpeedRule(this.game.getBaseType(unit))) {
             return;
         }
 
@@ -141,8 +135,8 @@ public final class UnitSpeed {
             throw Exceptions.newUnsupportedOperationException("Ownership speed upgrades require player upgrade levels.");
         }
 
-        boolean cooldown = this.game.applyModifiers(Stat.WEAPON_COOLDOWN, unit.getOwnerIndex(), unitType, TypeRegistry.NO_INDEX, 0) > 0;
-        boolean speed = this.game.applyModifiers(Stat.TOP_SPEED, unit.getOwnerIndex(), unitType, TypeRegistry.NO_INDEX, 0) > 0;
+        boolean cooldown = this.game.applyModifiers(ScrStats.COOLDOWN_UPGRADE, unit, 0) > 0;
+        boolean speed = this.game.applyModifiers(ScrStats.SPEED_UPGRADE, unit, 0) > 0;
         int status = unit.getStatus();
         boolean changed = ((status & UnitStatusFlags.SPEED_UPGRADE) != 0) != speed ||
                           ((status & UnitStatusFlags.COOLDOWN_UPGRADE) != 0) != cooldown;

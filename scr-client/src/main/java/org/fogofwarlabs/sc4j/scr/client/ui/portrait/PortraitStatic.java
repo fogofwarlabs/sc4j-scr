@@ -1,5 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.client.ui.portrait;
 
+import org.fogofwarlabs.sc4j.scr.data.color.ColorTables;
+import org.fogofwarlabs.sc4j.scr.data.color.NearestColor;
 import org.fogofwarlabs.sc4j.scr.render.OverlayPass;
 import org.jetbrains.annotations.NotNull;
 
@@ -25,11 +27,13 @@ public final class PortraitStatic {
      */
     public static final int CLEAR_LEVEL = 80;
     /**
-     * The grays of the colour table, white to black.
+     * The grays of the noise, white to black.
      */
-    public static final int @NotNull [] GRAYS = {
-            0xFFFFFF, 0xE0E0E0, 0xD0D0D0, 0xC0C0C0, 0xB0B0B0, 0xA0A0A0, 0x909090, 0x808080,
-            0x707070, 0x606060, 0x505050, 0x404040, 0x303030, 0x202020, 0x101010, 0x000000
+    private static final @NotNull NearestColor @NotNull [] GRAYS = {
+            NearestColor.WHITE, NearestColor.GRAY_E0, NearestColor.GRAY_D0, NearestColor.GRAY_C0,
+            NearestColor.GRAY_B0, NearestColor.GRAY_A0, NearestColor.GRAY_90, NearestColor.GRAY_80,
+            NearestColor.GRAY_70, NearestColor.GRAY_60, NearestColor.GRAY_50, NearestColor.GRAY_40,
+            NearestColor.GRAY_30, NearestColor.GRAY_20, NearestColor.GRAY_10, NearestColor.BLACK
     };
 
     /**
@@ -103,12 +107,14 @@ public final class PortraitStatic {
     }
 
     /**
-     * Sets the colour table: the palette entries nearest to {@link #GRAYS}.
+     * Sets the colours of the noise the next redraw draws.
      *
-     * @param colors the packed {@code 0xRRGGBBAA} colours in the order of {@link #GRAYS}
+     * @param tables the colours of the game
      */
-    public void setColors(int @NotNull [] colors) {
-        System.arraycopy(colors, 0, this.colors, 0, this.colors.length);
+    public void setColors(@NotNull ColorTables tables) {
+        for (int index = 0; index < GRAYS.length; index++) {
+            this.colors[index] = tables.getNearestColor(GRAYS[index]);
+        }
     }
 
 

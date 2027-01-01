@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.frame;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
@@ -48,10 +49,6 @@ public final class GameFrame {
      * The number of viewport values: horizontal and vertical tile, width and height in pixels.
      */
     private static final int VIEWPORT_LENGTH = 4;
-    /**
-     * The multiplier of the diagnostic state hash.
-     */
-    private static final int HASH_MULTIPLIER = 31;
     /**
      * The random enable flag of the frame's random scope.
      */
@@ -342,21 +339,18 @@ public final class GameFrame {
     }
 
     /**
-     * Mixes the phase index and the unit phase, bullet phase, visibility and movement state into a diagnostic hash, as the pass of a scope holds
+     * Mixes the phase index and the unit phase, bullet phase, visibility and movement state into the state hash, as the pass of a scope holds
      * it. Leaves out the secondary sprite effects, which depend on the local player's vision; the map visibility leaves out its machine state in
-     * the shared pass ({@link MapVisibility#computeStateHash}).
+     * the shared pass ({@link MapVisibility#contributeStateHash}).
      *
-     * @param hash  the preceding diagnostic hash
+     * @param hash  the hash being computed
      * @param scope the scope of the pass, {@link StateScope#SHARED} for the shared state hash or {@link StateScope#MACHINE} for the full one
-     * @return the hash including these values
      */
-    public int computeStateHash(int hash, @NotNull StateScope scope) {
-        hash = HASH_MULTIPLIER * hash + this.phaseIndex;
-        hash = this.units.computeStateHash(hash);
-        hash = this.projectiles.computeStateHash(hash);
-        hash = this.visibility.computeStateHash(hash, scope);
-        hash = this.movement.computeStateHash(hash);
-
-        return hash;
+    public void contributeStateHash(@NotNull StateHash hash, @NotNull StateScope scope) {
+        hash.mix(this.phaseIndex);
+        this.units.contributeStateHash(hash);
+        this.projectiles.contributeStateHash(hash);
+        this.visibility.contributeStateHash(hash, scope);
+        this.movement.contributeStateHash(hash);
     }
 }

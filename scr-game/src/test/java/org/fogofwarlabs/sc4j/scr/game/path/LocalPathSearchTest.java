@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.path;
 
+import org.fogofwarlabs.sc4j.scr.game.test.StateHashTestUtils;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicAddressSpace;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.ClassicHostTableRegion;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.ClassicHostValueRegion;
@@ -194,18 +195,20 @@ final class LocalPathSearchTest {
      * An EUD write stores any band count and band record, and the snapshot writes the whole visited tables whatever their counts.
      */
     @Test
-    void compute_state_hash_should_cover_the_whole_visited_tables_whatever_their_counts() {
+    void contribute_state_hash_should_cover_the_whole_visited_tables_whatever_their_counts() {
         LocalPathSearch search = new LocalPathSearch();
         int[] boundaries = search.getVisitedBoundaries();
-        int hash = search.computeStateHash(0);
+        long hash = StateHashTestUtils.compute(search::contributeStateHash);
 
         boundaries[boundaries.length - 1]++;
 
-        Assertions.assertNotEquals(hash, search.computeStateHash(0), "A boundary past the band count changes the state hash.");
+        Assertions.assertNotEquals(hash,
+                                   StateHashTestUtils.compute(search::contributeStateHash),
+                                   "A boundary past the band count changes the state hash.");
 
         search.setVisitedBandCount(Integer.MAX_VALUE);
         search.getVisitedBandRecords()[0] = Integer.MIN_VALUE;
 
-        Assertions.assertDoesNotThrow(() -> search.computeStateHash(0));
+        Assertions.assertDoesNotThrow(() -> StateHashTestUtils.compute(search::contributeStateHash));
     }
 }

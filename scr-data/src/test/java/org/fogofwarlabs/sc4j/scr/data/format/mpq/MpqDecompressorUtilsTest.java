@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.data.format.mpq;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.data.test.DataTestResources;
 import org.jetbrains.annotations.NotNull;
@@ -175,7 +176,7 @@ final class MpqDecompressorUtilsTest {
         int waveCount = 0;
 
         for (Path mapFile : mapFiles) {
-            MpqArchive archive = MpqArchive.open(mapFile);
+            MpqArchive archive = MpqArchive.open(LocalFile.of(mapFile));
 
             for (MpqArchive.MpqEntry entry : archive.getEntries()) {
                 String fileName = entry.getFileName();

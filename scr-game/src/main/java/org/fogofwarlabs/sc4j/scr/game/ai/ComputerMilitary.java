@@ -1,13 +1,13 @@
 package org.fogofwarlabs.sc4j.scr.game.ai;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrders;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrWeaponIds;
-import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
 import org.fogofwarlabs.sc4j.scr.data.type.constant.UnitComputerFlags;
 import org.fogofwarlabs.sc4j.scr.game.movement.FlingyMotionUtils;
@@ -150,10 +150,6 @@ public final class ComputerMilitary {
      * The low {@code 16} bits of a Build Time entry or of a requested unit type.
      */
     private static final int WORD_MASK = 0xFFFF;
-    /**
-     * The multiplier of the state hash.
-     */
-    private static final int HASH_MULTIPLIER = 31;
 
     /**
      * Refills a guard: the unit takes the record and the guard returns to its home position.
@@ -444,8 +440,8 @@ public final class ComputerMilitary {
                 int scatteredX = (int) offset + centerX;
                 int scatteredY = (int) (offset >> HIGH_DWORD_SHIFT) + centerY;
 
-                if (scatteredX >= 0 && scatteredX < this.game.getMap().getWidth() * TerrainTileset.TILE_SIZE &&
-                    scatteredY >= 0 && scatteredY < this.game.getMap().getHeight() * TerrainTileset.TILE_SIZE &&
+                if (scatteredX >= 0 && scatteredX < this.game.getMap().getPixelWidth() &&
+                    scatteredY >= 0 && scatteredY < this.game.getMap().getPixelHeight() &&
                     terrain.getComponent(this.game.getComputerTerrain().getRegion(scatteredX, scatteredY)) ==
                     terrain.getComponent(this.game.getComputerTerrain().getRegion(positionX, positionY))) {
                     positionX = scatteredX;
@@ -1766,29 +1762,26 @@ public final class ComputerMilitary {
     }
 
     /**
-     * Mixes the pools' state into a state hash.
+     * Mixes the pools' state into the state hash.
      *
-     * @param hash the hash so far
-     * @return the hash with the pools' state
+     * @param hash the hash being computed
      */
-    int computeStateHash(int hash) {
-        hash = HASH_MULTIPLIER * hash + (this.firstFreeMilitary == null ? -1 : this.firstFreeMilitary.getPoolIndex());
-        hash = HASH_MULTIPLIER * hash + (this.firstFreeGuard == null ? -1 : this.firstFreeGuard.getPoolIndex());
+    void contributeStateHash(@NotNull StateHash hash) {
+        hash.mix(this.firstFreeMilitary == null ? -1 : this.firstFreeMilitary.getPoolIndex());
+        hash.mix(this.firstFreeGuard == null ? -1 : this.firstFreeGuard.getPoolIndex());
 
         for (int owner = 0; owner < PlayerTable.PLAYABLE_PLAYER_SLOTS; owner++) {
-            hash = HASH_MULTIPLIER * hash + (this.firstGuards[owner] == null ? -1 : this.firstGuards[owner].getPoolIndex());
-            hash = HASH_MULTIPLIER * hash + this.safetyClocks[owner];
-            hash = HASH_MULTIPLIER * hash + this.safetySources[owner];
+            hash.mix(this.firstGuards[owner] == null ? -1 : this.firstGuards[owner].getPoolIndex());
+            hash.mix(this.safetyClocks[owner]);
+            hash.mix(this.safetySources[owner]);
         }
 
         for (ComputerUnitRecord record : this.militaryRecords) {
-            hash = (int) record.computeStateHash(hash);
+            record.contributeStateHash(hash);
         }
 
         for (ComputerUnitRecord record : this.guardRecords) {
-            hash = (int) record.computeStateHash(hash);
+            record.contributeStateHash(hash);
         }
-
-        return hash;
     }
 }

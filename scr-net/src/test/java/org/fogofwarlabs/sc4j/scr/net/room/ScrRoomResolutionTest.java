@@ -87,7 +87,7 @@ final class ScrRoomResolutionTest {
     @Test
     void gives_players_and_observers_their_native_ids() throws IOException {
         ScrRulesRoom room = createStartedRoom();
-        ScrRoomResolution resolution = new ScrRoomResolution(room.getRoom(), room.getRules().getTable(), SEED);
+        ScrRoomResolution resolution = new ScrRoomResolution(room.getRoom(), room.getTable(), SEED);
         LockstepPeer observer = room.getPeer(OBSERVER);
 
         Assertions.assertEquals(Map.of(room.getPeer(HOST), HOST, room.getPeer(JOINER), JOINER, observer, OBSERVER_PLAYER_ID),
@@ -100,7 +100,7 @@ final class ScrRoomResolutionTest {
     @Test
     void resolves_the_start_as_the_native_lobby() throws IOException {
         ScrRulesRoom room = createStartedRoom();
-        ScrRoomResolution resolution = new ScrRoomResolution(room.getRoom(), room.getRules().getTable(), SEED);
+        ScrRoomResolution resolution = new ScrRoomResolution(room.getRoom(), room.getTable(), SEED);
         LobbyResolution.Table expectedTable = createNativeStartTable(room).createResolutionTable(room.getOptions());
         LobbyResolution.Table actualTable = resolution.createResolutionTable();
 
@@ -122,7 +122,7 @@ final class ScrRoomResolutionTest {
     @Test
     void holds_each_member_in_its_resolved_slot() throws IOException {
         ScrRulesRoom room = createStartedRoom();
-        ScrRoomResolution resolution = new ScrRoomResolution(room.getRoom(), room.getRules().getTable(), SEED);
+        ScrRoomResolution resolution = new ScrRoomResolution(room.getRoom(), room.getTable(), SEED);
         LobbyResolution.Result expected = LobbyResolution.resolve(createNativeStartTable(room).createResolutionTable(room.getOptions()),
                                                                   LobbyTable.createResolutionOptions(room.getOptions()), SEED);
         RoomState resolved = resolution.createResolvedRoom();
@@ -132,7 +132,7 @@ final class ScrRoomResolutionTest {
 
         for (RoomSlot slot : resolved.getSlots()) {
             MeleeGameSetup.PlayerRecord record = expected.getRecords()[slot.getIndex()];
-            LockstepPeer member = slot.getMember();
+            LockstepPeer member = slot.findMember();
 
             Assertions.assertEquals(record.getType() == PlayerTypes.HUMAN, member != null);
             Assertions.assertEquals(record.getTeam(), slot.getTeam().getNumber());
@@ -140,7 +140,7 @@ final class ScrRoomResolutionTest {
 
             if (member != null) {
                 Assertions.assertEquals(record.getPlayerId(), resolution.getPlayerId(member));
-                Assertions.assertEquals(ScrRoomTable.findFaction(record.getRace()), slot.getFaction());
+                Assertions.assertEquals(ScrRoomTable.findFaction(record.getRace()), slot.findFaction());
             }
         }
 

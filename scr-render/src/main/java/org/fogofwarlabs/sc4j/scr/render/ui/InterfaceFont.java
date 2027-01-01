@@ -3,6 +3,8 @@ package org.fogofwarlabs.sc4j.scr.render.ui;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.render.Texture;
+import org.fogofwarlabs.sc4j.engine.client.render.TextureSampling;
+import org.fogofwarlabs.sc4j.engine.client.render.upload.FontAtlasPreparation;
 import org.fogofwarlabs.sc4j.engine.client.text.Font;
 import org.fogofwarlabs.sc4j.engine.client.text.TextColorHook;
 import org.fogofwarlabs.sc4j.engine.client.text.TextLayout;
@@ -12,7 +14,6 @@ import org.fogofwarlabs.sc4j.engine.resource.text.FontFace;
 import org.fogofwarlabs.sc4j.engine.resource.text.FontGlyph;
 import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceKeys;
 import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceProvider;
-import org.fogofwarlabs.sc4j.scr.render.OverlayPass;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -27,7 +28,7 @@ import java.util.Arrays;
  * {@link TextLayout}. Its default {@link TextStyle} has the kerning and the game's {@code tfontgam}
  * code colours. {@link InterfaceText} draws every line through the engine form with the caller's style: the screen's code table
  * ({@link InterfaceCodeColors}), the kerning switch and the screen pixels per interface pixel as the scale, with the pen in screen pixels.
- * The glyphs live in the atlas of the {@link InterfaceRenderer} the font was loaded with.
+ * The glyphs are in an atlas texture of the font, on the device of the {@link InterfaceRenderer} the font was loaded with.
  */
 public final class InterfaceFont implements Font {
     /**
@@ -39,14 +40,14 @@ public final class InterfaceFont implements Font {
      */
     static final int RESTORE_COLOR_CODE = 0x01;
     /**
+     * The colour code whose colour unlisted codes use.
+     */
+    static final int DEFAULT_COLOR_CODE = 2;
+    /**
      * The offset of the maximum glyph height byte in the {@code .fnt} header.
      */
     static final int MAXIMUM_HEIGHT_OFFSET = 11;
 
-    /**
-     * The colour code whose colour unlisted codes use.
-     */
-    private static final int DEFAULT_COLOR_CODE = 2;
     /**
      * The packed colour of {@link #DEFAULT_COLOR_CODE}.
      */
@@ -118,7 +119,7 @@ public final class InterfaceFont implements Font {
         COLOR_CODES[RESTORE_COLOR_CODE] = true;
 
         GAME_COLORS   = new InterfaceCodeColors(CODE_COLORS);
-        DEFAULT_STYLE = TextStyle.builder().setColors(GAME_COLORS).build();
+        DEFAULT_STYLE = new TextStyle.Builder().setColors(GAME_COLORS).build();
     }
 
     /**
@@ -143,31 +144,18 @@ public final class InterfaceFont implements Font {
     }
 
     /**
-     * Creates an {@link InterfaceFont} instance from a game font: the engine font face of the provider, whose coverage image becomes the white
-     * atlas texture the glyphs are tinted from.
+     * Creates an {@link InterfaceFont} instance from a game font: the engine font face of the provider, whose coverage image becomes the atlas
+     * texture the glyphs are tinted from ({@link FontAtlasPreparation}).
      *
      * @param resources the resource provider of the installation
-     * @param renderer  the interface renderer that owns the atlas texture
+     * @param renderer  the interface renderer on whose device the atlas texture is created
      * @param name      the font name, {@code font8}, {@code font10}, {@code font16} or {@code font16x}
      * @return the created {@link InterfaceFont} instance
      * @throws IOException if the font is missing or malformed
      */
     public static @NotNull InterfaceFont load(@NotNull ScrResourceProvider resources, @NotNull InterfaceRenderer renderer, @NotNull String name) throws IOException {
         FontFace face = resources.load(ResourceTypes.FONT, ScrResourceKeys.ofFont(name));
-        int imageWidth = face.getImageWidth();
-        int pixelCount = imageWidth * face.getImageHeight();
-        byte[] rgbaPixels = new byte[pixelCount * OverlayPass.RGBA_BYTES];
-
-        for (int pixel = 0; pixel < pixelCount; pixel++) {
-            int offset = pixel * OverlayPass.RGBA_BYTES;
-
-            rgbaPixels[offset]                          = InterfaceImage.FULL_CHANNEL;
-            rgbaPixels[offset + OverlayPass.RGBA_GREEN] = InterfaceImage.FULL_CHANNEL;
-            rgbaPixels[offset + OverlayPass.RGBA_BLUE]  = InterfaceImage.FULL_CHANNEL;
-            rgbaPixels[offset + OverlayPass.RGBA_ALPHA] = (byte) face.getPixels().getValue(pixel % imageWidth, pixel / imageWidth);
-        }
-
-        Texture texture = renderer.createTexture(face.getImageWidth(), face.getImageHeight(), rgbaPixels);
+        Texture texture = FontAtlasPreparation.upload(renderer.getDevice(), face, TextureSampling.PICTURE).getTexture();
 
         return new InterfaceFont(face, face.getLineHeight(), texture, face.getImageWidth(), face.getImageHeight());
     }

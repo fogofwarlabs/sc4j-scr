@@ -3,6 +3,8 @@ package org.fogofwarlabs.sc4j.scr.client.ui.overlay;
 import org.fogofwarlabs.sc4j.engine.client.input.Key;
 import org.fogofwarlabs.sc4j.engine.client.input.KeyModifier;
 import org.fogofwarlabs.sc4j.scr.client.configuration.InterfaceSettings;
+import org.fogofwarlabs.sc4j.scr.client.configuration.OptionStore;
+import org.fogofwarlabs.sc4j.scr.client.configuration.ScrOptions;
 import org.fogofwarlabs.sc4j.scr.client.ui.input.GameAccelerators;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -51,11 +53,12 @@ final class StatusOverlayTest {
 
     @Test
     void create_frame_rate_text_should_format_the_count_only_while_shown() {
-        InterfaceSettings settings = new InterfaceSettings();
+        OptionStore store = OptionStore.createDefaults();
+        InterfaceSettings settings = new InterfaceSettings(store);
 
         Assertions.assertNull(StatusOverlay.createFrameRateText(settings, FRAMES_PER_SECOND));
 
-        settings.setFrameRateShown(true);
+        store.getOptions().set(ScrOptions.SHOW_FRAME_RATE, true);
 
         Assertions.assertEquals("FPS: 60", StatusOverlay.createFrameRateText(settings, FRAMES_PER_SECOND));
         Assertions.assertEquals("FPS: 1234", StatusOverlay.createFrameRateText(settings, HIGH_FRAMES_PER_SECOND));
@@ -63,11 +66,12 @@ final class StatusOverlayTest {
 
     @Test
     void create_turn_rate_text_should_show_the_turn_rate_only_in_a_network_game() {
-        InterfaceSettings settings = new InterfaceSettings();
+        OptionStore store = OptionStore.createDefaults();
+        InterfaceSettings settings = new InterfaceSettings(store);
 
         Assertions.assertNull(StatusOverlay.createTurnRateText(settings, true, TURN_RATE, "Low", ""));
 
-        settings.setTurnRateShown(true);
+        store.getOptions().set(ScrOptions.SHOW_TURN_RATE, true);
 
         Assertions.assertEquals("TR: 24 | Low", StatusOverlay.createTurnRateText(settings, true, TURN_RATE, "Low", ""));
         Assertions.assertNull(StatusOverlay.createTurnRateText(settings, false, TURN_RATE, "Low", ""), "no turn rate outside a network game");
@@ -75,9 +79,10 @@ final class StatusOverlayTest {
 
     @Test
     void create_turn_rate_text_should_show_the_scan_text_instead_while_scanning() {
-        InterfaceSettings settings = new InterfaceSettings();
+        OptionStore store = OptionStore.createDefaults();
+        InterfaceSettings settings = new InterfaceSettings(store);
 
-        settings.setTurnRateShown(true);
+        store.getOptions().set(ScrOptions.SHOW_TURN_RATE, true);
 
         Assertions.assertEquals("Calculating TR...", StatusOverlay.createTurnRateText(settings, true, TURN_RATE, "Low", "Calculating TR..."));
         Assertions.assertEquals("bnet_dtr_scanInProgress", StatusOverlay.getScanKey());

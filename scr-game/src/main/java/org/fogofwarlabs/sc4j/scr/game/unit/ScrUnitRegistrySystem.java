@@ -101,7 +101,7 @@ public final class ScrUnitRegistrySystem implements GameSystem, StateHashContrib
     /**
      * Mixes this part of the simulation state into the hash, as the pass of a scope holds it.
      * <p>
-     * Mixes whether the unit registry is installed, then its state ({@link UnitRegistry#computeStateHash}).
+     * Mixes whether the unit registry is installed, then its state ({@link UnitRegistry#contributeStateHash}).
      *
      * @param hash  the hash being computed
      * @param scope the scope of the pass, {@link StateScope#SHARED} for the shared state hash or {@link StateScope#MACHINE} for the full one
@@ -113,7 +113,7 @@ public final class ScrUnitRegistrySystem implements GameSystem, StateHashContrib
         hash.mixBoolean(unitRegistry != null);
 
         if (unitRegistry != null) {
-            hash.mix(unitRegistry.computeStateHash(0));
+            unitRegistry.contributeStateHash(hash);
         }
     }
 

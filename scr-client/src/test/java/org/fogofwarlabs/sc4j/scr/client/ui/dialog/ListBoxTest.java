@@ -6,6 +6,7 @@ import org.fogofwarlabs.sc4j.scr.client.ui.menu.ChatHistory;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrControlKinds;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrControlType;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrDialogControlUtils;
+import org.fogofwarlabs.sc4j.scr.game.player.LocalPlayerIds;
 import org.fogofwarlabs.sc4j.scr.game.presentation.MessageLines;
 import org.fogofwarlabs.sc4j.scr.render.ui.InterfaceText;
 import org.jetbrains.annotations.NotNull;
@@ -164,7 +165,7 @@ final class ListBoxTest {
         lines.setHostClock(() -> 0);
         lines.setPlayerNames(new byte[][]{"Own".getBytes(StandardCharsets.UTF_8), "Other".getBytes(StandardCharsets.UTF_8)});
         lines.setNameColors(player -> player == LOCAL_PLAYER ? RED : BLUE);
-        lines.setLocalPlayer(LOCAL_PLAYER);
+        lines.setLocalPlayerIds(new LocalPlayerIds(LOCAL_PLAYER, LOCAL_PLAYER));
         lines.setChatListener((line, style, color, sender, textStart, source) -> history.add(new String(line, StandardCharsets.UTF_8), style, color));
 
         lines.writeChat(LOCAL_PLAYER, "hello".getBytes(StandardCharsets.UTF_8));

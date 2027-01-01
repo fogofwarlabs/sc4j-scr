@@ -219,6 +219,31 @@ final class ScrCameraDriverTest {
     }
 
     @Test
+    void the_star_background_should_follow_scroll_steps_and_jumps() {
+        GameViewport viewport = createViewport();
+        ClientCamera camera = createCamera(viewport);
+        TestHost host = new TestHost(camera);
+        ScrCameraDriver driver = createDriver(viewport, host);
+        StarScroll expected = new StarScroll(viewport.getInterfaceWidth(), GameViewport.INTERFACE_HEIGHT);
+
+        host.heldKey = Key.RIGHT;
+        driver.updateTick(ScrCameraDriver.NO_POINTER, ScrCameraDriver.NO_POINTER, false);
+        driver.updateTick(ScrCameraDriver.NO_POINTER, ScrCameraDriver.NO_POINTER, false);
+        expected.jump(TARGET_X, TARGET_Y);
+        expected.step(TARGET_X + FIRST_TWO_STEPS, TARGET_Y);
+
+        Assertions.assertEquals(expected.getOffsetX(0), driver.getStarScroll().getOffsetX(0));
+        Assertions.assertEquals(expected.getOffsetY(0), driver.getStarScroll().getOffsetY(0));
+
+        GameScreenCamera.ofPlayView(camera, viewport).moveTo(0, 0);
+        driver.followJumps();
+        expected.jump(0, 0);
+
+        Assertions.assertEquals(expected.getOffsetX(0), driver.getStarScroll().getOffsetX(0));
+        Assertions.assertEquals(expected.getOffsetY(0), driver.getStarScroll().getOffsetY(0));
+    }
+
+    @Test
     void update_should_move_nothing_while_scroll_keys_are_held() {
         GameViewport viewport = createViewport();
         ClientCamera camera = createCamera(viewport);

@@ -9,7 +9,6 @@ import org.fogofwarlabs.sc4j.scr.client.ui.dialog.ControlPainterUtils;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.ScrDialog;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrControlType;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrDialogControlUtils;
-import org.fogofwarlabs.sc4j.scr.render.ui.InterfaceText;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.IOException;
@@ -125,9 +124,7 @@ abstract class GlueFramedPopup extends GluePopup {
      */
     @Override
     protected @NotNull GluePalette loadPalette(@NotNull GlueContext glueContext) throws IOException {
-        GluePalette palette = super.loadPalette(glueContext);
-
-        return this.isOverGame() ? palette.createWithCodeColors(InterfaceText.GAME_CODE_COLORS) : palette;
+        return this.isOverGame() ? GluePalette.ofGame(glueContext.getCanvas().getGameColors()) : super.loadPalette(glueContext);
     }
 
     /**

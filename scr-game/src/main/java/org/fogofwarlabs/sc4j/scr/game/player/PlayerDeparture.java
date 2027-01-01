@@ -5,12 +5,12 @@ import org.fogofwarlabs.sc4j.engine.game.GameOutcome;
 import org.fogofwarlabs.sc4j.engine.game.PlayerOutcome;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.core.GameSettings;
-import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplaySettings;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
 import org.fogofwarlabs.sc4j.scr.data.type.constant.UnitTypeFlags;
 import org.fogofwarlabs.sc4j.scr.game.extension.ScrSimulationPlugins;
 import org.fogofwarlabs.sc4j.scr.game.sprite.SelectionImages;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
+import org.fogofwarlabs.sc4j.scr.game.state.GameContext;
 import org.fogofwarlabs.sc4j.scr.game.state.VictoryCondition;
 import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerContext;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
@@ -61,8 +61,8 @@ public final class PlayerDeparture {
 
     /**
      * Sets a player's alliance row, rebuilds the local relation table with the selection circles ({@link SelectionImages#updateLocalRelations}) and
-     * clears the order target of each of the player's units whose order uses weapon targeting and whose target belongs to a player the row allies
-     * and is no longer an enemy.
+     * the allies' chat mask ({@link ChatRecipients}), and clears the order target of each of the player's units whose order uses weapon targeting
+     * and whose target belongs to a player the row allies and is no longer an enemy.
      * <p>
      * The recorded DWORD holds two bits per player, player {@code 0} in the lowest bits. The command changes nothing unless the game options allow
      * alliances ({@link PlayerRelations#areAlliancesAllowed(int, int)}), in replay playback too.
@@ -79,7 +79,7 @@ public final class PlayerDeparture {
             throw Exceptions.newUnsupportedOperationException("Alliance commands require player relations.");
         }
 
-        if (!this.areAlliancesAllowed()) {
+        if (!this.game.areAlliancesAllowed()) {
             return;
         }
 
@@ -91,6 +91,7 @@ public final class PlayerDeparture {
 
         relations.setAlliances(owner, alliances);
         this.game.getSelectionImages().updateLocalRelations();
+        this.game.getChatRecipients().updateAllies(owner);
 
         UnitPool pool = this.game.getUnitSystem().requireUnitPool();
 
@@ -165,19 +166,32 @@ public final class PlayerDeparture {
             return true;
         }
 
-        return this.areAlliancesAllowed();
+        return this.game.areAlliancesAllowed();
     }
+
 
     /**
-     * Tests the game options of the alliance and vision commands: a game without recorded options allows no alliances.
+     * Runs a Leave Game command: the command player leaves ({@link #leave}) and the game context stores the active player count
+     * ({@link GameContext#storeActivePlayerCount}). Outside replay playback the context also marks a dropped player
+     * ({@link GameContext#setPlayerDropped}); in a team game only the drop that leaves no player of the force in the session marks its player.
      *
-     * @return {@code true} if the game options allow alliances, {@code false} otherwise
+     * @param issuer           the player record that issued the command
+     * @param owner            the leaving player, a team game's leader slot
+     * @param reason           the signed recorded reason byte
+     * @param instructionLimit the order and animation script budget
+     * @throws UnsupportedOperationException if the record of the leaving player is unavailable
      */
-    private boolean areAlliancesAllowed() {
-        return this.game.getGameSettings() instanceof ReplaySettings settings &&
-               PlayerRelations.areAlliancesAllowed(settings.getAlliesEnabled(), settings.getTournamentMode());
-    }
+    public void leaveSession(@NotNull Player issuer, int owner, int reason, int instructionLimit) {
+        GameContext context = this.game.getGameContext();
 
+        this.leave(owner, reason, instructionLimit);
+
+        context.storeActivePlayerCount();
+
+        if (reason == DROP_REASON && !this.game.isReplayPlayback() && !this.isForceInSession(issuer)) {
+            context.setPlayerDropped(issuer.getId());
+        }
+    }
 
     /**
      * Applies a leave command: the drop reason commits {@link Player#VICTORY_STATE_DROPPED}, any other reason (a departure)
@@ -208,7 +222,7 @@ public final class PlayerDeparture {
         ScrTriggerContext triggers = this.game.getTriggerContext();
 
         if (triggers != null) {
-            triggers.clearPlayerRecords(owner);
+            triggers.discardPlayerTriggers(owner);
         }
 
         if (player.getVictoryState() != Player.VICTORY_STATE_NONE) {
@@ -263,8 +277,8 @@ public final class PlayerDeparture {
      * A computer becomes {@link PlayerTypes#COMPUTER_LEFT} and a human {@link PlayerTypes#PLAYER_LEFT}. A team game changes the player types of the
      * whole force. When the victory condition kills departing units ({@link VictoryCondition#killsDepartingUnits()}), every unit of the owner list
      * that is no subunit and neither removed nor dying is killed, and a powerup a worker carries is dropped by that worker instead. Otherwise every
-     * unit of the owner list is made neutral. Then the player leaves the vision of a replay or observer view ({@link LocalVision#removePlayer}). The
-     * display refresh and the session notification of a departed human are not represented.
+     * unit of the owner list is made neutral and the local interface refreshes its display. Then the player leaves the vision of a replay or observer
+     * view ({@link LocalVision#removePlayer}). The session notification of a departed human is not represented.
      *
      * @param owner            the removed player
      * @param instructionLimit the order and animation script budget
@@ -280,7 +294,7 @@ public final class PlayerDeparture {
 
         Player player = this.game.getPlayerTable().requirePlayer(owner);
 
-        if (settings instanceof ReplaySettings replaySettings && replaySettings.getTeamsEnabled() != 0) {
+        if (this.game.isTeamGame()) {
             // The team branch: every slot of the owner's force leaves, from the last playable slot down.
             for (int slot = PlayerTable.PLAYABLE_PLAYER_SLOTS - 1; slot >= 0; slot--) {
                 Player member = this.game.getPlayerTable().requirePlayer(slot);
@@ -331,8 +345,35 @@ public final class PlayerDeparture {
                 this.game.getUnitOwnership().makeNeutral(pool.getUnit(index), instructionLimit);
                 index = next;
             }
+
+            this.game.getInterfaceLink().requestDisplayRefresh();
         }
 
         this.game.getLocalVision().removePlayer(owner);
+    }
+
+    /**
+     * Tests whether a team game's force still has a player in the network session.
+     *
+     * @param leaver the player that left the session
+     * @return {@code true} if a player of the force is in the session, {@code false} otherwise and outside team games
+     */
+    private boolean isForceInSession(@NotNull Player leaver) {
+        if (!this.game.isTeamGame()) {
+            return false;
+        }
+
+        for (int slot = 0; slot < PlayerTable.PLAYABLE_PLAYER_SLOTS; slot++) {
+            Player member = this.game.getPlayerTable().getPlayer(slot);
+
+            // The first leave of a force changes the type of every human of it.
+            if (member != null && member.getTeam() == leaver.getTeam() &&
+                (member.getType() == PlayerTypes.HUMAN || member.getType() == PlayerTypes.PLAYER_LEFT) &&
+                this.game.getGameContext().isSessionPlayer(member.getId())) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

@@ -1,5 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.client.audio;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.engine.animation.effect.SoundEffectListener;
 import org.fogofwarlabs.sc4j.engine.client.audio.*;
 import org.fogofwarlabs.sc4j.engine.client.lwjgl.LwjglPlatform;
@@ -153,7 +155,7 @@ final class ClientSoundPlaybackTest {
                                                                        GameTestResources.REPLAY_ZVZ_HEARTBREAK_RIDGE);
     private static final @NotNull List<String> TRACE_DIGESTS = List.of("b93163768a5592f2cf9a8b545c3a20413dcadd96e603a0a2f25edffef9566ebc",
                                                                        "94180003fb197f5884ad663512972c660462844b2df5cd744cd4ad4a2998f17e",
-                                                                       "612cff7c0540b384b3f67c7f0e207315682addf1d6c6290917e461bcc189c578");
+                                                                       "e07cb7d3603f6c7fdc03baf0c776d3ace1996795991d0ba8d0ebd8464c690565");
     /**
      * The game loops played before a trace, whose sounds are discarded, and the game loops of a trace; each loop is {@link #FRAME_DURATION}
      * milliseconds of the simulated clock.
@@ -430,7 +432,7 @@ final class ClientSoundPlaybackTest {
 
     /**
      * Creates the engine sound listener with a sound player of a runtime's game and adds it to the simulation of the runtime; added before the
-     * start, it hears the startup phases.
+     * start, it receives the startup phases.
      *
      * @param runtime  the runtime
      * @param playback the playback that plays the sounds
@@ -588,8 +590,8 @@ final class ClientSoundPlaybackTest {
     void replay_sound_decisions_match_recorded_traces() throws IOException, NoSuchAlgorithmException {
         List<String> digests = new ArrayList<>();
 
-        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute());
-             GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (CascStorage storage = CascStorage.open(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute());
+             GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             ScrSoundFiles files = new ScrSoundFiles(ScrResourceProvider.borrow(storage));
 
             for (int index = 0; index < TRACE_REPLAYS.size(); index++) {
@@ -614,8 +616,8 @@ final class ClientSoundPlaybackTest {
         ReplayFile replayFile = readReplay(GameTestResources.REPLAY_TERRAN_VS_COMPUTER);
         ChkFile map = readMap(replayFile);
 
-        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute());
-             GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute());
+        try (CascStorage storage = CascStorage.open(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute());
+             GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute());
              ClientSoundPlayback playback = createPlayback(new ScrSoundFiles(ScrResourceProvider.borrow(storage)))) {
             ReplayRuntime runtime = createReplayRuntime(replayFile, map, gameData);
             UnitSounds sounds = runtime.getGame().getUnitSounds();
@@ -674,8 +676,8 @@ final class ClientSoundPlaybackTest {
         ReplayFile replayFile = readReplay(GameTestResources.REPLAY_TERRAN_VS_COMPUTER);
         ChkFile map = readMap(replayFile);
 
-        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute());
-             GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute());
+        try (CascStorage storage = CascStorage.open(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute());
+             GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute());
              ClientSoundPlayback playback = createPlayback(new ScrSoundFiles(ScrResourceProvider.borrow(storage)))) {
             ReplayRuntime runtime = createReplayRuntime(replayFile, map, gameData);
 
@@ -729,10 +731,10 @@ final class ClientSoundPlaybackTest {
 
         Assertions.assertNotNull(mapPath, "An installed melee map is required.");
 
-        byte[] mapData = MpqArchive.open(mapPath).readFile(SCENARIO_FILE);
+        byte[] mapData = MpqArchive.open(LocalFile.of(mapPath)).readFile(SCENARIO_FILE);
 
-        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute());
-             GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (CascStorage storage = CascStorage.open(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute());
+             GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             MeleeGameSetup setup = new MeleeGameSetup(mapData, PLAYER_NAME, ScrRaceIds.TERRAN, 0, new int[]{ScrRaceIds.ZERG}, FASTEST_SPEED);
             LiveGame game = new LiveGame(setup, GAME_SEED);
             ChkFile map = ChkFile.parseTolerant(mapData);

@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.combat;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrWeaponIds;
@@ -10,6 +11,7 @@ import org.fogofwarlabs.sc4j.scr.data.format.dat.DatTable;
 import org.fogofwarlabs.sc4j.scr.data.format.dat.FlingyDat;
 import org.fogofwarlabs.sc4j.scr.data.format.dat.SpritesDat;
 import org.fogofwarlabs.sc4j.scr.data.format.dat.UnitsDat;
+import org.fogofwarlabs.sc4j.scr.data.type.ScrWeaponTypeView;
 import org.fogofwarlabs.sc4j.scr.data.type.constant.UnitTypeFlags;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameFrame;
 import org.fogofwarlabs.sc4j.scr.game.movement.FlingyMotionUtils;
@@ -51,13 +53,13 @@ final class UncheckedTypeDataTest {
      */
     private static final int GROUND_WEAPON_NUMBER = 1;
     /**
-     * The launch offset that selects the weapon's own offset.
-     */
-    private static final int WEAPON_FORWARD_OFFSET = -1;
-    /**
      * A heading away from the target below the unit.
      */
     private static final int NORTH_HEADING = 0;
+    /**
+     * An {@code attkshiftproj} operand that is negative as a signed byte.
+     */
+    private static final int SHIFTED_OFFSET = 200;
 
     /**
      * The flingy and the sprite given to the Edmund Duke turret type; the sprite draws {@link #IMAGE_WITHOUT_SPECIAL_OVERLAY}.
@@ -74,7 +76,7 @@ final class UncheckedTypeDataTest {
 
     @BeforeAll
     static void startGame() throws IOException {
-        gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute());
+        gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute());
         runtime  = RunningGameScenario.start(gameData);
     }
 
@@ -131,15 +133,52 @@ final class UncheckedTypeDataTest {
             Assertions.assertEquals(ScrWeaponIds.NONE, game.getUnitTargeting().getAirWeapon(zealot));
             Assertions.assertFalse(game.getProjectilePhase().launchesBullets(ScrWeaponIds.NONE));
 
-            game.getUnitAttack().attackWith(zealot, AIR_WEAPON_NUMBER, WEAPON_FORWARD_OFFSET, RunningGameScenario.INSTRUCTION_LIMIT);
+            game.getUnitAttack().attackWith(zealot, AIR_WEAPON_NUMBER, RunningGameScenario.INSTRUCTION_LIMIT);
 
             Assertions.assertEquals(bullets, countBullets(game));
 
             Unit marine = createAttacker(game, ScrUnitIds.TERRAN_MARINE);
 
-            game.getUnitAttack().attackWith(marine, GROUND_WEAPON_NUMBER, WEAPON_FORWARD_OFFSET, RunningGameScenario.INSTRUCTION_LIMIT);
+            game.getUnitAttack().attackWith(marine, GROUND_WEAPON_NUMBER, RunningGameScenario.INSTRUCTION_LIMIT);
 
             Assertions.assertEquals(bullets + 1, countBullets(game));
+        });
+    }
+
+    @Test
+    void attack_shifted_should_store_the_offset_of_the_ground_weapon_for_every_later_launch() {
+        RunningGameScenario.runInCommandDispatch(runtime, () -> {
+            Assertions.assertNotNull(runtime);
+
+            Game game = runtime.getGame();
+            ScrWeaponTypeView weapons = game.requireGameData().getWeaponTypes();
+            Unit vulture = RunningGameScenario.createUnit(game, ScrUnitIds.TERRAN_VULTURE, POSITION_X, POSITION_Y, RunningGameScenario.COMPUTER);
+            Unit target = RunningGameScenario.createUnit(game, ScrUnitIds.TERRAN_MARINE, POSITION_X, POSITION_Y + TARGET_DISTANCE,
+                                                         RunningGameScenario.HUMAN);
+            int weapon = game.getUnitTargeting().getGroundWeapon(vulture);
+            int offset = weapons.getForwardOffset(weapon);
+            int bullets = countBullets(game);
+
+            Assertions.assertNotEquals(SHIFTED_OFFSET, offset);
+
+            try {
+                vulture.setOrderTargetUnit(null);
+                game.getUnitAttack().attackShifted(vulture, SHIFTED_OFFSET, RunningGameScenario.INSTRUCTION_LIMIT);
+
+                Assertions.assertEquals(bullets, countBullets(game), "A unit without a target launches nothing.");
+                Assertions.assertEquals(SHIFTED_OFFSET, weapons.getForwardOffset(weapon));
+
+                vulture.setOrderTargetUnit(target);
+                vulture.setHeading(NORTH_HEADING);
+
+                ProjectilePhase.Bullet bullet = game.getUnitAttack().launch(vulture, weapon, RunningGameScenario.INSTRUCTION_LIMIT);
+                int launchY = vulture.requireSprite().getY() - SHIFTED_OFFSET - weapons.getUpwardOffset(weapon);
+
+                Assertions.assertNotNull(bullet);
+                Assertions.assertEquals(launchY, bullet.getPositionY(), "The offset is an unsigned byte.");
+            } finally {
+                weapons.setForwardOffset(weapon, offset);
+            }
         });
     }
 

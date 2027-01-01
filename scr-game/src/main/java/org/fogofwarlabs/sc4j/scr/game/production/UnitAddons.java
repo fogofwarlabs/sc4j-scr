@@ -129,6 +129,7 @@ public final class UnitAddons {
         }
 
         this.game.getUnitConstruction().cancelBuildingUnit(addon, instructionLimit);
+        this.game.getInterfaceLink().requestDisplayRefresh();
 
         return true;
     }
@@ -248,6 +249,7 @@ public final class UnitAddons {
         this.game.getOrders().issueUntargeted(addon, ScrOrderIds.INCOMPLETE_BUILDING, instructionLimit);
         this.game.getComputerUnits().notifyCreated(building, addon, instructionLimit);
         addon.setParentUnit(building);
+        this.game.getInterfaceLink().requestDisplayRefresh();
         this.game.getScrEvents().notifyConstructionStarted(building, addon);
     }
 
@@ -398,6 +400,7 @@ public final class UnitAddons {
 
         this.game.getUnitOwnership().makeNeutral(addon, instructionLimit);
         building.setAddon(null);
+        this.game.getInterfaceLink().requestDisplayRefresh();
         // The add-on-detached notification comes after the add-on became neutral.
         this.game.getInterfaceLink().getNotificationEvents().raise(NotificationEvents.Kind.ADDON_DETACHED, addon);
         this.game.getIscriptExecutor().runSpriteAnimation(addon.requireSprite(), addon, IscriptExecutor.ANIMATION_LIFT_OFF, 1, instructionLimit);

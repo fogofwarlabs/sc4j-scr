@@ -1,6 +1,8 @@
 package org.fogofwarlabs.sc4j.scr.game.trigger.eud.region;
 
 import org.fogofwarlabs.sc4j.base.binary.LittleEndianUtils;
+import org.fogofwarlabs.sc4j.engine.state.StateHash;
+import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicRegion;
@@ -14,11 +16,6 @@ import java.io.IOException;
  * executable's constant ({@link NativeCodeConstants}) and which a write replaces for the rest of the game.
  */
 public final class ClassicCodeConstantRegion implements ClassicRegion {
-    /**
-     * The multiplier that combines state values into a hash.
-     */
-    private static final int HASH_MULTIPLIER = 31;
-
     private final int base;
     private final @NotNull NativeCodeConstants constants;
 
@@ -120,18 +117,17 @@ public final class ClassicCodeConstantRegion implements ClassicRegion {
     }
 
     /**
-     * Adds the region's own state, which {@link #writeSnapshot} writes, to a diagnostic hash.
+     * Mixes the region's own state, which {@link #writeSnapshot} writes, into the state hash, as the pass of a scope holds it.
      * <p>
-     * Adds whether a write replaced the constant and the stored DWORD.
+     * Mixes whether a write replaced the constant and the stored DWORD.
      *
-     * @param hash the hash so far
-     * @return the hash with the region's own state mixed in
+     * @param hash  the hash being computed
+     * @param scope the scope of the pass, {@link StateScope#SHARED} for the shared state hash or {@link StateScope#MACHINE} for the full one
      */
     @Override
-    public int computeStateHash(int hash) {
-        hash = HASH_MULTIPLIER * hash + (this.written ? 1 : 0);
-
-        return HASH_MULTIPLIER * hash + this.storedValue;
+    public void contributeStateHash(@NotNull StateHash hash, @NotNull StateScope scope) {
+        hash.mixBoolean(this.written);
+        hash.mix(this.storedValue);
     }
 
     /**

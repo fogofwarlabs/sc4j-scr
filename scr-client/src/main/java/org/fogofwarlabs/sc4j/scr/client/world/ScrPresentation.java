@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.client.world;
 
+import org.fogofwarlabs.sc4j.scr.game.player.ChatRecipients;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerDeparture;
 import org.fogofwarlabs.sc4j.scr.game.presentation.InterfaceLink;
 import org.fogofwarlabs.sc4j.scr.game.session.LocalInterfaceEffects;
@@ -11,8 +12,8 @@ import org.jetbrains.annotations.NotNull;
 /**
  * The SC:R presentation state of a running game that the client writes: the interface link (local interface, local view, message lines and
  * the event queues the client presents), the selection images of the local selection, the local interface effects, the C runtime generator
- * the presentation draws from and the player departure rules of the vision dialog. It is kept apart from {@link ScrGameView}, which reads
- * the game only; a session holds one of each per game state.
+ * the presentation draws from, the chat recipients and the player departure rules of the vision dialog. It is kept apart from
+ * {@link ScrGameView}, which reads the game only; a session holds one of each per game state.
  */
 public final class ScrPresentation {
     private final @NotNull Game game;
@@ -38,6 +39,13 @@ public final class ScrPresentation {
      */
     public @NotNull RuntimeRandom getRuntimeRandom() {
         return this.game.getRuntimeRandom();
+    }
+
+    /**
+     * @return the recipients and the receive filter of the local player's chat
+     */
+    public @NotNull ChatRecipients getChatRecipients() {
+        return this.game.getChatRecipients();
     }
 
     /**

@@ -305,8 +305,8 @@ final class TerrainRegionLookupUtilsTest {
         regions.setTileRegion(LAST_TILE, TerrainRegionCheck.PARTIAL_REGION_BASE + TerrainRegionCheck.PARTIAL_COUNT - 1);
 
         Assertions.assertEquals(4, TerrainRegionLookupUtils.lookup(regions, TILE_REGION_PIXEL_EXTENT - 1, TILE_REGION_PIXEL_EXTENT - 1));
-        Assertions.assertThrows(IndexOutOfBoundsException.class, () -> TerrainRegionLookupUtils.lookup(regions, -32, 0));
-        Assertions.assertThrows(IndexOutOfBoundsException.class, () -> TerrainRegionLookupUtils.lookup(regions, 0, TILE_REGION_PIXEL_EXTENT));
+        Assertions.assertEquals(0, TerrainRegionLookupUtils.lookup(regions, -32, 0), "a tile before the grid");
+        Assertions.assertEquals(0, TerrainRegionLookupUtils.lookup(regions, 0, TILE_REGION_PIXEL_EXTENT), "a tile past the grid");
 
         regions.setTileRegion(0, TerrainRegionCheck.PARTIAL_REGION_BASE + TerrainRegionCheck.PARTIAL_COUNT);
 

@@ -54,7 +54,7 @@ public final class ScrCombatSystem implements CombatSystem {
      * @return {@code true} if the mount fires at the air layer, {@code false} otherwise
      */
     private static boolean isAirMount(@NotNull WeaponMount mount) {
-        TargetFilter targets = mount.getTargets();
+        TargetFilter targets = mount.findTargets();
 
         return targets != null && targets.getLayers().contains(MovementLayer.AIR);
     }
@@ -103,11 +103,11 @@ public final class ScrCombatSystem implements CombatSystem {
      */
     @Override
     public int getMaximumHitPoints(org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit unit) {
-        if (unit.getType() == null || unit.getOwner() == null) {
+        if (unit.findType() == null || unit.findOwner() == null) {
             return 0;
         }
 
-        return this.requireGame().requireGameData().getUnitTypes().getHitPoints(Unit.of(unit).getUnitId());
+        return this.requireGame().getUnitHealth().getMaximumHitPoints(Unit.of(unit));
     }
 
     /**
@@ -308,9 +308,9 @@ public final class ScrCombatSystem implements CombatSystem {
     @Override
     public void dealDamage(org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit targetUnit, int amount, @Nullable DamageCredit credit) {
         Game game = this.requireGame();
-        org.fogofwarlabs.sc4j.engine.entity.Unit attackerUnit = credit == null ? null : credit.getAttackerUnit();
-        Player attackerPlayer = credit == null ? null : credit.getAttackerPlayer();
-        WeaponType weapon = credit == null ? null : credit.getWeapon();
+        org.fogofwarlabs.sc4j.engine.entity.Unit attackerUnit = credit == null ? null : credit.findAttackerUnit();
+        Player attackerPlayer = credit == null ? null : credit.findAttackerPlayer();
+        WeaponType weapon = credit == null ? null : credit.findWeapon();
         Unit attacker = attackerUnit == null ? null : Unit.of(attackerUnit);
         int attackerOwner = attackerPlayer == null ? -1 : attackerPlayer.getIndex();
         int nativeWeapon = weapon == null ? -1 : this.toNativeWeapon(weapon);

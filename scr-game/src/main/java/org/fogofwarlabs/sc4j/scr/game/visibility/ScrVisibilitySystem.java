@@ -150,6 +150,20 @@ public final class ScrVisibilitySystem implements VisibilitySystem {
         }
     }
 
+    /**
+     * Tells whether a unit is cloaked, whichever players detect it.
+     * <p>
+     * A unit that requires a detector is cloaked, a burrowed one included, as {@link #isDetected} reads it.
+     *
+     * @param unit the unit
+     * @return {@code true} if the unit is cloaked, {@code false} otherwise
+     * @throws IllegalArgumentException if the unit is not an SC:R unit
+     */
+    @Override
+    public boolean isCloaked(org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit unit) {
+        return (Unit.of(unit).getStatus() & UnitStatusFlags.REQUIRES_DETECTOR) != 0;
+    }
+
     private @NotNull Game requireGame() {
         Game attached = this.game;
 

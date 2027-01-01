@@ -27,11 +27,11 @@ public final class GlueTooltip {
     private static final int TEXT_WIDTH_PADDING = 1;
 
     private static final @NotNull Pattern LEADING_SPACES = Pattern.compile("(?dm)^ +");
-    private static final @NotNull Theme THEME = Theme.builder()
-                                                     .set(Tooltip.STYLE, new WebTooltipStyle(1))
-                                                     .set(Tooltip.PADDING, WebTooltipStyle.getInset(1))
-                                                     .set(Tooltip.GAP, GAP)
-                                                     .build();
+    private static final @NotNull Theme THEME = new Theme.Builder()
+            .set(Tooltip.STYLE, new WebTooltipStyle(1))
+            .set(Tooltip.PADDING, WebTooltipStyle.getInset(1))
+            .set(Tooltip.GAP, GAP)
+            .build();
 
     /**
      * Draws the rows as the web pages draw text: with the pages' text shadow, the inline alignment codes of a row aligned in the widest row.

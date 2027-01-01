@@ -14,6 +14,7 @@ dependencies {
     testFixturesApi platform("org.junit:junit-bom:5.11.4")
     testFixturesApi "org.junit.jupiter:junit-jupiter-api"
 
+    testImplementation testFixtures("org.fogofwarlabs.sc4j:sc4j-engine:$sc4jVersion")
     testImplementation testFixtures(project(':scr-data'))
     // SCRECBIN recording reader (org.fogofwarlabs.screcorder.format.recording) of the native recording pairs (replays/native).
     testImplementation project(':sc-recorder')

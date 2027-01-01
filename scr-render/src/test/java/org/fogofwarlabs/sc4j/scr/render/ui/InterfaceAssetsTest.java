@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.render.ui;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.scr.content.ScrAddedGraphics;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
@@ -53,6 +54,14 @@ final class InterfaceAssetsTest {
     }
 
 
+    private static void assertSameSize(InterfaceAssets.@NotNull ScaledImage image, InterfaceAssets.@NotNull FrameSize size) {
+        Assertions.assertEquals(image.getImage().getWidth(), size.getWidth());
+        Assertions.assertEquals(image.getImage().getHeight(), size.getHeight());
+        Assertions.assertEquals(image.getScale(), size.getScale());
+        Assertions.assertEquals(image.getInterfaceWidth(), size.getInterfaceWidth());
+        Assertions.assertEquals(image.getInterfaceHeight(), size.getInterfaceHeight());
+    }
+
     @Test
     void added_sheet_frames_decode_from_the_mod_files_of_the_asset_set() throws IOException {
         Map<String, byte[]> files = Map.of(SD_ICON, createSheet(ICON_VISIBLE_SIZE, ICON_VISIBLE_SIZE, 1),
@@ -68,7 +77,7 @@ final class InterfaceAssetsTest {
                                                                new ScrModSheetFrame.Builder(mod, GROUP_WIREFRAME).build(),
                                                                new ScrModSheetFrame.Builder(mod, TRANSPORT_WIREFRAME).build()));
 
-        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (CascStorage storage = CascStorage.open(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             InterfaceAssets assets = InterfaceAssets.load(ScrResourceProvider.borrow(storage, added), TILESET);
             int nativeIcons = assets.getSheetFrameCount(ScrAddedGraphics.COMMAND_ICON_SHEET);
             int nativeWidth = assets.getClassicCommandIconWidth(0);
@@ -98,6 +107,11 @@ final class InterfaceAssetsTest {
                 Assertions.assertEquals(GROUP_WIREFRAME_HEIGHT, group.getInterfaceHeight());
                 Assertions.assertEquals(nativeIcons, assets.getSheetFrameCount(ScrAddedGraphics.COMMAND_ICON_SHEET));
                 Assertions.assertEquals(ICON_SIZE, installed.getInterfaceWidth(), set + ": the installed icon stays the installed one");
+
+                assertSameSize(image, assets.readSheetFrameSize(ScrAddedGraphics.COMMAND_ICON_SHEET, icon));
+                assertSameSize(strip, assets.readSheetFrameSize(ScrAddedGraphics.WIREFRAME_SHEET, wireframe));
+                assertSameSize(group, assets.readSheetFrameSize(ScrAddedGraphics.GROUP_WIREFRAME_SHEET, wireframe));
+                assertSameSize(installed, assets.readSheetFrameSize(ScrAddedGraphics.COMMAND_ICON_SHEET, 0));
             }
         }
     }

@@ -6,10 +6,7 @@ import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.beaconlink.api.*;
 import org.fogofwarlabs.sc4j.engine.lockstep.ConnectionState;
 import org.fogofwarlabs.sc4j.engine.net.lobby.MeshCheck;
-import org.fogofwarlabs.sc4j.net.DatagramLink;
-import org.fogofwarlabs.sc4j.net.GameNetwork;
-import org.fogofwarlabs.sc4j.net.NetworkClock;
-import org.fogofwarlabs.sc4j.net.Reachability;
+import org.fogofwarlabs.sc4j.net.*;
 import org.fogofwarlabs.sc4j.net.discovery.FoundRoom;
 import org.fogofwarlabs.sc4j.net.discovery.JoinRefusal;
 import org.fogofwarlabs.sc4j.net.discovery.RoomDescription;
@@ -25,7 +22,6 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
-import java.net.InetSocketAddress;
 import java.nio.ByteBuffer;
 import java.util.*;
 
@@ -81,10 +77,10 @@ public final class BeaconLinkProvider implements NetworkProvider {
      * A game datagram the game link holds for the game socket, with its sender's address in the game.
      */
     private static final class HeldDatagram {
-        private final @NotNull InetSocketAddress source;
+        private final @NotNull NetworkAddress source;
         private final byte @NotNull [] payload;
 
-        private HeldDatagram(@NotNull InetSocketAddress source, byte @NotNull [] payload) {
+        private HeldDatagram(@NotNull NetworkAddress source, byte @NotNull [] payload) {
             this.source  = source;
             this.payload = payload;
         }
@@ -93,7 +89,7 @@ public final class BeaconLinkProvider implements NetworkProvider {
     /**
      * Carries the game socket's datagrams on the Storm port, addressed by the participants' addresses.
      */
-    private final class GameLink implements DatagramLink<@NotNull InetSocketAddress> {
+    private final class GameLink implements DatagramLink<@NotNull NetworkAddress> {
         private final @NotNull LinkRoomDirectory directory;
         /**
          * The full mesh check of the game's members: a host keeps the members' reports of the members their channels are open to, a joiner
@@ -129,7 +125,7 @@ public final class BeaconLinkProvider implements NetworkProvider {
          * @implSpec A datagram for an address of no participant of the game is lost, as on a network without that address.
          */
         @Override
-        public void send(@NotNull ByteBuffer datagram, @NotNull InetSocketAddress target) throws IOException {
+        public void send(@NotNull ByteBuffer datagram, @NotNull NetworkAddress target) throws IOException {
             synchronized (BeaconLinkProvider.this) {
                 LinkParticipant participant = BeaconLinkProvider.this.book.findParticipant(target);
 
@@ -154,7 +150,7 @@ public final class BeaconLinkProvider implements NetworkProvider {
          * @throws IOException if the link is closed
          */
         @Override
-        public @Nullable InetSocketAddress receive(@NotNull ByteBuffer buffer) throws IOException {
+        public @Nullable NetworkAddress receive(@NotNull ByteBuffer buffer) throws IOException {
             synchronized (BeaconLinkProvider.this) {
                 HeldDatagram first = this.held.pollFirst();
 
@@ -173,7 +169,7 @@ public final class BeaconLinkProvider implements NetworkProvider {
                         return null;
                     }
 
-                    InetSocketAddress address = BeaconLinkProvider.this.book.findAddress(sender);
+                    NetworkAddress address = BeaconLinkProvider.this.book.findAddress(sender);
 
                     if (address != null) {
                         return address;
@@ -216,7 +212,7 @@ public final class BeaconLinkProvider implements NetworkProvider {
             ByteBuffer buffer = ByteBuffer.allocate(this.stormPort.getMaximumDatagramLength());
 
             for (LinkParticipant sender = this.stormPort.receive(buffer); sender != null; sender = this.stormPort.receive(buffer.clear())) {
-                InetSocketAddress address = BeaconLinkProvider.this.book.findAddress(sender);
+                NetworkAddress address = BeaconLinkProvider.this.book.findAddress(sender);
 
                 if (address != null) {
                     this.held.addLast(new HeldDatagram(address, Arrays.copyOf(buffer.array(), buffer.position())));
@@ -255,7 +251,7 @@ public final class BeaconLinkProvider implements NetworkProvider {
                 return JoinRefusal.GAME_STARTED;
             }
 
-            InetSocketAddress address = provider.book.findFreeAddress(peer, getAddress(provider.session.getParticipant()));
+            NetworkAddress address = provider.book.findFreeAddress(peer, getAddress(provider.session.getParticipant()));
             LinkParticipant holder = address == null ? null : provider.book.findParticipant(address);
 
             if (provider.members.size() >= StormRoomMessage.MAXIMUM_MEMBERS || address == null || holder != null && !holder.equals(peer)) {
@@ -300,7 +296,7 @@ public final class BeaconLinkProvider implements NetworkProvider {
      * @param participant the participant
      * @return the address
      */
-    public static @NotNull InetSocketAddress getAddress(@NotNull LinkParticipant participant) {
+    public static @NotNull NetworkAddress getAddress(@NotNull LinkParticipant participant) {
         return StormAddressBook.deriveAddress(participant, 0);
     }
 
@@ -367,7 +363,7 @@ public final class BeaconLinkProvider implements NetworkProvider {
     /**
      * The addresses of the members that left the hosted game, until the client takes them ({@link #pollDeparture()}).
      */
-    private final @NotNull Deque<@NotNull InetSocketAddress> departures;
+    private final @NotNull Deque<@NotNull NetworkAddress> departures;
     /**
      * Whether the hosted room's admission took a new member since the last room messages.
      */
@@ -479,7 +475,7 @@ public final class BeaconLinkProvider implements NetworkProvider {
      * @param address the address, as the provider session knows its peers
      * @return the participant, or {@code null} if the address names no participant of the game
      */
-    public synchronized @Nullable LinkParticipant findParticipant(@NotNull InetSocketAddress address) {
+    public synchronized @Nullable LinkParticipant findParticipant(@NotNull NetworkAddress address) {
         return this.book.findParticipant(address);
     }
 
@@ -491,10 +487,10 @@ public final class BeaconLinkProvider implements NetworkProvider {
      * @implSpec Returns the overlay's channel to the participant that the address names.
      */
     @Override
-    public synchronized @Nullable ParticipantChannel findChannel(@NotNull InetSocketAddress address) {
+    public synchronized @Nullable ParticipantChannel findChannel(@NotNull NetworkAddress address) {
         LinkParticipant participant = this.book.findParticipant(address);
 
-        return participant == null ? null : this.session.getOverlay().getChannel(participant);
+        return participant == null ? null : this.session.getOverlay().findChannel(participant);
     }
 
     /**
@@ -558,7 +554,7 @@ public final class BeaconLinkProvider implements NetworkProvider {
     public synchronized @Nullable JoinRefusal getJoinRefusal() {
         LinkRoomJoin join = this.hostJoin;
 
-        return this.connectionFailure == ProviderSession.JoinState.REJECTED && join != null ? join.getRefusal() : null;
+        return this.connectionFailure == ProviderSession.JoinState.REJECTED && join != null ? join.findRefusal() : null;
     }
 
     /**
@@ -610,7 +606,7 @@ public final class BeaconLinkProvider implements NetworkProvider {
      */
     @Override
     public synchronized @Nullable LinkFailure getFailure() {
-        return this.session.getFailure();
+        return this.session.findFailure();
     }
 
 
@@ -799,7 +795,7 @@ public final class BeaconLinkProvider implements NetworkProvider {
      *         taken for the game socket first. A started game reports none.
      */
     @Override
-    public synchronized @Nullable InetSocketAddress pollDeparture() {
+    public synchronized @Nullable NetworkAddress pollDeparture() {
         return this.departures.pollFirst();
     }
 
@@ -835,7 +831,7 @@ public final class BeaconLinkProvider implements NetworkProvider {
      *         again and stays until it closes, and the participant's last datagrams still arrive; the game's close removes it.
      */
     @Override
-    public synchronized void onPlayerDeparted(@NotNull InetSocketAddress address) {
+    public synchronized void onPlayerDeparted(@NotNull NetworkAddress address) {
         LinkParticipant participant = this.book.findParticipant(address);
 
         if (!this.gameRunning || participant == null) {
@@ -864,7 +860,7 @@ public final class BeaconLinkProvider implements NetworkProvider {
         }
 
         for (LinkParticipant participant : this.book.getParticipants()) {
-            ParticipantChannel channel = this.session.getOverlay().getChannel(participant);
+            ParticipantChannel channel = this.session.getOverlay().findChannel(participant);
 
             if (channel != null && channel.getState() == ChannelState.OPEN) {
                 return false;
@@ -885,14 +881,14 @@ public final class BeaconLinkProvider implements NetworkProvider {
      *         while it is closed or missing; {@link ConnectionState#CONNECTED} for an address of no participant.
      */
     @Override
-    public synchronized @NotNull ConnectionState getConnectionState(@NotNull InetSocketAddress address) {
+    public synchronized @NotNull ConnectionState getConnectionState(@NotNull NetworkAddress address) {
         LinkParticipant participant = this.book.findParticipant(address);
 
         if (participant == null) {
             return ConnectionState.CONNECTED;
         }
 
-        ParticipantChannel channel = this.session.getOverlay().getChannel(participant);
+        ParticipantChannel channel = this.session.getOverlay().findChannel(participant);
 
         if (channel == null) {
             return ConnectionState.DISCONNECTED;
@@ -933,7 +929,7 @@ public final class BeaconLinkProvider implements NetworkProvider {
                 continue;
             }
 
-            if (room.getJoinRefusal() == null) {
+            if (room.findJoinRefusal() == null) {
                 joinable.add(room);
             } else {
                 other.add(room);
@@ -979,7 +975,7 @@ public final class BeaconLinkProvider implements NetworkProvider {
         boolean changed = false;
 
         for (LinkParticipant member : List.copyOf(this.members)) {
-            ParticipantChannel channel = this.session.getOverlay().getChannel(member);
+            ParticipantChannel channel = this.session.getOverlay().findChannel(member);
 
             if (channel != null && channel.getState() != ChannelState.CLOSED) {
                 continue;
@@ -994,7 +990,7 @@ public final class BeaconLinkProvider implements NetworkProvider {
                 LOGGER.debug("BEACON.LINK GAME DATAGRAMS NOT HELD: " + exception.getMessage());
             }
 
-            InetSocketAddress address = this.book.findAddress(member);
+            NetworkAddress address = this.book.findAddress(member);
 
             if (address != null) {
                 this.departures.addLast(address);
@@ -1027,10 +1023,10 @@ public final class BeaconLinkProvider implements NetworkProvider {
             }
         }
 
-        Map<LinkParticipant, InetSocketAddress> listed = new LinkedHashMap<>();
+        Map<LinkParticipant, NetworkAddress> listed = new LinkedHashMap<>();
 
         for (LinkParticipant member : this.members) {
-            InetSocketAddress address = this.book.findAddress(member);
+            NetworkAddress address = this.book.findAddress(member);
 
             if (address != null) {
                 listed.put(member, address);
@@ -1061,7 +1057,7 @@ public final class BeaconLinkProvider implements NetworkProvider {
 
         LinkRoomJoin join = this.hostJoin;
         // A started game's channel to the host is the overlay's, which the overlay opens again when it closes.
-        ParticipantChannel channel = this.gameRunning || join == null ? this.session.getOverlay().getChannel(room.getHost()) : join.getChannel();
+        ParticipantChannel channel = this.gameRunning || join == null ? this.session.getOverlay().findChannel(room.getHost()) : join.getChannel();
 
         if (channel == null) {
             return;
@@ -1082,7 +1078,7 @@ public final class BeaconLinkProvider implements NetworkProvider {
         GameInformation information = record == null ? null : GameInformation.of(record);
 
         if (channel.getState() == ChannelState.CLOSED) {
-            ChannelFailure failure = join != null ? join.getFailure() : channel.getFailure();
+            ChannelFailure failure = join != null ? join.findFailure() : channel.findFailure();
 
             LOGGER.warning("BEACON.LINK JOIN FAILED: " + (failure == null ? "the channel closed" : failure.getTranslationKey()));
 
@@ -1176,7 +1172,7 @@ public final class BeaconLinkProvider implements NetworkProvider {
      * @param host    the host, which stays
      */
     private void applyMembers(@NotNull GameLink game,
-                              @NotNull Map<@NotNull LinkParticipant, @NotNull InetSocketAddress> members, @NotNull LinkParticipant host) {
+                              @NotNull Map<@NotNull LinkParticipant, @NotNull NetworkAddress> members, @NotNull LinkParticipant host) {
         LinkParticipant self = this.session.getParticipant();
         List<LinkParticipant> peers = new ArrayList<>(game.mesh.getPeers());
 
@@ -1201,9 +1197,9 @@ public final class BeaconLinkProvider implements NetworkProvider {
             }
         }
 
-        for (Map.Entry<LinkParticipant, InetSocketAddress> member : members.entrySet()) {
+        for (Map.Entry<LinkParticipant, NetworkAddress> member : members.entrySet()) {
             LinkParticipant participant = member.getKey();
-            InetSocketAddress current = this.book.findAddress(participant);
+            NetworkAddress current = this.book.findAddress(participant);
 
             if (participant.equals(self) || participant.equals(host)) {
                 continue;
@@ -1234,7 +1230,7 @@ public final class BeaconLinkProvider implements NetworkProvider {
      * @param address     the member's address in the game
      */
     private void connectMember(@NotNull GameLink game, @NotNull List<@NotNull LinkParticipant> peers,
-                               @NotNull LinkParticipant participant, @NotNull InetSocketAddress address) {
+                               @NotNull LinkParticipant participant, @NotNull NetworkAddress address) {
         LinkParticipant holder = this.book.findParticipant(address);
 
         if (holder != null && !holder.equals(participant)) {
@@ -1261,7 +1257,7 @@ public final class BeaconLinkProvider implements NetworkProvider {
      * @param participant the member
      */
     private void reopenChannel(@NotNull LinkParticipant participant) {
-        ParticipantChannel channel = this.session.getOverlay().getChannel(participant);
+        ParticipantChannel channel = this.session.getOverlay().findChannel(participant);
 
         if (channel != null && channel.getState() != ChannelState.CLOSED) {
             return;
@@ -1282,7 +1278,7 @@ public final class BeaconLinkProvider implements NetworkProvider {
      * @param address     the participant's address in the game
      * @return {@code true} if the participant was added, {@code false} otherwise (the address is another participant's or the overlay holds the most channels it allows)
      */
-    private boolean addParticipant(@NotNull LinkParticipant participant, @NotNull InetSocketAddress address) {
+    private boolean addParticipant(@NotNull LinkParticipant participant, @NotNull NetworkAddress address) {
         LinkParticipant holder = this.book.findParticipant(address);
 
         if (holder != null && !holder.equals(participant)) {

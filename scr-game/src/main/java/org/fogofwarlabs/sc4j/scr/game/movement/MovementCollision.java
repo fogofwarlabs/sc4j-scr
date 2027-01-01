@@ -1,7 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.movement;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
 import org.fogofwarlabs.sc4j.scr.game.sprite.Sprite;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
@@ -388,8 +387,8 @@ public final class MovementCollision {
 
             return positionX < (short) unitTypes.getDimensionLeft(unitType) ||
                    positionY < (short) unitTypes.getDimensionUp(unitType) ||
-                   positionX + (short) unitTypes.getDimensionRight(unitType) >= this.game.getMap().getWidth() * TerrainTileset.TILE_SIZE ||
-                   positionY + (short) unitTypes.getDimensionDown(unitType) >= this.game.getMap().getHeight() * TerrainTileset.TILE_SIZE;
+                   positionX + (short) unitTypes.getDimensionRight(unitType) >= this.game.getMap().getPixelWidth() ||
+                   positionY + (short) unitTypes.getDimensionDown(unitType) >= this.game.getMap().getPixelHeight();
         }
 
         if (positionX >= (short) unit.getTerrainCollisionLeft() && positionX <= (short) unit.getTerrainCollisionRight() &&

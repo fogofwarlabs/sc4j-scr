@@ -9,7 +9,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.Locale;
 
 /**
- * Lists SC4J's own texts of the glue screens: the main menu's status panel and the Beacon.Link screens. The texts are in the catalog
+ * Lists SC4J's own texts of the glue screens: the main menu's status panel, the Beacon.Link screens and the lobby. The texts are in the catalog
  * {@code org/fogofwarlabs/sc4j/scr/client/glue/own.properties} (English, Korean); a text with {@code {0}} takes its values through {@link #format}.
  */
 public enum OwnText implements TranslatedText {
@@ -29,6 +29,8 @@ public enum OwnText implements TranslatedText {
     OFFLINE,
 
     CONNECTION_REQUIREMENTS,
+
+    PLAYERS_CONNECTING,
 
     MOD,
 

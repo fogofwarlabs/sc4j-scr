@@ -15,6 +15,7 @@ import org.fogofwarlabs.sc4j.scr.data.format.dat.ImagesDat;
 import org.fogofwarlabs.sc4j.scr.data.format.image.AnimLights;
 import org.fogofwarlabs.sc4j.scr.data.format.image.DdsFile;
 import org.fogofwarlabs.sc4j.scr.data.format.image.DdsGrpFile;
+import org.fogofwarlabs.sc4j.scr.data.format.image.IndexedPictureUtils;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainMaskTable;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
 import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceKeys;
@@ -22,8 +23,6 @@ import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceProvider;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrImageTypeView;
 import org.fogofwarlabs.sc4j.scr.render.ImageOverlayOffsets;
 import org.fogofwarlabs.sc4j.scr.render.OverlayAssets;
-import org.fogofwarlabs.sc4j.scr.render.OverlayPass;
-import org.fogofwarlabs.sc4j.scr.render.RenderAssets;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -233,19 +232,8 @@ public final class HdRenderAssets {
                                                                                      tileSize - creepEdges.getFrameHeight(frame)));
         }
 
-        byte[] palette = RenderAssets.copyPaletteEntries(resources.load(ResourceTypes.PALETTE, ScrResourceKeys.ofTilesetPalette(tileset)));
         SpriteSheet minimapPicture = resources.load(ResourceTypes.SPRITE_SHEET, ScrResourceKeys.ofPcx("game/tminimap.pcx"));
-        byte[] minimapColors = RenderAssets.copyIndices(minimapPicture, TEAM_COLOR_COUNT, 1);
-        float[] teamColors = new float[TEAM_COLOR_COUNT * COLOR_COMPONENTS];
-
-        for (int color = 0; color < TEAM_COLOR_COUNT; color++) {
-            int paletteIndex = minimapColors[color] & BYTE_MASK;
-
-            for (int channel = 0; channel < COLOR_COMPONENTS; channel++) {
-                teamColors[color * COLOR_COMPONENTS + channel] = (palette[paletteIndex * RenderAssets.PALETTE_ENTRY_SIZE + channel] & BYTE_MASK) /
-                                                                 OverlayPass.CHANNEL_MAXIMUM;
-            }
-        }
+        byte[] teamIndices = IndexedPictureUtils.copyIndices(minimapPicture, TEAM_COLOR_COUNT, 1);
 
         String maskPath = quality.getPrefix() + "TileSet/" + name + ".tmsk";
         int effect = TILESET_EFFECTS[tileset];
@@ -274,8 +262,8 @@ public final class HdRenderAssets {
         return new HdRenderAssets(resources, quality,
                                   groups, megatiles,
                                   creepEdges, creepOffsets,
-                                  teamColors, palette,
-                                  animations, OverlayAssets.load(resources, tileset), AnimLights.parse(resources.readFile("anim/main.lit")),
+                                  teamIndices,
+                                  animations, OverlayAssets.load(resources), AnimLights.parse(resources.readFile("anim/main.lit")),
                                   waterMasks, waterMaskFrames,
                                   waterNormals, waterDetails, noise,
                                   skinLights == null ? null : AnimLights.parse(skinLights),
@@ -353,11 +341,10 @@ public final class HdRenderAssets {
     private final @NotNull DdsGrpFile creepEdges;
     private final int @NotNull [] creepOffsets;
 
-    private final float @NotNull [] teamColors;
     /**
-     * The tileset {@code .wpe} palette, four bytes per entry.
+     * The palette index of each player colour's team colour.
      */
-    private final byte @NotNull [] palette;
+    private final byte @NotNull [] teamIndices;
 
     private final @NotNull HdAnimations animations;
     private final @NotNull OverlayAssets overlayAssets;
@@ -378,7 +365,7 @@ public final class HdRenderAssets {
     private HdRenderAssets(@NotNull ScrResourceProvider resources, @NotNull Quality quality,
                            byte @NotNull [] groups, @NotNull DdsGrpFile megatiles,
                            @NotNull DdsGrpFile creepEdges, int @NotNull [] creepOffsets,
-                           float @NotNull [] teamColors, byte @NotNull [] palette,
+                           byte @NotNull [] teamIndices,
                            @NotNull HdAnimations animations, @NotNull OverlayAssets overlayAssets, @NotNull AnimLights lights,
                            @Nullable TerrainMaskTable waterMasks, @Nullable DdsGrpFile waterMaskFrames,
                            @Nullable DdsGrpFile waterNormals, @Nullable DdsGrpFile waterDetails, @Nullable DdsFile noise,
@@ -393,8 +380,7 @@ public final class HdRenderAssets {
         this.creepEdges   = creepEdges;
         this.creepOffsets = creepOffsets;
 
-        this.teamColors = teamColors;
-        this.palette    = palette;
+        this.teamIndices = teamIndices;
 
         this.animations    = animations;
         this.overlayAssets = overlayAssets;
@@ -570,53 +556,35 @@ public final class HdRenderAssets {
 
 
     /**
-     * Writes a player colour's team colour as RGB components from {@code 0} through {@code 1}.
-     *
-     * @param color       the player colour index, clamped to {@code 0..15}
-     * @param destination the array receiving three components
-     * @param offset      the first destination index
+     * @param color the player colour index, clamped to {@code 0..15}
+     * @return the palette index of the player colour's team colour
      */
-    public void copyTeamColor(int color, float @NotNull [] destination, int offset) {
-        System.arraycopy(this.teamColors, Math.clamp(color, 0, TEAM_COLOR_COUNT - 1) * COLOR_COMPONENTS, destination, offset, COLOR_COMPONENTS);
-    }
-
-    /**
-     * Writes a tileset palette entry as RGB components from {@code 0} through {@code 1}.
-     *
-     * @param paletteIndex the palette index {@code 0..255}
-     * @param destination  the array receiving three components
-     * @param offset       the first destination index
-     */
-    public void copyPaletteColor(int paletteIndex, float @NotNull [] destination, int offset) {
-        for (int channel = 0; channel < COLOR_COMPONENTS; channel++) {
-            destination[offset + channel] = (this.palette[(paletteIndex & BYTE_MASK) * RenderAssets.PALETTE_ENTRY_SIZE + channel] & BYTE_MASK) /
-                                            OverlayPass.CHANNEL_MAXIMUM;
-        }
+    public int getTeamPaletteIndex(int color) {
+        return this.teamIndices[Math.clamp(color, 0, TEAM_COLOR_COUNT - 1)] & BYTE_MASK;
     }
 
     /**
      * Creates an {@link HdTerrainEffect} instance for the terrain effect pass of this tileset: water or heat distortion.
      *
-     * @param device     the graphics device
-     * @param compressed whether S3TC textures can be uploaded compressed
+     * @param device the graphics device
      * @return the created {@link HdTerrainEffect} instance
      * @throws IOException           if an effect frame is invalid
      * @throws IllegalStateException if the tileset has no terrain effect
      */
-    @NotNull HdTerrainEffect createTerrainEffect(@NotNull GraphicsDevice device, boolean compressed) throws IOException {
+    @NotNull HdTerrainEffect createTerrainEffect(@NotNull GraphicsDevice device) throws IOException {
         if (this.waterMaskFrames == null) {
             throw Exceptions.newIllegalStateException("The tileset has no terrain effect.");
         }
 
         if (this.noise != null) {
-            return HdTerrainEffect.createHeatDistortion(device, this.waterMaskFrames, this.noise, compressed);
+            return HdTerrainEffect.createHeatDistortion(device, this.waterMaskFrames, this.noise);
         }
 
         if (this.waterNormals == null || this.waterDetails == null) {
             throw Exceptions.newIllegalStateException("The tileset has no water normals.");
         }
 
-        return HdTerrainEffect.createWater(device, this.waterMaskFrames, this.waterNormals, this.waterDetails, compressed);
+        return HdTerrainEffect.createWater(device, this.waterMaskFrames, this.waterNormals, this.waterDetails);
     }
 
     /**

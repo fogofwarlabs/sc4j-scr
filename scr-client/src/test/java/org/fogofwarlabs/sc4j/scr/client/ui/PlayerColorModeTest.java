@@ -1,6 +1,8 @@
 package org.fogofwarlabs.sc4j.scr.client.ui;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.scr.client.ClientSession;
 import org.fogofwarlabs.sc4j.scr.client.world.ScrGameView;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
@@ -19,7 +21,6 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
-import java.nio.file.Path;
 
 /**
  * Checks the Shift+Tab cycle of the player colour mode and that the mode carries from one game into the next.
@@ -82,8 +83,8 @@ final class PlayerColorModeTest {
     @Test
     @RequiresInstallation
     void ally_colors_carry_into_the_next_game() throws IOException {
-        Path gameDirectory = ExternalInput.INSTALLATION.getPath();
-        Path map = ExternalInput.INSTALLATION.resolveFile(ExternalInput.MAPS_FOLDER, MELEE_MAP_FILE);
+        LocalFolder gameDirectory = LocalFolder.of(ExternalInput.INSTALLATION.getPath());
+        LocalFile map = LocalFile.of(ExternalInput.INSTALLATION.resolveFile(ExternalInput.MAPS_FOLDER, MELEE_MAP_FILE));
         PlayerColorMode mode = new PlayerColorMode();
 
         mode.cycle(false);
@@ -92,7 +93,7 @@ final class PlayerColorModeTest {
         for (int game = 0; game < GAMES; game++) {
             MeleeGameSetup setup = MeleeGameSetup.load(map, PLAYER_NAME, "terran", "zerg", 0, GameSpeed.FASTEST);
 
-            try (ClientSession session = ClientSession.startMelee(TestWorkUtils.getScope(), gameDirectory, map, setup, null)) {
+            try (ClientSession session = ClientSession.startMelee(TestWorkUtils.getScope(), gameDirectory, map, setup, null, null)) {
                 session.setPlayerColorMode(mode);
                 session.getCamera().setViewportSize(RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT);
                 session.startReplay();

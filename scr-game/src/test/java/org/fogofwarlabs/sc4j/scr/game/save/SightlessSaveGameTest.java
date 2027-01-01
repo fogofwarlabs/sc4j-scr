@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.save;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
@@ -27,7 +28,7 @@ final class SightlessSaveGameTest {
 
     @Test
     void sightless_mark_of_a_content_extension_should_hold_after_save_and_load() throws Throwable {
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             ReplayFile replay = ReplayFile.parse(GameTestResources.readAllBytes(GameTestResources.REPLAY_ZVZ_HEARTBREAK_RIDGE));
 
             SightlessContentExtension.mark(new int[]{MARKED_TYPE}, () -> {

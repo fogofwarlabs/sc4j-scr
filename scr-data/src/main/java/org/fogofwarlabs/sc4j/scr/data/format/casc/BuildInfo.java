@@ -1,12 +1,10 @@
 package org.fogofwarlabs.sc4j.scr.data.format.casc;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.List;
 
 /**
@@ -29,13 +27,13 @@ public final class BuildInfo {
     /**
      * Reads the active entry of the given {@code .build.info} file.
      *
-     * @param buildInfoFile the path to the {@code .build.info} file
+     * @param buildInfoFile the {@code .build.info} file
      * @return the created {@link BuildInfo} instance
      * @throws IOException              if the file cannot be read
      * @throws IllegalArgumentException if the file has no usable entry
      */
-    public static @NotNull BuildInfo readFrom(@NotNull Path buildInfoFile) throws IOException {
-        List<String> lines = Files.readAllLines(buildInfoFile, StandardCharsets.UTF_8);
+    public static @NotNull BuildInfo readFrom(@NotNull LocalFile buildInfoFile) throws IOException {
+        List<String> lines = buildInfoFile.readText().lines().toList();
 
         if (lines.size() < MINIMUM_LINE_COUNT) {
             throw Exceptions.newIllegalArgumentException("The .build.info file has no entries: {0}", buildInfoFile);

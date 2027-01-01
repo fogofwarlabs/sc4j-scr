@@ -68,7 +68,7 @@ public final class ImageScriptPreview implements AutoCloseable {
         this.game = Game.create(gameData,
                                 new GameMap(sourceState.getMap().getWidth(), sourceState.getMap().getHeight(),
                                             sourceState.getMap().getTileset(),
-                                            new int[sourceState.getMap().getWidth() * sourceState.getMap().getHeight()]),
+                                            new int[sourceState.getMap().getTileCount()]),
                                 sourceState.getRandom().getState());
 
         this.game.getSpriteSystem().initializeSpritePool(SPRITE_CAPACITY);
@@ -181,12 +181,12 @@ public final class ImageScriptPreview implements AutoCloseable {
     /**
      * Closes this resource, relinquishing any underlying resources.
      * <p>
-     * Closes the simulation plugins of the isolated world ({@link Game#closeSimulationPlugins()}); a second call does nothing.
+     * Closes the game of the isolated world ({@link org.fogofwarlabs.sc4j.engine.game.Game#close()}); a second call does nothing.
      *
-     * @throws RuntimeException if a plugin's close fails: the first failure, with the later ones suppressed
+     * @throws RuntimeException if a system's close fails: the first failure, with the later ones suppressed
      */
     @Override
     public void close() {
-        this.game.closeSimulationPlugins();
+        this.game.getEngineGame().close();
     }
 }

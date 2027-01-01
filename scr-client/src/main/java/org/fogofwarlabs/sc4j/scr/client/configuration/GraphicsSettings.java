@@ -1,13 +1,11 @@
 package org.fogofwarlabs.sc4j.scr.client.configuration;
 
-import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.manifest.settings.VsyncMode;
 import org.fogofwarlabs.sc4j.scr.render.OverlayPass;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Holds the display pacing, gamma, window and graphics options of the client. The run's options set them and the launch options given for the
- * run override them; none of them changes the game speed.
+ * Reads the frame rate limit, the gamma and the graphics options of the client from the run's options ({@link OptionStore#get}); none of them
+ * changes the game speed.
  */
 public final class GraphicsSettings {
     /**
@@ -24,19 +22,6 @@ public final class GraphicsSettings {
     public static final int DEFAULT_GAMMA = 100;
 
     /**
-     * The windowed display mode.
-     */
-    public static final int WINDOWED = 0;
-    /**
-     * The default desktop-resolution fullscreen mode.
-     */
-    public static final int WINDOWED_FULLSCREEN = 1;
-    /**
-     * The fullscreen video mode.
-     */
-    public static final int FULLSCREEN = 2;
-
-    /**
      * The default frame rate limit value.
      */
     public static final int DEFAULT_FRAME_RATE_LIMIT = 300;
@@ -50,8 +35,6 @@ public final class GraphicsSettings {
     private static final float MINIMUM_GAMMA_FACTOR = 0.6f;
     private static final float MAXIMUM_GAMMA_FACTOR = 1.4f;
     private static final float GAMMA_RAMP_MAXIMUM = 65535.0f;
-
-    private static final int DEFAULT_SD_FILTER_MODE = 1;
 
     /**
      * Computes one 16-bit display gamma-ramp entry for all three color channels.
@@ -67,229 +50,84 @@ public final class GraphicsSettings {
         return (int) ((float) Math.pow(index / OverlayPass.CHANNEL_MAXIMUM, exponent) * GAMMA_RAMP_MAXIMUM);
     }
 
-    private @NotNull VsyncMode vsync;
-    private boolean frameRateLimitEnabled;
-    private int frameRateLimit;
 
-    private boolean smoothTurning;
-    private boolean shadowStacking;
-    private boolean environmentEffects;
-    private int sdFilterMode;
-    private boolean originalAspectRatio;
-
-    private int gamma;
-    private int windowMode;
+    private final @NotNull OptionStore options;
 
     /**
-     * Creates a {@link GraphicsSettings} instance with vertical synchronization off and the frame rate limit disabled.
-     */
-    public GraphicsSettings() {
-        this.vsync                 = VsyncMode.OFF;
-        this.frameRateLimitEnabled = false;
-        this.frameRateLimit        = DEFAULT_FRAME_RATE_LIMIT;
-
-        this.smoothTurning       = true;
-        this.shadowStacking      = true;
-        this.environmentEffects  = true;
-        this.sdFilterMode        = DEFAULT_SD_FILTER_MODE;
-        this.originalAspectRatio = false;
-
-        this.gamma      = DEFAULT_GAMMA;
-        this.windowMode = WINDOWED_FULLSCREEN;
-    }
-
-    /**
-     * @return the vertical synchronization mode ({@code VSync})
-     */
-    public @NotNull VsyncMode getVsync() {
-        return this.vsync;
-    }
-
-    /**
-     * Sets the vertical synchronization mode.
+     * Creates a {@link GraphicsSettings} instance.
      *
-     * @param vsync the vertical synchronization mode ({@code VSync})
+     * @param options the options the values are read from
      */
-    public void setVsync(@NotNull VsyncMode vsync) {
-        this.vsync = vsync;
+    public GraphicsSettings(@NotNull OptionStore options) {
+        this.options = options;
     }
 
     /**
      * @return {@code true} if the frame rate limit applies ({@code FPSLimitEnabled}), {@code false} otherwise
      */
     public boolean isFrameRateLimitEnabled() {
-        return this.frameRateLimitEnabled;
-    }
-
-    /**
-     * Sets whether the frame rate limit applies.
-     *
-     * @param frameRateLimitEnabled whether the frame rate limit applies ({@code FPSLimitEnabled})
-     */
-    public void setFrameRateLimitEnabled(boolean frameRateLimitEnabled) {
-        this.frameRateLimitEnabled = frameRateLimitEnabled;
+        return this.options.get(ScrOptions.FRAME_RATE_LIMIT_ENABLED);
     }
 
     /**
      * @return the frame rate limit in frames per second ({@code FPSLimit})
      */
     public int getFrameRateLimit() {
-        return this.frameRateLimit;
-    }
-
-    /**
-     * Sets the frame rate limit in frames per second.
-     *
-     * @param frameRateLimit the frame rate limit in frames per second ({@code FPSLimit})
-     * @throws IllegalArgumentException if the limit is negative or above {@link ClientValuesUtils#MAXIMUM_FRAME_RATE_LIMIT}
-     */
-    public void setFrameRateLimit(int frameRateLimit) {
-        if (frameRateLimit < 0 || frameRateLimit > ClientValuesUtils.MAXIMUM_FRAME_RATE_LIMIT) {
-            throw Exceptions.newIllegalArgumentException("FPSLimit must be 0 through {0}: {1}",
-                                                         ClientValuesUtils.MAXIMUM_FRAME_RATE_LIMIT,
-                                                         frameRateLimit);
-        }
-
-        this.frameRateLimit = frameRateLimit;
+        return this.options.get(ScrOptions.FRAME_RATE_LIMIT);
     }
 
     /**
      * @return the pacing limit, or {@code 0} when disabled; an enabled value of {@code 0} uses {@value #DEFAULT_FRAME_RATE_LIMIT}
      */
     public int getEffectiveFrameRateLimit() {
-        if (!this.frameRateLimitEnabled) {
+        if (!this.isFrameRateLimitEnabled()) {
             return 0;
         }
 
-        return this.frameRateLimit > 0 ? this.frameRateLimit : DEFAULT_FRAME_RATE_LIMIT;
-    }
+        int limit = this.getFrameRateLimit();
 
+        return limit > 0 ? limit : DEFAULT_FRAME_RATE_LIMIT;
+    }
 
     /**
      * @return {@code true} if HD units turn through every direction frame, {@code false} otherwise
      */
     public boolean isSmoothTurning() {
-        return this.smoothTurning;
-    }
-
-    /**
-     * Sets whether HD units use every direction frame while turning.
-     *
-     * @param smoothTurning whether HD units turn through every direction frame ({@code UseHDRotation})
-     */
-    public void setSmoothTurning(boolean smoothTurning) {
-        this.smoothTurning = smoothTurning;
+        return this.options.get(ScrOptions.SMOOTH_TURNING);
     }
 
     /**
      * @return {@code true} if overlapping unit shadows darken the ground further, {@code false} otherwise
      */
     public boolean isShadowStacking() {
-        return this.shadowStacking;
-    }
-
-    /**
-     * Sets whether overlapping unit shadows darken the ground further.
-     *
-     * @param shadowStacking whether overlapping unit shadows darken the ground further ({@code ShadowStacking})
-     */
-    public void setShadowStacking(boolean shadowStacking) {
-        this.shadowStacking = shadowStacking;
+        return this.options.get(ScrOptions.SHADOW_STACKING);
     }
 
     /**
      * @return {@code true} if HD foliage is drawn and animated, {@code false} otherwise
      */
     public boolean isEnvironmentEffects() {
-        return this.environmentEffects;
-    }
-
-    /**
-     * Sets whether HD foliage is drawn and animated.
-     *
-     * @param environmentEffects whether the HD foliage is drawn and animated ({@code ShowFoliage})
-     */
-    public void setEnvironmentEffects(boolean environmentEffects) {
-        this.environmentEffects = environmentEffects;
+        return this.options.get(ScrOptions.ENVIRONMENT_EFFECTS);
     }
 
     /**
      * @return the SD graphics filter ({@code SDFilterMode}: {@code 0} sharp, {@code 1} default, {@code 2}, {@code 3} filtered)
      */
     public int getSdFilterMode() {
-        return this.sdFilterMode;
-    }
-
-    /**
-     * Sets the SD graphics filter mode.
-     *
-     * @param sdFilterMode the SD graphics filter ({@code SDFilterMode}, {@code 0} to {@value #MAXIMUM_SD_FILTER_MODE})
-     * @throws IllegalArgumentException if the mode is outside {@code 0} to {@value #MAXIMUM_SD_FILTER_MODE}
-     */
-    public void setSdFilterMode(int sdFilterMode) {
-        if (sdFilterMode < 0 || sdFilterMode > MAXIMUM_SD_FILTER_MODE) {
-            throw Exceptions.newIllegalArgumentException("SDFilterMode must be 0 through 3: {0}", sdFilterMode);
-        }
-
-        this.sdFilterMode = sdFilterMode;
+        return this.options.get(ScrOptions.SD_FILTER_MODE);
     }
 
     /**
      * @return {@code true} if the game keeps the native {@code 4:3} layout and {@code 640}-pixel game width, {@code false} otherwise
      */
     public boolean isOriginalAspectRatio() {
-        return this.originalAspectRatio;
+        return this.options.get(ScrOptions.ORIGINAL_ASPECT_RATIO);
     }
-
-    /**
-     * Sets whether the game keeps the native {@code 4:3} aspect ratio.
-     *
-     * @param originalAspectRatio whether the game keeps the native {@code 4:3} screen ({@code OriginalAspectRatio})
-     */
-    public void setOriginalAspectRatio(boolean originalAspectRatio) {
-        this.originalAspectRatio = originalAspectRatio;
-    }
-
 
     /**
      * @return the display gamma in hundredths ({@code Gamma}, {@value #MINIMUM_GAMMA} to {@value #MAXIMUM_GAMMA}, default {@value #DEFAULT_GAMMA})
      */
     public int getGamma() {
-        return this.gamma;
-    }
-
-    /**
-     * Sets the display gamma in hundredths.
-     *
-     * @param gamma the display gamma in hundredths ({@code Gamma})
-     * @throws IllegalArgumentException if the value is outside {@value #MINIMUM_GAMMA} to {@value #MAXIMUM_GAMMA}
-     */
-    public void setGamma(int gamma) {
-        if (gamma < MINIMUM_GAMMA || gamma > MAXIMUM_GAMMA) {
-            throw Exceptions.newIllegalArgumentException("Gamma must be {0} through {1}: {2}", MINIMUM_GAMMA, MAXIMUM_GAMMA, gamma);
-        }
-
-        this.gamma = gamma;
-    }
-
-    /**
-     * @return the display mode ({@code WindowMode}): {@link #WINDOWED}, {@link #WINDOWED_FULLSCREEN} or {@link #FULLSCREEN}
-     */
-    public int getWindowMode() {
-        return this.windowMode;
-    }
-
-    /**
-     * Sets the window display mode.
-     *
-     * @param windowMode the display mode ({@code WindowMode}): {@link #WINDOWED}, {@link #WINDOWED_FULLSCREEN} or {@link #FULLSCREEN}
-     * @throws IllegalArgumentException if the mode is not {@code 0}, {@code 1} or {@code 2}
-     */
-    public void setWindowMode(int windowMode) {
-        if (windowMode < WINDOWED || windowMode > FULLSCREEN) {
-            throw Exceptions.newIllegalArgumentException("WindowMode must be 0, 1 or 2: {0}", windowMode);
-        }
-
-        this.windowMode = windowMode;
+        return this.options.get(ScrOptions.GAMMA);
     }
 }

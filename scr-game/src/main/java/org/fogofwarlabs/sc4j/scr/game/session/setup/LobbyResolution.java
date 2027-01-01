@@ -777,6 +777,126 @@ public final class LobbyResolution {
     }
 
     /**
+     * Rebuilds the races of a team game's room slots after the random races, from the resolved race of every player and the game seed. The
+     * room's choices are not known: a human and the computer of a force each chose their race or a random one, and an open slot draws its race.
+     * Of the choices whose random races ({@link #resolveRandomRaces}) give every player its resolved race, the one with the most random
+     * computers counts, and among those the one with the fewest random humans; without such a choice every player chose its race.
+     *
+     * @param type the lobby types of the eight room slots; a computer holds every slot of its force
+     * @param race the resolved races of the eight room slots: a human's own, and its computer's in every slot of a force; the race of another
+     *             slot is not read
+     * @param team the forces of the eight room slots
+     * @param seed the game seed
+     * @return the eight room slot races
+     */
+    public static int @NotNull [] rebuildTeamSlotRaces(int @NotNull [] type, int @NotNull [] race, int @NotNull [] team, int seed) {
+        List<Integer> choosers = new ArrayList<>();
+
+        for (int slot = 0; slot < PlayerTable.PLAYABLE_PLAYER_SLOTS; slot++) {
+            if (findChoosingSlot(slot, type, team) == slot) {
+                choosers.add(slot);
+            }
+        }
+
+        int[] rebuilt = resolveTeamChoice(choosers, 0, type, race, team, seed);
+        int rebuiltRank = rankTeamChoice(choosers, 0, type);
+
+        for (int choice = 1; choice < 1 << choosers.size(); choice++) {
+            int rank = rankTeamChoice(choosers, choice, type);
+
+            if (rank >= rebuiltRank) {
+                continue;
+            }
+
+            int[] races = resolveTeamChoice(choosers, choice, type, race, team, seed);
+
+            if (choosers.stream().allMatch(slot -> races[slot] == race[slot])) {
+                rebuilt     = races;
+                rebuiltRank = rank;
+            }
+        }
+
+        return rebuilt;
+    }
+
+    /**
+     * Ranks one choice of a team game's players ({@link #rebuildTeamSlotRaces}): a computer with a chosen race counts more than every human with
+     * a random one.
+     *
+     * @param choosers the slots whose player chooses a race
+     * @param choice   the choices, one bit per chooser: set for a random race
+     * @param type     the lobby types of the eight room slots
+     * @return the rank, the lowest first
+     */
+    private static int rankTeamChoice(@NotNull List<@NotNull Integer> choosers, int choice, int @NotNull [] type) {
+        int rank = 0;
+
+        for (int index = 0; index < choosers.size(); index++) {
+            boolean random = (choice >>> index & 1) != 0;
+
+            if (type[choosers.get(index)] == TYPE_COMPUTER) {
+                rank += random ? 0 : PlayerTable.PLAYABLE_PLAYER_SLOTS + 1;
+            } else {
+                rank += random ? 1 : 0;
+            }
+        }
+
+        return rank;
+    }
+
+    /**
+     * Resolves the room slot races of one choice of a team game's players ({@link #rebuildTeamSlotRaces}).
+     *
+     * @param choosers the slots whose player chooses a race
+     * @param choice   the choices, one bit per chooser: set for a random race
+     * @param type     the lobby types of the eight room slots
+     * @param race     the resolved races of the eight room slots
+     * @param team     the forces of the eight room slots
+     * @param seed     the game seed
+     * @return the eight room slot races
+     */
+    private static int @NotNull [] resolveTeamChoice(@NotNull List<@NotNull Integer> choosers, int choice,
+                                                     int @NotNull [] type, int @NotNull [] race, int @NotNull [] team, int seed) {
+        int[] races = new int[PlayerTable.PLAYABLE_PLAYER_SLOTS];
+
+        for (int slot = 0; slot < races.length; slot++) {
+            int chooser = choosers.indexOf(findChoosingSlot(slot, type, team));
+
+            races[slot] = chooser < 0 || (choice >>> chooser & 1) != 0 ? RACE_RANDOM : race[slot];
+        }
+
+        resolveRandomRaces(new LcgRandom(seed), type, races, team, true);
+
+        return races;
+    }
+
+    /**
+     * Finds the slot whose player chooses the race of a team game's room slot: a human's own slot and the first slot of a computer's force.
+     *
+     * @param slot the room slot
+     * @param type the lobby types of the eight room slots
+     * @param team the forces of the eight room slots
+     * @return the slot, or {@code -1} for a slot without a player
+     */
+    private static int findChoosingSlot(int slot, int @NotNull [] type, int @NotNull [] team) {
+        if (type[slot] == PlayerTypes.HUMAN) {
+            return slot;
+        }
+
+        if (type[slot] != TYPE_COMPUTER) {
+            return -1;
+        }
+
+        int first = 0;
+
+        while (type[first] != TYPE_COMPUTER || team[first] != team[slot]) {
+            first++;
+        }
+
+        return first;
+    }
+
+    /**
      * Resolves the random races of the playable slots; a selectable race counts as random. A slot that is neither human nor
      * computer draws any playable race. Humans and computers draw into a pool that spreads the playable races, and the pool,
      * shuffled by random swaps, is handed out in descending slot order. In a team game a computer's race is also given to

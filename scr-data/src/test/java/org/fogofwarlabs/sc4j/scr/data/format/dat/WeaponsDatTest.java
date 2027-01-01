@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.data.format.dat;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.scr.content.ScrWeaponIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
@@ -23,7 +24,7 @@ final class WeaponsDatTest {
 
     @BeforeAll
     static void loadWeaponsDat() throws IOException {
-        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (CascStorage storage = CascStorage.open(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             weaponsTable = WeaponsDat.createSchema().parse(storage.readFile("arr/weapons.dat"));
         }
     }

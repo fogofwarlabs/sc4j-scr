@@ -5,19 +5,21 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceTypes;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet;
 import org.fogofwarlabs.sc4j.scr.content.ScrAddedGraphics;
+import org.fogofwarlabs.sc4j.scr.data.color.ColorTables;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.AssetResolver;
 import org.fogofwarlabs.sc4j.scr.data.format.image.DdsFile;
 import org.fogofwarlabs.sc4j.scr.data.format.image.DdsGrpFile;
+import org.fogofwarlabs.sc4j.scr.data.format.image.IndexedPictureUtils;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
 import org.fogofwarlabs.sc4j.scr.data.resource.ScrModSheetFrame;
 import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceKeys;
 import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceProvider;
-import org.fogofwarlabs.sc4j.scr.render.OverlayPass;
 import org.fogofwarlabs.sc4j.scr.render.RenderAssets;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
@@ -66,10 +68,6 @@ public final class InterfaceAssets {
     private static final int BLINK_ROWS = 19;
     private static final int BLINK_ROW_SIZE = 8;
     private static final int BLINK_COLOR_ENTRY = 1;
-    /**
-     * The entries of {@code game/twire.pcx}.
-     */
-    private static final int WIREFRAME_COLORS = 24;
 
     /**
      * The sheet versions above this shift carry a texture scale in their low {@code 4} bits.
@@ -91,21 +89,15 @@ public final class InterfaceAssets {
     private static final int MINITILE_INDEX_SHIFT = 1;
 
     /**
+     * The rows of the darkening table {@code dark.pcx} of a tileset, and its row that the minimap shows explored tiles through.
+     */
+    private static final int DARK_ROWS = 32;
+    private static final int MINIMAP_DARK_ROW = 15;
+
+    /**
      * The mask of an unsigned byte, of a palette index and of a colour channel.
      */
     private static final int BYTE_MASK = 0xFF;
-    /**
-     * The squared RGB distance above every real distance ({@link #findNearestNonCyclingIndex}).
-     */
-    private static final long NO_DISTANCE = 0xFFFFFFFFL;
-
-    /**
-     * The colour-cycling ranges per tileset ({@code first, last}); Space Platform and Installation have none.
-     */
-    private static final int @NotNull [][][] CYCLING_RANGES = {
-            {{1, 6}, {7, 13}, {248, 254}}, {}, {}, {{1, 4}, {5, 8}, {9, 12}}, {{1, 6}, {7, 13}, {248, 254}},
-            {{1, 13}, {248, 254}}, {{1, 13}, {248, 254}}, {{1, 13}, {248, 254}}
-    };
 
     /**
      * Holds a decoded sheet frame and its texture-pixels-per-interface-pixel scale.
@@ -149,6 +141,56 @@ public final class InterfaceAssets {
     }
 
     /**
+     * Holds the size of a sheet frame and its texture-pixels-per-interface-pixel scale.
+     */
+    public static final class FrameSize {
+        private final int width;
+        private final int height;
+        private final int scale;
+
+        FrameSize(int width, int height, int scale) {
+            this.width  = width;
+            this.height = height;
+            this.scale  = scale;
+        }
+
+        /**
+         * @return the width in texture pixels
+         */
+        public int getWidth() {
+            return this.width;
+        }
+
+        /**
+         * @return the height in texture pixels
+         */
+        public int getHeight() {
+            return this.height;
+        }
+
+        /**
+         * @return the texture pixels per interface pixel
+         */
+        public int getScale() {
+            return this.scale;
+        }
+
+        /**
+         * @return the width in interface pixels, {@code width / scale}
+         */
+        public int getInterfaceWidth() {
+            return this.width / this.scale;
+        }
+
+        /**
+         * @return the height in interface pixels, {@code height / scale}
+         */
+        public int getInterfaceHeight() {
+            return this.height / this.scale;
+        }
+    }
+
+    /**
      * Creates an {@link InterfaceAssets} instance with the interface images of a map tileset.
      *
      * @param resources the resource provider of the installation
@@ -162,28 +204,38 @@ public final class InterfaceAssets {
         }
 
         String prefix = "tileset/" + TILESET_NAMES[tileset];
-        byte[] palette = RenderAssets.copyPaletteEntries(resources.load(ResourceTypes.PALETTE, ScrResourceKeys.ofTilesetPalette(tileset)));
+        ColorTables startColors = new ColorTables();
+
+        startColors.load(resources, tileset);
+
+        SpriteSheet minimapPicture = resources.load(ResourceTypes.SPRITE_SHEET, ScrResourceKeys.ofPcx("game/tminimap.pcx"));
+        SpriteSheet darkPicture = resources.load(ResourceTypes.SPRITE_SHEET, ScrResourceKeys.ofPcx(prefix + "/dark.pcx"));
+        byte[] darkRows = IndexedPictureUtils.copyIndices(darkPicture, RenderAssets.PALETTE_ENTRIES, DARK_ROWS);
+        int darkRow = MINIMAP_DARK_ROW * RenderAssets.PALETTE_ENTRIES;
 
         return new InterfaceAssets(resources,
-                                   tileset,
-                                   palette,
+                                   startColors,
                                    resources.readFile(prefix + ".cv5"), resources.readFile(prefix + ".vx4ex"), resources.readFile(prefix + ".vr4"),
-                                   RenderAssets.copyIndices(resources.load(ResourceTypes.SPRITE_SHEET, ScrResourceKeys.ofPcx("game/tminimap.pcx")),
-                                                            RenderAssets.REMAP_ROWS, 1),
+                                   IndexedPictureUtils.copyIndices(minimapPicture, RenderAssets.REMAP_ROWS, 1),
+                                   Arrays.copyOfRange(darkRows, darkRow, darkRow + RenderAssets.PALETTE_ENTRIES),
                                    resources.load(ResourceTypes.SPRITE_SHEET, ScrResourceKeys.ofGrp("unit/cmdicons/cmdicons.grp")));
     }
 
+
     private final @NotNull ScrResourceProvider resources;
 
-    private final int tileset;
-
-    private final byte @NotNull [] palette;
+    /**
+     * The start colours of the tileset, and the colours that the getters read.
+     */
+    private final @NotNull ColorTables startColors;
+    private @NotNull ColorTables colors;
 
     private final byte @NotNull [] tileGroups;
     private final byte @NotNull [] megatiles;
     private final byte @NotNull [] minitiles;
 
     private final byte @NotNull [] minimapColors;
+    private final byte @NotNull [] minimapFog;
 
     private final @NotNull SpriteSheet commandIcons;
 
@@ -192,27 +244,25 @@ public final class InterfaceAssets {
 
     private final @NotNull Map<String, DdsGrpFile> sheets;
 
-    private byte @Nullable [] wireframeColorTable;
     private byte @Nullable [] blinkColors;
     private int @Nullable [] minimapRemap;
 
     private InterfaceAssets(@NotNull ScrResourceProvider resources,
-                            int tileset,
-                            byte @NotNull [] palette,
+                            @NotNull ColorTables startColors,
                             byte @NotNull [] tileGroups, byte @NotNull [] megatiles, byte @NotNull [] minitiles,
-                            byte @NotNull [] minimapColors,
+                            byte @NotNull [] minimapColors, byte @NotNull [] minimapFog,
                             @NotNull SpriteSheet commandIcons) {
         this.resources = resources;
 
-        this.tileset = tileset;
-
-        this.palette = palette;
+        this.startColors = startColors;
+        this.colors      = startColors;
 
         this.tileGroups = tileGroups;
         this.megatiles  = megatiles;
         this.minitiles  = minitiles;
 
         this.minimapColors = minimapColors;
+        this.minimapFog    = minimapFog;
 
         this.commandIcons = commandIcons;
 
@@ -221,9 +271,24 @@ public final class InterfaceAssets {
 
         this.sheets = new HashMap<>();
 
-        this.wireframeColorTable = null;
-        this.blinkColors         = null;
-        this.minimapRemap        = null;
+        this.blinkColors  = null;
+        this.minimapRemap = null;
+    }
+
+    /**
+     * Sets the colours that the colour getters read.
+     *
+     * @param colors the colours of the shown game, or {@code null} for the start colours of the tileset
+     */
+    public void setColorTables(@Nullable ColorTables colors) {
+        this.colors = colors != null ? colors : this.startColors;
+    }
+
+    /**
+     * @return the colours that the colour getters read
+     */
+    public @NotNull ColorTables getColorTables() {
+        return this.colors;
     }
 
     /**
@@ -404,10 +469,31 @@ public final class InterfaceAssets {
         ScrModSheetFrame added = this.findAddedSheetFrame(path, frame);
         DdsGrpFile sheet = added != null ? this.getAddedSheet(added, this.assetSet) : this.getSheet(path);
         DdsFile image = sheet.getFrame(added != null ? 0 : frame);
-        int version = sheet.getVersion();
-        int scale = (version >>> SHEET_SCALED_VERSION_SHIFT) != 0 ? Math.max(1, version & SCALE_MASK) : 1;
 
-        return new ScaledImage(new InterfaceImage(image.getWidth(), image.getHeight(), image.decodeRgba()), scale);
+        return new ScaledImage(new InterfaceImage(image.getWidth(), image.getHeight(), image.decodeRgba()), getSheetScale(sheet));
+    }
+
+    /**
+     * Reads the size of a frame of a {@code .dds.grp} sheet of the current asset set without decoding the frame, which is chosen as in
+     * {@link #decodeSheetFrame}.
+     *
+     * @param path  the path without the set prefix
+     * @param frame the frame index
+     * @return the size of the frame and its scale
+     * @throws IOException if the sheet or frame is missing or malformed
+     */
+    public @NotNull FrameSize readSheetFrameSize(@NotNull String path, int frame) throws IOException {
+        ScrModSheetFrame added = this.findAddedSheetFrame(path, frame);
+        DdsGrpFile sheet = added != null ? this.getAddedSheet(added, this.assetSet) : this.getSheet(path);
+        DdsFile image = sheet.getFrame(added != null ? 0 : frame);
+
+        return new FrameSize(image.getWidth(), image.getHeight(), getSheetScale(sheet));
+    }
+
+    private static int getSheetScale(@NotNull DdsGrpFile sheet) {
+        int version = sheet.getVersion();
+
+        return (version >>> SHEET_SCALED_VERSION_SHIFT) != 0 ? Math.max(1, version & SCALE_MASK) : 1;
     }
 
     /**
@@ -487,35 +573,16 @@ public final class InterfaceAssets {
      * @throws IOException if {@code game/tblink.pcx} cannot be read
      */
     public int getBlinkColor(int row) throws IOException {
-        byte[] colors = this.blinkColors;
+        byte[] indices = this.blinkColors;
 
-        if (colors == null) {
-            colors           = RenderAssets.copyIndices(this.resources.load(ResourceTypes.SPRITE_SHEET, ScrResourceKeys.ofPcx("game/tblink.pcx")),
-                                                        BLINK_ROWS * BLINK_ROW_SIZE, 1);
-            this.blinkColors = colors;
+        if (indices == null) {
+            SpriteSheet picture = this.resources.load(ResourceTypes.SPRITE_SHEET, ScrResourceKeys.ofPcx("game/tblink.pcx"));
+
+            indices          = IndexedPictureUtils.copyIndices(picture, BLINK_ROWS * BLINK_ROW_SIZE, 1);
+            this.blinkColors = indices;
         }
 
-        return this.getPaletteColor(colors[Math.clamp(row, 0, BLINK_ROWS - 1) * BLINK_ROW_SIZE + BLINK_COLOR_ENTRY] & BYTE_MASK);
-    }
-
-    /**
-     * Returns the colour of a {@code game/twire.pcx} entry in the tileset palette.
-     *
-     * @param index the {@code twire} entry from {@code 0} through {@code 23}
-     * @return the packed {@code 0xRRGGBBAA} colour
-     * @throws IOException if {@code twire.pcx} is missing or malformed
-     */
-    public int getWireframeColor(int index) throws IOException {
-        byte[] table = this.wireframeColorTable;
-
-        if (table == null) {
-            SpriteSheet picture = this.resources.load(ResourceTypes.SPRITE_SHEET, ScrResourceKeys.ofPcx("game/twire.pcx"));
-
-            table                    = RenderAssets.copyIndices(picture, WIREFRAME_COLORS, 1);
-            this.wireframeColorTable = table;
-        }
-
-        return this.getPaletteColor(table[Math.clamp(index, 0, WIREFRAME_COLORS - 1)] & BYTE_MASK);
+        return this.getPaletteColor(indices[Math.clamp(row, 0, BLINK_ROWS - 1) * BLINK_ROW_SIZE + BLINK_COLOR_ENTRY] & BYTE_MASK);
     }
 
     /**
@@ -578,24 +645,8 @@ public final class InterfaceAssets {
     }
 
     /**
-     * Tests whether a palette index belongs to one of the tileset's colour-cycling ranges.
-     *
-     * @param index the palette index
-     * @return {@code true} if the index cycles, {@code false} otherwise
-     */
-    public boolean isCyclingIndex(int index) {
-        for (int[] range : CYCLING_RANGES[Math.clamp(this.tileset, 0, CYCLING_RANGES.length - 1)]) {
-            if (index >= range[0] && index <= range[1]) {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    /**
-     * Returns a minimap palette index with cycling colours replaced by their nearest non-cycling entry. The lazily built table retains other indices
-     * and selects the first strictly smaller squared RGB distance.
+     * Returns a minimap palette index with cycling entries replaced by the nearest non-cycling entry of the start colours
+     * ({@link ColorTables#findNearestEntry}). Other indices are returned unchanged.
      *
      * @param index the palette index
      * @return the remapped palette index
@@ -607,7 +658,9 @@ public final class InterfaceAssets {
             remap = new int[RenderAssets.PALETTE_ENTRIES];
 
             for (int entry = 0; entry < RenderAssets.PALETTE_ENTRIES; entry++) {
-                remap[entry] = this.isCyclingIndex(entry) ? this.findNearestNonCyclingIndex(entry) : entry;
+                remap[entry] = this.startColors.isCyclingEntry(entry)
+                               ? this.startColors.findNearestEntry(this.startColors.getPaletteColor(entry) >>> Byte.SIZE)
+                               : entry;
             }
 
             this.minimapRemap = remap;
@@ -616,65 +669,15 @@ public final class InterfaceAssets {
         return remap[index & BYTE_MASK];
     }
 
-    private int findNearestNonCyclingIndex(int entry) {
-        int best = entry;
-        long bestDistance = NO_DISTANCE;
-        int target = entry * RenderAssets.PALETTE_ENTRY_SIZE;
-
-        for (int index = 1; index < RenderAssets.PALETTE_ENTRIES; index++) {
-            if (this.isCyclingIndex(index)) {
-                continue;
-            }
-
-            int offset = index * RenderAssets.PALETTE_ENTRY_SIZE;
-            int redDifference = (this.palette[offset] & BYTE_MASK) - (this.palette[target] & BYTE_MASK);
-            int greenDifference = (this.palette[offset + RenderAssets.PALETTE_GREEN] & BYTE_MASK) -
-                                  (this.palette[target + RenderAssets.PALETTE_GREEN] & BYTE_MASK);
-            int blueDifference = (this.palette[offset + RenderAssets.PALETTE_BLUE] & BYTE_MASK) -
-                                 (this.palette[target + RenderAssets.PALETTE_BLUE] & BYTE_MASK);
-            long distance = redDifference * redDifference + greenDifference * greenDifference + blueDifference * blueDifference;
-
-            if (distance < bestDistance) {
-                best         = index;
-                bestDistance = distance;
-            }
-        }
-
-        return best;
-    }
-
     /**
-     * Returns the nearest non-cycling palette colour by squared RGB distance. Indices {@code 1} through {@code 255} are searched, retaining the first
-     * strictly smaller distance.
+     * Returns the palette index in which the minimap of the SD graphics shows an explored tile that is not visible, from {@code dark.pcx} of the
+     * tileset.
      *
-     * @param rgb the target colour {@code 0xRRGGBB}
-     * @return the packed {@code 0xRRGGBBAA} colour, opaque
+     * @param index the palette index of the visible tile
+     * @return the darkened palette index
      */
-    public int getNearestPaletteColor(int rgb) {
-        int red = rgb >>> OverlayPass.RGB_RED_SHIFT & BYTE_MASK;
-        int green = rgb >>> OverlayPass.RGB_GREEN_SHIFT & BYTE_MASK;
-        int blue = rgb & BYTE_MASK;
-        int best = 0;
-        int bestDistance = Integer.MAX_VALUE;
-
-        for (int index = 1; index < RenderAssets.PALETTE_ENTRIES; index++) {
-            if (this.isCyclingIndex(index)) {
-                continue;
-            }
-
-            int offset = index * RenderAssets.PALETTE_ENTRY_SIZE;
-            int redDifference = (this.palette[offset] & BYTE_MASK) - red;
-            int greenDifference = (this.palette[offset + RenderAssets.PALETTE_GREEN] & BYTE_MASK) - green;
-            int blueDifference = (this.palette[offset + RenderAssets.PALETTE_BLUE] & BYTE_MASK) - blue;
-            int distance = redDifference * redDifference + greenDifference * greenDifference + blueDifference * blueDifference;
-
-            if (distance < bestDistance) {
-                best         = index;
-                bestDistance = distance;
-            }
-        }
-
-        return this.getPaletteColor(best);
+    public int getMinimapFogIndex(int index) {
+        return this.minimapFog[index & BYTE_MASK] & BYTE_MASK;
     }
 
     /**
@@ -684,11 +687,6 @@ public final class InterfaceAssets {
      * @return the packed opaque {@code 0xRRGGBBAA} colour
      */
     public int getPaletteColor(int index) {
-        int offset = (index & BYTE_MASK) * RenderAssets.PALETTE_ENTRY_SIZE;
-
-        return (this.palette[offset] & BYTE_MASK) << InterfaceImage.RGBA_RED_SHIFT |
-               (this.palette[offset + RenderAssets.PALETTE_GREEN] & BYTE_MASK) << InterfaceImage.RGBA_GREEN_SHIFT |
-               (this.palette[offset + RenderAssets.PALETTE_BLUE] & BYTE_MASK) << InterfaceImage.RGBA_BLUE_SHIFT |
-               InterfaceImage.OPAQUE;
+        return this.colors.getPaletteColor(index);
     }
 }

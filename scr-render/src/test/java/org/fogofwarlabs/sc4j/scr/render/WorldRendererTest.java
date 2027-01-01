@@ -1,11 +1,15 @@
 package org.fogofwarlabs.sc4j.scr.render;
 
+import org.fogofwarlabs.sc4j.base.binary.LittleEndianUtils;
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
+import org.fogofwarlabs.sc4j.scr.data.color.ColorTables;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.CascStorage;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
+import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceProvider;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Assumptions;
@@ -48,6 +52,12 @@ final class WorldRendererTest {
      * The player colour of the drawn units.
      */
     private static final int PLAYER_COLOR = 1;
+    /**
+     * A palette entry that a map writes, its value and the mask of the colour bytes.
+     */
+    private static final int WRITTEN_ENTRY = 0x6F;
+    private static final int WRITTEN_COLOR = 0x00FF10FF;
+    private static final int RGB_MASK = 0xFFFFFF;
     /**
      * The world position of the rejected frame draws.
      */
@@ -108,7 +118,7 @@ final class WorldRendererTest {
         Assumptions.assumeTrue(Boolean.getBoolean(RENDER_SMOKE_PROPERTY), RENDER_SMOKE_MESSAGE);
 
         HiddenContextScenario.run(WIDTH, HEIGHT, "Renderer verification", device -> {
-            try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute());
+            try (CascStorage storage = CascStorage.open(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute());
                  WorldRenderer renderer = new WorldRenderer(device)) {
                 int marine = ScrUnitIds.TERRAN_MARINE;
 
@@ -143,11 +153,11 @@ final class WorldRendererTest {
 
     @RequiresInstallation
     @Test
-    void set_palette_grayscale_should_gray_the_hd_world_until_the_resume_or_a_new_map() throws IOException {
+    void set_palette_grayscale_should_gray_the_frame_until_the_resume_or_a_new_map() throws IOException {
         Assumptions.assumeTrue(Boolean.getBoolean(RENDER_SMOKE_PROPERTY), RENDER_SMOKE_MESSAGE);
 
         HiddenContextScenario.run(WIDTH, HEIGHT, "Pause gray verification", device -> {
-            try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute());
+            try (CascStorage storage = CascStorage.open(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute());
                  WorldRenderer renderer = new WorldRenderer(device)) {
                 renderer.setPaletteGrayscale(true);
 
@@ -163,6 +173,17 @@ final class WorldRendererTest {
                 renderer.beginFrame(WIDTH, HEIGHT, WIDTH, HEIGHT, 0, 0, 1);
                 renderer.endFrame();
 
+                // The SD frame draws with every filter while the gray applies.
+                renderer.setRenderScaleLimit(1);
+
+                for (int filter = 0; filter < WorldRenderer.SD_FILTER_MODES; filter++) {
+                    renderer.setSdFilterMode(filter);
+                    renderer.beginFrame(WIDTH, HEIGHT, WIDTH, HEIGHT, 0, 0, 1);
+                    renderer.endFrame();
+                }
+
+                Assertions.assertTrue(renderer.isPaletteGrayscale(), "the graphics keep the gray");
+
                 renderer.setPaletteGrayscale(false);
 
                 Assertions.assertFalse(renderer.isPaletteGrayscale(), "the resume clears the gray");
@@ -177,11 +198,58 @@ final class WorldRendererTest {
 
     @RequiresInstallation
     @Test
+    void the_world_is_drawn_in_the_shown_palette_and_the_player_colors_in_the_written_palette() throws IOException {
+        Assumptions.assumeTrue(Boolean.getBoolean(RENDER_SMOKE_PROPERTY), RENDER_SMOKE_MESSAGE);
+
+        HiddenContextScenario.run(SIZE, SIZE, "Shown palette verification", device -> {
+            try (CascStorage storage = CascStorage.open(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute());
+                 WorldRenderer renderer = new WorldRenderer(device)) {
+                ColorTables colors = new ColorTables();
+
+                RenderInstallationTestUtils.loadMap(renderer, storage, JUNGLE_TILESET, 1, 1, new int[]{TILE});
+                colors.load(ScrResourceProvider.borrow(storage), JUNGLE_TILESET);
+                renderer.setColorTables(colors);
+
+                byte[] rows = new byte[SceneRenderer.PLAYER_COLOR_ROWS * RenderAssets.REMAP_INDEX_COUNT];
+                int shownEntry = WRITTEN_ENTRY * RenderAssets.PALETTE_ENTRY_SIZE;
+                int playerEntry = RenderAssets.REMAP_FIRST_INDEX * RenderAssets.PALETTE_ENTRY_SIZE;
+
+                rows[0] = (byte) WRITTEN_ENTRY;
+                renderer.setPlayerColorRows(rows);
+
+                byte[] loaded = renderer.copyPlayerColorPalette(SceneRenderer.PLAYER_COLOR);
+                byte[] terrain = renderer.copyTerrainPalette();
+
+                colors.setPaletteDword(WRITTEN_ENTRY, WRITTEN_COLOR);
+                renderer.setColorTables(colors);
+
+                byte[] written = renderer.copyPlayerColorPalette(SceneRenderer.PLAYER_COLOR);
+
+                Assertions.assertNotNull(loaded);
+                Assertions.assertNotNull(terrain);
+                Assertions.assertNotNull(written);
+                Assertions.assertEquals(LittleEndianUtils.readInt32(loaded, shownEntry), LittleEndianUtils.readInt32(written, shownEntry));
+                Assertions.assertEquals(WRITTEN_COLOR, LittleEndianUtils.readInt32(written, playerEntry) & RGB_MASK);
+                Assertions.assertArrayEquals(terrain, renderer.copyTerrainPalette());
+
+                colors.showPalette();
+                renderer.setColorTables(colors);
+
+                byte[] shown = renderer.copyPlayerColorPalette(SceneRenderer.PLAYER_COLOR);
+
+                Assertions.assertNotNull(shown);
+                Assertions.assertEquals(WRITTEN_COLOR, LittleEndianUtils.readInt32(shown, shownEntry) & RGB_MASK);
+            }
+        });
+    }
+
+    @RequiresInstallation
+    @Test
     void get_frozen_center_y_should_center_the_frame_under_the_frozen_top() throws IOException {
         Assumptions.assumeTrue(Boolean.getBoolean(RENDER_SMOKE_PROPERTY), RENDER_SMOKE_MESSAGE);
 
         HiddenContextScenario.run(SIZE, SIZE, "Frozen image verification", device -> {
-            try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute());
+            try (CascStorage storage = CascStorage.open(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute());
                  WorldRenderer renderer = new WorldRenderer(device)) {
                 RenderAssets assets = RenderInstallationTestUtils.loadAssets(storage, BADLANDS_TILESET);
                 int[] tiles = new int[MAP_TILES * MAP_TILES];
@@ -241,7 +309,7 @@ final class WorldRendererTest {
         Assumptions.assumeTrue(Boolean.getBoolean(RENDER_SMOKE_PROPERTY), RENDER_SMOKE_MESSAGE);
 
         HiddenContextScenario.run(SIZE, SIZE, "Renderer effect verification", device -> {
-            try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute());
+            try (CascStorage storage = CascStorage.open(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute());
                  WorldRenderer renderer = new WorldRenderer(device)) {
                 int center = TerrainTileset.TILE_SIZE / 2;
 
@@ -265,7 +333,7 @@ final class WorldRendererTest {
         Assumptions.assumeTrue(Boolean.getBoolean(RENDER_SMOKE_PROPERTY), RENDER_SMOKE_MESSAGE);
 
         HiddenContextScenario.run(WIDTH, HEIGHT, "Shadow stacking verification", device -> {
-            try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute());
+            try (CascStorage storage = CascStorage.open(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute());
                  WorldRenderer renderer = new WorldRenderer(device)) {
                 RenderInstallationTestUtils.loadMap(renderer, storage, JUNGLE_TILESET, 1, 1, new int[]{TILE});
 

@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.session;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
 import org.fogofwarlabs.sc4j.engine.state.StateHashBreakdown;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayFile;
@@ -136,7 +137,7 @@ final class LocalPlayerSharedHashTest {
      */
     private static @NotNull ReplayRuntime startRecorded(@NotNull InstallationTestResources resources, @NotNull ReplayFile replay, int localPlayer,
                                                         @Nullable String mapName) throws IOException {
-        GameSourceFile sourceFile = mapName != null ? GameSourceFile.read(GameTestResources.getPath(mapName)) : null;
+        GameSourceFile sourceFile = mapName != null ? GameSourceFile.read(LocalFile.of(GameTestResources.getPath(mapName))) : null;
 
         return LiveMapGameScenario.startRecorded(resources.getGameData(), replay, localPlayer, sourceFile);
     }

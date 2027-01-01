@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.sprite.script;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
@@ -110,7 +111,7 @@ final class IscriptWaitTest {
 
     @Test
     void execute_should_wrap_zero_wait_and_continue_on_the_invocation_that_expires_it() throws IOException {
-        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute());
+        try (CascStorage storage = CascStorage.open(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute());
              GameData gameData = GameData.load(storage)) {
             int instructionOffset = SpriteScenario.findSequence(storage.readFile(ISCRIPT_FILE), WAIT_ZERO_SEQUENCE);
             Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, TILESET, new int[MAP_TILE_COUNT]), RANDOM_SEED);
@@ -142,7 +143,7 @@ final class IscriptWaitTest {
 
     @Test
     void execute_should_resume_after_wait_one_on_the_next_invocation() throws IOException {
-        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute());
+        try (CascStorage storage = CascStorage.open(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute());
              GameData gameData = GameData.load(storage)) {
             int instructionOffset = SpriteScenario.findSequence(storage.readFile(ISCRIPT_FILE), WAIT_ONE_END_SEQUENCE);
             Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, TILESET, new int[MAP_TILE_COUNT]), RANDOM_SEED);
@@ -170,7 +171,7 @@ final class IscriptWaitTest {
 
     @Test
     void execute_should_wrap_zero_range_waitrand_and_draw_random_only_at_the_opcode() throws IOException {
-        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute());
+        try (CascStorage storage = CascStorage.open(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute());
              GameData gameData = GameData.load(storage)) {
             int instructionOffset = SpriteScenario.findSequence(storage.readFile(ISCRIPT_FILE), WAIT_RANDOM_ZERO_SEQUENCE);
 

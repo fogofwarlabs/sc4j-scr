@@ -239,8 +239,8 @@ public final class TriggerLocations implements TriggerRegions {
             top = 0;
         }
 
-        int mapWidth = (this.game.getMap().getWidth() << TerrainTileset.TILE_SHIFT) & WORD_MASK;
-        int mapHeight = (this.game.getMap().getHeight() << TerrainTileset.TILE_SHIFT) & WORD_MASK;
+        int mapWidth = this.game.getMap().getPixelWidth() & WORD_MASK;
+        int mapHeight = this.game.getMap().getPixelHeight() & WORD_MASK;
 
         if (right >= mapWidth) {
             left  = left - 1 + mapWidth - right;

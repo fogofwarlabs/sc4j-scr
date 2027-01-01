@@ -20,7 +20,7 @@ import java.util.function.Consumer;
 import java.util.function.IntUnaryOperator;
 
 /**
- * Draws the SC:R world of a frame as an engine {@link WorldView}: the SC:R layers terrain, ground (the plugins' draw lists of
+ * Draws the SC:R world of a frame as an engine {@link WorldView}: the SC:R layers stars, terrain, ground (the plugins' draw lists of
  * {@link ScrDrawList.Space#GROUND}), scene (the sprites extracted from the game while it plays) and scene finish (overlays, fog and lighting) over
  * the scene backend of the frame's {@link WorldSkin}, then the client's own layers.
  * The skin and its backends reach the engine view only through these layers.
@@ -38,6 +38,11 @@ public final class ScrWorldPass {
      * The name of the profile section of the scene finish layer.
      */
     public static final @NotNull String FINISH_SECTION = "scene finish";
+
+    /**
+     * The tileset index of the space platform.
+     */
+    private static final int SPACE_PLATFORM_TILESET = 1;
 
     /**
      * What the SC:R world layers read from the client for a frame, the colours the players are shown with included.
@@ -85,6 +90,39 @@ public final class ScrWorldPass {
          * @param renderer the world renderer of the pass, whose camera, scale and view place the map in the target
          */
         void paintGround(@NotNull RenderTarget target, int width, int height, @NotNull WorldRenderer renderer);
+
+        /**
+         * Draws the star background into the world view's target ({@link SceneRenderer#drawExternal}).
+         *
+         * @param target   the target
+         * @param width    the target width in pixels
+         * @param height   the target height in pixels
+         * @param renderer the world renderer of the pass
+         */
+        void paintStars(@NotNull RenderTarget target, int width, int height, @NotNull WorldRenderer renderer);
+    }
+
+    /**
+     * Draws the star background below the terrain while the tileset of the game context is the space platform.
+     */
+    private final class StarLayer implements WorldLayer {
+        /**
+         * Draws the layer for a frame.
+         *
+         * @param viewport the frame's viewport
+         */
+        @Override
+        public void draw(@NotNull ViewTransform viewport) {
+            Context client = ScrWorldPass.this.context;
+
+            if (client.getView().getGameContext().getContextTileset() != SPACE_PLATFORM_TILESET) {
+                return;
+            }
+
+            WorldRenderer renderer = ScrWorldPass.this.requireRenderer();
+
+            ScrWorldPass.this.requireScene().drawExternal((target, width, height) -> client.paintStars(target, width, height, renderer));
+        }
     }
 
     /**
@@ -107,7 +145,9 @@ public final class ScrWorldPass {
                 ScrGameView view = ScrWorldPass.this.context.getView();
                 IntUnaryOperator tileIds = view.createTileReader();
 
-                if (view.hasPlugins()) {
+                ScrWorldPass.this.requireRenderer().setMapSize(view.getShownMapWidth(), view.getShownMapHeight());
+
+                if (view.getGamePlugins().getTerrainPlugins().length != 0) {
                     ScrWorldPass.this.requireScene().drawTerrain(tileIds, view::findTerrainTile, view::findTerrainTilePicture);
                 } else {
                     ScrWorldPass.this.requireScene().drawTerrain(tileIds);
@@ -135,7 +175,7 @@ public final class ScrWorldPass {
             Context client = ScrWorldPass.this.context;
             ScrGameView view = client.getView();
 
-            if (!client.isPlaybackRequested() || !view.hasPlugins() || !view.hasDrawCommands(ScrDrawList.Space.GROUND)) {
+            if (!client.isPlaybackRequested() || !view.hasDrawCommands(ScrDrawList.Space.GROUND)) {
                 return;
             }
 
@@ -244,13 +284,17 @@ public final class ScrWorldPass {
     private @Nullable ProfileSection finishSection;
 
     /**
-     * Creates a {@link ScrWorldPass} instance with the four SC:R layers followed by the client's own layers.
+     * Creates a {@link ScrWorldPass} instance with the SC:R layers followed by the client's own layers.
      *
      * @param context      what the layers read from the client
      * @param clientLayers the layers drawn after the SC:R layers, in order
      */
     public ScrWorldPass(@NotNull Context context, @NotNull List<WorldLayer> clientLayers) {
-        List<WorldLayer> layers = new ArrayList<>(List.of(new TerrainLayer(), new GroundLayer(), new SceneLayer(), new SceneFinishLayer()));
+        List<WorldLayer> layers = new ArrayList<>(List.of(new StarLayer(),
+                                                          new TerrainLayer(),
+                                                          new GroundLayer(),
+                                                          new SceneLayer(),
+                                                          new SceneFinishLayer()));
 
         layers.addAll(clientLayers);
 

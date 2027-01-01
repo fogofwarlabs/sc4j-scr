@@ -6,6 +6,8 @@ import org.fogofwarlabs.sc4j.scr.net.lan.LobbyTable;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.function.IntSupplier;
+
 /**
  * The game room the lobby screens show and drive: the twelve room slots of a {@link LobbyTable} and their records, the room state, the
  * slot requests of the local player and the host's slot actions, the chat and the player notices.
@@ -246,6 +248,11 @@ public interface ScrGameRoom {
     @NotNull State getState();
 
     /**
+     * @return the time of the start countdown in milliseconds, without the time the network adds
+     */
+    long getStartCountdownMillis();
+
+    /**
      * @return {@code true} if the room timed out, {@code false} otherwise
      */
     boolean isTimedOut();
@@ -317,6 +324,12 @@ public interface ScrGameRoom {
     boolean isRaceSelectable(int slot);
 
     /**
+     * @param index the record index
+     * @return {@code true} if the map and the game type give the slot to a player, whoever holds it now, {@code false} otherwise
+     */
+    boolean isPlayerSlot(int index);
+
+    /**
      * Checks whether the host may set a player slot to a computer by the game type and the map ({@link LobbyTable#isComputerSlotAllowed}).
      *
      * @param index the record index
@@ -331,6 +344,29 @@ public interface ScrGameRoom {
      */
     boolean isMapTransferComplete();
 
+    /**
+     * Checks whether the host has sent every change of the room slots to the other players. The game can start before a pending change is sent,
+     * and a player that did not receive its slot cannot start the game.
+     *
+     * @return {@code true} if no change of the room slots is pending, {@code false} otherwise
+     */
+    boolean areSlotsSent();
+
+    /**
+     * Checks whether the host waits for a swap ({@link #swapSlots}), which changes the room slots only when it is executed, or holds a room slot
+     * back from joining players because of a join, a move or a swap.
+     *
+     * @return {@code true} if a swap or a change of a room slot is pending, {@code false} otherwise
+     */
+    boolean hasPendingSlots();
+
+
+    /**
+     * Sets the source of the seed of the game that this room starts as host.
+     *
+     * @param seedSource the source, called once at the start of the game
+     */
+    void setSeedSource(@NotNull IntSupplier seedSource);
 
     /**
      * Asks for another race for a slot; the host checks and applies the request.

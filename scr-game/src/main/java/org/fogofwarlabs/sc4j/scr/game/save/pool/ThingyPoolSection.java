@@ -126,7 +126,7 @@ public final class ThingyPoolSection implements SaveSection {
                 continue;
             }
 
-            sprites.registerFogMetadata(sprite, thingy.getLife() & WORD_MASK, NO_CREATION_TAG);
+            sprites.registerFogMetadata(sprite, thingy.getRememberedUnitTypeId(), NO_CREATION_TAG);
         }
     }
 

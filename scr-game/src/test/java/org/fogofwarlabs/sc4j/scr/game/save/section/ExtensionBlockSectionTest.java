@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.save.section;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
 import org.fogofwarlabs.sc4j.scr.game.path.PathSystem;
@@ -54,7 +55,7 @@ final class ExtensionBlockSectionTest {
      */
     private static @NotNull ReplayRuntime startGame(@NotNull GameData gameData) throws IOException {
         Path map = GameTestResources.getPath(GameTestResources.MAP_EUD_COMPUTER);
-        LiveGame live = new LiveGame(MeleeGameSetup.loadUseMapSettings(map, HUMAN_NAME, "terran", 0, GameSpeed.FASTEST), SEED);
+        LiveGame live = new LiveGame(MeleeGameSetup.loadUseMapSettings(LocalFile.of(map), HUMAN_NAME, "terran", 0, GameSpeed.FASTEST), SEED);
 
         return LiveMapGameScenario.startLive(gameData, live, map);
     }

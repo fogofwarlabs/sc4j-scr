@@ -80,7 +80,7 @@ final class ScrHudLayerTest {
     }
 
     private static @NotNull ScrHudLayer createHud(@Nullable ScrSideBarArea sideBar, @NotNull ScrGamePopupCover popupCover) {
-        return new ScrHudLayer(Theme.builder().build(), new HudTexts(Locale.ENGLISH), sideBar, popupCover);
+        return new ScrHudLayer(new Theme.Builder().build(), new HudTexts(Locale.ENGLISH), sideBar, popupCover);
     }
 
     @Test
@@ -231,8 +231,8 @@ final class ScrHudLayerTest {
         float x = getIconX();
         float y = getIconY(ReplaySideBar.Button.DIPLOMACY);
 
-        Assertions.assertNull(hud.getConsolePlate());
-        Assertions.assertNull(hud.getMinimapDisplay());
+        Assertions.assertNull(hud.findConsolePlate());
+        Assertions.assertNull(hud.findMinimapDisplay());
         Assertions.assertSame(popupCover.getWidget(), children.get(children.size() - 1));
         Assertions.assertFalse(hud.handleInput(createPress(PointerButton.LEFT, x, y)), "no side bar takes the press");
         Assertions.assertFalse(hud.handleInput(createRelease(PointerButton.LEFT, x, y)));

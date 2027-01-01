@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.test;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
 import org.fogofwarlabs.sc4j.engine.command.CommandSink;
 import org.fogofwarlabs.sc4j.engine.command.CommandType;
 import org.fogofwarlabs.sc4j.engine.lockstep.*;
@@ -254,10 +255,10 @@ public final class SessionMapGameScenario {
          * @return the transport's waiting state of the session, or {@code null} for a transport that never drops a participant
          */
         @Override
-        public @Nullable WaitingState getWaitingState() {
+        public @Nullable WaitingState findWaitingState() {
             RollbackSession current = this.session;
 
-            return current == null ? null : current.getWaitingState();
+            return current == null ? null : current.findWaitingState();
         }
 
         /**
@@ -445,7 +446,7 @@ public final class SessionMapGameScenario {
                                                                       @NotNull TransportTimeouts timeouts, long linkSeed,
                                                                       @NotNull PeerSetup setup) throws IOException {
         return startMeleeOverLinks(gameData, mapPath, playerIds, seed, gameName, createFixedRules(), createFixedPolicies(choices),
-                                   peers -> new SimulatedLockstepNetwork(peers, SessionKind.TICK_STAMPED, timeouts, linkSeed), setup);
+                                   peers -> new SimulatedLockstepNetwork(peers, InputExchange.TICK_STAMPED, timeouts, linkSeed), setup);
     }
 
     /**
@@ -534,7 +535,7 @@ public final class SessionMapGameScenario {
         LiveMapGameScenario.prepareInterface(runtime.getGame());
         LiveMapGameScenario.separateSearchCounter(runtime.getGame());
 
-        runtime.setSourceFile(GameSourceFile.read(mapPath));
+        runtime.setSourceFile(GameSourceFile.read(LocalFile.of(mapPath)));
         runtime.setSimulationDriver(driver);
         setup.prepare(peer, runtime);
         live.startSession(runtime.getGame(), runtime.getFrameTiming());
@@ -907,7 +908,7 @@ public final class SessionMapGameScenario {
             Assertions.assertEquals(first.sharedHashes.getLast(), peer.sharedHashes.getLast(), "peer " + index);
             Assertions.assertEquals(describe(first.live), describe(peer.live), "peer " + index);
             Assertions.assertArrayEquals(first.live.writeReplay(frames, 0), peer.live.writeReplay(frames, 0), "peer " + index);
-            Assertions.assertEquals(0, peer.live.getSyncMismatches(), "peer " + index);
+            Assertions.assertEquals(0, peer.live.getNetworkEvents().getDesyncCount(), "peer " + index);
         }
     }
 
@@ -1014,7 +1015,7 @@ public final class SessionMapGameScenario {
     private void addPeers(@NotNull GameData gameData, @NotNull Path mapPath, int @NotNull [] playerIds, int seed, @NotNull String gameName,
                           @NotNull List<@NotNull LockstepPeer> peers, @NotNull Function<@NotNull LockstepPeer, @NotNull TickInputTransport> transports,
                           @NotNull SessionRules rules, @NotNull List<@NotNull DelayPolicy> policies, @NotNull PeerSetup peerSetup) throws IOException {
-        MpqArchive mapArchive = MpqArchive.open(mapPath);
+        MpqArchive mapArchive = MpqArchive.open(LocalFile.of(mapPath));
         byte[] mapData = mapArchive.readFile(ChkFile.ARCHIVE_ENTRY);
         LobbyResolution.Table table = createTable(ChkFile.parseTolerant(mapData), playerIds.length);
         Map<LockstepPeer, Integer> ids = new IdentityHashMap<>();
@@ -1039,11 +1040,13 @@ public final class SessionMapGameScenario {
             ReplayRuntime runtime = startRuntime(gameData, live, mapPath, peerSession, index, peerSetup);
             ScrSessionLoop loop = new ScrSessionLoop(live, runtime, peerIds);
 
+            live.getNetworkEvents().addDepartureListener(loop);
+
             peerSession.session = new RollbackSession(runtime.getSimulation(), loop, transports.apply(peers.get(index)),
                                                       Objects.requireNonNull(runtime.getCommandTypes()),
                                                       createRoster(live, runtime.getGame(), peers, ids, peers.get(index)),
                                                       rules, policies.get(index), InputPrediction.NO_COMMANDS,
-                                                      live::onSessionDesync, loop);
+                                                      live.getNetworkEvents());
 
             runtime.getSimulation().setRecorder(loop);
             this.peers.add(new Peer(live, runtime, peerSession.session));

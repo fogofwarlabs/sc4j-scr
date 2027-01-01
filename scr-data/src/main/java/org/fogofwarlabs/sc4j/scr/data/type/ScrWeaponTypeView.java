@@ -15,6 +15,15 @@ import java.util.function.Function;
  */
 public final class ScrWeaponTypeView {
     /**
+     * The id of the first added weapon, after the none id.
+     */
+    private static final int FIRST_ADDED_WEAPON = ScrWeaponIds.NONE + 1;
+    /**
+     * The mask of an unsigned byte.
+     */
+    private static final int BYTE_MASK = 0xFF;
+
+    /**
      * Names the columns a loader supplies to {@link ScrWeaponTypeView#ScrWeaponTypeView(Function, ColumnOverrunReader)}.
      */
     public enum Column {
@@ -148,15 +157,31 @@ public final class ScrWeaponTypeView {
     private final @NotNull DatColumn targetErrorMessage;
     private final @NotNull DatColumn icon;
 
+    private final @NotNull DatColumn addedForwardOffset;
+
     private final @NotNull ColumnOverrunReader<Column> overrunReader;
 
     /**
-     * Creates a {@link ScrWeaponTypeView} instance over the columns of a loader.
+     * Creates a {@link ScrWeaponTypeView} instance over the columns of a loader without added weapons.
      *
      * @param columns       the column of each {@link Column}, shared and not copied
      * @param overrunReader the reader of an element outside a column
      */
     public ScrWeaponTypeView(@NotNull Function<Column, @NotNull DatColumn> columns, @NotNull ColumnOverrunReader<Column> overrunReader) {
+        this(columns, new ArrayDatColumn(new int[0]), overrunReader);
+    }
+
+    /**
+     * Creates a {@link ScrWeaponTypeView} instance over the columns of a loader.
+     *
+     * @param columns            the column of each {@link Column}, shared and not copied
+     * @param addedForwardOffset the {@link Column#FORWARD_OFFSET} column of the added weapons, whose ids start after {@link ScrWeaponIds#NONE},
+     *                           shared and not copied
+     * @param overrunReader      the reader of an element outside a column, an added weapon among them
+     */
+    public ScrWeaponTypeView(@NotNull Function<Column, @NotNull DatColumn> columns,
+                             @NotNull DatColumn addedForwardOffset,
+                             @NotNull ColumnOverrunReader<Column> overrunReader) {
         this.label         = columns.apply(Column.LABEL);
         this.flingyType    = columns.apply(Column.FLINGY_TYPE);
         this.specialAttack = columns.apply(Column.SPECIAL_ATTACK);
@@ -188,6 +213,8 @@ public final class ScrWeaponTypeView {
 
         this.targetErrorMessage = columns.apply(Column.TARGET_ERROR_MESSAGE);
         this.icon               = columns.apply(Column.ICON);
+
+        this.addedForwardOffset = addedForwardOffset;
 
         this.overrunReader = overrunReader;
     }
@@ -449,6 +476,23 @@ public final class ScrWeaponTypeView {
         return weaponTypeId >= 0 && weaponTypeId < values.getLength()
                ? values.get(weaponTypeId)
                : this.overrunReader.read(Column.FORWARD_OFFSET, weaponTypeId);
+    }
+
+    /**
+     * Stores the forward launch offset of a weapon in the column of this view. An id that names no weapon, {@link ScrWeaponIds#NONE} among them,
+     * stores nothing.
+     *
+     * @param weaponTypeId  the weapons.dat entry, a native or an added weapon
+     * @param forwardOffset the offset in pixels, truncated to an unsigned byte
+     */
+    public void setForwardOffset(int weaponTypeId, int forwardOffset) {
+        int added = weaponTypeId - FIRST_ADDED_WEAPON;
+
+        if (weaponTypeId >= 0 && weaponTypeId < this.forwardOffset.getLength()) {
+            this.forwardOffset.set(weaponTypeId, forwardOffset & BYTE_MASK);
+        } else if (added >= 0 && added < this.addedForwardOffset.getLength()) {
+            this.addedForwardOffset.set(added, forwardOffset & BYTE_MASK);
+        }
     }
 
     /**

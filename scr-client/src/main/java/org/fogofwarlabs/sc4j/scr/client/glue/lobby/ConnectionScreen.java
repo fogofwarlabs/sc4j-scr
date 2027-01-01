@@ -1,6 +1,8 @@
 package org.fogofwarlabs.sc4j.scr.client.glue.lobby;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.permission.Permission;
+import org.fogofwarlabs.sc4j.base.permission.PermissionStatus;
 import org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition;
 import org.fogofwarlabs.sc4j.engine.client.ui.definition.DialogDefinition;
 import org.fogofwarlabs.sc4j.scr.client.glue.*;
@@ -19,6 +21,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 
 /**
  * Shows multiplayer provider information and the LAN protocol selection: the online service, which is Beacon.Link (the installed text names
@@ -124,6 +127,11 @@ public final class ConnectionScreen extends GlueScreen {
     private @Nullable ScrControl panePanel;
 
     /**
+     * The user's answer to the question whether the client may use the network, asked as he chooses LAN, or {@code null} while none is awaited.
+     */
+    private @Nullable CompletableFuture<@NotNull PermissionStatus> networkAnswer;
+
+    /**
      * Creates a {@link ConnectionScreen} instance.
      */
     public ConnectionScreen() {
@@ -139,6 +147,8 @@ public final class ConnectionScreen extends GlueScreen {
         this.protocolButton = null;
         this.protocolPanel  = null;
         this.panePanel      = null;
+
+        this.networkAnswer = null;
     }
 
     /**
@@ -242,13 +252,15 @@ public final class ConnectionScreen extends GlueScreen {
     /**
      * Called after the user changed the selection of a list or combo box, or the value of a slider.
      * <p>
-     * Updates Ok and the pane when the provider selection changes.
+     * Updates Ok and the pane when the provider selection changes, and waits no longer for an answer about the network.
      *
      * @param control the control id
      */
     @Override
     protected void onSelectionChanged(int control) {
         if (control == LIST) {
+            this.networkAnswer = null;
+
             this.updateOkButton();
             this.selectPane();
         }
@@ -333,8 +345,8 @@ public final class ConnectionScreen extends GlueScreen {
     /**
      * Called when a control is activated by a click, its hotkey, Esc or Enter.
      * <p>
-     * Ok opens the game list of the local network or the Beacon.Link channel chat, whichever is selected and available; Cancel leaves
-     * multiplayer mode and returns to the main menu.
+     * Ok opens the game list of the local network, once the user answered whether the client may use the network ({@link #onUpdate}), or the
+     * Beacon.Link channel chat, whichever is selected and available; Cancel leaves multiplayer mode and returns to the main menu.
      *
      * @param control the control id
      */
@@ -344,22 +356,54 @@ public final class ConnectionScreen extends GlueScreen {
 
         switch (control) {
             case OK -> {
-                boolean beaconLink = this.isBeaconLinkSelected() && glueContext.getBeaconLink().isAvailable();
+                if (this.isLanSelected()) {
+                    if (this.networkAnswer == null) {
+                        this.networkAnswer = glueContext.getPermissions().request(Permission.ofNetwork());
+                    }
 
-                if (this.isLanSelected() || beaconLink) {
-                    GlueNavigator.Destination next = beaconLink ? GlueNavigator.Destination.CHANNEL_CHAT : GlueNavigator.Destination.GAME_LIST;
-
-                    glueContext.setBeaconLinkSelected(beaconLink);
-                    this.leave(() -> glueContext.getNavigator().show(next));
+                    this.showAnsweredGameList();
+                } else if (this.isBeaconLinkSelected() && glueContext.getBeaconLink().isAvailable()) {
+                    this.showProvider(true, GlueNavigator.Destination.CHANNEL_CHAT);
                 }
             }
             case CANCEL -> {
+                this.networkAnswer = null;
                 glueContext.setMultiplayer(false);
                 this.leave(() -> glueContext.getNavigator().show(GlueNavigator.Destination.MAIN_MENU));
             }
             default -> {
             }
         }
+    }
+
+    /**
+     * Called by {@link #update} for screen-specific timers.
+     * <p>
+     * Opens the game list of the local network once the user answered whether the client may use the network.
+     *
+     * @param time the time in milliseconds
+     */
+    @Override
+    protected void onUpdate(long time) {
+        this.showAnsweredGameList();
+    }
+
+    /**
+     * Opens the game list of the local network if the user answered; the list shows the network error when he refused.
+     */
+    private void showAnsweredGameList() {
+        if (this.networkAnswer != null && this.networkAnswer.isDone()) {
+            this.networkAnswer = null;
+
+            this.showProvider(false, GlueNavigator.Destination.GAME_LIST);
+        }
+    }
+
+    private void showProvider(boolean beaconLink, @NotNull GlueNavigator.Destination next) {
+        GlueContext glueContext = this.getContext();
+
+        glueContext.setBeaconLinkSelected(beaconLink);
+        this.leave(() -> glueContext.getNavigator().show(next));
     }
 
     /**

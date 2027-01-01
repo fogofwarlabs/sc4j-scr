@@ -185,7 +185,7 @@ final class CommandCardButtonsTest {
             Assertions.assertEquals(List.of("Zap later", "Zap", "Zap again", "Mark", "Back"), shown.stream().map(CommandButton::getLabel).toList());
             Assertions.assertEquals(List.of(false, true, true, true, true), shown.stream().map(CommandButton::isEnabled).toList());
             Assertions.assertEquals(List.of(ZAP_HOTKEY, ZAP_HOTKEY, ZAP_HOTKEY, MARK_HOTKEY, BACK_HOTKEY),
-                                    shown.stream().map(CommandButton::getHotkey).toList());
+                                    shown.stream().map(CommandButton::findHotkey).toList());
 
             Assertions.assertEquals(FIRST_ZAP_SLOT, buttons.findSlot(ZAP_HOTKEY), "the first enabled slot of a hotkey wins");
             Assertions.assertEquals(FIRST_ZAP_SLOT, buttons.findSlot(ZAP_HOTKEY.withModifiers(KeyModifier.SHIFT.getMask())));

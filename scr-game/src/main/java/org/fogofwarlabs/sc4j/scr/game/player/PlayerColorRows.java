@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.scr.game.player;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
+import org.fogofwarlabs.sc4j.scr.game.state.GameContext;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -15,11 +16,12 @@ import java.util.function.IntUnaryOperator;
 
 /**
  * Retains the player colours of a game: the colour remapping rows (twelve rows of the eight {@code game/tunit.pcx} palette indices of each player,
- * then one {@code game/tminimap.pcx} index per player), the map colours of the map's {@code COLR} section and the game's custom colours.
+ * then one {@code game/tminimap.pcx} index per player) and the game's custom colours.
  * <p>
  * The game start fills the rows from each player's colour (the slots past the playable ones by their own index), then the map's {@code COLR}
- * section remaps them ({@link #applyMapColors}); an EUD write changes them, and the unit remapping and the minimap follow. The colour a player is
- * shown in is its custom colour when {@link #hasCustomColor} holds, otherwise the palette entry of its row's first byte.
+ * section remaps them ({@link #applyMapColors}), whose colours the game context keeps ({@link GameContext#getMapColor}); an EUD write changes
+ * them, and the unit remapping and the minimap follow. The colour a player is shown in is its custom colour when {@link #hasCustomColor} holds,
+ * otherwise the palette entry of its row's first byte.
  */
 public final class PlayerColorRows {
     /**
@@ -98,6 +100,17 @@ public final class PlayerColorRows {
     }
 
     /**
+     * Tests whether a colour of a {@code COLR} section remaps its slot: it names another one of the twelve rows.
+     *
+     * @param slot  the playable slot
+     * @param color the colour of the slot
+     * @return {@code true} if the slot takes the colour's row, {@code false} if it keeps its own
+     */
+    public static boolean isMapColor(int slot, int color) {
+        return color != slot && color < PlayerTable.PLAYER_SLOTS;
+    }
+
+    /**
      * Encodes packed colours as a custom colour table: each slot's red, green and blue divided by {@code 255} and alpha {@code 1}; a slot without a
      * colour and the slots past the given ones stay zero.
      *
@@ -145,10 +158,6 @@ public final class PlayerColorRows {
 
     private final byte @NotNull [] bytes;
     /**
-     * The map colour of each playable slot, as the {@code COLR} section set it ({@code 0} where it left the slot's colour).
-     */
-    private final byte @NotNull [] mapColors;
-    /**
      * The packed {@code 0xRRGGBBAA} custom colour of each player slot.
      */
     private final int @NotNull [] customColors;
@@ -163,7 +172,6 @@ public final class PlayerColorRows {
      */
     PlayerColorRows() {
         this.bytes        = new byte[SIZE];
-        this.mapColors    = new byte[MAP_COLORS_SIZE];
         this.customColors = new int[PlayerTable.PLAYER_SLOTS];
 
         this.customColorsActive = false;
@@ -206,14 +214,6 @@ public final class PlayerColorRows {
      */
     public void setMinimapColor(int player, int palette) {
         this.bytes[UNIT_ROWS_SIZE + player] = (byte) palette;
-    }
-
-    /**
-     * @param player the playable slot
-     * @return the colour the map's {@code COLR} section gave the slot, {@code 0} where the section left its colour
-     */
-    public int getMapColor(int player) {
-        return Byte.toUnsignedInt(this.mapColors[player]);
     }
 
     /**
@@ -291,8 +291,8 @@ public final class PlayerColorRows {
 
     /**
      * Remaps the rows by the map's {@code COLR} section, as its map loader does: from the last slot to the first, a slot whose colour names another
-     * of the twelve rows takes that row and minimap index as they were before the section and keeps the colour as its map colour. A section of
-     * another size changes nothing.
+     * of the twelve rows takes that row and minimap index as they were before the section ({@link #isMapColor}). A section of another size changes
+     * nothing.
      *
      * @param section the {@code COLR} section
      */
@@ -306,14 +306,13 @@ public final class PlayerColorRows {
         for (int slot = section.length - 1; slot >= 0; slot--) {
             int color = Byte.toUnsignedInt(section[slot]);
 
-            if (color == slot || color >= PlayerTable.PLAYER_SLOTS) {
+            if (!isMapColor(slot, color)) {
                 continue;
             }
 
             System.arraycopy(previous, color * UNIT_ROW, this.bytes, slot * UNIT_ROW, UNIT_ROW);
 
             this.bytes[UNIT_ROWS_SIZE + slot] = previous[UNIT_ROWS_SIZE + color];
-            this.mapColors[slot]              = (byte) color;
         }
     }
 
@@ -347,13 +346,12 @@ public final class PlayerColorRows {
     }
 
     /**
-     * Writes the colour rows, the map colours, the custom colours and whether the game keeps its custom colours.
+     * Writes the colour rows, the custom colours and whether the game keeps its custom colours.
      *
      * @param writer the writer of the snapshot
      */
     public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
         writer.writeBytes(this.bytes);
-        writer.writeBytes(this.mapColors);
         writer.writeInts(this.customColors);
         writer.writeBoolean(this.customColorsActive);
     }
@@ -366,7 +364,6 @@ public final class PlayerColorRows {
      */
     public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
         reader.readBytes(this.bytes);
-        reader.readBytes(this.mapColors);
         reader.readInts(this.customColors);
         this.customColorsActive = reader.readBoolean();
     }

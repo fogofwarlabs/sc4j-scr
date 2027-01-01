@@ -17,18 +17,16 @@ final class InterfaceSettingsTest {
                                                                              "game.showFps", true, "game.showTurnRate", true);
 
     private static final int DEFAULT_SCROLL_SPEED = 3;
-    private static final int TOO_FAST_SCROLL_SPEED = 7;
     private static final int NATIVE_DEFAULT_FRAME_RATE_LIMIT = 300;
 
     @Test
-    void new_interface_settings_start_with_defaults_and_bound_key_scroll() {
-        InterfaceSettings settings = new InterfaceSettings();
+    void interface_settings_of_default_options_have_the_native_defaults() {
+        InterfaceSettings settings = new InterfaceSettings(OptionStore.createDefaults());
 
         Assertions.assertEquals(DEFAULT_SCROLL_SPEED, settings.getKeyScroll());
         Assertions.assertEquals(DEFAULT_SCROLL_SPEED, settings.getMouseScroll());
         Assertions.assertFalse(settings.isFrameRateShown());
         Assertions.assertFalse(settings.isTurnRateShown());
-        Assertions.assertThrows(IllegalArgumentException.class, () -> settings.setKeyScroll(TOO_FAST_SCROLL_SPEED));
     }
 
     @Test
@@ -45,20 +43,21 @@ final class InterfaceSettingsTest {
 
     @Test
     void get_effective_frame_rate_limit_should_default_to_300_when_enabled() {
-        GraphicsSettings graphics = new GraphicsSettings();
+        OptionStore store = OptionStore.createDefaults();
+        GraphicsSettings graphics = new GraphicsSettings(store);
 
         Assertions.assertEquals(NATIVE_DEFAULT_FRAME_RATE_LIMIT, graphics.getFrameRateLimit());
         Assertions.assertEquals(0, graphics.getEffectiveFrameRateLimit(), "disabled: no limit");
 
-        graphics.setFrameRateLimitEnabled(true);
+        store.getOptions().set(ScrOptions.FRAME_RATE_LIMIT_ENABLED, true);
 
         Assertions.assertEquals(NATIVE_DEFAULT_FRAME_RATE_LIMIT, graphics.getEffectiveFrameRateLimit());
 
-        graphics.setFrameRateLimit(0);
+        store.getOptions().set(ScrOptions.FRAME_RATE_LIMIT, 0);
 
         Assertions.assertEquals(NATIVE_DEFAULT_FRAME_RATE_LIMIT, graphics.getEffectiveFrameRateLimit(), "an enabled 0 is the native default");
 
-        graphics.setFrameRateLimit(144);
+        store.getOptions().set(ScrOptions.FRAME_RATE_LIMIT, 144);
 
         Assertions.assertEquals(144, graphics.getEffectiveFrameRateLimit());
     }

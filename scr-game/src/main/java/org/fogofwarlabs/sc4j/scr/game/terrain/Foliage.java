@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.terrain;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.FoliageAnimation;
@@ -143,11 +144,6 @@ public final class Foliage {
      * The offset of the animation timestamp DWORD of a cell in its saved render state.
      */
     private static final int SAVED_ANIMATION_TIMESTAMP = 0x14 - SAVED_RENDER_STATE;
-
-    /**
-     * The multiplier of the state hash.
-     */
-    private static final int HASH_MULTIPLIER = 31;
 
     private static int truncateFloat(float value) {
         return !Float.isFinite(value) || value >= INT_RANGE_LIMIT || value < -INT_RANGE_LIMIT ? Integer.MIN_VALUE : (int) value;
@@ -710,125 +706,118 @@ public final class Foliage {
     }
 
     /**
-     * Mixes the map width, the random state, the grid size, the definitions, the population inputs, the stored cells and the phase into a state
-     * hash.
+     * Mixes the map width, the random state, the grid size, the definitions, the population inputs, the stored cells and the phase into the
+     * state hash.
      *
-     * @param hash the preceding state hash
-     * @return the hash including these values
+     * @param hash the hash being computed
      */
-    public int computeStateHash(int hash) {
-        hash = HASH_MULTIPLIER * hash + this.mapWidth;
-        hash = HASH_MULTIPLIER * hash + this.randomState;
-        hash = HASH_MULTIPLIER * hash + this.gridWidth;
-        hash = HASH_MULTIPLIER * hash + this.gridHeight;
-        hash = HASH_MULTIPLIER * hash + (this.gridPopulated ? 1 : 0);
+    public void contributeStateHash(@NotNull StateHash hash) {
+        hash.mix(this.mapWidth);
+        hash.mix(this.randomState);
+        hash.mix(this.gridWidth);
+        hash.mix(this.gridHeight);
+        hash.mixBoolean(this.gridPopulated);
 
         for (FoliageDefinition definition : this.definitions) {
-            hash = HASH_MULTIPLIER * hash + Float.floatToRawIntBits(definition.getMinimumScale());
+            hash.mixFloat(definition.getMinimumScale());
         }
 
         for (FoliageDefinition definition : this.definitions) {
-            hash = HASH_MULTIPLIER * hash + Float.floatToRawIntBits(definition.getMaximumScale());
+            hash.mixFloat(definition.getMaximumScale());
         }
 
         for (FoliageDefinition definition : this.definitions) {
-            hash = HASH_MULTIPLIER * hash + Float.floatToRawIntBits(definition.getFlagProbability());
+            hash.mixFloat(definition.getFlagProbability());
         }
 
         for (FoliageDefinition definition : this.definitions) {
-            hash = HASH_MULTIPLIER * hash + Float.floatToRawIntBits(definition.getMinimumHorizontalPosition());
+            hash.mixFloat(definition.getMinimumHorizontalPosition());
         }
 
         for (FoliageDefinition definition : this.definitions) {
-            hash = HASH_MULTIPLIER * hash + Float.floatToRawIntBits(definition.getMaximumHorizontalFactor());
+            hash.mixFloat(definition.getMaximumHorizontalFactor());
         }
 
         for (FoliageDefinition definition : this.definitions) {
-            hash = HASH_MULTIPLIER * hash + Float.floatToRawIntBits(definition.getMinimumVerticalPosition());
+            hash.mixFloat(definition.getMinimumVerticalPosition());
         }
 
         for (FoliageDefinition definition : this.definitions) {
-            hash = HASH_MULTIPLIER * hash + Float.floatToRawIntBits(definition.getMaximumVerticalFactor());
+            hash.mixFloat(definition.getMaximumVerticalFactor());
         }
 
         for (FoliageDefinition definition : this.definitions) {
-            hash = HASH_MULTIPLIER * hash + Float.floatToRawIntBits(definition.getFootprintWidth());
+            hash.mixFloat(definition.getFootprintWidth());
         }
 
         for (FoliageDefinition definition : this.definitions) {
-            hash = HASH_MULTIPLIER * hash + Float.floatToRawIntBits(definition.getFootprintHeight());
+            hash.mixFloat(definition.getFootprintHeight());
         }
 
         for (FoliageDefinition definition : this.definitions) {
-            hash = HASH_MULTIPLIER * hash + definition.getRandomSelectionRange();
+            hash.mix(definition.getRandomSelectionRange());
         }
 
         for (FoliageDefinition definition : this.definitions) {
-            hash = HASH_MULTIPLIER * hash + definition.getAnimationIndex();
+            hash.mix(definition.getAnimationIndex());
         }
 
         for (FoliageDefinition definition : this.definitions) {
-            hash = HASH_MULTIPLIER * hash + definition.getFrameIndex();
+            hash.mix(definition.getFrameIndex());
         }
 
         for (FoliageDefinition definition : this.definitions) {
-            hash = HASH_MULTIPLIER * hash + definition.getExclusionRadius();
+            hash.mix(definition.getExclusionRadius());
         }
 
         FoliageDistribution distribution = this.distribution;
 
-        hash = HASH_MULTIPLIER * hash + (distribution == null ? 0 : distribution.getSelectionByteCount());
-        hash = HASH_MULTIPLIER * hash + (distribution == null ? 0 : distribution.getRecordCount());
-        hash = HASH_MULTIPLIER * hash + (distribution == null ? 0 : 1);
+        hash.mix(distribution == null ? 0 : distribution.getSelectionByteCount());
+        hash.mix(distribution == null ? 0 : distribution.getRecordCount());
+        hash.mixBoolean(distribution != null);
 
         if (this.terrainMegatiles != null) {
             for (short value : this.terrainMegatiles) {
-                hash = HASH_MULTIPLIER * hash + Short.toUnsignedInt(value);
+                hash.mix(Short.toUnsignedInt(value));
             }
         }
 
         if (distribution != null) {
             for (int record = 0; record < distribution.getRecordCount(); record++) {
-                hash = HASH_MULTIPLIER * hash + Float.floatToRawIntBits(distribution.getProbability(record));
+                hash.mixFloat(distribution.getProbability(record));
             }
 
             for (int record = 0; record < distribution.getRecordCount(); record++) {
                 for (int selection = 0; selection < distribution.getSelectionByteCount(); selection++) {
-                    hash = HASH_MULTIPLIER * hash + Byte.toUnsignedInt(distribution.getSelectionByte(record, selection));
+                    hash.mix(Byte.toUnsignedInt(distribution.getSelectionByte(record, selection)));
                 }
             }
 
             for (int record = 0; record < distribution.getRecordCount(); record++) {
-                hash = HASH_MULTIPLIER * hash + (distribution.hasSelection(record) ? 1 : 0);
+                hash.mixBoolean(distribution.hasSelection(record));
             }
         }
 
         if (this.frameWidths != null) {
-            for (int value : this.frameWidths) {
-                hash = HASH_MULTIPLIER * hash + value;
-            }
+            hash.mixArray(this.frameWidths);
         }
 
         if (this.frameHeights != null) {
-            for (int value : this.frameHeights) {
-                hash = HASH_MULTIPLIER * hash + value;
-            }
+            hash.mixArray(this.frameHeights);
         }
 
         for (short id : this.ids) {
-            hash = HASH_MULTIPLIER * hash + Short.toUnsignedInt(id);
+            hash.mix(Short.toUnsignedInt(id));
         }
 
         for (short anchorIndex : this.anchors) {
-            hash = HASH_MULTIPLIER * hash + Short.toUnsignedInt(anchorIndex);
+            hash.mix(Short.toUnsignedInt(anchorIndex));
         }
 
-        hash = HASH_MULTIPLIER * hash + (this.initializationActive ? 1 : 0);
+        hash.mixBoolean(this.initializationActive);
 
         for (short cellFlags : this.flags) {
-            hash = HASH_MULTIPLIER * hash + Short.toUnsignedInt(cellFlags);
+            hash.mix(Short.toUnsignedInt(cellFlags));
         }
-
-        return hash;
     }
 }

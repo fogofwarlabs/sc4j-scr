@@ -13,6 +13,8 @@ import org.fogofwarlabs.sc4j.scr.game.terrain.GameMap;
 import org.fogofwarlabs.sc4j.scr.game.terrain.MapTileFlags;
 import org.jetbrains.annotations.NotNull;
 
+import java.util.List;
+
 /**
  * Puts layers of the engine terrain of an SC:R game into the tiles and tile flags of its map ({@link GameMap}), the game memory that creep,
  * building placement, terrain replacement and saved games write: the tile IDs ({@link TerrainLayerKey#TILE}), the terrain bits of the tile
@@ -20,13 +22,15 @@ import org.jetbrains.annotations.NotNull;
  * the ground passability ({@link TerrainLayerKey#ofPassability} of {@link MovementLayer#GROUND}) and the elevation
  * ({@link TerrainLayerKey#ELEVATION}) that the terrain predicates give ({@link ScrTerrainGrid#isWalkable},
  * {@link ScrTerrainGrid#getElevation}). The engine terrain reads them at every query, so it never goes stale, and the game reports every write of
- * its own that changes them ({@link #reportChanges}).
+ * its own that changes them ({@link #reportChanges}). The layers keep the size the map was loaded with; a cell reads the tile of its column and
+ * row in the map's current size ({@link GameMap#setSize}).
  * <p>
  * The tiles and tile flags are SC:R state that the game hashes itself and writes into its saved games, so the engine terrain leaves every layer
  * out of its state hash and snapshot. The temporary creep bit of the tile flags ({@link MapTileFlags#TEMPORARY_CREEP}) and the creep graphics
  * follow the local view, so they can differ between machines and the game's hash leaves them out. The elevation follows the tiles. The ground
  * passability follows the tile flags and, on a partially walkable tile, the creep graphics, as the predicate reads them: there the
- * passability and its change reports can differ between machines, and no state hash covers them. The passability and the elevation take no writes.
+ * passability and its change reports can differ between machines, and no state hash covers them. The tile IDs, the passability and the elevation
+ * take no writes; {@link ScrTerrainChanges} changes the tiles of a running game.
  */
 public final class ScrTerrainLayers {
     /**
@@ -53,8 +57,8 @@ public final class ScrTerrainLayers {
     private static final int GRAPHICS_WALKABILITY_FLAGS = MapTileFlags.HAS_CREEP | MapTileFlags.PARTIALLY_WALKABLE;
 
     /**
-     * Reads and writes the tile IDs of a game's map as the cells of a terrain layer: a cell is a tile, its row-major index on the tile
-     * grid.
+     * Reads the tile IDs of a game's map as the cells of a terrain layer: a cell is a tile, its row-major index on the tile grid. The tile flags,
+     * the creep graphics, the contours, the regions and the paths follow a tile, so the storage takes no writes.
      */
     private static final class TileStorage implements TerrainStorage {
         private final @NotNull Game game;
@@ -72,7 +76,9 @@ public final class ScrTerrainLayers {
          */
         @Override
         public int read(int cell) {
-            return this.game.getMap().getTileId(cell);
+            GameMap map = this.game.getMap();
+
+            return map.getTileId(getTileIndex(map, cell));
         }
 
         /**
@@ -80,11 +86,11 @@ public final class ScrTerrainLayers {
          *
          * @param cell  the cell index, inside the layer's grid
          * @param value the value, {@code 0} up to the largest value of the layer
-         * @implSpec Replaces the tile's ID ({@link GameMap#setTileId}).
+         * @throws UnsupportedOperationException always: {@link ScrTerrainChanges} changes a tile with the state that follows it
          */
         @Override
         public void write(int cell, int value) {
-            this.game.getMap().setTileId(cell, value);
+            throw Exceptions.newUnsupportedOperationException("The SC:R tile IDs follow the map and take no write: cell {0}", cell);
         }
 
         /**
@@ -131,7 +137,9 @@ public final class ScrTerrainLayers {
          */
         @Override
         public int read(int cell) {
-            return (this.game.getMap().getTileFlags(cell) & this.mask) >>> this.shift ^ this.inversion;
+            GameMap map = this.game.getMap();
+
+            return (map.getTileFlags(getTileIndex(map, cell)) & this.mask) >>> this.shift ^ this.inversion;
         }
 
         /**
@@ -144,8 +152,9 @@ public final class ScrTerrainLayers {
         @Override
         public void write(int cell, int value) {
             GameMap map = this.game.getMap();
+            int tileIndex = getTileIndex(map, cell);
 
-            map.setTileFlags(cell, map.getTileFlags(cell) & ~this.mask | (value ^ this.inversion) << this.shift & this.mask);
+            map.setTileFlags(tileIndex, map.getTileFlags(tileIndex) & ~this.mask | (value ^ this.inversion) << this.shift & this.mask);
         }
 
         /**
@@ -299,18 +308,23 @@ public final class ScrTerrainLayers {
      * of the tile's walk cells, changed terrain bits change the {@link #TILE_FLAGS} layer, the {@link #CREEP} and buildability layers when their
      * bit changed and the ground passability of the tile's walk cells when a bit the walkability reads changed, and changed creep graphics of a
      * partially walkable tile without creep change the ground passability of its walk cells. The creep graphics are heard on the creep field the
-     * game has then ({@link CreepField#setGraphicsCacheListener}).
+     * game has then ({@link CreepField#setGraphicsCacheListener}). A changed size of the map changes every layer. A tile outside the layers is not
+     * reported.
      *
      * @param game the game, whose map is attached
      * @throws IllegalStateException if the game has no attached map
      */
     public static void reportChanges(@NotNull Game game) {
         GameTerrain terrain = game.getEngineGame().getTerrain();
-        int width = game.getMap().getWidth();
+        GameMap map = game.getMap();
 
-        game.getMap().setTerrainFlagsListener((tileIndex, previousFlags, flags) -> {
-            int column = tileIndex % width;
-            int row = tileIndex / width;
+        map.setTerrainFlagsListener((tileIndex, previousFlags, flags) -> {
+            if (!isLayerTile(map, tileIndex)) {
+                return;
+            }
+
+            int column = tileIndex % map.getWidth();
+            int row = tileIndex / map.getWidth();
             int changed = previousFlags ^ flags;
 
             terrain.reportChange(TILE_FLAGS, column, row, column, row);
@@ -328,20 +342,37 @@ public final class ScrTerrainLayers {
             }
         });
 
-        game.getMap().setTileListener((tileIndex, previousId, id) -> {
-            int column = tileIndex % width;
-            int row = tileIndex / width;
+        map.setTileListener((tileIndex, previousId, id) -> {
+            if (!isLayerTile(map, tileIndex)) {
+                return;
+            }
+
+            int column = tileIndex % map.getWidth();
+            int row = tileIndex / map.getWidth();
 
             terrain.reportChange(TerrainLayerKey.TILE, column, row, column, row);
             reportWalkCells(terrain, TerrainLayerKey.ELEVATION, column, row);
+        });
+
+        map.setSizeListener(() -> {
+            int lastColumn = map.getLoadedWidth() - 1;
+            int lastRow = map.getLoadedHeight() - 1;
+
+            for (TerrainLayerKey key : List.of(TerrainLayerKey.TILE, TILE_FLAGS, CREEP, TerrainLayerKey.BUILDABILITY)) {
+                terrain.reportChange(key, 0, 0, lastColumn, lastRow);
+            }
+
+            reportWalkCells(terrain, GROUND_PASSABILITY, 0, 0, lastColumn, lastRow);
+            reportWalkCells(terrain, TerrainLayerKey.ELEVATION, 0, 0, lastColumn, lastRow);
         });
 
         CreepField creep = game.getCreepField();
 
         if (creep != null) {
             creep.setGraphicsCacheListener((tileIndex, previousValue, value) -> {
-                if ((game.getMap().getTileFlags(tileIndex) & GRAPHICS_WALKABILITY_FLAGS) == MapTileFlags.PARTIALLY_WALKABLE) {
-                    reportWalkCells(terrain, GROUND_PASSABILITY, tileIndex % width, tileIndex / width);
+                if (isLayerTile(map, tileIndex) &&
+                    (map.getTileFlags(tileIndex) & GRAPHICS_WALKABILITY_FLAGS) == MapTileFlags.PARTIALLY_WALKABLE) {
+                    reportWalkCells(terrain, GROUND_PASSABILITY, tileIndex % map.getWidth(), tileIndex / map.getWidth());
                 }
             });
         }
@@ -357,12 +388,40 @@ public final class ScrTerrainLayers {
      * @param row     the row of the tile
      */
     private static void reportWalkCells(@NotNull GameTerrain terrain, @NotNull TerrainLayerKey key, int column, int row) {
-        int firstColumn = column * TerrainTileset.MINI_TILES_PER_ROW;
-        int firstRow = row * TerrainTileset.MINI_TILES_PER_ROW;
-        int lastColumn = firstColumn + TerrainTileset.MINI_TILES_PER_ROW - 1;
-        int lastRow = firstRow + TerrainTileset.MINI_TILES_PER_ROW - 1;
+        reportWalkCells(terrain, key, column, row, column, row);
+    }
 
-        terrain.reportChange(key, firstColumn, firstRow, lastColumn, lastRow);
+    private static void reportWalkCells(@NotNull GameTerrain terrain, @NotNull TerrainLayerKey key,
+                                        int firstColumn, int firstRow, int lastColumn, int lastRow) {
+        terrain.reportChange(key,
+                             firstColumn * TerrainTileset.MINI_TILES_PER_ROW,
+                             firstRow * TerrainTileset.MINI_TILES_PER_ROW,
+                             (lastColumn + 1) * TerrainTileset.MINI_TILES_PER_ROW - 1,
+                             (lastRow + 1) * TerrainTileset.MINI_TILES_PER_ROW - 1);
+    }
+
+    /**
+     * Finds the tile of a cell of a layer over the tiles: the tile of the cell's column and row in the map's current size.
+     *
+     * @param map  the map
+     * @param cell the cell index in the loaded size of the map
+     * @return the row-major tile index
+     */
+    private static int getTileIndex(@NotNull GameMap map, int cell) {
+        return map.isResized() ? cell / map.getLoadedWidth() * map.getWidth() + cell % map.getLoadedWidth() : cell;
+    }
+
+    /**
+     * Checks whether the layers have a cell for a tile.
+     *
+     * @param map       the map
+     * @param tileIndex the row-major tile index in the map's current size
+     * @return {@code true} if the tile's column and row lie inside the loaded size of the map, {@code false} otherwise
+     */
+    private static boolean isLayerTile(@NotNull GameMap map, int tileIndex) {
+        int width = map.getWidth();
+
+        return !map.isResized() || width != 0 && tileIndex % width < map.getLoadedWidth() && tileIndex / width < map.getLoadedHeight();
     }
 
 

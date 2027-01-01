@@ -115,4 +115,34 @@ final class LeaderboardCalculationTest {
         Assertions.assertEquals(400 + 480, context.getLeaderboardValue(1));
         Assertions.assertEquals(-1, context.getLeaderboardPlayerIndex(2), "The computer is hidden.");
     }
+
+    @Test
+    void goals_add_the_distance_of_a_leader_once_for_each_force_and_values_store_it() {
+        int[] types = {PlayerTypes.HUMAN, PlayerTypes.HUMAN, PlayerTypes.NONE, PlayerTypes.NONE, PlayerTypes.NONE, PlayerTypes.NONE,
+                       PlayerTypes.NONE, PlayerTypes.NONE};
+        Player[] players = TriggerPlayerScenario.createPlayers(types, new byte[PlayerTable.PLAYABLE_PLAYER_SLOTS]);
+
+        players[0].setMinerals(400);
+
+        ScrTriggerContext context = createContext(players);
+        ClassicAddressSpace space = ClassicAddressSpace.create(context, PlayerProgressTestUtils.createPlayerScores(), null, players,
+                                                               new MessageLines());
+
+        context.setTeamWalk(true);
+        space.writeDword(GAME_DATA + LEADERBOARD_TYPE_OFFSET, TriggerActionIds.LEADERBOARD_RESOURCES);
+
+        runPeriodicTick(context);
+
+        Assertions.assertEquals(0, context.getLeaderboardPlayerIndex(0));
+        Assertions.assertEquals(400, context.getLeaderboardValue(0));
+
+        space.writeDword(GAME_DATA + LEADERBOARD_TYPE_OFFSET, TriggerActionIds.LEADERBOARD_GOAL_RESOURCES);
+        space.writeDword(GAME_DATA + LEADERBOARD_GOAL_OFFSET, 500);
+
+        runPeriodicTick(context);
+
+        Assertions.assertEquals(0, context.getLeaderboardPlayerIndex(0));
+        Assertions.assertEquals(PlayerTable.FORCE_COUNT * 100, context.getLeaderboardValue(0));
+        Assertions.assertEquals(-1, context.getLeaderboardPlayerIndex(1), "Player 2 leads no force.");
+    }
 }

@@ -308,7 +308,7 @@ public final class ScrProductionSystem implements ProductionSystem {
      */
     @Override
     public boolean isOffered(org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit producer, @NotNull UnitType type) {
-        org.fogofwarlabs.sc4j.engine.player.Player owner = producer.getOwner();
+        org.fogofwarlabs.sc4j.engine.player.Player owner = producer.findOwner();
 
         if (owner == null || this.getQueueCapacity(producer) <= 0) {
             return false;
@@ -373,7 +373,7 @@ public final class ScrProductionSystem implements ProductionSystem {
     @Override
     public @NotNull ActionVerdict enqueue(@NotNull ActionRequest request, org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit producer,
                                           @NotNull UnitType type, @NotNull OrderTarget target) {
-        if (!target.isNone() || target.getOperand() != null) {
+        if (!target.isNone() || target.findOperand() != null) {
             return ActionVerdict.UNSUPPORTED;
         }
 

@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.test;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
 import org.fogofwarlabs.sc4j.scr.core.test.golden.GoldenValues;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayCommand;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayFile;
@@ -111,7 +112,7 @@ public final class SharedReplayRunScenario {
 
         this.gameData = gameData;
 
-        this.sourceFile = GameSourceFile.create(replay, contents);
+        this.sourceFile = GameSourceFile.create(LocalFile.of(replay), contents);
         this.replay     = ReplayFile.parse(contents);
         this.lastFrame  = (int) Math.min(Integer.MAX_VALUE, this.replay.getHeader().getFrames());
 

@@ -9,8 +9,9 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * Holds the game screen of the local machine as the client last drew it: the interface size in interface units, the real pixels per interface unit, the
- * graphics and the measure of the interface fonts. The client supplies it for every client frame; until then the screen is the classic
- * {@value #CLASSIC_WIDTH} by {@value #CLASSIC_HEIGHT} screen at one pixel per unit in SD graphics, and texts measure {@code 0}.
+ * graphics and the measure of the interface fonts. The client supplies the interface size at the game start ({@link #setInterfaceSize}) and the whole
+ * screen for every client frame; until then the screen is the classic {@value #CLASSIC_WIDTH} by {@value #CLASSIC_HEIGHT} screen at one pixel per
+ * unit in SD graphics, and texts measure {@code 0}.
  * <p>
  * The pointer position in interface units ({@link #setPointer}) follows every pointer move and client frame, in the units of the
  * screen space of the plugins' draw lists ({@link ScrDrawList.Space#SCREEN}) at any interface size and camera zoom; it is unknown until the
@@ -152,6 +153,22 @@ public final class LocalDisplay {
      */
     public float getPointerY() {
         return this.pointerY;
+    }
+
+    /**
+     * Sets the interface size the game starts with; the rest of the screen stays as it is, known or not.
+     *
+     * @param interfaceWidth  the interface width in interface units
+     * @param interfaceHeight the interface height in interface units
+     * @throws IllegalArgumentException if a size is not positive
+     */
+    public void setInterfaceSize(int interfaceWidth, int interfaceHeight) {
+        if (interfaceWidth <= 0 || interfaceHeight <= 0) {
+            throw Exceptions.newIllegalArgumentException("Invalid interface size {0} by {1}", interfaceWidth, interfaceHeight);
+        }
+
+        this.interfaceWidth  = interfaceWidth;
+        this.interfaceHeight = interfaceHeight;
     }
 
     /**

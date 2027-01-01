@@ -360,7 +360,7 @@ public final class SightDescriptors {
     /**
      * Reveals the tiles of a descriptor around a tile to players.
      *
-     * @param grid        the tile storage, as wide as the descriptors' map width
+     * @param grid        the tile storage, whose size clips the reveal; the tile offsets of the records count with the descriptors' map width
      * @param column      the column of the center tile
      * @param row         the row of the center tile
      * @param air         whether the reveal is an air reveal, which tests no predecessor

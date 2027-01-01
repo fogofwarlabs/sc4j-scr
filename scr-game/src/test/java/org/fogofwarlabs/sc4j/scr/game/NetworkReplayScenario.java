@@ -1,5 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.base.json.JsonReader;
 import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
@@ -8,7 +10,7 @@ import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayFile;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
 import org.fogofwarlabs.sc4j.scr.data.type.constant.ButtonSetIds;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
-import org.fogofwarlabs.sc4j.scr.game.order.UnitSelection;
+import org.fogofwarlabs.sc4j.scr.game.presentation.LocalSelection;
 import org.fogofwarlabs.sc4j.scr.game.presentation.MessageLines;
 import org.fogofwarlabs.sc4j.scr.game.presentation.MessageLines.StatusTexts;
 import org.fogofwarlabs.sc4j.scr.game.replay.GameSourceFile;
@@ -107,7 +109,7 @@ public final class NetworkReplayScenario {
                                                             @NotNull ReplayFile replay,
                                                             int localPlayer,
                                                             @Nullable ReplayCommandObserver observer) throws IOException {
-        ChkFile scenario = ChkFile.parseTolerant(MpqArchive.open(map).readFile(SCENARIO_ENTRY));
+        ChkFile scenario = ChkFile.parseTolerant(MpqArchive.open(LocalFile.of(map)).readFile(SCENARIO_ENTRY));
         ReplayRuntime runtime = ReplayRuntime.createLiveGame(replay, scenario, data,
                                                              localPlayer, true,
                                                              RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT,
@@ -120,7 +122,7 @@ public final class NetworkReplayScenario {
         game.getInterfaceLink().setSessionTurnLimits(SESSION_TURN_LIMIT, LiveGame.MAXIMUM_TURN_BYTES);
 
         runtime.getFrameTiming().startSession(MULTIPLAYER_SESSION, NETWORK_TURNS_PER_SECOND, NETWORK_TURNS_PER_SECOND);
-        runtime.setSourceFile(GameSourceFile.read(map));
+        runtime.setSourceFile(GameSourceFile.read(LocalFile.of(map)));
         runtime.setCommandObserver(observer);
         runtime.start(0);
 
@@ -138,7 +140,7 @@ public final class NetworkReplayScenario {
     public static void copyCodeConstants(@NotNull Game game, @NotNull Path gamePath) {
         NativeCodeConstants constants = new NativeCodeConstants();
 
-        constants.loadExecutable(gamePath.resolve(EXECUTABLE_DIRECTORY).resolve(EXECUTABLE));
+        constants.loadExecutable(LocalFile.of(gamePath.resolve(EXECUTABLE_DIRECTORY).resolve(EXECUTABLE)));
         game.getGameContext().getCodeConstants().copyFrom(constants);
     }
 
@@ -164,7 +166,7 @@ public final class NetworkReplayScenario {
         LocalInterfaceState local = game.getInterfaceLink().getLocalInterface();
 
         local.startInterfaceTick(0);
-        local.setInterfaceSelection(new int[UnitSelection.MAXIMUM_SELECTED]);
+        local.setInterfaceSelection(new int[LocalSelection.CAPACITY], LocalSelection.EMPTY_SLOT);
         local.setPortraitRefresh(INITIAL_PORTRAIT_REFRESH);
         local.setStallStamp(0);
         local.setChatLabel(new byte[LocalInterfaceState.CHAT_LABEL_SIZE]);
@@ -248,7 +250,7 @@ public final class NetworkReplayScenario {
         ReplayFile replay = ReplayFile.parse(GameTestResources.readAllBytes(resource));
         Map<Long, Integer> words = new HashMap<>();
 
-        try (GameData data = GameData.loadFrom(gamePath, TestWorkUtils.getCompute())) {
+        try (GameData data = GameData.loadFrom(LocalFolder.of(gamePath), TestWorkUtils.getCompute())) {
             ReplayRuntime runtime = startNetworkReplay(data, gamePath, map, replay, localPlayer);
             Game game = runtime.getGame();
             ReplaySession session = runtime.getSession();

@@ -109,8 +109,8 @@ public final class UnitBuildingMove {
         ScrUnitTypeView units = this.game.requireGameData().getUnitTypes();
         GameMap map = this.game.getMap();
         int type = building.getUnitId();
-        int mapWidth = map.getWidth() * TerrainTileset.TILE_SIZE & WORD_MASK;
-        int mapHeight = map.getHeight() * TerrainTileset.TILE_SIZE & WORD_MASK;
+        int mapWidth = map.getPixelWidth() & WORD_MASK;
+        int mapHeight = map.getPixelHeight() & WORD_MASK;
         int targetX = clampToMap(positionX, units.getDimensionLeft(type), units.getDimensionRight(type), mapWidth);
         int targetY = clampToMap(positionY, units.getDimensionUp(type), units.getDimensionDown(type), mapHeight);
         int halfWidth = (short) units.getPlacementWidth(type) / FOOTPRINT_CENTER_DIVISOR;

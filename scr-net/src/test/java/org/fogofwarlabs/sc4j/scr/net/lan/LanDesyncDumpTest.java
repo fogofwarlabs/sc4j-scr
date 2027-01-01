@@ -1,5 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.net.lan;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.engine.lockstep.LockstepTransport;
 import org.fogofwarlabs.sc4j.engine.lockstep.PeerTurn;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
@@ -169,7 +171,7 @@ final class LanDesyncDumpTest {
         List<LiveGame> games = this.play(folder, false);
 
         for (LiveGame live : games) {
-            Assertions.assertEquals(0, live.getSyncMismatches());
+            Assertions.assertEquals(0, live.getNetworkEvents().getDesyncCount());
         }
 
         Assertions.assertEquals(List.of(), listDumps(folder));
@@ -180,7 +182,7 @@ final class LanDesyncDumpTest {
         List<LiveGame> games = this.play(folder, true);
 
         for (LiveGame live : games) {
-            Assertions.assertTrue(live.getSyncMismatches() > 0);
+            Assertions.assertTrue(live.getNetworkEvents().getDesyncCount() > 0);
         }
 
         long deadline = System.currentTimeMillis() + DUMP_WAIT_MILLISECONDS;
@@ -241,7 +243,7 @@ final class LanDesyncDumpTest {
     private @NotNull List<@NotNull LiveGame> play(@NotNull Path folder, boolean change) throws Exception {
         Path mapPath = ExternalInput.INSTALLATION.resolveFile(ExternalInput.MAPS_FOLDER, LanTestResources.CAPTURED_MAP_FILE_NAME);
 
-        byte[] mapData = MpqArchive.open(mapPath).readFile("staredit\\scenario.chk");
+        byte[] mapData = MpqArchive.open(LocalFile.of(mapPath)).readFile("staredit\\scenario.chk");
         PairedTransport hostTransport = new PairedTransport(true);
         PairedTransport joinerTransport = new PairedTransport(false);
 
@@ -251,12 +253,12 @@ final class LanDesyncDumpTest {
         List<LiveGame> games = new ArrayList<>();
         List<ReplayRuntime> runtimes = new ArrayList<>();
 
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             for (int player = 0; player < PLAYERS; player++) {
                 LiveGame live = new LiveGame(LanTestResources.createCapturedGameSetup(mapData), SEED, player);
 
                 live.attachNetwork(player == HOST_PLAYER ? hostTransport : joinerTransport, TURNS_IN_TRANSIT);
-                live.getDesyncReport().setTarget(TestWorkUtils.getScope(), folder, LanTestResources.CAPTURED_MAP_FILE_NAME, BUILD);
+                live.getDesyncReport().setTarget(TestWorkUtils.getScope(), LocalFolder.of(folder), LanTestResources.CAPTURED_MAP_FILE_NAME, BUILD);
 
                 ReplayRuntime runtime = ReplayRuntime.createLiveGame(live.getReplay(), ChkFile.parseTolerant(mapData),
                                                                      gameData,
@@ -286,7 +288,7 @@ final class LanDesyncDumpTest {
                     ReplayRuntime runtime = runtimes.get(player);
                     Game game = runtime.getGame();
 
-                    if (game.getCurrentFrame() >= FRAMES || change && live.getSyncMismatches() > 0) {
+                    if (game.getCurrentFrame() >= FRAMES || change && live.getNetworkEvents().getDesyncCount() > 0) {
                         continue;
                     }
 

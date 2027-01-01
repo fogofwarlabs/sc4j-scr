@@ -41,7 +41,7 @@ public final class ScrSelectionDisplay implements SelectionDisplay {
      * @return the texts of the current orders, or {@code null} if the display shows no order text of the engine
      */
     @Override
-    public @Nullable OrderTexts getOrderTexts() {
+    public @Nullable OrderTexts findOrderTexts() {
         return this.orderTexts;
     }
 
@@ -59,7 +59,7 @@ public final class ScrSelectionDisplay implements SelectionDisplay {
      * @return the player whose forces the display shows while nothing is selected, or {@code null} for the local player
      */
     @Override
-    public @Nullable Player getOverviewPlayer() {
+    public @Nullable Player findOverviewPlayer() {
         return this.overviewPlayer;
     }
 

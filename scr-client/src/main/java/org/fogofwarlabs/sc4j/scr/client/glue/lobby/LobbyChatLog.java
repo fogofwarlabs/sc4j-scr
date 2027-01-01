@@ -337,7 +337,7 @@ final class LobbyChatLog {
      * @return the packed {@code 0xRRGGBBAA} colour
      */
     static int getInputPrefixColor(@Nullable ChannelChat chat) {
-        boolean whispering = chat != null && chat.getWhisperTarget() != null;
+        boolean whispering = chat != null && chat.findWhisperTarget() != null;
 
         return ChannelChatScreen.getEntryColor(whispering ? ChatEntryKind.WHISPER : ChatEntryKind.SAY, true);
     }
@@ -383,7 +383,7 @@ final class LobbyChatLog {
             return "";
         }
 
-        if (key == GlueScreen.KEY_BACKSPACE && typed.isEmpty() && chat.getWhisperTarget() != null) {
+        if (key == GlueScreen.KEY_BACKSPACE && typed.isEmpty() && chat.findWhisperTarget() != null) {
             chat.setWhisperTarget(null);
 
             return "";

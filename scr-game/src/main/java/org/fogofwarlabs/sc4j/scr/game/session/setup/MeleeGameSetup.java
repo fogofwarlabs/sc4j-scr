@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.scr.game.session.setup;
 
 import org.fogofwarlabs.sc4j.base.binary.LittleEndianUtils;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
 import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
 import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
 import org.fogofwarlabs.sc4j.scr.core.TerminatedStringUtils;
@@ -22,8 +23,6 @@ import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -50,6 +49,10 @@ public final class MeleeGameSetup {
      * The race entry of a human slot without a computer ({@link #setHumanSlotComputers}).
      */
     public static final int NO_COMPUTER = -1;
+    /**
+     * The race choice of a custom game's lobby slot without a player ({@link #getRaceChoices()}).
+     */
+    public static final int NO_RACE_CHOICE = 7;
 
     private static final int MAXIMUM_GAME_SPEED = 6;
 
@@ -205,7 +208,7 @@ public final class MeleeGameSetup {
     /**
      * Creates a {@link MeleeGameSetup} instance from command-line style values.
      *
-     * @param mapPath       a map file or a raw {@code .chk} scenario
+     * @param mapFile       a map file or a raw {@code .chk} scenario
      * @param humanName     the local player name
      * @param humanRace     the human race name ({@link #parseRace})
      * @param computerRaces the comma-separated computer race names ({@link #parseRaces}), in lobby order
@@ -215,18 +218,18 @@ public final class MeleeGameSetup {
      * @throws IOException              if the map cannot be read
      * @throws IllegalArgumentException if no computer plays ({@link #hasComputerOpponent}) or a value is invalid for the map
      */
-    public static @NotNull MeleeGameSetup load(@NotNull Path mapPath,
+    public static @NotNull MeleeGameSetup load(@NotNull LocalFile mapFile,
                                                @NotNull String humanName, @NotNull String humanRace,
                                                @NotNull String computerRaces,
                                                int humanSlot,
                                                int speed) throws IOException {
-        return load(mapPath, humanName, humanRace, computerRaces, humanSlot, speed, false);
+        return load(mapFile, humanName, humanRace, computerRaces, humanSlot, speed, false);
     }
 
     /**
      * Creates a {@link MeleeGameSetup} instance from command-line style values, optionally in the map compatibility mode.
      *
-     * @param mapPath          a map file or a raw {@code .chk} scenario
+     * @param mapFile          a map file or a raw {@code .chk} scenario
      * @param humanName        the local player name
      * @param humanRace        the human race name ({@link #parseRace})
      * @param computerRaces    the comma-separated computer race names ({@link #parseRaces}), in lobby order
@@ -237,19 +240,19 @@ public final class MeleeGameSetup {
      * @throws IOException              if the map cannot be read or the rules reject it
      * @throws IllegalArgumentException if no computer plays ({@link #hasComputerOpponent}) or a value is invalid for the map
      */
-    public static @NotNull MeleeGameSetup load(@NotNull Path mapPath,
+    public static @NotNull MeleeGameSetup load(@NotNull LocalFile mapFile,
                                                @NotNull String humanName, @NotNull String humanRace,
                                                @NotNull String computerRaces,
                                                int humanSlot,
                                                int speed,
                                                boolean mapCompatibility) throws IOException {
-        return load(mapPath, humanName, parseRace(humanRace), parseRaces(computerRaces), humanSlot, speed, mapCompatibility);
+        return load(mapFile, humanName, parseRace(humanRace), parseRaces(computerRaces), humanSlot, speed, mapCompatibility);
     }
 
     /**
      * Creates a {@link MeleeGameSetup} instance from race bytes, optionally in the map compatibility mode.
      *
-     * @param mapPath          a map file or a raw {@code .chk} scenario
+     * @param mapFile          a map file or a raw {@code .chk} scenario
      * @param humanName        the local player name
      * @param humanRace        the human race byte
      * @param computerRaces    the computer race bytes, in lobby order after the human
@@ -260,14 +263,14 @@ public final class MeleeGameSetup {
      * @throws IOException              if the map cannot be read or the rules reject it
      * @throws IllegalArgumentException if no computer plays ({@link #hasComputerOpponent}) or a value is invalid for the map
      */
-    public static @NotNull MeleeGameSetup load(@NotNull Path mapPath,
+    public static @NotNull MeleeGameSetup load(@NotNull LocalFile mapFile,
                                                @NotNull String humanName, int humanRace,
                                                int @NotNull [] computerRaces,
                                                int humanSlot,
                                                int speed,
                                                boolean mapCompatibility) throws IOException {
-        MpqArchive mapArchive = openMapArchive(mapPath, mapCompatibility);
-        byte[] mapData = readScenario(mapPath, mapArchive);
+        MpqArchive mapArchive = openMapArchive(mapFile, mapCompatibility);
+        byte[] mapData = readScenario(mapFile, mapArchive);
         MeleeGameSetup setup = new MeleeGameSetup(mapData,
                                                   humanName, humanRace, humanSlot,
                                                   computerRaces,
@@ -277,7 +280,7 @@ public final class MeleeGameSetup {
                                                   true,
                                                   mapCompatibility);
 
-        setup.mapPath    = mapPath;
+        setup.mapPath    = mapFile.getLocation();
         setup.mapArchive = mapArchive;
 
         return setup;
@@ -286,7 +289,7 @@ public final class MeleeGameSetup {
     /**
      * Creates a {@link MeleeGameSetup} instance for a single-player Use Map Settings game from command-line style values.
      *
-     * @param mapPath   a map file or a raw {@code .chk} scenario
+     * @param mapFile   a map file or a raw {@code .chk} scenario
      * @param humanName the local player name
      * @param humanRace the human race name ({@link #parseRace}), used for a selectable slot race
      * @param humanSlot the human's index among the map's human slots
@@ -295,17 +298,17 @@ public final class MeleeGameSetup {
      * @throws IOException              if the map cannot be read
      * @throws IllegalArgumentException if a value is invalid for the map
      */
-    public static @NotNull MeleeGameSetup loadUseMapSettings(@NotNull Path mapPath,
+    public static @NotNull MeleeGameSetup loadUseMapSettings(@NotNull LocalFile mapFile,
                                                              @NotNull String humanName, @NotNull String humanRace, int humanSlot,
                                                              int speed) throws IOException {
-        return loadUseMapSettings(mapPath, humanName, humanRace, humanSlot, speed, false);
+        return loadUseMapSettings(mapFile, humanName, humanRace, humanSlot, speed, false);
     }
 
     /**
      * Creates a {@link MeleeGameSetup} instance for a single-player Use Map Settings game, optionally in the map
      * compatibility mode.
      *
-     * @param mapPath          a map file or a raw {@code .chk} scenario
+     * @param mapFile          a map file or a raw {@code .chk} scenario
      * @param humanName        the local player name
      * @param humanRace        the human race name ({@link #parseRace}), used for a selectable slot race
      * @param humanSlot        the human's index among the map's human slots
@@ -315,18 +318,18 @@ public final class MeleeGameSetup {
      * @throws IOException              if the map cannot be read or the rules reject it
      * @throws IllegalArgumentException if a value is invalid for the map
      */
-    public static @NotNull MeleeGameSetup loadUseMapSettings(@NotNull Path mapPath,
+    public static @NotNull MeleeGameSetup loadUseMapSettings(@NotNull LocalFile mapFile,
                                                              @NotNull String humanName, @NotNull String humanRace, int humanSlot,
                                                              int speed,
                                                              boolean mapCompatibility) throws IOException {
-        return loadUseMapSettings(mapPath, humanName, parseRace(humanRace), humanSlot, speed, mapCompatibility);
+        return loadUseMapSettings(mapFile, humanName, parseRace(humanRace), humanSlot, speed, mapCompatibility);
     }
 
     /**
      * Creates a {@link MeleeGameSetup} instance for a single-player Use Map Settings game from the human race byte, optionally in the map
      * compatibility mode.
      *
-     * @param mapPath          a map file or a raw {@code .chk} scenario
+     * @param mapFile          a map file or a raw {@code .chk} scenario
      * @param humanName        the local player name
      * @param humanRace        the human race byte, used for a selectable slot race
      * @param humanSlot        the human's index among the map's human slots
@@ -336,12 +339,12 @@ public final class MeleeGameSetup {
      * @throws IOException              if the map cannot be read or the rules reject it
      * @throws IllegalArgumentException if a value is invalid for the map
      */
-    public static @NotNull MeleeGameSetup loadUseMapSettings(@NotNull Path mapPath,
+    public static @NotNull MeleeGameSetup loadUseMapSettings(@NotNull LocalFile mapFile,
                                                              @NotNull String humanName, int humanRace, int humanSlot,
                                                              int speed,
                                                              boolean mapCompatibility) throws IOException {
-        MpqArchive mapArchive = openMapArchive(mapPath, mapCompatibility);
-        MeleeGameSetup setup = new MeleeGameSetup(readScenario(mapPath, mapArchive),
+        MpqArchive mapArchive = openMapArchive(mapFile, mapCompatibility);
+        MeleeGameSetup setup = new MeleeGameSetup(readScenario(mapFile, mapArchive),
                                                   humanName, humanRace, humanSlot,
                                                   new int[0],
                                                   speed,
@@ -350,7 +353,7 @@ public final class MeleeGameSetup {
                                                   true,
                                                   mapCompatibility);
 
-        setup.mapPath    = mapPath;
+        setup.mapPath    = mapFile.getLocation();
         setup.mapArchive = mapArchive;
 
         return setup;
@@ -518,27 +521,27 @@ public final class MeleeGameSetup {
     /**
      * Opens a map file as a map archive unless it is a raw scenario file ({@code .chk}).
      *
-     * @param mapPath          the map file
+     * @param mapFile          the map file
      * @param mapCompatibility whether the archive opens in the map compatibility mode
      * @return the opened archive, or {@code null} for a raw scenario file
      * @throws IOException if the archive cannot be read
      */
-    private static @Nullable MpqArchive openMapArchive(@NotNull Path mapPath, boolean mapCompatibility) throws IOException {
-        String fileName = mapPath.getFileName().toString().toLowerCase(Locale.ROOT);
+    private static @Nullable MpqArchive openMapArchive(@NotNull LocalFile mapFile, boolean mapCompatibility) throws IOException {
+        String fileName = mapFile.getName().toLowerCase(Locale.ROOT);
 
-        return fileName.endsWith(RAW_SCENARIO_EXTENSION) ? null : MpqArchive.open(mapPath, mapCompatibility);
+        return fileName.endsWith(RAW_SCENARIO_EXTENSION) ? null : MpqArchive.open(mapFile, mapCompatibility);
     }
 
     /**
      * Reads the scenario of a map file: the archive's {@code staredit\scenario.chk}, or the raw scenario file.
      *
-     * @param mapPath    the map file
+     * @param mapFile    the map file
      * @param mapArchive the map file opened as an archive, or {@code null} for a raw scenario file
      * @return the scenario bytes
      * @throws IOException if the scenario cannot be read
      */
-    private static byte @NotNull [] readScenario(@NotNull Path mapPath, @Nullable MpqArchive mapArchive) throws IOException {
-        return mapArchive == null ? Files.readAllBytes(mapPath) : mapArchive.readFile(ChkFile.ARCHIVE_ENTRY);
+    private static byte @NotNull [] readScenario(@NotNull LocalFile mapFile, @Nullable MpqArchive mapArchive) throws IOException {
+        return mapArchive == null ? mapFile.readAllBytes() : mapArchive.readFile(ChkFile.ARCHIVE_ENTRY);
     }
 
     /**
@@ -594,9 +597,9 @@ public final class MeleeGameSetup {
     private @NotNull GameTemplate template;
 
     /**
-     * The map file the game was loaded from, or {@code null} for scenario bytes without a file.
+     * The path of the map file the game was loaded from, or {@code null} for scenario bytes without a file.
      */
-    private @Nullable Path mapPath;
+    private @Nullable String mapPath;
     /**
      * The archive of the map file a live game starts from, or {@code null} for none.
      */
@@ -616,6 +619,11 @@ public final class MeleeGameSetup {
      * ({@link #setHumanSlotComputers}).
      */
     private int @NotNull [] humanSlotComputerRaces;
+
+    /**
+     * The races the custom game lobby showed in its rows ({@link #setRaceChoices}), or {@code null} for those the setup plays with.
+     */
+    private byte @Nullable [] raceChoices;
 
     /**
      * A network game's lobby table, or {@code null} for single player.
@@ -705,6 +713,7 @@ public final class MeleeGameSetup {
         this.classicLimits = false;
 
         this.humanSlotComputerRaces = new int[0];
+        this.raceChoices            = null;
 
         this.networkTable   = null;
         this.networkOptions = null;
@@ -769,6 +778,7 @@ public final class MeleeGameSetup {
         this.classicLimits = false;
 
         this.humanSlotComputerRaces = new int[0];
+        this.raceChoices            = null;
 
         this.networkTable   = null;
         this.networkOptions = null;
@@ -966,6 +976,13 @@ public final class MeleeGameSetup {
     }
 
     /**
+     * @return the network player ID of every observer record of the lobby table, {@code -1} for an empty one; empty outside a network game
+     */
+    public int @NotNull [] getObserverIds() {
+        return this.networkTable == null ? new int[0] : this.networkTable.observerId.clone();
+    }
+
+    /**
      * @param observerSlot the observer slot ({@link #getObserverSlot})
      * @return the name of the lobby table's observer record of the slot
      * @throws IllegalStateException outside a network game
@@ -1025,9 +1042,9 @@ public final class MeleeGameSetup {
     }
 
     /**
-     * @return the map file the game was loaded from, or {@code null} for scenario bytes without a file
+     * @return the path of the map file the game was loaded from, or {@code null} for scenario bytes without a file
      */
-    public @Nullable Path getMapPath() {
+    public @Nullable String getMapPath() {
         return this.mapPath;
     }
 
@@ -1249,6 +1266,48 @@ public final class MeleeGameSetup {
         }
 
         this.humanSlotComputerRaces = races.clone();
+    }
+
+    /**
+     * Returns the race choices of a single-player custom game's lobby, one per lobby row: the human's in the first row, the computers' in theirs
+     * and {@link #NO_RACE_CHOICE} in a row without a player. Without the lobby's own choices ({@link #setRaceChoices}) they are the races the
+     * setup plays with, the computers in the rows after the human.
+     *
+     * @return a copy of the eight race choices, or {@code null} for a network game, a campaign mission or a game loaded from a saved game
+     */
+    public byte @Nullable [] getRaceChoices() {
+        if (this.networkTable != null || this.campaignMission != 0 || this.savedHeader != null) {
+            return null;
+        }
+
+        if (this.raceChoices != null) {
+            return this.raceChoices.clone();
+        }
+
+        byte[] choices = new byte[PlayerTable.PLAYABLE_PLAYER_SLOTS];
+
+        Arrays.fill(choices, (byte) NO_RACE_CHOICE);
+
+        choices[0] = (byte) this.humanRace;
+
+        for (int row = 1; row < choices.length; row++) {
+            if (!this.useMapSettings && row <= this.computerRaces.length) {
+                choices[row] = (byte) this.computerRaces[row - 1];
+            } else if (row < this.humanSlotComputerRaces.length && this.humanSlotComputerRaces[row] != NO_COMPUTER) {
+                choices[row] = (byte) this.humanSlotComputerRaces[row];
+            }
+        }
+
+        return choices;
+    }
+
+    /**
+     * Sets the race choices the custom game lobby showed when the game was started, before random races were drawn.
+     *
+     * @param raceChoices the eight race choices ({@link #getRaceChoices()}), copied
+     */
+    public void setRaceChoices(byte @NotNull [] raceChoices) {
+        this.raceChoices = raceChoices.clone();
     }
 
     /**

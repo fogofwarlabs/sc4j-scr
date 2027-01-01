@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.trigger.eud;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.game.presentation.HostButtonSets;
@@ -29,7 +30,7 @@ final class ClassicButtonSetsTest {
         Path executable = ExternalInput.INSTALLATION.resolveFile(GameData.EXECUTABLE_DIRECTORY, GameData.EXECUTABLE_FILE_NAME);
         NativeCodeConstants constants = new NativeCodeConstants();
 
-        Assertions.assertTrue(constants.loadExecutable(executable));
+        Assertions.assertTrue(constants.loadExecutable(LocalFile.of(executable)));
 
         HostButtonSets host = new HostButtonSets();
         ClassicButtonSets sets = ClassicButtonSets.create(constants, host);

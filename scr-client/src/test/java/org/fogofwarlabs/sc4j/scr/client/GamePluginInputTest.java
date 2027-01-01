@@ -1,9 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.client;
 
-import org.fogofwarlabs.sc4j.scr.game.extension.ScrGamePlugin;
-import org.fogofwarlabs.sc4j.scr.game.extension.ScrInputModifiers;
-import org.fogofwarlabs.sc4j.scr.game.extension.ScrKeyInput;
-import org.fogofwarlabs.sc4j.scr.game.extension.ScrMouseInput;
+import org.fogofwarlabs.sc4j.scr.game.extension.*;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -29,13 +26,14 @@ final class GamePluginInputTest {
      * A plugin that records the inputs it sees and consumes the presses of one key and one button, and that may take keys while the triggers
      * pause the game.
      */
-    private static final class RecordingPlugin implements ScrGamePlugin {
+    private static final class RecordingPlugin implements ScrInputPlugin {
         private final int consumedKey;
         private final ScrMouseInput.@NotNull Button consumedButton;
         private final boolean keyInputTakenWhileTriggerPaused;
 
         private final @NotNull List<ScrKeyInput> keys;
         private final @NotNull List<ScrMouseInput> buttons;
+        private final @NotNull List<ScrMouseWheelInput> wheels;
 
         private RecordingPlugin(int consumedKey, ScrMouseInput.@NotNull Button consumedButton) {
             this(consumedKey, consumedButton, false);
@@ -48,6 +46,7 @@ final class GamePluginInputTest {
 
             this.keys    = new ArrayList<>();
             this.buttons = new ArrayList<>();
+            this.wheels  = new ArrayList<>();
         }
 
         @Override
@@ -68,6 +67,16 @@ final class GamePluginInputTest {
 
             return input.getButton() == this.consumedButton;
         }
+
+        /**
+         * Consumes the movements away from the user while the plugin consumes a key.
+         */
+        @Override
+        public boolean onMouseWheelInput(@NotNull ScrMouseWheelInput input) {
+            this.wheels.add(input);
+
+            return this.consumedKey >= 0 && input.getDelta() > 0;
+        }
     }
 
     @Test
@@ -75,7 +84,7 @@ final class GamePluginInputTest {
         GamePluginInput input = new GamePluginInput();
         RecordingPlugin first = new RecordingPlugin(Q_KEY, ScrMouseInput.Button.LEFT);
         RecordingPlugin second = new RecordingPlugin(-1, ScrMouseInput.Button.LEFT);
-        ScrGamePlugin[] plugins = {first, second};
+        ScrInputPlugin[] plugins = {first, second};
 
         Assertions.assertTrue(input.pressKey(plugins, Q_KEY, ScrInputModifiers.SHIFT, false));
         Assertions.assertFalse(input.pressKey(plugins, W_KEY, 0, false));
@@ -91,7 +100,7 @@ final class GamePluginInputTest {
     void key_release_reaches_the_plugins_only_after_a_delivered_press() {
         GamePluginInput input = new GamePluginInput();
         RecordingPlugin plugin = new RecordingPlugin(-1, ScrMouseInput.Button.LEFT);
-        ScrGamePlugin[] plugins = {plugin};
+        ScrInputPlugin[] plugins = {plugin};
 
         input.releaseKey(plugins, Q_KEY, 0);
 
@@ -116,9 +125,9 @@ final class GamePluginInputTest {
         GamePluginInput input = new GamePluginInput();
         RecordingPlugin closed = new RecordingPlugin(-1, ScrMouseInput.Button.LEFT);
         RecordingPlugin taking = new RecordingPlugin(Q_KEY, ScrMouseInput.Button.LEFT, true);
-        ScrGamePlugin[] plugins = {closed, taking};
+        ScrInputPlugin[] plugins = {closed, taking};
 
-        Assertions.assertFalse(input.pressKey(new ScrGamePlugin[]{closed}, W_KEY, 0, true), "no plugin takes keys by default");
+        Assertions.assertFalse(input.pressKey(new ScrInputPlugin[]{closed}, W_KEY, 0, true), "no plugin takes keys by default");
         Assertions.assertTrue(input.pressKey(plugins, Q_KEY, 0, true));
         Assertions.assertFalse(input.pressKey(plugins, W_KEY, 0, true));
 
@@ -139,10 +148,31 @@ final class GamePluginInputTest {
     }
 
     @Test
+    void wheel_movement_reaches_the_plugins_in_order_until_one_consumes_it() {
+        GamePluginInput input = new GamePluginInput();
+        RecordingPlugin first = new RecordingPlugin(Q_KEY, ScrMouseInput.Button.LEFT);
+        RecordingPlugin second = new RecordingPlugin(-1, ScrMouseInput.Button.LEFT);
+        ScrInputPlugin[] plugins = {first, second};
+
+        Assertions.assertTrue(input.turnWheel(plugins, 1, 0, MAP_X, MAP_Y));
+        Assertions.assertFalse(input.turnWheel(plugins, -0.5, ScrInputModifiers.ALT, MAP_X, MAP_Y));
+
+        Assertions.assertEquals(2, first.wheels.size());
+        Assertions.assertEquals(1, second.wheels.size(), "the consumed movement reaches no later plugin");
+
+        ScrMouseWheelInput movement = second.wheels.getFirst();
+
+        Assertions.assertEquals(-0.5, movement.getDelta());
+        Assertions.assertEquals(ScrInputModifiers.ALT, movement.getModifiers());
+        Assertions.assertEquals(MAP_X, movement.getMapX());
+        Assertions.assertEquals(MAP_Y, movement.getMapY());
+    }
+
+    @Test
     void mouse_release_is_withheld_from_the_game_when_a_plugin_consumed_its_press() {
         GamePluginInput input = new GamePluginInput();
         RecordingPlugin plugin = new RecordingPlugin(-1, ScrMouseInput.Button.RIGHT);
-        ScrGamePlugin[] plugins = {plugin};
+        ScrInputPlugin[] plugins = {plugin};
 
         Assertions.assertTrue(input.pressButton(plugins, ScrMouseInput.Button.RIGHT, ScrInputModifiers.CONTROL, MAP_X, MAP_Y));
         Assertions.assertFalse(input.pressButton(plugins, ScrMouseInput.Button.LEFT, 0, MAP_X, MAP_Y));

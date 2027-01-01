@@ -5,6 +5,7 @@ import org.fogofwarlabs.sc4j.engine.column.BooleanColumn;
 import org.fogofwarlabs.sc4j.engine.column.IntColumn;
 import org.fogofwarlabs.sc4j.engine.content.definition.PlayerProperties;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
+import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.scr.content.ScrAddedUnitTypes;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnits;
 import org.fogofwarlabs.sc4j.scr.data.format.dat.UnitsDat;
@@ -40,10 +41,6 @@ public final class PlayerUnitAvailability {
      * The mask of an availability byte.
      */
     private static final int BYTE_MASK = 0xFF;
-    /**
-     * The multiplier that folds each availability flag into the diagnostic hash.
-     */
-    private static final int HASH_MULTIPLIER = 31;
 
     private static void requireStoredEntry(int playerIndex, int unitType) {
         if (playerIndex < 0 || playerIndex >= PlayerTable.PLAYER_SLOTS || unitType < 0 || unitType >= UnitsDat.UNIT_COUNT) {
@@ -153,17 +150,14 @@ public final class PlayerUnitAvailability {
     }
 
     /**
-     * Folds every availability flag into a diagnostic hash.
+     * Mixes every availability flag into the state hash.
      *
-     * @param hash the preceding diagnostic hash
-     * @return the hash including every availability flag
+     * @param hash the hash being computed
      */
-    public int computeStateHash(int hash) {
+    public void contributeStateHash(@NotNull StateHash hash) {
         for (int index = 0; index < PlayerTable.PLAYER_SLOTS * UnitsDat.UNIT_COUNT; index++) {
-            hash = HASH_MULTIPLIER * hash + (this.allowed.get(index) != 0 ? 1 : 0);
+            hash.mixBoolean(this.allowed.get(index) != 0);
         }
-
-        return hash;
     }
 
     /**

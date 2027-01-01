@@ -49,9 +49,10 @@ public final class ScrMovementSystem implements MovementSystem {
 
     /**
      * Puts a unit at a position without a motion step: its position, its place in the spatial index and its exact position in the motion state
-     * change together. The destination, the speed and the heading stay.
+     * change together. The destination, the speed and the heading stay: a unit that heads somewhere goes on from the new position. A caller that
+     * wants the unit to stay there stops it afterwards ({@link #stop}).
      * <p>
-     * The position is clamped to the map, and the destination of a unit that is not dying becomes the position.
+     * The position is clamped to the map.
      *
      * @param unit the unit in the game
      * @param x    the x coordinate in world units
@@ -63,7 +64,7 @@ public final class ScrMovementSystem implements MovementSystem {
      */
     @Override
     public void place(org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit unit, int x, int y) {
-        this.requireGame().getUnitPositioning().move(Unit.of(unit), x, y);
+        this.requireGame().getUnitPositioning().place(Unit.of(unit), x, y);
     }
 
 

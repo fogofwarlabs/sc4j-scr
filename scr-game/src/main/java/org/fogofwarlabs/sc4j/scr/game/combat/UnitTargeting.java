@@ -522,8 +522,8 @@ public final class UnitTargeting {
     }
 
     /**
-     * Applies Bunker, unit range upgrade and hero bonuses to the weapon's maximum range, then the simulation plugins' adjustment
-     * ({@link ScrSimulationPlugins#adjustWeaponRange}).
+     * Applies the Bunker and hero bonuses to the weapon's maximum range, then the modifiers of {@link Stat#WEAPON_RANGE}: the range upgrade of the
+     * unit type first, then the modifiers that an extension adds.
      *
      * @param unit   the attacking unit
      * @param weapon the weapon
@@ -538,8 +538,6 @@ public final class UnitTargeting {
             range += BUNKER_RANGE_BONUS;
         }
 
-        range = this.game.applyModifiers(Stat.WEAPON_RANGE, unit.getOwnerIndex(), unit.getUnitId(), weapon, range);
-
         if (this.game.getBaseType(unit) == ScrUnitIds.HERO_FENIX_DRAGOON) {
             range += FENIX_RANGE_BONUS;
         }
@@ -549,9 +547,7 @@ public final class UnitTargeting {
             range += ALAN_SCHEZAR_RANGE_BONUS;
         }
 
-        ScrSimulationPlugins plugins = this.game.getSimulationPlugins();
-
-        return plugins != null ? plugins.adjustWeaponRange(unit, weapon, range) : range;
+        return this.game.applyModifiers(Stat.WEAPON_RANGE, unit, weapon, range);
     }
 
     /**

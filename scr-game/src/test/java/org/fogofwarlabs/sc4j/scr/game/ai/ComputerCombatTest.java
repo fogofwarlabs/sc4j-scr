@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.ai;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrTechIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
@@ -91,7 +92,7 @@ final class ComputerCombatTest {
 
     @BeforeAll
     static void startGame() throws IOException {
-        gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute());
+        gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute());
         runtime  = RunningGameScenario.start(gameData);
     }
 
@@ -134,8 +135,8 @@ final class ComputerCombatTest {
             Assertions.assertEquals(hitPoints - STIM_PACK_HIT_POINT_COST, marine.getHitPoints());
 
             Assertions.assertEquals(1, game.getUnitSounds().getCount());
-            Assertions.assertTrue(game.getUnitSounds().getValues(0).getSoundId() == FIRST_STIM_PACK_SOUND ||
-                                  game.getUnitSounds().getValues(0).getSoundId() == SECOND_STIM_PACK_SOUND);
+            Assertions.assertTrue(game.getUnitSounds().findValues(0).getSoundId() == FIRST_STIM_PACK_SOUND ||
+                                  game.getUnitSounds().findValues(0).getSoundId() == SECOND_STIM_PACK_SOUND);
 
             Sprite stimSprite = marine.getSpriteOrNull();
 

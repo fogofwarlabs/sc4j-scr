@@ -25,6 +25,10 @@ public final class ClassicKeyStateRegion implements ClassicRegion {
      */
     private static final int ASYNC_LAST_OFFSET = 0x38;
 
+    private static boolean isLiveKeyOffset(int offset) {
+        return offset >= ASYNC_FIRST_OFFSET && offset <= ASYNC_LAST_OFFSET;
+    }
+
 
     private final @NotNull LocalKeyStates keys;
 
@@ -53,6 +57,18 @@ public final class ClassicKeyStateRegion implements ClassicRegion {
     @Override
     public int getSize() {
         return LocalKeyStates.SIZE;
+    }
+
+    /**
+     * Returns whether the region ignores a DWORD write that changes the byte at an offset. Unlike {@link #isWriteIgnored()}, the result can depend
+     * on the offset and on the current state of the game.
+     *
+     * @param offset the byte offset, below {@link #getSize()}, in a DWORD that the region can read
+     * @return {@code true} if the write is ignored, {@code false} otherwise
+     */
+    @Override
+    public boolean isWriteIgnored(int offset) {
+        return isLiveKeyOffset(offset & ~DWORD_OFFSET_MASK);
     }
 
 
@@ -89,7 +105,7 @@ public final class ClassicKeyStateRegion implements ClassicRegion {
      */
     @Override
     public int readDword(int offset) {
-        if (offset >= ASYNC_FIRST_OFFSET && offset <= ASYNC_LAST_OFFSET) {
+        if (isLiveKeyOffset(offset)) {
             int value = 0;
 
             for (int index = 0; index < Integer.BYTES; index++) {
@@ -111,7 +127,7 @@ public final class ClassicKeyStateRegion implements ClassicRegion {
      */
     @Override
     public void writeDword(int offset, int value) {
-        if (offset >= ASYNC_FIRST_OFFSET && offset <= ASYNC_LAST_OFFSET) {
+        if (isLiveKeyOffset(offset)) {
             return;
         }
 

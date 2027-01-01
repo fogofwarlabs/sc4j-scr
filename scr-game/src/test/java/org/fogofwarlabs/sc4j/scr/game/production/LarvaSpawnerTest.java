@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.production;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
@@ -160,7 +161,7 @@ final class LarvaSpawnerTest {
 
     @Test
     void update_primary_should_invalidate_retained_path_without_recycling_when_returning() throws IOException {
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, TILESET, new int[MAP_TILE_COUNT]), 0);
             PathPool paths = new PathPool();
 
@@ -211,7 +212,7 @@ final class LarvaSpawnerTest {
 
     @Test
     void update_primary_should_reject_missing_path_storage_before_changing_larva_target() throws IOException {
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, TILESET, new int[MAP_TILE_COUNT]), 0);
             UnitPool units = new UnitPool(PARENT_POOL_INDEX);
             SpritePool sprites = SpriteScenario.createBoundPool(units, LARVA_SPRITE_CAPACITY);
@@ -244,7 +245,7 @@ final class LarvaSpawnerTest {
         byte[] fixture = GameTestResources.readNativeCapture(GameTestResources.CAPTURE_LARVA_POSITION);
         ByteBuffer input = ByteBuffer.wrap(fixture).order(ByteOrder.LITTLE_ENDIAN);
 
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             int caseCount = input.getInt();
 
             for (int caseIndex = 0; caseIndex < caseCount; caseIndex++) {
@@ -288,7 +289,7 @@ final class LarvaSpawnerTest {
         byte[] fixture = GameTestResources.readNativeCapture(GameTestResources.CAPTURE_LARVA_PRIMARY_ORDER);
         ByteBuffer input = ByteBuffer.wrap(fixture).order(ByteOrder.LITTLE_ENDIAN);
 
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             int caseCount = input.getInt();
             int[] flags = new int[MAP_TILE_COUNT];
 
@@ -368,7 +369,7 @@ final class LarvaSpawnerTest {
 
     @Test
     void larva_spawner_creates_completed_larvae_with_hatchery_parent_and_creation_tag() throws IOException {
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             Game game = StartingUnitScenario.createGame(gameData, LARVA_CASE_CAPACITY);
 
             game.getPlayerTable().setPlayer(0, new Player(0, 0, PlayerTypes.HUMAN, ScrRaceIds.ZERG, 0));
@@ -428,7 +429,7 @@ final class LarvaSpawnerTest {
 
     @Test
     void update_idle_hatchery_should_spawn_third_larva_and_stop_at_three() throws IOException {
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             Game game = StartingUnitScenario.createGame(gameData, IDLE_HATCHERY_CASE_CAPACITY);
 
             game.getPlayerTable().setPlayer(0, new Player(0, 0, PlayerTypes.HUMAN, ScrRaceIds.ZERG, 0));

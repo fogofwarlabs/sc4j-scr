@@ -1,7 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.extension;
 
 /**
- * The art files of the shown race console that a plugin can replace ({@link ScrGamePlugin#findConsoleArt}), named after the installed files. The
+ * The art files of the shown race console that a plugin can replace ({@link ScrConsolePlugin#findConsoleArt}), named after the installed files. The
  * SD graphics draw the console frame from {@link #CONSOLE}, the HD and HD2 graphics from {@link #CONSOLE_LEFT}, {@link #CONSOLE_CENTER} and
  * {@link #CONSOLE_RIGHT}; every graphics set draws the plates {@link #CONSOLE_TIME}, {@link #CONSOLE_APM} and the portrait overlay
  * {@link #CONOVER}.

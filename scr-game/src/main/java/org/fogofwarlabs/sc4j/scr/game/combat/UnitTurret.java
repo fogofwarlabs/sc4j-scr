@@ -106,13 +106,18 @@ public final class UnitTurret {
      * destroys the turret.
      *
      * @param unit the dying main unit
-     * @throws IllegalStateException if a turret exists without a sprite, or a transferred main image requires an absent main-unit sprite
+     * @throws IllegalStateException if the unit is itself the turret of its subunit, a turret exists without a sprite, or a transferred main image
+     *                               requires an absent main-unit sprite
      */
     public void detachForDeath(@NotNull Unit unit) {
         Unit turret = unit.getSubunit();
 
         if (turret == null) {
             return;
+        }
+
+        if (this.getTurret(turret) == unit) {
+            throw Exceptions.newIllegalStateException("Turret {0} cannot die without its main unit {1}.", unit.getIndex(), turret.getIndex());
         }
 
         Sprite turretSprite = turret.requireSprite();
@@ -155,9 +160,7 @@ public final class UnitTurret {
         sprite.clearImages();
         sprite.setMainImage(null);
 
-        if (!this.game.getSpriteSystem().requireSpritePool().recycleEmptySprite(sprite, this.game.getMap().getHeight())) {
-            throw Exceptions.newIllegalStateException("Turret destruction could not unlink its sprite row.");
-        }
+        this.game.getSpriteSystem().requireSpritePool().recycleEmptySprite(sprite);
 
         turret.setSprite(null);
     }
@@ -463,8 +466,7 @@ public final class UnitTurret {
     }
 
     /**
-     * Runs the sieged tank's attack order while its turret fires: stops watching a target that cannot be attacked, or one out of sight or range,
-     * returning to idle at the target position.
+     * Runs the sieged tank's attack order while its turret fires: stops watching a target that cannot be attacked, or one out of sight or range.
      *
      * @param unit             the sieged tank
      * @param instructionLimit the order budget
@@ -485,7 +487,8 @@ public final class UnitTurret {
     }
 
     /**
-     * Continues the queued order or returns to idle at the current target position.
+     * Activates the queued order. With an empty queue, a unit with a computer record returns to {@link ScrOrderIds#COMPUTER_AI} and any other unit
+     * returns to idle at the last target position.
      *
      * @param unit             the sieged tank
      * @param instructionLimit the order budget
@@ -493,8 +496,9 @@ public final class UnitTurret {
      */
     private void finishOrderAtTarget(@NotNull Unit unit, int instructionLimit) {
         if (unit.getFirstOrder() != null) {
-            unit.setUserActionFlags(unit.getUserActionFlags() | Unit.USER_ACTION_ORDER_DONE);
             this.game.getOrders().activateNext(unit, instructionLimit);
+        } else if (unit.getComputerRecord() != null) {
+            this.game.getOrders().returnToIdle(unit, instructionLimit);
         } else {
             this.game.getOrders().issue(unit,
                                         this.game.requireGameData().getUnitTypes().getReturnToIdleOrder(unit.getUnitId()),

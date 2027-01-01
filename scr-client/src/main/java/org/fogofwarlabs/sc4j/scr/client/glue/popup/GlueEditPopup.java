@@ -3,7 +3,6 @@ package org.fogofwarlabs.sc4j.scr.client.glue.popup;
 import org.fogofwarlabs.sc4j.scr.client.glue.GlueContext;
 import org.fogofwarlabs.sc4j.scr.client.glue.GluePopup;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.EditControl;
-import org.fogofwarlabs.sc4j.scr.client.ui.dialog.InputMethod;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.ScrControl;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -67,7 +66,7 @@ public final class GlueEditPopup extends GluePopup {
     /**
      * Called after the dialog is loaded: hide, disable or fill controls here.
      * <p>
-     * The popup shows the prompt, empties the text box, disables OK and starts text input.
+     * The popup shows the prompt, empties the text box and disables OK.
      *
      * @param glueContext the shared services
      */
@@ -81,9 +80,6 @@ public final class GlueEditPopup extends GluePopup {
 
         ok.setEnabled(false);
         this.okButton = ok;
-
-        // Text input starts before the modal dialog runs.
-        InputMethod.setTextInput(true);
     }
 
 
@@ -123,19 +119,5 @@ public final class GlueEditPopup extends GluePopup {
             this.finish();
             this.result.accept(null);
         }
-    }
-
-
-    /**
-     * Closes the open popup and releases the screen's timers, text input and videos.
-     * <p>
-     * Text input ends after the inherited resources are released.
-     */
-    @Override
-    public void close() {
-        super.close();
-
-        // Text input ends after the dialog closes; the screen below receives none.
-        InputMethod.setTextInput(false);
     }
 }

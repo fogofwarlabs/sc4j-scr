@@ -1,14 +1,15 @@
 package org.fogofwarlabs.sc4j.scr.client.glue.score;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
 import org.fogofwarlabs.sc4j.scr.client.ui.console.ConsoleLayout;
 import org.fogofwarlabs.sc4j.scr.client.world.ScrGameView;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayCommand;
 import org.fogofwarlabs.sc4j.scr.game.player.*;
 import org.fogofwarlabs.sc4j.scr.game.presentation.InterfaceTimers;
+import org.fogofwarlabs.sc4j.scr.game.state.GameContext;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -442,6 +443,7 @@ public final class ScoreScreen {
         }
 
         PlayerColorRows colors = view.getPlayerTable().getPlayerColorRows();
+        GameContext context = view.getGameContext();
 
         for (int player = 0; player < MAXIMUM_ROWS; player++) {
             Player record = view.getPlayerTable().getPlayer(player);
@@ -488,8 +490,8 @@ public final class ScoreScreen {
             // A slot's colour permutation entry names the map colour the score shows, where the map's COLR section gave one.
             int color = record.getColor();
 
-            if (colors != null && color >= 0 && color < PlayerTable.PLAYABLE_PLAYER_SLOTS && colors.getMapColor(color) != 0) {
-                color = colors.getMapColor(color);
+            if (color >= 0 && color < PlayerTable.PLAYABLE_PLAYER_SLOTS && context.getMapColor(color) != 0) {
+                color = context.getMapColor(color);
             }
 
             boolean custom = colors != null && colors.hasCustomColor(player);
@@ -523,7 +525,7 @@ public final class ScoreScreen {
 
     private boolean replaySaved;
     private boolean replaySavingAllowed;
-    private @Nullable Path watchedReplay;
+    private @Nullable LocalFile watchedReplay;
 
     /**
      * Creates a {@link ScoreScreen} instance from the game counters. A single-player game names computer players by their slot's name and leaves
@@ -735,7 +737,7 @@ public final class ScoreScreen {
     /**
      * @return the replay Watch Replay plays, or {@code null} when the button is disabled
      */
-    public @Nullable Path getWatchedReplay() {
+    public @Nullable LocalFile getWatchedReplay() {
         return this.watchedReplay;
     }
 
@@ -772,7 +774,7 @@ public final class ScoreScreen {
      *
      * @param watchedReplay the written replay of the game, or {@code null} to disable the button
      */
-    public void setWatchedReplay(@Nullable Path watchedReplay) {
+    public void setWatchedReplay(@Nullable LocalFile watchedReplay) {
         this.watchedReplay = watchedReplay;
     }
 

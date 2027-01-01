@@ -160,13 +160,13 @@ public final class SaveGameUtils {
     }
 
     /**
-     * Replaces the state of a game started from the saved game ({@link SaveGameSession}) with the saved parts: the game structure and the random
-     * state the pre-load took, the local relation table rebuilt from the restored relations ({@link SelectionImages#updateLocalRelations}, while
-     * the selections are still empty), the leading parts the file's layout added ({@link SaveLayout#readLeadingModParts}), the pool parts and the
-     * game parts of the file's layout ({@link SaveGameFile#getLayout()}) in file order, the trailer, then the trailing parts the layout added
-     * ({@link SaveLayout#readTrailingModParts}); the completed Pylons then join the provider list ({@link UnitPsi#restoreProviders}). A game
-     * whose simulation plugins do not allow a save ({@link Game#isSaveAllowed()}) is not loaded; a plugin's state reaches a saved game only
-     * through the parts of a layout.
+     * Replaces the state of a game started from the saved game ({@link SaveGameSession}) with the saved parts: the game structure, the game options
+     * ({@link GameInformationSection#restoreOptions}) and the random state the pre-load took, the local relation table rebuilt from the restored
+     * relations ({@link SelectionImages#updateLocalRelations}, while the selections are still empty), the leading parts the file's layout added
+     * ({@link SaveLayout#readLeadingModParts}), the pool parts and the game parts of the file's layout ({@link SaveGameFile#getLayout()}) in file
+     * order, the trailer, then the trailing parts the layout added ({@link SaveLayout#readTrailingModParts}); the completed Pylons then join the
+     * provider list ({@link UnitPsi#restoreProviders}). A game whose simulation plugins do not allow a save ({@link Game#isSaveAllowed()}) is not
+     * loaded; a plugin's state reaches a saved game only through the parts of a layout.
      *
      * @param file    the saved game
      * @param context the started game
@@ -184,6 +184,7 @@ public final class SaveGameUtils {
         SaveFileReader input = file.openBody();
 
         GameStructureSection.restore(context, file.getGameStructure());
+        GameInformationSection.restoreOptions(game, file.getInformation());
         game.getRandom().setState(file.getRandomState());
         game.getSelectionImages().updateLocalRelations();
         layout.readLeadingModParts(context, file);

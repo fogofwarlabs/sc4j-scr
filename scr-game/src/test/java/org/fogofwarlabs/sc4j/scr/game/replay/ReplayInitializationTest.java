@@ -10,6 +10,8 @@ import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTypes;
 import org.fogofwarlabs.sc4j.scr.game.presentation.MusicRotation;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.GameTemplate;
+import org.fogofwarlabs.sc4j.scr.game.state.Game;
+import org.fogofwarlabs.sc4j.scr.game.terrain.GameMap;
 import org.fogofwarlabs.sc4j.scr.game.test.GameTestResources;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
@@ -18,6 +20,7 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 /**
@@ -83,6 +86,10 @@ final class ReplayInitializationTest {
      * The slot of the live player in the music race fixture.
      */
     private static final int LIVE_PLAYER_SLOT = 2;
+    /**
+     * The room slot of the live player in the lobby of the console race fixture.
+     */
+    private static final int LOBBY_SLOT = 4;
 
     /**
      * The game type of a one-on-one game.
@@ -103,6 +110,15 @@ final class ReplayInitializationTest {
      */
     private static final int EVERY_CHEAT_FLAG = 0xFFFFFFFF;
     private static final int KEPT_CHEAT_FLAGS = 0x28000200;
+
+    /**
+     * Creates a {@link Game} instance on a one-tile map without game data.
+     *
+     * @return the created {@link Game} instance
+     */
+    private static @NotNull Game createGame() {
+        return Game.create(null, new GameMap(1, 1, 0, new int[1]), 0);
+    }
 
     /**
      * Creates a {@link ReplayHeader} instance with the given player types and issuer identities.
@@ -229,22 +245,50 @@ final class ReplayInitializationTest {
     }
 
     @Test
-    void find_music_race_should_take_the_terran_console_race_of_a_viewer_start_without_humans() {
+    void find_music_race_should_take_the_console_race_of_a_start_without_a_music_player() {
         ReplayHeader header = createHeader(new int[]{PlayerTypes.COMPUTER, PlayerTypes.COMPUTER, PlayerTypes.HUMAN},
                                            new int[]{NO_STORM_ID, NO_STORM_ID, 0},
                                            NO_CAMPAIGN_MISSION);
         ReplayHeader computers = createHeader(new int[]{PlayerTypes.COMPUTER, PlayerTypes.COMPUTER}, new int[]{0, 1}, NO_CAMPAIGN_MISSION);
-        PlayerTable players = new PlayerTable(null);
+        Game game = createGame();
 
-        players.setPlayer(LIVE_PLAYER_SLOT, new Player(LIVE_PLAYER_SLOT, 0, PlayerTypes.HUMAN, ScrRaceIds.PROTOSS, 0));
+        game.getPlayerTable().setPlayer(LIVE_PLAYER_SLOT, new Player(LIVE_PLAYER_SLOT, 0, PlayerTypes.HUMAN, ScrRaceIds.PROTOSS, 0));
+        game.getGameContext().setConsoleRace(ScrRaceIds.ZERG);
 
-        Assertions.assertEquals(ScrRaceIds.TERRAN, ReplayInitialization.createFreshReplay(computers).findMusicRace(players));
-        Assertions.assertEquals(ScrRaceIds.TERRAN,
-                                ReplayInitialization.createLiveGame(computers, PlayerTable.FIRST_OBSERVER_SLOT, true).findMusicRace(players));
-        Assertions.assertEquals(ScrRaceIds.PROTOSS, ReplayInitialization.createLiveGame(header, LIVE_PLAYER_SLOT).findMusicRace(players),
-                                "a live player's console race is its own");
-        Assertions.assertEquals(ScrRaceIds.PROTOSS, ReplayInitialization.createFreshReplay(header).findMusicRace(players),
+        Assertions.assertEquals(ScrRaceIds.ZERG, ReplayInitialization.createFreshReplay(computers).findMusicRace(game));
+        Assertions.assertEquals(ScrRaceIds.ZERG,
+                                ReplayInitialization.createLiveGame(computers, PlayerTable.FIRST_OBSERVER_SLOT, true).findMusicRace(game));
+        Assertions.assertEquals(ScrRaceIds.ZERG, ReplayInitialization.createLiveGame(header, LIVE_PLAYER_SLOT).findMusicRace(game),
+                                "a live player hears its console race");
+        Assertions.assertEquals(ScrRaceIds.PROTOSS, ReplayInitialization.createFreshReplay(header).findMusicRace(game),
                                 "the start-up draws pick the only human");
+    }
+
+    @Test
+    void find_console_race_should_take_the_local_race_and_terran_for_a_viewer() {
+        ReplayHeader header = createHeader(new int[]{PlayerTypes.COMPUTER, PlayerTypes.COMPUTER, PlayerTypes.HUMAN},
+                                           new int[]{NO_STORM_ID, NO_STORM_ID, 0},
+                                           NO_CAMPAIGN_MISSION);
+        ReplayInitialization live = ReplayInitialization.createLiveGame(header, LIVE_PLAYER_SLOT);
+        Game game = createGame();
+
+        game.getPlayerTable().setPlayer(LIVE_PLAYER_SLOT, new Player(LIVE_PLAYER_SLOT, 0, PlayerTypes.HUMAN, ScrRaceIds.PROTOSS, 0));
+
+        Assertions.assertEquals(ScrRaceIds.PROTOSS, live.findConsoleRace(game));
+        Assertions.assertEquals(ScrRaceIds.TERRAN, ReplayInitialization.createFreshReplay(header).findConsoleRace(game));
+        Assertions.assertEquals(ScrRaceIds.TERRAN,
+                                ReplayInitialization.createLiveGame(header, PlayerTable.FIRST_OBSERVER_SLOT, true).findConsoleRace(game));
+
+        // With a lobby, the race of the local player's room slot counts.
+        byte[] lobbyRaces = new byte[PlayerTable.PLAYABLE_PLAYER_SLOTS];
+
+        Arrays.fill(lobbyRaces, (byte) ScrRaceIds.TERRAN);
+
+        lobbyRaces[LOBBY_SLOT] = (byte) ScrRaceIds.ZERG;
+
+        game.getGameContext().setLobby(LOBBY_SLOT, new byte[PlayerTable.PLAYABLE_PLAYER_SLOTS], lobbyRaces);
+
+        Assertions.assertEquals(ScrRaceIds.ZERG, live.findConsoleRace(game));
     }
 
     @Test
@@ -258,27 +302,27 @@ final class ReplayInitializationTest {
     }
 
     @Test
-    void find_native_replay_local_player_should_pick_first_human_despite_host_storm_id() {
+    void find_first_human_should_pick_first_human_despite_host_storm_id() {
         int[] types = {PlayerTypes.HUMAN, PlayerTypes.HUMAN, PlayerTypes.COMPUTER, PlayerTypes.COMPUTER};
         int[] stormIds = {1, 0, NO_STORM_ID, NO_STORM_ID};
 
-        Assertions.assertEquals(0, ReplayInitialization.findNativeReplayLocalPlayer(createHeader(types, stormIds, NO_CAMPAIGN_MISSION)));
+        Assertions.assertEquals(0, ReplayInitialization.findFirstHuman(createHeader(types, stormIds, NO_CAMPAIGN_MISSION)));
     }
 
     @Test
-    void find_native_replay_local_player_should_pick_campaign_human_in_later_slot() {
+    void find_first_human_should_pick_campaign_human_in_later_slot() {
         int[] types = {PlayerTypes.COMPUTER, PlayerTypes.NEUTRAL, PlayerTypes.RESCUE_PASSIVE, PlayerTypes.NONE, PlayerTypes.NONE, PlayerTypes.HUMAN};
         int[] stormIds = {NO_STORM_ID, NO_STORM_ID, NO_STORM_ID, NO_STORM_ID, NO_STORM_ID, 0};
 
         Assertions.assertEquals(CAMPAIGN_HUMAN_SLOT,
-                                ReplayInitialization.findNativeReplayLocalPlayer(createHeader(types, stormIds, NO_CAMPAIGN_MISSION)));
+                                ReplayInitialization.findFirstHuman(createHeader(types, stormIds, NO_CAMPAIGN_MISSION)));
     }
 
     @Test
-    void find_native_replay_local_player_should_return_no_player_without_humans() {
+    void find_first_human_should_return_no_player_without_humans() {
         int[] types = {PlayerTypes.COMPUTER, PlayerTypes.COMPUTER};
 
         Assertions.assertEquals(NO_LOCAL_PLAYER,
-                                ReplayInitialization.findNativeReplayLocalPlayer(createHeader(types, new int[]{0, 3}, NO_CAMPAIGN_MISSION)));
+                                ReplayInitialization.findFirstHuman(createHeader(types, new int[]{0, 3}, NO_CAMPAIGN_MISSION)));
     }
 }

@@ -15,21 +15,21 @@ import java.util.List;
  */
 final class FrameTextureCacheTest {
     /**
-     * The positions of the frame, the relation and the flip in a frame key, as {@link ClassicSceneRenderer} packs them.
+     * The positions of the frame, the hallucination and the flip in a frame key, as {@link ClassicSceneRenderer} packs them.
      */
     private static final int KEY_FRAME_SHIFT = 16;
-    private static final int KEY_RELATION_SHIFT = 32;
-    private static final int KEY_FLIP_SHIFT = 34;
+    private static final int KEY_HALLUCINATION_SHIFT = 32;
+    private static final int KEY_FLIP_SHIFT = 33;
 
     /**
-     * The images, frames and relations of the cached keys: more keys than the initial table holds.
+     * The images and frames of the cached keys and the two hallucination values: more keys than the initial table holds.
      */
-    private static final int IMAGE_COUNT = 40;
+    private static final int IMAGE_COUNT = 60;
     private static final int FRAME_COUNT = 17;
-    private static final int RELATION_COUNT = 3;
+    private static final int HALLUCINATION_COUNT = 2;
 
-    private static long createKey(int image, int frame, int relation, boolean flipped) {
-        return (long) image | (long) frame << KEY_FRAME_SHIFT | (long) relation << KEY_RELATION_SHIFT | (flipped ? 1L << KEY_FLIP_SHIFT : 0);
+    private static long createKey(int image, int frame, int hallucinated, boolean flipped) {
+        return (long) image | (long) frame << KEY_FRAME_SHIFT | (long) hallucinated << KEY_HALLUCINATION_SHIFT | (flipped ? 1L << KEY_FLIP_SHIFT : 0);
     }
 
 
@@ -43,11 +43,11 @@ final class FrameTextureCacheTest {
 
         for (int image = 0; image < IMAGE_COUNT; image++) {
             for (int frame = 0; frame < FRAME_COUNT; frame++) {
-                for (int relation = 0; relation < RELATION_COUNT; relation++) {
+                for (int hallucinated = 0; hallucinated < HALLUCINATION_COUNT; hallucinated++) {
                     Texture texture = device.createTexture(1, 1, TexelFormat.RGBA8, TextureSampling.NEAREST);
 
                     textures.add(texture);
-                    cache.putTexture(createKey(image, frame, relation, frame % 2 == 0), texture);
+                    cache.putTexture(createKey(image, frame, hallucinated, frame % 2 == 0), texture);
                 }
             }
         }
@@ -56,9 +56,9 @@ final class FrameTextureCacheTest {
 
         for (int image = 0; image < IMAGE_COUNT; image++) {
             for (int frame = 0; frame < FRAME_COUNT; frame++) {
-                for (int relation = 0; relation < RELATION_COUNT; relation++) {
-                    Assertions.assertSame(textures.get(texture++), cache.getTexture(createKey(image, frame, relation, frame % 2 == 0)));
-                    Assertions.assertNull(cache.getTexture(createKey(image, frame, relation, frame % 2 != 0)));
+                for (int hallucinated = 0; hallucinated < HALLUCINATION_COUNT; hallucinated++) {
+                    Assertions.assertSame(textures.get(texture++), cache.getTexture(createKey(image, frame, hallucinated, frame % 2 == 0)));
+                    Assertions.assertNull(cache.getTexture(createKey(image, frame, hallucinated, frame % 2 != 0)));
                 }
             }
         }

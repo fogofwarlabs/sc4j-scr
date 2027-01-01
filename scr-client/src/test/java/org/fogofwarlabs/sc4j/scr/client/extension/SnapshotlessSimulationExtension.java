@@ -41,8 +41,8 @@ public final class SnapshotlessSimulationExtension implements ScrSimulationExten
     }
 
     /**
-     * Creates the extension's simulation plugin of a game, once, when the game's SC:R system attaches; the plugin lives as long as the game, so
-     * every new game, live, replay or loaded save, starts with a new plugin.
+     * Creates the extension's simulation plugin of a game, once, when the game is created; the plugin lives as long as the game, so every new
+     * game, live, replay or loaded save, starts with a new plugin.
      * <p>
      * At this point the game offers its creation inputs ({@link Game#getSetup()}): the game data, the map, the players, the game options and the
      * scenario the map was built from ({@link GameSetup#getScenario()}; for a loaded save, the scenario

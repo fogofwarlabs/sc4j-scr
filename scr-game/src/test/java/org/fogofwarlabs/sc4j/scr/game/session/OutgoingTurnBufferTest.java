@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.session;
 
+import org.fogofwarlabs.sc4j.engine.simulation.StatePart;
 import org.fogofwarlabs.sc4j.scr.game.test.SystemSnapshotScenario;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
@@ -31,6 +32,11 @@ final class OutgoingTurnBufferTest {
      */
     private static final byte @NotNull [] STOP_COMMAND = {0x1A, 0x00};
     private static final int STOPS_PER_TURN = (LiveGame.MAXIMUM_TURN_BYTES - SYNC_COMMAND_LENGTH) / STOP_COMMAND.length;
+
+    /**
+     * A byte that a map writes into a queued Sync command.
+     */
+    private static final int CHANGED_SYNC_BYTE = 0x5A;
 
     /**
      * The base turns in transit of a network game.
@@ -106,18 +112,53 @@ final class OutgoingTurnBufferTest {
     }
 
     @Test
-    void sync_command_bytes_are_readable_and_reject_changing_writes() {
+    void send_should_send_a_changed_sync_command_as_written_and_queue_the_next_one() {
         OutgoingTurnBuffer buffer = new OutgoingTurnBuffer(LiveGame.MAXIMUM_TURN_BYTES);
 
         // Before the game starts its Sync records, the queued Sync command carries zero record bytes.
         Assertions.assertEquals(SYNC_COMMAND_TYPE, buffer.readByte(0));
-        Assertions.assertEquals(0, buffer.readByte(1));
-        Assertions.assertEquals(0, buffer.readByte(4));
-        Assertions.assertThrows(UnsupportedOperationException.class, () -> buffer.writeByte(2, 1));
-        Assertions.assertThrows(UnsupportedOperationException.class, () -> buffer.writeByte(5, 1));
+        Assertions.assertEquals(0, buffer.readByte(2));
 
-        buffer.writeByte(2, 0);
-        buffer.writeByte(5, 0);
+        buffer.writeByte(2, CHANGED_SYNC_BYTE);
+
+        Assertions.assertEquals(CHANGED_SYNC_BYTE, buffer.send()[2]);
+        Assertions.assertEquals(0, buffer.send()[2], "the next turn's Sync command is the game's own");
+    }
+
+    @Test
+    void send_should_take_a_changed_command_type_at_the_buffer_start() {
+        OutgoingTurnBuffer buffer = new OutgoingTurnBuffer(LiveGame.MAXIMUM_TURN_BYTES);
+
+        buffer.writeByte(0, STOP_COMMAND_TYPE);
+
+        Assertions.assertEquals(STOP_COMMAND_TYPE, buffer.send()[0]);
+        Assertions.assertEquals(SYNC_COMMAND_TYPE, buffer.send()[0]);
+    }
+
+    @Test
+    void send_should_go_on_for_a_length_outside_the_buffer() {
+        OutgoingTurnBuffer buffer = new OutgoingTurnBuffer(LiveGame.MAXIMUM_TURN_BYTES);
+
+        buffer.setLength(OutgoingTurnBuffer.SIZE + 1);
+
+        Assertions.assertEquals(OutgoingTurnBuffer.SIZE, buffer.send().length);
+        Assertions.assertEquals(SYNC_COMMAND_LENGTH, buffer.getLength());
+
+        buffer.setLength(-1);
+
+        Assertions.assertEquals(0, buffer.send().length);
+        Assertions.assertEquals(SYNC_COMMAND_LENGTH, buffer.getLength());
+    }
+
+    @Test
+    void queue_should_drop_the_bytes_before_the_buffer_of_a_negative_length() {
+        OutgoingTurnBuffer buffer = new OutgoingTurnBuffer(LiveGame.MAXIMUM_TURN_BYTES);
+
+        buffer.setLength(-1);
+
+        Assertions.assertTrue(buffer.queue(STOP_COMMAND), "the unsigned length passes zero");
+        Assertions.assertEquals(1, buffer.getLength());
+        Assertions.assertEquals(STOP_COMMAND[1], buffer.readByte(0));
     }
 
     @Test
@@ -189,5 +230,25 @@ final class OutgoingTurnBufferTest {
         target.setLength(SYNC_COMMAND_LENGTH + STOP_COMMAND.length);
 
         Assertions.assertArrayEquals(source.send(), target.send());
+
+        source.writeByte(SYNC_COMMAND_LENGTH - 1, CHANGED_SYNC_BYTE);
+
+        SystemSnapshotScenario.copySnapshot(source, target);
+
+        Assertions.assertEquals(CHANGED_SYNC_BYTE, target.send()[SYNC_COMMAND_LENGTH - 1], "The changed Sync command is sent as written.");
+    }
+
+    @Test
+    void saved_values_should_keep_a_changed_sync_command() {
+        OutgoingTurnBuffer buffer = new OutgoingTurnBuffer(LiveGame.MAXIMUM_TURN_BYTES);
+
+        buffer.writeByte(SYNC_COMMAND_LENGTH - 1, CHANGED_SYNC_BYTE);
+
+        StatePart.SavedValues saved = buffer.saveValues();
+
+        buffer.send();
+        saved.restore();
+
+        Assertions.assertEquals(CHANGED_SYNC_BYTE, buffer.send()[SYNC_COMMAND_LENGTH - 1], "the changed Sync command is sent as written");
     }
 }

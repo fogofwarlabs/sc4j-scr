@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.production;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.engine.production.ProductionSystem;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
@@ -35,7 +36,7 @@ final class ScrProductionSystemTest {
 
     @Test
     void set_queue_remaining_time_should_change_only_a_started_front_entry() throws IOException {
-        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData data = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             Game game = TwoUnitGameScenario.createGame(data, ScrUnitIds.TERRAN_COMMAND_CENTER, ScrUnitIds.TERRAN_SCV);
             UnitPool pool = game.getUnitSystem().requireUnitPool();
             Unit commandCenter = pool.getUnit(TwoUnitGameScenario.CASTER_INDEX);

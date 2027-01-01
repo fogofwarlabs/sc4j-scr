@@ -71,12 +71,13 @@ tasks.withType(org.gradle.jvm.tasks.Jar).configureEach { task ->
     }
 }
 
-// installMod copies the mod jar into an existing install: the development install build/dev-install of the included engine build, else
-// the Gradle property sc4j.install (the mod plugin's default).
+// The install of installMod and run is the development install build/dev-install of the included engine build when it exists, else the Gradle
+// property sc4j.install (the mod plugin's default). Without an install installMod fails and run uses build/sc4j-run.
 pluginManager.withPlugin('org.fogofwarlabs.sc4j.mod') {
     def engineBuild = gradle.includedBuilds.find { build -> build.name == 'sc4j' }
-    if (engineBuild != null) {
-        sc4jMod.install = new File(engineBuild.projectDir, 'build/dev-install')
+    def developmentInstall = engineBuild == null ? null : new File(engineBuild.projectDir, 'build/dev-install')
+    if (developmentInstall != null && developmentInstall.isDirectory()) {
+        sc4jMod.install = developmentInstall
     }
     def install = sc4jMod.install
     gradle.taskGraph.whenReady { graph ->
@@ -87,8 +88,7 @@ pluginManager.withPlugin('org.fogofwarlabs.sc4j.mod') {
                                           'engine checkout ../sc4j first.')
             }
             if (!folder.isDirectory()) {
-                throw new GradleException('installMod needs an SC4J install, but ' + folder + ' does not exist: run devInstall in the engine ' +
-                                          'checkout first.')
+                throw new GradleException('installMod needs an SC4J install, but ' + folder + ' does not exist.')
             }
         }
     }
@@ -148,7 +148,8 @@ def externalTestProperties = [
     'sc4j.replays',               // STARDATA replay corpus root (stardata_original_replays)
     'sc4j.replays.limit',         // corpus file limit of the replay parse test
     'sc4j.maps',                  // the client's maps folder with the large EUD maps (scr-client/build/install/sc4j/maps)
-    'sc4j.corpus'                 // replay corpus folder that the corpus survey plays (any folder layout)
+    'sc4j.corpus',                // replay corpus folder that the corpus survey plays (any folder layout)
+    'sc4j.wasmtime.dir'           // extracted wasmtime C API release archive of this platform, for the script tests
 ]
 
 plugins.withType(JavaLibraryPlugin).configureEach {
@@ -212,6 +213,9 @@ plugins.withType(JavaLibraryPlugin).configureEach {
     [integrationTest, corpusTest].each { task ->
         task.configure {
             externalTestProperties.each { name -> systemProperty name, providers.gradleProperty(name).getOrElse('') }
+            // The script runtime of the engine loads its library from this folder.
+            systemProperty 'org.fogofwarlabs.sc4j.wasmtime.librarypath',
+                           providers.gradleProperty('sc4j.wasmtime.dir').map { folder -> folder + '/lib' }.getOrElse('')
             // Changed external inputs must rerun the tier.
             outputs.upToDateWhen { false }
         }

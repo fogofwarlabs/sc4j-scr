@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.trigger;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.engine.map.RectangleRegion;
 import org.fogofwarlabs.sc4j.engine.map.WorldRegion;
 import org.fogofwarlabs.sc4j.engine.trigger.TriggerRegions;
@@ -59,7 +60,7 @@ final class TriggerLocationsTest {
      * @throws IOException if the installation or replay cannot be loaded
      */
     private static void assertSpriteElevation(int unitType, int elevationFlag) throws IOException {
-        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData data = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             ReplayRuntime runtime = RunningGameScenario.start(data);
             TerrainTileset terrain = data.getTerrainTileset(runtime.getGame().getMap().getTileset());
 
@@ -115,7 +116,7 @@ final class TriggerLocationsTest {
 
     @Test
     void trigger_regions_resolve_the_game_locations_and_move_them_with_the_native_clamp() throws IOException {
-        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData data = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             ReplayRuntime runtime = RunningGameScenario.start(data);
             ScrTriggerContext context = runtime.getGame().getTriggerContext();
 
@@ -165,7 +166,7 @@ final class TriggerLocationsTest {
 
     @Test
     void location_bound_dword_write_moves_the_location_once() throws IOException {
-        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData data = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             ReplayRuntime runtime = RunningGameScenario.start(data);
             Game game = runtime.getGame();
             ScrTriggerContext context = game.getTriggerContext();

@@ -77,7 +77,7 @@ public final class ScrOrderValidator implements OrderValidator {
     @Override
     public @NotNull ActionVerdict check(@NotNull ActionRequest request, org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit unit,
                                         @NotNull OrderType orderType, @NotNull OrderTarget target, boolean queued) {
-        ContentType operand = target.getOperand();
+        ContentType operand = target.findOperand();
 
         if (operand != null && operand.getKind() != UnitType.KIND) {
             return ActionVerdict.INVALID_TARGET;
@@ -103,7 +103,7 @@ public final class ScrOrderValidator implements OrderValidator {
             case ReplayCommandIds.REAVER_STOP -> commands.checkStopHangar(scrUnit, owner, ScrOrderIds.REAVER_STOP);
             case ReplayCommandIds.LIFT_OFF -> commands.checkLiftOff(scrUnit, owner, target);
             case ReplayCommandIds.RIGHT_CLICK,
-                 ReplayCommandIds.RIGHT_CLICK_121 -> commands.checkRightClickOrder(scrUnit, orderId, owner, target.getUnit());
+                 ReplayCommandIds.RIGHT_CLICK_121 -> commands.checkRightClickOrder(scrUnit, orderId, owner, target.findUnit());
             default -> this.checkNative(unit, orderType, target, queued);
         };
     }
@@ -133,7 +133,7 @@ public final class ScrOrderValidator implements OrderValidator {
 
         Unit scrUnit = Unit.of(unit);
 
-        verdict = commands.checkOrderRules(scrUnit, orderId, scrUnit.getOwnerIndex(), target.getUnit());
+        verdict = commands.checkOrderRules(scrUnit, orderId, scrUnit.getOwnerIndex(), target.findUnit());
 
         if (verdict != ActionVerdict.ALLOWED) {
             return verdict;
@@ -163,6 +163,6 @@ public final class ScrOrderValidator implements OrderValidator {
         UnitCommands commands = this.game.getUnitCommands();
         ActionVerdict verdict = commands.checkCommandTarget(orderId, target);
 
-        return verdict != ActionVerdict.ALLOWED ? verdict : commands.checkExplicitOrder(unit, orderId, owner, target.getUnit());
+        return verdict != ActionVerdict.ALLOWED ? verdict : commands.checkExplicitOrder(unit, orderId, owner, target.findUnit());
     }
 }

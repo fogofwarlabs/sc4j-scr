@@ -9,6 +9,7 @@ import org.fogofwarlabs.sc4j.scr.game.player.Player;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTypes;
 import org.fogofwarlabs.sc4j.scr.game.sprite.Sprite;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
+import org.fogofwarlabs.sc4j.scr.game.state.GameContext;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitCreationContext;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitPool;
@@ -23,6 +24,11 @@ import org.jetbrains.annotations.NotNull;
  */
 public final class UnitRescue {
     /**
+     * The Zerg rescue sound; the Terran and Protoss sounds follow it in race order.
+     */
+    public static final int RESCUE_SOUND = 32;
+
+    /**
      * The main order timer set before each scan, so the scan runs every frame.
      */
     private static final int RESCUE_SCAN_TIMER = 1;
@@ -30,10 +36,6 @@ public final class UnitRescue {
      * The half size of the box around the unit searched for a rescuer, in map pixels.
      */
     private static final int RESCUE_RADIUS = 0x40;
-    /**
-     * The Zerg rescue sound; the Terran and Protoss sounds follow it in race order.
-     */
-    private static final int RESCUE_SOUND = 32;
 
     private final @NotNull Game game;
 
@@ -118,33 +120,31 @@ public final class UnitRescue {
             }
 
             this.playRescueSound(unit);
+            this.game.getInterfaceLink().requestDisplayRefresh();
 
             return;
         }
     }
 
     /**
-     * Plays the rescue feedback: outside replays, for a unit of the local player (replay observation has local player {@code 8}, so no unit matches),
-     * the sprite flashes and the rescue sound of the local player's race plays at the unit.
+     * Plays the rescue feedback: outside replays, for a unit of the local player, the sprite flashes and the rescue sound of the console race
+     * ({@link GameContext#getConsoleRace()}) plays at the unit.
      *
      * @param unit the rescued unit that executed the order
      */
     private void playRescueSound(@NotNull Unit unit) {
         UnitCreationContext context = this.game.getUnitSystem().getUnitCreationContext();
 
-        if (context == null || unit.getOwnerIndex() != context.getLocalPlayer()) {
+        if (this.game.isReplayPlayback() || context == null || unit.getOwnerIndex() != context.getLocalPlayer()) {
             return;
         }
 
-        Player local = this.game.getPlayerTable().getPlayer(context.getLocalPlayer());
         Sprite sprite = unit.getSpriteOrNull();
 
         if (sprite != null) {
             sprite.setFlashTimer(Sprite.FLASH_DURATION);
         }
 
-        if (local != null) {
-            this.game.getUnitSounds().play(RESCUE_SOUND + local.getRace(), unit);
-        }
+        this.game.getUnitSounds().play(RESCUE_SOUND + this.game.getGameContext().getConsoleRace(), unit);
     }
 }

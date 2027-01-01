@@ -33,6 +33,8 @@ dependencies {
     testImplementation testFixtures("org.fogofwarlabs.sc4j:sc4j-beaconlink-api:$sc4jVersion")
     // The engine's mod host booted in the test process (TestModHost) of the mod entry tests.
     testImplementation testFixtures("org.fogofwarlabs.sc4j:sc4j-engine:$sc4jVersion")
+    // The DevTools protocol client of the control tests (DevToolsClientScenario).
+    testImplementation testFixtures("org.fogofwarlabs.sc4j:sc4j-engine-script:$sc4jVersion")
 
     nativeLibraries project(path: ':scr-render', configuration: 'nativeLibraries')
     nativeLibraries "org.lwjgl:lwjgl-openal:$LWJGL_VERSION:$LWJGL_NATIVES"
@@ -43,7 +45,7 @@ dependencies {
     nativeLibraries "org.bytedeco:ffmpeg:7.1-1.5.11:$JAVACPP_NATIVES"
 }
 
-// The service files of the tests and the LAN lobby settings they need (src/test/services), outside the test resources folder that other builds use.
+// The service files of the tests (src/test/services), outside the test resources folder that other builds use.
 sourceSets.test.resources.srcDir 'src/test/services'
 
 // Client game boundary: the client's interface code reaches the SC:R simulation only through the session's read-only

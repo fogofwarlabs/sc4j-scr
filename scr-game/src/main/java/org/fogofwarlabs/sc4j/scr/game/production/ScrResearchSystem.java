@@ -102,7 +102,7 @@ public final class ScrResearchSystem implements ResearchSystem {
      * @throws IllegalArgumentException if the producer is not an SC:R unit
      */
     @Override
-    public @Nullable TechType getResearchedTech(org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit producer) {
+    public @Nullable TechType findResearchedTech(org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit producer) {
         return ScrNativeIds.techOf(Unit.of(producer).getResearchType());
     }
 
@@ -114,7 +114,7 @@ public final class ScrResearchSystem implements ResearchSystem {
      * @throws IllegalArgumentException if the producer is not an SC:R unit
      */
     @Override
-    public @Nullable UpgradeType getResearchedUpgrade(org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit producer) {
+    public @Nullable UpgradeType findResearchedUpgrade(org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit producer) {
         return ScrNativeIds.upgradeOf(Unit.of(producer).getUpgradeType());
     }
 
@@ -209,8 +209,7 @@ public final class ScrResearchSystem implements ResearchSystem {
         int upgradeId = this.toNative(upgrade);
         int previousLevels = level - 1;
 
-        return createCost(upgrades.getMineralCost(upgradeId) + upgrades.getMineralCostFactor(upgradeId) * previousLevels,
-                          upgrades.getGasCost(upgradeId) + upgrades.getGasCostFactor(upgradeId) * previousLevels);
+        return createCost(upgrades.getMineralCost(upgradeId, previousLevels), upgrades.getGasCost(upgradeId, previousLevels));
     }
 
 

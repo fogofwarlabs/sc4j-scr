@@ -4,7 +4,6 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
-import java.nio.file.Path;
 
 /**
  * Represents the saved game a live game starts from ({@link ReplayFile#markSavedGameStart}): the parts a saved-game layout added to the file and
@@ -24,5 +23,5 @@ public interface SavedGameStart {
     /**
      * @return the path of the map the saved game was played on, as its banner holds it, or {@code null} if the banner holds none
      */
-    @Nullable Path getMapPath();
+    @Nullable String getMapPath();
 }

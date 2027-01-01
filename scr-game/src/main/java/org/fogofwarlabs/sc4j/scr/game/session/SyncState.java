@@ -157,7 +157,7 @@ final class SyncState {
         GameMap map = game.getMap();
 
         this.captureValues(game);
-        this.captureTiles(map, Math.floorMod(tileRow, map.getHeight()), 1);
+        this.captureTiles(map, SyncChecksumUtils.findTileRow(map, tileRow), 1);
 
         this.visibility   = visibility;
         this.spriteLength = 0;
@@ -174,7 +174,7 @@ final class SyncState {
         GameMap map = game.getMap();
 
         this.captureValues(game);
-        this.captureTiles(map, 0, map.getHeight());
+        this.captureTiles(map, 0, map.getWidth() == 0 ? 0 : map.getTileCount() / map.getWidth());
 
         this.visibility = SyncChecksumUtils.calculateVisibilityRows(game, checked);
 

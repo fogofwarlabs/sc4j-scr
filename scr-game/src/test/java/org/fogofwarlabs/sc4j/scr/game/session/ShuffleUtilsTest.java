@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.session;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
@@ -59,7 +60,7 @@ final class ShuffleUtilsTest {
         Assertions.assertNotNull(mapData);
 
         ReplayRuntime runtime = ReplayRuntime.createLiveGame(replay, ChkFile.parseTolerant(mapData), gameData,
-                                                             ReplayInitialization.findNativeReplayLocalPlayer(replay.getHeader()),
+                                                             ReplayInitialization.findFirstHuman(replay.getHeader()),
                                                              RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT,
                                                              RunningGameScenario.INSTRUCTION_LIMIT);
 
@@ -108,7 +109,7 @@ final class ShuffleUtilsTest {
     @RequiresInstallation
     @Test
     void shuffle_before_creep_growth_changes_the_creep_variants_as_a_reseed_with_the_seed_does() throws IOException {
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             int[] plainGrowth = new int[2];
             int[] shuffledGrowth = new int[2];
             int[] reseededGrowth = new int[2];

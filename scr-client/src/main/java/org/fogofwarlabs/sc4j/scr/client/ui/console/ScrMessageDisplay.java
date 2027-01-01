@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.scr.client.ui.console;
 
 import org.fogofwarlabs.sc4j.engine.client.hud.MessageDisplay;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
+import org.fogofwarlabs.sc4j.engine.client.text.StyledText;
 import org.fogofwarlabs.sc4j.engine.client.ui.Widget;
 import org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme;
 import org.jetbrains.annotations.NotNull;
@@ -76,12 +77,14 @@ public final class ScrMessageDisplay implements MessageDisplay {
 
     /**
      * Shows a message line, the oldest line making room.
+     * <p>
+     * The line has the game message colour; the colours of the text are not shown.
      *
      * @param message the message
      */
     @Override
-    public void addMessage(@NotNull String message) {
-        this.lines.showMessage(message);
+    public void addMessage(@NotNull StyledText message) {
+        this.lines.showMessage(message.getText());
     }
 
     /**

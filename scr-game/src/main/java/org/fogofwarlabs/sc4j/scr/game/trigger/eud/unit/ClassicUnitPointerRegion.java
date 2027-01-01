@@ -1,5 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.trigger.eud.unit;
 
+import org.fogofwarlabs.sc4j.engine.state.StateHash;
+import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.game.order.UnitSelection;
@@ -278,16 +280,16 @@ public final class ClassicUnitPointerRegion implements ClassicRegion {
     }
 
     /**
-     * Adds the region's own state, which {@link #writeSnapshot} writes, to a diagnostic hash.
+     * Mixes the region's own state, which {@link #writeSnapshot} writes, into the state hash, as the pass of a scope holds it.
      * <p>
-     * Adds the flagged shadows ({@link ClassicSnapshotUtils#computeShadowsHash}); the unit slots are their owner's.
+     * Mixes the flagged shadows ({@link ClassicSnapshotUtils#contributeShadowsHash}); the unit slots are their owner's.
      *
-     * @param hash the hash so far
-     * @return the hash with the region's own state mixed in
+     * @param hash  the hash being computed
+     * @param scope the scope of the pass, {@link StateScope#SHARED} for the shared state hash or {@link StateScope#MACHINE} for the full one
      */
     @Override
-    public int computeStateHash(int hash) {
-        return ClassicSnapshotUtils.computeShadowsHash(hash, this.shadowValues, this.shadowSet);
+    public void contributeStateHash(@NotNull StateHash hash, @NotNull StateScope scope) {
+        ClassicSnapshotUtils.contributeShadowsHash(hash, this.shadowValues, this.shadowSet);
     }
 
     /**

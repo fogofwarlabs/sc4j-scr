@@ -1,5 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.state;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.engine.collision.CollisionSystem;
 import org.fogofwarlabs.sc4j.engine.combat.CombatSystem;
 import org.fogofwarlabs.sc4j.engine.economy.EconomySystem;
@@ -12,6 +14,7 @@ import org.fogofwarlabs.sc4j.engine.production.RallyPoints;
 import org.fogofwarlabs.sc4j.engine.projectile.ProjectileSystem;
 import org.fogofwarlabs.sc4j.engine.session.ReplayPlayer;
 import org.fogofwarlabs.sc4j.engine.spatial.SpatialIndex;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
 import org.fogofwarlabs.sc4j.engine.timeline.Timeline;
 import org.fogofwarlabs.sc4j.engine.visibility.VisibilitySystem;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
@@ -28,6 +31,8 @@ import org.fogofwarlabs.sc4j.scr.data.type.constant.ImageIds;
 import org.fogofwarlabs.sc4j.scr.game.combat.ScrCombatSystem;
 import org.fogofwarlabs.sc4j.scr.game.combat.ScrProjectileSystem;
 import org.fogofwarlabs.sc4j.scr.game.creep.ScrCreepSystem;
+import org.fogofwarlabs.sc4j.scr.game.extension.ScrGamePlugin;
+import org.fogofwarlabs.sc4j.scr.game.extension.ScrSimulationPlugin;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
 import org.fogofwarlabs.sc4j.scr.game.map.MapStringSection;
 import org.fogofwarlabs.sc4j.scr.game.movement.ScrCollisionSystem;
@@ -387,7 +392,7 @@ final class GameTest {
         Assertions.assertEquals(RANDOM_SEED, game.getRandom().getState());
         Assertions.assertEquals(FRAME, game.getCurrentFrame());
         Assertions.assertEquals(0, engineGame.getClock().getTick());
-        Assertions.assertEquals(GameSpeed.FASTEST_DURATION, engineGame.getDefinition().getTickRate().getMilliseconds());
+        Assertions.assertEquals(GameSpeed.FASTEST_DURATION, engineGame.getDefinition().getTickRate().getMillis());
         Assertions.assertEquals(FRAME_STEP_COUNT, engineGame.getTickRunner().getPhases().getCount());
         Assertions.assertEquals(UnitPool.MAXIMUM_CAPACITY, engineGame.getPool(org.fogofwarlabs.sc4j.engine.entity.Unit.KIND).getCapacity());
         Assertions.assertTrue(engineGame.getPool(org.fogofwarlabs.sc4j.engine.entity.Unit.KIND).hasScratchSlot());
@@ -610,9 +615,9 @@ final class GameTest {
 
         Assertions.assertEquals(hash, engineGame.computeStateHash(), "The creep variant stays out of the engine state hash.");
 
-        map.setTileId(0, GROUP_TWO_TILE);
+        Game other = Game.create(null, new GameMap(1, 1, 0, new int[]{GROUP_TWO_TILE}), 1);
 
-        Assertions.assertNotEquals(hash, engineGame.computeStateHash(), "The tile identifiers of the other groups are in the engine state hash.");
+        Assertions.assertNotEquals(hash, other.getEngineGame().computeStateHash(), "The other tile identifiers are in the engine state hash.");
     }
 
     @Test
@@ -678,7 +683,7 @@ final class GameTest {
 
     @Test
     void create_should_offer_the_map_archive_and_the_replay_sections_when_the_simulation_plugins_are_created() throws Throwable {
-        MpqArchive archive = MpqArchive.open(GameTestResources.getPath(GameTestResources.MAP_EUD_COMPUTER));
+        MpqArchive archive = MpqArchive.open(LocalFile.of(GameTestResources.getPath(GameTestResources.MAP_EUD_COMPUTER)));
         ReplayFile replay = createReplay(Map.of(REPLAY_SECTION_TAG, REPLAY_SECTION_DATA));
         RecordingSimulationPluginSource.Recording recording = new RecordingSimulationPluginSource.Recording();
         Game[] games = new Game[3];
@@ -732,6 +737,39 @@ final class GameTest {
     }
 
     @Test
+    void find_simulation_plugin_should_find_the_plugin_of_a_type() throws Throwable {
+        RecordingSimulationPluginSource.Recording recording = new RecordingSimulationPluginSource.Recording();
+        Game[] games = new Game[1];
+
+        RecordingSimulationPluginSource.record(recording, () -> games[0] = Game.create(null, createMap(), 1));
+
+        Assertions.assertNotNull(games[0].findSimulationPlugin(RecordingSimulationPluginSource.RecordingPlugin.class));
+        Assertions.assertNotNull(games[0].findSimulationPlugin(SnapshotContributor.class), "an interface of the plugin");
+        Assertions.assertNull(games[0].findSimulationPlugin(ScrGamePlugin.class), "no simulation plugin has the type");
+        Assertions.assertNull(Game.create(null, createMap(), 1).findSimulationPlugin(ScrSimulationPlugin.class), "a game without plugins");
+    }
+
+    @Test
+    void close_of_the_engine_game_should_close_the_game_plugins_before_the_simulation_plugins() throws Throwable {
+        MemoryReadingPluginSource.Counting counting = new MemoryReadingPluginSource.Counting(true);
+        RecordingSimulationPluginSource.Recording recording = new RecordingSimulationPluginSource.Recording();
+        Game[] games = new Game[1];
+
+        MemoryReadingPluginSource.count(counting, () -> RecordingSimulationPluginSource.record(recording,
+                                                                                               () -> games[0] = Game.create(null, createMap(), 1)));
+
+        Assertions.assertEquals(1, games[0].getGamePlugins().getPlugins().length);
+
+        games[0].getEngineGame().close();
+        games[0].getEngineGame().close();
+
+        Assertions.assertEquals(1, counting.getCloses(), "a second close closes no plugin again");
+        Assertions.assertEquals(List.of(0), recording.getClosedPluginCounts(), "the game plugins are closed when the simulation plugin closes");
+        Assertions.assertEquals(0, games[0].getGamePlugins().getPlugins().length);
+        Assertions.assertNull(games[0].getSimulationPlugins());
+    }
+
+    @Test
     void can_snapshot_should_require_every_simulation_plugin_to_write_its_state() throws Throwable {
         RecordingSimulationPluginSource.Recording silent = new RecordingSimulationPluginSource.Recording();
         RecordingSimulationPluginSource.Recording writing = new RecordingSimulationPluginSource.Recording();
@@ -742,7 +780,6 @@ final class GameTest {
         RecordingSimulationPluginSource.record(silent, () -> games[0] = Game.create(null, createMap(), 1));
         RecordingSimulationPluginSource.record(writing, () -> games[1] = Game.create(null, createMap(), 1));
 
-        Assertions.assertFalse(games[0].canSnapshot());
         Assertions.assertFalse(games[0].getEngineGame().canSnapshot(), "a plugin without a snapshot form keeps its game from snapshots");
         Assertions.assertTrue(games[1].getEngineGame().canSnapshot());
         Assertions.assertTrue(Game.create(null, createMap(), 1).getEngineGame().canSnapshot(), "a game without plugins can snapshot");
@@ -755,16 +792,15 @@ final class GameTest {
         MemoryReadingPluginSource.count(new MemoryReadingPluginSource.Counting(false), () -> games[0] = Game.create(null, createMap(), 1));
         MemoryReadingPluginSource.count(new MemoryReadingPluginSource.Counting(true), () -> games[1] = Game.create(null, createMap(), 1));
 
-        Assertions.assertEquals(1, games[0].getPlugins().length);
+        Assertions.assertEquals(1, games[0].getGamePlugins().getPlugins().length);
         Assertions.assertFalse(games[0].getEngineGame().canSnapshot(), "a game plugin without a snapshot form keeps its game from snapshots");
         Assertions.assertTrue(games[1].getEngineGame().canSnapshot());
-        Assertions.assertTrue(games[0].canSnapshot(), "the game plugins are a part of their own");
     }
 
     @Test
     @RequiresInstallation
     void read_snapshot_should_restore_equal_state_and_ticks() throws IOException {
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             SnapshotRoundTripScenario.checkRoundTrip(gameData, game -> game, SnapshotRoundTripScenario.copyFromLaterGame(gameData, game -> game));
         }
     }
@@ -772,7 +808,7 @@ final class GameTest {
     @Test
     @RequiresInstallation
     void a_restored_game_with_computer_players_matches_the_captured_game_and_its_ticks() throws IOException {
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             checkWholeGameRoundTrip(gameData, GameTestResources.REPLAY_TERRAN_VS_COMPUTER);
         }
     }
@@ -780,7 +816,7 @@ final class GameTest {
     @Test
     @RequiresInstallation
     void a_restored_game_on_an_eud_map_matches_the_captured_game_and_its_ticks() throws IOException {
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             checkWholeGameRoundTrip(gameData, GameTestResources.REPLAY_EUD_WORM_GROWING);
         }
     }
@@ -788,7 +824,7 @@ final class GameTest {
     @Test
     @RequiresInstallation
     void write_snapshot_should_change_no_psi_provider_selection_image_or_later_tick() throws IOException {
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             SnapshotRoundTripScenario.checkCapture(() -> startWithProvidersAndSelection(gameData), GameTest::describeProvidersAndSelectionImages);
         }
     }

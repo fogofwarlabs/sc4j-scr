@@ -1,15 +1,14 @@
 package org.fogofwarlabs.sc4j.scr.net.room;
 
+import org.fogofwarlabs.sc4j.net.NetworkAddress;
 import org.jetbrains.annotations.NotNull;
-
-import java.net.InetSocketAddress;
 
 /**
  * A game on the game list of a room client's network ({@link ScrRoomClient#getGames()}): its advertised information and the host's address.
  */
 public final class ListedGame {
     private final @NotNull GameInformation information;
-    private final @NotNull InetSocketAddress address;
+    private final @NotNull NetworkAddress address;
     private final long revision;
 
     /**
@@ -19,7 +18,7 @@ public final class ListedGame {
      * @param address     the host's game socket address
      * @param revision    the revision of the game's record
      */
-    public ListedGame(@NotNull GameInformation information, @NotNull InetSocketAddress address, long revision) {
+    public ListedGame(@NotNull GameInformation information, @NotNull NetworkAddress address, long revision) {
         this.information = information;
         this.address     = address;
         this.revision    = revision;
@@ -35,7 +34,7 @@ public final class ListedGame {
     /**
      * @return the host's game socket address
      */
-    public @NotNull InetSocketAddress getAddress() {
+    public @NotNull NetworkAddress getAddress() {
         return this.address;
     }
 

@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.net.lan;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
 import org.fogofwarlabs.sc4j.scr.data.format.mpq.MpqArchive;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayCommand;
@@ -92,7 +93,7 @@ public final class LanReferenceGame {
                                                  int frames) throws IOException {
         int players = setups.size();
         byte[] mapFile = Files.readAllBytes(mapPath);
-        ChkFile scenario = ChkFile.parseTolerant(MpqArchive.open(mapPath).readFile(ChkFile.ARCHIVE_ENTRY));
+        ChkFile scenario = ChkFile.parseTolerant(MpqArchive.open(LocalFile.of(mapPath)).readFile(ChkFile.ARCHIVE_ENTRY));
         RoomGameOptions options = RoomGameOptions.MELEE;
         InMemoryLanScenario network = new InMemoryLanScenario(players);
         LanLobby.Setup setup = LanLobby.Setup.create(scenario, options, "host");
@@ -138,7 +139,7 @@ public final class LanReferenceGame {
             ReplayRuntime runtime = ReplayRuntime.createLiveGame(live.getReplay(), scenario, gameData, live.getLocalPlayer(), true,
                                                                  VIEWPORT_WIDTH, VIEWPORT_HEIGHT, INSTRUCTION_LIMIT);
 
-            runtime.setSourceFile(GameSourceFile.create(mapPath, mapFile));
+            runtime.setSourceFile(GameSourceFile.create(LocalFile.of(mapPath), mapFile));
             live.setSyncSource(runtime.getGame(), () -> 0);
             runtime.start(0);
 

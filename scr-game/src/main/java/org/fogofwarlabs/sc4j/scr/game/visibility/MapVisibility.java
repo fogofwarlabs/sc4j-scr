@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.visibility;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
@@ -75,10 +76,6 @@ public final class MapVisibility {
      * The mask of a viewport tile WORD.
      */
     private static final int WORD_MASK = 0xFFFF;
-    /**
-     * The multiplier of the diagnostic hash.
-     */
-    private static final int HASH_MULTIPLIER = 31;
 
     /**
      * Creates the graphics-cache WORDs: the megatile ID of every tile with the tile ID's high bit.
@@ -304,21 +301,18 @@ public final class MapVisibility {
     }
 
     /**
-     * Mixes the controls into a diagnostic hash, as the pass of a scope holds it: the cheat flags, then in the full pass the display
+     * Mixes the controls into the state hash, as the pass of a scope holds it: the cheat flags, then in the full pass the display
      * byte, which only this map visibility reads. The shared mode byte, which a multiplayer game sets and its replay playback clears, stays out,
      * and so do the graphics and display refresh controls, which follow the local creep graphics.
      *
-     * @param hash  the preceding diagnostic hash
+     * @param hash  the hash being computed
      * @param scope the scope of the pass, {@link StateScope#SHARED} for the shared state hash or {@link StateScope#MACHINE} for the full one
-     * @return the hash including the controls
      */
-    public int computeStateHash(int hash, @NotNull StateScope scope) {
-        hash = HASH_MULTIPLIER * hash + this.cheatFlags;
+    public void contributeStateHash(@NotNull StateHash hash, @NotNull StateScope scope) {
+        hash.mix(this.cheatFlags);
 
         if (scope == StateScope.MACHINE) {
-            hash = HASH_MULTIPLIER * hash + this.visibilityFlags;
+            hash.mix(this.visibilityFlags);
         }
-
-        return hash;
     }
 }

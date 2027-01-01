@@ -420,6 +420,14 @@ public final class GameSetup {
     }
 
     /**
+     * @return {@code true} if the replay the game runs records a network game ({@link ReplayFile#isNetworkGame()}), {@code false} otherwise and
+     *         without a replay
+     */
+    public boolean recordsNetworkGame() {
+        return this.replay != null && this.replay.isNetworkGame();
+    }
+
+    /**
      * @return the initial state of the game's random generator, the seed of its engine setup
      */
     public int getRandomSeed() {

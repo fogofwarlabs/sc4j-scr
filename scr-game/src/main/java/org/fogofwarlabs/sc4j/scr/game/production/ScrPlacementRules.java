@@ -247,14 +247,14 @@ public final class ScrPlacementRules implements PlacementRules {
      * its placement footprint to the grid and checks each covered cell ({@link #checkCell}).
      *
      * @return the grid
-     * @implSpec The tile grid of the engine game's terrain, else, for a game without an engine map model, the tile grid of its SC:R terrain
-     *         ({@link ScrTerrainGrid#getTileGrid()}).
+     * @implSpec The tile grid of the engine game's terrain, else, for a game without an engine map model or with a changed map size, the tile grid
+     *         of its SC:R terrain ({@link ScrTerrainGrid#getTileGrid()}).
      */
     @Override
     public @NotNull GridTopology findSiteGrid() {
         GameTerrain terrain = this.game.getEngineGame().findTerrain();
 
-        return terrain != null ? terrain.getTileGrid() : this.game.getTerrain().getTileGrid();
+        return terrain != null && !this.game.getMap().isResized() ? terrain.getTileGrid() : this.game.getTerrain().getTileGrid();
     }
 
     /**

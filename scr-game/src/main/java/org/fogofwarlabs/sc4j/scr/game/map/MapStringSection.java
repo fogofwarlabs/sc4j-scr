@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.scr.game.map;
 import org.fogofwarlabs.sc4j.base.binary.LittleEndianUtils;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.io.DigestUtils;
+import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.data.format.text.LegacyTextUtils;
@@ -14,6 +15,7 @@ import java.io.IOException;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.VarHandle;
 import java.nio.ByteOrder;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -53,10 +55,6 @@ public final class MapStringSection {
      */
     private static final int MAXIMUM_REGISTERED_LENGTH = 0xFFFF;
     /**
-     * The multiplier that combines the registered strings in {@link #computeRegisteredStringHash(int)}.
-     */
-    private static final int HASH_MULTIPLIER = 31;
-    /**
      * The log2 of the byte span that shares one change stamp.
      */
     private static final int CHANGE_BLOCK_SHIFT = 6;
@@ -78,6 +76,10 @@ public final class MapStringSection {
      */
     private static final int NO_BLOCK = -1;
     /**
+     * The text of a string index the section has no string for.
+     */
+    private static final @NotNull String MISSING_TEXT = "<MISSING>";
+    /**
      * The mask of one unsigned byte.
      */
     private static final int BYTE_MASK = 0xFF;
@@ -93,6 +95,31 @@ public final class MapStringSection {
      * Little-endian DWORD access to {@link #bytes} at any offset.
      */
     private static final @NotNull VarHandle DWORD = MethodHandles.byteArrayViewVarHandle(int[].class, ByteOrder.LITTLE_ENDIAN);
+
+    /**
+     * Reads a string of a section that may be missing as UTF-8 text; a string in a legacy code page is converted
+     * ({@link LegacyTextUtils#decode}).
+     *
+     * @param strings     the section, or {@code null} for a map without a readable string section
+     * @param stringIndex the one-based string index, {@code 0} for no string
+     * @return the UTF-8 bytes, {@code <MISSING>} when the lookup finds no string, empty without strings or for index {@code 0}
+     */
+    public static byte @NotNull [] readText(@Nullable MapStringSection strings, int stringIndex) {
+        if (strings == null || stringIndex == 0) {
+            return new byte[0];
+        }
+
+        byte[] text = strings.getStringBytes(stringIndex);
+
+        if (text != null) {
+            return LegacyTextUtils.decode(text, 0, text.length).getBytes(StandardCharsets.UTF_8);
+        }
+
+        boolean empty = strings.bytes.length < (strings.extended ? EXTENDED_ENTRY_SIZE : ENTRY_SIZE) && strings.registeredStrings.isEmpty();
+
+        return empty ? new byte[0] : MISSING_TEXT.getBytes(StandardCharsets.UTF_8);
+    }
+
 
     private final byte @NotNull [] bytes;
     private final boolean extended;
@@ -262,7 +289,7 @@ public final class MapStringSection {
      * string, so trigger text, sound paths, mission objectives and leaderboard labels can name it.
      * <p>
      * The same registrations in the same order give the same indices. Registered strings are simulation state, which
-     * {@link #computeRegisteredStringHash} hashes; they are not part of the section bytes, which the EUD emulation and saved games hold.
+     * {@link #contributeRegisteredStringHash} mixes; they are not part of the section bytes, which the EUD emulation and saved games hold.
      *
      * @param text the string bytes, without a NUL
      * @return the string index assigned to the string, at most {@code 65535}
@@ -302,19 +329,16 @@ public final class MapStringSection {
     }
 
     /**
-     * Mixes the registered strings ({@link #registerString}) and their indices into a state hash.
+     * Mixes the registered strings ({@link #registerString}) and their indices into the state hash.
      *
-     * @param hash the hash so far
-     * @return the hash with the registered strings mixed in
+     * @param hash the hash being computed
      */
-    public int computeRegisteredStringHash(int hash) {
-        hash = HASH_MULTIPLIER * hash + this.firstRegisteredIndex;
+    public void contributeRegisteredStringHash(@NotNull StateHash hash) {
+        hash.mix(this.firstRegisteredIndex);
 
         for (byte[] text : this.registeredStrings) {
-            hash = HASH_MULTIPLIER * hash + Arrays.hashCode(text);
+            hash.mixBytes(text, 0, text.length);
         }
-
-        return hash;
     }
 
     /**

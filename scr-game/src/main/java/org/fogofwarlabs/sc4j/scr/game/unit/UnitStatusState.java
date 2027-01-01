@@ -66,8 +66,7 @@ public final class UnitStatusState {
      */
     public static final @NotNull ColumnKey<BooleanColumn> CLOAKED_LINKED_COLUMN = ColumnKey.ofBoolean("cloakedLinked", false, ColumnReset.KEEP);
     /**
-     * The unit pool columns of the status state, in the order the SC:R unit hash mixes them ({@link Unit#computeStateHash(long)}), which leaves out
-     * the button set.
+     * The unit pool columns of the status state, in registration order.
      */
     public static final @NotNull List<@NotNull ColumnKey<?>> COLUMNS = List.of(
             VISIBILITY_UPDATE_COUNTDOWN_COLUMN, STATUS_CYCLE_ELAPSED_COLUMN, CLOAK_COUNTER_COLUMN, PARASITE_FLAGS_COLUMN, BLINDNESS_STATE_COLUMN,

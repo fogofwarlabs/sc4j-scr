@@ -5,15 +5,22 @@ import org.fogofwarlabs.sc4j.scr.client.ui.PlayerColorMode;
 import org.fogofwarlabs.sc4j.scr.client.ui.PlayerColorUtils;
 import org.fogofwarlabs.sc4j.scr.client.world.ScrGameView;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
+import org.fogofwarlabs.sc4j.scr.data.color.ColorTables;
+import org.fogofwarlabs.sc4j.scr.data.color.NearestColor;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
+import org.fogofwarlabs.sc4j.scr.data.type.constant.SpriteIds;
 import org.fogofwarlabs.sc4j.scr.data.type.constant.UnitTypeFlags;
+import org.fogofwarlabs.sc4j.scr.game.frame.GameFrame;
 import org.fogofwarlabs.sc4j.scr.game.player.Player;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerColorRows;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerRelations;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.sprite.Sprite;
+import org.fogofwarlabs.sc4j.scr.game.sprite.SpriteEffect;
+import org.fogofwarlabs.sc4j.scr.game.sprite.SpriteEffectPool;
 import org.fogofwarlabs.sc4j.scr.game.terrain.GameMap;
+import org.fogofwarlabs.sc4j.scr.game.terrain.MapTileFlags;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitPool;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitStatusFlags;
@@ -30,10 +37,12 @@ import java.util.Map;
 import java.util.function.IntUnaryOperator;
 
 /**
- * Builds minimap and map-preview pixels with renderer layers.
- * Renderer terrain samples may be transferred from the previous image; fog and dots are filled again for every image.
- * Terrain indices optionally use the tileset colour remap, and remembered buildings are drawn after live units.
- * The on-demand RGBA composition samples the fog bilinearly.
+ * Builds minimap and map-preview pixels.
+ * The game minimap of the HD graphics has renderer layers of several texels per tile: its terrain samples may be transferred from the previous
+ * image, and its fog is a layer of black that is filtered linearly over the terrain.
+ * The game minimap of the SD graphics has the texels of the bitmap: its terrain layer holds the fogged terrain, which is filled again for every
+ * image, and it has no fog layer.
+ * Dots are filled again for every image, and remembered buildings are drawn after live units.
  */
 public final class MinimapImage {
     /**
@@ -72,6 +81,10 @@ public final class MinimapImage {
      */
     private static final int PLACEMENT_SIZE_MASK = 0xFF;
     /**
+     * The divisor of a placement box size that gives the distance from the building position to the box's first edge.
+     */
+    private static final int PLACEMENT_CENTER_DIVISOR = 2;
+    /**
      * The offset of a texel center from its corner, in texels.
      */
     private static final float TEXEL_CENTER = 0.5f;
@@ -104,7 +117,8 @@ public final class MinimapImage {
      */
     private static final int @NotNull [] RESOLUTION_SCALES = {1, 2, 4};
     /**
-     * The fog alphas of an unexplored tile (in a replay or observer view {@code 0xDA}) and of an explored tile that is not visible.
+     * The alphas of the black fog layer of an unexplored tile (in a replay or observer view {@code 0xDA}) and of an explored tile that is not
+     * visible.
      */
     private static final int FOG_UNEXPLORED = 0xFF;
     private static final int FOG_UNEXPLORED_OBSERVER = 0xDA;
@@ -113,10 +127,6 @@ public final class MinimapImage {
      * The renderer's dot border colour: opaque black.
      */
     private static final int DOT_BORDER = 0xFF000000;
-    /**
-     * Preview dots of other owners: nearest RGB({@code 0,75,227}).
-     */
-    private static final int PREVIEW_OTHER_TARGET = 0x004BE3;
 
     /**
      * Weighted pixels of sampler {@code 2}: the pixel and weight pairs of the sampled minitile.
@@ -128,47 +138,54 @@ public final class MinimapImage {
     private static final int @NotNull [][] SAMPLER_RIGHT = {{40, 1}, {48, 2}, {56, 1}};
 
     /**
-     * The nearest-colour targets of the minimap dots (computed per tileset palette).
+     * The colours of the minimap dots.
      */
-    private static final int OWN_UNIT_TARGET = 0x00E32B;
-    private static final int RESOURCE_TARGET = 0x00FFFF;
-    private static final int ALLY_TARGET = 0xFFFF4F;
-    private static final int ENEMY_TARGET = 0xCF0000;
+    private static final @NotNull NearestColor OWN_UNIT_COLOR = NearestColor.GREEN;
+    private static final @NotNull NearestColor RESOURCE_COLOR = NearestColor.CYAN;
+    private static final @NotNull NearestColor ALLY_COLOR = NearestColor.YELLOW;
+    private static final @NotNull NearestColor ENEMY_COLOR = NearestColor.RED;
+    /**
+     * The colour of preview dots of other owners.
+     */
+    private static final @NotNull NearestColor PREVIEW_OTHER_COLOR = NearestColor.BLUE;
 
     /**
-     * Creates a {@link MinimapImage} instance whose bitmap dimensions, divisor and zoom follow the longer map side.
+     * Creates a {@link MinimapImage} instance whose bitmap dimensions, divisor and zoom follow the longer map side. The bitmap holds at least one
+     * dot of the smallest size.
      *
      * @param mapWidth  the map width in tiles
      * @param mapHeight the map height in tiles
      * @param scale     the renderer's pixels per tile
+     * @param bitmap    whether the layers have the texels of the bitmap instead of the renderer's
      * @return the created {@link MinimapImage} instance
      */
-    private static @NotNull MinimapImage createImage(int mapWidth, int mapHeight, int scale) {
+    private static @NotNull MinimapImage createImage(int mapWidth, int mapHeight, int scale, boolean bitmap) {
         int longer = Math.max(mapWidth, mapHeight);
 
         if (longer == SMALL_MAP_SIDE) {
-            return new MinimapImage(mapWidth, mapHeight, ENLARGED_BITMAP_SCALE * mapWidth, ENLARGED_BITMAP_SCALE * mapHeight, 1, 1, scale);
+            return new MinimapImage(mapWidth, mapHeight, ENLARGED_BITMAP_SCALE * mapWidth, ENLARGED_BITMAP_SCALE * mapHeight, 1, 1, scale, bitmap);
         }
 
         if (longer == MEDIUM_MAP_SIDE || longer == STANDARD_MAP_SIDE) {
-            return new MinimapImage(mapWidth, mapHeight, mapWidth, mapHeight, 1, 0, scale);
+            return new MinimapImage(mapWidth, mapHeight, Math.max(mapWidth, MINIMUM_DOT_SIZE), Math.max(mapHeight, MINIMUM_DOT_SIZE), 1, 0, scale, bitmap);
         }
 
         if (longer == LARGE_MAP_SIDE || longer == MAXIMUM_MAP_SIDE) {
             return new MinimapImage(mapWidth, mapHeight,
-                                    mapWidth / REDUCED_BITMAP_DIVISOR, mapHeight / REDUCED_BITMAP_DIVISOR,
-                                    REDUCED_BITMAP_DIVISOR, 0, scale);
+                                    Math.max(mapWidth / REDUCED_BITMAP_DIVISOR, MINIMUM_DOT_SIZE),
+                                    Math.max(mapHeight / REDUCED_BITMAP_DIVISOR, MINIMUM_DOT_SIZE),
+                                    REDUCED_BITMAP_DIVISOR, 0, scale, bitmap);
         }
 
         if (longer < SMALL_MAP_SIDE) {
-            return new MinimapImage(mapWidth, mapHeight, SMALL_MAP_SIDE, SMALL_MAP_SIDE, 1, 1, scale);
+            return new MinimapImage(mapWidth, mapHeight, SMALL_MAP_SIDE, SMALL_MAP_SIDE, 1, 1, scale, bitmap);
         }
 
         if (longer < STANDARD_MAP_SIDE) {
-            return new MinimapImage(mapWidth, mapHeight, STANDARD_MAP_SIDE, STANDARD_MAP_SIDE, 1, 0, scale);
+            return new MinimapImage(mapWidth, mapHeight, STANDARD_MAP_SIDE, STANDARD_MAP_SIDE, 1, 0, scale, bitmap);
         }
 
-        return new MinimapImage(mapWidth, mapHeight, STANDARD_MAP_SIDE, STANDARD_MAP_SIDE, REDUCED_BITMAP_DIVISOR, 0, scale);
+        return new MinimapImage(mapWidth, mapHeight, STANDARD_MAP_SIDE, STANDARD_MAP_SIDE, REDUCED_BITMAP_DIVISOR, 0, scale, bitmap);
     }
 
     /**
@@ -187,6 +204,47 @@ public final class MinimapImage {
     }
 
     /**
+     * Tests whether the players of a replay or observer view have not explored some tile of a remembered building's placement box. A revealed map
+     * has no unexplored tile, and tiles outside the map do not count.
+     *
+     * @param map    the map with tile flags
+     * @param units  the unit type definitions
+     * @param type   the unit type of the remembered building
+     * @param sprite the image of the remembered building
+     * @param vision the vision of the local view
+     * @return {@code true} if a placement-box tile is unexplored, {@code false} otherwise
+     */
+    private static boolean hasUnexploredTile(@NotNull GameMap map,
+                                             @NotNull ScrUnitTypeView units,
+                                             int type,
+                                             @NotNull Sprite sprite,
+                                             @NotNull LocalVision vision) {
+        if (vision.isRevealed()) {
+            return false;
+        }
+
+        int viewMask = vision.getViewMask();
+        int width = (short) units.getPlacementWidth(type);
+        int height = (short) units.getPlacementHeight(type);
+        int left = ((short) sprite.getX() - width / PLACEMENT_CENTER_DIVISOR) / TerrainTileset.TILE_SIZE;
+        int top = ((short) sprite.getY() - height / PLACEMENT_CENTER_DIVISOR) / TerrainTileset.TILE_SIZE;
+        int right = Math.min(map.getWidth(), left + (width + TerrainTileset.TILE_SIZE - 1) / TerrainTileset.TILE_SIZE);
+        int bottom = Math.min(map.getHeight(), top + (height + TerrainTileset.TILE_SIZE - 1) / TerrainTileset.TILE_SIZE);
+
+        for (int row = Math.max(0, top); row < bottom; row++) {
+            for (int column = Math.max(0, left); column < right; column++) {
+                int notExplored = map.getTileFlags(row * map.getWidth() + column) >>> MapTileFlags.NOT_EXPLORED_SHIFT;
+
+                if ((~notExplored & viewMask) == 0) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    /**
      * Creates a {@link MinimapImage} instance of the layered game minimap, transferring compatible terrain and dot buffers from the previous image.
      * Live units are drawn before remembered buildings.
      *
@@ -197,7 +255,7 @@ public final class MinimapImage {
      * @return the created {@link MinimapImage} instance
      */
     public static @NotNull MinimapImage build(@NotNull ScrGameView view, @NotNull InterfaceAssets assets, int localPlayer, boolean showTerrain) {
-        return build(view, assets, localPlayer, showTerrain, List.of(), PlayerColorMode.PLAYER_COLORS, new HashMap<>(), false, null);
+        return build(view, assets, localPlayer, showTerrain, PlayerColorMode.PLAYER_COLORS, new HashMap<>(), false, null);
     }
 
     /**
@@ -208,7 +266,6 @@ public final class MinimapImage {
      * @param assets      the tileset interface assets
      * @param localPlayer the local player, whose own units a game draws last
      * @param showTerrain whether terrain and fog are drawn
-     * @param ghosts      the remembered buildings that are not currently seen
      * @param colorMode   the player colour mode ({@link PlayerColorMode#getMode})
      * @param blinks      the blinking units by pool slot: a count and a palette index; each dot pass decrements the count and removes finished entries
      * @param blinkPhase  whether the {@code 200} ms blink phase is on
@@ -219,22 +276,24 @@ public final class MinimapImage {
                                               @NotNull InterfaceAssets assets,
                                               int localPlayer,
                                               boolean showTerrain,
-                                              @NotNull List<RememberedBuildings.Ghost> ghosts,
                                               int colorMode,
                                               @NotNull Map<Integer, int[]> blinks, boolean blinkPhase,
                                               @Nullable MinimapImage previous) {
         GameMap map = view.getMap();
         LocalVision vision = view.getLocalVision();
         boolean replayOrObserver = vision.isReplayOrObserver();
-        MinimapImage image = createImage(map.getWidth(), map.getHeight(), getRendererScale(map.getWidth(), map.getHeight(), DEFAULT_RESOLUTION));
+        int mapWidth = view.getShownMapWidth();
+        int mapHeight = view.getShownMapHeight();
+        int scale = getRendererScale(mapWidth, mapHeight, DEFAULT_RESOLUTION);
+        MinimapImage image = createImage(mapWidth, mapHeight, scale, !assets.getAssetSet().isHd());
 
         image.colorMode   = colorMode;
         image.blinks      = blinks;
         image.blinkPhase  = blinkPhase;
         image.localPlayer = localPlayer;
 
-        boolean sameCanvas = previous != null && previous.scale == image.scale && previous.mapWidth == image.mapWidth &&
-                             previous.mapHeight == image.mapHeight;
+        boolean sameCanvas = previous != null && previous.bitmap == image.bitmap && previous.scale == image.scale &&
+                             previous.mapWidth == image.mapWidth && previous.mapHeight == image.mapHeight;
 
         // The renderer clears its dot layer and refills it on every refresh; the canvas of the previous image passes to the new image.
         if (sameCanvas && previous.dotLayer != null) {
@@ -254,31 +313,36 @@ public final class MinimapImage {
             image.clearedBottom = image.textureHeight - 1;
         }
 
-        // The terrain and creep layers keep their texels while the terrain is not dirty; the fog layer (one texel per tile) is filled again
-        // on every refresh.
-        if (showTerrain) {
-            image.updateTerrain(map, view.createTileReader(), assets, previous);
+        // The terrain and creep layers keep their texels while the terrain is not dirty; the fog layer (one texel per tile) and the fogged
+        // terrain of the bitmap are filled again on every refresh.
+        if (showTerrain && image.bitmap) {
+            image.updateFoggedTerrain(view, assets, vision, sameCanvas ? previous : null);
+        } else if (showTerrain) {
+            image.updateTerrain(view, assets, previous);
 
-            int[] fog = sameCanvas && previous.fogLayer != null ? previous.fogLayer : new int[map.getWidth() * map.getHeight()];
+            int[] fog = sameCanvas && previous.fogLayer != null ? previous.fogLayer : new int[mapWidth * mapHeight];
             int viewMask = vision.getViewMask();
             boolean revealed = replayOrObserver && vision.isRevealed();
+            int unexplored = replayOrObserver ? FOG_UNEXPLORED_OBSERVER : FOG_UNEXPLORED;
 
             for (int tile = 0; tile < fog.length; tile++) {
-                int index = getFogIndex(map.hasTileFlags() ? map.getTileFlags(tile) : 0, replayOrObserver, viewMask, revealed);
-                int alpha = index >= VISIBLE_FOG_INDEX
-                            ? 0
-                            : index == EXPLORED_FOG_INDEX ? FOG_EXPLORED : replayOrObserver ? FOG_UNEXPLORED_OBSERVER : FOG_UNEXPLORED;
+                int flags = map.hasTileFlags() ? map.getTileFlags(view.getMapTileIndex(tile)) : 0;
+                int index = getFogIndex(flags, replayOrObserver, viewMask, revealed);
 
-                fog[tile] = alpha << ALPHA_SHIFT;
+                fog[tile] = (index >= VISIBLE_FOG_INDEX ? 0 : index == EXPLORED_FOG_INDEX ? FOG_EXPLORED : unexplored) << ALPHA_SHIFT;
             }
 
             image.fogLayer = fog;
         } else if (sameCanvas && previous.terrainLayer != null && previous.terrainAssets == assets) {
             // Tab hides the terrain layers without dropping them.
-            image.terrainLayer    = previous.terrainLayer;
-            image.baseTiles       = previous.baseTiles;
-            image.liveTiles       = previous.liveTiles;
-            image.terrainAssets   = previous.terrainAssets;
+            image.terrainLayer  = previous.terrainLayer;
+            image.baseTiles     = previous.baseTiles;
+            image.liveTiles     = previous.liveTiles;
+            image.terrainAssets = previous.terrainAssets;
+
+            image.terrainPalette       = previous.terrainPalette;
+            image.terrainPaletteChange = previous.terrainPaletteChange;
+
             previous.terrainLayer = null;
         }
 
@@ -289,7 +353,7 @@ public final class MinimapImage {
         image.terrainShown = showTerrain;
 
         image.drawDots(view, assets, vision, localPlayer);
-        image.drawGhosts(view, assets, vision, ghosts);
+        image.drawRememberedBuildings(view, assets, vision);
 
         return image;
     }
@@ -320,7 +384,7 @@ public final class MinimapImage {
             return null;
         }
 
-        MinimapImage image = createImage(mapWidth, mapHeight, longer > STANDARD_MAP_SIDE ? MEDIUM_RENDERER_SCALE : MAXIMUM_RENDERER_SCALE);
+        MinimapImage image = createImage(mapWidth, mapHeight, longer > STANDARD_MAP_SIDE ? MEDIUM_RENDERER_SCALE : MAXIMUM_RENDERER_SCALE, false);
 
         image.dotLayer = new int[image.textureWidth * image.textureHeight];
 
@@ -340,11 +404,11 @@ public final class MinimapImage {
             int color;
 
             if (unitTypes.isMineralField(type) || type == ScrUnitIds.RESOURCE_VESPENE_GEYSER) {
-                color = assets.getNearestPaletteColor(RESOURCE_TARGET);
+                color = assets.getColorTables().getNearestColor(RESOURCE_COLOR);
             } else if (unit.getOwner() < PlayerTable.PLAYER_SLOTS) {
                 color = assets.getPaletteColor(assets.getMinimapPlayerIndex(unit.getOwner()));
             } else {
-                color = assets.getNearestPaletteColor(PREVIEW_OTHER_TARGET);
+                color = assets.getColorTables().getNearestColor(PREVIEW_OTHER_COLOR);
             }
 
             image.drawRectangle(unit.getX(), unit.getY(), unitTypes, type, true, color);
@@ -499,6 +563,7 @@ public final class MinimapImage {
         rgba[offset + OverlayPass.RGBA_ALPHA] = (byte) (color >>> ALPHA_SHIFT);
     }
 
+
     private final int mapWidth;
     private final int mapHeight;
 
@@ -508,6 +573,10 @@ public final class MinimapImage {
     private final int zoom;
 
     private final int scale;
+    /**
+     * Whether the layers have the texels of the bitmap, with the fog drawn into the terrain.
+     */
+    private final boolean bitmap;
     private final int textureWidth;
     private final int textureHeight;
 
@@ -531,7 +600,7 @@ public final class MinimapImage {
      */
     private boolean terrainChanged;
     /**
-     * The fog layer: one texel per tile, black with the tile's fog alpha, or {@code null} without terrain.
+     * The fog layer: one texel per tile, black with the tile's fog alpha, or {@code null} without terrain or with the fog in the terrain.
      */
     private int @Nullable [] fogLayer;
     /**
@@ -542,6 +611,14 @@ public final class MinimapImage {
     private int @Nullable [] baseTiles;
     private int @Nullable [] liveTiles;
     private @Nullable InterfaceAssets terrainAssets;
+    /**
+     * The colours {@link #terrainLayer} was sampled in.
+     */
+    private @Nullable ColorTables terrainPalette;
+    /**
+     * The change count of the palette when {@link #terrainLayer} was sampled.
+     */
+    private long terrainPaletteChange;
 
     private int colorMode;
     private @NotNull Map<Integer, int[]> blinks;
@@ -564,8 +641,9 @@ public final class MinimapImage {
      * @param divisor   the bitmap reduction divisor
      * @param zoom      the bitmap zoom shift
      * @param scale     the renderer pixels per tile
+     * @param bitmap    whether the layers have the texels of the bitmap instead of the renderer's
      */
-    private MinimapImage(int mapWidth, int mapHeight, int width, int height, int divisor, int zoom, int scale) {
+    private MinimapImage(int mapWidth, int mapHeight, int width, int height, int divisor, int zoom, int scale, boolean bitmap) {
         this.mapWidth  = mapWidth;
         this.mapHeight = mapHeight;
 
@@ -575,8 +653,9 @@ public final class MinimapImage {
         this.zoom    = zoom;
 
         this.scale         = scale;
-        this.textureWidth  = mapWidth * scale;
-        this.textureHeight = mapHeight * scale;
+        this.bitmap        = bitmap;
+        this.textureWidth  = bitmap ? width : mapWidth * scale;
+        this.textureHeight = bitmap ? height : mapHeight * scale;
 
         this.rgba = null;
 
@@ -594,6 +673,9 @@ public final class MinimapImage {
         this.baseTiles     = null;
         this.liveTiles     = null;
         this.terrainAssets = null;
+
+        this.terrainPalette       = null;
+        this.terrainPaletteChange = 0;
 
         this.colorMode   = PlayerColorMode.PLAYER_COLORS;
         this.blinks      = new HashMap<>();
@@ -644,7 +726,7 @@ public final class MinimapImage {
      */
     public byte @NotNull [] getRgba() {
         if (this.rgba == null) {
-            // The renderer path keeps its layers apart (drawn by the GPU); the composed image is built on demand.
+            // The layers stay apart (drawn by the GPU); the composed image is built on demand.
             this.rgba = new byte[this.textureWidth * this.textureHeight * OverlayPass.RGBA_BYTES];
 
             this.composeLayers(this.terrainShown ? this.terrainLayer : null, this.fogLayer);
@@ -654,7 +736,7 @@ public final class MinimapImage {
     }
 
     /**
-     * @return the terrain layer of the renderer path (with creep): the canvas texels as {@code 0xAARRGGBB}, or {@code null} while the terrain is hidden or without a terrain layer
+     * @return the terrain layer (with creep, and with the fog in the SD graphics): the canvas texels as {@code 0xAARRGGBB}, or {@code null} while the terrain is hidden or without a terrain layer
      */
     public int @Nullable [] getTerrainLayer() {
         return this.terrainShown ? this.terrainLayer : null;
@@ -668,17 +750,17 @@ public final class MinimapImage {
     }
 
     /**
-     * Returns the fog layer of the renderer path: {@link #getMapWidth} by {@link #getMapHeight} texels of black with the fog alpha, as
+     * Returns the fog layer of the HD graphics: {@link #getMapWidth} by {@link #getMapHeight} texels of black with the fog alpha, as
      * {@code 0xAARRGGBB}, filtered linearly when drawn.
      *
-     * @return the fog layer, or {@code null} while the terrain is hidden
+     * @return the fog layer, or {@code null} while the terrain is hidden and in the SD graphics
      */
     public int @Nullable [] getFogLayer() {
         return this.terrainShown ? this.fogLayer : null;
     }
 
     /**
-     * @return the dot layer of the renderer path: the canvas texels as {@code 0xAARRGGBB}, {@code 0} where no dot is, or {@code null} once a later image took the layer over
+     * @return the dot layer: the canvas texels as {@code 0xAARRGGBB}, {@code 0} where no dot is, or {@code null} once a later image took the layer over
      */
     public int @Nullable [] getDotLayer() {
         return this.dotLayer;
@@ -715,21 +797,21 @@ public final class MinimapImage {
     }
 
     /**
-     * @return the texture width, {@code mapWidth * scale}
+     * @return the texture width: {@code mapWidth * scale}, or the bitmap width in the SD graphics
      */
     public int getTextureWidth() {
         return this.textureWidth;
     }
 
     /**
-     * @return the texture height, {@code mapHeight * scale}
+     * @return the texture height: {@code mapHeight * scale}, or the bitmap height in the SD graphics
      */
     public int getTextureHeight() {
         return this.textureHeight;
     }
 
     /**
-     * @return the renderer's pixels per tile
+     * @return the renderer's pixels per tile, which the SD graphics do not use
      */
     public int getScale() {
         return this.scale;
@@ -747,30 +829,86 @@ public final class MinimapImage {
     }
 
     /**
+     * Fills the terrain layer of the bitmap with the fogged terrain, in the previous terrain storage if there is one. A texel shows one pixel of a
+     * minitile of the live tile, remapped to a palette index without a colour cycle. An unexplored tile shows the palette colour nearest to black, an
+     * explored tile that is not visible the darkened index ({@link InterfaceAssets#getMinimapFogIndex}). Texels outside the map stay empty.
+     *
+     * @param view     the game view, whose map's tile flags hold the fog of the tiles of its terrain
+     * @param assets   the tileset assets
+     * @param vision   the vision of the local view
+     * @param previous the previous image of the same canvas, or {@code null}
+     */
+    private void updateFoggedTerrain(@NotNull ScrGameView view, @NotNull InterfaceAssets assets, @NotNull LocalVision vision,
+                                     @Nullable MinimapImage previous) {
+        GameMap map = view.getMap();
+        IntUnaryOperator tileIds = view.createTileReader();
+        int[] terrain;
+
+        if (previous != null && previous.terrainLayer != null) {
+            terrain               = previous.terrainLayer;
+            previous.terrainLayer = null;
+        } else {
+            terrain = new int[this.textureWidth * this.textureHeight];
+        }
+
+        boolean replayOrObserver = vision.isReplayOrObserver();
+        int viewMask = vision.getViewMask();
+        boolean revealed = replayOrObserver && vision.isRevealed();
+        int unexplored = toArgb(assets.getColorTables().getNearestColor(NearestColor.BLACK));
+        int columns = Math.min(this.toBitmap(this.mapWidth), this.width);
+        int rows = Math.min(this.toBitmap(this.mapHeight), this.height);
+        int minitileMask = (1 << this.zoom) - 1;
+
+        for (int y = 0; y < rows; y++) {
+            for (int x = 0; x < columns; x++) {
+                int tile = (y * this.divisor >> this.zoom) * this.mapWidth + (x * this.divisor >> this.zoom);
+                int flags = map.hasTileFlags() ? map.getTileFlags(view.getMapTileIndex(tile)) : 0;
+                int fogIndex = getFogIndex(flags, replayOrObserver, viewMask, revealed);
+                int color = unexplored;
+
+                if (fogIndex != 0) {
+                    int minitile = (y & minitileMask) * TerrainTileset.MINI_TILES_PER_ROW + (x & minitileMask);
+                    int megatile = assets.getMegatile(tileIds.applyAsInt(tile));
+                    int index = assets.getMinimapRemapIndex(assets.getMinitilePixel(megatile, minitile, SINGLE_SAMPLE_PIXEL));
+
+                    color = toArgb(assets.getPaletteColor(fogIndex == EXPLORED_FOG_INDEX ? assets.getMinimapFogIndex(index) : index));
+                }
+
+                terrain[y * this.textureWidth + x] = color;
+            }
+        }
+
+        this.terrainLayer   = terrain;
+        this.terrainChanged = true;
+    }
+
+    /**
      * Updates changed terrain samples and transfers compatible previous terrain storage.
      *
-     * @param map      the map, whose overlay tiles the samples show first
-     * @param tileIds  the tile ids of the game's terrain by row-major tile index ({@link ScrGameView#createTileReader})
+     * @param view     the game view, whose map's overlay tiles the samples show first, then the tiles of its terrain
      * @param assets   the tileset assets
      * @param previous the previous image, or {@code null}
      */
-    private void updateTerrain(@NotNull GameMap map, @NotNull IntUnaryOperator tileIds,
-                               @NotNull InterfaceAssets assets, @Nullable MinimapImage previous) {
-        int[] base = new int[map.getWidth() * map.getHeight()];
+    private void updateTerrain(@NotNull ScrGameView view, @NotNull InterfaceAssets assets, @Nullable MinimapImage previous) {
+        GameMap map = view.getMap();
+        IntUnaryOperator tileIds = view.createTileReader();
+        int[] base = new int[this.mapWidth * this.mapHeight];
         int[] live = new int[base.length];
 
         for (int tile = 0; tile < base.length; tile++) {
             live[tile] = tileIds.applyAsInt(tile);
 
-            int retained = map.hasOverlayTiles() ? map.getOverlayTileId(tile) : 0;
+            int retained = map.hasOverlayTiles() ? map.getOverlayTileId(view.getMapTileIndex(tile)) : 0;
 
             base[tile] = retained != 0 ? retained : live[tile];
         }
 
         int[] terrain;
+        ColorTables palette = assets.getColorTables();
 
-        if (previous != null && previous.terrainLayer != null && previous.terrainAssets == assets && previous.scale == this.scale &&
-            previous.mapWidth == this.mapWidth && previous.mapHeight == this.mapHeight) {
+        if (previous != null && previous.terrainLayer != null && previous.terrainAssets == assets &&
+            previous.terrainPalette == palette && previous.terrainPaletteChange == palette.getPaletteChangeCount() &&
+            previous.scale == this.scale && previous.mapWidth == this.mapWidth && previous.mapHeight == this.mapHeight) {
             // Only tiles whose own or right neighbor's IDs changed are sampled again. The layer of the previous image passes to the new image.
             terrain               = previous.terrainLayer;
             previous.terrainLayer = null;
@@ -794,6 +932,9 @@ public final class MinimapImage {
         this.baseTiles     = base;
         this.liveTiles     = live;
         this.terrainAssets = assets;
+
+        this.terrainPalette       = palette;
+        this.terrainPaletteChange = palette.getPaletteChangeCount();
     }
 
     /**
@@ -866,8 +1007,8 @@ public final class MinimapImage {
     }
 
     /**
-     * Composes the renderer layers as the final draw stacks them: black, then (unless the terrain is hidden) the terrain and creep and the black fog,
-     * then the dots. The fog texture has one texel per tile and is filtered linearly into the canvas (texel centers, clamped edges).
+     * Composes the layers as the final draw stacks them: black, then (unless the terrain is hidden) the terrain and creep and the black fog, then
+     * the dots. The fog texture has one texel per tile and is filtered linearly into the canvas (texel centers, clamped edges).
      *
      * @param terrain the terrain layer, or {@code null} while the terrain is hidden
      * @param fog     the fog layer, or {@code null}
@@ -984,9 +1125,9 @@ public final class MinimapImage {
             sorted[fill[owners[entry]]++] = indices[entry];
         }
 
-        // The nearest palette entries of the fixed dot colours, searched once per pass.
-        this.ownUnitColor  = assets.getNearestPaletteColor(OWN_UNIT_TARGET);
-        this.resourceColor = assets.getNearestPaletteColor(RESOURCE_TARGET);
+        // The fixed dot colours, read once per pass.
+        this.ownUnitColor  = assets.getColorTables().getNearestColor(OWN_UNIT_COLOR);
+        this.resourceColor = assets.getColorTables().getNearestColor(RESOURCE_COLOR);
 
         for (int owner = PlayerTable.PLAYER_SLOTS - 1; owner >= 0; owner--) {
             if (!replay && owner == localPlayer) {
@@ -1060,7 +1201,7 @@ public final class MinimapImage {
             int dotColor;
 
             if (localBlock) {
-                // The local player's own units: nearest RGB(0,227,43); a blinking unit takes its blink colour in the on phase.
+                // The local player's own units; a blinking unit takes its blink colour in the on phase.
                 dotColor = this.ownUnitColor;
 
                 int[] blink = this.blinks.get(index);
@@ -1075,7 +1216,7 @@ public final class MinimapImage {
                     }
                 }
             } else if (owner >= PlayerTable.PLAYABLE_PLAYER_SLOTS && (units.isMineralField(type) || type == ScrUnitIds.RESOURCE_VESPENE_GEYSER)) {
-                // Neutral mineral fields and geysers: nearest RGB(0,255,255).
+                // Neutral mineral fields and geysers.
                 dotColor = this.resourceColor;
             } else {
                 if (!ownerColorKnown) {
@@ -1091,41 +1232,49 @@ public final class MinimapImage {
     }
 
     /**
-     * Draws eligible remembered buildings after the live unit pass.
+     * Draws the remembered buildings after the live unit pass: the entries of {@link GameFrame#getSecondarySpriteEffects} in list order, so a later
+     * entry covers an earlier one. A Vespene Geyser or mineral field image takes the resource colour, any other image the colour of its owner.
+     * <p>
+     * A replay view leaves out a building with a placement-box tile its players have not explored; an observer view does so for a building that is no
+     * resource.
      *
      * @param view   the game view
      * @param assets the tileset interface assets
      * @param vision the vision of the local view
-     * @param ghosts the unseen remembered buildings
      * @throws NullPointerException if the world was built without game data
      */
-    private void drawGhosts(@NotNull ScrGameView view,
-                            @NotNull InterfaceAssets assets,
-                            @NotNull LocalVision vision,
-                            @NotNull List<RememberedBuildings.Ghost> ghosts) {
-        ScrUnitTypeView units = view.requireGameData().getUnitTypes();
-        boolean replay = vision.isReplayOrObserver();
+    private void drawRememberedBuildings(@NotNull ScrGameView view, @NotNull InterfaceAssets assets, @NotNull LocalVision vision) {
+        GameFrame frame = view.getGameFrame();
 
-        for (RememberedBuildings.Ghost ghost : ghosts) {
-            int type = ghost.getType();
+        if (frame == null) {
+            return;
+        }
+
+        ScrUnitTypeView units = view.requireGameData().getUnitTypes();
+        SpriteEffectPool remembered = frame.getSecondarySpriteEffects();
+        boolean replay = vision.isReplayOrObserver();
+        boolean observer = vision.isObserver();
+
+        for (int index = remembered.getFirstActiveIndex(); index >= 0; index = remembered.getNextIndex(index)) {
+            SpriteEffect entry = remembered.getSpriteEffect(index);
+            Sprite sprite = entry.getSprite();
+            int type = entry.getRememberedUnitTypeId();
 
             if (type >= ScrUnitIds.SPECIAL_FLOOR_MISSILE_TRAP && type <= ScrUnitIds.SPECIAL_RIGHT_WALL_FLAME_TRAP) {
                 continue;
             }
 
-            if (replay && RememberedBuildings.hasUnexploredTile(view.getMap(), units, ghost, vision.getViewMask())) {
+            int spriteType = sprite.getSpriteTypeId();
+            boolean resource = spriteType == SpriteIds.VESPENE_GEYSER ||
+                               spriteType >= SpriteIds.MINERAL_FIELD_TYPE1 && spriteType <= SpriteIds.MINERAL_FIELD_TYPE3;
+
+            if (replay && !(observer && resource) && hasUnexploredTile(view.getMap(), units, type, sprite, vision)) {
                 continue;
             }
 
-            int color;
+            int color = resource ? this.resourceColor : this.getOwnerColor(view, assets, sprite.getOwner(), replay);
 
-            if (units.isMineralField(type) || type == ScrUnitIds.RESOURCE_VESPENE_GEYSER) {
-                color = assets.getNearestPaletteColor(RESOURCE_TARGET);
-            } else {
-                color = this.getOwnerColor(view, assets, ghost.getOwner(), replay);
-            }
-
-            this.drawRectangle(ghost.getX(), ghost.getY(), units, type, true, color);
+            this.drawRectangle(sprite.getX(), sprite.getY(), units, type, true, color);
         }
     }
 
@@ -1160,7 +1309,7 @@ public final class MinimapImage {
         PlayerRelations relations = view.getPlayerTable().getPlayerRelations();
         boolean allied = relations != null && owner < PlayerTable.PLAYER_SLOTS && relations.getAlliance(this.localPlayer, owner) != 0;
 
-        return assets.getNearestPaletteColor(allied ? ALLY_TARGET : ENEMY_TARGET);
+        return assets.getColorTables().getNearestColor(allied ? ALLY_COLOR : ENEMY_COLOR);
     }
 
 
@@ -1202,7 +1351,7 @@ public final class MinimapImage {
 
     /**
      * Scales a clipped bitmap rectangle into the dot canvas.
-     * The border is drawn first without replacing matching dot-colour pixels, then the dot fills its rectangle.
+     * The border of the renderer's dots is drawn first without replacing matching dot-colour pixels, then the dot fills its rectangle.
      *
      * @param x      the left bitmap column
      * @param y      the top bitmap row
@@ -1219,13 +1368,13 @@ public final class MinimapImage {
         }
 
         int argb = toArgb(color);
-        float dotScale = this.scale * ((float) this.mapWidth / this.width);
+        float dotScale = this.bitmap ? 1 : this.scale * ((float) this.mapWidth / this.width);
         int dotX = (int) (x * dotScale);
         int dotY = (int) (y * dotScale);
         int dotWidth = (int) (width * dotScale);
         int dotHeight = (int) (height * dotScale);
 
-        if (this.scale > 1) {
+        if (!this.bitmap && this.scale > 1) {
             int border = (int) (dotScale * DOT_BORDER_WIDTH);
             int borderX = dotX - border;
             int borderY = dotY - border;

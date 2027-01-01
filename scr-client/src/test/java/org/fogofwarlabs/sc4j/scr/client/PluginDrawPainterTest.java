@@ -1,21 +1,22 @@
 package org.fogofwarlabs.sc4j.scr.client;
 
+import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.client.render.*;
+import org.fogofwarlabs.sc4j.engine.client.render.image.ImageGraphicsDevice;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.Picture;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.PixelStorage;
-import org.fogofwarlabs.sc4j.engine.resource.texel.TexelFormat;
+import org.fogofwarlabs.sc4j.scr.client.ui.PluginPicturesScenario;
 import org.fogofwarlabs.sc4j.scr.game.extension.ScrDrawList;
 import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
-import java.lang.foreign.MemorySegment;
-import java.util.ArrayList;
-import java.util.List;
+import java.util.*;
 
 /**
  * Checks how the plugin draw painter turns draw list commands into canvas commands without a GPU: the space mapping, the unit scale of lines and
- * points, the colour conversion, the circle polygons, one upload per picture and its opacity, and no text and a zero measure without fonts.
+ * points, the colour conversion, the circle polygons, one texture per picture and its opacity, and no text and a zero measure without fonts.
  */
 final class PluginDrawPainterTest {
     private static final int RED = 0xFFFF0000;
@@ -25,17 +26,18 @@ final class PluginDrawPainterTest {
     private static final float SCALE = 2;
     private static final float UNIT_SCALE = 3;
     private static final float DELTA = 1e-4f;
+    private static final int DEVICE_SIZE = 16;
 
     /**
      * Records the canvas commands as text.
      */
     private static final class RecordingCanvas implements Canvas {
         private final @NotNull List<String> commands;
-        private int uploads;
+        private final @NotNull Set<@NotNull Texture> textures;
 
         private RecordingCanvas() {
             this.commands = new ArrayList<>();
-            this.uploads  = 0;
+            this.textures = Collections.newSetFromMap(new IdentityHashMap<>());
         }
 
         @Override
@@ -94,50 +96,7 @@ final class PluginDrawPainterTest {
 
         @Override
         public @NotNull Texture uploadTexture(int width, int height, int @NotNull [] colors, @NotNull TextureSampling sampling) {
-            this.uploads++;
-
-            return new Texture() {
-                @Override
-                public int getWidth() {
-                    return width;
-                }
-
-                @Override
-                public int getHeight() {
-                    return height;
-                }
-
-                @Override
-                public @NotNull TexelFormat getFormat() {
-                    return TexelFormat.RGBA8;
-                }
-
-                @Override
-                public @NotNull TextureLayout getLayout() {
-                    return new StandardTextureLayout(TextureSpec.of(width, height, TexelFormat.RGBA8), TexelFormat.RGBA8);
-                }
-
-                @Override
-                public @NotNull TextureSampling getSampling() {
-                    return sampling;
-                }
-
-                @Override
-                public void setSampling(@NotNull TextureSampling sampling) {
-                }
-
-                @Override
-                public void writeLevel(int level, int x, int y, int width, int height, @NotNull MemorySegment texels) {
-                }
-
-                @Override
-                public void writeArgbRows(int top, int bottom, int @NotNull [] argb) {
-                }
-
-                @Override
-                public void close() {
-                }
-            };
+            throw Exceptions.newUnsupportedOperationException("The painter uploads no texture through its canvas.");
         }
 
         @Override
@@ -149,6 +108,7 @@ final class PluginDrawPainterTest {
         public void drawTexture(@NotNull Texture texture, float x, float y, float width, float height,
                                 float left, float top, float right, float bottom,
                                 int color) {
+            this.textures.add(texture);
             this.commands.add("texture " + texture.getWidth() + ' ' + x + ' ' + y + ' ' + width + ' ' + height + ' ' + left + ' ' + top + ' ' +
                               right + ' ' + bottom + ' ' + Integer.toHexString(color));
         }
@@ -179,8 +139,22 @@ final class PluginDrawPainterTest {
         }
     }
 
-    private static @NotNull PluginDrawPainter createPainter(@NotNull RecordingCanvas canvas) {
-        PluginDrawPainter painter = new PluginDrawPainter(canvas, null);
+
+    private final @NotNull RecordingCanvas canvas;
+    private final @NotNull PluginPicturesScenario scenario;
+
+    PluginDrawPainterTest() {
+        this.canvas   = new RecordingCanvas();
+        this.scenario = new PluginPicturesScenario(this.canvas, new ImageGraphicsDevice(DEVICE_SIZE, DEVICE_SIZE));
+    }
+
+    @AfterEach
+    void tearDown() {
+        this.scenario.close();
+    }
+
+    private @NotNull PluginDrawPainter createPainter() {
+        PluginDrawPainter painter = new PluginDrawPainter(this.canvas, this.scenario.getPictures(), null);
 
         painter.setSpace(ORIGIN_X, ORIGIN_Y, SCALE, UNIT_SCALE);
 
@@ -189,8 +163,7 @@ final class PluginDrawPainterTest {
 
     @Test
     void shapes_map_to_the_screen_with_the_space_and_unit_scales() {
-        RecordingCanvas canvas = new RecordingCanvas();
-        PluginDrawPainter painter = createPainter(canvas);
+        PluginDrawPainter painter = this.createPainter();
 
         painter.fillRectangle(1.5f, 2, 10, 20, RED);
         painter.drawRectangle(0, 0, 4, 5, 1, TRANSLUCENT_GREEN);
@@ -201,7 +174,7 @@ final class PluginDrawPainterTest {
                                         "rectangle 100.0 50.0 8.0 10.0 3.0 ff0080",
                                         "line 102.0 52.0 104.0 56.0 6.0 ff0000ff",
                                         "fill 120.0 70.0 3.0 3.0 ff0000ff"),
-                                canvas.commands);
+                                this.canvas.commands);
     }
 
     @Test
@@ -212,51 +185,48 @@ final class PluginDrawPainterTest {
 
     @Test
     void circles_draw_polygons_whose_sides_follow_the_screen_radius() {
-        RecordingCanvas canvas = new RecordingCanvas();
-        PluginDrawPainter painter = createPainter(canvas);
+        PluginDrawPainter painter = this.createPainter();
 
         painter.fillCircle(0, 0, 1, RED);
 
-        int small = canvas.commands.size();
+        int small = this.canvas.commands.size();
 
-        canvas.commands.clear();
+        this.canvas.commands.clear();
         painter.drawCircle(0, 0, 100, 1, RED);
 
-        int large = canvas.commands.size();
+        int large = this.canvas.commands.size();
 
-        canvas.commands.clear();
+        this.canvas.commands.clear();
         painter.fillCircle(0, 0, 0, RED);
 
         Assertions.assertEquals(12, small);
         Assertions.assertTrue(large > small && large <= 256, () -> Integer.toString(large));
-        Assertions.assertEquals(List.of(), canvas.commands);
+        Assertions.assertEquals(List.of(), this.canvas.commands);
     }
 
     @Test
-    void pictures_upload_once_and_draw_their_source_rectangle_with_their_opacity() {
-        RecordingCanvas canvas = new RecordingCanvas();
-        PluginDrawPainter painter = createPainter(canvas);
+    void pictures_share_one_texture_and_draw_their_source_rectangle_with_their_opacity() {
+        PluginDrawPainter painter = this.createPainter();
         Picture picture = new Picture(PixelStorage.ofRgba(2, 2, new int[]{RED, RED, TRANSLUCENT_GREEN, TRANSLUCENT_GREEN}));
 
         painter.drawPicture(picture, 0, 0, 2, 2, 1, 1, 2, 2, 0.5f);
         painter.drawPicture(picture, 0, 0, 2, 2, 0, 0, 1, 1, 2);
         painter.drawPicture(picture, 1, 1, 1, 1, 0, 0, 1, 1, 1);
 
-        Assertions.assertEquals(1, canvas.uploads);
+        Assertions.assertEquals(1, this.canvas.textures.size());
         Assertions.assertEquals(List.of("texture 2 102.0 52.0 4.0 4.0 0.0 0.0 1.0 1.0 ffffff80",
                                         "texture 2 100.0 50.0 2.0 2.0 0.0 0.0 1.0 1.0 ffffffff",
                                         "texture 2 100.0 50.0 2.0 2.0 0.5 0.5 1.0 1.0 ffffffff"),
-                                canvas.commands);
+                                this.canvas.commands);
     }
 
     @Test
     void texts_need_fonts() {
-        RecordingCanvas canvas = new RecordingCanvas();
-        PluginDrawPainter painter = createPainter(canvas);
+        PluginDrawPainter painter = this.createPainter();
 
         painter.drawText("text", 0, 0, ScrDrawList.Font.MEDIUM, ScrDrawList.Align.CENTER, RED);
 
-        Assertions.assertEquals(List.of(), canvas.commands);
+        Assertions.assertEquals(List.of(), this.canvas.commands);
         Assertions.assertEquals(0, painter.measureText("text", ScrDrawList.Font.MEDIUM), DELTA);
     }
 }

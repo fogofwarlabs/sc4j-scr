@@ -1,5 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.client.glue;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.engine.map.storage.MapFileMatch;
 import org.fogofwarlabs.sc4j.engine.map.storage.MapFolders;
 import org.fogofwarlabs.sc4j.scr.client.ClientPlayer;
@@ -63,10 +65,10 @@ final class GlueFoldersTest {
         ClientPlayer guest = ClientPlayer.of(null);
         Path saves = root.resolve(MAP_FOLDER).resolve(SAVE_FOLDER);
 
-        Assertions.assertEquals(saves, folders.getNetworkSaveDirectory());
-        Assertions.assertEquals(saves.resolve(ClientPlayer.LOCAL_ID_FOLDER).resolve(LOCAL_ID_NAME),
+        Assertions.assertEquals(LocalFolder.of(saves), folders.getNetworkSaveDirectory());
+        Assertions.assertEquals(LocalFolder.of(saves.resolve(ClientPlayer.LOCAL_ID_FOLDER).resolve(LOCAL_ID_NAME)),
                                 folders.getSaveDirectory(ClientPlayer.ofLocalId(LOCAL_ID_NAME, LOCAL_ID_NAME)));
-        Assertions.assertEquals(saves.resolve(guest.getFolderName()), folders.getSaveDirectory(guest));
+        Assertions.assertEquals(LocalFolder.of(saves.resolve(guest.getFolderName())), folders.getSaveDirectory(guest));
     }
 
     @Test
@@ -75,16 +77,18 @@ final class GlueFoldersTest {
         GlueFolders folders = GlueFolders.of(ClientLaunchScenario.createLayout(root));
         Path maps = root.resolve(MAP_FOLDER);
         Path saves = maps.resolve(SAVE_FOLDER);
-        Path playerSaves = folders.getSaveDirectory(ClientPlayer.of(null));
+        LocalFolder playerSaves = folders.getSaveDirectory(ClientPlayer.of(null));
         SaveGameKind kind = SaveGameKind.MULTIPLAYER;
         SaveGameKind originalKind = SaveGameKind.MULTIPLAYER_ORIGINAL;
 
-        Assertions.assertTrue(folders.isNetworkSavedGame(saves.resolve(NETWORK_SAVED_GAME), kind));
-        Assertions.assertFalse(folders.isNetworkSavedGame(saves.resolve(NETWORK_SAVED_GAME), originalKind), "another edition's extension");
-        Assertions.assertFalse(folders.isNetworkSavedGame(saves.resolve(SINGLE_PLAYER_SAVED_GAME), kind), "a single player saved game");
-        Assertions.assertFalse(folders.isNetworkSavedGame(playerSaves.resolve(NETWORK_SAVED_GAME), kind), "a file in a player's folder");
-        Assertions.assertFalse(folders.isNetworkSavedGame(maps.resolve(NETWORK_SAVED_GAME), kind), "a file in the map folder");
-        Assertions.assertFalse(folders.isNetworkSavedGame(maps.resolve(REPLAY_FOLDER).resolve(NETWORK_SAVED_GAME), kind), "a file in the replays");
+        Assertions.assertTrue(folders.isNetworkSavedGame(LocalFile.of(saves.resolve(NETWORK_SAVED_GAME)), kind));
+        Assertions.assertFalse(folders.isNetworkSavedGame(LocalFile.of(saves.resolve(NETWORK_SAVED_GAME)), originalKind),
+                               "another edition's extension");
+        Assertions.assertFalse(folders.isNetworkSavedGame(LocalFile.of(saves.resolve(SINGLE_PLAYER_SAVED_GAME)), kind), "a single player saved game");
+        Assertions.assertFalse(folders.isNetworkSavedGame(playerSaves.getFile(NETWORK_SAVED_GAME), kind), "a file in a player's folder");
+        Assertions.assertFalse(folders.isNetworkSavedGame(LocalFile.of(maps.resolve(NETWORK_SAVED_GAME)), kind), "a file in the map folder");
+        Assertions.assertFalse(folders.isNetworkSavedGame(LocalFile.of(maps.resolve(REPLAY_FOLDER).resolve(NETWORK_SAVED_GAME)), kind),
+                               "a file in the replays");
     }
 
     @Test
@@ -95,10 +99,10 @@ final class GlueFoldersTest {
         Path saves = maps.resolve(SAVE_FOLDER);
 
         Assertions.assertTrue(folders.isSinglePlayerSaveDirectory(folders.getSaveDirectory(ClientPlayer.of(null))));
-        Assertions.assertTrue(folders.isSinglePlayerSaveDirectory(saves.resolve(ClientPlayer.LOCAL_ID_FOLDER)));
-        Assertions.assertFalse(folders.isSinglePlayerSaveDirectory(saves), "the save folder itself");
-        Assertions.assertFalse(folders.isSinglePlayerSaveDirectory(maps.resolve(REPLAY_FOLDER)), "the replay folder");
-        Assertions.assertFalse(folders.isSinglePlayerSaveDirectory(maps.resolve(DOWNLOAD_FOLDER)), "the download folder");
+        Assertions.assertTrue(folders.isSinglePlayerSaveDirectory(LocalFolder.of(saves.resolve(ClientPlayer.LOCAL_ID_FOLDER))));
+        Assertions.assertFalse(folders.isSinglePlayerSaveDirectory(LocalFolder.of(saves)), "the save folder itself");
+        Assertions.assertFalse(folders.isSinglePlayerSaveDirectory(LocalFolder.of(maps.resolve(REPLAY_FOLDER))), "the replay folder");
+        Assertions.assertFalse(folders.isSinglePlayerSaveDirectory(LocalFolder.of(maps.resolve(DOWNLOAD_FOLDER))), "the download folder");
     }
 
     @Test
@@ -107,14 +111,13 @@ final class GlueFoldersTest {
 
         try {
             GlueFolders folders = GlueFolders.of(ClientLaunchScenario.createLayout(root));
-            Path saves = folders.getNetworkSaveDirectory();
-            Path playerSaves = folders.getSaveDirectory(ClientPlayer.ofLocalId(LOCAL_ID_NAME, LOCAL_ID_NAME));
+            LocalFolder saves = folders.getNetworkSaveDirectory();
+            LocalFolder playerSaves = folders.getSaveDirectory(ClientPlayer.ofLocalId(LOCAL_ID_NAME, LOCAL_ID_NAME));
             String singlePlayerExtension = SaveGameKind.SINGLE_PLAYER.getExtension();
             String networkExtension = SaveGameKind.MULTIPLAYER.getExtension();
 
-            Files.createDirectories(playerSaves);
-            Files.write(saves.resolve(NETWORK_SAVED_GAME), new byte[]{0});
-            Files.write(playerSaves.resolve(SINGLE_PLAYER_SAVED_GAME), new byte[]{0});
+            saves.getFile(NETWORK_SAVED_GAME).write(new byte[]{0});
+            playerSaves.getFile(SINGLE_PLAYER_SAVED_GAME).write(new byte[]{0});
 
             Assertions.assertEquals(List.of(SINGLE_PLAYER_SAVE_NAME), GlueSavePopup.listNames(playerSaves, singlePlayerExtension));
             Assertions.assertEquals(List.of(), GlueSavePopup.listNames(playerSaves, networkExtension));
@@ -123,8 +126,8 @@ final class GlueFoldersTest {
 
             CharacterFile.createNamed(folders.getLocalIdDirectory(), LOCAL_ID_NAME.getBytes(StandardCharsets.UTF_8)).delete(playerSaves);
 
-            Assertions.assertFalse(Files.exists(playerSaves), "the deleted ID's saved games are deleted");
-            Assertions.assertTrue(Files.exists(saves.resolve(NETWORK_SAVED_GAME)), "the saved games of network games are kept");
+            Assertions.assertFalse(playerSaves.exists(), "the deleted ID's saved games are deleted");
+            Assertions.assertTrue(saves.getFile(NETWORK_SAVED_GAME).exists(), "the saved games of network games are kept");
         } finally {
             deleteFolder(root);
         }
@@ -139,25 +142,24 @@ final class GlueFoldersTest {
             GlueFolders folders = GlueFolders.of(layout);
             MapFolders lanFolders = folders.getLanMapFolders();
 
-            Assertions.assertEquals(List.of(root.resolve(MAP_FOLDER)), lanFolders.getReadFolders());
-            Assertions.assertEquals(root.resolve(MAP_FOLDER).resolve(DOWNLOAD_FOLDER), lanFolders.getSaveFolder());
+            Assertions.assertEquals(List.of(LocalFolder.of(root.resolve(MAP_FOLDER))), lanFolders.getReadFolders());
+            Assertions.assertEquals(LocalFolder.of(root.resolve(MAP_FOLDER).resolve(DOWNLOAD_FOLDER)), lanFolders.findSaveFolder());
 
             byte[] contents = new byte[MAP_SIZE];
 
             new Random(MAP_SEED).nextBytes(contents);
 
             MapFileMatch match = LanMapTransfer.createFileMatch(contents.length, LanMapTransfer.calculateChecksum(contents, contents.length));
-            Path installation = layout.getDefaultDataDirectory();
+            LocalFolder installation = layout.getDefaultDataDirectory();
 
-            Files.createDirectories(installation.resolve(ExternalInput.MAPS_FOLDER));
-            Files.writeString(installation.resolve(".build.info"), "Branch!STRING:0\n");
-            Files.write(installation.resolve(ExternalInput.MAPS_FOLDER).resolve(MAP_FILE), contents);
+            installation.getFile(".build.info").write("Branch!STRING:0\n".getBytes(StandardCharsets.UTF_8));
+            installation.getFolder(ExternalInput.MAPS_FOLDER).getFile(MAP_FILE).write(contents);
 
             Assertions.assertNull(lanFolders.findFile(match), "the installation's Maps folder is not searched");
 
             Path copy = Files.write(Files.createDirectories(root.resolve(MAP_FOLDER).resolve(DOWNLOAD_FOLDER)).resolve(MAP_FILE), contents);
 
-            Assertions.assertEquals(copy, lanFolders.findFile(match));
+            Assertions.assertEquals(LocalFile.of(copy), lanFolders.findFile(match));
         } finally {
             deleteFolder(root);
         }

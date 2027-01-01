@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.resource;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
@@ -169,7 +170,7 @@ final class ResourceAreasTest {
 
     @Test
     void update_should_mark_at_most_one_unoccupied_area_per_building() throws Exception {
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             TerrainTileset terrain = MineralSearchScenario.createWalkableTileset();
             Game game = createGame(gameData, terrain);
             ResourceAreas areas = new ResourceAreas(game, terrain);
@@ -190,7 +191,7 @@ final class ResourceAreasTest {
 
     @Test
     void snapshot_copies_the_resource_areas_into_the_installed_areas_of_another_game() throws Exception {
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             TerrainTileset terrain = MineralSearchScenario.createWalkableTileset();
             Game sourceGame = createGame(gameData, terrain);
             Game targetGame = createGame(gameData, terrain);
@@ -219,7 +220,7 @@ final class ResourceAreasTest {
 
     @Test
     void update_should_not_count_a_unit_type_past_units_dat_as_a_building() throws Exception {
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             TerrainTileset terrain = MineralSearchScenario.createWalkableTileset();
             Game game = createGame(gameData, terrain);
             ResourceAreas areas = new ResourceAreas(game, terrain);
@@ -238,7 +239,7 @@ final class ResourceAreasTest {
 
     @Test
     void resource_areas_ignore_capture_padding_and_reject_out_of_bounds_updates() throws IOException {
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             ReplayFile replay = ReplayFile.parse(Files.readAllBytes(GameTestResources.getPath(GameTestResources.REPLAY_ZVP_FIGHTING_SPIRIT)));
             byte[] mapData = replay.getMapData();
 

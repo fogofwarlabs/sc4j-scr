@@ -10,6 +10,7 @@ import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
 import org.fogofwarlabs.sc4j.scr.game.player.Player;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTypes;
+import org.fogofwarlabs.sc4j.scr.game.test.StateHashTestUtils;
 import org.fogofwarlabs.sc4j.scr.game.test.SystemSnapshotScenario;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
@@ -462,17 +463,17 @@ final class ScrRunningTriggerTest {
      * The snapshot writes the started bits of an execution apart from the record bytes, whose action flags may carry other started bits.
      */
     @Test
-    void compute_state_hash_should_be_equal_after_a_snapshot_read_of_a_started_action() throws IOException {
+    void contribute_state_hash_should_be_equal_after_a_snapshot_read_of_a_started_action() throws IOException {
         ScrRunningTrigger running = createContext(createPlayers(), OWNER).playerRecords[OWNER][0];
 
         running.startedActions = 1L << WAIT_ACTION;
 
-        int hash = running.computeStateHash(0);
+        long hash = StateHashTestUtils.compute(running::contributeStateHash);
 
         SystemSnapshotScenario.copySnapshot(new ExecutionPart(running), new ExecutionPart(running));
 
         Assertions.assertEquals(1L << WAIT_ACTION, running.startedActions);
-        Assertions.assertEquals(hash, running.computeStateHash(0));
+        Assertions.assertEquals(hash, StateHashTestUtils.compute(running::contributeStateHash));
     }
 
     @Test
@@ -482,35 +483,36 @@ final class ScrRunningTriggerTest {
 
         Assertions.assertTrue(masked.definition.getAction(SET_DEATHS_ACTION).isMasked());
         Assertions.assertFalse(unmasked.definition.getAction(SET_DEATHS_ACTION).isMasked());
-        Assertions.assertNotEquals(masked.computeStateHash(0), unmasked.computeStateHash(0));
+        Assertions.assertNotEquals(StateHashTestUtils.compute(masked::contributeStateHash),
+                                   StateHashTestUtils.compute(unmasked::contributeStateHash));
 
-        int hash = masked.computeStateHash(0);
+        long hash = StateHashTestUtils.compute(masked::contributeStateHash);
 
         SystemSnapshotScenario.copySnapshot(new ExecutionPart(masked), new ExecutionPart(masked));
 
         Assertions.assertTrue(masked.definition.getAction(SET_DEATHS_ACTION).isMasked());
-        Assertions.assertEquals(hash, masked.computeStateHash(0));
+        Assertions.assertEquals(hash, StateHashTestUtils.compute(masked::contributeStateHash));
     }
 
     @Test
-    void compute_state_hash_should_follow_the_written_record_bytes_and_the_player() throws IOException {
+    void contribute_state_hash_should_follow_the_written_record_bytes_and_the_player() throws IOException {
         ScrTriggerContext context = createContext(createPlayers(), OWNER);
         ScrRunningTrigger running = context.playerRecords[OWNER][0];
 
         running.writeByte(TriggerRecordCodec.FLAGS_OFFSET, TriggerFlags.EXECUTION_DISABLED);
         running.setDone(false);
 
-        int written = running.computeStateHash(0);
+        long written = StateHashTestUtils.compute(running::contributeStateHash);
 
         running.writeByte(TriggerRecordCodec.FLAGS_OFFSET, 0);
 
-        int writtenBack = running.computeStateHash(0);
+        long writtenBack = StateHashTestUtils.compute(running::contributeStateHash);
 
         Assertions.assertNotEquals(written, writtenBack);
 
         running.bind(context, OTHER_PLAYER);
 
-        Assertions.assertNotEquals(writtenBack, running.computeStateHash(0));
+        Assertions.assertNotEquals(writtenBack, StateHashTestUtils.compute(running::contributeStateHash));
 
         ScrRunningTrigger other = createContext(createPlayers(), OWNER).playerRecords[OWNER][0];
 
@@ -519,7 +521,7 @@ final class ScrRunningTriggerTest {
 
         SystemSnapshotScenario.copySnapshot(new ExecutionPart(other), new ExecutionPart(running));
 
-        Assertions.assertEquals(other.computeStateHash(0), running.computeStateHash(0));
+        Assertions.assertEquals(StateHashTestUtils.compute(other::contributeStateHash), StateHashTestUtils.compute(running::contributeStateHash));
     }
 
     @Test
@@ -542,7 +544,7 @@ final class ScrRunningTriggerTest {
         Assertions.assertTrue(target.isRecordBytesWritten());
         Assertions.assertTrue(target.isWaiting());
         Assertions.assertEquals(MINERALS + 1, target.definition.getAction(SET_RESOURCES_ACTION).getSecondaryOperand());
-        Assertions.assertEquals(written.computeStateHash(0), target.computeStateHash(0));
+        Assertions.assertEquals(StateHashTestUtils.compute(written::contributeStateHash), StateHashTestUtils.compute(target::contributeStateHash));
         Assertions.assertArrayEquals(SystemSnapshotScenario.captureSnapshot(new ExecutionPart(written)),
                                      SystemSnapshotScenario.captureSnapshot(new ExecutionPart(target)));
     }
@@ -559,7 +561,7 @@ final class ScrRunningTriggerTest {
         Assertions.assertArrayEquals(TriggerRecordCodec.exportRecord(source), TriggerRecordCodec.exportRecord(target));
         Assertions.assertFalse(target.isRecordBytesWritten());
         Assertions.assertTrue(target.definition.getAction(SET_DEATHS_ACTION).isMasked());
-        Assertions.assertEquals(source.computeStateHash(0), target.computeStateHash(0));
+        Assertions.assertEquals(StateHashTestUtils.compute(source::contributeStateHash), StateHashTestUtils.compute(target::contributeStateHash));
         Assertions.assertArrayEquals(SystemSnapshotScenario.captureSnapshot(new ExecutionPart(source)),
                                      SystemSnapshotScenario.captureSnapshot(new ExecutionPart(target)));
     }

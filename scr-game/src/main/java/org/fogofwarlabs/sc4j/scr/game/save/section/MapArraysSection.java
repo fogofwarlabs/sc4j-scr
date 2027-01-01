@@ -69,7 +69,7 @@ public final class MapArraysSection implements SaveSection {
         Game game = context.getGame();
         GameMap map = game.getMap();
         TerrainTileset tileset = readTileset(game);
-        int tileCount = map.getWidth() * map.getHeight();
+        int tileCount = map.getStoredTileCount();
         ByteBuffer tiles = createSavedArray(map, GameMap.SAVED_TILES, TILE_CAPACITY * Short.BYTES);
         ByteBuffer megatiles = createSavedArray(map, GameMap.SAVED_MEGATILES, TILE_CAPACITY * Short.BYTES);
         ByteBuffer flags = ByteBuffer.allocate(TILE_CAPACITY * Integer.BYTES).order(ByteOrder.LITTLE_ENDIAN);

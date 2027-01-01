@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.client.ui.menu;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.ScrDialog;
 import org.fogofwarlabs.sc4j.scr.client.ui.text.GluText;
@@ -40,7 +41,7 @@ final class OutcomeBoxTest {
 
     @Test
     void open_should_show_victory_draw_and_disconnected_boxes_per_game_mode() throws IOException {
-        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (CascStorage storage = CascStorage.open(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             ScrResourceProvider resources = ScrResourceProvider.borrow(storage);
             GluText controls = GluText.load(resources, "enUS", "RC3.json");
             OutcomeBox single = OutcomeBox.open(resources, true, false, false, false, controls::get);
@@ -74,7 +75,7 @@ final class OutcomeBoxTest {
 
     @Test
     void finished_replay_box_names_end_and_exits_replay() throws IOException {
-        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (CascStorage storage = CascStorage.open(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             ScrResourceProvider resources = ScrResourceProvider.borrow(storage);
             GluText glue = GluText.load(resources, "enUS");
             OutcomeBox box = OutcomeBox.openReplayFinished(resources, glue::get);

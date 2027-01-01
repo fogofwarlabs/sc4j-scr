@@ -4,6 +4,7 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.command.CommandInput;
 import org.fogofwarlabs.sc4j.engine.command.CommandRegistry;
 import org.fogofwarlabs.sc4j.engine.player.Player;
+import org.fogofwarlabs.sc4j.scr.data.color.ColorTables;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.*;
 import org.fogofwarlabs.sc4j.scr.game.order.UnitSelection;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
@@ -490,7 +491,8 @@ public final class ReplayCommandExecutor implements ReplayCommandHandler {
     /**
      * Applies Pause or Resume outside a multiplayer game and keeps the playback state from Pause to Resume. Each command that pauses or
      * resumes adds a notice without decrementing the initial pause count to the game's pause notices ({@link InterfaceLink#getPauseNotices()})
-     * and ends the local interface's cursor modes ({@link LocalInterfaceMode#leaveModes}).
+     * and ends the local interface's cursor modes ({@link LocalInterfaceMode#leaveModes}). A resume shows the palette
+     * ({@link ColorTables#showPalette}).
      *
      * @param game  the simulation state
      * @param slot  the issuing player slot
@@ -536,6 +538,7 @@ public final class ReplayCommandExecutor implements ReplayCommandHandler {
             playback.setPlaybackPaused(false);
         }
 
+        game.getInterfaceLink().getColorTables().showPalette();
         game.getInterfaceLink().getPauseNotices().add(new PauseNotice(slot, false, LiveGame.INITIAL_PAUSES));
         game.getInterfaceLink().getLocalInterfaceMode().leaveModes();
     }

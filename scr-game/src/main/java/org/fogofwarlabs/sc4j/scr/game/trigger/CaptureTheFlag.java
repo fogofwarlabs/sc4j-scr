@@ -4,6 +4,7 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.core.GameSettings;
 import org.fogofwarlabs.sc4j.scr.game.ability.DoodadOrders;
+import org.fogofwarlabs.sc4j.scr.game.ability.UnitRescue;
 import org.fogofwarlabs.sc4j.scr.game.ai.ComputerPlayerPhase;
 import org.fogofwarlabs.sc4j.scr.game.player.*;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
@@ -15,8 +16,8 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Creates the Capture the Flag beacons before the victory condition's triggers load. Marks the message line content unknown for the Flag
- * notices, which it does not write.
+ * Creates the Capture the Flag beacons before the victory condition's triggers load. Plays the sound of the Flag notices and marks the message
+ * line content unknown for their texts, which it does not write.
  * <p>
  * Players or teams are visited in descending order. Each owner uses its first worker to find a site near its start
  * location, then constructs and completes the race's beacon. Missing workers or sites leave that owner without a beacon;
@@ -106,7 +107,7 @@ public final class CaptureTheFlag {
     }
 
     /**
-     * Marks the message line content unknown for the Flag score notice, which is not written.
+     * Plays the sound of the Flag score notice and marks the message line content unknown for its text, which is not written.
      * <p>
      * Does nothing outside the Capture the Flag victory condition.
      *
@@ -118,7 +119,7 @@ public final class CaptureTheFlag {
     }
 
     /**
-     * Marks the message line content unknown for the taken Flag notice, which is not written.
+     * Plays the sound of the taken Flag notice and marks the message line content unknown for its text, which is not written.
      * <p>
      * Does nothing outside the Capture the Flag victory condition.
      *
@@ -139,6 +140,9 @@ public final class CaptureTheFlag {
         if (settings.getVictoryCondition() != VictoryCondition.CAPTURE_THE_FLAG.getValue()) {
             return;
         }
+
+        // Every machine hears the rescue sound of its console race.
+        this.game.getUnitSounds().playAtPosition(UnitRescue.RESCUE_SOUND + this.game.getGameContext().getConsoleRace(), 0, 0);
 
         String writer = "the localized Flag notice " + messageKey + " for Flag owner " + flagOwner;
 

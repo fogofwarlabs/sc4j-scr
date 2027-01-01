@@ -95,7 +95,7 @@ public final class UnitMovementState {
      */
     public static final @NotNull ColumnKey<IntColumn> PATH_INDEX_COLUMN = ColumnKey.ofInt("pathIndex", -1, ColumnReset.KEEP);
     /**
-     * The unit pool columns of the movement state, in the order the SC:R unit hash mixes them ({@link Unit#computeStateHash(long)}).
+     * The unit pool columns of the movement state, in registration order.
      */
     public static final @NotNull List<@NotNull ColumnKey<?>> COLUMNS = List.of(
             SPEED_INCREASE_COLUMN, SPEED_DECREASE_COLUMN, FLINGY_TYPE_COLUMN, MOVEMENT_STATE_COLUMN, MOVEMENT_DESTINATION_COUNTDOWN_COLUMN,

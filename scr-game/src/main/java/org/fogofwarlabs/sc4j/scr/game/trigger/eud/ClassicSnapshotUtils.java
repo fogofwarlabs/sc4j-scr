@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.trigger.eud;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.jetbrains.annotations.NotNull;
@@ -12,14 +13,9 @@ import java.util.function.IntPredicate;
 /**
  * Writes and reads the sparse state of EUD regions in state snapshots: the shadows whose flags are set and the nonzero values of zero-initialized
  * storage, each as their indices followed by their values. The same values enter the state hash of a region
- * ({@link ClassicRegion#computeStateHash}).
+ * ({@link ClassicRegion#contributeStateHash}).
  */
 public final class ClassicSnapshotUtils {
-    /**
-     * The multiplier that combines state values into a hash.
-     */
-    private static final int HASH_MULTIPLIER = 31;
-
     /**
      * Writes the shadows whose flags are set: their indices, then their values.
      *
@@ -122,70 +118,67 @@ public final class ClassicSnapshotUtils {
     }
 
     /**
-     * Adds the shadows whose flags are set, as {@link #writeShadows} writes them, to a diagnostic hash: the index and value of each, then their
+     * Mixes the shadows whose flags are set, as {@link #writeShadows} writes them, into the state hash: the index and value of each, then their
      * count.
      *
-     * @param hash   the hash so far
+     * @param hash   the hash being computed
      * @param values the shadow values, read only where the flag is set
      * @param set    the flags of the shadows, as long as the values
-     * @return the hash with the set shadows mixed in
      */
-    public static int computeShadowsHash(int hash, int @NotNull [] values, boolean @NotNull [] set) {
+    public static void contributeShadowsHash(@NotNull StateHash hash, int @NotNull [] values, boolean @NotNull [] set) {
         int count = 0;
 
         for (int index = 0; index < set.length; index++) {
             if (set[index]) {
-                hash = HASH_MULTIPLIER * hash + index;
-                hash = HASH_MULTIPLIER * hash + values[index];
+                hash.mix(index);
+                hash.mix(values[index]);
                 count++;
             }
         }
 
-        return HASH_MULTIPLIER * hash + count;
+        hash.mix(count);
     }
 
     /**
-     * Adds the nonzero values of zero-initialized storage, as {@link #writeNonZero(StateSnapshotWriter, int[])} writes them, to a diagnostic hash:
+     * Mixes the nonzero values of zero-initialized storage, as {@link #writeNonZero(StateSnapshotWriter, int[])} writes them, into the state hash:
      * the index and value of each, then their count.
      *
-     * @param hash   the hash so far
+     * @param hash   the hash being computed
      * @param values the storage
-     * @return the hash with the nonzero values mixed in
      */
-    public static int computeNonZeroHash(int hash, int @NotNull [] values) {
+    public static void contributeNonZeroHash(@NotNull StateHash hash, int @NotNull [] values) {
         int count = 0;
 
         for (int index = 0; index < values.length; index++) {
             if (values[index] != 0) {
-                hash = HASH_MULTIPLIER * hash + index;
-                hash = HASH_MULTIPLIER * hash + values[index];
+                hash.mix(index);
+                hash.mix(values[index]);
                 count++;
             }
         }
 
-        return HASH_MULTIPLIER * hash + count;
+        hash.mix(count);
     }
 
     /**
-     * Adds the nonzero bytes of zero-initialized storage, as {@link #writeNonZero(StateSnapshotWriter, byte[])} writes them, to a diagnostic hash:
+     * Mixes the nonzero bytes of zero-initialized storage, as {@link #writeNonZero(StateSnapshotWriter, byte[])} writes them, into the state hash:
      * the index and byte of each, then their count.
      *
-     * @param hash   the hash so far
+     * @param hash   the hash being computed
      * @param values the storage
-     * @return the hash with the nonzero bytes mixed in
      */
-    public static int computeNonZeroHash(int hash, byte @NotNull [] values) {
+    public static void contributeNonZeroHash(@NotNull StateHash hash, byte @NotNull [] values) {
         int count = 0;
 
         for (int index = 0; index < values.length; index++) {
             if (values[index] != 0) {
-                hash = HASH_MULTIPLIER * hash + index;
-                hash = HASH_MULTIPLIER * hash + values[index];
+                hash.mix(index);
+                hash.mix(values[index]);
                 count++;
             }
         }
 
-        return HASH_MULTIPLIER * hash + count;
+        hash.mix(count);
     }
 
     /**
@@ -193,7 +186,7 @@ public final class ClassicSnapshotUtils {
      *
      * @param writer   the writer of the snapshot
      * @param values   the values
-     * @param selected tells whether the value at an index is written
+     * @param selected returns whether the value at an index is written
      */
     private static void writeSelected(@NotNull StateSnapshotWriter writer, int @NotNull [] values, @NotNull IntPredicate selected) {
         int count = 0;

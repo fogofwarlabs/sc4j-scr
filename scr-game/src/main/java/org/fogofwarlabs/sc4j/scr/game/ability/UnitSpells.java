@@ -26,7 +26,6 @@ import org.fogofwarlabs.sc4j.scr.game.player.Player;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.presentation.CommandErrorEvents;
 import org.fogofwarlabs.sc4j.scr.game.production.UnitMorphing;
-import org.fogofwarlabs.sc4j.scr.game.production.UnitResearch;
 import org.fogofwarlabs.sc4j.scr.game.resource.UnitHarvesting;
 import org.fogofwarlabs.sc4j.scr.game.sprite.Sprite;
 import org.fogofwarlabs.sc4j.scr.game.sprite.SpriteEffect;
@@ -538,7 +537,9 @@ public final class UnitSpells {
         }
 
         this.game.getIscriptExecutor().runToIdle(unit, instructionLimit);
+        this.game.getInterfaceLink().deselectFromGroup(unit);
         UnitMorphing.writeButtonSet(this.game.requireGameData().getUnitTypes(), unit, ButtonSetIds.EMPTY);
+        this.game.getInterfaceLink().requestDisplayRefresh();
     }
 
     /**
@@ -653,7 +654,7 @@ public final class UnitSpells {
     }
 
     private int getEnergyCost(int technology) {
-        return this.game.requireGameData().getTechTypes().getEnergyCost(technology) << FIXED_POINT_FRACTION_BITS;
+        return UnitEnergy.getTechnologyCost(this.game.requireGameData(), technology);
     }
 
 
@@ -700,8 +701,9 @@ public final class UnitSpells {
         ScrOrderTypeView orders = this.game.requireGameData().getOrderTypes();
         int order = unit.getPrimaryOrder();
         int technology = orders.getTechnology(order);
+        int cost = this.getEnergyCost(technology);
 
-        if (technology != UnitResearch.NO_TECHNOLOGY && !this.game.getUnitEnergy().hasEnergy(unit, this.getEnergyCost(technology))) {
+        if (!this.game.getUnitEnergy().hasEnergy(unit, cost)) {
             this.game.getInterfaceLink().getCommandErrorEvents().raiseNotEnoughEnergy(this.game, unit);
             this.game.getOrders().finishOrder(unit, instructionLimit);
 
@@ -735,10 +737,7 @@ public final class UnitSpells {
                     return;
                 }
 
-                if (technology != UnitResearch.NO_TECHNOLOGY) {
-                    this.game.getUnitEnergy().spend(unit, this.getEnergyCost(technology));
-                }
-
+                this.game.getUnitEnergy().spend(unit, cost);
                 this.reportSpellCast(unit, technology, target, unit.getOrderTargetX(), unit.getOrderTargetY());
 
                 int cooldown = this.game.getUnitAttack().getModifiedCooldown(unit, weapon) +
@@ -1559,6 +1558,7 @@ public final class UnitSpells {
                 if (target != null && target.getPrimaryOrder() != ScrOrderIds.DIE) {
                     this.game.getUnitSounds().play(SoundIds.QUEEN_PARASITE, target);
                     target.setParasiteFlags(target.getParasiteFlags() | 1 << owner);
+                    this.game.getInterfaceLink().requestDisplayRefresh();
                 }
             }
             case WeaponHitTypes.BROODLINGS -> {
@@ -1857,6 +1857,8 @@ public final class UnitSpells {
         if (target.getAcidSporeCount() != 0) {
             this.removeAcidSpores(target);
         }
+
+        this.game.getInterfaceLink().requestDisplayRefresh();
     }
 
     private void blind(@NotNull Unit target, int owner, int instructionLimit) {
@@ -1867,6 +1869,7 @@ public final class UnitSpells {
         }
 
         target.setBlindnessState(target.getBlindnessState() | 1 << owner);
+        this.game.getInterfaceLink().requestDisplayRefresh();
         this.game.getUnitSounds().play(SoundIds.MEDIC_OPTICAL_FLARE, target);
         this.createTopImage(target, ImageIds.OPTICAL_FLARE_HIT_SMALL + this.getSpriteSize(target), instructionLimit);
         this.game.setUpdateTilesCountdown(BLINDNESS_TILE_UPDATE_DELAY);
@@ -2085,6 +2088,7 @@ public final class UnitSpells {
     private void restoreButtonSet(@NotNull Unit unit) {
         if (!UnitOrderEligibility.isDisabled(unit)) {
             UnitMorphing.writeButtonSet(this.game.requireGameData().getUnitTypes(), unit, this.game.requireGameData().getButtonSet(unit.getUnitId()));
+            this.game.getInterfaceLink().requestDisplayRefresh();
         }
     }
 
@@ -2443,11 +2447,11 @@ public final class UnitSpells {
         ScrUnitTypeView units = this.game.requireGameData().getUnitTypes();
         int horizontal = UnitPositioning.clampCoordinate(positionX,
                                                          units.getDimensionLeft(type), units.getDimensionRight(type),
-                                                         this.game.getMap().getWidth() * TerrainTileset.TILE_SIZE,
+                                                         this.game.getMap().getPixelWidth(),
                                                          0);
         int vertical = UnitPositioning.clampCoordinate(positionY,
                                                        units.getDimensionUp(type), units.getDimensionDown(type),
-                                                       this.game.getMap().getHeight() * TerrainTileset.TILE_SIZE,
+                                                       this.game.getMap().getPixelHeight(),
                                                        UnitPositioning.MAP_BOTTOM_MARGIN);
         UnitCreationContext context = this.game.getUnitSystem().requireUnitCreationContext();
         Unit unit = this.game.getUnitStorageConstructor().create(context,

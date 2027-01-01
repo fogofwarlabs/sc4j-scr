@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.client.ui.command;
 
+import org.fogofwarlabs.sc4j.engine.simulation.StatePart;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.Arrays;
@@ -12,7 +13,7 @@ import java.util.function.IntUnaryOperator;
  * hotkey pressed while another timer is pending stays pressed until it is pressed again. A press ends without activation when a card refresh
  * changes the icon of its slot. A mouse release activates a button only while its press is kept and the pointer is over the button.
  */
-public final class HotkeyPress {
+public final class HotkeyPress implements StatePart {
     /**
      * The hotkey release delay in milliseconds.
      */
@@ -178,5 +179,37 @@ public final class HotkeyPress {
         Arrays.fill(this.pressed, false);
 
         this.timerSlot = -1;
+    }
+
+    /**
+     * Saves the current values, between two ticks.
+     * <p>
+     * Saves the pressed buttons and the release timer with its deadline.
+     *
+     * @return the saved values
+     */
+    @Override
+    public StatePart.@NotNull SavedValues saveValues() {
+        boolean[] savedPressed = this.pressed.clone();
+        int[] savedCancellations = this.pressCancellations.clone();
+
+        int savedMouseSlot = this.mouseSlot;
+        int savedMouseCancellations = this.mouseCancellations;
+
+        int savedTimerSlot = this.timerSlot;
+        long savedDeadline = this.deadline;
+        boolean savedTimerQueued = this.timerQueued;
+
+        return () -> {
+            System.arraycopy(savedPressed, 0, this.pressed, 0, savedPressed.length);
+            System.arraycopy(savedCancellations, 0, this.pressCancellations, 0, savedCancellations.length);
+
+            this.mouseSlot          = savedMouseSlot;
+            this.mouseCancellations = savedMouseCancellations;
+
+            this.timerSlot   = savedTimerSlot;
+            this.deadline    = savedDeadline;
+            this.timerQueued = savedTimerQueued;
+        };
     }
 }

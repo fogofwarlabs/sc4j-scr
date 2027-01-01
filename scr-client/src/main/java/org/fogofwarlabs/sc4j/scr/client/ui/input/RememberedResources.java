@@ -132,7 +132,7 @@ public final class RememberedResources implements PlacementResult.Memory {
             SpriteEffect entry = remembered.getSpriteEffect(index);
             Sprite sprite = entry.getSprite();
 
-            if (sprite.getSpriteTypeId() != SpriteIds.VESPENE_GEYSER || !UnitPicker.canBeSelected(UnitPicker.getRememberedBuildingType(entry))) {
+            if (sprite.getSpriteTypeId() != SpriteIds.VESPENE_GEYSER || !UnitPicker.canBeSelected(entry.getRememberedUnitTypeId())) {
                 continue;
             }
 

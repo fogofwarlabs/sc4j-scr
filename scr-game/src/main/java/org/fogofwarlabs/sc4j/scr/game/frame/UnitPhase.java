@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.frame;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
@@ -92,10 +93,6 @@ public final class UnitPhase {
      * The number of fractional bits of a fixed-point position.
      */
     private static final int FIXED_POINT_FRACTION_BITS = 8;
-    /**
-     * The multiplier of the diagnostic state hash.
-     */
-    private static final int HASH_MULTIPLIER = 31;
 
     /**
      * Holds the order redistribution timers, the interceptor status and the Lurker hit history of the unit phase.
@@ -277,30 +274,27 @@ public final class UnitPhase {
 
         /**
          * Mixes the redistribution timers, the interceptor status, the Lurker hit window and count, whether the Lurker hit history exists and the
-         * pool slots of its pairs into a diagnostic hash.
+         * pool slots of its pairs into the state hash.
          *
-         * @param hash the preceding diagnostic hash
-         * @return the hash including these values
+         * @param hash the hash being computed
          */
-        public int computeStateHash(int hash) {
-            hash = HASH_MULTIPLIER * hash + this.primaryRedistributionTimer;
-            hash = HASH_MULTIPLIER * hash + this.secondaryRedistributionTimer;
-            hash = HASH_MULTIPLIER * hash + this.interceptorStatusProcessed;
-            hash = HASH_MULTIPLIER * hash + this.lurkerHitWindowIndex;
-            hash = HASH_MULTIPLIER * hash + this.lurkerHitCount;
-            hash = HASH_MULTIPLIER * hash + (this.lurkerHitSources == null ? 0 : 1);
+        public void contributeStateHash(@NotNull StateHash hash) {
+            hash.mix(this.primaryRedistributionTimer);
+            hash.mix(this.secondaryRedistributionTimer);
+            hash.mix(this.interceptorStatusProcessed);
+            hash.mix(this.lurkerHitWindowIndex);
+            hash.mix(this.lurkerHitCount);
+            hash.mixBoolean(this.lurkerHitSources != null);
 
             if (this.lurkerHitSources != null) {
                 for (int index = 0; index < this.lurkerHitSources.length; index++) {
                     Unit source = this.lurkerHitSources[index];
                     Unit target = this.lurkerHitTargets[index];
 
-                    hash = HASH_MULTIPLIER * hash + (source == null ? 0 : source.getIndex());
-                    hash = HASH_MULTIPLIER * hash + (target == null ? 0 : target.getIndex());
+                    hash.mix(source == null ? 0 : source.getIndex());
+                    hash.mix(target == null ? 0 : target.getIndex());
                 }
             }
-
-            return hash;
         }
     }
 

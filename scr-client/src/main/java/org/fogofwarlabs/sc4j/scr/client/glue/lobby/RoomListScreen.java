@@ -14,8 +14,8 @@ import org.fogofwarlabs.sc4j.beaconlink.chat.CommunityText;
 import org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition;
 import org.fogofwarlabs.sc4j.engine.client.ui.definition.DialogDefinition;
 import org.fogofwarlabs.sc4j.net.LatencyClass;
+import org.fogofwarlabs.sc4j.net.NetworkAddress;
 import org.fogofwarlabs.sc4j.net.discovery.FoundRoom;
-import org.fogofwarlabs.sc4j.net.discovery.JoinRefusal;
 import org.fogofwarlabs.sc4j.net.discovery.RoomDescription;
 import org.fogofwarlabs.sc4j.scr.client.glue.*;
 import org.fogofwarlabs.sc4j.scr.client.glue.popup.GlueEditPopup;
@@ -34,7 +34,6 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
-import java.net.InetSocketAddress;
 import java.util.*;
 
 /**
@@ -220,7 +219,6 @@ public final class RoomListScreen extends GlueScreen {
 
     private static final @NotNull String NETWORK_ERROR_KEY = "gameNETWORKERROR";
     private static final @NotNull String PASSWORD_KEY = "bnet118_legacyFlow_password";
-    private static final @NotNull String WRONG_PASSWORD_KEY = "bnet_joinGame_error_invalidPassword";
 
     /**
      * The password a private room's join asks for, at most as long as the create game page's.
@@ -589,7 +587,7 @@ public final class RoomListScreen extends GlueScreen {
             return "";
         }
 
-        PlayerPresence host = session.getCommunity().getPresence(participant.getPlayer());
+        PlayerPresence host = session.getCommunity().findPresence(participant.getPlayer());
 
         return host == null ? "" : host.getTaggedName();
     }
@@ -601,10 +599,10 @@ public final class RoomListScreen extends GlueScreen {
     private @NotNull String describeMod(RoomFilter.@NotNull Entry entry) {
         Locale locale = this.getContext().getTextLocale();
         FoundRoom<LinkParticipant> room = entry.getRoom();
-        SessionIdentity identity = room.getIdentity();
+        SessionIdentity identity = room.findIdentity();
         String mod = identity == null ? CommunityText.UNKNOWN.get(locale) : identity.getModId() + MOD_SEPARATOR + identity.getModVersion();
 
-        return room.getJoinRefusal() == null ? mod : mod + ROOM_NOTE_SEPARATOR + CommunityText.OTHER_VERSION.get(locale);
+        return room.findJoinRefusal() == null ? mod : mod + ROOM_NOTE_SEPARATOR + CommunityText.OTHER_VERSION.get(locale);
     }
 
     private void updateJoin() {
@@ -789,7 +787,7 @@ public final class RoomListScreen extends GlueScreen {
             return;
         }
 
-        InetSocketAddress address = BeaconLinkProvider.getAddress(selected.getRoom().getHost());
+        NetworkAddress address = BeaconLinkProvider.getAddress(selected.getRoom().getHost());
         ListedGame game = null;
 
         for (ListedGame listedGame : client.getGames()) {
@@ -823,10 +821,7 @@ public final class RoomListScreen extends GlueScreen {
             this.joining = false;
             this.updateJoin();
 
-            boolean wrongPassword = client.getNetwork().getJoinRefusal() == JoinRefusal.WRONG_PASSWORD;
-
-            this.showError(wrongPassword ? glueContext.getGluText().get(WRONG_PASSWORD_KEY)
-                                         : GameListScreen.getJoinFailureText(glueContext, client));
+            this.showError(GameListScreen.getJoinFailureText(glueContext, client));
         }
     }
 
@@ -1345,7 +1340,7 @@ public final class RoomListScreen extends GlueScreen {
     }
 
     /**
-     * Closes the open popup and releases the screen's timers, text input and videos.
+     * Closes the open popup and releases the screen's timers and videos.
      * <p>
      * Detaches the screen's log from the chat first; the chat keeps listening and the player stays in the channel.
      */

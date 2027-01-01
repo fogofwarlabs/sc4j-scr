@@ -34,9 +34,21 @@ public final class ReplayHeaderBuilder {
      */
     public static final int CAMPAIGN_MISSION_OFFSET = 5;
     /**
+     * The offset of the start command ID BYTE of a network game, {@code 0} outside one.
+     */
+    public static final int START_COMMAND_OFFSET = 7;
+    /**
      * The offset of the seed DWORD.
      */
     public static final int SEED_OFFSET = 8;
+    /**
+     * The offset of the eight player BYTEs of a network game's start command, {@code 0} outside one.
+     */
+    public static final int START_SLOTS_OFFSET = 0x0C;
+    /**
+     * The number of player BYTEs of the start command.
+     */
+    public static final int START_SLOT_COUNT = 8;
     private static final int HOST_NAME_OFFSET = 0x18;
     /**
      * The host name buffer, terminator included.
@@ -62,9 +74,15 @@ public final class ReplayHeaderBuilder {
      * The offset of the game subtype WORD.
      */
     public static final int GAME_SUBTYPE_OFFSET = 0x3E;
-    private static final int TURN_RATE_OFFSET = 0x40;
+    /**
+     * The offset of the turn rate DWORD.
+     */
+    public static final int TURN_RATE_OFFSET = 0x40;
     private static final int TILESET_OFFSET = 0x44;
-    private static final int SAVED_FLAG_OFFSET = 0x46;
+    /**
+     * The offset of the game information BYTE that is set in a written replay.
+     */
+    public static final int SAVED_FLAG_OFFSET = 0x46;
     private static final int COMPUTER_COUNT_OFFSET = 0x47;
     /**
      * The offset of the game name buffer.
@@ -80,7 +98,7 @@ public final class ReplayHeaderBuilder {
     /**
      * The offset of the game options block; it starts with the type and subtype WORDs.
      */
-    private static final int GAME_OPTIONS_OFFSET = 0x81;
+    public static final int GAME_OPTIONS_OFFSET = 0x81;
     /**
      * The size of the game options block.
      */
@@ -219,6 +237,21 @@ public final class ReplayHeaderBuilder {
      */
     public @NotNull ReplayHeaderBuilder setSeed(int seed) {
         LittleEndianUtils.writeInt32(this.data, SEED_OFFSET, seed);
+
+        return this;
+    }
+
+    /**
+     * Sets the start command of a network game: its ID and its player BYTEs; the seed between them is set by {@link #setSeed}.
+     *
+     * @param commandId the command ID
+     * @param slots     the saved slot of the player in each of the eight lobby slots, {@code 8} for none
+     * @return this instance for chaining
+     */
+    public @NotNull ReplayHeaderBuilder setStartCommand(int commandId, byte @NotNull [] slots) {
+        this.data[START_COMMAND_OFFSET] = (byte) commandId;
+
+        System.arraycopy(slots, 0, this.data, START_SLOTS_OFFSET, START_SLOT_COUNT);
 
         return this;
     }

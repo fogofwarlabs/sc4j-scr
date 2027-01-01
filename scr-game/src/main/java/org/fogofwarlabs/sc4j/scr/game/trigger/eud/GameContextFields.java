@@ -2,12 +2,12 @@ package org.fogofwarlabs.sc4j.scr.game.trigger.eud;
 
 import org.fogofwarlabs.sc4j.base.binary.LittleEndianUtils;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
 import org.fogofwarlabs.sc4j.scr.data.format.dat.UnitsDat;
 import org.fogofwarlabs.sc4j.scr.game.player.*;
 import org.fogofwarlabs.sc4j.scr.game.state.ContextExpansion;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameContext;
+import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerContext;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.LocalView;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -17,9 +17,9 @@ import java.util.List;
 /**
  * Serves game-context bytes through live simulation owners, game-start snapshots and retained context storage.
  * Frame, tileset, unit availability, expansion ({@link ContextExpansion}), pauses and start locations remain live.
- * Local player, lobby types, races, colours, forces, the active player count, the console race and the single-player byte are captured
- * once. Colour rows use their current owner; local alert bytes are delegated to {@link LocalView}. Other bytes retain their stored values,
- * among them the local relation table, which the selection images rebuild ({@link GameContext#getLocalRelation}).
+ * Local player, lobby types, races, colours, forces and the single-player byte are captured once. Colour rows use their current owner; local
+ * alert bytes are delegated to {@link LocalView}. Other bytes retain their stored values, among them the values of the local player that
+ * {@link GameContext} reads there.
  */
 final class GameContextFields {
     private static final int FIRST_OFFSET = GameStructureView.LOCAL_PLAYER_OFFSET;
@@ -49,7 +49,7 @@ final class GameContextFields {
     private static final int WORD_MASK = 0xFFFF;
 
     /**
-     * Tells whether this class serves a byte of the game-data block.
+     * Returns whether this class serves a byte of the game-data block.
      *
      * @param offset a game-context offset
      * @return {@code true} if this class serves the byte, {@code false} otherwise
@@ -66,18 +66,34 @@ final class GameContextFields {
                offset >= GameStructureView.EXPANSION_OFFSET && offset < CONTEXT_END;
     }
 
+    /**
+     * Creates a {@link GameContextFields} instance without changing the world: over a copy of its context storage, into which the game-start
+     * snapshots are stored if the world has none, and over colour rows that the world does not store ({@link PlayerTable#readPlayerColorRows()}).
+     *
+     * @param world the world
+     * @return the created {@link GameContextFields} instance
+     * @throws UnsupportedOperationException if a player colour lies outside the remapping tables
+     */
+    static @NotNull GameContextFields createTemporary(@NotNull Game world) {
+        GameContextFields fields = new GameContextFields(world, new byte[GameContext.CONTEXT_SIZE]);
+
+        fields.refresh();
+
+        return fields;
+    }
+
 
     private final @NotNull Game world;
     /**
-     * The world's context storage ({@link GameContext#getContextStorage()}), indexed by context offset.
+     * The world's context storage ({@link GameContext#getContextStorage()}) or a copy of it ({@link #createTemporary}), indexed by context offset.
      */
     private final byte @NotNull [] storage;
 
-    private final @Nullable PlayerColorRows colorRows;
+    private @Nullable PlayerColorRows colorRows;
 
     /**
-     * Creates a {@link GameContextFields} instance over the world's context storage; the first one of a game takes the
-     * game-start snapshots. A failed snapshot keeps its preceding writes and remains retryable.
+     * Creates a {@link GameContextFields} instance over the world's context storage; the first one of a game stores
+     * the game-start snapshots. A failed snapshot keeps its preceding writes and remains retryable.
      *
      * @param world       the world
      * @param localPlayer the local player, or {@code -1} when unknown
@@ -107,9 +123,52 @@ final class GameContextFields {
         }
     }
 
+    private GameContextFields(@NotNull Game world, byte @NotNull [] storage) {
+        this.world   = world;
+        this.storage = storage;
+
+        this.colorRows = null;
+    }
+
     /**
-     * Stores the game-start snapshots into the world's context storage, once per game: the local player, the player types,
-     * races, colours, forces, the active player count, the console race and the single-player byte.
+     * @return the context storage the fields are served from, shared and mutable
+     */
+    byte @NotNull [] getStorage() {
+        return this.storage;
+    }
+
+
+    /**
+     * Updates temporary fields ({@link #createTemporary}) with the current context storage and colour rows of the world.
+     *
+     * @throws UnsupportedOperationException if a player colour lies outside the remapping tables
+     */
+    void refresh() {
+        Game world = this.world;
+        ScrTriggerContext triggers = world.getTriggerContext();
+
+        System.arraycopy(world.getGameContext().getContextStorage(), 0, this.storage, 0, this.storage.length);
+
+        if (!world.getGameContext().hasContextSnapshots()) {
+            this.takeSnapshots(triggers == null ? -1 : triggers.getSessionPlayer());
+        }
+
+        if (world.getGameData() == null) {
+            return;
+        }
+
+        PlayerColorRows rows = world.getPlayerTable().readPlayerColorRows();
+
+        if (rows == null) {
+            throw Exceptions.newUnsupportedOperationException("A player color lies outside the remapping tables.");
+        }
+
+        this.colorRows = rows;
+    }
+
+    /**
+     * Stores the game-start snapshots into the context storage: the local player, the player types, races, colours, forces and the single-player
+     * byte.
      *
      * @param localPlayer the local player, or {@code -1} when unknown
      */
@@ -117,7 +176,6 @@ final class GameContextFields {
         Game world = this.world;
         byte[] lobbyTypes = world.getGameContext().getLobbyTypes();
         byte[] lobbyRaces = world.getGameContext().getLobbyRaces();
-        int activePlayers = 0;
 
         // The game start copies the local lobby slot and the player table's types and races before the start placement: a
         // network game's lobby, otherwise the final records, which a single-player lobby keeps in place.
@@ -136,13 +194,7 @@ final class GameContextFields {
             this.writeDword(GameStructureView.PLAYER_COLORS_OFFSET + player * Integer.BYTES, record.getColor());
 
             this.storage[GameStructureView.PLAYER_FORCES_OFFSET + player] = (byte) (record.getType() == PlayerTypes.NONE ? 0 : record.getTeam() + 1);
-
-            if (record.getType() == PlayerTypes.HUMAN) {
-                activePlayers++;
-            }
         }
-
-        this.storage[GameStructureView.ACTIVE_PLAYER_COUNT_OFFSET] = (byte) activePlayers;
 
         // The forces and force flags the game started with.
         byte[] forces = world.getGameContext().getForceSnapshot();
@@ -151,25 +203,8 @@ final class GameContextFields {
             System.arraycopy(forces, 0, this.storage, GameStructureView.PLAYER_FORCES_OFFSET, forces.length);
         }
 
-        this.storage[GameStructureView.CONSOLE_RACE_OFFSET] = (byte) this.findConsoleRace();
         // A network game, a replay and an observer store 0.
         this.storage[GameStructureView.SINGLE_PLAYER_OFFSET] = (byte) (lobbyTypes == null && !world.getLocalVision().isReplayOrObserver() ? 1 : 0);
-    }
-
-    /**
-     * Finds the console race of the game start: Terran for a replay or an observer, otherwise the stored race of the local
-     * player.
-     *
-     * @return the console race
-     */
-    private int findConsoleRace() {
-        int localPlayer = LittleEndianUtils.readInt32(this.storage, GameStructureView.LOCAL_PLAYER_OFFSET);
-
-        if (this.world.getLocalVision().isReplayOrObserver() || localPlayer < 0 || localPlayer >= PlayerTable.PLAYER_SLOTS) {
-            return ScrRaceIds.TERRAN;
-        }
-
-        return this.storage[GameStructureView.PLAYER_RACES_OFFSET + localPlayer] & BYTE_MASK;
     }
 
     /**

@@ -853,6 +853,7 @@ public final class UnitHarvesting {
 
         worker.setCarryingFlags(0);
         worker.setCarriedResourceAmount(0);
+        this.game.getInterfaceLink().requestDisplayRefresh();
 
         if (target.getUnitId() >= ScrUnitIds.ZERG_HATCHERY && target.getUnitId() <= ScrUnitIds.ZERG_HIVE) {
             Sprite depotSprite = target.requireSprite();

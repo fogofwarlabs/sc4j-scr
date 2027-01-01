@@ -13,9 +13,9 @@ public final class ScrFrameProperties {
     public static final @NotNull FrameProperty<Integer> FLAGS = new FrameProperty<>("flags", Integer.class, 0);
 
     /**
-     * The frame flag of a frame placed by its offset in the anim canvas.
+     * The frame flag of a frame placed by its offset in the anim canvas ({@link #isCanvasPlaced}).
      */
-    private static final int CANVAS_PLACED = 1;
+    public static final int CANVAS_PLACED = 1;
     /**
      * The frame flag of a frame without lighting data.
      */

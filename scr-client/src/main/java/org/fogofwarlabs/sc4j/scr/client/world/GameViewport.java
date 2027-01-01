@@ -481,6 +481,27 @@ public final class GameViewport implements InterfaceTransform {
     }
 
     /**
+     * Converts a game-surface column to a screen column, the inverse of {@link #toSurfaceX}. The counterpart of {@link #surfaceToScreenY}, whose
+     * rows start at the game view's top edge; the columns are those of the interface ({@link #toScreenX}).
+     *
+     * @param surfaceX the surface x
+     * @return the screen x
+     */
+    public float surfaceToScreenX(float surfaceX) {
+        return this.toScreenX(surfaceX);
+    }
+
+    /**
+     * Converts a game-surface row to a screen row, the inverse of {@link #toSurfaceY}.
+     *
+     * @param surfaceY the surface y
+     * @return the screen y
+     */
+    public float surfaceToScreenY(float surfaceY) {
+        return this.extension == 0 ? this.interfaceTop + surfaceY * this.scale : surfaceY * this.scale;
+    }
+
+    /**
      * Recomputes the fitted interface, game columns and play rows from the retained window and console state; nothing before the window is set.
      */
     private void recompute() {

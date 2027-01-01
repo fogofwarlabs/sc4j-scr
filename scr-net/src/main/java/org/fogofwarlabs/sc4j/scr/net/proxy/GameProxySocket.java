@@ -3,6 +3,9 @@ package org.fogofwarlabs.sc4j.scr.net.proxy;
 import org.fogofwarlabs.sc4j.base.binary.LittleEndianUtils;
 import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.net.DatagramLink;
+import org.fogofwarlabs.sc4j.net.NetworkAddress;
+import org.fogofwarlabs.sc4j.net.access.NetworkAccess;
+import org.fogofwarlabs.sc4j.net.udp.EndpointSettings;
 import org.fogofwarlabs.sc4j.net.udp.UdpDatagramEndpoint;
 import org.fogofwarlabs.sc4j.scr.net.provider.ProviderPacket;
 import org.fogofwarlabs.sc4j.scr.net.provider.ProviderSession;
@@ -11,9 +14,6 @@ import org.jetbrains.annotations.NotNull;
 
 import java.io.Closeable;
 import java.io.IOException;
-import java.net.InetAddress;
-import java.net.InetSocketAddress;
-import java.net.UnknownHostException;
 import java.nio.ByteBuffer;
 import java.security.SecureRandom;
 import java.time.Instant;
@@ -66,15 +66,17 @@ public final class GameProxySocket implements ProviderSession.Transport, AutoClo
     }
 
     /**
-     * Creates a {@link GameProxySocket} instance bound to a UDP port on every IPv4 interface: an engine UDP endpoint
-     * ({@link UdpDatagramEndpoint}) whose system buffers keep the datagrams that arrive between two polls.
+     * Creates a {@link GameProxySocket} instance bound to a local IPv4 address: an engine UDP endpoint ({@link UdpDatagramEndpoint}) whose
+     * system buffers keep the datagrams that arrive between two polls.
      *
-     * @param port the local port, {@link #GAME_PORT} for a game, {@code 0} for any free port
+     * @param network the network of the run
+     * @param address the local address, of one interface or of every interface ({@link NetworkAddress#ofEveryInterface}), with the port {@link #GAME_PORT} for a game or {@code 0} for any free port
      * @return the created {@link GameProxySocket} instance
-     * @throws IOException if the port cannot be bound
+     * @throws IOException if the address cannot be bound
      */
-    public static @NotNull GameProxySocket open(int port) throws IOException {
-        UdpDatagramEndpoint endpoint = UdpDatagramEndpoint.open(new InetSocketAddress(port), MAXIMUM_DATAGRAM);
+    public static @NotNull GameProxySocket open(@NotNull NetworkAccess network, @NotNull NetworkAddress address) throws IOException {
+        EndpointSettings settings = new EndpointSettings.Builder(address).setMaximumDatagramLength(MAXIMUM_DATAGRAM).build();
+        UdpDatagramEndpoint endpoint = network.openEndpoint(settings);
 
         return open(endpoint, endpoint.getLocalAddress().getPort());
     }
@@ -86,7 +88,7 @@ public final class GameProxySocket implements ProviderSession.Transport, AutoClo
      * @param localPort the port the link receives at, as a game advertises it
      * @return the created {@link GameProxySocket} instance
      */
-    public static @NotNull GameProxySocket open(@NotNull DatagramLink<@NotNull InetSocketAddress> link, int localPort) {
+    public static @NotNull GameProxySocket open(@NotNull DatagramLink<@NotNull NetworkAddress> link, int localPort) {
         long key;
 
         do {
@@ -102,8 +104,8 @@ public final class GameProxySocket implements ProviderSession.Transport, AutoClo
      * @param address the address
      * @return the DWORD, {@code 0} for a non-IPv4 address
      */
-    public static int toNativeAddress(@NotNull InetAddress address) {
-        byte[] bytes = address.getAddress();
+    public static int toNativeAddress(@NotNull NetworkAddress address) {
+        byte[] bytes = address.getIp();
 
         if (bytes.length != IPV4_ADDRESS_SIZE) {
             return 0;
@@ -113,19 +115,18 @@ public final class GameProxySocket implements ProviderSession.Transport, AutoClo
     }
 
     /**
-     * Converts a native DWORD IPv4 address (first dotted octet in the low byte) and a port to a socket address.
+     * Converts a native DWORD IPv4 address (first dotted octet in the low byte) and a port to a network address.
      *
-     * @param address the DWORD address, in the layout {@link #toNativeAddress(InetAddress)} returns
+     * @param address the DWORD address, in the layout {@link #toNativeAddress} returns
      * @param port    the port
-     * @return the socket address
-     * @throws UnknownHostException if the address bytes do not form an IPv4 address
+     * @return the network address
      */
-    private static @NotNull InetSocketAddress toSocketAddress(int address, int port) throws UnknownHostException {
+    private static @NotNull NetworkAddress toNetworkAddress(int address, int port) {
         byte[] bytes = new byte[IPV4_ADDRESS_SIZE];
 
         LittleEndianUtils.writeInt32(bytes, 0, address);
 
-        return new InetSocketAddress(InetAddress.getByAddress(bytes), port);
+        return NetworkAddress.of(bytes, port);
     }
 
     private static long getCurrentMicroseconds() {
@@ -135,16 +136,16 @@ public final class GameProxySocket implements ProviderSession.Transport, AutoClo
     }
 
 
-    private final @NotNull DatagramLink<@NotNull InetSocketAddress> link;
+    private final @NotNull DatagramLink<@NotNull NetworkAddress> link;
     private final int localPort;
     private final long key;
 
-    private final @NotNull Map<InetSocketAddress, ProbeState> probes;
+    private final @NotNull Map<NetworkAddress, ProbeState> probes;
 
     private final @NotNull ByteBuffer receiveBuffer;
     private final @NotNull GameProxyProviderReceiver gate;
 
-    private GameProxySocket(@NotNull DatagramLink<@NotNull InetSocketAddress> link, int localPort, long key) {
+    private GameProxySocket(@NotNull DatagramLink<@NotNull NetworkAddress> link, int localPort, long key) {
         this.link      = link;
         this.localPort = localPort;
         this.key       = key;
@@ -172,9 +173,9 @@ public final class GameProxySocket implements ProviderSession.Transport, AutoClo
      *         of a probe names only the destination, without the sender's address and port.
      */
     @Override
-    public void send(@NotNull InetSocketAddress address, @NotNull ProviderPacket packet) {
+    public void send(@NotNull NetworkAddress address, @NotNull ProviderPacket packet) {
         ProviderTransportMessage message = ProviderTransportMessage.create(packet);
-        int destinationAddress = toNativeAddress(address.getAddress());
+        int destinationAddress = toNativeAddress(address);
         long hash = GameProxyProviderReceiver.isPrivateAddress(destinationAddress)
                     ? GameProxyDatagram.calculatePayloadHash(message.getEncodedBytes()) ^ this.key
                     : 0;
@@ -202,16 +203,16 @@ public final class GameProxySocket implements ProviderSession.Transport, AutoClo
 
     /**
      * Delivers every datagram received since the last call: answers the probes that pass the receive gate and hands the
-     * provider packets to {@code consumer} (for {@link ProviderSession#receive(InetSocketAddress, byte[])}) with their
+     * provider packets to {@code consumer} (for {@link ProviderSession#receive(NetworkAddress, byte[])}) with their
      * mapped source endpoint.
      *
      * @param consumer the provider packet consumer
      */
-    public void poll(@NotNull BiConsumer<InetSocketAddress, byte[]> consumer) {
+    public void poll(@NotNull BiConsumer<NetworkAddress, byte[]> consumer) {
         ByteBuffer buffer = this.receiveBuffer;
 
         while (true) {
-            InetSocketAddress source;
+            NetworkAddress source;
 
             buffer.clear();
 
@@ -239,16 +240,16 @@ public final class GameProxySocket implements ProviderSession.Transport, AutoClo
 
             try {
                 this.gate.receive(datagram,
-                                  toNativeAddress(source.getAddress()), source.getPort(),
-                                  (address, port, answer) -> this.transmit(toSocketAddress(address, port), answer.getEncodedBytes()),
-                                  (address, port, packet) -> consumer.accept(toSocketAddress(address, port), packet.getEncodedBytes()));
+                                  toNativeAddress(source), source.getPort(),
+                                  (address, port, answer) -> this.transmit(toNetworkAddress(address, port), answer.getEncodedBytes()),
+                                  (address, port, packet) -> consumer.accept(toNetworkAddress(address, port), packet.getEncodedBytes()));
             } catch (UnsupportedOperationException | IOException exception) {
                 LOGGER.debug("GAME DATAGRAM DROPPED: " + exception.getMessage());
             }
         }
     }
 
-    private void transmit(@NotNull InetSocketAddress address, byte @NotNull [] payload) {
+    private void transmit(@NotNull NetworkAddress address, byte @NotNull [] payload) {
         try {
             this.link.send(ByteBuffer.wrap(payload), address);
         } catch (IOException exception) {

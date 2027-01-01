@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.scr.client.ui.command;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.client.command.Selection;
+import org.fogofwarlabs.sc4j.engine.simulation.StatePart;
 import org.fogofwarlabs.sc4j.scr.client.world.ScrGameView;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
 import org.fogofwarlabs.sc4j.scr.game.order.UnitOrderEligibility;
@@ -17,15 +18,15 @@ import java.util.*;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
- * Holds the interface selection, its count and active unit.
+ * Holds the local selection array of the interface, its count and active unit; the console shows a copy of it ({@link PanelSelection}).
  * The replay viewer reads the recorded command selection; a local game reads the selection produced by its commands.
  * <p>
  * It is the engine {@link Selection} of the SC:R input. The selection is shared game state that selection commands change, so the engine
  * translator and other readers see it read-only. The slots keep their native holes; the engine view ({@link #getUnits()}) lists the units in
  * slot order without them. Every change of the slots or the shown player counts as a change ({@link #getChangeCount()}), and each call that counts
- * one tells the listeners once ({@link #addListener}), in the order they were added.
+ * one calls the listeners once ({@link #addListener}), in the order they were added.
  */
-public final class InterfaceSelection implements Selection {
+public final class InterfaceSelection implements Selection, SelectedUnits, StatePart {
     /**
      * The number of selection slots.
      */
@@ -65,20 +66,40 @@ public final class InterfaceSelection implements Selection {
     /**
      * @return the player whose selection is shown
      */
+    @Override
     public int getPlayer() {
         return this.player;
     }
 
     /**
+     * Sets the player whose selection is shown, which keeps its units. A change of the player counts as a change.
+     *
+     * @param player the player
+     */
+    public void setPlayer(int player) {
+        if (this.player == player) {
+            return;
+        }
+
+        this.player = player;
+        this.changeCount++;
+
+        this.notifyListeners();
+    }
+
+    /**
      * @return the number of selected units
      */
+    @Override
     public int getCount() {
         return this.count;
     }
 
     /**
-     * @return the number of selections made through {@link #select(int, Unit...)}; a change tells that the console was recomputed for a new selection
+     * @return the number of selections made, which grows when the console is recomputed for a new selection
+     * @implSpec Counts the selections made through {@link #select(int, Unit...)}.
      */
+    @Override
     public int getSelectionCount() {
         return this.selectionCount;
     }
@@ -87,6 +108,7 @@ public final class InterfaceSelection implements Selection {
      * @param slot the slot from {@code 0} through {@code 11}
      * @return the selected unit in the slot, or {@code null}
      */
+    @Override
     public @Nullable Unit getUnit(int slot) {
         return this.units[Objects.checkIndex(slot, CAPACITY)];
     }
@@ -94,6 +116,7 @@ public final class InterfaceSelection implements Selection {
     /**
      * @return the active unit whose button set and status panel are shown, or {@code null} without a selection
      */
+    @Override
     public @Nullable Unit getActiveUnit() {
         return this.activeUnit;
     }
@@ -220,7 +243,7 @@ public final class InterfaceSelection implements Selection {
         this.changeCount++;
 
         this.countSlots();
-        this.chooseActiveUnit();
+        this.activeUnit = this.findLeadingUnit();
 
         this.notifyListeners();
     }
@@ -245,7 +268,7 @@ public final class InterfaceSelection implements Selection {
         this.count = units.length;
         this.changeCount++;
 
-        this.chooseActiveUnit();
+        this.activeUnit = this.findLeadingUnit();
 
         this.notifyListeners();
     }
@@ -264,10 +287,12 @@ public final class InterfaceSelection implements Selection {
     }
 
     /**
-     * Chooses the active unit in slot order, preferring enabled units and then strictly higher unsigned ranks.
-     * Equal ranks keep the earlier slot.
+     * Finds the unit that leads the selection as the units are now: in slot order, enabled units come before disabled ones and then strictly
+     * higher unsigned ranks before lower ones. Equal ranks keep the earlier slot.
+     *
+     * @return the leading unit, or {@code null} without a selection
      */
-    private void chooseActiveUnit() {
+    @Nullable Unit findLeadingUnit() {
         Unit active = null;
 
         for (int slot = 0; slot < CAPACITY; slot++) {
@@ -299,7 +324,7 @@ public final class InterfaceSelection implements Selection {
             }
         }
 
-        this.activeUnit = active;
+        return active;
     }
 
     /**
@@ -332,7 +357,7 @@ public final class InterfaceSelection implements Selection {
             this.changeCount++;
         }
 
-        this.chooseActiveUnit();
+        this.activeUnit = this.findLeadingUnit();
 
         if (changed) {
             this.notifyListeners();
@@ -383,9 +408,38 @@ public final class InterfaceSelection implements Selection {
         this.changeCount++;
 
         this.countSlots();
-        this.chooseActiveUnit();
+        this.activeUnit = this.findLeadingUnit();
 
         this.notifyListeners();
+    }
+
+    /**
+     * Saves the current values, between two ticks.
+     * <p>
+     * Saves the slots, the shown player, the active unit and the number of selections. The restore counts as a change.
+     *
+     * @return the saved values
+     */
+    @Override
+    public StatePart.@NotNull SavedValues saveValues() {
+        Unit[] savedUnits = this.units.clone();
+        int savedCount = this.count;
+        int savedPlayer = this.player;
+        Unit savedActive = this.activeUnit;
+        int savedSelections = this.selectionCount;
+
+        return () -> {
+            System.arraycopy(savedUnits, 0, this.units, 0, savedUnits.length);
+
+            this.count      = savedCount;
+            this.player     = savedPlayer;
+            this.activeUnit = savedActive;
+
+            this.selectionCount = savedSelections;
+            this.changeCount++;
+
+            this.notifyListeners();
+        };
     }
 
     private void notifyListeners() {

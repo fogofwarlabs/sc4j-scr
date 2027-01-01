@@ -725,6 +725,14 @@ public final class LobbyTable {
     }
 
     /**
+     * @param index the record index, {@code 0..11}
+     * @return {@code true} if the map and the game type give the slot to a player (template type {@link #TYPE_OPEN}), {@code false} otherwise
+     */
+    public boolean isPlayerSlot(int index) {
+        return this.getTemplateType(index) == TYPE_OPEN;
+    }
+
+    /**
      * @param slot the slot, {@code 0..7}
      * @return the map force of the game settings: the {@code FORC} force plus one of a slot of a playable type, else {@code 0}
      */

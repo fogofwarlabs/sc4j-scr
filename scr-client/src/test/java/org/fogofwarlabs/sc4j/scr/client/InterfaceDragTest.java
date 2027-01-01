@@ -82,7 +82,7 @@ final class InterfaceDragTest {
         Assertions.assertEquals(1, follows[0]);
 
         Assertions.assertTrue(capture.handleInput(release(PointerButton.MIDDLE)), "the capture takes every release");
-        Assertions.assertSame(drag, capture.getDrag(), "a middle release does not end the minimap drag");
+        Assertions.assertSame(drag, capture.findDrag(), "a middle release does not end the minimap drag");
 
         Assertions.assertTrue(capture.handleInput(release(PointerButton.RIGHT)));
         Assertions.assertFalse(capture.isCaptured(), "a right release ends the minimap drag");
@@ -151,7 +151,7 @@ final class InterfaceDragTest {
         Assertions.assertEquals(START_Y - MOVED_Y, pans.getFirst()[1]);
 
         Assertions.assertTrue(capture.handleInput(release(PointerButton.LEFT)));
-        Assertions.assertSame(drag, capture.getDrag(), "the left button does not end the camera drag");
+        Assertions.assertSame(drag, capture.findDrag(), "the left button does not end the camera drag");
 
         Assertions.assertTrue(capture.handleInput(release(PointerButton.MIDDLE)));
         Assertions.assertFalse(capture.isCaptured(), "the release of the starting button ends the camera drag");
@@ -160,7 +160,7 @@ final class InterfaceDragTest {
         capture.begin(drag);
         capture.handleInput(release(PointerButton.MIDDLE));
 
-        Assertions.assertSame(drag, capture.getDrag(), "a right-button camera drag goes on after a middle release");
+        Assertions.assertSame(drag, capture.findDrag(), "a right-button camera drag goes on after a middle release");
 
         capture.handleInput(release(PointerButton.RIGHT));
 
@@ -177,7 +177,7 @@ final class InterfaceDragTest {
         capture.begin(drag);
         Assertions.assertTrue(capture.handleInput(release(PointerButton.RIGHT)));
         Assertions.assertTrue(selections.isEmpty(), "a right release does not select");
-        Assertions.assertSame(drag, capture.getDrag());
+        Assertions.assertSame(drag, capture.findDrag());
 
         InputEvent left = release(PointerButton.LEFT);
 

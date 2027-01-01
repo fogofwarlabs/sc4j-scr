@@ -232,7 +232,7 @@ public final class ScrHudLayout implements HudLayout {
         boolean drawn = this.consoleDrawn.getAsBoolean();
         ConsoleLayout placed = this.placeConsole();
         boolean observer = placed != null && this.console.isObserverConsole();
-        HudPart plate = hud.getConsolePlate();
+        HudPart plate = hud.findConsolePlate();
 
         hud.setViewInsets(this.viewport.getGameLeft(), 0, this.viewport.getViewInsetRight(width), this.viewport.getViewInsetBottom(height));
 
@@ -243,12 +243,12 @@ public final class ScrHudLayout implements HudLayout {
             widget.setVisible(this.consoleShown.getAsBoolean() && (drawn || !this.viewport.isFullHeightView()));
         }
 
-        this.placePart(hud.getResourceDisplay(), placed, drawn && !observer, ScrConsolePlacement.Dialog.RESOURCES);
-        this.placePart(hud.getMinimapDisplay(), placed, drawn, ScrConsolePlacement.Dialog.MINIMAP);
-        this.placePart(hud.getSelectionDisplay(), placed, drawn, ScrConsolePlacement.Dialog.SELECTION);
-        this.placePart(hud.getCommandDisplay(), placed, drawn && !observer, ScrConsolePlacement.Dialog.COMMAND_CARD);
+        this.placePart(hud.findResourceDisplay(), placed, drawn && !observer, ScrConsolePlacement.Dialog.RESOURCES);
+        this.placePart(hud.findMinimapDisplay(), placed, drawn, ScrConsolePlacement.Dialog.MINIMAP);
+        this.placePart(hud.findSelectionDisplay(), placed, drawn, ScrConsolePlacement.Dialog.SELECTION);
+        this.placePart(hud.findCommandDisplay(), placed, drawn && !observer, ScrConsolePlacement.Dialog.COMMAND_CARD);
         this.placeReplayControls(hud, placed, drawn && observer);
-        this.placeMessages(hud.getMessageDisplay(), placed, drawn);
+        this.placeMessages(hud.findMessageDisplay(), placed, drawn);
     }
 
     /**
@@ -374,7 +374,7 @@ public final class ScrHudLayout implements HudLayout {
      */
     private void placeReplayControls(@NotNull HudLayer hud, @Nullable ConsoleLayout placed, boolean shown) {
         Panel region = hud.getQueueRegion();
-        ReplayControls controls = hud.getReplayControls();
+        ReplayControls controls = hud.findReplayControls();
         DialogLayout pane = placed != null && shown && controls != null
                             ? this.console.findShownDialog(ScrConsolePlacement.Dialog.COMMAND_CARD)
                             : null;

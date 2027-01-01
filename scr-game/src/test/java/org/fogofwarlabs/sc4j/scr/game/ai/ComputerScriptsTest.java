@@ -1,5 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.ai;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
+import org.fogofwarlabs.sc4j.engine.game.tick.TickRunner;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
@@ -64,6 +66,11 @@ final class ComputerScriptsTest {
     private static final int EXPANSION_SIZE = 8;
     private static final int BYTE_MASK = 0xFF;
     private static final int WORD_MASK = 0xFFFF;
+
+    /**
+     * The time limit of the stopped tick in milliseconds.
+     */
+    private static final long TIME_LIMIT = 100L;
 
     /**
      * The frame the replay runs to before the tests.
@@ -255,7 +262,7 @@ final class ComputerScriptsTest {
         Path path = GameTestResources.getPath(GameTestResources.REPLAY_TERRAN_VS_COMPUTER);
         ReplayFile replay = ReplayFile.parse(Files.readAllBytes(path));
 
-        gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute());
+        gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute());
 
         runtime = RunningGameScenario.createRuntime(replay, gameData);
         runtime.start(0);
@@ -662,5 +669,33 @@ final class ComputerScriptsTest {
 
             Assertions.assertThrows(UnsupportedOperationException.class, () -> second.update(phase, RunningGameScenario.INSTRUCTION_LIMIT));
         });
+    }
+
+    @Test
+    void a_script_without_an_end_stops_when_the_end_of_the_tick_is_requested() {
+        Assertions.assertNotNull(runtime);
+
+        Game game = runtime.getGame();
+        TickRunner tickRunner = game.getEngineGame().getTickRunner();
+        int tick = game.getEngineGame().getClock().getTick();
+        Program code = new Program();
+
+        code.markAddress("cycle").writeOpcode(ComputerScriptOpcodes.GOTO).writeLabel("cycle");
+
+        // The other tests run no tick, so the failed tick does not affect them.
+        StalledComputerScriptException stalled = Assertions.assertThrows(StalledComputerScriptException.class, () -> tickRunner.runTick(
+                () -> RunningGameScenario.runInCommandDispatch(runtime, () -> {
+                    ComputerScripts scripts = code.start(computer);
+
+                    Thread.ofPlatform().start(() -> tickRunner.requestStop(tick, TIME_LIMIT));
+
+                    scripts.update(requirePhase(game), RunningGameScenario.INSTRUCTION_LIMIT);
+                })
+        ));
+
+        Assertions.assertEquals(computer, stalled.getPlayer());
+        Assertions.assertEquals(tick, stalled.getTick());
+        Assertions.assertEquals(TIME_LIMIT, stalled.getTimeLimit());
+        Assertions.assertSame(stalled, tickRunner.findFailure());
     }
 }

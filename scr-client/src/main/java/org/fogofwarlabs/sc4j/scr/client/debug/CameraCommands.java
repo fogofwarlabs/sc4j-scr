@@ -78,8 +78,7 @@ public final class CameraCommands {
      */
     public static void register(@NotNull ConsoleCommandRegistry registry, @NotNull Target target) {
         registry.register(ConsoleCommand.of("/zoom", "[on|off|reset|<percent>]", "zoom the game view; on enables the mouse-wheel zoom")
-                                        .describe("SC:R's game view has no zoom and its mouse wheel does nothing there; this " +
-                                                  "client feature is on in the replay viewer and off in live games until " +
+                                        .describe("The wheel zoom is on in the replay viewer and off in live games until " +
                                                   "/zoom on or off chooses, and is not saved. Zoom changes animate smoothly. " +
                                                   "The message history keeps its native wheel scrolling either way. " +
                                                   "A game that locks the zoom keeps it as it is.")

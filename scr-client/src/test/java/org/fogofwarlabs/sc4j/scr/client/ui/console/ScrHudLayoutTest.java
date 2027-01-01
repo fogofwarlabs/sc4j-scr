@@ -153,7 +153,7 @@ final class ScrHudLayoutTest {
     }
 
     private static @NotNull HudLayer createHud(@NotNull ScrHudLayout layout) {
-        HudLayer hud = new HudLayer(Theme.builder().build(), new HudTexts(Locale.ENGLISH));
+        HudLayer hud = new HudLayer(new Theme.Builder().build(), new HudTexts(Locale.ENGLISH));
 
         hud.setHudLayout(layout);
         hud.setConsolePlate(new ScrConsolePlate((screenX, screenY) -> false));
@@ -221,11 +221,11 @@ final class ScrHudLayoutTest {
 
         hud.layOut(WINDOW_WIDTH, WINDOW_HEIGHT);
 
-        Widget plate = requireWidget(hud.getConsolePlate());
+        Widget plate = requireWidget(hud.findConsolePlate());
 
         Assertions.assertSame(console.installed, console.layout, "the race console without a placement draws its installed dialogs");
-        assertDialogBounds(RESOURCES, requireWidget(hud.getResourceDisplay()));
-        assertDialogBounds(SELECTION, requireWidget(hud.getSelectionDisplay()));
+        assertDialogBounds(RESOURCES, requireWidget(hud.findResourceDisplay()));
+        assertDialogBounds(SELECTION, requireWidget(hud.findSelectionDisplay()));
         Assertions.assertTrue(plate.isVisible());
         Assertions.assertEquals(0, plate.getX());
         Assertions.assertEquals(viewport.getPlayRows(), plate.getY(), "the plate starts below the play view");
@@ -249,7 +249,7 @@ final class ScrHudLayoutTest {
         Assertions.assertEquals(MOVED_LEFT, placed.getResources().getX());
         Assertions.assertEquals(MOVED_TOP, placed.getResources().getY());
         Assertions.assertSame(console.installed.getSelectionPanel(), placed.getSelectionPanel(), "an unplaced dialog keeps its installed layout");
-        assertBounds(MOVED_LEFT * SCALE, MOVED_TOP * SCALE, RESOURCES[2] * SCALE, RESOURCES[3] * SCALE, requireWidget(hud.getResourceDisplay()));
+        assertBounds(MOVED_LEFT * SCALE, MOVED_TOP * SCALE, RESOURCES[2] * SCALE, RESOURCES[3] * SCALE, requireWidget(hud.findResourceDisplay()));
     }
 
     @Test
@@ -258,7 +258,7 @@ final class ScrHudLayoutTest {
 
         hud.layOut(WINDOW_WIDTH, WINDOW_HEIGHT);
 
-        Widget messages = requireWidget(hud.getMessageDisplay());
+        Widget messages = requireWidget(hud.findMessageDisplay());
 
         assertBounds(0, MessageAreaUtils.FIRST_ROW * SCALE, WINDOW_WIDTH,
                      (MessageAreaUtils.STATUS_ROW + MessageAreaUtils.ROW_STEP - MessageAreaUtils.FIRST_ROW) * SCALE, messages);
@@ -272,13 +272,13 @@ final class ScrHudLayoutTest {
         hud.layOut(WINDOW_WIDTH, WINDOW_HEIGHT);
 
         Panel region = hud.getQueueRegion();
-        ScrReplayControls controls = (ScrReplayControls) hud.getReplayControls();
+        ScrReplayControls controls = (ScrReplayControls) hud.findReplayControls();
 
         Assertions.assertNotNull(controls);
         assertDialogBounds(COMMAND_CARD, region);
         assertDialogBounds(COMMAND_CARD, controls.getWidget());
-        Assertions.assertFalse(requireWidget(hud.getResourceDisplay()).isVisible(), "the observer console shows no resources");
-        assertDialogBounds(SELECTION, requireWidget(hud.getSelectionDisplay()));
+        Assertions.assertFalse(requireWidget(hud.findResourceDisplay()).isVisible(), "the observer console shows no resources");
+        assertDialogBounds(SELECTION, requireWidget(hud.findSelectionDisplay()));
     }
 
     @Test
@@ -288,7 +288,7 @@ final class ScrHudLayoutTest {
         hud.layOut(WINDOW_WIDTH, WINDOW_HEIGHT);
 
         Assertions.assertFalse(hud.getQueueRegion().isVisible());
-        Assertions.assertFalse(requireWidget(hud.getReplayControls()).isVisible());
+        Assertions.assertFalse(requireWidget(hud.findReplayControls()).isVisible());
     }
 
     @Test
@@ -298,8 +298,8 @@ final class ScrHudLayoutTest {
 
         hud.layOut(WINDOW_WIDTH, WINDOW_HEIGHT);
 
-        Assertions.assertFalse(requireWidget(hud.getSelectionDisplay()).isVisible());
-        Assertions.assertTrue(requireWidget(hud.getResourceDisplay()).isVisible());
+        Assertions.assertFalse(requireWidget(hud.findSelectionDisplay()).isVisible());
+        Assertions.assertTrue(requireWidget(hud.findResourceDisplay()).isVisible());
     }
 
     @Test
@@ -309,10 +309,10 @@ final class ScrHudLayoutTest {
         hud.layOut(WINDOW_WIDTH, WINDOW_HEIGHT);
 
         Assertions.assertFalse(hud.getQueueRegion().isVisible());
-        Assertions.assertTrue(requireWidget(hud.getConsolePlate()).isVisible(), "the plate keeps its hit above the hidden console");
+        Assertions.assertTrue(requireWidget(hud.findConsolePlate()).isVisible(), "the plate keeps its hit above the hidden console");
 
-        for (HudPart part : List.of(requirePart(hud.getResourceDisplay()), requirePart(hud.getSelectionDisplay()),
-                                    requirePart(hud.getMessageDisplay()), requirePart(hud.getReplayControls()))) {
+        for (HudPart part : List.of(requirePart(hud.findResourceDisplay()), requirePart(hud.findSelectionDisplay()),
+                                    requirePart(hud.findMessageDisplay()), requirePart(hud.findReplayControls()))) {
             Assertions.assertFalse(part.getWidget().isVisible());
         }
     }
@@ -345,7 +345,7 @@ final class ScrHudLayoutTest {
 
         hud.layOut(WINDOW_WIDTH, WINDOW_HEIGHT);
 
-        Assertions.assertFalse(requireWidget(hud.getConsolePlate()).isVisible());
+        Assertions.assertFalse(requireWidget(hud.findConsolePlate()).isVisible());
     }
 
     @Test

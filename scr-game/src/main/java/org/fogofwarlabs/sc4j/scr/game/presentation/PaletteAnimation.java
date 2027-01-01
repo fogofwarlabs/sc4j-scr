@@ -1,18 +1,21 @@
 package org.fogofwarlabs.sc4j.scr.game.presentation;
 
-import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.LocalSnapshotContributor;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
+import org.fogofwarlabs.sc4j.scr.data.color.ColorTables;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-/**
- * Holds the palette cycles of a game, their timers, colour ranges and optional source colours, and the palette they rotate.
- */
-public final class PaletteAnimation {
-    /**
-     * The number of colours in the retained palette.
-     */
-    public static final int COLOR_COUNT = 256;
+import java.io.IOException;
 
+/**
+ * Holds the palette cycles of a game, their timers, colour ranges and optional source colours. The cycles change the shown palette of the game's
+ * {@link ColorTables}.
+ * <p>
+ * The timers and phases are local state, which the local section of the game's snapshot holds ({@link #writeLocalSnapshot}).
+ */
+public final class PaletteAnimation implements LocalSnapshotContributor {
     /**
      * The number of palette cycles.
      */
@@ -37,76 +40,6 @@ public final class PaletteAnimation {
      * The palette redraw flag after an update.
      */
     private static final int PALETTE_DIRTY = 1;
-    /**
-     * The multiplier that combines each retained value into the state hash.
-     */
-    private static final int HASH_MULTIPLIER = 31;
-
-    /**
-     * The tileset index of Badlands.
-     */
-    private static final int BADLANDS_TILESET = 0;
-    /**
-     * The tileset index of Space Platform.
-     */
-    private static final int SPACE_PLATFORM_TILESET = 1;
-    /**
-     * The tileset index of Installation.
-     */
-    private static final int INSTALLATION_TILESET = 2;
-    /**
-     * The tileset index of Ash World.
-     */
-    private static final int ASH_WORLD_TILESET = 3;
-    /**
-     * The tileset index of Jungle.
-     */
-    private static final int JUNGLE_TILESET = 4;
-    /**
-     * The tileset index of Desert.
-     */
-    private static final int DESERT_TILESET = 5;
-    /**
-     * The tileset index of Ice.
-     */
-    private static final int ICE_TILESET = 6;
-    /**
-     * The tileset index of Twilight.
-     */
-    private static final int TWILIGHT_TILESET = 7;
-
-    /**
-     * Creates a {@link PaletteAnimation} instance with the palette cycles of a tileset.
-     *
-     * @param tileset the native tileset index
-     * @param palette the current palette
-     * @param dirty   the palette dirty DWORD
-     * @return the created {@link PaletteAnimation} instance
-     * @throws UnsupportedOperationException if {@code tileset} is not one of the eight native tilesets
-     */
-    public static @NotNull PaletteAnimation createForTileset(int tileset, int @NotNull [] palette, int dirty) {
-        int[] ranges = switch (tileset) {
-            case SPACE_PLATFORM_TILESET, INSTALLATION_TILESET -> new int[0];
-            case BADLANDS_TILESET, JUNGLE_TILESET -> new int[]{1, 6, 7, 13, 248, 254};
-            case ASH_WORLD_TILESET -> new int[]{1, 4, 5, 8, 9, 12};
-            case DESERT_TILESET, ICE_TILESET, TWILIGHT_TILESET -> new int[]{1, 13, 248, 254};
-            default -> throw Exceptions.newUnsupportedOperationException("Native tileset cycle descriptor producer is not established: {0}", tileset);
-        };
-
-        PaletteAnimation animation = new PaletteAnimation(palette, dirty);
-
-        for (int index = 0; index < ranges.length / RANGE_VALUE_COUNT; index++) {
-            animation.setCycle(index,
-                               CYCLE_ENABLED,
-                               INITIAL_CYCLE_PERIOD, INITIAL_CYCLE_PERIOD,
-                               ranges[index * RANGE_VALUE_COUNT], ranges[index * RANGE_VALUE_COUNT + 1],
-                               0,
-                               0, null);
-        }
-
-        return animation;
-    }
-
 
     private final byte @NotNull [] enabled;
     private final byte @NotNull [] periods;
@@ -117,21 +50,16 @@ public final class PaletteAnimation {
     private final byte @NotNull [] sourceColorCounts;
     private final int @NotNull [] @Nullable [] frameColors;
 
-    private final int @NotNull [] palette;
+    private final @NotNull ColorTables colors;
     private int dirty;
 
     /**
      * Creates a {@link PaletteAnimation} instance with initially disabled palette cycles.
      *
-     * @param palette the {@link #COLOR_COUNT} current colours, copied on construction
-     * @param dirty   the initial redraw flag
-     * @throws IllegalArgumentException if {@code palette} does not hold {@link #COLOR_COUNT} colours
+     * @param colors the colours whose shown palette the cycles change
+     * @param dirty  the initial redraw flag
      */
-    public PaletteAnimation(int @NotNull [] palette, int dirty) {
-        if (palette.length != COLOR_COUNT) {
-            throw Exceptions.newIllegalArgumentException("Palette cycling requires 256 colors.");
-        }
-
+    public PaletteAnimation(@NotNull ColorTables colors, int dirty) {
         this.enabled           = new byte[CYCLE_COUNT];
         this.periods           = new byte[CYCLE_COUNT];
         this.countdowns        = new byte[CYCLE_COUNT];
@@ -141,17 +69,8 @@ public final class PaletteAnimation {
         this.sourceColorCounts = new byte[CYCLE_COUNT];
         this.frameColors       = new int[CYCLE_COUNT][];
 
-        this.palette = palette.clone();
-        this.dirty   = dirty;
-    }
-
-    /**
-     * @param colorIndex the palette index from {@code 0} through {@code 255}
-     * @return the current packed colour
-     * @throws IndexOutOfBoundsException if the index is outside the palette
-     */
-    public int getColor(int colorIndex) {
-        return this.palette[colorIndex];
+        this.colors = colors;
+        this.dirty  = dirty;
     }
 
     /**
@@ -229,7 +148,7 @@ public final class PaletteAnimation {
      * @param lastColor        the inclusive last destination palette index
      * @param phase            the current source phase
      * @param sourceColorCount the unsigned source cycle length
-     * @param sourceColors     the source colours, or {@code null} to rotate the palette range
+     * @param sourceColors     the source colours, or {@code null} to rotate the range of the shown palette
      */
     public void setCycle(int index,
                          int enabled,
@@ -247,56 +166,68 @@ public final class PaletteAnimation {
         this.frameColors[index]       = sourceColors == null ? null : sourceColors.clone();
     }
 
+    /**
+     * Replaces every cycle by the palette cycles of a tileset ({@link ColorTables#getCyclingRanges}).
+     *
+     * @param tileset the tileset index
+     * @throws UnsupportedOperationException if {@code tileset} is not one of the eight tilesets
+     */
+    public void setTilesetCycles(int tileset) {
+        int[] ranges = ColorTables.getCyclingRanges(tileset);
+
+        for (int index = 0; index < CYCLE_COUNT; index++) {
+            int range = index * RANGE_VALUE_COUNT;
+
+            if (range < ranges.length) {
+                this.setCycle(index, CYCLE_ENABLED, INITIAL_CYCLE_PERIOD, INITIAL_CYCLE_PERIOD, ranges[range], ranges[range + 1], 0, 0, null);
+            } else {
+                this.setCycle(index, 0, 0, 0, 0, 0, 0, 0, null);
+            }
+        }
+    }
+
 
     /**
-     * Advances the enabled cycles by one update and sets the redraw flag. A cycle whose countdown runs out restarts it and rotates its palette
-     * range by one colour, or writes its source colours from the next phase. Cycles run in index order up to the first cycle with period
-     * {@code 0}.
+     * Advances the enabled cycles by one update and sets the redraw flag. A cycle whose countdown runs out restarts it and rotates its range
+     * of the shown palette by one colour, or writes its source colours from the next phase. Cycles run in index order up to the first cycle with
+     * period {@code 0}.
      */
     public void update() {
         int index = this.updateRange(0, FIRST_PASS_COLOR_LIMIT);
 
         if (index < CYCLE_COUNT) {
-            this.updateRange(index, COLOR_COUNT);
+            this.updateRange(index, ColorTables.PALETTE_ENTRIES);
         }
 
         this.dirty = PALETTE_DIRTY;
     }
 
     /**
-     * Computes a hash of the retained palette cycle state.
+     * Writes the local values of this part into the local section of a state snapshot.
+     * <p>
+     * Writes the redraw flag and the countdown and phase of every cycle.
      *
-     * @param hash the preceding deterministic state hash
-     * @return the hash including the cycles, the palette, the source colours and the redraw flag
+     * @param writer the writer of the snapshot
      */
-    public int computeStateHash(int hash) {
-        hash = HASH_MULTIPLIER * hash + this.dirty;
+    @Override
+    public void writeLocalSnapshot(@NotNull StateSnapshotWriter writer) {
+        writer.writeInt(this.dirty);
+        writer.writeByteRange(this.countdowns, 0, CYCLE_COUNT);
+        writer.writeByteRange(this.phases, 0, CYCLE_COUNT);
+    }
 
-        for (int index = 0; index < CYCLE_COUNT; index++) {
-            hash = HASH_MULTIPLIER * hash + Byte.toUnsignedInt(this.enabled[index]);
-            hash = HASH_MULTIPLIER * hash + Byte.toUnsignedInt(this.periods[index]);
-            hash = HASH_MULTIPLIER * hash + Byte.toUnsignedInt(this.countdowns[index]);
-            hash = HASH_MULTIPLIER * hash + Byte.toUnsignedInt(this.firstColors[index]);
-            hash = HASH_MULTIPLIER * hash + Byte.toUnsignedInt(this.phases[index]);
-            hash = HASH_MULTIPLIER * hash + Byte.toUnsignedInt(this.lastColors[index]);
-            hash = HASH_MULTIPLIER * hash + Byte.toUnsignedInt(this.sourceColorCounts[index]);
-        }
+    /**
+     * Reads the local values of this part back from the local section of a state snapshot, replacing the current values.
+     *
+     * @param reader the reader of the snapshot
+     * @throws IOException if the local section ends early or its values do not fit this part
+     */
+    @Override
+    public void readLocalSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+        this.dirty = reader.readInt();
 
-        for (int value : this.palette) {
-            hash = HASH_MULTIPLIER * hash + value;
-        }
-
-        for (int[] source : this.frameColors) {
-            hash = HASH_MULTIPLIER * hash + (source == null ? 0 : source.length);
-
-            if (source != null) {
-                for (int value : source) {
-                    hash = HASH_MULTIPLIER * hash + value;
-                }
-            }
-        }
-
-        return hash;
+        reader.readByteRange(this.countdowns, 0, CYCLE_COUNT);
+        reader.readByteRange(this.phases, 0, CYCLE_COUNT);
     }
 
     private int updateRange(int index, int limit) {
@@ -324,17 +255,20 @@ public final class PaletteAnimation {
                     }
 
                     for (int color = firstColor; color <= lastColor; color++) {
-                        this.palette[color] = source[phase];
+                        this.colors.setShownPaletteDword(color, source[phase]);
 
                         if (++phase == count) {
                             phase = 0;
                         }
                     }
                 } else {
-                    int lastValue = this.palette[lastColor];
+                    int lastValue = this.colors.getShownPaletteDword(lastColor);
 
-                    System.arraycopy(this.palette, firstColor, this.palette, firstColor + 1, lastColor - firstColor);
-                    this.palette[firstColor] = lastValue;
+                    for (int color = lastColor; color > firstColor; color--) {
+                        this.colors.setShownPaletteDword(color, this.colors.getShownPaletteDword(color - 1));
+                    }
+
+                    this.colors.setShownPaletteDword(firstColor, lastValue);
                 }
             }
 

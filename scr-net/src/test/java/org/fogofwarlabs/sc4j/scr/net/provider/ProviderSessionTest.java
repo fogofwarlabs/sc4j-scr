@@ -1,11 +1,11 @@
 package org.fogofwarlabs.sc4j.scr.net.provider;
 
+import org.fogofwarlabs.sc4j.net.NetworkAddress;
 import org.fogofwarlabs.sc4j.scr.net.proxy.GameProxySocket;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
-import java.net.InetSocketAddress;
 import java.util.*;
 
 /**
@@ -15,8 +15,8 @@ import java.util.*;
  */
 final class ProviderSessionTest {
     private static final int CLOCK_BASE = 10_000_000;
-    private static final @NotNull InetSocketAddress HOST = new InetSocketAddress("192.168.0.88", GameProxySocket.GAME_PORT);
-    private static final @NotNull InetSocketAddress JOINER = new InetSocketAddress("192.168.0.2", GameProxySocket.GAME_PORT);
+    private static final @NotNull NetworkAddress HOST = NetworkAddress.parse("192.168.0.88", GameProxySocket.GAME_PORT);
+    private static final @NotNull NetworkAddress JOINER = NetworkAddress.parse("192.168.0.2", GameProxySocket.GAME_PORT);
 
     private static final @NotNull String GAME_STATISTICS = ",44,12,6,1,f,,1,18,1,,B\rBottleneck\r\rfeedda7a,0,,18,";
     private static final byte @NotNull [] GAME_DATA = HexFormat.of().parseHex("0f00010001000000010101020200010100010000000000320000000000000000");
@@ -69,10 +69,10 @@ final class ProviderSessionTest {
     }
 
     private static final class Datagram {
-        private final @NotNull InetSocketAddress source;
+        private final @NotNull NetworkAddress source;
         private final @NotNull ProviderPacket packet;
 
-        private Datagram(@NotNull InetSocketAddress source, @NotNull ProviderPacket packet) {
+        private Datagram(@NotNull NetworkAddress source, @NotNull ProviderPacket packet) {
             this.source = source;
             this.packet = packet;
         }
@@ -466,5 +466,35 @@ final class ProviderSessionTest {
         Assertions.assertEquals(EVENT_PLAYER_LEFT, event.getType());
         Assertions.assertEquals(1, event.getPlayerId());
         Assertions.assertEquals(UNKNOWN_ID, departed.getId());
+    }
+
+    @Test
+    void drop_other_players_marks_them_departed_without_sending_and_keeps_the_local_player() {
+        Network network = new Network();
+
+        Assertions.assertEquals(0, network.host.dropOtherPlayers(LEAVE_REASON), "no game is in progress");
+
+        network.joinClients();
+
+        ProviderPeer dropped = network.host.getPeers().getFirst();
+        int expectedTurn = dropped.getChannel(ProviderPacket.TURN).getExpectedSequence();
+        int sent = network.fromHost.size();
+
+        Assertions.assertEquals(1, network.host.dropOtherPlayers(LEAVE_REASON));
+        Assertions.assertEquals(sent, network.fromHost.size());
+        Assertions.assertEquals(HOST_ID, network.host.getLocalId());
+        Assertions.assertEquals(FLAG_DEPARTED, dropped.getFlags() & FLAG_DEPARTED);
+        Assertions.assertEquals(expectedTurn, dropped.getDepartureTurn());
+        Assertions.assertEquals(LEAVE_REASON, dropped.getDepartureReason());
+
+        network.host.pollEvent();
+        network.host.receiveTurns(0, PLAYER_COUNT, 0);
+
+        ProviderSession.Event event = network.host.pollEvent();
+
+        Assertions.assertNotNull(event);
+        Assertions.assertEquals(EVENT_PLAYER_LEFT, event.getType());
+        Assertions.assertEquals(JOINER_ID, event.getPlayerId());
+        Assertions.assertEquals(0, network.host.dropOtherPlayers(LEAVE_REASON), "the host is alone");
     }
 }

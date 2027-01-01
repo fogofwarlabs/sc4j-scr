@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.session;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
@@ -128,14 +129,14 @@ final class PauseRuleTest {
 
 
     @Test
-    void pause_rule_of_the_plugins_resumes_by_itself_at_the_same_turn_step_in_two_games() throws Throwable {
+    void pause_rule_of_the_extension_resumes_by_itself_at_the_same_turn_step_in_two_games() throws Throwable {
         byte[] mapData = LiveSessionScenario.readBottleneckScenario();
         RecordingSimulationPluginSource.Recording recording = new RecordingSimulationPluginSource.Recording();
         List<String> outcomes = new ArrayList<>();
 
         recording.setPauseRules(TimedPauseRule::new);
 
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             RecordingSimulationPluginSource.record(recording, () -> {
                 for (int index = 0; index < GAME_COUNT; index++) {
                     outcomes.add(this.playTimedPause(mapData, gameData));
@@ -147,23 +148,6 @@ final class PauseRuleTest {
     }
 
     @Test
-    void pause_rule_the_extension_creates_decides_without_a_simulation_plugin() throws Throwable {
-        byte[] mapData = LiveSessionScenario.readBottleneckScenario();
-        RecordingSimulationPluginSource.Recording recording = new RecordingSimulationPluginSource.Recording();
-        List<String> outcomes = new ArrayList<>();
-
-        recording.setPluginCreated(false);
-        recording.setCreatedPauseRules(TimedPauseRule::new);
-
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
-            RecordingSimulationPluginSource.record(recording, () -> outcomes.add(this.playTimedPause(mapData, gameData)));
-        }
-
-        Assertions.assertEquals(1, outcomes.size());
-        Assertions.assertTrue(recording.getScenarios().isEmpty(), "no simulation plugin was created");
-    }
-
-    @Test
     void can_pause_asks_the_rule_with_the_current_frame() throws Throwable {
         byte[] mapData = LiveSessionScenario.readBottleneckScenario();
         RecordingSimulationPluginSource.Recording recording = new RecordingSimulationPluginSource.Recording();
@@ -171,7 +155,7 @@ final class PauseRuleTest {
 
         recording.setPauseRules(() -> rule);
 
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             RecordingSimulationPluginSource.record(recording, () -> {
                 LiveGame game = new LiveGame(MeleeGameSetup.createUseMapSettings(mapData, PLAYER_NAME, ScrRaceIds.TERRAN, 0, MATCHED_PROFILE_SPEED),
                                              GAME_SEED);

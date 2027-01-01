@@ -1,28 +1,29 @@
 package org.fogofwarlabs.sc4j.scr.client.glue.lobby;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.scr.client.configuration.ScrOptions;
-import org.fogofwarlabs.sc4j.scr.client.extension.ScrClientExtensionUtils;
 import org.fogofwarlabs.sc4j.scr.client.glue.GlueContext;
 import org.fogofwarlabs.sc4j.scr.client.glue.GlueGameRequest;
 import org.fogofwarlabs.sc4j.scr.client.glue.GlueMessagePopup;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.ComboBox;
 import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
+import org.fogofwarlabs.sc4j.scr.game.extension.ScrSimulationExtensionUtils;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.GameTemplate;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.MeleeGameSetup;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
 
 /**
- * Lists custom-game maps, game types and player-slot choices, then builds the selected game request. Where a client extension allows it
- * ({@link ScrClientExtensionUtils#allowsComputersInHumanSlots()}), a Use Map Settings map's other human slots can take computers.
+ * Lists custom-game maps, game types and player-slot choices, then builds the selected game request. Where a simulation extension allows it
+ * ({@link ScrSimulationExtensionUtils#allowsComputersInHumanSlots()}), a Use Map Settings map's other human slots can take computers.
  */
 public final class CustomGameScreen extends FileBrowserScreen {
     private static final @NotNull Logger LOGGER = Logger.of(CustomGameScreen.class);
@@ -90,7 +91,7 @@ public final class CustomGameScreen extends FileBrowserScreen {
         this.startSlots     = 0;
         this.humanSlotRaces = new int[0];
 
-        this.computersInHumanSlots = ScrClientExtensionUtils.allowsComputersInHumanSlots();
+        this.computersInHumanSlots = ScrSimulationExtensionUtils.allowsComputersInHumanSlots();
         this.humanSlotRows         = false;
     }
 
@@ -155,7 +156,7 @@ public final class CustomGameScreen extends FileBrowserScreen {
      * @return the root folder of the list
      */
     @Override
-    protected @NotNull Path getRoot(@NotNull GlueContext glueContext) {
+    protected @NotNull LocalFolder getRoot(@NotNull GlueContext glueContext) {
         return glueContext.getFolders().getMapDirectory();
     }
 
@@ -164,7 +165,7 @@ public final class CustomGameScreen extends FileBrowserScreen {
      * @return the file to show selected when the screen opens (its folder is opened), or {@code null} for the root
      */
     @Override
-    protected @Nullable Path getRememberedFile(@NotNull GlueContext glueContext) {
+    protected @Nullable LocalFile getRememberedFile(@NotNull GlueContext glueContext) {
         return glueContext.getLastMap();
     }
 
@@ -176,7 +177,7 @@ public final class CustomGameScreen extends FileBrowserScreen {
      * @param file the selected file, or {@code null} for a folder or no selection
      */
     @Override
-    protected void onFileSelected(@Nullable Path file) {
+    protected void onFileSelected(@Nullable LocalFile file) {
         if (file != null) {
             this.getContext().setLastMap(file);
         }
@@ -266,7 +267,7 @@ public final class CustomGameScreen extends FileBrowserScreen {
      * @param file the file
      */
     @Override
-    protected void onFileChosen(@NotNull Path file) {
+    protected void onFileChosen(@NotNull LocalFile file) {
         GlueContext glueContext = this.getContext();
 
         if (this.startSlots == 0) {
@@ -325,7 +326,8 @@ public final class CustomGameScreen extends FileBrowserScreen {
                                                                glueContext.isExpansion(),
                                                                this.getTemplate(),
                                                                race,
-                                                               computerRaces);
+                                                               computerRaces,
+                                                               this.readRaceChoices());
 
         // Use Map Settings opens the briefing ready room before starting the game.
         if (request.getKind() == GlueGameRequest.Kind.USE_MAP_SETTINGS) {
@@ -333,5 +335,24 @@ public final class CustomGameScreen extends FileBrowserScreen {
         } else {
             this.leave(() -> glueContext.getNavigator().start(request));
         }
+    }
+
+    /**
+     * Reads the race boxes of the player's row and the computers' rows.
+     *
+     * @return the race choice of each row, {@link MeleeGameSetup#NO_RACE_CHOICE} for a row without a player
+     */
+    private byte @NotNull [] readRaceChoices() {
+        byte[] choices = new byte[SLOT_COUNT];
+
+        Arrays.fill(choices, (byte) MeleeGameSetup.NO_RACE_CHOICE);
+
+        for (int slot = PLAYER_SLOT; slot < SLOT_COUNT; slot++) {
+            if (slot == PLAYER_SLOT || this.slotTypes.get(slot).getSelectedValue(SLOT_CLOSED) == SLOT_COMPUTER) {
+                choices[slot] = (byte) this.slotRaces.get(slot).getSelectedValue(RACE_RANDOM);
+            }
+        }
+
+        return choices;
     }
 }

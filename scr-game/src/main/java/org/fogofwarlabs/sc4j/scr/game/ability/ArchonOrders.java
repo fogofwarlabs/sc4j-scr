@@ -201,6 +201,8 @@ public final class ArchonOrders {
             issued = true;
         }
 
+        this.game.getInterfaceLink().requestDisplayRefresh();
+
         return issued;
     }
 
@@ -354,6 +356,7 @@ public final class ArchonOrders {
             ScrUnitTypeView units = this.game.requireGameData().getUnitTypes();
 
             UnitMorphing.writeButtonSet(units, unit, unit.getUnitId());
+            this.game.getInterfaceLink().requestDisplayRefresh();
             this.game.getInterfaceLink().getNotificationEvents().raise(NotificationEvents.Kind.UNIT_READY, unit);
             this.game.getOrders().queueReplacingSameOrders(unit, units.getHumanIdleOrder(unit.getUnitId()), null, 0, 0, ScrUnitIds.NONE);
             this.game.getOrders().completeOrder(unit, instructionLimit);

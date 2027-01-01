@@ -7,7 +7,6 @@ import org.fogofwarlabs.sc4j.engine.column.IntColumn;
 import org.fogofwarlabs.sc4j.engine.movement.MovementSystem;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
-import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
 import org.fogofwarlabs.sc4j.scr.data.type.constant.UnitGroupFlags;
 import org.fogofwarlabs.sc4j.scr.data.type.constant.UnitTypeFlags;
@@ -355,6 +354,7 @@ public final class UnitTerranConstruction {
 
         // A constructing builder may no longer take the local player's building placement.
         this.game.getInterfaceLink().getLocalInterfaceMode().recheckPlacement();
+        this.game.getInterfaceLink().requestDisplayRefresh();
         this.game.getOrders().issueUntargeted(building, ScrOrderIds.INCOMPLETE_BUILDING, instructionLimit);
         this.game.getComputerUnits().notifyCreated(builder, building, instructionLimit);
         this.game.getScrEvents().notifyConstructionStarted(builder, building);
@@ -365,14 +365,14 @@ public final class UnitTerranConstruction {
      * <p>
      * A resuming SCV first walks to the building and claims it unless another SCV is constructing it. The SCV then repeatedly picks a random point on
      * the building sprite (source {@code 9}), moves there, faces the building and plays its construction animation for {@code 30 + (random(10) & 63)}
-     * frames. From state {@code 4} on, every frame resumes the building. A completed or lost target ends the order; a completed Refinery sends the
-     * SCV to harvest gas.
+     * frames. In every state but the walk to the building and the walk into it, a value outside the states included, the frame resumes the building.
+     * A completed or lost target ends the order; a completed Refinery sends the SCV to harvest gas.
      * <p>
      * A move that starts a computer transport pickup keeps the order state and skips the building work of the frame.
      *
      * @param builder          the SCV executing {@link ScrOrderIds#CONSTRUCTING_BUILDING}
      * @param instructionLimit the order, animation and construction budget
-     * @throws IllegalStateException if the builder or the target has no sprite, or the state is outside the state machine
+     * @throws IllegalStateException if the builder or the target has no sprite
      * @throws NullPointerException  if the world was built without game data
      */
     public void updateConstructing(@NotNull Unit builder, int instructionLimit) {
@@ -388,7 +388,7 @@ public final class UnitTerranConstruction {
         Sprite sprite = builder.requireSprite();
         Sprite targetSprite = target.requireSprite();
         int phase = builder.getPrimaryOrderState();
-        boolean build = phase >= CONSTRUCT_STATE_PICKING;
+        boolean build = phase != CONSTRUCT_STATE_START && phase != CONSTRUCT_STATE_APPROACHING && phase != CONSTRUCT_STATE_ENTERING;
 
         if (phase == CONSTRUCT_STATE_START || phase == CONSTRUCT_STATE_APPROACHING) {
             if (phase == CONSTRUCT_STATE_START) {
@@ -401,6 +401,10 @@ public final class UnitTerranConstruction {
 
             if (this.game.getEngineGame().getSystem(MovementSystem.KEY).isAtDestination(builder)) {
                 Unit connected = target.getParentUnit();
+
+                if ((builder.getStatus() & UnitStatusFlags.IMMOVABLE) == 0) {
+                    this.game.getInterfaceLink().requestDisplayRefresh();
+                }
 
                 if ((builder.getStatus() & UnitStatusFlags.IMMOVABLE) != 0 ||
                     connected != null && connected != builder && connected.getOrderTargetUnit() == target) {
@@ -502,8 +506,6 @@ public final class UnitTerranConstruction {
                                                                   instructionLimit);
                 builder.setPrimaryOrderState(CONSTRUCT_STATE_PICKING);
             }
-        } else {
-            throw Exceptions.newIllegalStateException("ConstructingBuilding state is outside its state machine: {0}", phase);
         }
 
         if (build) {
@@ -565,20 +567,20 @@ public final class UnitTerranConstruction {
     /**
      * Advances incomplete Terran building animations by hit points: {@link IscriptExecutor#ANIMATION_SPECIAL_STATE_1} above {@code 1/5},
      * {@link IscriptExecutor#ANIMATION_SPECIAL_STATE_2} above {@code 2/5}, the final building graphic with
-     * {@link IscriptExecutor#ANIMATION_ALMOST_BUILT} above {@code 3/5}, and the {@link ScrOrderIds#NOTHING} order above {@code 4/5}.
+     * {@link IscriptExecutor#ANIMATION_ALMOST_BUILT} above {@code 3/5}, and the {@link ScrOrderIds#NOTHING} order above {@code 4/5}. A state value
+     * outside the states does nothing.
      *
      * @param building         the incomplete building
      * @param instructionLimit the animation, construction image and order budget
-     * @throws IllegalStateException if the building has no sprite or the state is outside the state machine
+     * @throws IllegalStateException if the building has no sprite
      * @throws NullPointerException  if the world was built without game data
      */
     public void updateIncompleteBuilding(@NotNull Unit building, int instructionLimit) {
         int maximumHitPoints = this.game.getUnitHealth().getMaximumHitPoints(building);
         int hitPoints = building.getHitPoints();
         Sprite sprite = building.requireSprite();
-        int phase = building.getPrimaryOrderState();
 
-        switch (phase) {
+        switch (building.getPrimaryOrderState()) {
             case INCOMPLETE_STATE_FIRST_STAGE -> {
                 if (hitPoints > maximumHitPoints / STAGE_DIVISOR) {
                     building.setPrimaryOrderState(INCOMPLETE_STATE_FIRST_ANIMATION);
@@ -616,7 +618,8 @@ public final class UnitTerranConstruction {
                     this.game.getOrders().issueUntargeted(building, ScrOrderIds.NOTHING, instructionLimit);
                 }
             }
-            default -> throw Exceptions.newIllegalStateException("IncompleteBuilding state is outside its state machine: {0}", phase);
+            default -> {
+            }
         }
     }
 
@@ -909,8 +912,8 @@ public final class UnitTerranConstruction {
         int right = positionX + units.getDimensionRight(unitType) + 1;
         int upper = positionY - units.getDimensionUp(unitType);
         int lower = positionY + units.getDimensionDown(unitType) + 1;
-        int width = this.game.getMap().getWidth() * TerrainTileset.TILE_SIZE;
-        int height = this.game.getMap().getHeight() * TerrainTileset.TILE_SIZE - UnitPositioning.MAP_BOTTOM_MARGIN;
+        int width = this.game.getMap().getPixelWidth();
+        int height = this.game.getMap().getPixelHeight() - UnitPositioning.MAP_BOTTOM_MARGIN;
 
         if (left < 0) {
             positionX -= left;

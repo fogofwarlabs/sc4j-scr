@@ -1,12 +1,15 @@
 package org.fogofwarlabs.sc4j.scr.game.trigger.eud.region;
 
+import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
 import org.fogofwarlabs.sc4j.scr.data.format.dat.ImagesDat;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
 import org.fogofwarlabs.sc4j.scr.game.map.MapStringSection;
+import org.fogofwarlabs.sc4j.scr.game.test.StateHashTestUtils;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicAddressSpace;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicDynamicRegionsUtils;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicRegion;
+import org.fogofwarlabs.sc4j.scr.game.trigger.eud.MemoryLayout;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
@@ -70,17 +73,19 @@ final class EudStaticRegionsTest {
 
         space.addAll(ClassicDynamicRegionsUtils.create(new MapStringSection(new byte[0x40], false)));
 
-        int created = space.computeStateHash(0);
+        long created = StateHashTestUtils.compute(space::contributeStateHash, StateScope.SHARED);
 
         space.writeDword(ClassicDynamicRegionsUtils.STRING_SECTION_BASE + 0x10, 0x78);
 
-        int written = space.computeStateHash(0);
+        long written = StateHashTestUtils.compute(space::contributeStateHash, StateScope.SHARED);
 
         Assertions.assertNotEquals(created, written, "A write of the string section changes the state hash.");
 
         space.writeDword(ClassicDynamicRegionsUtils.STRING_SECTION_BASE + 0x10, 0);
 
-        Assertions.assertEquals(created, space.computeStateHash(0), "The state hash follows the bytes, not the writes.");
+        Assertions.assertEquals(created,
+                                StateHashTestUtils.compute(space::contributeStateHash, StateScope.SHARED),
+                                "The state hash follows the bytes, not the writes.");
     }
 
     @Test
@@ -188,7 +193,7 @@ final class EudStaticRegionsTest {
     @Test
     void hidden_type_two_storage_ignores_writes() {
         ClassicAddressSpace space = new ClassicAddressSpace();
-        List<ClassicRegion> storage = ClassicStorageRegion.createEmulatorStorageRegions();
+        List<ClassicRegion> storage = ClassicStorageRegion.createEmulatorStorageRegions(MemoryLayout.X64);
 
         space.addAll(storage);
 

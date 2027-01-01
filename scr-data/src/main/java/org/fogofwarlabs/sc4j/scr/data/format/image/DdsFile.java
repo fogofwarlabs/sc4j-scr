@@ -2,11 +2,13 @@ package org.fogofwarlabs.sc4j.scr.data.format.image;
 
 import org.fogofwarlabs.sc4j.base.binary.LittleEndianUtils;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.resource.texel.TexelDecoder;
+import org.fogofwarlabs.sc4j.engine.resource.texel.TexelFormat;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
 import java.lang.foreign.MemorySegment;
-import java.nio.ByteBuffer;
 
 /**
  * Reads DXT1, DXT3, DXT5 and uncompressed RGB texture levels from the source array without copying it.
@@ -59,109 +61,41 @@ public final class DdsFile {
     private static final int MAXIMUM_COMPONENT = 255;
 
     /**
-     * The texels per side of a compressed block.
-     */
-    private static final int BLOCK_DIMENSION = 4;
-    /**
-     * The size in bytes of the explicit or interpolated alpha block that precedes the colour block of DXT3 and DXT5.
-     */
-    private static final int ALPHA_BLOCK_SIZE = 8;
-
-    private static final int COLOR_SELECTORS_OFFSET = 4;
-    private static final int COLOR_PALETTE_SIZE = 4;
-    private static final int THIRD_COLOR = 2;
-    private static final int FOURTH_COLOR = 3;
-    private static final int COLOR_SELECTOR_BITS = 2;
-    private static final int COLOR_SELECTOR_MASK = 0x3;
-
-    private static final int THIRDS = 3;
-    private static final int TWO_THIRDS = 2;
-    private static final int HALVES = 2;
-
-    /**
-     * The shift of the red component of a packed {@code 0xRRGGBB} colour, the highest of the three.
-     */
-    private static final int PACKED_RED_SHIFT = 16;
-    private static final int PACKED_GREEN_SHIFT = 8;
-
-    private static final int ALPHA_PALETTE_SIZE = 8;
-    /**
-     * The interpolation divisor of the eight-alpha mode (first endpoint greater than the second).
-     */
-    private static final int EIGHT_ALPHA_STEPS = 7;
-    /**
-     * The interpolation divisor of the six-alpha mode, which adds transparent and opaque entries.
-     */
-    private static final int SIX_ALPHA_STEPS = 5;
-    private static final int TRANSPARENT_ALPHA_INDEX = 6;
-    private static final int OPAQUE_ALPHA_INDEX = 7;
-
-    private static final int ALPHA_SELECTORS_OFFSET = 2;
-    private static final int ALPHA_SELECTOR_BYTES = 6;
-    private static final int ALPHA_SELECTOR_BITS = 3;
-    private static final int ALPHA_SELECTOR_MASK = 0x7;
-
-    private static final int EXPLICIT_ALPHA_BITS = 4;
-    private static final int EXPLICIT_ALPHA_MASK = 0xF;
-    private static final int EXPLICIT_ALPHAS_PER_BYTE = 2;
-    /**
-     * Scales a four-bit alpha to eight bits: {@code 15 * 17 = 255}.
-     */
-    private static final int EXPLICIT_ALPHA_SCALE = 17;
-
-    private static final int RGB565_RED_SHIFT = 11;
-    private static final int RGB565_GREEN_SHIFT = 5;
-
-    private static final int FIVE_BIT_MASK = 0x1F;
-    private static final int SIX_BIT_MASK = 0x3F;
-    private static final int FIVE_BIT_WIDEN_SHIFT = 3;
-    private static final int FIVE_BIT_REPLICATE_SHIFT = 2;
-    private static final int SIX_BIT_WIDEN_SHIFT = 2;
-    private static final int SIX_BIT_REPLICATE_SHIFT = 4;
-
-    /**
      * Identifies the stored pixel layout.
      */
     public enum Format {
         /**
          * BC1 blocks of eight bytes with optional one-bit alpha.
          */
-        DXT1(8),
+        DXT1(TexelFormat.BC1),
         /**
          * BC2 blocks of sixteen bytes with explicit four-bit alpha.
          */
-        DXT3(16),
+        DXT3(TexelFormat.BC2),
         /**
          * BC3 blocks of sixteen bytes with interpolated alpha.
          */
-        DXT5(16),
+        DXT5(TexelFormat.BC3),
         /**
          * Uncompressed 32-bit pixels described by the header masks.
          */
-        RGB32(0),
+        RGB32(null),
         /**
          * Uncompressed 24-bit pixels described by the header masks.
          */
-        RGB24(0);
+        RGB24(null);
 
-        private final int blockSize;
+        private final @Nullable TexelFormat texelFormat;
 
-        Format(int blockSize) {
-            this.blockSize = blockSize;
+        Format(@Nullable TexelFormat texelFormat) {
+            this.texelFormat = texelFormat;
         }
 
         /**
-         * @return the compressed block size in bytes, or {@code 0} for uncompressed formats
+         * @return the engine format of the compressed blocks, or {@code null} for uncompressed formats
          */
-        public int getBlockSize() {
-            return this.blockSize;
-        }
-
-        /**
-         * @return {@code true} if the format stores 4 by 4 compressed blocks, {@code false} otherwise
-         */
-        public boolean isCompressed() {
-            return this.blockSize != 0;
+        public @Nullable TexelFormat findTexelFormat() {
+            return this.texelFormat;
         }
     }
 
@@ -227,17 +161,15 @@ public final class DdsFile {
             throw Exceptions.newIOException("Unsupported DDS pixel format flags 0x{0}, bits {1}", Integer.toHexString(pixelFlags), bitCount);
         }
 
+        TexelFormat texelFormat = format.findTexelFormat();
         int[] levelOffsets = new int[mipmapCount];
         int[] levelSizes = new int[mipmapCount];
         long position = offset + HEADER_SIZE;
 
         for (int level = 0; level < mipmapCount; level++) {
-            int levelWidth = Math.max(1, width >> level);
-            int levelHeight = Math.max(1, height >> level);
-            long size = format.isCompressed()
-                        ? (long) ((levelWidth + BLOCK_DIMENSION - 1) / BLOCK_DIMENSION) * ((levelHeight + BLOCK_DIMENSION - 1) / BLOCK_DIMENSION) *
-                          format.getBlockSize()
-                        : (long) levelWidth * levelHeight * (bitCount / Byte.SIZE);
+            long size = texelFormat != null
+                        ? texelFormat.getLevelSize(width, height, level)
+                        : (long) TexelFormat.getLevelExtent(width, level) * TexelFormat.getLevelExtent(height, level) * (bitCount / Byte.SIZE);
 
             if (position + size > (long) offset + length) {
                 throw Exceptions.newIOException("DDS level {0} exceeds the file length.", level);
@@ -250,139 +182,6 @@ public final class DdsFile {
         }
 
         return new DdsFile(data, width, height, format, masks, levelOffsets, levelSizes);
-    }
-
-
-    /**
-     * Decodes the blocks of one compressed level to row-major RGBA bytes.
-     *
-     * @param format the block format, {@link Format#DXT1}, {@link Format#DXT3} or {@link Format#DXT5}
-     * @param width  the level width in pixels
-     * @param height the level height in pixels
-     * @param data   the block bytes
-     * @param source the offset of the first block in {@code data}
-     * @return {@code width * height * 4} bytes in red, green, blue, alpha order
-     * @throws IllegalArgumentException if the format is not compressed
-     */
-    public static byte @NotNull [] decodeBlocks(@NotNull Format format, int width, int height, byte @NotNull [] data, int source) {
-        if (!format.isCompressed()) {
-            throw Exceptions.newIllegalArgumentException("Not a block format: {0}", format);
-        }
-
-        byte[] result = new byte[width * height * CHANNEL_COUNT];
-        int blocksWide = (width + BLOCK_DIMENSION - 1) / BLOCK_DIMENSION;
-        int blocksHigh = (height + BLOCK_DIMENSION - 1) / BLOCK_DIMENSION;
-        int[] colors = new int[COLOR_PALETTE_SIZE];
-        int[] alphas = new int[ALPHA_PALETTE_SIZE];
-
-        for (int blockRow = 0; blockRow < blocksHigh; blockRow++) {
-            for (int blockColumn = 0; blockColumn < blocksWide; blockColumn++) {
-                int block = source + (blockRow * blocksWide + blockColumn) * format.getBlockSize();
-                int colorBlock = format == Format.DXT1 ? block : block + ALPHA_BLOCK_SIZE;
-                int color0 = LittleEndianUtils.readUnsigned16(data, colorBlock);
-                int color1 = LittleEndianUtils.readUnsigned16(data, colorBlock + Short.BYTES);
-
-                colors[0] = expandRgb565(color0);
-                colors[1] = expandRgb565(color1);
-
-                boolean fourColors = format != Format.DXT1 || color0 > color1;
-
-                if (fourColors) {
-                    colors[THIRD_COLOR]  = mixRgbComponents(colors[0], colors[1], TWO_THIRDS, 1, THIRDS);
-                    colors[FOURTH_COLOR] = mixRgbComponents(colors[0], colors[1], 1, TWO_THIRDS, THIRDS);
-                } else {
-                    colors[THIRD_COLOR]  = mixRgbComponents(colors[0], colors[1], 1, 1, HALVES);
-                    colors[FOURTH_COLOR] = 0;
-                }
-
-                if (format == Format.DXT5) {
-                    alphas[0] = data[block] & BYTE_MASK;
-                    alphas[1] = data[block + 1] & BYTE_MASK;
-
-                    if (alphas[0] > alphas[1]) {
-                        for (int step = 1; step < EIGHT_ALPHA_STEPS; step++) {
-                            alphas[step + 1] = ((EIGHT_ALPHA_STEPS - step) * alphas[0] + step * alphas[1]) / EIGHT_ALPHA_STEPS;
-                        }
-                    } else {
-                        for (int step = 1; step < SIX_ALPHA_STEPS; step++) {
-                            alphas[step + 1] = ((SIX_ALPHA_STEPS - step) * alphas[0] + step * alphas[1]) / SIX_ALPHA_STEPS;
-                        }
-
-                        alphas[TRANSPARENT_ALPHA_INDEX] = 0;
-                        alphas[OPAQUE_ALPHA_INDEX]      = MAXIMUM_COMPONENT;
-                    }
-                }
-
-                long alphaBits = 0;
-
-                if (format == Format.DXT5) {
-                    for (int byteIndex = 0; byteIndex < ALPHA_SELECTOR_BYTES; byteIndex++) {
-                        alphaBits |= (long) (data[block + ALPHA_SELECTORS_OFFSET + byteIndex] & BYTE_MASK) << (byteIndex * Byte.SIZE);
-                    }
-                }
-
-                int colorBits = LittleEndianUtils.readInt32(data, colorBlock + COLOR_SELECTORS_OFFSET);
-
-                for (int pixelY = 0; pixelY < BLOCK_DIMENSION; pixelY++) {
-                    int y = blockRow * BLOCK_DIMENSION + pixelY;
-
-                    if (y >= height) {
-                        break;
-                    }
-
-                    for (int pixelX = 0; pixelX < BLOCK_DIMENSION; pixelX++) {
-                        int x = blockColumn * BLOCK_DIMENSION + pixelX;
-
-                        if (x >= width) {
-                            continue;
-                        }
-
-                        int texel = pixelY * BLOCK_DIMENSION + pixelX;
-                        int selector = colorBits >>> (texel * COLOR_SELECTOR_BITS) & COLOR_SELECTOR_MASK;
-                        int color = colors[selector];
-                        int alpha;
-
-                        if (format == Format.DXT1) {
-                            alpha = !fourColors && selector == FOURTH_COLOR ? 0 : MAXIMUM_COMPONENT;
-                        } else if (format == Format.DXT3) {
-                            alpha = (data[block + texel / EXPLICIT_ALPHAS_PER_BYTE] >>> ((texel & 1) * EXPLICIT_ALPHA_BITS) &
-                                     EXPLICIT_ALPHA_MASK) * EXPLICIT_ALPHA_SCALE;
-                        } else {
-                            alpha = alphas[(int) (alphaBits >>> (texel * ALPHA_SELECTOR_BITS) & ALPHA_SELECTOR_MASK)];
-                        }
-
-                        int destination = (y * width + x) * CHANNEL_COUNT;
-
-                        result[destination + CHANNEL_RED]   = (byte) (color >>> PACKED_RED_SHIFT);
-                        result[destination + CHANNEL_GREEN] = (byte) (color >>> PACKED_GREEN_SHIFT);
-                        result[destination + CHANNEL_BLUE]  = (byte) color;
-                        result[destination + CHANNEL_ALPHA] = (byte) alpha;
-                    }
-                }
-            }
-        }
-
-        return result;
-    }
-
-    private static int expandRgb565(int value) {
-        int red = value >>> RGB565_RED_SHIFT & FIVE_BIT_MASK;
-        int green = value >>> RGB565_GREEN_SHIFT & SIX_BIT_MASK;
-        int blue = value & FIVE_BIT_MASK;
-
-        return (red << FIVE_BIT_WIDEN_SHIFT | red >>> FIVE_BIT_REPLICATE_SHIFT) << PACKED_RED_SHIFT |
-               (green << SIX_BIT_WIDEN_SHIFT | green >>> SIX_BIT_REPLICATE_SHIFT) << PACKED_GREEN_SHIFT |
-               (blue << FIVE_BIT_WIDEN_SHIFT | blue >>> FIVE_BIT_REPLICATE_SHIFT);
-    }
-
-    private static int mixRgbComponents(int first, int second, int firstWeight, int secondWeight, int divisor) {
-        int result = 0;
-
-        for (int shift = 0; shift <= PACKED_RED_SHIFT; shift += Byte.SIZE) {
-            result |= (((first >>> shift & BYTE_MASK) * firstWeight + (second >>> shift & BYTE_MASK) * secondWeight) / divisor) << shift;
-        }
-
-        return result;
     }
 
     private static int normalizeMaskedComponent(int value, int mask) {
@@ -467,16 +266,6 @@ public final class DdsFile {
 
 
     /**
-     * Copies a stored level's raw bytes into a buffer, for example for a compressed GPU upload.
-     *
-     * @param level       the mipmap level
-     * @param destination the buffer receiving {@link #getLevelSize(int)} bytes at its position
-     */
-    public void copyLevel(int level, @NotNull ByteBuffer destination) {
-        destination.put(this.data, this.levelOffsets[level], this.levelSizes[level]);
-    }
-
-    /**
      * Returns a stored level's raw bytes as a read-only view of the source array, without a copy.
      *
      * @param level the mipmap level
@@ -492,29 +281,32 @@ public final class DdsFile {
      * @return {@code width * height * 4} bytes in red, green, blue, alpha order
      */
     public byte @NotNull [] decodeRgba() {
-        int source = this.levelOffsets[0];
+        byte[] result = new byte[this.width * this.height * CHANNEL_COUNT];
+        TexelFormat texelFormat = this.format.findTexelFormat();
 
-        if (!this.format.isCompressed()) {
-            byte[] result = new byte[this.width * this.height * CHANNEL_COUNT];
-            int bytesPerPixel = this.format == Format.RGB32 ? RGB32_BYTES_PER_PIXEL : RGB24_BYTES_PER_PIXEL;
-
-            for (int pixel = 0; pixel < this.width * this.height; pixel++) {
-                int value = 0;
-
-                for (int byteIndex = 0; byteIndex < bytesPerPixel; byteIndex++) {
-                    value |= (this.data[source + pixel * bytesPerPixel + byteIndex] & BYTE_MASK) << (byteIndex * Byte.SIZE);
-                }
-
-                for (int channel = 0; channel < CHANNEL_COUNT; channel++) {
-                    result[pixel * CHANNEL_COUNT + channel] = (byte) (this.masks[channel] == 0
-                                                                      ? MAXIMUM_COMPONENT
-                                                                      : normalizeMaskedComponent(value, this.masks[channel]));
-                }
-            }
+        if (texelFormat != null) {
+            TexelDecoder.decode(texelFormat, this.width, this.height, this.getLevel(0), MemorySegment.ofArray(result));
 
             return result;
         }
 
-        return decodeBlocks(this.format, this.width, this.height, this.data, source);
+        int source = this.levelOffsets[0];
+        int bytesPerPixel = this.format == Format.RGB32 ? RGB32_BYTES_PER_PIXEL : RGB24_BYTES_PER_PIXEL;
+
+        for (int pixel = 0; pixel < this.width * this.height; pixel++) {
+            int value = 0;
+
+            for (int byteIndex = 0; byteIndex < bytesPerPixel; byteIndex++) {
+                value |= (this.data[source + pixel * bytesPerPixel + byteIndex] & BYTE_MASK) << (byteIndex * Byte.SIZE);
+            }
+
+            for (int channel = 0; channel < CHANNEL_COUNT; channel++) {
+                result[pixel * CHANNEL_COUNT + channel] = (byte) (this.masks[channel] == 0
+                                                                  ? MAXIMUM_COMPONENT
+                                                                  : normalizeMaskedComponent(value, this.masks[channel]));
+            }
+        }
+
+        return result;
     }
 }

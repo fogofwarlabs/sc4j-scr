@@ -1,19 +1,20 @@
 package org.fogofwarlabs.sc4j.scr.client.audio;
 
+import org.fogofwarlabs.sc4j.scr.client.configuration.OptionStore;
+import org.fogofwarlabs.sc4j.scr.client.configuration.ScrOptions;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 /**
- * Checks the defaults, unsigned volume clamps and mixer gains of {@link SoundSettings}.
+ * Checks the defaults and mixer gains of {@link SoundSettings}.
  */
 final class SoundSettingsTest {
     private static final int DEFAULT_MUSIC_VOLUME = 25;
     private static final int DEFAULT_SOUND_EFFECTS_VOLUME = 50;
-    private static final int MAXIMUM_VOLUME = 100;
 
     @Test
-    void new_sound_settings_start_with_defaults() {
-        SoundSettings settings = new SoundSettings();
+    void sound_settings_of_default_options_have_the_native_defaults() {
+        SoundSettings settings = new SoundSettings(OptionStore.createDefaults());
 
         Assertions.assertEquals(DEFAULT_MUSIC_VOLUME, settings.getMusicVolume());
         Assertions.assertEquals(DEFAULT_SOUND_EFFECTS_VOLUME, settings.getSoundEffectsVolume());
@@ -27,30 +28,13 @@ final class SoundSettingsTest {
     }
 
     @Test
-    void volume_setters_clamp_as_unsigned_values() {
-        SoundSettings settings = new SoundSettings();
-
-        settings.setMusicVolume(150);
-
-        Assertions.assertEquals(MAXIMUM_VOLUME, settings.getMusicVolume());
-
-        // Negative volumes clamp to the maximum because the setters compare unsigned.
-        settings.setSoundEffectsVolume(-5);
-
-        Assertions.assertEquals(MAXIMUM_VOLUME, settings.getSoundEffectsVolume());
-
-        settings.setSoundEffectsVolume(0);
-
-        Assertions.assertEquals(0, settings.getSoundEffectsVolume());
-    }
-
-    @Test
     void volumes_map_to_linear_group_gains() {
-        SoundSettings settings = new SoundSettings();
+        OptionStore store = OptionStore.createDefaults();
+        SoundSettings settings = new SoundSettings(store);
 
         Assertions.assertEquals(0.5f, settings.getSoundEffectsGain());
 
-        settings.setSoundEffectsVolume(0);
+        store.getOptions().set(ScrOptions.SOUND_EFFECTS_VOLUME, 0);
 
         Assertions.assertEquals(0.0f, settings.getSoundEffectsGain());
         Assertions.assertFalse(settings.isSoundEffectsAudible(), "a volume of 0 stops sound effects from starting");

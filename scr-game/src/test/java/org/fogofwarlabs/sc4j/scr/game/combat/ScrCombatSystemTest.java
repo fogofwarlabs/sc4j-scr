@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.combat;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.engine.combat.CombatSystem;
 import org.fogofwarlabs.sc4j.engine.rules.combat.WeaponMount;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
@@ -37,7 +38,7 @@ final class ScrCombatSystemTest {
 
     @Test
     void find_target_mount_should_take_the_ground_or_air_mount_of_the_unit_type() throws IOException {
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             Game game = CombatGameScenario.createDuelGame(gameData, ScrUnitIds.TERRAN_MARINE, ScrUnitIds.TERRAN_WRAITH);
             UnitPool pool = game.getUnitSystem().requireUnitPool();
             Unit marine = pool.getUnit(CombatGameScenario.FIRST_UNIT_INDEX);
@@ -58,7 +59,7 @@ final class ScrCombatSystemTest {
 
     @Test
     void set_remaining_cooldown_should_write_the_cooldown_byte_of_the_mount() throws IOException {
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             Game game = CombatGameScenario.createDuelGame(gameData, ScrUnitIds.TERRAN_MARINE, ScrUnitIds.TERRAN_WRAITH);
             UnitPool pool = game.getUnitSystem().requireUnitPool();
             Unit marine = pool.getUnit(CombatGameScenario.FIRST_UNIT_INDEX);

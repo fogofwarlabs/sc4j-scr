@@ -3,13 +3,12 @@ package org.fogofwarlabs.sc4j.scr.data.format.casc;
 import org.fogofwarlabs.sc4j.base.binary.BigEndianUtils;
 import org.fogofwarlabs.sc4j.base.binary.LittleEndianUtils;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
-import java.nio.file.DirectoryStream;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.HexFormat;
 import java.util.Map;
@@ -30,6 +29,7 @@ public final class CascIndex {
     private static final int FILE_NAME_LENGTH = 14;
     private static final int FILE_NAME_BUCKET_END = 2;
     private static final int FILE_NAME_VERSION_END = 10;
+    private static final @NotNull String FILE_NAME_EXTENSION = ".idx";
     private static final int HEXADECIMAL_RADIX = 16;
 
     private static final int GUARDED_BLOCK_SIZE = 8;
@@ -102,40 +102,37 @@ public final class CascIndex {
      * @return the created {@link CascIndex} instance
      * @throws IOException if an index file cannot be read
      */
-    public static @NotNull CascIndex loadFrom(@NotNull Path indexDirectory) throws IOException {
-        Map<Integer, Path> newestIndexFiles = new HashMap<>();
+    public static @NotNull CascIndex loadFrom(@NotNull LocalFolder indexDirectory) throws IOException {
+        Map<Integer, LocalFile> newestIndexFiles = new HashMap<>();
 
-        try (DirectoryStream<Path> indexFiles = Files.newDirectoryStream(indexDirectory, "*.idx")) {
-            for (Path indexFile : indexFiles) {
-                String fileName = indexFile.getFileName().toString();
+        for (LocalFile indexFile : indexDirectory.getFiles()) {
+            String fileName = indexFile.getName();
 
-                if (fileName.length() != FILE_NAME_LENGTH) {
-                    continue;
-                }
+            if (fileName.length() != FILE_NAME_LENGTH || !fileName.endsWith(FILE_NAME_EXTENSION)) {
+                continue;
+            }
 
-                int bucket = Integer.parseInt(fileName.substring(0, FILE_NAME_BUCKET_END), HEXADECIMAL_RADIX);
-                int version = Integer.parseInt(fileName.substring(FILE_NAME_BUCKET_END, FILE_NAME_VERSION_END), HEXADECIMAL_RADIX);
-                Path previousFile = newestIndexFiles.get(bucket);
+            int bucket = Integer.parseInt(fileName.substring(0, FILE_NAME_BUCKET_END), HEXADECIMAL_RADIX);
+            int version = Integer.parseInt(fileName.substring(FILE_NAME_BUCKET_END, FILE_NAME_VERSION_END), HEXADECIMAL_RADIX);
+            LocalFile previousFile = newestIndexFiles.get(bucket);
 
-                if (previousFile == null ||
-                    version > Integer.parseInt(previousFile.getFileName().toString().substring(FILE_NAME_BUCKET_END, FILE_NAME_VERSION_END),
-                                               HEXADECIMAL_RADIX)) {
-                    newestIndexFiles.put(bucket, indexFile);
-                }
+            if (previousFile == null ||
+                version > Integer.parseInt(previousFile.getName().substring(FILE_NAME_BUCKET_END, FILE_NAME_VERSION_END), HEXADECIMAL_RADIX)) {
+                newestIndexFiles.put(bucket, indexFile);
             }
         }
 
         Map<String, Entry> entries = new HashMap<>();
 
-        for (Map.Entry<Integer, Path> indexFile : newestIndexFiles.entrySet()) {
+        for (Map.Entry<Integer, LocalFile> indexFile : newestIndexFiles.entrySet()) {
             loadEntries(indexFile.getKey(), indexFile.getValue(), entries);
         }
 
         return new CascIndex(entries);
     }
 
-    private static void loadEntries(int bucket, @NotNull Path indexFile, @NotNull Map<String, Entry> entries) throws IOException {
-        byte[] indexData = Files.readAllBytes(indexFile);
+    private static void loadEntries(int bucket, @NotNull LocalFile indexFile, @NotNull Map<String, Entry> entries) throws IOException {
+        byte[] indexData = indexFile.readAllBytes();
 
         // The file starts with a guarded block that wraps the 16-byte index header.
         int headerBlockSize = (int) LittleEndianUtils.readUnsigned(indexData, 0, GUARDED_BLOCK_SIZE_FIELD_SIZE);

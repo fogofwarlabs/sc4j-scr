@@ -106,14 +106,14 @@ public final class SpritePool {
 
     /**
      * Decodes the map row of a sprite's y coordinate: the coordinate read as a signed WORD, divided by the tile size and clamped to the rows of the
-     * map.
+     * map and to the {@link GameMap#MAXIMUM_DIMENSION} row lists.
      *
      * @param y         the y coordinate in pixels
      * @param mapHeight the map height in tiles
-     * @return the row, from {@code 0} through {@code mapHeight - 1} for a positive map height
+     * @return the row, from {@code 0} through {@code mapHeight - 1} for a positive map height, and {@code 0} for none
      */
     public static int decodeRow(int y, int mapHeight) {
-        return Math.max(0, Math.min((short) y / TerrainTileset.TILE_SIZE, mapHeight - 1));
+        return Math.max(0, Math.min((short) y / TerrainTileset.TILE_SIZE, Math.min(mapHeight, GameMap.MAXIMUM_DIMENSION) - 1));
     }
 
     /**
@@ -168,6 +168,8 @@ public final class SpritePool {
 
     private final @NotNull EntityAllocator<Sprite> allocator;
     private final @NotNull EntityPool<Sprite> pool;
+
+    private final @NotNull SpriteSlotPolicy slotPolicy;
     /**
      * The free list of the pool, by slot position (sprite index {@code + 1}).
      */
@@ -237,7 +239,9 @@ public final class SpritePool {
 
         this.allocator = allocator;
         this.pool      = spritePool;
-        this.freeSlots = slotPolicy.getLinks();
+
+        this.slotPolicy = slotPolicy;
+        this.freeSlots  = slotPolicy.getLinks();
 
         this.firstRowIndices    = new int[GameMap.MAXIMUM_DIMENSION];
         this.lastRowIndices     = new int[GameMap.MAXIMUM_DIMENSION];
@@ -465,18 +469,29 @@ public final class SpritePool {
 
 
     /**
-     * Replaces the free list with {@code count + 1} fresh zeroed entries appended to the pool, as the EUD emulation's free-list commit does when a
-     * map writes the classic free-list head: the pool grows by these entries, the first one becomes the head, then each further entry is inserted
-     * after the head, giving {@code new[0], new[count], ..., new[1]}, with the previous links and the tail {@code new[1]} that insertion leaves
-     * ({@link SpriteSlotPolicy#append}). The entries free before leave the free list; allocated entries return to the new list when freed.
+     * Replaces the free list with the extended block, {@code count + 1} zeroed entries after the native capacity, as the EUD emulation's free-list
+     * commit does when a map writes the classic free-list head: the first one becomes the head, then each further entry is inserted after the head,
+     * giving {@code new[0], new[count], ..., new[1]}, with the previous links and the tail {@code new[1]} that insertion leaves
+     * ({@link SpriteSlotPolicy#append}). The pool grows by the entries it lacks. The entries of an earlier commit are zeroed again: an allocated
+     * one is freed, leaves its row list and has no image, while its user still names it. The entries free before leave the free list; the allocated
+     * entries outside the block return to the new list when freed.
      *
      * @param count the length of the classic chain the map built
      * @return the pool index of {@code new[0]}
      */
     public int expandFreeList(int count) {
-        int first = this.pool.getCapacity();
+        int first = this.nativeCapacity;
+        int capacity = first + count + 1;
 
-        this.allocator.grow(first + count + 1);
+        for (int poolIndex = first; poolIndex < Math.min(capacity, this.pool.getCapacity()); poolIndex++) {
+            this.resetSprite(this.pool.get(poolIndex));
+        }
+
+        if (capacity > this.pool.getCapacity()) {
+            this.allocator.grow(capacity);
+        }
+
+        this.slotPolicy.append(this.freeSlots, first + 1, capacity);
 
         return first;
     }
@@ -487,10 +502,10 @@ public final class SpritePool {
      * @param sprite      the allocated fog sprite
      * @param unitType    the unit type WORD
      * @param creationTag the unit metadata whose low BYTE is propagated
-     * @throws IllegalStateException if the sprite is not allocated storage of this pool
+     * @throws IllegalStateException if the sprite is not usable storage of this pool
      */
     public void registerFogMetadata(@NotNull Sprite sprite, int unitType, int creationTag) {
-        int poolIndex = this.requireAllocated(sprite);
+        int poolIndex = this.requireUsable(sprite);
 
         this.fogMetadataPresent.set(poolIndex, true);
         this.fogMetadata.set(poolIndex, (unitType & WORD_MASK) | ((creationTag & BYTE_MASK) << FOG_CREATION_TAG_SHIFT));
@@ -500,10 +515,10 @@ public final class SpritePool {
      * Removes the separate fog metadata key.
      *
      * @param sprite the allocated fog sprite being retired
-     * @throws IllegalStateException if the sprite is not allocated storage of this pool
+     * @throws IllegalStateException if the sprite is not usable storage of this pool
      */
     public void removeFogMetadata(@NotNull Sprite sprite) {
-        int poolIndex = this.requireAllocated(sprite);
+        int poolIndex = this.requireUsable(sprite);
 
         this.fogMetadataPresent.set(poolIndex, false);
         this.fogMetadata.set(poolIndex, 0);
@@ -671,23 +686,19 @@ public final class SpritePool {
 
     /**
      * Moves a sprite: sets its position, moves it to the row list of the new row when the row changes and requests a redraw of its images. A
-     * position equal to the current one changes nothing.
+     * position equal to the current one changes nothing. A freed sprite of the extended block ({@link #expandFreeList}) that changes its row
+     * leaves the free list and is allocated again.
+     * <p>
+     * The rows are decoded with the given map height; when it changed since the sprite was linked, the sprite leaves the row list it is linked in.
      *
      * @param sprite    the allocated sprite
      * @param positionX the new x coordinate in pixels, truncated to an unsigned WORD
      * @param positionY the new y coordinate in pixels, truncated to an unsigned WORD
-     * @param mapHeight the map height in tiles, from {@code 1} through {@link GameMap#MAXIMUM_DIMENSION}
-     * @throws IllegalStateException         if the sprite is not allocated storage of this pool
-     * @throws IllegalArgumentException      if the map height is not positive or exceeds the row lists
-     * @throws UnsupportedOperationException if the row changes and the sprite is not in the row list of its old position
+     * @param mapHeight the map height in tiles
+     * @throws IllegalStateException if the sprite is not usable storage of this pool
      */
     public void relocate(@NotNull Sprite sprite, int positionX, int positionY, int mapHeight) {
-        int poolIndex = this.requireAllocated(sprite);
-
-        if (mapHeight <= 0 || mapHeight > GameMap.MAXIMUM_DIMENSION) {
-            throw Exceptions.newIllegalArgumentException("Native sprite relocation requires a map height from 1 through {0} tiles, not {1}.",
-                                                         GameMap.MAXIMUM_DIMENSION, mapHeight);
-        }
+        int poolIndex = this.requireUsable(sprite);
 
         positionX &= WORD_MASK;
         positionY &= WORD_MASK;
@@ -704,11 +715,14 @@ public final class SpritePool {
         int nextRow = decodeRow(positionY, mapHeight);
 
         if (previousRow != nextRow) {
-            if (this.rowIndices.get(poolIndex) != previousRow) {
-                throw Exceptions.newUnsupportedOperationException("Native sprite row links no longer match the decoded position.");
+            if (this.pool.isAllocated(poolIndex)) {
+                this.detachFromRow(poolIndex);
+            } else {
+                SpriteSlotPolicy.withdraw(this.freeSlots, poolIndex + 1);
+
+                this.allocator.restoreAllocated(poolIndex);
             }
 
-            this.detachFromRow(poolIndex, previousRow);
             this.attachToRow(sprite, nextRow);
         }
 
@@ -719,13 +733,18 @@ public final class SpritePool {
      * Frees a sprite that is in no row list, such as one whose initialization failed: its slot goes right after the free head, or becomes head and
      * tail of an empty free list ({@link SpriteSlotPolicy#release}).
      * <p>
-     * The scalar fields, the image references and the registration values keep their values.
+     * The scalar fields, the image references and the registration values keep their values. A sprite of the extended block that a free-list commit
+     * already freed ({@link #expandFreeList}) stays free.
      *
      * @param sprite the allocated sprite, in no row list
-     * @throws IllegalStateException if the sprite is not allocated storage of this pool or already belongs to a row
+     * @throws IllegalStateException if the sprite is not usable storage of this pool or already belongs to a row
      */
     public void recycleFailedInitialization(@NotNull Sprite sprite) {
-        int poolIndex = this.requireAllocated(sprite);
+        int poolIndex = this.requireUsable(sprite);
+
+        if (!this.pool.isAllocated(poolIndex)) {
+            return;
+        }
 
         if (this.rowIndices.get(poolIndex) >= 0) {
             throw Exceptions.newIllegalStateException("A linked native sprite cannot use initializer-failure recycling.");
@@ -735,39 +754,29 @@ public final class SpritePool {
     }
 
     /**
-     * Frees a sprite whose last image ended: unlinks it from the row list of its position, clears its row links and frees its slot
-     * ({@link #recycleFailedInitialization}).
+     * Frees a sprite whose last image ended: unlinks it from its row list, clears its row links and frees its slot
+     * ({@link #recycleFailedInitialization}). A sprite of the extended block that a free-list commit already freed stays free.
      *
-     * @param sprite    the sprite whose last image ended
-     * @param mapHeight the map height in tiles
-     * @return {@code true} if the sprite was freed, {@code false} if the row of its position is outside the row lists
-     * @throws IllegalStateException if the sprite is not allocated storage of this pool, still has images or is not linked in its decoded row, or the map height is not positive
+     * @param sprite the sprite whose last image ended
+     * @throws IllegalStateException if the sprite is not usable storage of this pool or still has images
      */
-    public boolean recycleEmptySprite(@NotNull Sprite sprite, int mapHeight) {
-        int poolIndex = this.requireAllocated(sprite);
+    public void recycleEmptySprite(@NotNull Sprite sprite) {
+        int poolIndex = this.requireUsable(sprite);
 
-        if (!sprite.getImages().isEmpty() || mapHeight <= 0) {
-            throw Exceptions.newIllegalStateException("Native sprite retirement requires an empty image list and established map height.");
+        if (!sprite.getImages().isEmpty()) {
+            throw Exceptions.newIllegalStateException("Native sprite retirement requires an empty image list.");
         }
 
-        int rowIndex = decodeRow(sprite.getY(), mapHeight);
-
-        if (rowIndex >= GameMap.MAXIMUM_DIMENSION) {
-            return false;
+        if (!this.pool.isAllocated(poolIndex)) {
+            return;
         }
 
-        if (this.rowIndices.get(poolIndex) != rowIndex) {
-            throw Exceptions.newIllegalStateException("The retiring sprite is not linked in its decoded native row.");
-        }
-
-        this.detachFromRow(poolIndex, rowIndex);
+        this.detachFromRow(poolIndex);
 
         this.previousRowIndices.set(poolIndex, -1);
         this.nextRowIndices.set(poolIndex, -1);
 
         this.recycleFailedInitialization(sprite);
-
-        return true;
     }
 
     /**
@@ -884,12 +893,17 @@ public final class SpritePool {
 
     /**
      * Detaches an allocated sprite from the row list it is linked in: the row head and tail move past it, its neighbors are linked to each other and
-     * its row becomes {@code -1}. Its own row links keep their values.
+     * its row becomes {@code -1}. Its own row links keep their values. A sprite in no row list stays as it is.
      *
      * @param poolIndex the storage index of the sprite
-     * @param rowIndex  the row the sprite is linked in
      */
-    private void detachFromRow(int poolIndex, int rowIndex) {
+    private void detachFromRow(int poolIndex) {
+        int rowIndex = this.rowIndices.get(poolIndex);
+
+        if (rowIndex < 0) {
+            return;
+        }
+
         int previousIndex = this.previousRowIndices.get(poolIndex);
         int nextIndex = this.nextRowIndices.get(poolIndex);
 
@@ -910,6 +924,42 @@ public final class SpritePool {
         }
 
         this.rowIndices.set(poolIndex, -1);
+    }
+
+    /**
+     * Zeroes an entry of the extended block before a free-list commit links it: a sprite in a row list leaves it, the images of a sprite belong to
+     * no sprite and an allocated sprite is freed. The registration and the fog metadata keep their values.
+     *
+     * @param sprite the sprite of the entry
+     */
+    private void resetSprite(@NotNull Sprite sprite) {
+        int poolIndex = sprite.getPoolIndex();
+
+        this.detachFromRow(poolIndex);
+
+        if (this.pool.isAllocated(poolIndex)) {
+            this.allocator.free(sprite);
+        }
+
+        this.previousRowIndices.reset(poolIndex);
+        this.nextRowIndices.reset(poolIndex);
+
+        sprite.clearImages();
+        sprite.clearStorage();
+    }
+
+    /**
+     * Returns the pool index of a sprite that its user can work with: a sprite allocated in this pool or an entry of the extended block, which a
+     * free-list commit can free under its user ({@link #expandFreeList}).
+     *
+     * @param sprite the sprite
+     * @return the sprite's pool index
+     * @throws IllegalStateException if the sprite is neither
+     */
+    private int requireUsable(@NotNull Sprite sprite) {
+        int poolIndex = sprite.getPoolIndex();
+
+        return poolIndex >= this.nativeCapacity && this.pool.contains(sprite) ? poolIndex : this.requireAllocated(sprite);
     }
 
     /**

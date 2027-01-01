@@ -3,7 +3,6 @@ package org.fogofwarlabs.sc4j.scr.game.production;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
-import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrImageTypeView;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
 import org.fogofwarlabs.sc4j.scr.data.type.constant.ButtonSetIds;
@@ -267,11 +266,11 @@ public final class UnitMorphing {
                 int position = offspringIndex * UnitPositioning.POSITION_COORDINATES;
                 int positionX = UnitPositioning.clampCoordinate((short) (sprite.getX() + horizontalOffset),
                                                                 units.getDimensionLeft(unitType), units.getDimensionRight(unitType),
-                                                                this.game.getMap().getWidth() * TerrainTileset.TILE_SIZE,
+                                                                this.game.getMap().getPixelWidth(),
                                                                 0);
                 int positionY = UnitPositioning.clampCoordinate((short) (sprite.getY() + verticalOffset),
                                                                 units.getDimensionUp(unitType), units.getDimensionDown(unitType),
-                                                                this.game.getMap().getHeight() * TerrainTileset.TILE_SIZE,
+                                                                this.game.getMap().getPixelHeight(),
                                                                 UnitPositioning.MAP_BOTTOM_MARGIN);
 
                 positions[position + UnitPositioning.X_INDEX] = positionX;
@@ -350,11 +349,11 @@ public final class UnitMorphing {
 
         positionX = UnitPositioning.clampCoordinate(positionX,
                                                     units.getDimensionLeft(unit.getUnitId()), units.getDimensionRight(unit.getUnitId()),
-                                                    this.game.getMap().getWidth() * TerrainTileset.TILE_SIZE,
+                                                    this.game.getMap().getPixelWidth(),
                                                     0);
         positionY = UnitPositioning.clampCoordinate(positionY,
                                                     units.getDimensionUp(unit.getUnitId()), units.getDimensionDown(unit.getUnitId()),
-                                                    this.game.getMap().getHeight() * TerrainTileset.TILE_SIZE,
+                                                    this.game.getMap().getPixelHeight(),
                                                     UnitPositioning.MAP_BOTTOM_MARGIN);
 
         if (positionX != sprite.getX() || positionY != sprite.getY()) {
@@ -492,6 +491,10 @@ public final class UnitMorphing {
             selectionImages.addTeamMark(rebuiltSprite, teamColor, selection == null ? 0 : selection.getTeamSize());
         }
 
+        if (replacementType != ScrUnitIds.ZERG_EGG && !UnitSelection.canSelectMultiple(units, unit)) {
+            this.game.getInterfaceLink().deselectFromGroup(unit);
+        }
+
         rebuiltSprite.setFlashTimer(flashTimer);
         rebuiltSprite.setVisibilityFlags(visibility);
 
@@ -504,11 +507,11 @@ public final class UnitMorphing {
         Sprite morphedSprite = unit.requireSprite();
         int boundedX = UnitPositioning.clampCoordinate((short) morphedSprite.getX(),
                                                        units.getDimensionLeft(replacementType), units.getDimensionRight(replacementType),
-                                                       this.game.getMap().getWidth() * TerrainTileset.TILE_SIZE,
+                                                       this.game.getMap().getPixelWidth(),
                                                        0);
         int boundedY = UnitPositioning.clampCoordinate((short) morphedSprite.getY(),
                                                        units.getDimensionUp(replacementType), units.getDimensionDown(replacementType),
-                                                       this.game.getMap().getHeight() * TerrainTileset.TILE_SIZE,
+                                                       this.game.getMap().getPixelHeight(),
                                                        UnitPositioning.MAP_BOTTOM_MARGIN);
 
         if (boundedX != (short) morphedSprite.getX() || boundedY != (short) morphedSprite.getY()) {
@@ -601,9 +604,7 @@ public final class UnitMorphing {
 
         sprite.clearImages();
 
-        if (!sprites.recycleEmptySprite(sprite, this.game.getMap().getHeight())) {
-            throw Exceptions.newIllegalStateException("Morph sprite retirement could not unlink its native row.");
-        }
+        sprites.recycleEmptySprite(sprite);
 
         unit.setSprite(null);
 
@@ -647,6 +648,7 @@ public final class UnitMorphing {
 
         // A completed unit takes the new type's button set, an incomplete one the empty set.
         writeButtonSet(units, unit, (unit.getStatus() & UnitStatusFlags.COMPLETED) != 0 ? replacementType : ButtonSetIds.EMPTY);
+        this.game.getInterfaceLink().requestDisplayRefresh();
     }
 
     private void completeUnit(@NotNull UnitCreationContext context, @NotNull Unit unit, int instructionLimit) {

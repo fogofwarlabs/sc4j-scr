@@ -1,10 +1,10 @@
 package org.fogofwarlabs.sc4j.scr.game.unit;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.content.type.Stat;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrImageTypeView;
 import org.fogofwarlabs.sc4j.scr.data.type.constant.ImageIds;
 import org.fogofwarlabs.sc4j.scr.game.ai.UnitStrengthTable;
-import org.fogofwarlabs.sc4j.scr.game.extension.ScrSimulationPlugins;
 import org.fogofwarlabs.sc4j.scr.game.sprite.Sprite;
 import org.fogofwarlabs.sc4j.scr.game.sprite.SpriteImage;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
@@ -66,8 +66,7 @@ public final class UnitHealth {
     }
 
     /**
-     * Returns the maximum hit points of a unit: the {@code units.dat} hit points of its type, adjusted by the simulation plugins
-     * ({@link ScrSimulationPlugins#adjustMaximumHitPoints}).
+     * Returns the maximum hit points of a unit: the {@code units.dat} hit points of its type after the modifiers of {@link Stat#HIT_POINTS}.
      *
      * @param unit the unit
      * @return the maximum hit points with eight fractional bits
@@ -75,9 +74,8 @@ public final class UnitHealth {
      */
     public int getMaximumHitPoints(@NotNull Unit unit) {
         int maximum = this.game.requireGameData().getUnitTypes().getHitPoints(unit.getUnitId());
-        ScrSimulationPlugins plugins = this.game.getSimulationPlugins();
 
-        return plugins != null ? plugins.adjustMaximumHitPoints(unit, maximum) : maximum;
+        return this.game.applyModifiers(Stat.HIT_POINTS, unit, maximum);
     }
 
     /**

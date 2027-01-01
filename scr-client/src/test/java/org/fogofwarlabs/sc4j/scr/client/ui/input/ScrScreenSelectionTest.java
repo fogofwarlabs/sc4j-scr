@@ -132,9 +132,8 @@ final class ScrScreenSelectionTest {
                                    "a unit outside the selection");
             Assertions.assertEquals(count, submitted.size(), "no command for a unit outside the selection");
             Assertions.assertTrue(selection.remove(selected));
-            Assertions.assertEquals(ReplayCommandIds.SELECT_REMOVE_121, submitted.getLast().getOpcode());
-            Assertions.assertSame(selected, game.getUnitSystem().requireUnitPool()
-                                                .resolveHandle(readHandle(submitted.getLast().getPayload(), FIRST_HANDLE_OFFSET)));
+            Assertions.assertEquals(ReplayCommandIds.SELECT_121, submitted.getLast().getOpcode());
+            Assertions.assertEquals(0, submitted.getLast().getPayload()[0], "the removal of the only unit selects nothing");
         }
     }
 
@@ -156,7 +155,7 @@ final class ScrScreenSelectionTest {
                                                               camera.worldToScreenY(commandCenter.getPositionY()));
 
             Assertions.assertNotNull(target);
-            Assertions.assertSame(commandCenter, target.getUnit());
+            Assertions.assertSame(commandCenter, target.findUnit());
         }
     }
 

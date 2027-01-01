@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.client.glue.menu;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
@@ -91,7 +92,7 @@ final class CreditsScreenTest {
     @RequiresInstallation
     @Test
     void parse_entries_should_read_installed_credits_page() throws IOException {
-        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (CascStorage storage = CascStorage.open(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             String script = new String(storage.readFile(INSTALLED_PAGE_SCRIPT), StandardCharsets.UTF_8);
             List<String> names = new ArrayList<>();
             List<Integer> styles = new ArrayList<>();

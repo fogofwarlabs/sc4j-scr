@@ -14,6 +14,11 @@ import java.util.function.Function;
  */
 public final class ScrUpgradeTypeView {
     /**
+     * The mask of an unsigned WORD, the width of the cost of a level.
+     */
+    private static final int WORD_MASK = 0xFFFF;
+
+    /**
      * Names the columns a loader supplies to {@link ScrUpgradeTypeView#ScrUpgradeTypeView(Function, String, ColumnOverrunReader)}.
      */
     public enum Column {
@@ -150,6 +155,18 @@ public final class ScrUpgradeTypeView {
     }
 
     /**
+     * Returns the mineral cost of the next level of an upgrade: the cost of the first level and the added cost of each reached level, as an
+     * unsigned WORD.
+     *
+     * @param upgradeId the upgrades.dat entry
+     * @param level     the reached level
+     * @return the mineral cost of the level after {@code level}
+     */
+    public int getMineralCost(int upgradeId, int level) {
+        return this.getMineralCost(upgradeId) + this.getMineralCostFactor(upgradeId) * level & WORD_MASK;
+    }
+
+    /**
      * @param upgradeId the upgrades.dat entry
      * @return the vespene gas cost of the first level
      */
@@ -171,6 +188,18 @@ public final class ScrUpgradeTypeView {
         return upgradeId >= 0 && upgradeId < values.getLength()
                ? values.get(upgradeId)
                : this.overrunReader.read(Column.GAS_COST_FACTOR, upgradeId);
+    }
+
+    /**
+     * Returns the vespene gas cost of the next level of an upgrade: the cost of the first level and the added cost of each reached level, as an
+     * unsigned WORD.
+     *
+     * @param upgradeId the upgrades.dat entry
+     * @param level     the reached level
+     * @return the vespene gas cost of the level after {@code level}
+     */
+    public int getGasCost(int upgradeId, int level) {
+        return this.getGasCost(upgradeId) + this.getGasCostFactor(upgradeId) * level & WORD_MASK;
     }
 
     /**

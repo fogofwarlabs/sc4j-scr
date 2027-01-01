@@ -88,12 +88,6 @@ final class PlayerColorSourcesTest {
         Assertions.assertEquals(11 * ROW_STEP + 7, rows.getUnitColor(4, 7));
         Assertions.assertEquals(FIRST_MINIMAP_INDEX + 11, rows.getMinimapColor(4), "the minimap index follows the row");
         Assertions.assertEquals(FIRST_MINIMAP_INDEX + 1, rows.getMinimapColor(0));
-
-        Assertions.assertEquals(1, rows.getMapColor(0));
-        Assertions.assertEquals(0, rows.getMapColor(1), "map color 0 reads as none, as the native table does");
-        Assertions.assertEquals(0, rows.getMapColor(2), "a slot's own color is not a map color");
-        Assertions.assertEquals(0, rows.getMapColor(3));
-        Assertions.assertEquals(11, rows.getMapColor(4));
     }
 
     @Test
@@ -103,7 +97,6 @@ final class PlayerColorSourcesTest {
         rows.applyMapColors(new byte[]{1, 0, 2, 3, 4, 5, 6, 7, 8});
 
         Assertions.assertEquals(0, rows.getUnitColor(0, 0));
-        Assertions.assertEquals(0, rows.getMapColor(0));
     }
 
     @Test

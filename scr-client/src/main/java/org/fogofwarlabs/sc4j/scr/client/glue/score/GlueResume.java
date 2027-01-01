@@ -1,5 +1,8 @@
 package org.fogofwarlabs.sc4j.scr.client.glue.score;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
+import org.fogofwarlabs.sc4j.engine.mod.ModFiles;
 import org.fogofwarlabs.sc4j.scr.client.glue.GlueGameRequest;
 import org.fogofwarlabs.sc4j.scr.client.glue.GlueNavigator;
 import org.fogofwarlabs.sc4j.scr.client.glue.campaign.CampaignEpisodes;
@@ -7,8 +10,6 @@ import org.fogofwarlabs.sc4j.scr.client.glue.lobby.FileBrowserScreen;
 import org.fogofwarlabs.sc4j.scr.client.glue.popup.GlueSavePopup;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-
-import java.nio.file.Path;
 
 /**
  * Stores post-game navigation, campaign continuation, optional score data and replay-saving callbacks.
@@ -26,13 +27,13 @@ public final class GlueResume {
         /**
          * Returns the folder the dialog lists and writes into.
          * <p>
-         * This saver writes no files and returns the empty path.
+         * This saver writes no files and has no folder.
          *
-         * @return the folder the dialog lists and writes into
+         * @return the folder the dialog lists and writes into, or {@code null} for a target without files
          */
         @Override
-        public @NotNull Path getDirectory() {
-            return Path.of("");
+        public @Nullable LocalFolder getDirectory() {
+            return null;
         }
 
         /**
@@ -58,10 +59,10 @@ public final class GlueResume {
          * <p>
          * A replay saver returns the replay folder the Save Replay dialog lists and writes into.
          *
-         * @return the folder the dialog lists and writes into
+         * @return the folder the dialog lists and writes into, or {@code null} for a target without files
          */
         @Override
-        @NotNull Path getDirectory();
+        @Nullable LocalFolder getDirectory();
 
         /**
          * Returns the file name extension with its dot.
@@ -151,7 +152,7 @@ public final class GlueResume {
      */
     private static GlueNavigator.@NotNull Destination getDefaultDestination(GlueGameRequest.@NotNull Kind kind) {
         return switch (kind) {
-            case CAMPAIGN, MELEE, USE_MAP_SETTINGS, SAVED_GAME -> GlueNavigator.Destination.CAMPAIGN;
+            case CAMPAIGN, MELEE, USE_MAP_SETTINGS, LAUNCH, SAVED_GAME -> GlueNavigator.Destination.CAMPAIGN;
             case REPLAY -> GlueNavigator.Destination.REPLAY_LIST;
             case NETWORK -> GlueNavigator.Destination.GAME_LIST;
         };
@@ -275,12 +276,13 @@ public final class GlueResume {
 
     /**
      * Retains a campaign scenario name or creates a custom-game continuation beside the played map.
-     * Unsupported requests, empty names and maps without parent folders retain the current continuation.
+     * Unsupported requests, empty names, names that are no path and maps without folders retain the current continuation.
      *
-     * @param fileName the next scenario file name, or {@code null} when none was set
+     * @param fileName the next scenario file name with either path separator, or {@code null} when none was set
+     * @param files    the mod's files
      * @return this instance for chaining
      */
-    public @NotNull GlueResume withNextScenario(@Nullable String fileName) {
+    public @NotNull GlueResume withNextScenario(@Nullable String fileName, @NotNull ModFiles files) {
         GlueGameRequest played = this.request;
 
         if (played == null || fileName == null || fileName.isEmpty() || played.getReturnDestination() != null) {
@@ -298,13 +300,18 @@ public final class GlueResume {
             return this;
         }
 
-        Path map = played.getPath();
+        LocalFile map = played.getPath();
+        LocalFolder folder = map == null ? null : map.findFolder();
 
-        if (map == null || map.getParent() == null) {
+        if (folder == null) {
             return this;
         }
 
-        this.nextScenario = played.createWithMap(map.resolveSibling(fileName));
+        try {
+            this.nextScenario = played.createWithMap(files.getFile(folder.getLocation() + "/" + fileName.replace('\\', '/')));
+        } catch (IllegalArgumentException exception) {
+            return this;
+        }
 
         return this;
     }

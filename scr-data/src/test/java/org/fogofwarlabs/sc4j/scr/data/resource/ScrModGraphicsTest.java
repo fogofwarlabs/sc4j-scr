@@ -9,13 +9,14 @@ import org.fogofwarlabs.sc4j.scr.data.format.casc.AssetResolver;
 import org.fogofwarlabs.sc4j.scr.data.format.image.AnimFile;
 import org.fogofwarlabs.sc4j.scr.data.format.image.DdsFile;
 import org.fogofwarlabs.sc4j.scr.data.format.image.ImageFileWriterUtils;
+import org.fogofwarlabs.sc4j.scr.data.resource.importer.AnimTextureUtils;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
 import java.lang.foreign.MemorySegment;
-import java.nio.ByteBuffer;
+import java.lang.foreign.ValueLayout;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -46,10 +47,8 @@ final class ScrModGraphicsTest {
 
         Assertions.assertNotNull(diffuse);
 
-        byte[] expected = new byte[diffuse.getLevelSize(0)];
+        byte[] expected = diffuse.getLevel(0).toArray(ValueLayout.JAVA_BYTE);
         SpriteSheet sheet;
-
-        diffuse.copyLevel(0, ByteBuffer.wrap(expected));
 
         try (ContentReadContext context = ContentReadContext.open()) {
             sheet = graphics.createAnimationSheet(AssetResolver.AssetSet.HD, context);
@@ -82,7 +81,7 @@ final class ScrModGraphicsTest {
         return bytes;
     }
 
-    private static byte @NotNull [] encodeAnim() {
+    private static byte @NotNull [] encodeAnim() throws IOException {
         Map<String, byte[]> layers = new LinkedHashMap<>();
         byte[] rgba = new byte[ATLAS_SIZE * ATLAS_SIZE * ImageFileWriterUtils.RGBA_BYTES];
 
@@ -93,7 +92,7 @@ final class ScrModGraphicsTest {
         layers.put("diffuse", ImageFileWriterUtils.encodeDxt5(ATLAS_SIZE, ATLAS_SIZE, rgba));
         layers.put("teamcolor", ImageFileWriterUtils.encodeDxt5(ATLAS_SIZE, ATLAS_SIZE, new byte[rgba.length]));
 
-        return ImageFileWriterUtils.encodeAnim(ImageFileWriterUtils.ANIM_UNIT_SCALE, CANVAS_SIZE, CANVAS_SIZE,
+        return ImageFileWriterUtils.encodeAnim(AnimTextureUtils.UNIT_SCALE, CANVAS_SIZE, CANVAS_SIZE,
                                                List.of(new int[]{0, 0, 0, 0, ATLAS_SIZE, ATLAS_SIZE, 0}), layers);
     }
 }

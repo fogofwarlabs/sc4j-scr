@@ -5,10 +5,14 @@ import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.beaconlink.api.ParticipantChannel;
 import org.fogofwarlabs.sc4j.engine.lockstep.*;
 import org.fogofwarlabs.sc4j.engine.profile.ProfileSource;
+import org.fogofwarlabs.sc4j.net.LatencyEstimate;
+import org.fogofwarlabs.sc4j.net.NetworkAddress;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayCommandCodecs;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayCommandIds;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.session.*;
+import org.fogofwarlabs.sc4j.scr.net.extension.ScrNetworkExtension;
+import org.fogofwarlabs.sc4j.scr.net.extension.ScrNetworkExtensionUtils;
 import org.fogofwarlabs.sc4j.scr.net.provider.ProviderChannel;
 import org.fogofwarlabs.sc4j.scr.net.provider.ProviderPacket;
 import org.fogofwarlabs.sc4j.scr.net.provider.ProviderPeer;
@@ -18,7 +22,6 @@ import org.fogofwarlabs.sc4j.scr.net.room.NetworkTimingUtils;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.net.InetSocketAddress;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HexFormat;
@@ -38,18 +41,21 @@ import java.util.List;
  * in and out and the slots a waiting receive misses. It logs every departure with its reason. A peer that sends nothing for more than
  * {@value #SILENCE_MILLISECONDS} milliseconds is logged ({@code LAN GAME PEER SILENT}).
  * <p>
- * The transport is its own waiting state ({@link #getWaitingState()}). The players a waiting receive misses are its awaited participants,
+ * The transport is its own waiting state ({@link #findWaitingState()}). The players a waiting receive misses are its awaited participants,
  * whose wait counts from the last receive that took every turn; they are overdue after {@value #WAIT_DELAY_MILLISECONDS} milliseconds.
- * The waiting dialog's {@link WaitCountdown} ({@link #getCountdownMillis()}) then starts at {@value #WAIT_COUNTDOWN_SECONDS} seconds, or two
- * less than the last countdown when the dialog closed less than two minutes ago, and counts down one each second. At zero the dialog enables
- * its Drop Players button; only its press ({@link #dropWaitingPeers()}) drops the stalled players, all at once, or leaves when fewer players
- * respond than stall or the local network is offline ({@link NetworkProvider#isLocalOffline()}). The waiting state never drops a participant
- * by itself and refuses the drop of a single participant ({@link #requestDrop}). After a leave the local participant's departure
- * ({@link #getLocalDeparture()}) ends the game.
+ * The waiting dialog's {@link WaitCountdown} ({@link #getCountdownMillis()}) then starts at its full count, or two less than the last
+ * countdown when the dialog closed less than two minutes ago, and counts down one each second, in the values of the game's local interface
+ * once the game started ({@link #setWaitDialogValues}). The full count is the countdown of the mod's network extensions
+ * ({@link ScrNetworkExtension#findWaitCountdownSeconds()}), otherwise {@value #WAIT_COUNTDOWN_SECONDS} seconds as in StarCraft: Remastered.
+ * At zero the dialog enables its Drop Players button; only its press ({@link #dropWaitingPeers()}) drops the stalled players, all at once, or
+ * every other player when fewer players respond than stall, after which the game goes on with the local player alone; it leaves instead while
+ * the local network is offline ({@link NetworkProvider#isLocalOffline()}). The waiting state never drops a participant by itself and refuses the
+ * drop of a single participant ({@link #requestDrop}). After a leave the local participant's departure ({@link #findLocalDeparture()}) ends the game.
  * <p>
  * The wait policy ({@link #setWaitPolicy}; {@link NativeWaitPolicy} never holds) may hold the countdown at its count while the dialog shows,
  * based on the network's connection states of the awaited participants ({@link NetworkProvider#getConnectionState}). The next second after a
- * hold counts down a full second after the last held receive. A hold changes only the local countdown, not the turns.
+ * hold counts down a full second after the last held receive. A hold changes only the local countdown, not the turns. A game that does
+ * not advance ends the wait ({@link #clear()}), so the time without receives does not count.
  * <p>
  * A departed participant is an engine departure ({@link #takeDepartures()}), reported at the receive that completes without it; a departed
  * player also gets its Leave Game command ({@code 0x57}, the reason's low byte) in that receive as its own turn, ahead of the turn's commands.
@@ -58,7 +64,7 @@ import java.util.List;
  * The first turn the started game sends sets the session's keep-alive interval from the lobby's
  * {@value ProviderSession#DEFAULT_KEEP_ALIVE_INTERVAL} milliseconds to {@value #KEEP_ALIVE_INTERVAL_MILLISECONDS} milliseconds.
  */
-public final class LanTurnTransport implements LockstepTransport, WaitingState, TurnRateTransport, ProfileSource {
+public final class LanTurnTransport implements LockstepTransport, WaitingState, TurnRateTransport, PlayerDropTransport, WaitDialogTransport, ProfileSource {
     private static final @NotNull Logger LOGGER = Logger.of(LanTurnTransport.class);
 
     /**
@@ -72,7 +78,7 @@ public final class LanTurnTransport implements LockstepTransport, WaitingState, 
      */
     private static final int WAIT_DELAY_MILLISECONDS = 2500;
     /**
-     * The waiting dialog's countdown.
+     * The waiting dialog's countdown in a mod whose network extensions give none.
      */
     private static final int WAIT_COUNTDOWN_SECONDS = 45;
     /**
@@ -116,9 +122,21 @@ public final class LanTurnTransport implements LockstepTransport, WaitingState, 
             return "";
         }
 
-        long delay = channel.getDelayMillis();
+        LatencyEstimate delay = channel.getLatencyEstimate();
 
-        return (channel.isRelayed() ? " relayed " : " direct ") + (delay == ParticipantChannel.UNKNOWN_DELAY ? "-" : delay + " ms");
+        return (channel.isRelayed() ? " relayed " : " direct ") + (delay.isKnown() ? delay.getRoundTripMillis() + " ms" : "-");
+    }
+
+    /**
+     * Finds the waiting dialog's countdown of the running mod: that of its network extensions, otherwise {@link #WAIT_COUNTDOWN_SECONDS}.
+     *
+     * @return the countdown in seconds
+     * @throws IllegalStateException if the countdown of the network extensions is negative
+     */
+    private static int findWaitCountdownSeconds() {
+        Integer found = ScrNetworkExtensionUtils.findWaitCountdownSeconds();
+
+        return found == null ? WAIT_COUNTDOWN_SECONDS : found;
     }
 
 
@@ -144,6 +162,9 @@ public final class LanTurnTransport implements LockstepTransport, WaitingState, 
     private final @NotNull LateTurnCounts lateTurns;
 
     private volatile long lastExchange;
+    /**
+     * The session clock time the wait counts from: of the last receive that took every turn, or of a later {@link #clear()}.
+     */
     private int lastCompleted;
 
     /**
@@ -165,6 +186,14 @@ public final class LanTurnTransport implements LockstepTransport, WaitingState, 
      */
     private final int @NotNull [] waitStatuses;
     /**
+     * The turn statuses of the last receive that took every turn, which the drop of players with faulty turns decides on.
+     */
+    private final int @NotNull [] turnStatuses;
+    /**
+     * The result of the last drop until the game takes it ({@link #takeDisconnectResult()}), or {@code null} for none.
+     */
+    private @Nullable DisconnectResult disconnectResult;
+    /**
      * The policy that may hold the countdown ({@link WaitPolicy#holdsCountdown}).
      */
     private @NotNull WaitPolicy waitPolicy;
@@ -175,7 +204,7 @@ public final class LanTurnTransport implements LockstepTransport, WaitingState, 
 
     private boolean left;
     /**
-     * The local participant's departure once it left the session ({@link #getLocalDeparture()}), or {@code null} while it takes part.
+     * The local participant's departure once it left the session ({@link #findLocalDeparture()}), or {@code null} while it takes part.
      */
     private @Nullable PeerDeparture localDeparture;
     /**
@@ -190,24 +219,42 @@ public final class LanTurnTransport implements LockstepTransport, WaitingState, 
     private final boolean @NotNull [] silent;
 
     /**
-     * Creates a {@link LanTurnTransport} instance.
+     * Creates a {@link LanTurnTransport} instance with the waiting dialog's countdown of the running mod.
      *
      * @param session the session the lobby ran on
      * @param pump    the network pump, which reads the socket into the session and updates it before each receive and while leaving
+     * @throws IllegalStateException if the countdown of the network extensions is negative
      */
     public LanTurnTransport(@NotNull ProviderSession session, @NotNull Runnable pump) {
         this(session, pump, new Object(), null);
     }
 
     /**
-     * Creates a {@link LanTurnTransport} instance whose session accesses hold a lock shared with a network thread.
+     * Creates a {@link LanTurnTransport} instance with the waiting dialog's countdown of the running mod, whose session accesses hold a lock
+     * shared with a network thread.
      *
      * @param session the session the lobby ran on
      * @param pump    the network pump, which reads the socket into the session and updates it before each receive and while leaving
      * @param lock    the session lock
      * @param client  the client, for its packet counts in the report, or {@code null}
+     * @throws IllegalStateException if the countdown of the network extensions is negative
      */
     public LanTurnTransport(@NotNull ProviderSession session, @NotNull Runnable pump, @NotNull Object lock, @Nullable LanClient client) {
+        this(session, pump, lock, client, findWaitCountdownSeconds());
+    }
+
+    /**
+     * Creates a {@link LanTurnTransport} instance whose session accesses hold a lock shared with a network thread.
+     *
+     * @param session              the session the lobby ran on
+     * @param pump                 the network pump, which reads the socket into the session and updates it before each receive and while leaving
+     * @param lock                 the session lock
+     * @param client               the client, for its packet counts in the report, or {@code null}
+     * @param waitCountdownSeconds the full count of the waiting dialog in seconds, {@code 0} or more
+     * @throws IllegalArgumentException if the count is negative
+     */
+    LanTurnTransport(@NotNull ProviderSession session, @NotNull Runnable pump, @NotNull Object lock, @Nullable LanClient client,
+                     int waitCountdownSeconds) {
         this.session = session;
         this.pump    = pump;
         this.lock    = lock;
@@ -229,13 +276,16 @@ public final class LanTurnTransport implements LockstepTransport, WaitingState, 
         this.time     = 0L;
         this.lastTick = this.lastCompleted;
 
-        this.countdown     = new WaitCountdown(WAIT_COUNTDOWN_SECONDS, WAIT_STEP_MILLISECONDS,
+        this.countdown     = new WaitCountdown(waitCountdownSeconds, WAIT_STEP_MILLISECONDS,
                                                WAIT_RESUME_MILLISECONDS, WAIT_RESUME_REDUCTION_SECONDS);
         this.waitingPeers  = new WaitingPeers(new WaitingTimes(WAIT_DELAY_MILLISECONDS, 0L,
-                                                               WAIT_DELAY_MILLISECONDS + WAIT_COUNTDOWN_SECONDS * WAIT_STEP_MILLISECONDS));
+                                                               WAIT_DELAY_MILLISECONDS + waitCountdownSeconds * (long) WAIT_STEP_MILLISECONDS));
         this.waitStatuses  = new int[LobbyTable.RECORDS];
         this.waitPolicy    = new NativeWaitPolicy();
         this.countdownHeld = false;
+
+        this.turnStatuses     = new int[LobbyTable.RECORDS];
+        this.disconnectResult = null;
 
         this.left               = false;
         this.localDeparture     = null;
@@ -288,7 +338,7 @@ public final class LanTurnTransport implements LockstepTransport, WaitingState, 
      * @implSpec Returns this transport, which keeps the native countdown of the waiting dialog.
      */
     @Override
-    public @NotNull WaitingState getWaitingState() {
+    public @NotNull WaitingState findWaitingState() {
         return this;
     }
 
@@ -376,7 +426,7 @@ public final class LanTurnTransport implements LockstepTransport, WaitingState, 
     }
 
     /**
-     * @return {@code true} if the local player left the game (a leave, or fewer players responding than stalled), {@code false} otherwise
+     * @return {@code true} if the local player left the game (a leave, or a drop while the local network is offline), {@code false} otherwise
      */
     public boolean hasLeft() {
         return this.left;
@@ -385,10 +435,10 @@ public final class LanTurnTransport implements LockstepTransport, WaitingState, 
     /**
      * @return the local participant's departure once the session ended for it, or {@code null} while it takes part
      * @implSpec {@link DepartureKind#LEFT} with the leave's reason after {@link #leave}, and with {@link LiveGame#DROP_REASON} after the waiting
-     *         dialog's drop left because fewer players respond than stall or the local network is offline ({@link #dropWaitingPeers()}).
+     *         dialog's drop left because the local network is offline ({@link #dropWaitingPeers()}).
      */
     @Override
-    public @Nullable PeerDeparture getLocalDeparture() {
+    public @Nullable PeerDeparture findLocalDeparture() {
         synchronized (this.lock) {
             return this.localDeparture;
         }
@@ -433,6 +483,18 @@ public final class LanTurnTransport implements LockstepTransport, WaitingState, 
     public void setWaitPolicy(@NotNull WaitPolicy policy) {
         synchronized (this.lock) {
             this.waitPolicy = policy;
+        }
+    }
+
+    /**
+     * Sets the values the waiting dialog counts in from its next opening on.
+     *
+     * @param values the values
+     */
+    @Override
+    public void setWaitDialogValues(@NotNull WaitDialogValues values) {
+        synchronized (this.lock) {
+            this.countdown.setValues(values);
         }
     }
 
@@ -516,6 +578,10 @@ public final class LanTurnTransport implements LockstepTransport, WaitingState, 
                     if (turn != null) {
                         turns.add(new PeerTurn(NetworkPeerUtils.getPeer(slot), turn));
                     }
+                }
+
+                for (int slot = 0; slot < this.turnStatuses.length; slot++) {
+                    this.turnStatuses[slot] = batch.getStatus(slot);
                 }
 
                 this.receivedTurns++;
@@ -640,11 +706,27 @@ public final class LanTurnTransport implements LockstepTransport, WaitingState, 
     }
 
     /**
+     * Ends the wait. A participant whose turn the next receive misses is awaited from that receive on.
+     *
+     * @implSpec The wait counts from now instead of the last receive that took every turn, and the next waiting dialog starts at its
+     *         full count.
+     */
+    @Override
+    public void clear() {
+        synchronized (this.lock) {
+            this.lastCompleted = this.session.getTime();
+            this.waitingPeers.clear();
+            this.countdown.reset();
+            this.countdownHeld = false;
+        }
+    }
+
+    /**
      * Drops the overdue participants a person may drop now ({@link WaitingState#canRequestDrop}). A transport without waiting state ignores
      * it.
      *
      * @implSpec Only while the countdown is at zero: leaves with {@link LiveGame#DROP_REASON} while the local network is offline
-     *         ({@link NetworkProvider#isLocalOffline()}), otherwise drops the stalled players or leaves through {@link #dropStalledPlayers} at once.
+     *         ({@link NetworkProvider#isLocalOffline()}), otherwise drops the players through {@link #dropStalledPlayers} at once.
      */
     @Override
     public void dropWaitingPeers() {
@@ -657,6 +739,9 @@ public final class LanTurnTransport implements LockstepTransport, WaitingState, 
 
             if (owner != null && owner.getNetwork().isLocalOffline()) {
                 LOGGER.info("LAN GAME LEAVE: the local network is offline");
+
+                this.disconnectResult = DisconnectResult.DISCONNECTED;
+
                 this.session.leave(LiveGame.DROP_REASON.getCode());
                 this.markLeft(LiveGame.DROP_REASON);
 
@@ -664,6 +749,47 @@ public final class LanTurnTransport implements LockstepTransport, WaitingState, 
             }
 
             this.dropStalledPlayers(this.waitStatuses);
+        }
+    }
+
+    /**
+     * Drops players after a turn step, together with those that do not respond. The players that respond decide
+     * ({@link DisconnectResult#decide}): with fewer of them than of the others the local player is disconnected from the others instead.
+     *
+     * @param peers the players of the step whose turns were faulty, each peer the network player ID
+     * @implSpec Runs the waiting dialog's drop ({@link #dropStalledPlayers}) on the statuses of the last receive that took every turn, in which the
+     *         faulty players do not respond. A session that the local player left drops nobody, and the local player is not dropped by itself.
+     */
+    @Override
+    public void dropFaultyPlayers(@NotNull List<@NotNull LockstepPeer> peers) {
+        synchronized (this.lock) {
+            if (this.left) {
+                return;
+            }
+
+            for (LockstepPeer peer : peers) {
+                LOGGER.warning("LAN GAME FAULTY TURN: player " + peer.getNumber());
+
+                this.turnStatuses[peer.getNumber()] = ProviderSession.TURN_PRESENT;
+            }
+
+            this.dropStalledPlayers(this.turnStatuses);
+        }
+    }
+
+    /**
+     * Takes the result of the last drop, also of one the waiting-for-players dialog made.
+     *
+     * @return the result, or {@code null} if no drop since the previous call has one
+     */
+    @Override
+    public @Nullable DisconnectResult takeDisconnectResult() {
+        synchronized (this.lock) {
+            DisconnectResult result = this.disconnectResult;
+
+            this.disconnectResult = null;
+
+            return result;
         }
     }
 
@@ -720,8 +846,9 @@ public final class LanTurnTransport implements LockstepTransport, WaitingState, 
     /**
      * Runs the waiting dialog's drop.
      * <p>
-     * The present players of the eight player slots that do not respond are stalled. When fewer respond than stall the local player leaves,
-     * otherwise every stalled player and observer is dropped with reason {@link LiveGame#DROP_REASON}.
+     * The present players of the eight player slots that do not respond are stalled. When fewer respond than stall every other player and
+     * observer is dropped for the local machine only ({@link ProviderSession#dropOtherPlayers}), otherwise every stalled player and observer is
+     * dropped for all, each with reason {@link LiveGame#DROP_REASON}. Keeps the result for the game ({@link #takeDisconnectResult()}).
      *
      * @param statuses the turn statuses of the room slots
      */
@@ -741,10 +868,18 @@ public final class LanTurnTransport implements LockstepTransport, WaitingState, 
             }
         }
 
-        if (present - stalled < stalled) {
-            LOGGER.info(String.format("LAN GAME LEAVE: %d of %d players stalled", stalled, present));
-            this.session.leave(LiveGame.DROP_REASON.getCode());
-            this.markLeft(LiveGame.DROP_REASON);
+        DisconnectResult result = DisconnectResult.decide(present, stalled);
+
+        if (result != null) {
+            this.disconnectResult = result;
+        }
+
+        if (result == DisconnectResult.DISCONNECTED) {
+            int dropped = this.session.dropOtherPlayers(LiveGame.DROP_REASON.getCode());
+
+            if (dropped > 0) {
+                LOGGER.info(String.format("LAN GAME DISCONNECTED: %d of %d players stalled, %d others dropped", stalled, present, dropped));
+            }
 
             return;
         }
@@ -775,7 +910,7 @@ public final class LanTurnTransport implements LockstepTransport, WaitingState, 
         }
 
         for (ProviderPeer providerPeer : this.session.getPeers()) {
-            InetSocketAddress address = providerPeer.getAddress();
+            NetworkAddress address = providerPeer.getAddress();
 
             if (providerPeer.getId() == peer.getNumber() && address != null) {
                 return owner.getNetwork().getConnectionState(address);
@@ -786,7 +921,7 @@ public final class LanTurnTransport implements LockstepTransport, WaitingState, 
     }
 
     /**
-     * Records the local participant's own leave: the game ends at its next receive ({@link #getLocalDeparture()}).
+     * Records the local participant's own leave: the game ends at its next receive ({@link #findLocalDeparture()}).
      *
      * @param reason the departure reason, its code the session's own
      */
@@ -869,7 +1004,7 @@ public final class LanTurnTransport implements LockstepTransport, WaitingState, 
                 this.pendingDepartures.add(new PeerDeparture(NetworkPeerUtils.getPeer(event.getPlayerId()), kind, DepartureReason.of(reason)));
 
                 LanClient owner = this.client;
-                InetSocketAddress address = event.getAddress();
+                NetworkAddress address = event.getAddress();
 
                 if (owner != null && address != null) {
                     owner.getNetwork().onPlayerDeparted(address);
@@ -903,7 +1038,7 @@ public final class LanTurnTransport implements LockstepTransport, WaitingState, 
 
             for (ProviderPeer peer : this.session.getPeers()) {
                 ProviderChannel turns = peer.getChannel(ProviderPacket.TURN);
-                InetSocketAddress address = peer.getAddress();
+                NetworkAddress address = peer.getAddress();
                 ParticipantChannel channel = owner == null || address == null ? null : owner.getNetwork().findChannel(address);
 
                 peers.append(String.format("%nplayer %d flags 0x%X expected %d queued %d silent %d ms rtt %s late %d resends out %d in %d%s",

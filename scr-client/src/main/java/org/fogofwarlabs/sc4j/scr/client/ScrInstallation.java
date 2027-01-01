@@ -1,14 +1,15 @@
 package org.fogofwarlabs.sc4j.scr.client;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.base.work.ComputeLane;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.CascStorage;
 import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceProvider;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
+import org.fogofwarlabs.sc4j.scr.game.trigger.eud.MemoryLayout;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.Closeable;
 import java.io.IOException;
-import java.nio.file.Path;
 
 /**
  * Holds an opened StarCraft: Remastered installation: its CASC storage, its game data ({@link GameData}: the DAT tables, the iscript and the
@@ -20,19 +21,34 @@ import java.nio.file.Path;
  */
 public final class ScrInstallation implements AutoCloseable {
     /**
-     * Creates a {@link ScrInstallation} instance by opening the storage of an installation and loading its game data; closes the storage again if
-     * the data cannot be loaded.
+     * Creates a {@link ScrInstallation} instance whose games have the memory layout {@link MemoryLayout#X64}.
      *
      * @param directory the installation folder accepted by {@link CascStorage#open}
      * @param compute   the compute lane that inflates the chunks of large storage files in parallel
      * @return the created {@link ScrInstallation} instance
      * @throws IOException if the storage cannot be opened or a table cannot be loaded
+     * @see #open(LocalFolder, ComputeLane, MemoryLayout)
      */
-    public static @NotNull ScrInstallation open(@NotNull Path directory, @NotNull ComputeLane compute) throws IOException {
+    public static @NotNull ScrInstallation open(@NotNull LocalFolder directory, @NotNull ComputeLane compute) throws IOException {
+        return open(directory, compute, MemoryLayout.X64);
+    }
+
+    /**
+     * Creates a {@link ScrInstallation} instance by opening the storage of an installation and loading its game data; closes the storage again if
+     * the data cannot be loaded.
+     *
+     * @param directory    the installation folder accepted by {@link CascStorage#open}
+     * @param compute      the compute lane that inflates the chunks of large storage files in parallel
+     * @param memoryLayout the memory layout of the games ({@link GameData#getMemoryLayout()})
+     * @return the created {@link ScrInstallation} instance
+     * @throws IOException if the storage cannot be opened or a table cannot be loaded
+     */
+    public static @NotNull ScrInstallation open(@NotNull LocalFolder directory, @NotNull ComputeLane compute,
+                                                @NotNull MemoryLayout memoryLayout) throws IOException {
         CascStorage storage = CascStorage.open(directory, compute);
 
         try {
-            return new ScrInstallation(directory, storage, GameData.load(storage));
+            return new ScrInstallation(directory, storage, GameData.load(storage, memoryLayout));
         } catch (IOException | RuntimeException | Error exception) {
             try {
                 storage.close();
@@ -45,7 +61,7 @@ public final class ScrInstallation implements AutoCloseable {
     }
 
 
-    private final @NotNull Path directory;
+    private final @NotNull LocalFolder directory;
 
     private final @NotNull CascStorage storage;
     private final @NotNull GameData gameData;
@@ -53,7 +69,7 @@ public final class ScrInstallation implements AutoCloseable {
 
     private boolean closed;
 
-    private ScrInstallation(@NotNull Path directory, @NotNull CascStorage storage, @NotNull GameData gameData) {
+    private ScrInstallation(@NotNull LocalFolder directory, @NotNull CascStorage storage, @NotNull GameData gameData) {
         this.directory = directory;
 
         this.storage   = storage;
@@ -66,7 +82,7 @@ public final class ScrInstallation implements AutoCloseable {
     /**
      * @return the installation folder
      */
-    public @NotNull Path getDirectory() {
+    public @NotNull LocalFolder getDirectory() {
         return this.directory;
     }
 

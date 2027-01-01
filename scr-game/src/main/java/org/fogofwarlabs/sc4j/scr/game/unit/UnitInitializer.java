@@ -1,8 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.unit;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.content.type.Stat;
-import org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry;
 import org.fogofwarlabs.sc4j.engine.entity.UnitLifecycleState;
 import org.fogofwarlabs.sc4j.scr.content.*;
 import org.fogofwarlabs.sc4j.scr.data.format.iscript.IscriptFile;
@@ -11,7 +9,7 @@ import org.fogofwarlabs.sc4j.scr.data.type.ScrFlingyTypeView;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
 import org.fogofwarlabs.sc4j.scr.data.type.constant.UnitTypeFlags;
 import org.fogofwarlabs.sc4j.scr.game.modifier.ScrMaximumEnergyModifier;
-import org.fogofwarlabs.sc4j.scr.game.modifier.ScrSpeedModifier;
+import org.fogofwarlabs.sc4j.scr.game.modifier.ScrSpeedUpgradeModifier;
 import org.fogofwarlabs.sc4j.scr.game.movement.FlingyMovementFlags;
 import org.fogofwarlabs.sc4j.scr.game.movement.MovementStates;
 import org.fogofwarlabs.sc4j.scr.game.movement.UnitSpeed;
@@ -245,7 +243,7 @@ public final class UnitInitializer implements UnitEnergyLimits {
             return ScrMaximumEnergyModifier.UPGRADED_MAXIMUM_ENERGY;
         }
 
-        return this.game.applyModifiers(ScrStats.MAXIMUM_ENERGY, unit.getOwnerIndex(), unit.getUnitId(), TypeRegistry.NO_INDEX, MAXIMUM_ENERGY);
+        return this.game.applyModifiers(ScrStats.MAXIMUM_ENERGY, unit, MAXIMUM_ENERGY);
     }
 
 
@@ -462,24 +460,24 @@ public final class UnitInitializer implements UnitEnergyLimits {
         int unitType = unit.getUnitId();
         int baseType = this.game.getBaseType(unitType);
 
-        if (!ScrSpeedModifier.hasSpeedRule(baseType)) {
+        if (!ScrSpeedUpgradeModifier.hasSpeedRule(baseType)) {
             return;
         }
 
         PlayerUpgrades upgrades = this.game.getPlayerTable().getPlayerUpgrades();
 
-        if (!ScrSpeedModifier.isFixedSpeed(baseType) && upgrades == null) {
+        if (!ScrSpeedUpgradeModifier.isFixedSpeed(baseType) && upgrades == null) {
             throw Exceptions.newIllegalStateException("The player upgrade tables are not loaded for unit type {0}.", unitType);
         }
 
-        boolean increased = this.game.applyModifiers(Stat.TOP_SPEED, unit.getOwnerIndex(), unitType, TypeRegistry.NO_INDEX, 0) > 0;
+        boolean increased = this.game.applyModifiers(ScrStats.SPEED_UPGRADE, unit, 0) > 0;
 
         if (increased) {
             unit.setStatus(unit.getStatus() | UnitStatusFlags.SPEED_UPGRADE);
             this.game.getUnitSpeed().recalculate(unit, instructionLimit);
         }
 
-        if (this.game.applyModifiers(Stat.WEAPON_COOLDOWN, unit.getOwnerIndex(), unitType, TypeRegistry.NO_INDEX, 0) > 0) {
+        if (this.game.applyModifiers(ScrStats.COOLDOWN_UPGRADE, unit, 0) > 0) {
             unit.setStatus(unit.getStatus() | UnitStatusFlags.COOLDOWN_UPGRADE);
         }
 

@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.test;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
 import org.fogofwarlabs.sc4j.engine.file.GamePlayback;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
@@ -125,7 +126,7 @@ public final class RunningGameScenario {
         ReplayRuntime runtime = createRuntime(ReplayFile.parse(contents), gameData);
 
         LiveMapGameScenario.prepareInterface(runtime.getGame());
-        runtime.setSourceFile(GameSourceFile.create(replay, contents));
+        runtime.setSourceFile(GameSourceFile.create(LocalFile.of(replay), contents));
         runtime.setSeekBack(seekBack);
 
         return run(runtime);
@@ -148,7 +149,7 @@ public final class RunningGameScenario {
 
         LiveMapGameScenario.prepareInterface(runtime.getGame());
         LiveMapGameScenario.separateSearchCounter(runtime.getGame());
-        runtime.setSourceFile(GameSourceFile.create(replay, contents));
+        runtime.setSourceFile(GameSourceFile.create(LocalFile.of(replay), contents));
         runtime.setSeekBack(seekBack);
 
         return run(runtime);

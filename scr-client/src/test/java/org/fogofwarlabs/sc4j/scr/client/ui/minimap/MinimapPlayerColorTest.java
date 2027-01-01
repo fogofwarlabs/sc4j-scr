@@ -1,5 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.client.ui.minimap;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.scr.client.ui.PlayerColorUtils;
 import org.fogofwarlabs.sc4j.scr.client.world.ScrGameView;
 import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
@@ -7,6 +9,10 @@ import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
+import org.fogofwarlabs.sc4j.scr.data.color.ColorTable;
+import org.fogofwarlabs.sc4j.scr.data.color.ColorTables;
+import org.fogofwarlabs.sc4j.scr.data.color.NearestColor;
+import org.fogofwarlabs.sc4j.scr.data.format.casc.AssetResolver;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.CascStorage;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
 import org.fogofwarlabs.sc4j.scr.data.format.mpq.MpqArchive;
@@ -24,6 +30,8 @@ import org.fogofwarlabs.sc4j.scr.game.session.setup.MeleeGameSetup;
 import org.fogofwarlabs.sc4j.scr.game.sprite.Sprite;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
+import org.fogofwarlabs.sc4j.scr.game.terrain.GameMap;
+import org.fogofwarlabs.sc4j.scr.game.terrain.MapTileFlags;
 import org.fogofwarlabs.sc4j.scr.game.test.RunningGameScenario;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitPool;
@@ -35,13 +43,14 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.function.IntUnaryOperator;
 
 /**
- * Starts melee games with computer players and checks that each player's minimap dots show the minimap colour of the colour slot its units use.
+ * Starts melee games with computer players and checks that each player's minimap dots show the minimap colour of the colour slot its units use, and
+ * how the SD and HD graphics draw the fog and the dots.
  */
 @RequiresInstallation
 final class MinimapPlayerColorTest {
@@ -59,10 +68,6 @@ final class MinimapPlayerColorTest {
     private static final int NO_LOCAL_PLAYER = -1;
     private static final int TILE_SIZE = 32;
     /**
-     * The nearest-colour target of the resource dots.
-     */
-    private static final int RESOURCE_TARGET = 0x00FFFF;
-    /**
      * Halves a placement box size to its center offset.
      */
     private static final int CENTER_DIVISOR = 2;
@@ -72,11 +77,31 @@ final class MinimapPlayerColorTest {
     private static final int PLACEMENT_SIZE_MASK = 0xFF;
     private static final int CHANNEL_MASK = 0xFF;
     private static final int ALPHA_SHIFT = 24;
-    private static final int RGB_MASK = 0xFFFFFF;
     /**
-     * The fog alphas of a visible tile, an explored tile and an unexplored tile (in a replay or observer view {@code 0xDA}).
+     * The shift of the blue channel in a palette entry of the colour tables.
      */
-    private static final @NotNull List<Integer> FOG_ALPHAS = List.of(0x00, 0xAA, 0xDA, 0xFF);
+    private static final int BLUE_SHIFT = 16;
+    private static final int OPAQUE_BLACK = 0xFF000000;
+    /**
+     * The fog of an explored tile that is not visible in the HD graphics.
+     */
+    private static final int EXPLORED_FOG = 0xAA000000;
+    private static final int PALETTE_ENTRIES = 256;
+    /**
+     * The palette entry that a map writes as the entry nearest to black.
+     */
+    private static final int WRITTEN_ENTRY = 0x6F;
+    /**
+     * The tile states that a player has not explored, has explored and sees.
+     */
+    private static final int UNEXPLORED = 0;
+    private static final int EXPLORED = 1;
+    private static final int VISIBLE = 2;
+    private static final int FOG_STATES = 3;
+    /**
+     * The visibility bits of a tile in each state for every player.
+     */
+    private static final int @NotNull [] FOG_FLAGS = {MapTileFlags.NOT_VISIBLE_OR_EXPLORED, MapTileFlags.NOT_VISIBLE, 0};
     private static final LobbyResolution.@NotNull Options FIXED_START_MELEE = new LobbyResolution.Options(true, false, 0, true, false);
 
     /**
@@ -104,6 +129,15 @@ final class MinimapPlayerColorTest {
      */
     private static int toArgb(int rgba) {
         return (rgba & CHANNEL_MASK) << ALPHA_SHIFT | rgba >>> Byte.SIZE;
+    }
+
+    /**
+     * Gives every tile a fog state for all players.
+     */
+    private static void setFog(@NotNull GameMap map, @NotNull IntUnaryOperator states) {
+        for (int tile = 0; tile < map.getWidth() * map.getHeight(); tile++) {
+            map.setTileVisibility(tile % map.getWidth(), tile / map.getWidth(), FOG_FLAGS[states.applyAsInt(tile)]);
+        }
     }
 
     /**
@@ -158,8 +192,8 @@ final class MinimapPlayerColorTest {
             Sprite sprite = townHall.requireSprite();
             int left = sprite.getX() - (units.getPlacementWidth(townHall.getUnitId()) & PLACEMENT_SIZE_MASK) / CENTER_DIVISOR;
             int top = sprite.getY() - (units.getPlacementHeight(townHall.getUnitId()) & PLACEMENT_SIZE_MASK) / CENTER_DIVISOR;
-            int x = left * image.getScale() / TILE_SIZE + 1;
-            int y = top * image.getScale() / TILE_SIZE + 1;
+            int x = image.toBitmap(left) / TILE_SIZE;
+            int y = image.toBitmap(top) / TILE_SIZE;
 
             colors[player] = dots[y * image.getTextureWidth() + x];
         }
@@ -167,8 +201,8 @@ final class MinimapPlayerColorTest {
         return colors;
     }
 
-    private static @NotNull Path getMapPath() {
-        return ExternalInput.INSTALLATION.resolveFile(ExternalInput.MAPS_FOLDER, MAP_NAME);
+    private static @NotNull LocalFile getMapPath() {
+        return LocalFile.of(ExternalInput.INSTALLATION.resolveFile(ExternalInput.MAPS_FOLDER, MAP_NAME));
     }
 
     private static @NotNull InterfaceAssets loadAssets(@NotNull CascStorage storage, @NotNull Game game) throws IOException {
@@ -204,26 +238,18 @@ final class MinimapPlayerColorTest {
         MeleeGameSetup setup = MeleeGameSetup.load(getMapPath(), HOST_NAME, "terran", "zerg,protoss,terran", HOST_SLOT, GameSpeed.FASTEST);
         LiveGame live = new LiveGame(setup, SEED);
 
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute());
-             CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute());
+             CascStorage storage = CascStorage.open(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             Game game = start(live, gameData, false);
             InterfaceAssets assets = loadAssets(storage, game);
             PlayerColorRows rows = game.getPlayerTable().getPlayerColorRows();
             int[][] tables = gameData.getPlayerColorTables();
             MinimapImage image = draw(game, assets);
             int[] dots = readDotColors(game, image);
-            int[] fog = image.getFogLayer();
             int computers = 0;
 
             Assertions.assertNotNull(rows);
             Assertions.assertFalse(rows.isCustomColorsActive(), "a single-player game keeps no custom colors");
-            Assertions.assertNotNull(fog);
-
-            // The fog texels are black with the fog alpha in the high byte.
-            for (int texel : fog) {
-                Assertions.assertEquals(0, texel & RGB_MASK);
-                Assertions.assertTrue(FOG_ALPHAS.contains(texel >>> ALPHA_SHIFT), Integer.toHexString(texel));
-            }
 
             for (int slot = 0; slot < PlayerTable.PLAYABLE_PLAYER_SLOTS; slot++) {
                 Player player = game.getPlayerTable().getPlayer(slot);
@@ -246,14 +272,99 @@ final class MinimapPlayerColorTest {
     }
 
     @Test
+    void the_sd_graphics_draw_the_fog_into_the_terrain_and_the_hd_graphics_over_it() throws IOException {
+        MeleeGameSetup setup = MeleeGameSetup.load(getMapPath(), HOST_NAME, "terran", "zerg,protoss,terran", HOST_SLOT, GameSpeed.FASTEST);
+
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute());
+             CascStorage storage = CascStorage.open(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
+            Game game = start(new LiveGame(setup, SEED), gameData, false);
+            GameMap map = game.getMap();
+            InterfaceAssets assets = loadAssets(storage, game);
+            ColorTables colors = assets.getColorTables();
+
+            // Every palette entry has its index as its colour, so that the low byte of a texel is the drawn entry.
+            for (int entry = 0; entry < PALETTE_ENTRIES; entry++) {
+                colors.setPaletteDword(entry, entry << BLUE_SHIFT);
+            }
+
+            colors.writeByte(ColorTable.NEAREST, NearestColor.BLACK.ordinal(), WRITTEN_ENTRY);
+
+            setFog(map, tile -> VISIBLE);
+
+            int[] visible = draw(game, assets).getTerrainLayer();
+
+            setFog(map, tile -> tile % FOG_STATES);
+
+            MinimapImage image = draw(game, assets);
+            int[] fogged = image.getTerrainLayer();
+
+            Assertions.assertNotNull(visible);
+            Assertions.assertNotNull(fogged);
+            Assertions.assertNull(image.getFogLayer());
+            Assertions.assertEquals(image.getWidth(), image.getTextureWidth());
+            Assertions.assertEquals(image.getHeight(), image.getTextureHeight());
+
+            for (int pixel = 0; pixel < fogged.length; pixel++) {
+                int column = pixel % image.getWidth() / image.toBitmap(1);
+                int row = pixel / image.getWidth() / image.toBitmap(1);
+                int index = visible[pixel] & CHANNEL_MASK;
+                int expected = switch ((row * map.getWidth() + column) % FOG_STATES) {
+                    case UNEXPLORED -> WRITTEN_ENTRY;
+                    case EXPLORED -> assets.getMinimapFogIndex(index);
+                    default -> index;
+                };
+
+                Assertions.assertEquals(OPAQUE_BLACK | expected, fogged[pixel], "pixel " + pixel);
+            }
+
+            assets.setAssetSet(AssetResolver.AssetSet.HD);
+
+            int[] fog = draw(game, assets).getFogLayer();
+
+            Assertions.assertNotNull(fog);
+
+            for (int tile = 0; tile < fog.length; tile++) {
+                int expected = switch (tile % FOG_STATES) {
+                    case UNEXPLORED -> OPAQUE_BLACK;
+                    case EXPLORED -> EXPLORED_FOG;
+                    default -> 0;
+                };
+
+                Assertions.assertEquals(expected, fog[tile], "tile " + tile);
+            }
+        }
+    }
+
+    @Test
+    void only_the_hd_graphics_draw_a_border_around_the_dots() throws IOException {
+        MeleeGameSetup setup = MeleeGameSetup.load(getMapPath(), HOST_NAME, "terran", "zerg,protoss,terran", HOST_SLOT, GameSpeed.FASTEST);
+
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute());
+             CascStorage storage = CascStorage.open(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
+            Game game = start(new LiveGame(setup, SEED), gameData, false);
+            InterfaceAssets assets = loadAssets(storage, game);
+            int[] sdDots = draw(game, assets).getDotLayer();
+
+            assets.setAssetSet(AssetResolver.AssetSet.HD);
+
+            int[] hdDots = draw(game, assets).getDotLayer();
+
+            Assertions.assertNotNull(sdDots);
+            Assertions.assertNotNull(hdDots);
+            Assertions.assertTrue(Arrays.stream(sdDots).noneMatch(color -> color == OPAQUE_BLACK));
+            Assertions.assertTrue(Arrays.stream(hdDots).anyMatch(color -> color == OPAQUE_BLACK));
+        }
+    }
+
+    @Test
     void computers_show_on_the_minimap_in_their_custom_color_when_the_game_keeps_custom_colors() throws IOException {
         byte[] mapData = MpqArchive.open(getMapPath()).readFile(SCENARIO);
         MeleeGameSetup setup = MeleeGameSetup.createNetwork(mapData, HOST_NAME, createNetworkTable(), FIXED_START_MELEE, GameTemplate.MELEE,
                                                             GameSpeed.FASTEST, true);
         LiveGame live = new LiveGame(setup, SEED, HOST_PLAYER);
 
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute());
-             CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute());
+             CascStorage storage = CascStorage.open(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             Game game = start(live, gameData, true);
             InterfaceAssets assets = loadAssets(storage, game);
             PlayerColorRows rows = game.getPlayerTable().getPlayerColorRows();
@@ -287,7 +398,7 @@ final class MinimapPlayerColorTest {
                 Assertions.assertEquals(0, rows.getMinimapPlayerColor(slot, assets::getPaletteColor), "slot " + slot);
             }
 
-            int resourceColor = toArgb(assets.getNearestPaletteColor(RESOURCE_TARGET));
+            int resourceColor = toArgb(assets.getColorTables().getNearestColor(NearestColor.CYAN));
             int[] layer = image.getDotLayer();
 
             Assertions.assertNotNull(layer);

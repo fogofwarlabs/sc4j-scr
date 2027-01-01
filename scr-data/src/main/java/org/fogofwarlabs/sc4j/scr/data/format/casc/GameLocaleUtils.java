@@ -1,13 +1,11 @@
 package org.fogofwarlabs.sc4j.scr.data.format.casc;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.Locale;
 import java.util.Set;
 import java.util.TreeSet;
@@ -75,11 +73,11 @@ public final class GameLocaleUtils {
      * @param gameDirectory the installation directory holding {@code .build.info}
      * @return the text locales in their tag spelling (for example {@code koKR}), empty when the file cannot be read
      */
-    public static @NotNull Set<String> readTextLocales(@NotNull Path gameDirectory) {
+    public static @NotNull Set<String> readTextLocales(@NotNull LocalFolder gameDirectory) {
         Set<String> locales = new TreeSet<>();
 
         try {
-            Matcher matcher = TEXT_TAG.matcher(Files.readString(gameDirectory.resolve(BuildInfo.FILE_NAME), StandardCharsets.UTF_8));
+            Matcher matcher = TEXT_TAG.matcher(gameDirectory.getFile(BuildInfo.FILE_NAME).readText());
 
             while (matcher.find()) {
                 locales.add(matcher.group(1));
@@ -99,7 +97,7 @@ public final class GameLocaleUtils {
      * @param gameDirectory the installation directory holding {@code .build.info}
      * @return the requested locale in the installation's spelling, or {@value #FALLBACK}
      */
-    public static @NotNull String selectInstalled(@NotNull String requested, @NotNull Path gameDirectory) {
+    public static @NotNull String selectInstalled(@NotNull String requested, @NotNull LocalFolder gameDirectory) {
         for (String installed : readTextLocales(gameDirectory)) {
             if (installed.equalsIgnoreCase(requested)) {
                 return installed;
@@ -115,9 +113,9 @@ public final class GameLocaleUtils {
      * @param gameDirectory the installation directory holding {@code .build.info}
      * @return the installed text locale other than {@code enUS}, or {@code enUS}
      */
-    public static @NotNull String readInstalledLocale(@NotNull Path gameDirectory) {
+    public static @NotNull String readInstalledLocale(@NotNull LocalFolder gameDirectory) {
         try {
-            Matcher matcher = TEXT_TAG.matcher(Files.readString(gameDirectory.resolve(BuildInfo.FILE_NAME), StandardCharsets.UTF_8));
+            Matcher matcher = TEXT_TAG.matcher(gameDirectory.getFile(BuildInfo.FILE_NAME).readText());
 
             while (matcher.find()) {
                 if (!matcher.group(1).equalsIgnoreCase(FALLBACK)) {
@@ -141,7 +139,7 @@ public final class GameLocaleUtils {
      * @param storage       the installed storage
      * @return an installed locale in its storage spelling, or {@code enUS}
      */
-    public static @NotNull String select(@Nullable String requested, @NotNull Path gameDirectory, @NotNull CascStorage storage) {
+    public static @NotNull String select(@Nullable String requested, @NotNull LocalFolder gameDirectory, @NotNull CascStorage storage) {
         Set<String> available = getAvailableLocales(storage);
 
         if (requested != null) {

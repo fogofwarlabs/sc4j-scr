@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.golden;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
 import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
 import org.fogofwarlabs.sc4j.scr.core.test.golden.GoldenValues;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
@@ -93,7 +94,7 @@ final class MapDetectionCheck {
         if (!rawScenario) {
             NetworkReplayScenario.copyCodeConstants(state, resources.getGamePath());
             NetworkReplayScenario.prepare(state);
-            runtime.setSourceFile(GameSourceFile.read(map));
+            runtime.setSourceFile(GameSourceFile.read(LocalFile.of(map)));
         }
 
         game.startSession(state, runtime.getFrameTiming());

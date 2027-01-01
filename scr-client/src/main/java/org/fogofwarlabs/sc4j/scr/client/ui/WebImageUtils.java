@@ -1,25 +1,24 @@
 package org.fogofwarlabs.sc4j.scr.client.ui;
 
-import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
+import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.resource.graphics.PictureCodecs;
+import org.fogofwarlabs.sc4j.engine.resource.graphics.PixelStorage;
+import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceProvider;
 import org.fogofwarlabs.sc4j.scr.render.OverlayPass;
 import org.fogofwarlabs.sc4j.scr.render.ui.InterfaceImage;
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
 
-import javax.imageio.IIOException;
-import javax.imageio.ImageIO;
-import javax.imageio.ImageReadParam;
-import javax.imageio.ImageReader;
-import javax.imageio.stream.MemoryCacheImageInputStream;
-import java.awt.image.BufferedImage;
-import java.io.ByteArrayInputStream;
 import java.io.IOException;
-import java.util.Iterator;
 
 /**
- * Decodes the web interface's image bytes without a disk cache and converts decoded images to interface images.
+ * Reads the images of SC:R's web pages.
  */
 public final class WebImageUtils {
+    /**
+     * The folder of the web pages' images.
+     */
+    public static final @NotNull String FOLDER = "webui/dist/lib/images/";
+
     /**
      * The shift of the alpha byte in a packed ARGB pixel.
      */
@@ -30,53 +29,33 @@ public final class WebImageUtils {
     private static final int RED_SHIFT = Short.SIZE;
 
     /**
-     * Decodes the first image with the first registered reader that recognizes the supplied bytes.
+     * Reads an image of the web pages, a PNG or JPEG file.
      *
-     * @param contents the encoded image bytes
-     * @return the decoded image, or {@code null} if no registered reader recognizes the bytes
-     * @throws IOException if a recognized image cannot be decoded
+     * @param resources the resources of the installed game
+     * @param name      the file name in {@link #FOLDER}, for example {@code down_arrow_yellow_32.png}
+     * @return the image as straight RGBA bytes
+     * @throws IOException if the file is missing or is not a readable picture
      */
-    public static @Nullable BufferedImage read(byte @NotNull [] contents) throws IOException {
-        try (MemoryCacheImageInputStream stream = new MemoryCacheImageInputStream(new ByteArrayInputStream(contents))) {
-            Iterator<ImageReader> readers = ImageIO.getImageReaders(stream);
+    public static @NotNull InterfaceImage read(@NotNull ScrResourceProvider resources, @NotNull String name) throws IOException {
+        byte[] contents = resources.readFile(FOLDER + name);
 
-            if (!readers.hasNext()) {
-                return null;
-            }
-
-            ImageReader reader = readers.next();
-
-            try {
-                ImageReadParam parameters = reader.getDefaultReadParam();
-
-                reader.setInput(stream, true, true);
-
-                try {
-                    return reader.read(0, parameters);
-                } catch (RuntimeException exception) {
-                    throw new IIOException(exception.toString(), exception);
-                }
-            } finally {
-                IgnoreException.execute(
-                        reader::dispose
-                );
-            }
+        try {
+            return toInterfaceImage(PictureCodecs.STANDARD.read(contents));
+        } catch (IOException exception) {
+            throw Exceptions.newIOException(exception, "Unreadable web image {0}: {1}", name, exception.getMessage());
         }
     }
 
-    /**
-     * Converts a decoded image to the straight RGBA bytes of an interface image.
-     *
-     * @param image the decoded image
-     * @return the interface image of the same size
-     */
-    public static @NotNull InterfaceImage toInterfaceImage(@NotNull BufferedImage image) {
-        int width = image.getWidth();
-        int height = image.getHeight();
-        byte[] rgba = new byte[width * height * OverlayPass.RGBA_BYTES];
+    private static @NotNull InterfaceImage toInterfaceImage(@NotNull PixelStorage pixels) throws IOException {
+        int width = pixels.getWidth();
+        int height = pixels.getHeight();
+        int[] colors = new int[width * height];
+        byte[] rgba = new byte[colors.length * OverlayPass.RGBA_BYTES];
 
-        for (int pixel = 0; pixel < width * height; pixel++) {
-            int argb = image.getRGB(pixel % width, pixel / width);
+        pixels.readArgb(0, 0, 0, width, height, colors, 0);
+
+        for (int pixel = 0; pixel < colors.length; pixel++) {
+            int argb = colors[pixel];
             int offset = pixel * OverlayPass.RGBA_BYTES;
 
             rgba[offset]                          = (byte) (argb >>> RED_SHIFT);

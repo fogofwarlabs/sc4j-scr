@@ -219,7 +219,7 @@ public final class DirectGlueScreenSwitch implements GlueScreenSwitch {
 
         current.clearPendingScene();
 
-        if (!(current.getScene() instanceof GameScene)) {
+        if (!(current.findScene() instanceof GameScene)) {
             current.switchTo(new GameScene());
         }
     }

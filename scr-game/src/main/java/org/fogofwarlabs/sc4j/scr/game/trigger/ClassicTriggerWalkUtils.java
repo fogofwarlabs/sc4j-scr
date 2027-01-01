@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.trigger;
 
+import org.fogofwarlabs.sc4j.engine.game.tick.TickRunner;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicAddressSpace;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicRegion;
@@ -35,10 +36,13 @@ final class ClassicTriggerWalkUtils {
      * Walks a player's EUD trigger list from its first link. Positive even links select a mirrored node, a record inside
      * another region or a zeroed fallback record. The following link is read after execution; an unavailable read ends
      * this player's walk without stopping trigger evaluation.
+     * <p>
+     * The links of a map can form a cycle. Before each trigger the walk tests whether the end of the tick was requested.
      *
      * @param context the trigger context
      * @param mirror  the classic trigger lists of the context ({@link #getMirror})
      * @param player  the list owner
+     * @throws StalledTriggerException if the end of the running tick was requested
      */
     static void evaluateMirroredPlayer(@NotNull ScrTriggerContext context, @NotNull ClassicTriggerMirror mirror, int player) {
         ClassicAddressSpace space = (ClassicAddressSpace) ExtendedDeathsUtils.getExtendedDeathsOperations(context);
@@ -46,6 +50,7 @@ final class ClassicTriggerWalkUtils {
         int recordIndex = 0;
         int[] next = context.linkScratch;
         WalkCache cache = context.walkCaches[player];
+        TickRunner tickRunner = context.world != null ? context.world.getEngineGame().getTickRunner() : null;
 
         cache.validate(space.getLayoutVersion());
 
@@ -54,7 +59,13 @@ final class ClassicTriggerWalkUtils {
                 return;
             }
 
-            if (cache.holds(recordIndex, link)) {
+            if (tickRunner != null && tickRunner.isStopRequested()) {
+                throw StalledTriggerException.create(tickRunner, player, link + ClassicTriggerMirror.RECORD_OFFSET);
+            }
+
+            context.notifyTriggerReached(player, recordIndex, link + ClassicTriggerMirror.RECORD_OFFSET);
+
+            if (!space.isRegionHeld() && cache.holds(recordIndex, link)) {
                 // The record that ran at this position from the same link, found without the lookup; the link DWORD after it lies in its region.
                 ClassicRegion region = cache.getRegion(recordIndex);
                 int linkOffset = cache.getLinkOffset(recordIndex);
@@ -67,7 +78,16 @@ final class ClassicTriggerWalkUtils {
                 }
 
                 recordIndex++;
-                link = region.readDword(linkOffset + Integer.BYTES);
+
+                if (space.isRegionHeld()) {
+                    if (!space.readQuietly(link + Integer.BYTES, next)) {
+                        return;
+                    }
+
+                    link = next[0];
+                } else {
+                    link = region.readDword(linkOffset + Integer.BYTES);
+                }
 
                 continue;
             }
@@ -101,9 +121,10 @@ final class ClassicTriggerWalkUtils {
 
             recordIndex++;
 
-            // The link DWORD after the record's own lies in the same region when it fits there (regions do not overlap and
-            // no record runs now), so it is read from that region directly.
-            long nextOffset = region == null ? -1 : (link & DWORD_MASK) + Integer.BYTES - (region.getBase() & DWORD_MASK);
+            // The link DWORD after the record's own lies in the same region when it fits there (the address space holds no region past its size
+            // and no record runs now), so it is read from that region directly.
+            boolean direct = region != null && !space.isRegionHeld() && region.getReach() == region.getSize();
+            long nextOffset = direct ? (link & DWORD_MASK) + Integer.BYTES - (region.getBase() & DWORD_MASK) : -1;
 
             if ((link & ClassicRegion.DWORD_OFFSET_MASK) == 0 && nextOffset >= 0 && nextOffset + Integer.BYTES <= region.getSize()) {
                 link = region.readDword((int) nextOffset);

@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.session;
 
-import org.fogofwarlabs.sc4j.base.io.AtomicFileUtils;
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.base.work.WorkScope;
 import org.fogofwarlabs.sc4j.engine.lockstep.SyncMismatch;
@@ -15,8 +16,6 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Path;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.HexFormat;
@@ -94,7 +93,7 @@ public final class DesyncReport {
 
         for (int index = partsStart; index < checks.size(); index++) {
             StateHashHistory.Entry check = checks.get(index);
-            StateHashBreakdown parts = check.getBreakdown();
+            StateHashBreakdown parts = check.findBreakdown();
 
             if (parts != null) {
                 appendHashParts(text, String.format("hash parts tick %d", check.getTick()), parts);
@@ -124,7 +123,7 @@ public final class DesyncReport {
     private final @NotNull String localName;
 
     private @Nullable WorkScope work;
-    private @Nullable Path folder;
+    private @Nullable LocalFolder folder;
     private @NotNull String mapName;
     private @NotNull String build;
 
@@ -160,7 +159,7 @@ public final class DesyncReport {
      * @param mapName the map named in the file header and file name
      * @param build   the build identity named in the file header
      */
-    public void setTarget(@NotNull WorkScope work, @NotNull Path folder, @NotNull String mapName, @NotNull String build) {
+    public void setTarget(@NotNull WorkScope work, @NotNull LocalFolder folder, @NotNull String mapName, @NotNull String build) {
         this.work    = work;
         this.folder  = folder;
         this.mapName = mapName;
@@ -183,7 +182,7 @@ public final class DesyncReport {
     void writeSyncMismatch(@NotNull SyncRing ring, @NotNull Game state,
                            @NotNull SyncMismatch mismatch, int frame, int senderSlot, @NotNull String failure) {
         WorkScope currentWork = this.work;
-        Path currentFolder = this.folder;
+        LocalFolder currentFolder = this.folder;
 
         if (currentWork == null || currentFolder == null) {
             return;
@@ -217,7 +216,7 @@ public final class DesyncReport {
      */
     void writeSessionDesync(@NotNull Game state, @NotNull StateHashHistory hashes, @NotNull SyncMismatch mismatch, int currentTick, int playerId) {
         WorkScope currentWork = this.work;
-        Path currentFolder = this.folder;
+        LocalFolder currentFolder = this.folder;
 
         if (currentWork == null || currentFolder == null) {
             return;
@@ -291,14 +290,14 @@ public final class DesyncReport {
      * @param label  the log label of the game's network
      * @param text   the formatter of the file text, called on the task's thread
      */
-    private void startWrite(@NotNull WorkScope work, @NotNull Path folder, @NotNull String label, @NotNull Supplier<@NotNull String> text) {
+    private void startWrite(@NotNull WorkScope work, @NotNull LocalFolder folder, @NotNull String label, @NotNull Supplier<@NotNull String> text) {
         String fileName = FILE_TIME.format(LocalDateTime.now()) + '_' + toFileNamePart(stripExtension(this.mapName)) + '_' +
                           toFileNamePart(this.localName) + FILE_EXTENSION;
-        Path file = folder.resolve(fileName);
+        LocalFile file = folder.getFile(fileName);
 
         work.getBlocking().executeDurable(TASK_LABEL, () -> {
             try {
-                AtomicFileUtils.write(file, text.get().getBytes(StandardCharsets.UTF_8));
+                file.writeText(text.get());
                 LOGGER.info("{0} DESYNC DUMP: {1}", label, file);
             } catch (IOException | RuntimeException exception) {
                 LOGGER.warning("{0} DESYNC DUMP FAILED: {1}: {2}", label, file, exception.toString());

@@ -17,10 +17,7 @@ import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
 import org.fogofwarlabs.sc4j.scr.game.ai.UnitStrengthTable;
 import org.fogofwarlabs.sc4j.scr.game.creep.CreepField;
 import org.fogofwarlabs.sc4j.scr.game.extension.ScrContentExtensionUtils;
-import org.fogofwarlabs.sc4j.scr.game.map.MapSettingsLoaderUtils;
-import org.fogofwarlabs.sc4j.scr.game.map.ScrMapModelUtils;
-import org.fogofwarlabs.sc4j.scr.game.map.ScrTerrainLayers;
-import org.fogofwarlabs.sc4j.scr.game.map.StartingUnitLoader;
+import org.fogofwarlabs.sc4j.scr.game.map.*;
 import org.fogofwarlabs.sc4j.scr.game.path.LocalPathSearch;
 import org.fogofwarlabs.sc4j.scr.game.path.PathPool;
 import org.fogofwarlabs.sc4j.scr.game.path.UnitPath;
@@ -42,6 +39,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -58,9 +56,17 @@ public final class ReplayLoaderUtils {
      */
     private static final int FORCE_SECTION_SIZE = 20;
     /**
+     * The offset of the four force name string WORDs in a FORC section.
+     */
+    private static final int FORCE_NAMES = 8;
+    /**
      * The offset of the four force flag BYTEs in a FORC section.
      */
     private static final int FORCE_FLAGS = 16;
+    /**
+     * The name of a force that the map does not name, before the force's number.
+     */
+    private static final @NotNull String DEFAULT_FORCE_NAME = "Force ";
 
     private static final int INITIAL_MAP_OBJECT_COORDINATE = 0xFFFF;
 
@@ -474,7 +480,8 @@ public final class ReplayLoaderUtils {
 
     /**
      * Supplies the player colors' game start inputs: every {@code COLR} section of a Brood War map, whose map loaders alone read the section, except
-     * in a game started from a saved game, whose scenario's section repeats the players' colors; and the game's custom colors.
+     * in a game started from a saved game, whose scenario's section repeats the players' colors; and the game's custom colors. The game context
+     * keeps the map's colors ({@link GameContext#applyMapColors}).
      */
     private static void initializePlayerColors(@NotNull Game game, @NotNull ReplayFile replay, @NotNull ChkFile mapFile) {
         List<byte[]> mapColors = new ArrayList<>();
@@ -483,6 +490,7 @@ public final class ReplayLoaderUtils {
         if (!replay.isSavedGameStart() && (version == ChkFile.VERSION_BROOD_WAR || version == ChkFile.VERSION_REMASTERED_BROOD_WAR)) {
             for (ChkSection section : mapFile.getSections(ChkFile.COLORS_SECTION)) {
                 mapColors.add(section.getPayload());
+                game.getGameContext().applyMapColors(section.getPayload());
             }
         }
 
@@ -507,7 +515,7 @@ public final class ReplayLoaderUtils {
 
     /**
      * Creates the team starting-unit inputs of a team game: the force leaders own the bases, whose workers take the lobby slot races of a live
-     * game, else those the replay keeps ({@link ReplayFile#getTeamSlotRaces}), else those rebuilt from the placed records
+     * game, else those the replay keeps ({@link ReplayFile#getTeamSlotRaces}), else those rebuilt from the placed records and the seed
      * ({@link #rebuildTeamSlotRaces}).
      *
      * @param replay        the replay or the live game's recording
@@ -529,9 +537,9 @@ public final class ReplayLoaderUtils {
     }
 
     /**
-     * Rebuilds the lobby slot races of a team game from its placed records, for a replay that does not keep them: the lobby slots of force
-     * {@code f} start at {@code (f - 1) * size}, and the force's humans and computers fill them in ascending unsigned player id order, starting
-     * over from the first while slots remain. A force without players keeps its records' races.
+     * Rebuilds the lobby slot races of a team game from its placed records and its seed ({@link LobbyResolution#rebuildTeamSlotRaces}), for a
+     * replay that does not keep them. The lobby slots of force {@code f} start at {@code (f - 1) * size}: the force's humans fill them in
+     * ascending unsigned player id order and leave the rest open, a computer fills all of them, and a force without players leaves them open.
      *
      * @param header the game header
      * @param teams  the team count
@@ -540,37 +548,50 @@ public final class ReplayLoaderUtils {
      */
     private static int @NotNull [] rebuildTeamSlotRaces(@NotNull ReplayHeader header, int teams) {
         int size = StartingUnitLoader.TeamStart.resolveTeamSize(teams);
+        int[] types = new int[PlayerTable.PLAYABLE_PLAYER_SLOTS];
         int[] races = new int[PlayerTable.PLAYABLE_PLAYER_SLOTS];
+        int[] forces = new int[PlayerTable.PLAYABLE_PLAYER_SLOTS];
 
-        for (int slot = 0; slot < PlayerTable.PLAYABLE_PLAYER_SLOTS; slot++) {
-            races[slot] = header.getPlayers().get(slot).getRace();
-        }
+        Arrays.fill(types, LobbyResolution.TYPE_OPEN);
 
         for (int force = PlayerTable.FIRST_FORCE; force <= teams; force++) {
-            List<ReplayHeader.ReplayPlayer> members = new ArrayList<>();
+            List<ReplayHeader.ReplayPlayer> humans = new ArrayList<>();
+            ReplayHeader.ReplayPlayer computer = null;
 
             for (int slot = 0; slot < PlayerTable.PLAYABLE_PLAYER_SLOTS; slot++) {
                 ReplayHeader.ReplayPlayer player = header.getPlayers().get(slot);
 
-                if (player.getTeam() == force && (player.getType() == PlayerTypes.HUMAN || player.getType() == PlayerTypes.COMPUTER)) {
-                    members.add(player);
+                if (player.getTeam() != force) {
+                    continue;
+                }
+
+                if (player.getType() == PlayerTypes.HUMAN) {
+                    humans.add(player);
+                } else if (player.getType() == PlayerTypes.COMPUTER) {
+                    computer = player;
                 }
             }
 
-            if (members.isEmpty()) {
-                continue;
-            }
-
-            members.sort((left, right) -> Integer.compareUnsigned(left.getId(), right.getId()));
+            humans.sort((left, right) -> Integer.compareUnsigned(left.getId(), right.getId()));
 
             int first = size * (force - PlayerTable.FIRST_FORCE);
 
             for (int position = 0; position < size && first + position < PlayerTable.PLAYABLE_PLAYER_SLOTS; position++) {
-                races[first + position] = members.get(position % members.size()).getRace();
+                int slot = first + position;
+
+                forces[slot] = force;
+
+                if (position < humans.size()) {
+                    types[slot] = PlayerTypes.HUMAN;
+                    races[slot] = humans.get(position).getRace();
+                } else if (humans.isEmpty() && computer != null) {
+                    types[slot] = LobbyResolution.TYPE_COMPUTER;
+                    races[slot] = computer.getRace();
+                }
             }
         }
 
-        return races;
+        return LobbyResolution.rebuildTeamSlotRaces(types, races, forces, (int) header.getRandomSeed());
     }
 
     /**
@@ -616,17 +637,40 @@ public final class ReplayLoaderUtils {
     }
 
     /**
+     * Stores the texts of the map in the game context: the scenario title, the string that the first WORD of the {@code SPRP} section names, and
+     * the names of the four forces, the strings of the {@code FORC} section's name WORDs; a force without a name takes its default name, which a
+     * client may replace with a localized one ({@link GameContext#setForceName}). Each string is stored as its converted text
+     * ({@link MapStringSection#readText}).
+     *
+     * @param context the game context
+     * @param mapFile the map
+     * @param strings the map's strings, or {@code null} for a map without a readable string section
+     */
+    static void storeMapTexts(@NotNull GameContext context, @NotNull ChkFile mapFile, @Nullable MapStringSection strings) {
+        byte[] properties = mapFile.getSection(ChkFile.SCENARIO_PROPERTIES_SECTION);
+        byte[] forces = readForceSection(mapFile);
+
+        context.setMapTitle(properties == null || properties.length < Short.BYTES
+                            ? new byte[0]
+                            : MapStringSection.readText(strings, LittleEndianUtils.readUnsigned16(properties, 0)));
+
+        for (int force = 0; force < PlayerTable.FORCE_COUNT; force++) {
+            int name = LittleEndianUtils.readUnsigned16(forces, FORCE_NAMES + force * Short.BYTES);
+
+            context.setForceName(force, name == 0
+                                        ? (DEFAULT_FORCE_NAME + (force + 1)).getBytes(StandardCharsets.UTF_8)
+                                        : MapStringSection.readText(strings, name));
+        }
+    }
+
+    /**
      * Reads the force snapshot of a map: each player slot's force plus one, {@code 0} for a slot without an owner, then the four force flags of
-     * the last FORC section.
+     * the force section ({@link #readForceSection}).
      */
     private static byte @NotNull [] readForceSnapshot(@NotNull ChkFile mapFile) {
-        byte[] forces = new byte[FORCE_SECTION_SIZE];
+        byte[] forces = readForceSection(mapFile);
         byte[] owners = new byte[PlayerTable.PLAYABLE_PLAYER_SLOTS];
         byte[] snapshot = new byte[PlayerTable.PLAYABLE_PLAYER_SLOTS + PlayerTable.FORCE_COUNT];
-
-        for (ChkSection section : mapFile.getSections(ChkFile.FORCE_SECTION)) {
-            forces = Arrays.copyOf(section.getPayload(), FORCE_SECTION_SIZE);
-        }
 
         for (ChkSection section : mapFile.getSections(ChkFile.OWNER_SECTION)) {
             owners = Arrays.copyOf(section.getPayload(), PlayerTable.PLAYABLE_PLAYER_SLOTS);
@@ -642,30 +686,29 @@ public final class ReplayLoaderUtils {
     }
 
     /**
-     * Reads the four force flags of the last FORC section; an empty payload clears them.
+     * Reads the four force flags of the force section ({@link #readForceSection}).
      */
     private static int @NotNull [] readForceFlags(@NotNull ChkFile mapFile) {
+        byte[] forces = readForceSection(mapFile);
         int[] flags = new int[PlayerTable.FORCE_COUNT];
 
-        for (ChkSection section : mapFile.getSections(ChkFile.FORCE_SECTION)) {
-            byte[] payload = section.getPayload();
-
-            if (payload.length == 0) {
-                Arrays.fill(flags, 0);
-
-                continue;
-            }
-
-            if (payload.length < FORCE_SECTION_SIZE) {
-                throw Exceptions.newUnsupportedOperationException("A partial FORC section is not represented: {0}", payload.length);
-            }
-
-            for (int force = 0; force < PlayerTable.FORCE_COUNT; force++) {
-                flags[force] = Byte.toUnsignedInt(payload[FORCE_FLAGS + force]);
-            }
+        for (int force = 0; force < PlayerTable.FORCE_COUNT; force++) {
+            flags[force] = Byte.toUnsignedInt(forces[FORCE_FLAGS + force]);
         }
 
         return flags;
+    }
+
+    /**
+     * Reads the last {@code FORC} section of a map as the map loader keeps it: the bytes past a short section, and all of them without a section,
+     * are zero.
+     *
+     * @return the eight player forces, the four name string WORDs and the four force flags
+     */
+    private static byte @NotNull [] readForceSection(@NotNull ChkFile mapFile) {
+        byte[] section = mapFile.getSection(ChkFile.FORCE_SECTION);
+
+        return section == null ? new byte[FORCE_SECTION_SIZE] : Arrays.copyOf(section, FORCE_SECTION_SIZE);
     }
 
     /**

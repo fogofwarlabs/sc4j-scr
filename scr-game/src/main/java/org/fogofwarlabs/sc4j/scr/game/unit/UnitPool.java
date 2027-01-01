@@ -9,6 +9,7 @@ import org.fogofwarlabs.sc4j.engine.entity.UnitLifecycleState;
 import org.fogofwarlabs.sc4j.engine.entity.pool.*;
 import org.fogofwarlabs.sc4j.engine.lifecycle.RemovalCause;
 import org.fogofwarlabs.sc4j.engine.player.Player;
+import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.game.ability.UnitBuildingFlight;
@@ -1251,7 +1252,7 @@ public final class UnitPool {
     }
 
     /**
-     * @return the classic event bytes DWORD of every slot ({@link Unit#getClassicEventBytes()})
+     * @return the three classic event bytes of every slot ({@link Unit#getClassicEventBytes()})
      */
     @NotNull IntColumn getClassicEventBytes() {
         return this.requireSlots().classicEventBytes;
@@ -2403,7 +2404,6 @@ public final class UnitPool {
      * @param unit  the allocated unit, still recorded under its previous owner
      * @param owner the new owner from {@code 0} through {@code 11}
      * @throws IllegalArgumentException if the unit or owner is outside this pool
-     * @throws IllegalStateException    if the unit is not linked in its owner's list
      */
     public void moveToOwnerList(@NotNull Unit unit, int owner) {
         int poolIndex = unit.getIndex();
@@ -2412,16 +2412,30 @@ public final class UnitPool {
             throw Exceptions.newIllegalArgumentException("The native owner transfer is outside this pool.");
         }
 
+        this.unlinkFromOwnerList(unit);
+
+        int previousFirst = this.firstOwnerIndices[owner];
+
+        this.nextOwnerIndices[poolIndex] = previousFirst;
+
+        if (previousFirst != 0) {
+            this.previousOwnerIndices[previousFirst] = poolIndex;
+        }
+
+        this.firstOwnerIndices[owner] = poolIndex;
+    }
+
+    /**
+     * Unlinks a unit from its owner list and clears its links. The head of the list its owner field names moves on only when it is the unit, so a
+     * unit whose owner field changed without its list keeps both heads.
+     */
+    private void unlinkFromOwnerList(@NotNull Unit unit) {
+        int poolIndex = unit.getIndex();
+        int owner = unit.getOwnerIndex();
         int previous = this.previousOwnerIndices[poolIndex];
         int next = this.nextOwnerIndices[poolIndex];
 
-        if (previous == 0) {
-            if (this.firstOwnerIndices[unit.getOwnerIndex()] != poolIndex) {
-                throw Exceptions.newIllegalStateException("The unit is not linked in its owner's list.");
-            }
-
-            this.firstOwnerIndices[unit.getOwnerIndex()] = next;
-        } else {
+        if (previous != 0) {
             this.nextOwnerIndices[previous] = next;
         }
 
@@ -2429,16 +2443,12 @@ public final class UnitPool {
             this.previousOwnerIndices[next] = previous;
         }
 
-        int previousFirst = this.firstOwnerIndices[owner];
-
-        this.previousOwnerIndices[poolIndex] = 0;
-        this.nextOwnerIndices[poolIndex]     = previousFirst;
-
-        if (previousFirst != 0) {
-            this.previousOwnerIndices[previousFirst] = poolIndex;
+        if (this.firstOwnerIndices[owner] == poolIndex) {
+            this.firstOwnerIndices[owner] = next;
         }
 
-        this.firstOwnerIndices[owner] = poolIndex;
+        this.nextOwnerIndices[poolIndex]     = 0;
+        this.previousOwnerIndices[poolIndex] = 0;
     }
 
     /**
@@ -2704,21 +2714,7 @@ public final class UnitPool {
             this.previousCreatedIndices[next] = previous;
         }
 
-        previous = this.previousOwnerIndices[index];
-        next     = this.nextOwnerIndices[index];
-
-        if (previous == 0) {
-            this.firstOwnerIndices[unit.getOwnerIndex()] = next;
-        } else {
-            this.nextOwnerIndices[previous] = next;
-        }
-
-        if (next != 0) {
-            this.previousOwnerIndices[next] = previous;
-        }
-
-        this.previousOwnerIndices[index] = 0;
-        this.nextOwnerIndices[index]     = 0;
+        this.unlinkFromOwnerList(unit);
 
         int first = this.firstDeadIndex;
 
@@ -2849,6 +2845,40 @@ public final class UnitPool {
         this.retiredCount = 0;
 
         this.requireSlots().allocator.clear();
+    }
+
+    /**
+     * Mixes into the state hash the state of the pool that the engine unit pool does not hash: the native capacity, the owner lists, the creation
+     * lists with their grounded, hidden and dead heads and tails, the creation tags, and whether every unit has a sprite and a psi field sprite,
+     * whose links are of the machine's scope ({@link UnitObjectLinks}). The slots, their columns, allocation flags, generations and the free list
+     * are the engine unit pool, which the engine game hashes.
+     *
+     * @param hash the hash being computed
+     */
+    void contributeStateHash(@NotNull StateHash hash) {
+        Slots bound = this.requireSlots();
+
+        hash.mix(this.capacity);
+
+        hash.mixArray(this.firstOwnerIndices);
+        hash.mixInts(this.previousOwnerIndices, 1, this.capacity + 1);
+        hash.mixInts(this.nextOwnerIndices, 1, this.capacity + 1);
+
+        hash.mixInts(this.nextCreatedIndices, 1, this.capacity + 1);
+        hash.mixInts(this.previousCreatedIndices, 1, this.capacity + 1);
+        hash.mix(this.firstGroundedIndex);
+        hash.mix(this.lastGroundedIndex);
+        hash.mix(this.firstHiddenIndex);
+        hash.mix(this.lastHiddenIndex);
+        hash.mix(this.firstDeadIndex);
+        hash.mix(this.lastDeadIndex);
+
+        hash.mixInts(this.creationTags, 1, this.capacity + 1);
+
+        for (int poolIndex = 1; poolIndex <= this.capacity; poolIndex++) {
+            hash.mixBoolean(bound.sprites.get(poolIndex) != UnitObjectLinks.NONE);
+            hash.mixBoolean(bound.psiFieldSprites.get(poolIndex) != UnitObjectLinks.NONE);
+        }
     }
 
     /**

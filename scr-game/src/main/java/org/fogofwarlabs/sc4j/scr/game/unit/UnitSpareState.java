@@ -31,7 +31,7 @@ public final class UnitSpareState {
      */
     public static final @NotNull ColumnKey<IntColumn> SKIN_COLUMN = ColumnKey.ofInt("skin", 0, ColumnReset.KEEP).withScope(StateScope.MACHINE);
     /**
-     * The unit pool columns of the spare fields, which the SC:R unit hash leaves out ({@link Unit#computeStateHash(long)}).
+     * The unit pool columns of the spare fields, in registration order.
      */
     public static final @NotNull List<@NotNull ColumnKey<?>> COLUMNS = List.of(
             SPARE_WORD_COLUMN, CLASSIC_UNUSED_BYTE_COLUMN, SKIN_COLUMN

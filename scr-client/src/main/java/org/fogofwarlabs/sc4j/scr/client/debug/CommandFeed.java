@@ -9,8 +9,6 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.List;
 import java.util.function.LongConsumer;
 
@@ -43,7 +41,7 @@ public final class CommandFeed implements LongConsumer {
             return null;
         }
 
-        ReplayFile replay = ReplayFile.parse(Files.readAllBytes(installLayout.resolveUserPath(Path.of(path))));
+        ReplayFile replay = ReplayFile.parse(installLayout.resolveUserPath(path).readAllBytes());
 
         LOGGER.info("COMMAND FEED: " + path + ", " + replay.getCommands().size() + " commands, seed 0x" +
                     Long.toHexString(replay.getHeader().getRandomSeed()));

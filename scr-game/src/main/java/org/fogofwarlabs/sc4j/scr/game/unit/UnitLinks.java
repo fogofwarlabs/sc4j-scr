@@ -131,8 +131,7 @@ public final class UnitLinks {
      */
     public static final @NotNull ColumnKey<IntColumn> PREVIOUS_CLOAKED_UNIT_COLUMN = ColumnKey.ofInt("previousCloakedUnit", 0, ColumnReset.KEEP);
     /**
-     * The unit pool columns of the links, in the order the SC:R unit hash mixes them ({@link Unit#computeStateHash(long)}), then the links that
-     * hash leaves out: the add-on and the previous units of the hangar and cloaked unit lists.
+     * The unit pool columns of the links, in registration order.
      */
     public static final @NotNull List<@NotNull ColumnKey<?>> COLUMNS = List.of(
             PREVIOUS_PSI_PROVIDER_COLUMN, NEXT_PSI_PROVIDER_COLUMN,

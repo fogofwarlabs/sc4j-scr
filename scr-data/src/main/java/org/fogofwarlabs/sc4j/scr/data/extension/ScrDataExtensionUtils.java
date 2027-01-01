@@ -7,18 +7,13 @@ import org.jetbrains.annotations.NotNull;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import java.util.ServiceLoader;
 import java.util.regex.Pattern;
 
 /**
- * Reads the {@link ScrDataExtension} implementations that the jar of the running mod names. They are found once per class loader, with the
- * class loader of {@link ScrDataExtension}, so a mod jar in its own class loader finds its own implementations.
+ * Reads the {@link ScrDataExtension} implementations that the jar of the running mod names ({@link ScrExtensionUtils#load}).
  */
 public final class ScrDataExtensionUtils {
-    private static final @NotNull List<@NotNull ScrDataExtension> EXTENSIONS = ServiceLoader.load(ScrDataExtension.class, ScrDataExtension.class.getClassLoader())
-                                                                                            .stream()
-                                                                                            .map(ServiceLoader.Provider::get)
-                                                                                            .toList();
+    private static final @NotNull List<@NotNull ScrDataExtension> EXTENSIONS = ScrExtensionUtils.load(ScrDataExtension.class);
 
     /**
      * The form of a map file extension in lower case.

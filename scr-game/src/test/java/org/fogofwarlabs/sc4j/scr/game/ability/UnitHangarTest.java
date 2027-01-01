@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.ability;
 
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
@@ -9,6 +10,7 @@ import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
 import org.fogofwarlabs.sc4j.scr.game.ai.ComputerPickupScenario;
 import org.fogofwarlabs.sc4j.scr.game.order.OrderPool;
 import org.fogofwarlabs.sc4j.scr.game.player.Player;
+import org.fogofwarlabs.sc4j.scr.game.player.PlayerTypes;
 import org.fogofwarlabs.sc4j.scr.game.player.UnitAccounting;
 import org.fogofwarlabs.sc4j.scr.game.replay.ReplayRuntime;
 import org.fogofwarlabs.sc4j.scr.game.sprite.Sprite;
@@ -61,6 +63,11 @@ final class UnitHangarTest {
     private static final int MAXIMUM_WORD_TAG = 0xFFFF;
 
     private static final int PENDING_CARRIER_MINERALS = 10000;
+    /**
+     * The {@link ScrOrderIds#CARRIER_IGNORE2} states: starting the move, attacking while it runs.
+     */
+    private static final int IGNORING_STATE_START = 0;
+    private static final int IGNORING_STATE_MOVING = 1;
     private static final int TRAINING_STATE_START = 0;
     private static final int TRAINING_STATE_RETRY = 1;
     private static final int TRAINING_STATE_BUILDING = 2;
@@ -89,7 +96,7 @@ final class UnitHangarTest {
 
     @BeforeAll
     static void loadGameData() throws IOException {
-        gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute());
+        gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute());
         runtime  = RunningGameScenario.start(gameData);
     }
 
@@ -724,6 +731,39 @@ final class UnitHangarTest {
             Assertions.assertNotEquals(0, second.getStatus() & UnitStatusFlags.COMPLETED);
             HangarAssert.assertStored(parent, first);
             HangarAssert.assertStored(parent, second);
+        });
+    }
+
+    @Test
+    void update_ignoring_move_should_move_first_and_then_attack_as_the_unit_type() throws IOException {
+        ReplayRuntime activeRuntime = startRandomEnabledGame();
+
+        RunningGameScenario.runInCommandDispatch(activeRuntime, () -> {
+            Game game = activeRuntime.getGame();
+            Unit reaver = RunningGameScenario.createUnit(game, ScrUnitIds.PROTOSS_REAVER, MARINE_X, MARINE_Y, RunningGameScenario.HUMAN);
+            Unit carrier = RunningGameScenario.createUnit(game, ScrUnitIds.PROTOSS_CARRIER, CARRIER_X, CARRIER_Y, RunningGameScenario.HUMAN);
+            Unit target = RunningGameScenario.createUnit(game, ScrUnitIds.TERRAN_MARINE, MARINE_X + TARGET_DISTANCE, MARINE_Y,
+                                                         RunningGameScenario.COMPUTER);
+
+            for (Unit unit : new Unit[]{reaver, carrier}) {
+                int subordinateType = UnitHangar.getSubordinateType(game.requireGameData().getUnitTypes(), unit.getUnitId());
+
+                Assertions.assertNotNull(game.getUnitHangar().createStoredSubordinate(unit, subordinateType, RunningGameScenario.INSTRUCTION_LIMIT));
+
+                unit.setPrimaryOrder(ScrOrderIds.CARRIER_IGNORE2);
+                unit.setPrimaryOrderState(IGNORING_STATE_START);
+                unit.setOrderTargetUnit(target);
+                unit.setOrderTargetX(target.requireSprite().getX());
+                unit.setOrderTargetY(target.requireSprite().getY());
+                unit.setPrimaryOrderCountdown(0);
+
+                game.getUnitOrders().updatePrimary(unit, PlayerTypes.HUMAN, RunningGameScenario.INSTRUCTION_LIMIT);
+
+                Assertions.assertEquals(IGNORING_STATE_MOVING, unit.getPrimaryOrderState());
+            }
+
+            Assertions.assertEquals(ScrOrderIds.REAVER_FIGHT, reaver.getPrimaryOrder());
+            Assertions.assertEquals(ScrOrderIds.CARRIER_FIGHT, carrier.getPrimaryOrder());
         });
     }
 }

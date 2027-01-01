@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.data.format.casc;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
@@ -24,15 +25,15 @@ final class GameLocaleUtilsTest {
             Files.writeString(directory.resolve(".build.info"),
                               "Branch!STRING:0|Tags!STRING:0\nkr|Windows enUS speech?:Windows enUS text?:Windows koKR speech?:Windows koKR text?\n");
 
-            Assertions.assertEquals("koKR", GameLocaleUtils.readInstalledLocale(directory));
+            Assertions.assertEquals("koKR", GameLocaleUtils.readInstalledLocale(LocalFolder.of(directory)));
 
             Files.writeString(directory.resolve(".build.info"), "Branch!STRING:0|Tags!STRING:0\nus|Windows enUS speech?:Windows enUS text?\n");
 
-            Assertions.assertEquals("enUS", GameLocaleUtils.readInstalledLocale(directory));
+            Assertions.assertEquals("enUS", GameLocaleUtils.readInstalledLocale(LocalFolder.of(directory)));
 
             Files.delete(directory.resolve(".build.info"));
 
-            Assertions.assertEquals("enUS", GameLocaleUtils.readInstalledLocale(directory));
+            Assertions.assertEquals("enUS", GameLocaleUtils.readInstalledLocale(LocalFolder.of(directory)));
         } finally {
             Files.deleteIfExists(directory.resolve(".build.info"));
             Files.delete(directory);
@@ -47,10 +48,10 @@ final class GameLocaleUtilsTest {
             Files.writeString(directory.resolve(".build.info"),
                               "Branch!STRING:0|Tags!STRING:0\nkr|Windows enUS speech?:Windows enUS text?:Windows koKR speech?:Windows koKR text?\n");
 
-            Assertions.assertEquals(Set.of("enUS", "koKR"), GameLocaleUtils.readTextLocales(directory));
-            Assertions.assertEquals("koKR", GameLocaleUtils.selectInstalled("kokr", directory));
-            Assertions.assertEquals("enUS", GameLocaleUtils.selectInstalled("enUS", directory));
-            Assertions.assertEquals("enUS", GameLocaleUtils.selectInstalled("deDE", directory));
+            Assertions.assertEquals(Set.of("enUS", "koKR"), GameLocaleUtils.readTextLocales(LocalFolder.of(directory)));
+            Assertions.assertEquals("koKR", GameLocaleUtils.selectInstalled("kokr", LocalFolder.of(directory)));
+            Assertions.assertEquals("enUS", GameLocaleUtils.selectInstalled("enUS", LocalFolder.of(directory)));
+            Assertions.assertEquals("enUS", GameLocaleUtils.selectInstalled("deDE", LocalFolder.of(directory)));
         } finally {
             Files.deleteIfExists(directory.resolve(".build.info"));
             Files.delete(directory);
@@ -62,18 +63,18 @@ final class GameLocaleUtilsTest {
     void select_should_return_requested_installed_locale_and_fall_back_to_installed_one() throws IOException {
         Path directory = ExternalInput.INSTALLATION.getPath();
 
-        try (CascStorage storage = CascStorage.open(directory, TestWorkUtils.getCompute())) {
+        try (CascStorage storage = CascStorage.open(LocalFolder.of(directory), TestWorkUtils.getCompute())) {
             Set<String> available = GameLocaleUtils.getAvailableLocales(storage);
 
             Assertions.assertTrue(available.contains("enUS"), "Available: " + available);
 
             for (String locale : available) {
-                Assertions.assertEquals(locale, GameLocaleUtils.select(locale.toLowerCase(Locale.ROOT), directory, storage));
+                Assertions.assertEquals(locale, GameLocaleUtils.select(locale.toLowerCase(Locale.ROOT), LocalFolder.of(directory), storage));
             }
 
-            String installed = GameLocaleUtils.select(null, directory, storage);
+            String installed = GameLocaleUtils.select(null, LocalFolder.of(directory), storage);
 
-            Assertions.assertEquals(installed, GameLocaleUtils.select("xxYY", directory, storage));
+            Assertions.assertEquals(installed, GameLocaleUtils.select("xxYY", LocalFolder.of(directory), storage));
         }
     }
 }

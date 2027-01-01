@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.production;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.scr.content.ScrTechIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
@@ -76,7 +77,7 @@ final class CostTestsTest {
 
     @Test
     void cost_tests_store_their_costs_and_spend_charges_stored_values() throws Exception {
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             Game game = startTerranGame(gameData);
             int commandCenterType = ScrUnitIds.TERRAN_COMMAND_CENTER;
             UnitPool unitPool = game.getUnitSystem().getUnitPool();
@@ -138,7 +139,7 @@ final class CostTestsTest {
 
     @Test
     void cost_tests_store_zero_costs_for_empty_queue_type() throws Exception {
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             Game game = startTerranGame(gameData);
             CostTests costs = game.getCostTests();
 

@@ -1,8 +1,8 @@
 package org.fogofwarlabs.sc4j.scr.game.map;
 
+import org.fogofwarlabs.sc4j.engine.content.type.DataKey;
 import org.fogofwarlabs.sc4j.engine.content.type.ResourceKind;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
-import org.fogofwarlabs.sc4j.engine.map.MapDataKey;
 import org.fogofwarlabs.sc4j.engine.map.MapModel;
 import org.fogofwarlabs.sc4j.engine.map.PreplacedUnit;
 import org.fogofwarlabs.sc4j.engine.map.StartLocation;
@@ -35,15 +35,15 @@ public final class ScrMapModelUtils {
     /**
      * The map data key of the parsed CHK file of the map.
      */
-    public static final @NotNull MapDataKey<ChkFile> CHK = MapDataKey.of("scr:chk", ChkFile.class);
+    public static final @NotNull DataKey<ChkFile> CHK = DataKey.of("scr:chk", ChkFile.class);
     /**
      * The map data key of the locations of the map, the regions its triggers name.
      */
-    public static final @NotNull MapDataKey<MapLocations> LOCATIONS = MapDataKey.of("scr:locations", MapLocations.class);
+    public static final @NotNull DataKey<MapLocations> LOCATIONS = DataKey.of("scr:locations", MapLocations.class);
     /**
      * The map data key of the tileset name of the map.
      */
-    public static final @NotNull MapDataKey<String> TILESET_NAME = MapDataKey.of("scr:tileset-name", String.class);
+    public static final @NotNull DataKey<String> TILESET_NAME = DataKey.of("scr:tileset-name", String.class);
 
     /**
      * The mask of an unsigned WORD: a CHK unit type, coordinate or resource amount.

@@ -13,6 +13,7 @@ import java.io.IOException;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.VarHandle;
 import java.nio.ByteOrder;
+import java.util.Arrays;
 
 /**
  * Holds the row-major tile IDs, tile flags and overlay tile IDs of a game's map. The tile flags are the SC:R storage of the engine
@@ -22,6 +23,10 @@ import java.nio.ByteOrder;
  * The terrain bits of the tile flags (the high WORD: walkability, creep, buildability, height, occupancy) also back layers of the engine terrain;
  * every write of the game that changes them is heard ({@link #setTerrainFlagsListener}). The visibility writes keep them. The tile IDs back
  * the tile layer of the engine terrain; every write of the game that changes one is heard ({@link #setTileListener}).
+ * <p>
+ * The width and height are values of the running game ({@link #setSize}): the row-major index of a tile and the tiles the game runs over follow
+ * them. The tiles stay where the loaded size ({@link #getLoadedWidth}) put them, and the pixel bounds ({@link #getPixelWidth}) and the creep
+ * ({@link #getLoadedTileIndex}) keep the loaded size.
  */
 public final class GameMap implements SightGrid {
     /**
@@ -128,13 +133,32 @@ public final class GameMap implements SightGrid {
         void onTileChanged(int tileIndex, int previousId, int id);
     }
 
+    /**
+     * Hears the changes of the size of the running game's map ({@link #setSize}).
+     */
+    @FunctionalInterface
+    public interface SizeListener {
+        /**
+         * Called after the size changed.
+         */
+        void onSizeChanged();
+    }
 
-    private final int width;
-    private final int height;
+
+    private final int loadedWidth;
+    private final int loadedHeight;
+    private final int loadedTileCount;
     private final int tileset;
 
-    private final int @NotNull [] tileIds;
-    private final int @Nullable [] tileFlags;
+    private int width;
+    private int height;
+    /**
+     * Whether the game changed the size, which extends the tile arrays to {@link #MAXIMUM_TILE_COUNT}.
+     */
+    private boolean resized;
+
+    private int @NotNull [] tileIds;
+    private int @Nullable [] tileFlags;
 
     private int @Nullable [] overlayTileIds;
 
@@ -151,6 +175,7 @@ public final class GameMap implements SightGrid {
 
     private @Nullable TerrainFlagsListener terrainFlagsListener;
     private @Nullable TileListener tileListener;
+    private @Nullable SizeListener sizeListener;
 
     /**
      * Creates a {@link GameMap} instance without expanded terrain flags.
@@ -181,9 +206,14 @@ public final class GameMap implements SightGrid {
             throw Exceptions.newIllegalArgumentException("Terrain flags do not match the map extent.");
         }
 
+        this.loadedWidth     = width;
+        this.loadedHeight    = height;
+        this.loadedTileCount = tileIds.length;
+        this.tileset         = tileset;
+
         this.width   = width;
         this.height  = height;
-        this.tileset = tileset;
+        this.resized = false;
 
         this.tileIds   = tileIds.clone();
         this.tileFlags = tileFlags == null ? null : tileFlags.clone();
@@ -195,6 +225,7 @@ public final class GameMap implements SightGrid {
 
         this.terrainFlagsListener = null;
         this.tileListener         = null;
+        this.sizeListener         = null;
     }
 
     /**
@@ -214,6 +245,126 @@ public final class GameMap implements SightGrid {
     }
 
     /**
+     * @return the width in tiles the map was loaded with, which lays out the tile arrays
+     */
+    public int getLoadedWidth() {
+        return this.loadedWidth;
+    }
+
+    /**
+     * @return the height in tiles the map was loaded with
+     */
+    public int getLoadedHeight() {
+        return this.loadedHeight;
+    }
+
+    /**
+     * @return the width in pixels the map was loaded with, which bounds the horizontal positions of the game for its whole run
+     */
+    public int getPixelWidth() {
+        return this.loadedWidth * TerrainTileset.TILE_SIZE;
+    }
+
+    /**
+     * @return the height in pixels the map was loaded with, which bounds the vertical positions of the game for its whole run
+     */
+    public int getPixelHeight() {
+        return this.loadedHeight * TerrainTileset.TILE_SIZE;
+    }
+
+    /**
+     * @param tileX the horizontal coordinate in tiles
+     * @param tileY the vertical coordinate in tiles
+     * @return the row-major tile index in the loaded size, with which the creep finds the tile IDs and the terrain below them
+     */
+    public int getLoadedTileIndex(int tileX, int tileY) {
+        return tileY * this.loadedWidth + tileX;
+    }
+
+    /**
+     * @return {@code true} if the game changed the size of the map, {@code false} otherwise
+     */
+    public boolean isResized() {
+        return this.resized;
+    }
+
+    /**
+     * Changes the size of the running game's map, as a write of the map size WORDs does. No tile moves: every later row-major index counts with
+     * the new width.
+     * <p>
+     * From the first change on, the tile arrays have the fixed {@link #MAXIMUM_TILE_COUNT} tiles, which start with the map's tiles. Past them, a
+     * loaded game holds the tiles and flags its saved game stored; a new game holds tile ID {@code 0} and {@link #UNUSED_TILE_FLAGS}. A tile
+     * index outside the fixed arrays reads tile ID {@code 0} and {@link #UNUSED_TILE_FLAGS}, and a write to it has no effect.
+     *
+     * @param width  the width WORD in tiles
+     * @param height the height WORD in tiles
+     */
+    public void setSize(int width, int height) {
+        int widthWord = width & WORD_MASK;
+        int heightWord = height & WORD_MASK;
+
+        if (widthWord == this.width && heightWord == this.height) {
+            return;
+        }
+
+        this.setResized(true);
+        this.writeSize(widthWord, heightWord);
+    }
+
+    private void writeSize(int width, int height) {
+        if (width == this.width && height == this.height) {
+            return;
+        }
+
+        SizeListener listener = this.sizeListener;
+
+        this.width  = width;
+        this.height = height;
+
+        if (listener != null) {
+            listener.onSizeChanged();
+        }
+    }
+
+    /**
+     * Extends the tile arrays to the fixed arrays, or cuts them to the loaded map again.
+     */
+    private void setResized(boolean resized) {
+        if (this.resized == resized) {
+            return;
+        }
+
+        int count = resized ? Math.max(this.loadedTileCount, MAXIMUM_TILE_COUNT) : this.loadedTileCount;
+        int[] heldFlags = this.tileFlags;
+        int[] overlays = this.overlayTileIds;
+        int[] tiles = Arrays.copyOf(this.tileIds, count);
+        int[] flags = heldFlags == null ? null : Arrays.copyOf(heldFlags, count);
+
+        for (int tileIndex = this.loadedTileCount; tileIndex < count; tileIndex++) {
+            if (this.savedArrays != null) {
+                tiles[tileIndex] = LittleEndianUtils.readUnsigned16(this.savedArrays[SAVED_TILES], tileIndex * Short.BYTES);
+            }
+
+            if (flags != null) {
+                flags[tileIndex] = this.getStoredTileFlags(tileIndex);
+            }
+        }
+
+        this.resized        = resized;
+        this.tileIds        = tiles;
+        this.tileFlags      = flags;
+        this.overlayTileIds = overlays == null ? null : Arrays.copyOf(overlays, count);
+    }
+
+    /**
+     * Tests whether a tile index lies outside the fixed arrays of a map whose size the game changed. The index of a map with its loaded size is
+     * not tested.
+     */
+    private boolean isOutsideStorage(int tileIndex) {
+        return this.resized && (tileIndex < 0 || tileIndex >= this.tileIds.length);
+    }
+
+    /**
      * @return the tileset index
      */
     public int getTileset() {
@@ -221,9 +372,16 @@ public final class GameMap implements SightGrid {
     }
 
     /**
-     * @return the number of tile IDs
+     * @return the number of tiles of the map's extent, at most those of the tile arrays ({@link #getStoredTileCount})
      */
     public int getTileCount() {
+        return this.resized ? (int) Math.min((long) this.width * this.height, this.tileIds.length) : this.tileIds.length;
+    }
+
+    /**
+     * @return the number of tiles of the tile arrays: those of the loaded map, or the fixed arrays once the game changed the size ({@link #setSize})
+     */
+    public int getStoredTileCount() {
         return this.tileIds.length;
     }
 
@@ -235,7 +393,7 @@ public final class GameMap implements SightGrid {
      * @return the tile ID
      */
     public int getTileId(int tileX, int tileY) {
-        return this.tileIds[tileY * this.width + tileX];
+        return this.getTileId(tileY * this.width + tileX);
     }
 
     /**
@@ -243,7 +401,7 @@ public final class GameMap implements SightGrid {
      * @return the current tile ID
      */
     public int getTileId(int tileIndex) {
-        return this.tileIds[tileIndex];
+        return this.isOutsideStorage(tileIndex) ? 0 : this.tileIds[tileIndex];
     }
 
     /**
@@ -254,18 +412,7 @@ public final class GameMap implements SightGrid {
      * @return the tile WORD with the variant of a creep tile cleared
      */
     public int getSharedTileId(int tileIndex) {
-        return TerrainTileset.clearCreepVariant(this.tileIds[tileIndex]);
-    }
-
-    /**
-     * Writes the ID of a tile as the storage of an engine terrain layer writes it: the terrain hears its own writes, so the listener
-     * does not ({@link #setTileListener}).
-     *
-     * @param tileIndex the row-major tile index
-     * @param tileId    the tile WORD
-     */
-    public void setTileId(int tileIndex, int tileId) {
-        this.tileIds[tileIndex] = tileId & WORD_MASK;
+        return TerrainTileset.clearCreepVariant(this.getTileId(tileIndex));
     }
 
     /**
@@ -291,7 +438,9 @@ public final class GameMap implements SightGrid {
      * @throws IllegalStateException if overlays have not been initialized
      */
     public int getOverlayTileId(int tileIndex) {
-        return this.requireOverlayTileIds()[tileIndex];
+        int[] overlays = this.requireOverlayTileIds();
+
+        return this.isOutsideStorage(tileIndex) ? 0 : overlays[tileIndex];
     }
 
     /**
@@ -301,9 +450,9 @@ public final class GameMap implements SightGrid {
      * @return the terrain tile WORD
      */
     public int getTerrainTileId(int tileIndex) {
-        int retained = this.overlayTileIds == null ? 0 : this.overlayTileIds[tileIndex] & WORD_MASK;
+        int retained = this.overlayTileIds == null ? 0 : this.getOverlayTileId(tileIndex) & WORD_MASK;
 
-        return retained != 0 ? retained : this.tileIds[tileIndex];
+        return retained != 0 ? retained : this.getTileId(tileIndex);
     }
 
     /**
@@ -418,7 +567,7 @@ public final class GameMap implements SightGrid {
     }
 
     /**
-     * @return the number of tile flag entries
+     * @return the number of tile flag entries of the map's extent ({@link #getTileCount})
      * @throws IllegalStateException if expanded terrain flags are unavailable
      */
     public int getTileFlagCount() {
@@ -426,28 +575,29 @@ public final class GameMap implements SightGrid {
             throw Exceptions.newIllegalStateException("Expanded terrain flags are unavailable.");
         }
 
-        return this.tileFlags.length;
+        return this.getTileCount();
     }
 
     /**
-     * Returns the flags of the tile at the given coordinates.
+     * Returns the flags of the tile at the given coordinates. Once the game changed the map's size, coordinates outside the map read their
+     * row-major index as {@link #getTileFlags(int)} does.
      *
      * @param tileX the horizontal coordinate in tiles
      * @param tileY the vertical coordinate in tiles
      * @return the terrain flags
      * @throws IllegalStateException     if expanded terrain flags are unavailable
-     * @throws IndexOutOfBoundsException if the coordinates are outside the map
+     * @throws IndexOutOfBoundsException if the coordinates are outside a map with its loaded size
      */
     public int getTileFlags(int tileX, int tileY) {
         if (this.tileFlags == null) {
             throw Exceptions.newIllegalStateException("Expanded terrain flags are unavailable.");
         }
 
-        if (tileX < 0 || tileX >= this.width || tileY < 0 || tileY >= this.height) {
+        if (!this.resized && (tileX < 0 || tileX >= this.width || tileY < 0 || tileY >= this.height)) {
             throw Exceptions.newIndexOutOfBoundsException("Terrain coordinates are outside the map: {0}, {1}", tileX, tileY);
         }
 
-        return this.tileFlags[tileY * this.width + tileX];
+        return this.getTileFlags(tileY * this.width + tileX);
     }
 
     /**
@@ -460,7 +610,7 @@ public final class GameMap implements SightGrid {
             throw Exceptions.newIllegalStateException("Expanded terrain flags are unavailable.");
         }
 
-        return this.tileFlags[tileIndex];
+        return this.isOutsideStorage(tileIndex) ? UNUSED_TILE_FLAGS : this.tileFlags[tileIndex];
     }
 
     /**
@@ -468,6 +618,13 @@ public final class GameMap implements SightGrid {
      */
     public byte @Nullable [] getSavedDecals() {
         return this.savedDecals == null ? null : this.savedDecals.clone();
+    }
+
+    /**
+     * @return {@code true} if a saved game's reader filled the fixed arrays ({@link #getSavedArray}), {@code false} otherwise
+     */
+    public boolean hasSavedArrays() {
+        return this.savedArrays != null;
     }
 
     /**
@@ -531,6 +688,15 @@ public final class GameMap implements SightGrid {
     }
 
     /**
+     * Sets the listener that hears the changes of the map's size.
+     *
+     * @param sizeListener the listener, or {@code null} for none
+     */
+    public void setSizeListener(@Nullable SizeListener sizeListener) {
+        this.sizeListener = sizeListener;
+    }
+
+    /**
      * Writes the flags of a tile as the storage of an engine terrain layer writes them: the terrain hears its own writes, so the listener does
      * not ({@link #setTerrainFlagsListener}).
      *
@@ -543,13 +709,23 @@ public final class GameMap implements SightGrid {
             throw Exceptions.newIllegalStateException("Expanded terrain flags are unavailable.");
         }
 
-        this.tileFlags[tileIndex] = flags;
+        this.storeTileFlags(tileIndex, flags);
+    }
+
+    private void storeTileFlags(int tileIndex, int flags) {
+        if (!this.isOutsideStorage(tileIndex)) {
+            this.tileFlags[tileIndex] = flags;
+        }
     }
 
     /**
      * Writes the flags of a tile and lets the listener hear a change of their terrain bits.
      */
     private void writeTerrainFlags(int tileIndex, int flags) {
+        if (this.isOutsideStorage(tileIndex)) {
+            return;
+        }
+
         int previousFlags = this.getTileFlags(tileIndex);
         TerrainFlagsListener listener = this.terrainFlagsListener;
 
@@ -564,6 +740,10 @@ public final class GameMap implements SightGrid {
      * Writes the ID of a tile and lets the listener hear a change.
      */
     private void writeTileId(int tileIndex, int tileId) {
+        if (this.isOutsideStorage(tileIndex)) {
+            return;
+        }
+
         int previousId = this.tileIds[tileIndex];
         TileListener listener = this.tileListener;
 
@@ -583,7 +763,7 @@ public final class GameMap implements SightGrid {
     public void retainTerrainUnderCreep(int tileIndex) {
         int[] overlays = this.requireOverlayTileIds();
 
-        if (overlays[tileIndex] == 0) {
+        if (!this.isOutsideStorage(tileIndex) && overlays[tileIndex] == 0) {
             overlays[tileIndex] = this.tileIds[tileIndex];
         }
     }
@@ -599,7 +779,7 @@ public final class GameMap implements SightGrid {
      */
     public boolean restoreTerrainUnderCreep(int tileIndex) {
         int[] overlays = this.requireOverlayTileIds();
-        int retained = overlays[tileIndex];
+        int retained = this.isOutsideStorage(tileIndex) ? 0 : overlays[tileIndex];
 
         if (retained == 0) {
             return false;
@@ -667,9 +847,19 @@ public final class GameMap implements SightGrid {
      * @param tileIndex the row-major tile index
      */
     public void refreshCreepGraphicsFlag(int tileIndex) {
+        this.refreshCreepGraphicsFlag(tileIndex, this.getTileId(tileIndex));
+    }
+
+    /**
+     * Sets {@link MapTileFlags#TEMPORARY_CREEP} if a tile ID is a creep tile and clears it otherwise, after the graphics show that tile ID.
+     *
+     * @param tileIndex the row-major tile index
+     * @param tileId    the tile ID the graphics show
+     */
+    public void refreshCreepGraphicsFlag(int tileIndex, int tileId) {
         int flags = this.getTileFlags(tileIndex);
 
-        this.writeTerrainFlags(tileIndex, TerrainTileset.isCreepTile(this.tileIds[tileIndex])
+        this.writeTerrainFlags(tileIndex, TerrainTileset.isCreepTile(tileId)
                                           ? flags | MapTileFlags.TEMPORARY_CREEP
                                           : flags & ~MapTileFlags.TEMPORARY_CREEP);
     }
@@ -730,7 +920,7 @@ public final class GameMap implements SightGrid {
     public int revealTile(int tileIndex, int playerMask) {
         int flags = this.getTileFlags(tileIndex) & ~(playerMask | playerMask << MapTileFlags.NOT_EXPLORED_SHIFT);
 
-        this.tileFlags[tileIndex] = flags;
+        this.storeTileFlags(tileIndex, flags);
 
         return flags;
     }
@@ -745,8 +935,8 @@ public final class GameMap implements SightGrid {
     public void applyMask(int tileIndex, int mask) {
         mask &= BYTE_MASK;
 
-        this.tileFlags[tileIndex] = this.getTileFlags(tileIndex) & ~MapTileFlags.NOT_VISIBLE_OR_EXPLORED | mask |
-                                    mask << MapTileFlags.NOT_EXPLORED_SHIFT;
+        this.storeTileFlags(tileIndex, this.getTileFlags(tileIndex) & ~MapTileFlags.NOT_VISIBLE_OR_EXPLORED | mask |
+                                       mask << MapTileFlags.NOT_EXPLORED_SHIFT);
     }
 
     /**
@@ -757,12 +947,13 @@ public final class GameMap implements SightGrid {
      * @param tileY the vertical coordinate in tiles
      * @param bits  the low WORD: bit {@code p} if player {@code p} does not see the tile, bit {@code 8 + p} if it has not explored it
      * @throws IllegalStateException     if expanded terrain flags are unavailable
-     * @throws IndexOutOfBoundsException if the coordinates are outside the map
+     * @throws IndexOutOfBoundsException if the coordinates are outside a map with its loaded size
      */
     public void setTileVisibility(int tileX, int tileY, int bits) {
         int flags = this.getTileFlags(tileX, tileY);
 
-        this.tileFlags[tileY * this.width + tileX] = flags & ~MapTileFlags.NOT_VISIBLE_OR_EXPLORED | bits & MapTileFlags.NOT_VISIBLE_OR_EXPLORED;
+        this.storeTileFlags(tileY * this.width + tileX,
+                            flags & ~MapTileFlags.NOT_VISIBLE_OR_EXPLORED | bits & MapTileFlags.NOT_VISIBLE_OR_EXPLORED);
     }
 
     /**
@@ -801,7 +992,7 @@ public final class GameMap implements SightGrid {
             throw Exceptions.newIllegalStateException("Terrain overlays are already initialized.");
         }
 
-        long tileCount = (long) this.width * this.height;
+        long tileCount = this.resized ? this.tileIds.length : (long) this.width * this.height;
 
         if (this.width < 0 || this.height < 0 || tileCount > Integer.MAX_VALUE) {
             throw Exceptions.newUnsupportedOperationException("Native overlay extent exceeds represented array storage.");
@@ -859,17 +1050,25 @@ public final class GameMap implements SightGrid {
      * @throws IllegalStateException if overlays have not been initialized
      */
     public void restoreOverlayTileId(int tileIndex, int tileId) {
-        this.requireOverlayTileIds()[tileIndex] = tileId & WORD_MASK;
+        int[] overlays = this.requireOverlayTileIds();
+
+        if (!this.isOutsideStorage(tileIndex)) {
+            overlays[tileIndex] = tileId & WORD_MASK;
+        }
     }
 
     /**
-     * Writes the tile IDs, then whether the overlays and the tile flags exist and their values, the tile flags without the bits the local
-     * machine keeps, as {@link StateSnapshotWriter#writeInts} writes an array.
+     * Writes the size and whether the game changed it, the tile IDs, then whether the overlays and the tile flags exist and their values, the
+     * tile flags without the bits the local machine keeps, as {@link StateSnapshotWriter#writeInts} writes an array.
      *
      * @param writer     the writer of the snapshot
      * @param localFlags the flag bits the local machine keeps, written as {@code 0}
      */
     public void writeSnapshot(@NotNull StateSnapshotWriter writer, int localFlags) {
+        writer.writeInt(this.width);
+        writer.writeInt(this.height);
+        writer.writeBoolean(this.resized);
+
         writer.writeInts(this.tileIds);
 
         int[] overlays = this.overlayTileIds;
@@ -901,6 +1100,13 @@ public final class GameMap implements SightGrid {
      * @throws IOException if the snapshot ends early, holds tables of another size, or the tile flags exist on one side only
      */
     public void readSnapshot(@NotNull StateSnapshotReader reader, int localFlags) throws IOException {
+        int readWidth = reader.readInt();
+        int readHeight = reader.readInt();
+
+        this.setResized(reader.readBoolean());
+
+        this.writeSize(readWidth, readHeight);
+
         int[] tiles = new int[this.tileIds.length];
 
         reader.readInts(tiles);
@@ -1037,7 +1243,7 @@ public final class GameMap implements SightGrid {
         int cleared = ~flags & previousTerrainFlags & RUNTIME_FLAGS;
         int replaced = (terrainFlags | set) & ~cleared & ~MapTileFlags.NOT_VISIBLE_OR_EXPLORED | flags & MapTileFlags.NOT_VISIBLE_OR_EXPLORED;
 
-        if (overlays[tileIndex] != 0) {
+        if (!this.isOutsideStorage(tileIndex) && overlays[tileIndex] != 0) {
             overlays[tileIndex] = tileId & WORD_MASK;
             replaced            = replaced & ~CREEP_TERRAIN_FLAGS | flags & CREEP_TERRAIN_FLAGS;
         } else {

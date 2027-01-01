@@ -366,9 +366,10 @@ public final class TriggerConditions {
         int selector = condition.getSelector();
         int count = 0;
 
-        for (int selected = TriggerPlayersUtils.getNextSelectedPlayer(context, selector, ScrTriggerContext.WALK_START);
-             selected < PlayerTable.PLAYER_SLOTS;
-             selected = TriggerPlayersUtils.getNextSelectedPlayer(context, selector, selected)) {
+        for (int position = TriggerPlayersUtils.getNextSelectedPosition(context, selector, ScrTriggerContext.WALK_START);
+             position < PlayerTable.PLAYER_SLOTS;
+             position = TriggerPlayersUtils.getNextSelectedPosition(context, selector, position)) {
+            int selected = TriggerPlayersUtils.getSelectedPlayer(context, selector, position);
             Player target = selected < PlayerTable.PLAYABLE_PLAYER_SLOTS
                             ? context.requirePlayer(selected)
                             : ScrTriggerSystem.requireWorld(context, "Accumulate over players 8..11").getPlayerTable().requirePlayer(selected);
@@ -405,9 +406,11 @@ public final class TriggerConditions {
         if (single >= 0) {
             count = countOpponents(context, single);
         } else {
-            for (int selected = TriggerPlayersUtils.getNextSelectedPlayer(context, selector, ScrTriggerContext.WALK_START);
-                 selected < PlayerTable.PLAYER_SLOTS;
-                 selected = TriggerPlayersUtils.getNextSelectedPlayer(context, selector, selected)) {
+            for (int position = TriggerPlayersUtils.getNextSelectedPosition(context, selector, ScrTriggerContext.WALK_START);
+                 position < PlayerTable.PLAYER_SLOTS;
+                 position = TriggerPlayersUtils.getNextSelectedPosition(context, selector, position)) {
+                int selected = TriggerPlayersUtils.getSelectedPlayer(context, selector, position);
+
                 count += countOpponents(context, selected);
             }
         }
@@ -467,9 +470,11 @@ public final class TriggerConditions {
     static int sumPlayers(@NotNull ScrTriggerContext context, int selector, int value, int kind) {
         int total = 0;
 
-        for (int player = TriggerPlayersUtils.getNextSelectedPlayer(context, selector, ScrTriggerContext.WALK_START);
-             player < PlayerTable.PLAYER_SLOTS;
-             player = TriggerPlayersUtils.getNextSelectedPlayer(context, selector, player)) {
+        for (int position = TriggerPlayersUtils.getNextSelectedPosition(context, selector, ScrTriggerContext.WALK_START);
+             position < PlayerTable.PLAYER_SLOTS;
+             position = TriggerPlayersUtils.getNextSelectedPosition(context, selector, position)) {
+            int player = TriggerPlayersUtils.getSelectedPlayer(context, selector, position);
+
             total += readPlayerCounter(context, player, value, kind);
         }
 
@@ -602,17 +607,19 @@ public final class TriggerConditions {
      * @return the unit count
      */
     private static int countCommandUnits(@NotNull ScrTriggerContext context, int selector, int unitType, int location, boolean completed) {
-        int player = TriggerPlayersUtils.resolveSinglePlayer(context, selector);
+        int single = TriggerPlayersUtils.resolveSinglePlayer(context, selector);
 
-        if (player >= 0) {
-            return countSelectedPlayerUnits(context, player, unitType, location, completed);
+        if (single >= 0) {
+            return countSelectedPlayerUnits(context, single, unitType, location, completed);
         }
 
         int count = 0;
 
-        for (player = TriggerPlayersUtils.getNextSelectedPlayer(context, selector, ScrTriggerContext.WALK_START);
-             player < PlayerTable.PLAYER_SLOTS;
-             player = TriggerPlayersUtils.getNextSelectedPlayer(context, selector, player)) {
+        for (int position = TriggerPlayersUtils.getNextSelectedPosition(context, selector, ScrTriggerContext.WALK_START);
+             position < PlayerTable.PLAYER_SLOTS;
+             position = TriggerPlayersUtils.getNextSelectedPosition(context, selector, position)) {
+            int player = TriggerPlayersUtils.getSelectedPlayer(context, selector, position);
+
             count += countSelectedPlayerUnits(context, player, unitType, location, completed);
         }
 
@@ -692,8 +699,9 @@ public final class TriggerConditions {
         int extreme = least ? -1 : 0;
         int own = least ? -1 : 0;
 
-        for (int player = context.getNextActivePlayer(ScrTriggerContext.WALK_START); player < PlayerTable.PLAYABLE_PLAYER_SLOTS;
-             player = context.getNextActivePlayer(player)) {
+        for (int position = context.getNextWalkPosition(ScrTriggerContext.WALK_START); position < PlayerTable.PLAYABLE_PLAYER_SLOTS;
+             position = context.getNextWalkPosition(position)) {
+            int player = context.getWalkPlayer(position);
             int value = switch (kind) {
                 case TriggerConditionIds.COMMAND_THE_MOST,
                      TriggerConditionIds.COMMAND_THE_MOST_AT -> countPlayerUnits(context, player, unitType, true);
@@ -767,8 +775,10 @@ public final class TriggerConditions {
 
         int opponentMask = 0;
 
-        for (int ally = context.getNextActivePlayer(ScrTriggerContext.WALK_START); ally < PlayerTable.PLAYABLE_PLAYER_SLOTS;
-             ally = context.getNextActivePlayer(ally)) {
+        for (int allyPosition = context.getNextWalkPosition(ScrTriggerContext.WALK_START); allyPosition < PlayerTable.PLAYABLE_PLAYER_SLOTS;
+             allyPosition = context.getNextWalkPosition(allyPosition)) {
+            int ally = context.getWalkPlayer(allyPosition);
+
             if (!canOppose(context.requirePlayer(ally))) {
                 continue;
             }
@@ -778,8 +788,11 @@ public final class TriggerConditions {
                 continue;
             }
 
-            for (int opponent = context.getNextActivePlayer(ScrTriggerContext.WALK_START); opponent < PlayerTable.PLAYABLE_PLAYER_SLOTS;
-                 opponent = context.getNextActivePlayer(opponent)) {
+            for (int opponentPosition = context.getNextWalkPosition(ScrTriggerContext.WALK_START);
+                 opponentPosition < PlayerTable.PLAYABLE_PLAYER_SLOTS;
+                 opponentPosition = context.getNextWalkPosition(opponentPosition)) {
+                int opponent = context.getWalkPlayer(opponentPosition);
+
                 if (opponent == ally || !canOppose(context.requirePlayer(opponent))) {
                     continue;
                 }

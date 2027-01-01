@@ -1,5 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.trigger.eud;
 
+import org.fogofwarlabs.sc4j.engine.state.StateHash;
+import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.game.presentation.HostButtonSets;
@@ -78,10 +80,6 @@ public final class ClassicButtonSets {
      * The mask of the low WORD.
      */
     private static final int WORD_MASK = 0xFFFF;
-    /**
-     * The multiplier that combines state values into a hash.
-     */
-    private static final int HASH_MULTIPLIER = 31;
 
     /**
      * The number of values of one row of {@link #FUNCTIONS}.
@@ -210,18 +208,18 @@ public final class ClassicButtonSets {
         }
 
         /**
-         * Adds the region's own state, which {@link #writeSnapshot} writes, to a diagnostic hash.
+         * Mixes the region's own state, which {@link #writeSnapshot} writes, into the state hash, as the pass of a scope holds it.
          * <p>
-         * Adds the table bytes ({@link ClassicStorageChanges#computeStateHash}) and whether a write marked the table for commit.
+         * Mixes the table bytes ({@link ClassicStorageChanges#contributeStateHash}) and whether a write marked the table for commit.
          *
-         * @param hash the hash so far
-         * @return the hash with the region's own state mixed in
+         * @param hash  the hash being computed
+         * @param scope the scope of the pass, {@link StateScope#SHARED} for the shared state hash or {@link StateScope#MACHINE} for the full one
          */
         @Override
-        public int computeStateHash(int hash) {
-            hash = this.changes.computeStateHash(hash);
+        public void contributeStateHash(@NotNull StateHash hash, @NotNull StateScope scope) {
+            this.changes.contributeStateHash(hash);
 
-            return HASH_MULTIPLIER * hash + (this.modified ? 1 : 0);
+            hash.mixBoolean(this.modified);
         }
 
         /**
@@ -309,16 +307,16 @@ public final class ClassicButtonSets {
         }
 
         /**
-         * Adds the region's own state, which {@link #writeSnapshot} writes, to a diagnostic hash.
+         * Mixes the region's own state, which {@link #writeSnapshot} writes, into the state hash, as the pass of a scope holds it.
          * <p>
-         * Adds the array bytes ({@link ClassicStorageChanges#computeStateHash}).
+         * Mixes the array bytes ({@link ClassicStorageChanges#contributeStateHash}).
          *
-         * @param hash the hash so far
-         * @return the hash with the region's own state mixed in
+         * @param hash  the hash being computed
+         * @param scope the scope of the pass, {@link StateScope#SHARED} for the shared state hash or {@link StateScope#MACHINE} for the full one
          */
         @Override
-        public int computeStateHash(int hash) {
-            return this.changes.computeStateHash(hash);
+        public void contributeStateHash(@NotNull StateHash hash, @NotNull StateScope scope) {
+            this.changes.contributeStateHash(hash);
         }
 
         /**

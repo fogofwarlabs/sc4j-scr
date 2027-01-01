@@ -1,5 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.trigger.eud.unit;
 
+import org.fogofwarlabs.sc4j.engine.state.StateHash;
+import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
@@ -15,7 +17,8 @@ import java.io.IOException;
  * Serves the classic sprite table through pool links, identity fields and per-entry storage.
  * Invalid link, owner and sprite-id writes remain in shadows until a supported replacement clears their flags.
  * Identity writes store the selection index first, then any supported owner and sprite id. Index-word writes clear
- * the reserved word and dimensions. Other DWORDs retain their own storage without changing the sprite.
+ * the reserved word and dimensions. Other DWORDs retain their own storage without changing the sprite; an unmasked write of one stores its amount
+ * whatever the modifier.
  */
 public final class ClassicSpriteTableRegion implements ClassicRegion {
     /**
@@ -51,11 +54,6 @@ public final class ClassicSpriteTableRegion implements ClassicRegion {
     private static final int STORED_ID_LIMIT = 0xE4;
     private static final int DWORDS_PER_ENTRY = ENTRY_SIZE / Integer.BYTES;
 
-    /**
-     * The multiplier that combines state values into a hash.
-     */
-    private static final int HASH_MULTIPLIER = 31;
-
 
     /**
      * Finds the sprite whose entry starts at a classic address: only the exact start of an entry names one.
@@ -88,9 +86,9 @@ public final class ClassicSpriteTableRegion implements ClassicRegion {
     private final boolean @NotNull [] idShadowSet;
 
     /**
-     * The hash of the shadows and the storage ({@link #computeStateHash}), kept until the next write or snapshot read.
+     * The hash of the shadows and the storage ({@link #contributeStateHash}), kept until the next write or snapshot read.
      */
-    private int stateHash;
+    private long stateHash;
     private boolean stateHashCurrent;
 
 
@@ -113,7 +111,7 @@ public final class ClassicSpriteTableRegion implements ClassicRegion {
         this.idShadows   = new int[ENTRY_COUNT];
         this.idShadowSet = new boolean[ENTRY_COUNT];
 
-        this.stateHash        = 0;
+        this.stateHash        = 0L;
         this.stateHashCurrent = false;
     }
 
@@ -268,28 +266,48 @@ public final class ClassicSpriteTableRegion implements ClassicRegion {
     }
 
     /**
-     * Adds the region's own state, which {@link #writeSnapshot} writes, to a diagnostic hash.
+     * Computes the DWORD an unmasked SetDeaths modification of an aligned DWORD stores ({@link #writeModified}). Set To stores the amount without
+     * reading the current value; other modifiers read and modify it. A region that stores the amount whatever the modifier overrides this method.
      * <p>
-     * Adds the flagged link, owner and id shadows ({@link ClassicSnapshotUtils#computeShadowsHash}) and the nonzero storage DWORDs; the sprites
-     * are the pool's. Their hash is computed again only after a write or a snapshot read.
+     * The DWORDs with storage of their own store the amount.
      *
-     * @param hash the hash so far
-     * @return the hash with the region's own state mixed in
+     * @param offset   the byte offset of the DWORD, with four bytes inside the region
+     * @param modifier the trigger modifier ({@link org.fogofwarlabs.sc4j.scr.game.trigger.TriggerModifiers})
+     * @param amount   the amount
+     * @return the DWORD
      */
     @Override
-    public int computeStateHash(int hash) {
+    public int computeModified(int offset, int modifier, int amount) {
+        return switch (offset % ENTRY_SIZE) {
+            case PREVIOUS_LINK, NEXT_LINK, IDENTITY, INDEX_WORD -> ClassicRegion.super.computeModified(offset, modifier, amount);
+            default -> amount;
+        };
+    }
+
+    /**
+     * Mixes the region's own state, which {@link #writeSnapshot} writes, into the state hash, as the pass of a scope holds it.
+     * <p>
+     * Mixes the flagged link, owner and id shadows ({@link ClassicSnapshotUtils#contributeShadowsHash}) and the nonzero storage DWORDs; the sprites
+     * are the pool's. Their hash is computed again only after a write or a snapshot read.
+     *
+     * @param hash  the hash being computed
+     * @param scope the scope of the pass, {@link StateScope#SHARED} for the shared state hash or {@link StateScope#MACHINE} for the full one
+     */
+    @Override
+    public void contributeStateHash(@NotNull StateHash hash, @NotNull StateScope scope) {
         if (!this.stateHashCurrent) {
-            int state = ClassicSnapshotUtils.computeShadowsHash(0, this.linkShadows, this.linkShadowSet);
+            StateHash state = new StateHash();
 
-            state = ClassicSnapshotUtils.computeNonZeroHash(state, this.storage);
-            state = ClassicSnapshotUtils.computeShadowsHash(state, this.ownerShadows, this.ownerShadowSet);
-            state = ClassicSnapshotUtils.computeShadowsHash(state, this.idShadows, this.idShadowSet);
+            ClassicSnapshotUtils.contributeShadowsHash(state, this.linkShadows, this.linkShadowSet);
+            ClassicSnapshotUtils.contributeNonZeroHash(state, this.storage);
+            ClassicSnapshotUtils.contributeShadowsHash(state, this.ownerShadows, this.ownerShadowSet);
+            ClassicSnapshotUtils.contributeShadowsHash(state, this.idShadows, this.idShadowSet);
 
-            this.stateHash        = state;
+            this.stateHash        = state.getValue();
             this.stateHashCurrent = true;
         }
 
-        return HASH_MULTIPLIER * hash + this.stateHash;
+        hash.mixLong(this.stateHash);
     }
 
     /**

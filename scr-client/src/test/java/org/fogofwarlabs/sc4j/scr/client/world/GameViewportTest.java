@@ -54,6 +54,24 @@ final class GameViewportTest {
     }
 
     @Test
+    void surface_positions_convert_to_the_screen_and_back() {
+        int[][] sizes = {{640, 480}, {1920, 1080}, {TALL_WINDOW_WIDTH, TALL_WINDOW_HEIGHT}};
+
+        for (int[] size : sizes) {
+            GameViewport viewport = createViewport(size[0], size[1], false, true);
+
+            for (float position : new float[]{0, 100, 479}) {
+                String label = size[0] + "x" + size[1] + " " + position;
+
+                Assertions.assertEquals(position, viewport.toSurfaceX(viewport.surfaceToScreenX(position)), PIXEL_TOLERANCE, label);
+                Assertions.assertEquals(position, viewport.toSurfaceY(viewport.surfaceToScreenY(position)), PIXEL_TOLERANCE, label);
+            }
+        }
+
+        Assertions.assertTrue(createViewport(TALL_WINDOW_WIDTH, TALL_WINDOW_HEIGHT, false, true).getViewExtension() > 0);
+    }
+
+    @Test
     void native_aspect_ratios_keep_native_geometry_without_view_extension() {
         int[][] sizes = {{1280, 800}, {1920, 1080}, {1280, 960}, {2560, 1080}};
 

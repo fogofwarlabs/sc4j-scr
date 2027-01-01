@@ -18,9 +18,9 @@ import java.util.List;
  * ({@link UnitPool#bindSprites}, {@link UnitPool#bindSpriteEffects}, {@link UnitPool#bindOrders}). The links are the sprite, the psi field sprite
  * of a psi provider, the nuclear target dot of a Ghost and the first and last order of the order queue. Each column names the kind it links to
  * ({@link EntityIndexColumn}). The sprite pool is of the machine's scope, so the two sprite links are of the machine's scope too
- * ({@link StateScope#MACHINE}): the shared state hash leaves them out, the full state hash and the snapshot hold them. Every column keeps its value
- * when its slot is allocated again ({@link ColumnReset#KEEP}), as a native unit keeps its fields until it is initialized; {@link Unit} reads and
- * writes the columns through its accessors.
+ * ({@link StateScope#MACHINE}): the full state hash and the snapshot hold them, the shared state hash only whether each names a sprite
+ * ({@link UnitPool#contributeStateHash}). Every column keeps its value when its slot is allocated again ({@link ColumnReset#KEEP}), as a native
+ * unit keeps its fields until it is initialized; {@link Unit} reads and writes the columns through its accessors.
  */
 public final class UnitObjectLinks {
     /**
@@ -55,8 +55,7 @@ public final class UnitObjectLinks {
     public static final @NotNull ColumnKey<EntityIndexColumn> LAST_ORDER_COLUMN = EntityIndexColumn.key("lastOrder", OrderPool.Order.KIND, NONE,
                                                                                                         ColumnReset.KEEP);
     /**
-     * The unit pool columns of the links, in the order the SC:R unit hash mixes them ({@link Unit#computeStateHash(long)}), which mixes only
-     * whether a sprite link names a sprite.
+     * The unit pool columns of the links, in registration order.
      */
     public static final @NotNull List<@NotNull ColumnKey<?>> COLUMNS = List.of(
             PSI_FIELD_SPRITE_COLUMN, NUKE_DOT_COLUMN, SPRITE_COLUMN, FIRST_ORDER_COLUMN, LAST_ORDER_COLUMN

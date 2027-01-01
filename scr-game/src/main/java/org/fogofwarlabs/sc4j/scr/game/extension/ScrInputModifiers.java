@@ -2,7 +2,7 @@ package org.fogofwarlabs.sc4j.scr.game.extension;
 
 /**
  * Names the bits of the modifier mask of local input that game plugins see ({@link ScrKeyInput#getModifiers()},
- * {@link ScrMouseInput#getModifiers()}): the modifier keys held when the input happened.
+ * {@link ScrMouseInput#getModifiers()}, {@link ScrMouseWheelInput#getModifiers()}): the modifier keys held when the input happened.
  */
 public final class ScrInputModifiers {
     /**

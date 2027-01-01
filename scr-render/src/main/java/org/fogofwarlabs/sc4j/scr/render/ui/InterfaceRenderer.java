@@ -481,7 +481,7 @@ public final class InterfaceRenderer implements DeviceCanvas {
 
         float scale = height / font.getTextHeight(text);
 
-        return font.draw(this, text, x, y, color, TextStyle.builder(font.getDefaultStyle()).setScale(scale).build());
+        return font.draw(this, text, x, y, color, new TextStyle.Builder(font.getDefaultStyle()).setScale(scale).build());
     }
 
 

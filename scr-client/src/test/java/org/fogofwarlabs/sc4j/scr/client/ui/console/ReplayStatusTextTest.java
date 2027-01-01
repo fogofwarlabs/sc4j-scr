@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.client.ui.console;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
@@ -243,7 +244,7 @@ final class ReplayStatusTextTest {
                             "Paused"};
         byte[][] localized = Arrays.stream(strings).map(value -> value.getBytes(StandardCharsets.ISO_8859_1)).toArray(byte[][]::new);
 
-        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (CascStorage storage = CascStorage.open(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             ScrResourceProvider resources = ScrResourceProvider.borrow(storage);
 
             for (int caseIndex = 0; caseIndex < CAPTURE_CASE_COUNT; caseIndex++) {

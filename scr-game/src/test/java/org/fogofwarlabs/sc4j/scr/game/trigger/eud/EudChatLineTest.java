@@ -1,5 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.trigger.eud;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
@@ -273,7 +275,7 @@ final class EudChatLineTest {
         byte[] answer = parts[2].getBytes(StandardCharsets.UTF_8);
         byte[] wrong = "x".getBytes(StandardCharsets.UTF_8);
         Path installedMap = ExternalInput.INSTALLATION.resolveFile(ExternalInput.MAPS_FOLDER, MAP_NAME);
-        byte[] mapData = appendTriggers(MpqArchive.open(installedMap).readFile(SCENARIO_FILE),
+        byte[] mapData = appendTriggers(MpqArchive.open(LocalFile.of(installedMap)).readFile(SCENARIO_FILE),
                                         createAnswerTrigger(FIRST_MESSAGE_LINE, LOCAL_SLOT, localName, OWN_TEXT_CODE, answer, WRONG_ANSWER_UNIT),
                                         createAnswerTrigger(SECOND_MESSAGE_LINE, REMOTE_SLOT, remoteName, OTHER_TEXT_CODE, answer, RECEIVED_ANSWER_UNIT),
                                         createAnswerTrigger(THIRD_MESSAGE_LINE, LOCAL_SLOT, localName, OWN_TEXT_CODE, answer, OWN_ANSWER_UNIT));
@@ -281,7 +283,7 @@ final class EudChatLineTest {
 
         Files.write(mapPath, mapData);
 
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             LiveGame live = new LiveGame(createSetup(mapData, parts[0], parts[1]), SEED, LOCAL_SLOT);
             ReplayRuntime runtime = LiveMapGameScenario.startLive(gameData, live, mapPath);
             MessageLines lines = runtime.getGame().getInterfaceLink().getMessageLines();

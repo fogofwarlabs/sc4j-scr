@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.session;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.engine.lockstep.DepartureKind;
 import org.fogofwarlabs.sc4j.engine.lockstep.PeerDeparture;
 import org.fogofwarlabs.sc4j.engine.session.InputMode;
@@ -16,6 +17,7 @@ import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.fogofwarlabs.sc4j.scr.game.state.GameEnd;
 import org.fogofwarlabs.sc4j.scr.game.state.RuntimeRandom;
 import org.fogofwarlabs.sc4j.scr.game.test.SessionMapGameScenario;
+import org.fogofwarlabs.sc4j.scr.game.trigger.eud.GameStructureView;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitPool;
 import org.jetbrains.annotations.NotNull;
@@ -32,7 +34,7 @@ import java.util.List;
 
 /**
  * Checks melee games of several peers over engine network sessions through {@link ScrSessionLoop}: commands, tick hashes, history and replay,
- * leave and drop, pause, the turn steps of a speed override and the waiting-for-players dialog.
+ * leave, drop and faulty turns, pause, the turn steps of a speed override and the waiting-for-players dialog.
  */
 @RequiresInstallation
 final class ScrSessionLoopTest {
@@ -83,6 +85,12 @@ final class ScrSessionLoopTest {
     private static final byte LEAVE_REASON_BYTE = 3;
     private static final byte DROP_REASON_BYTE = 6;
 
+    /**
+     * The game context offsets of the result of the last drop and of the dropped players' bytes.
+     */
+    private static final int DISCONNECT_RESULT_OFFSET = 0x2C71;
+    private static final int DROPPED_PLAYERS_OFFSET = 0x2C72;
+
     private static @NotNull SessionMapGameScenario start(@NotNull GameData gameData, int @NotNull [] playerIds, @NotNull String gameName) throws IOException {
         Path mapPath = ExternalInput.INSTALLATION.resolveFile(ExternalInput.MAPS_FOLDER, MAP_NAME);
 
@@ -105,7 +113,7 @@ final class ScrSessionLoopTest {
             Assertions.assertEquals(scenario.getTurnCounts(0), scenario.getTurnCounts(peer), "peer " + peer);
             Assertions.assertEquals(describe(first), describe(live), "peer " + peer);
             Assertions.assertArrayEquals(first.writeReplay(frames, 0), live.writeReplay(frames, 0), "peer " + peer);
-            Assertions.assertEquals(0, live.getSyncMismatches(), "peer " + peer);
+            Assertions.assertEquals(0, live.getNetworkEvents().getDesyncCount(), "peer " + peer);
         }
     }
 
@@ -199,6 +207,20 @@ final class ScrSessionLoopTest {
         return count;
     }
 
+    private static int countLeaveGames(@NotNull LiveGame live) {
+        int count = 0;
+
+        for (ReplayCommand command : live.getHistory()) {
+            count += command.getTypeId() == ReplayCommandIds.LEAVE_GAME ? 1 : 0;
+        }
+
+        return count;
+    }
+
+    private static int readContext(@NotNull SessionMapGameScenario scenario, int peer, int offset) {
+        return scenario.getGame(peer).getGameContext().getContextStorage()[offset];
+    }
+
     private static @NotNull ReplayCommand findLeaveGame(@NotNull LiveGame live, int playerId) {
         for (ReplayCommand command : live.getHistory()) {
             if (command.getTypeId() == ReplayCommandIds.LEAVE_GAME && command.getPlayerId() == playerId) {
@@ -222,7 +244,7 @@ final class ScrSessionLoopTest {
 
     @Test
     void a_leave_records_leave_game_at_the_same_frame_on_every_other_peer() throws IOException {
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             SessionMapGameScenario scenario = start(gameData, new int[]{0, 2, 1}, GAME_NAME);
             int leaving = 1;
             int leavingId = scenario.getLiveGame(leaving).getLocalPlayerId();
@@ -259,8 +281,80 @@ final class ScrSessionLoopTest {
     }
 
     @Test
+    void a_player_with_a_faulty_turn_is_dropped_at_the_same_frame_on_every_other_peer() throws IOException {
+        for (int[] playerIds : new int[][]{{0, 2, 1}, {0, 1}}) {
+            try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
+                SessionMapGameScenario scenario = start(gameData, playerIds, GAME_NAME);
+                int faulty = 1;
+                int faultyId = scenario.getLiveGame(faulty).getLocalPlayerId();
+
+                scenario.runTicks(LEAVE_TICK);
+                Assertions.assertEquals(playerIds.length, readContext(scenario, 0, GameStructureView.ACTIVE_PLAYER_COUNT_OFFSET));
+
+                scenario.getLiveGame(faulty).getOutgoingTurn().writeByte(0, 0);
+                scenario.runTicks(LAST_TICK);
+
+                PeerDeparture departure = scenario.getLiveGame(faulty).getLocalDeparture();
+
+                Assertions.assertTrue(scenario.isEnded(faulty));
+                Assertions.assertNotNull(departure);
+                Assertions.assertEquals(LiveGame.DROP_REASON, departure.getReason());
+
+                for (int peer = 0; peer < scenario.getPeerCount(); peer++) {
+                    if (peer == faulty) {
+                        continue;
+                    }
+
+                    ReplayCommand leave = findLeaveGame(scenario.getLiveGame(peer), faultyId);
+                    int result = playerIds.length == 2 ? DisconnectResult.HALF_DROPPED.getValue() : 0;
+
+                    Assertions.assertArrayEquals(new byte[]{DROP_REASON_BYTE}, leave.getPayload(), "peer " + peer);
+                    Assertions.assertEquals(1, countLeaveGames(scenario.getLiveGame(peer)), "peer " + peer);
+                    Assertions.assertEquals(LAST_TICK, scenario.getSharedHashes(peer).size(), "peer " + peer);
+                    Assertions.assertEquals(playerIds.length - 1, readContext(scenario, peer, GameStructureView.ACTIVE_PLAYER_COUNT_OFFSET));
+                    Assertions.assertEquals(1, readContext(scenario, peer, DROPPED_PLAYERS_OFFSET + faultyId));
+                    Assertions.assertEquals(result, readContext(scenario, peer, DISCONNECT_RESULT_OFFSET));
+                }
+
+                int last = playerIds.length - 1;
+
+                if (last != faulty) {
+                    Assertions.assertEquals(scenario.getSharedHashes(0), scenario.getSharedHashes(last));
+                    Assertions.assertEquals(describe(scenario.getLiveGame(0)), describe(scenario.getLiveGame(last)));
+                }
+            }
+        }
+    }
+
+    @Test
+    void a_faulty_majority_ends_the_session_of_every_peer_as_disconnected() throws IOException {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
+            SessionMapGameScenario scenario = start(gameData, new int[]{0, 2, 1}, GAME_NAME);
+
+            scenario.runTicks(LEAVE_TICK);
+            scenario.getLiveGame(1).getOutgoingTurn().writeByte(0, 0);
+            scenario.getLiveGame(2).getOutgoingTurn().writeByte(0, 0);
+            scenario.runTicks(LAST_TICK);
+
+            for (int peer = 0; peer < scenario.getPeerCount(); peer++) {
+                LiveGame live = scenario.getLiveGame(peer);
+                PeerDeparture departure = live.getLocalDeparture();
+
+                Assertions.assertTrue(scenario.isEnded(peer), "peer " + peer);
+                Assertions.assertEquals(GameEnd.LEFT_NETWORK, scenario.getGame(peer).getEnd(), "peer " + peer);
+                Assertions.assertNotNull(departure, "peer " + peer);
+                Assertions.assertEquals(LiveGame.DROP_REASON, departure.getReason(), "peer " + peer);
+                Assertions.assertEquals(DisconnectResult.DISCONNECTED.getValue(),
+                                        readContext(scenario, peer, DISCONNECT_RESULT_OFFSET),
+                                        "peer " + peer);
+                Assertions.assertEquals(LocalResult.DISCONNECTED, live.findLocalResult(scenario.getGame(peer)), "peer " + peer);
+            }
+        }
+    }
+
+    @Test
     void a_pause_and_its_resume_hold_every_peer_at_the_same_ticks() throws IOException {
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             SessionMapGameScenario scenario = start(gameData, new int[]{1, 0}, GAME_NAME);
 
             scenario.runTicks(PAUSE_TICK);
@@ -290,7 +384,7 @@ final class ScrSessionLoopTest {
 
     @Test
     void a_speed_override_runs_the_turn_steps_of_the_native_turn_wait_budget() throws IOException {
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             SessionMapGameScenario scenario = start(gameData, new int[]{0, 1}, OVERRIDE_GAME_NAME);
 
             scenario.runTicks(LAST_TICK);
@@ -323,7 +417,7 @@ final class ScrSessionLoopTest {
 
     @Test
     void the_waiting_dialog_shows_a_silent_peer_until_drop_players_drops_it() throws IOException {
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             SessionMapGameScenario scenario = start(gameData, new int[]{0, 1}, GAME_NAME);
             LiveGame waiting = scenario.getLiveGame(0);
             int silentId = scenario.getLiveGame(1).getLocalPlayerId();
@@ -373,7 +467,7 @@ final class ScrSessionLoopTest {
      * @throws IOException if the installation cannot be read
      */
     private void playMoves(int @NotNull [] playerIds) throws IOException {
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             SessionMapGameScenario scenario = start(gameData, playerIds, GAME_NAME);
 
             scenario.runTicks(COMMAND_TICK);

@@ -11,6 +11,8 @@ import org.fogofwarlabs.sc4j.engine.client.ui.definition.DialogDefinition;
 import org.fogofwarlabs.sc4j.engine.client.ui.model.TextEditKey;
 import org.fogofwarlabs.sc4j.engine.client.ui.model.TextEditOperation;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.*;
+import org.fogofwarlabs.sc4j.scr.data.color.ColorTables;
+import org.fogofwarlabs.sc4j.scr.data.color.SharedColor;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrControlKinds;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrControlType;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrDialogControlUtils;
@@ -135,7 +137,14 @@ public abstract class GlueScreen {
      */
     private static final int FLIC_BUTTON_TIMER = 0x48;
     private static final int MOUSE_OVER_INTERVAL_MILLISECONDS = 200;
-    private static final int POPUP_DIM_COLOR = 0x00000096;
+    /**
+     * The alpha of the dim behind a popup.
+     */
+    private static final int POPUP_DIM_ALPHA = 0x96;
+    /**
+     * The mask of the alpha bits of a packed colour.
+     */
+    private static final int ALPHA_MASK = 0xFF;
 
     private static final @NotNull String ANCHOR_TOP_RIGHT_FLAG = "RC_ANCHOR_TOPRIGHT";
     private static final @NotNull String ANCHOR_CENTER_FLAG = "RC_ANCHOR_CENTER";
@@ -256,7 +265,14 @@ public abstract class GlueScreen {
      * @return the created definition
      */
     private static @NotNull ControlDefinition createDetachedDefinition(int control) {
-        return ControlDefinition.builder(ScrControlKinds.of(ScrControlType.OTHER)).setId(control).build();
+        return new ControlDefinition.Builder(ScrControlKinds.of(ScrControlType.OTHER)).setId(control).build();
+    }
+
+    private static int getDimColor(@NotNull GlueCanvas canvas) {
+        ColorTables gameColors = canvas.getGameColors();
+        int black = gameColors != null ? gameColors.getSharedColor(SharedColor.BLACK) : 0;
+
+        return black & ~ALPHA_MASK | POPUP_DIM_ALPHA;
     }
 
     private final @NotNull String dialogName;
@@ -754,13 +770,10 @@ public abstract class GlueScreen {
             attached = existing;
             existing.setEditText(edit).detach();
         } else {
-            attached = this.requireDialogState().attach(new EditControl(found, edit));
+            attached = this.requireDialogState().attach(new EditControl(found, edit, this.getContext().getInputMethod()));
         }
 
         this.requireDialogState().setTextInput(attached);
-
-        // Enable the input context for text and input-method composition.
-        InputMethod.setTextInput(true);
 
         return attached;
     }
@@ -775,8 +788,6 @@ public abstract class GlueScreen {
      */
     protected final void setFocusedEdit(@Nullable EditControl edit) {
         this.requireDialogState().setTextInput(edit);
-
-        InputMethod.setTextInput(edit != null);
     }
 
     /**
@@ -1204,17 +1215,6 @@ public abstract class GlueScreen {
         this.getContext().getNavigator().closePopup(closed);
         closed.owner = null;
         this.getContext().closeDialog(closed.getLayer());
-
-        // A popup that took text turned the text input off; this screen's focused edit takes it again.
-        this.restoreTextInput();
-    }
-
-    /**
-     * Sets the window's text input to this screen's keyboard focus: on while an edit control has it, off otherwise. The left screen or popup
-     * turns the text input off when it closes, which is after this screen opened and took the focus ({@link #setEditText}).
-     */
-    final void restoreTextInput() {
-        InputMethod.setTextInput(this.getFocusedEdit() != null);
     }
 
     /**
@@ -1377,7 +1377,7 @@ public abstract class GlueScreen {
             case RECT -> {
                 if (ScrDialogControlUtils.hasFlag(control, POPUP_BACKGROUND_FLAG)) {
                     // Dim the full interface behind a popup background control.
-                    canvas.fillRectangle(0, 0, canvas.getInterfaceWidth(), GlueCanvas.INTERFACE_HEIGHT, POPUP_DIM_COLOR);
+                    canvas.fillRectangle(0, 0, canvas.getInterfaceWidth(), GlueCanvas.INTERFACE_HEIGHT, getDimColor(canvas));
 
                     return;
                 }
@@ -1550,6 +1550,7 @@ public abstract class GlueScreen {
         ControlPainterUtils.drawEditText(canvas,
                                          this.getEditFontSlot(canvas, control),
                                          edit.getEditText(),
+                                         this.getContext().getInputMethod(),
                                          EditText.ScrollMode.CARET,
                                          left + inset, top,
                                          left + control.getWidth() - 1 - inset, control.getHeight(),
@@ -1604,7 +1605,8 @@ public abstract class GlueScreen {
 
         if (!hint.isEmpty() && edit.getEditText().getText().isEmpty()) {
             // The hint leaves the input-language mark its room at the right.
-            float markRoom = canvas.measure(lineSlot, ControlPainterUtils.getInputLanguageMark(InputMethod.getInputLanguage())) + FIELD_TEXT_INSET;
+            String mark = ControlPainterUtils.getInputLanguageMark(this.getContext().getInputMethod().getInputLanguage());
+            float markRoom = canvas.measure(lineSlot, mark) + FIELD_TEXT_INSET;
 
             canvas.drawCodeText(lineSlot,
                                 hint,
@@ -1617,6 +1619,7 @@ public abstract class GlueScreen {
         ControlPainterUtils.drawEditText(canvas,
                                          slot,
                                          edit.getEditText(),
+                                         this.getContext().getInputMethod(),
                                          EditText.ScrollMode.CARET,
                                          textLeft, textTop,
                                          textRight, line,
@@ -1716,15 +1719,15 @@ public abstract class GlueScreen {
     }
 
     /**
-     * Handles one input event the glue hands to this screen or popup ({@link GlueInterface#handleInput}, {@link GlueInterface#handleDialogInput},
+     * Handles one input event the glue passes to this screen or popup ({@link GlueInterface#handleInput}, {@link GlueInterface#handleDialogInput},
      * pointer positions in interface coordinates). A key press or repeat runs the edit operation of the focused edit control
      * ({@link TextEditOperation}: Ctrl+A, X, C, V, Z, Ctrl+Shift+Z) or types a glue key ({@link #toGlueKey}); a key release releases a glue
      * key; a character is typed; pointer movements, left presses and releases and the wheel go to the dialog; a right press goes to
-     * {@link #onContextPressed}. A left press presses the control of the dialog the layer stack hands the event to, and a release releases the
+     * {@link #onContextPressed}. A left press presses the control of the dialog the layer stack routes the event to, and a release releases the
      * press that dialog holds; without a dialog no control is pressed or released.
      *
      * @param event       the event
-     * @param dialog      the dialog the layer stack hands the event to, or {@code null} for none
+     * @param dialog      the dialog the layer stack routes the event to, or {@code null} for none
      * @param dialogEvent the event in the dialog's space, or {@code null} without a dialog
      * @return {@code true}: the glue uses every event
      * @throws IllegalStateException if the screen is not open
@@ -1743,7 +1746,7 @@ public abstract class GlueScreen {
             }
             case POINTER_MOVED -> this.handlePointerMoved(event.getX(), event.getY());
             case BUTTON_PRESSED -> {
-                if (event.getButton() == PointerButton.RIGHT) {
+                if (event.findButton() == PointerButton.RIGHT) {
                     if (this.openComboBox != null) {
                         this.closeComboBox();
                     } else if (this.isInteractive()) {
@@ -1844,16 +1847,16 @@ public abstract class GlueScreen {
             return;
         }
 
-        if (this.requireDialogState().getPressed() instanceof ListBox pressedList) {
+        if (this.requireDialogState().findPressed() instanceof ListBox pressedList) {
             pressedList.dragTo(this.getContext().getCanvas(), y - this.getDialogTop() - pressedList.getDefinition().getY());
         }
 
-        if (this.requireDialogState().getPressed() instanceof Slider pressedSlider && this.slide(pressedSlider, x, false)) {
+        if (this.requireDialogState().findPressed() instanceof Slider pressedSlider && this.slide(pressedSlider, x, false)) {
             this.onSelectionChanged(pressedSlider.getDefinition().getId());
         }
 
         // A drag from a press on the focused edit control extends its selection; a drag after a double press keeps the word.
-        if (this.requireDialogState().getPressed() instanceof EditControl pressedEdit && pressedEdit == this.getFocusedEdit() && !this.doublePress) {
+        if (this.requireDialogState().findPressed() instanceof EditControl pressedEdit && pressedEdit == this.getFocusedEdit() && !this.doublePress) {
             pressedEdit.getEditText().moveCaret(this.findEditIndex(pressedEdit, x), true, this.now);
         }
 
@@ -1863,10 +1866,10 @@ public abstract class GlueScreen {
     }
 
     /**
-     * Hovers the control under a pointer move in the dialog the layer stack hands the move to, including disabled controls, while the screen's
+     * Hovers the control under a pointer move in the dialog the layer stack routes the move to, including disabled controls, while the screen's
      * controls take input; an open combo box keeps the hover. Entering a flic button plays the mouse-over sound.
      *
-     * @param dialog      the dialog the layer stack hands the move to
+     * @param dialog      the dialog the layer stack routes the move to
      * @param dialogEvent the move in the dialog's space
      * @throws IllegalStateException if the screen is not open
      */
@@ -1886,7 +1889,7 @@ public abstract class GlueScreen {
         int hovered = this.requireDialogState().getHoveredId();
 
         // Play hover sound when entering a flic button, including a disabled one.
-        if (hovered != before && this.requireDialogState().getHovered() instanceof GlueFlicButton) {
+        if (hovered != before && this.requireDialogState().findHovered() instanceof GlueFlicButton) {
             this.playMouseOver();
         }
     }
@@ -1922,7 +1925,7 @@ public abstract class GlueScreen {
      * @param x           the interface x
      * @param y           the interface y
      * @param doublePress whether the press is a double press
-     * @param dialog      the dialog the layer stack hands the press to, or {@code null} for none
+     * @param dialog      the dialog the layer stack routes the press to, or {@code null} for none
      * @param dialogEvent the press in the dialog's space, or {@code null} without a dialog
      * @throws IllegalStateException if the screen is not open
      */
@@ -1960,7 +1963,7 @@ public abstract class GlueScreen {
             dialog.pressControl(dialogEvent);
         }
 
-        if (this.requireDialogState().getPressedId() >= 0 && this.requireDialogState().getPressed() instanceof GlueFlicButton) {
+        if (this.requireDialogState().getPressedId() >= 0 && this.requireDialogState().findPressed() instanceof GlueFlicButton) {
             this.playMouseOver();
             this.getContext().getAudio().play(GlueAudio.Sound.MOUSE_DOWN);
 
@@ -1969,7 +1972,7 @@ public abstract class GlueScreen {
 
         // A pressed edit control takes the keyboard focus and puts its caret under the press: Shift extends the selection to it, a double
         // press selects the word there.
-        if (this.requireDialogState().getPressed() instanceof EditControl edit) {
+        if (this.requireDialogState().findPressed() instanceof EditControl edit) {
             int index = this.findEditIndex(edit, x);
 
             this.setFocusedEdit(edit);
@@ -1981,7 +1984,7 @@ public abstract class GlueScreen {
             }
         }
 
-        if (this.requireDialogState().getPressed() instanceof ListBox list) {
+        if (this.requireDialogState().findPressed() instanceof ListBox list) {
             ControlDefinition control = list.getDefinition();
             int before = list.getSelection();
 
@@ -2008,7 +2011,7 @@ public abstract class GlueScreen {
             return;
         }
 
-        if (this.requireDialogState().getPressed() instanceof ComboBox comboBox) {
+        if (this.requireDialogState().findPressed() instanceof ComboBox comboBox) {
             try {
                 float controlTop = this.getDialogTop() + comboBox.getDefinition().getY();
 
@@ -2022,7 +2025,7 @@ public abstract class GlueScreen {
             return;
         }
 
-        if (this.requireDialogState().getPressed() instanceof Slider slider) {
+        if (this.requireDialogState().findPressed() instanceof Slider slider) {
             if (this.slide(slider, x, true)) {
                 this.onSelectionChanged(slider.getDefinition().getId());
             }
@@ -2079,7 +2082,7 @@ public abstract class GlueScreen {
      *
      * @param x           the interface x
      * @param y           the interface y
-     * @param dialog      the dialog the layer stack hands the release to, or {@code null} for none
+     * @param dialog      the dialog the layer stack routes the release to, or {@code null} for none
      * @param dialogEvent the release in the dialog's space, or {@code null} without a dialog
      * @throws IllegalStateException if the screen is not open
      */
@@ -2210,7 +2213,7 @@ public abstract class GlueScreen {
 
         // Undo input-method insertion when the edit rejects a printable character.
         if (editing == null && !changed && key >= FIRST_PRINTABLE) {
-            InputMethod.rejectInsertion();
+            this.getContext().getInputMethod().rejectInsertion();
         }
 
         if (changed) {
@@ -2272,7 +2275,7 @@ public abstract class GlueScreen {
     }
 
     /**
-     * Closes the open popup and releases the screen's timers, text input and videos.
+     * Closes the open popup and releases the screen's timers and videos.
      */
     public void close() {
         this.closePopup();
@@ -2284,17 +2287,11 @@ public abstract class GlueScreen {
         this.swish.close(this.context.getTimers());
 
         ScrDialog opened = this.runtime;
-        boolean editing = false;
 
         for (Widget control : opened == null ? List.<Widget>of() : opened.getAllWidgets()) {
             if (control instanceof EditControl edit) {
                 edit.getEditText().detach();
-                editing = true;
             }
-        }
-
-        if (editing) {
-            InputMethod.setTextInput(false);
         }
 
         for (ListBox list : this.lists) {

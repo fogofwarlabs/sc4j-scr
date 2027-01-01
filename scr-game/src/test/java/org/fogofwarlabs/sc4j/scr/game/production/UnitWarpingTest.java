@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.production;
 
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
@@ -95,6 +96,10 @@ final class UnitWarpingTest {
     private static final int TEXTURE_STATE = 1;
     private static final int WARP_IN_STATE = 2;
     private static final int COMPLETION_STATE = 3;
+    /**
+     * A state value after the states of the order.
+     */
+    private static final int OUTSIDE_STATE = 200;
 
     private static final int WARP_TEXTURE_MODIFIER = 12;
     private static final int WARP_FLASH_MODIFIER = 17;
@@ -115,7 +120,7 @@ final class UnitWarpingTest {
 
     @BeforeAll
     static void loadGameData() throws IOException {
-        gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute());
+        gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute());
     }
 
     @AfterAll
@@ -228,7 +233,7 @@ final class UnitWarpingTest {
         game.getUnitOrders().updatePrimary(building, PlayerTypes.HUMAN, INSTRUCTION_LIMIT);
 
         Assertions.assertEquals(TEXTURE_STATE, building.getPrimaryOrderState());
-        Assertions.assertEquals(WARP_IN_SOUND, game.getUnitSounds().getValues(0).getSoundId());
+        Assertions.assertEquals(WARP_IN_SOUND, game.getUnitSounds().findValues(0).getSoundId());
         Assertions.assertEquals(PRIMARY_ORDER_COUNTDOWN, building.getPrimaryOrderCountdown());
     }
 
@@ -340,5 +345,25 @@ final class UnitWarpingTest {
             Assertions.assertNotEquals(WARP_IN_ORDER, zealot.getPrimaryOrder());
             Assertions.assertEquals(0, zealot.getStatus() & UnitStatusFlags.ORDER_NOT_INTERRUPTIBLE);
         });
+    }
+
+    @Test
+    void update_should_only_advance_the_build_time_in_a_state_outside_the_order() {
+        Game game = createState();
+        Unit building = game.getUnitSystem().requireUnitPool().getUnit(BUILDING_POOL_INDEX);
+
+        building.setPrimaryOrderState(OUTSIDE_STATE);
+        building.setRemainingBuildTime(REMAINING_BUILD_TIME);
+        building.setHitPoints(INITIAL_HIT_POINTS);
+        building.setShieldPoints(INITIAL_SHIELD_POINTS);
+        building.setConstructionHitPointIncrement(HIT_POINT_INCREMENT);
+        building.setConstructionShieldIncrement(SHIELD_INCREMENT);
+
+        game.getUnitWarping().update(building, INSTRUCTION_LIMIT);
+
+        Assertions.assertEquals(OUTSIDE_STATE, building.getPrimaryOrderState());
+        Assertions.assertEquals(REMAINING_BUILD_TIME - 1, building.getRemainingBuildTime());
+        Assertions.assertEquals(INITIAL_HIT_POINTS + HIT_POINT_INCREMENT, building.getHitPoints());
+        Assertions.assertEquals(INITIAL_SHIELD_POINTS + SHIELD_INCREMENT, building.getShieldPoints());
     }
 }

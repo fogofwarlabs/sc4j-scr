@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.session;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.simulation.StatePart;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.MachineInputSource;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
@@ -12,7 +13,6 @@ import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
 import java.util.Arrays;
-import java.util.HexFormat;
 import java.util.Locale;
 
 /**
@@ -21,7 +21,7 @@ import java.util.Locale;
  * Sending copies the used bytes, Keep Alive for an empty turn, and queues the next turn's Sync command. Bytes beyond the
  * length retain earlier turns. Once a game starts its Sync records ({@link #startSync}), the queued Sync command carries
  * the newest record of its ring at the time it is queued, and a sent turn's leading Sync command carries the newest record
- * at the time it is sent. An EUD write that changes the queued Sync command throws.
+ * at the time it is sent, unless an EUD write changed the queued Sync command, which is then sent as written.
  * <p>
  * A command that does not fit the turn sends the turn early through the game's turn sender ({@link #setTurnSender}), as an extra turn,
  * and starts the next turn with it; while too many turns are in transit ({@link #MAXIMUM_TURNS_IN_TRANSIT}) the command is dropped.
@@ -33,7 +33,7 @@ import java.util.Locale;
  * bytes and the length of the tick's first run, and the live buffer then replaces what the repeated run queued or wrote. The live buffer holds
  * what the first runs and the client queued.
  */
-public final class OutgoingTurnBuffer implements SnapshotContributor, MachineInputSource {
+public final class OutgoingTurnBuffer implements SnapshotContributor, MachineInputSource, StatePart {
     /**
      * The buffer size in bytes.
      */
@@ -66,11 +66,6 @@ public final class OutgoingTurnBuffer implements SnapshotContributor, MachineInp
     private static final int BYTE_MASK = 0xFF;
 
     /**
-     * The upper-case hexadecimal digits of the byte values in the messages.
-     */
-    private static final @NotNull HexFormat MESSAGE_HEX_FORMAT = HexFormat.of().withUpperCase();
-
-    /**
      * Sends the local turns of a game and counts those in transit: the network transport, or the loopback turns of a game without
      * network players.
      */
@@ -101,6 +96,10 @@ public final class OutgoingTurnBuffer implements SnapshotContributor, MachineInp
     private int baseTurnsInTransit;
 
     private int length;
+    /**
+     * Whether a write changed a byte of the queued Sync command, which the send then takes as it is.
+     */
+    private boolean syncChanged;
 
     /**
      * Whether a send queues no Sync command for the next turn: an observer's game.
@@ -123,7 +122,8 @@ public final class OutgoingTurnBuffer implements SnapshotContributor, MachineInp
         this.turnSender         = null;
         this.baseTurnsInTransit = 0;
 
-        this.length = 0;
+        this.length      = 0;
+        this.syncChanged = false;
 
         this.observer = false;
         this.syncRing = null;
@@ -170,44 +170,42 @@ public final class OutgoingTurnBuffer implements SnapshotContributor, MachineInp
     }
 
     /**
-     * Writes one buffer byte.
+     * Writes one buffer byte as an EUD write does; a changed byte of the queued Sync command is sent as written.
      *
      * @param offset the offset in the buffer
      * @param value  the byte
-     * @throws UnsupportedOperationException if the write changes a byte of the Sync command
      */
     public void writeByte(int offset, int value) {
-        if (offset < SYNC_COMMAND_LENGTH && (this.bytes[offset] & BYTE_MASK) != (value & BYTE_MASK)) {
-            throw Exceptions.newUnsupportedOperationException(
-                    "An EUD write of 0x{0} to outgoing turn byte 0x{1} changes the queued Sync command, whose sending is then not represented.",
-                    MESSAGE_HEX_FORMAT.toHexDigits((byte) value), Integer.toHexString(offset).toUpperCase(Locale.ROOT)
-            );
+        if (offset < SYNC_COMMAND_LENGTH && this.bytes[offset] != (byte) value) {
+            this.syncChanged = true;
         }
 
         this.bytes[offset] = (byte) value;
     }
 
     /**
+     * Tests whether a command fits in the turn after the queued bytes. The length is unsigned: a negative one leaves no room unless the
+     * command brings it past zero.
+     *
      * @param commandLength the length of a command, type byte included
-     * @return {@code true} if a command of the length fits in the turn after the queued bytes, {@code false} otherwise
+     * @return {@code true} if a command of the length fits, {@code false} otherwise
      */
     public boolean hasRoom(int commandLength) {
-        return this.length + commandLength <= this.maximumBytes;
+        return Integer.compareUnsigned(this.length + commandLength, this.maximumBytes) <= 0;
     }
 
     /**
      * Queues one command at the current buffer length. A command that would pass the maximum turn bytes first sends the queued turn
      * ({@link #send()}) through the turn sender as an extra turn while fewer than {@link #MAXIMUM_TURNS_IN_TRANSIT} less the base turns in
-     * transit are in transit, and is dropped otherwise.
+     * transit are in transit, and is dropped otherwise. Bytes that a changed length ({@link #setLength}) puts outside the buffer are lost.
      *
      * @param command the command bytes, type byte first
      * @return {@code true} if queued, {@code false} if dropped because too many turns are in transit
-     * @throws IllegalStateException         if the command does not fit and no turn sender is set
-     * @throws UnsupportedOperationException if the length DWORD of the extra turn lies outside the buffer
-     * @throws IllegalArgumentException      if the command does not fit the buffer after the extra turn
+     * @throws IllegalStateException    if the command does not fit and no turn sender is set
+     * @throws IllegalArgumentException if the command does not fit the buffer after the extra turn
      */
     public boolean queue(byte @NotNull [] command) {
-        if (this.length + command.length > this.maximumBytes) {
+        if (!this.hasRoom(command.length)) {
             TurnSender sender = this.turnSender;
 
             if (sender == null) {
@@ -222,14 +220,20 @@ public final class OutgoingTurnBuffer implements SnapshotContributor, MachineInp
             }
 
             sender.sendTurn(this.send());
+
+            if (this.length + command.length > SIZE) {
+                throw Exceptions.newIllegalArgumentException("A command of {0} bytes does not fit the 0x{1}-byte turn buffer after {2} queued bytes.",
+                                                             command.length, Integer.toHexString(SIZE).toUpperCase(Locale.ROOT), this.length);
+            }
         }
 
-        if (this.length + command.length > SIZE) {
-            throw Exceptions.newIllegalArgumentException("A command of {0} bytes does not fit the 0x{1}-byte turn buffer after {2} queued bytes.",
-                                                         command.length, Integer.toHexString(SIZE).toUpperCase(Locale.ROOT), this.length);
-        }
+        for (int index = 0; index < command.length; index++) {
+            int offset = this.length + index;
 
-        System.arraycopy(command, 0, this.bytes, this.length, command.length);
+            if (offset >= 0 && offset < SIZE) {
+                this.writeByte(offset, command[index]);
+            }
+        }
 
         this.length += command.length;
 
@@ -251,27 +255,21 @@ public final class OutgoingTurnBuffer implements SnapshotContributor, MachineInp
 
     /**
      * Sends the turn: an empty turn first becomes Keep Alive ({@code 05}) at the buffer start, then the bytes below the
-     * length are taken, a leading Sync command takes the newest record of the game's Sync records, and the Sync command of
-     * the next turn is queued; an observer's game ({@link #useObserverTurns()}) leaves the next turn empty instead.
+     * length are taken, a leading Sync command that no write changed takes the newest record of the game's Sync records, and the
+     * Sync command of the next turn is queued; an observer's game ({@link #useObserverTurns()}) leaves the next turn empty instead.
+     * A length above the buffer size sends the whole buffer, a negative one an empty turn.
      *
      * @return the turn bytes
-     * @throws UnsupportedOperationException if the length DWORD lies outside the buffer
      */
     public byte @NotNull [] send() {
-        if (this.length < 0 || this.length > SIZE) {
-            throw Exceptions.newUnsupportedOperationException("The outgoing turn length 0x{0} lies outside the 0x{1}-byte turn buffer.",
-                                                              Integer.toHexString(this.length).toUpperCase(Locale.ROOT),
-                                                              Integer.toHexString(SIZE).toUpperCase(Locale.ROOT));
-        }
-
         if (this.length == 0) {
             this.bytes[0] = (byte) KEEP_ALIVE_COMMAND;
             this.length   = 1;
         }
 
-        byte[] turn = Arrays.copyOf(this.bytes, this.length);
+        byte[] turn = Arrays.copyOf(this.bytes, Math.clamp(this.length, 0, SIZE));
 
-        if (turn.length >= SYNC_COMMAND_LENGTH && turn[0] == SYNC_COMMAND) {
+        if (!this.syncChanged && turn.length >= SYNC_COMMAND_LENGTH && turn[0] == SYNC_COMMAND) {
             this.writeSyncRecord(turn);
         }
 
@@ -287,7 +285,7 @@ public final class OutgoingTurnBuffer implements SnapshotContributor, MachineInp
     /**
      * Writes this part of the simulation state.
      * <p>
-     * Writes the turn bytes, also those beyond the length, and the length.
+     * Writes the turn bytes, also those beyond the length, the length and whether a write changed the queued Sync command.
      *
      * @param writer the writer of the snapshot
      */
@@ -295,6 +293,7 @@ public final class OutgoingTurnBuffer implements SnapshotContributor, MachineInp
     public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
         writer.writeBytes(this.bytes);
         writer.writeInt(this.length);
+        writer.writeBoolean(this.syncChanged);
     }
 
     /**
@@ -306,13 +305,36 @@ public final class OutgoingTurnBuffer implements SnapshotContributor, MachineInp
     @Override
     public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
         reader.readBytes(this.bytes);
-        this.length = reader.readInt();
+
+        this.length      = reader.readInt();
+        this.syncChanged = reader.readBoolean();
+    }
+
+    /**
+     * Saves the current values, between two ticks.
+     * <p>
+     * Saves the queued bytes, their length and whether a write changed the queued Sync command.
+     *
+     * @return the saved values
+     */
+    @Override
+    public StatePart.@NotNull SavedValues saveValues() {
+        byte[] savedBytes = this.bytes.clone();
+        int savedLength = this.length;
+        boolean savedSyncChanged = this.syncChanged;
+
+        return () -> {
+            System.arraycopy(savedBytes, 0, this.bytes, 0, savedBytes.length);
+
+            this.length      = savedLength;
+            this.syncChanged = savedSyncChanged;
+        };
     }
 
     /**
      * Writes the current values that the next tick reads.
      * <p>
-     * Writes the turn bytes, also those beyond the length, and the length.
+     * Writes the turn bytes, also those beyond the length, the length and whether a write changed the queued Sync command.
      *
      * @param writer the writer of the values
      */
@@ -344,7 +366,8 @@ public final class OutgoingTurnBuffer implements SnapshotContributor, MachineInp
         this.bytes[0] = (byte) SYNC_COMMAND;
         this.writeSyncRecord(this.bytes);
 
-        this.length = SYNC_COMMAND_LENGTH;
+        this.length      = SYNC_COMMAND_LENGTH;
+        this.syncChanged = false;
     }
 
     /**

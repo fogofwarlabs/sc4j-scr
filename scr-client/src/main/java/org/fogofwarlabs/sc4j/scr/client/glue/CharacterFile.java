@@ -1,6 +1,8 @@
 package org.fogofwarlabs.sc4j.scr.client.glue;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.scr.client.ClientPlayer;
 import org.fogofwarlabs.sc4j.scr.core.FileNameUtils;
@@ -15,11 +17,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
-import java.nio.file.*;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.Comparator;
-import java.util.List;
+import java.util.*;
 
 /**
  * Stores the campaign progress of a player in a single-player ID file, encoded in replay sections: a record section, whose unrecognized
@@ -48,7 +46,6 @@ public final class CharacterFile {
     private static final @NotNull Logger LOGGER = Logger.of(CharacterFile.class);
 
     private static final int MILLISECONDS_PER_SECOND = 1000;
-    private static final @NotNull String FILE_PATTERN = "*" + EXTENSION;
 
     private static final int RECORD_SECTION_INDEX = 0;
     private static final int NAME_SECTION_INDEX = 1;
@@ -88,16 +85,16 @@ public final class CharacterFile {
      * @param directory the character folder
      * @return the local IDs; none if the folder does not exist or cannot be read
      */
-    public static @NotNull List<CharacterFile> list(@NotNull Path directory) {
+    public static @NotNull List<CharacterFile> list(@NotNull LocalFolder directory) {
         List<CharacterFile> characters = new ArrayList<>();
 
-        if (!Files.isDirectory(directory)) {
+        if (!directory.exists()) {
             return characters;
         }
 
-        try (DirectoryStream<Path> files = Files.newDirectoryStream(directory, FILE_PATTERN)) {
-            for (Path file : files) {
-                CharacterFile character = read(file);
+        try {
+            for (LocalFile file : directory.getFiles()) {
+                CharacterFile character = hasExtension(file, EXTENSION) ? read(file) : null;
 
                 if (character != null && !character.isMultiplayer() && character.getName().equals(character.getFileName())) {
                     characters.add(character);
@@ -121,10 +118,10 @@ public final class CharacterFile {
      * @param name      the player's name; more than the name section holds is cut ({@link TerminatedStringUtils#cutText(String, int)})
      * @return the opened character file; when a new file cannot be written, the ID lives in memory until a write succeeds
      */
-    public static @NotNull CharacterFile open(@NotNull Path directory, @NotNull String fileName, @NotNull String name) {
-        Path file = directory.resolve(fileName + EXTENSION);
+    public static @NotNull CharacterFile open(@NotNull LocalFolder directory, @NotNull String fileName, @NotNull String name) {
+        LocalFile file = directory.getFile(fileName + EXTENSION);
         byte[] nameBytes = TerminatedStringUtils.cutText(name, NAME_SIZE);
-        CharacterFile read = Files.isRegularFile(file) ? read(file) : null;
+        CharacterFile read = file.exists() ? read(file) : null;
 
         if (read != null && !read.isMultiplayer()) {
             return new CharacterFile(file, nameBytes, read.record);
@@ -145,9 +142,9 @@ public final class CharacterFile {
      * @param file the {@code .spc} file
      * @return the ID with the name its name section holds, or {@code null} if the file is not a valid ID
      */
-    public static @Nullable CharacterFile read(@NotNull Path file) {
+    public static @Nullable CharacterFile read(@NotNull LocalFile file) {
         try {
-            List<byte[]> sections = ReplayFile.readSections(Files.readAllBytes(file), false, RECORD_SIZE, NAME_SIZE);
+            List<byte[]> sections = ReplayFile.readSections(file.readAllBytes(), false, RECORD_SIZE, NAME_SIZE);
             byte[] record = sections.get(RECORD_SECTION_INDEX);
 
             if (createRecordBuffer(record).getInt(MAGIC_OFFSET) != MAGIC) {
@@ -176,8 +173,12 @@ public final class CharacterFile {
      * @return the created {@link CharacterFile} instance
      * @throws IOException if the file cannot be written
      */
-    public static @NotNull CharacterFile create(@NotNull Path directory, @NotNull String fileName, byte @NotNull [] name) throws IOException {
-        return write(directory, fileName, TerminatedStringUtils.cutText(name, NAME_SIZE));
+    public static @NotNull CharacterFile create(@NotNull LocalFolder directory, @NotNull String fileName, byte @NotNull [] name) throws IOException {
+        CharacterFile character = createNew(directory, fileName, TerminatedStringUtils.cutText(name, NAME_SIZE));
+
+        character.path.write(character.encode());
+
+        return character;
     }
 
     /**
@@ -191,7 +192,7 @@ public final class CharacterFile {
      * @return the created {@link CharacterFile} instance
      * @throws IOException if the cut name is no file name, or the file exists or cannot be written
      */
-    public static @NotNull CharacterFile createNamed(@NotNull Path directory, byte @NotNull [] name) throws IOException {
+    public static @NotNull CharacterFile createNamed(@NotNull LocalFolder directory, byte @NotNull [] name) throws IOException {
         byte[] sectionName = TerminatedStringUtils.cutText(name, NAME_SIZE);
         String fileName = FileNameUtils.readFileName(sectionName);
 
@@ -199,29 +200,35 @@ public final class CharacterFile {
             throw Exceptions.newIOException("The character name {0} is no file name.", TerminatedStringUtils.readText(sectionName));
         }
 
-        return write(directory, fileName, sectionName, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE);
+        CharacterFile character;
+
+        try {
+            character = createNew(directory, fileName, sectionName);
+        } catch (IllegalArgumentException exception) {
+            throw Exceptions.newIOException(exception, "The character name {0} is no file name.", fileName);
+        }
+
+        if (!character.path.writeNew(character.encode())) {
+            throw Exceptions.newIOException("The character file {0} exists.", character.path);
+        }
+
+        return character;
     }
 
     /**
-     * Creates a {@link CharacterFile} instance for a new single-player ID and writes its file.
+     * Creates a {@link CharacterFile} instance for a new single-player ID, whose file is not written.
      *
      * @param directory   the character folder
      * @param fileName    the file name without {@link #EXTENSION}
      * @param sectionName the name bytes as the name section holds them
-     * @param options     how the file is opened; none creates or replaces it
      * @return the created {@link CharacterFile} instance
-     * @throws IOException if the file cannot be written
      */
-    private static @NotNull CharacterFile write(@NotNull Path directory, @NotNull String fileName, byte @NotNull [] sectionName,
-                                                @NotNull OpenOption @NotNull ... options) throws IOException {
-        Files.createDirectories(directory);
+    private static @NotNull CharacterFile createNew(@NotNull LocalFolder directory, @NotNull String fileName, byte @NotNull [] sectionName) {
+        return new CharacterFile(directory.getFile(fileName + EXTENSION), sectionName, createRecord(sectionName));
+    }
 
-        Path file = directory.resolve(fileName + EXTENSION);
-        CharacterFile character = new CharacterFile(file, sectionName, createRecord(sectionName));
-
-        Files.write(file, character.encode(), options);
-
-        return character;
+    private static boolean hasExtension(@NotNull LocalFile file, @NotNull String extension) {
+        return file.getName().toLowerCase(Locale.ROOT).endsWith(extension);
     }
 
     /**
@@ -261,7 +268,7 @@ public final class CharacterFile {
         return (expansion ? EXPANSION_PROGRESS_OFFSET : PROGRESS_OFFSET) + race.ordinal() * Integer.BYTES;
     }
 
-    private final @NotNull Path path;
+    private final @NotNull LocalFile path;
     /**
      * The name section's bytes before the terminator.
      */
@@ -269,7 +276,7 @@ public final class CharacterFile {
 
     private final byte @NotNull [] record;
 
-    private CharacterFile(@NotNull Path path, byte @NotNull [] name, byte @NotNull [] record) {
+    private CharacterFile(@NotNull LocalFile path, byte @NotNull [] name, byte @NotNull [] record) {
         this.path = path;
         this.name = name;
 
@@ -287,7 +294,7 @@ public final class CharacterFile {
      * @return the file name without {@link #EXTENSION}: the player's folder name
      */
     public @NotNull String getFileName() {
-        String fileName = this.path.getFileName().toString();
+        String fileName = this.path.getName();
 
         return fileName.substring(0, fileName.length() - EXTENSION.length());
     }
@@ -325,7 +332,7 @@ public final class CharacterFile {
      */
     public void setCampaignProgress(boolean expansion, @NotNull Race race, int mission) throws IOException {
         createRecordBuffer(this.record).putInt(findProgressOffset(expansion, race), mission);
-        Files.write(this.path, this.encode());
+        this.path.write(this.encode());
     }
 
     /**
@@ -335,25 +342,25 @@ public final class CharacterFile {
      * @param saveDirectory the ID's saved-game folder
      * @throws IOException if the file cannot be deleted; the saved games are kept then
      */
-    public void delete(@NotNull Path saveDirectory) throws IOException {
-        Files.deleteIfExists(this.path);
+    public void delete(@NotNull LocalFolder saveDirectory) throws IOException {
+        this.path.delete();
 
-        if (!Files.isDirectory(saveDirectory)) {
+        if (!saveDirectory.exists()) {
             return;
         }
 
         try {
-            for (SaveGameKind kind : SaveGameKind.values()) {
-                try (DirectoryStream<Path> files = Files.newDirectoryStream(saveDirectory, kind.getPattern())) {
-                    for (Path file : files) {
-                        Files.deleteIfExists(file);
-                    }
+            for (LocalFile file : saveDirectory.getFiles()) {
+                if (Arrays.stream(SaveGameKind.values()).anyMatch(kind -> hasExtension(file, kind.getExtension()))) {
+                    file.delete();
                 }
             }
 
-            Files.deleteIfExists(saveDirectory);
-        } catch (DirectoryNotEmptyException exception) {
-            LOGGER.info("SAVED GAME FOLDER KEPT: {0}", saveDirectory);
+            if (saveDirectory.getFiles().isEmpty() && saveDirectory.getFolders().isEmpty()) {
+                saveDirectory.delete();
+            } else {
+                LOGGER.info("SAVED GAME FOLDER KEPT: {0}", saveDirectory);
+            }
         } catch (IOException exception) {
             LOGGER.warning("SAVED GAMES NOT DELETED: {0}: {1}", saveDirectory, exception.getMessage());
         }

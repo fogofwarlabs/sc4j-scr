@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.sprite.script;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
@@ -238,7 +239,7 @@ final class IscriptTransitionTest {
 
     @BeforeAll
     static void loadGameData() throws IOException {
-        gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute());
+        gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute());
     }
 
     @AfterAll
@@ -412,7 +413,7 @@ final class IscriptTransitionTest {
         Assertions.assertTrue(exception.getMessage().contains("instruction limit"));
         Assertions.assertEquals(entryOffset + gameData.getIscript().getInstructionSize(entryOffset), image.getProgramCounter());
         Assertions.assertEquals(SOUND_EVENT_COUNT, game.getUnitSounds().getCount());
-        Assertions.assertEquals(expectedSound, game.getUnitSounds().getValues(FIRST_EVENT).getSoundId());
+        Assertions.assertEquals(expectedSound, game.getUnitSounds().findValues(FIRST_EVENT).getSoundId());
         Assertions.assertEquals(SINGLE_IMAGE_COUNT, sprite.getImages().size());
         Assertions.assertEquals(expectedRandom.getTotalRandomCounts(), game.getRandom().getTotalRandomCounts());
     }

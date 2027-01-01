@@ -20,8 +20,9 @@ public final class ClassicMemorySink {
     /**
      * Adds a region. The region may cover regions of the emulation's own storage ({@link ClassicRegion#isEmulatorStorage()}) whole, which it
      * replaces, and addresses that neither a region of the address space nor a native region serves; it must end at or below the map-dependent
-     * regions ({@link NativeRegionLayout#MAP_REGION_BASE}). The machine state hash of the address space holds a region that follows the machine
-     * ({@link ClassicRegion#isMachineState()}), its state hash the others ({@link ClassicAddressSpace#computeProvidedStateHash}).
+     * regions ({@link NativeRegionLayout#MAP_REGION_BASE}). The state hash of the address space holds the bytes of the region
+     * ({@link ClassicAddressSpace#contributeStateHash}), of a region that follows the machine ({@link ClassicRegion#isMachineState()}) in the full
+     * pass only.
      *
      * @param region the region, whose base and size stay fixed
      * @throws IllegalArgumentException if the region is empty, reaches the map-dependent regions or overlaps a region it may not replace
@@ -40,6 +41,6 @@ public final class ClassicMemorySink {
      * @return the number of bytes read, {@code length} unless the read stopped at an address no region serves
      */
     public int read(int address, byte @NotNull [] destination, int offset, int length) {
-        return new ClassicMemoryView(this.space).read(address, destination, offset, length);
+        return new ClassicMemoryReader(this.space).read(address, destination, offset, length);
     }
 }

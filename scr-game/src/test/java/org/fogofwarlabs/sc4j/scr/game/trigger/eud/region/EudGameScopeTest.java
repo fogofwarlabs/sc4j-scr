@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.trigger.eud.region;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
@@ -20,7 +21,7 @@ import java.io.IOException;
 final class EudGameScopeTest {
     @Test
     void second_game_sees_installed_values_after_the_first_game_writes() throws IOException {
-        try (GameData installed = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData installed = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             Game first = Game.create(installed.createGameCopy(), new GameMap(1, 1, 0, new int[1]), 0);
             int marineHitPoints = installed.getUnits().get("Hit Points", ScrUnitIds.TERRAN_MARINE);
             ClassicAddressSpace space = new ClassicAddressSpace();

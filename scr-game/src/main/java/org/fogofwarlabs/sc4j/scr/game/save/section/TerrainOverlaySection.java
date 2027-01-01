@@ -35,7 +35,7 @@ public final class TerrainOverlaySection implements SaveSection {
     @Override
     public void write(@NotNull SaveGameContext context, @NotNull SaveFileWriter output) {
         GameMap map = context.getGame().getMap();
-        int tileCount = map.getWidth() * map.getHeight();
+        int tileCount = map.getTileCount();
         ByteBuffer overlays = ByteBuffer.allocate(tileCount * Short.BYTES).order(ByteOrder.LITTLE_ENDIAN);
 
         if (map.hasOverlayTiles()) {

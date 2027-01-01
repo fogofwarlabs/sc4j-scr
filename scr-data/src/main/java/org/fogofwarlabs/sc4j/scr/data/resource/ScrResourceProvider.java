@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.data.resource;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlKindRegistry;
 import org.fogofwarlabs.sc4j.engine.client.ui.definition.DialogDefinition;
 import org.fogofwarlabs.sc4j.engine.resource.*;
@@ -24,7 +25,6 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
-import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -188,7 +188,7 @@ public final class ScrResourceProvider implements ResourceProvider {
          */
         @Override
         public @NotNull String getLocation() {
-            return this.storage.getInstallRoot().toString();
+            return this.storage.getInstallRoot().getLocation();
         }
 
         /**
@@ -498,7 +498,7 @@ public final class ScrResourceProvider implements ResourceProvider {
      * @param gameDirectory the installation directory holding {@code .build.info}
      * @return a locale of the storage in its storage spelling, or {@value GameLocaleUtils#FALLBACK}
      */
-    public @NotNull String selectLocale(@Nullable String requested, @NotNull Path gameDirectory) {
+    public @NotNull String selectLocale(@Nullable String requested, @NotNull LocalFolder gameDirectory) {
         return GameLocaleUtils.select(requested, gameDirectory, this.storage);
     }
 

@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.trigger;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.trigger.*;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -20,10 +21,6 @@ public final class TriggerDefinition implements TriggerRecords {
      * The mask of the low BYTE.
      */
     private static final int BYTE_MASK = 0xFF;
-    /**
-     * The multiplier that combines the fields of {@link #computeStateHash(int)}.
-     */
-    private static final int HASH_MULTIPLIER = 31;
 
     /**
      * Retains the condition operands. Comparison, resource type and unit type are interpreted only by the supported
@@ -304,11 +301,10 @@ public final class TriggerDefinition implements TriggerRecords {
     private final byte @NotNull [] ownerSelectors;
 
     /**
-     * The factor and the constant of {@link #computeStateHash}, kept from its first hash; a factor of {@code 0} means none is kept, as the factor
-     * is a power of {@code 31}, odd and never {@code 0}.
+     * The hash of every hashed field ({@link #contributeStateHash}), kept from its first use, and whether it is kept.
      */
-    private int hashFactor;
-    private int hashConstant;
+    private long fieldHash;
+    private boolean fieldHashKept;
 
     /**
      * Creates a {@link TriggerDefinition} instance.
@@ -322,8 +318,8 @@ public final class TriggerDefinition implements TriggerRecords {
         this.actions        = actions;
         this.ownerSelectors = ownerSelectors;
 
-        this.hashFactor   = 0;
-        this.hashConstant = 0;
+        this.fieldHash     = 0L;
+        this.fieldHashKept = false;
     }
 
     /**
@@ -396,64 +392,63 @@ public final class TriggerDefinition implements TriggerRecords {
 
 
     /**
-     * Adds every field of the definition to a diagnostic hash, except the started bit of each action's flags ({@link TriggerFlags#ACTION_STARTED}):
+     * Mixes every field of the definition into the state hash, except the started bit of each action's flags ({@link TriggerFlags#ACTION_STARTED}):
      * the execution of the record holds that bit ({@link ScrRunningTrigger#startedActions}), and a definition decoded from an exported record
      * carries the execution's bit.
      * <p>
-     * The fields fold into the preceding hash as {@code hash = 31 * hash + field}, so the result is {@code factor * hash + constant} in
-     * {@code int} arithmetic. The definition is immutable and keeps both from its first hash.
+     * Mixes the hash of the fields. The definition is immutable and keeps it from its first use.
      *
-     * @param hash the preceding hash
-     * @return the hash including this definition
+     * @param hash the hash being computed
      */
-    int computeStateHash(int hash) {
-        if (this.hashFactor == 0) {
-            this.hashConstant = this.foldFields(0);
-            this.hashFactor   = this.foldFields(1) - this.hashConstant;
+    void contributeStateHash(@NotNull StateHash hash) {
+        if (!this.fieldHashKept) {
+            this.fieldHash     = this.computeFieldHash();
+            this.fieldHashKept = true;
         }
 
-        return this.hashFactor * hash + this.hashConstant;
+        hash.mixLong(this.fieldHash);
     }
 
     /**
-     * Folds every hashed field into a preceding hash, one field at a time.
+     * Computes the hash of every hashed field, one field after the other.
      *
-     * @param hash the preceding hash
-     * @return the hash including every hashed field
+     * @return the hash of the fields
      */
-    private int foldFields(int hash) {
+    private long computeFieldHash() {
+        StateHash hash = new StateHash();
+
         for (Condition condition : this.conditions) {
-            hash = HASH_MULTIPLIER * hash + condition.location;
-            hash = HASH_MULTIPLIER * hash + condition.playerSelector;
-            hash = HASH_MULTIPLIER * hash + condition.amount;
-            hash = HASH_MULTIPLIER * hash + condition.unitType;
-            hash = HASH_MULTIPLIER * hash + condition.comparison;
-            hash = HASH_MULTIPLIER * hash + condition.type;
-            hash = HASH_MULTIPLIER * hash + condition.resourceType;
-            hash = HASH_MULTIPLIER * hash + condition.flags;
-            hash = HASH_MULTIPLIER * hash + condition.extension;
+            hash.mix(condition.location);
+            hash.mix(condition.playerSelector);
+            hash.mix(condition.amount);
+            hash.mix(condition.unitType);
+            hash.mix(condition.comparison);
+            hash.mix(condition.type);
+            hash.mix(condition.resourceType);
+            hash.mix(condition.flags);
+            hash.mix(condition.extension);
         }
 
         for (Action action : this.actions) {
-            hash = HASH_MULTIPLIER * hash + action.location;
-            hash = HASH_MULTIPLIER * hash + action.stringIndex;
-            hash = HASH_MULTIPLIER * hash + action.soundIndex;
-            hash = HASH_MULTIPLIER * hash + action.duration;
-            hash = HASH_MULTIPLIER * hash + action.playerSelector;
-            hash = HASH_MULTIPLIER * hash + action.secondaryOperand;
-            hash = HASH_MULTIPLIER * hash + action.unitType;
-            hash = HASH_MULTIPLIER * hash + action.type;
-            hash = HASH_MULTIPLIER * hash + action.modifier;
-            hash = HASH_MULTIPLIER * hash + (action.flags & ~TriggerFlags.ACTION_STARTED);
-            hash = HASH_MULTIPLIER * hash + action.extension;
-            hash = HASH_MULTIPLIER * hash + action.marker;
+            hash.mix(action.location);
+            hash.mix(action.stringIndex);
+            hash.mix(action.soundIndex);
+            hash.mix(action.duration);
+            hash.mix(action.playerSelector);
+            hash.mix(action.secondaryOperand);
+            hash.mix(action.unitType);
+            hash.mix(action.type);
+            hash.mix(action.modifier);
+            hash.mix(action.flags & ~TriggerFlags.ACTION_STARTED);
+            hash.mix(action.extension);
+            hash.mix(action.marker);
         }
 
         for (byte ownerSelector : this.ownerSelectors) {
-            hash = HASH_MULTIPLIER * hash + (ownerSelector & BYTE_MASK);
+            hash.mix(ownerSelector & BYTE_MASK);
         }
 
-        return hash;
+        return hash.getValue();
     }
 
     /**

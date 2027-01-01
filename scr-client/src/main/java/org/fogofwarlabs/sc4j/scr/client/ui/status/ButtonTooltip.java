@@ -153,8 +153,8 @@ public final class ButtonTooltip {
             case UPGRADE -> {
                 int current = StatusPanel.getUpgradeLevel(view, owner, value);
 
-                minerals = upgrades.getMineralCost(value) + upgrades.getMineralCostFactor(value) * current;
-                gas      = upgrades.getGasCost(value) + upgrades.getGasCostFactor(value) * current;
+                minerals = upgrades.getMineralCost(value, current);
+                gas      = upgrades.getGasCost(value, current);
 
                 if (upgrades.getMaximumLevel(value) > 1) {
                     level = current + 1;

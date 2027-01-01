@@ -13,28 +13,9 @@ import java.io.IOException;
 import java.util.List;
 
 /**
- * Holds a network of the room tests that lists no game and opens no socket. The test extension ({@link ScrRoomTestExtension}) creates
- * session rules for a network of engine sessions only.
+ * Holds a network of the room tests without a Beacon.Link session that lists no game and opens no socket.
  */
 final class ScrRoomTestProvider implements NetworkProvider {
-    private final boolean engineSessions;
-
-    /**
-     * Creates a {@link ScrRoomTestProvider} instance.
-     *
-     * @param engineSessions {@code true} if the test extension creates session rules for the network, {@code false} otherwise
-     */
-    ScrRoomTestProvider(boolean engineSessions) {
-        this.engineSessions = engineSessions;
-    }
-
-    /**
-     * @return {@code true} if the test extension creates session rules for the network, {@code false} otherwise
-     */
-    boolean hasEngineSessions() {
-        return this.engineSessions;
-    }
-
     /**
      * Lists the games found on the network, except the one this client hosts.
      *

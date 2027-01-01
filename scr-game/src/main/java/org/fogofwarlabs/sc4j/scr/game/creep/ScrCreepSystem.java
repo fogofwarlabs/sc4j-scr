@@ -95,8 +95,8 @@ public final class ScrCreepSystem implements GameSystem, StateHashContributor, S
     /**
      * Mixes this part of the simulation state into the hash, as the pass of a scope holds it.
      * <p>
-     * Mixes whether the creep field is installed and its shared state ({@link CreepField#computeStateHash}), then whether the creep recession
-     * is installed and its state ({@link CreepRecession#computeStateHash}).
+     * Mixes whether the creep field is installed and its shared state ({@link CreepField#contributeStateHash}), then whether the creep recession
+     * is installed and its state ({@link CreepRecession#contributeStateHash}).
      *
      * @param hash  the hash being computed
      * @param scope the scope of the pass, {@link StateScope#SHARED} for the shared state hash or {@link StateScope#MACHINE} for the full one
@@ -109,13 +109,13 @@ public final class ScrCreepSystem implements GameSystem, StateHashContributor, S
         hash.mixBoolean(creepField != null);
 
         if (creepField != null) {
-            hash.mix(creepField.computeStateHash(0));
+            creepField.contributeStateHash(hash);
         }
 
         hash.mixBoolean(creepRecession != null);
 
         if (creepRecession != null) {
-            hash.mix(creepRecession.computeStateHash(0));
+            creepRecession.contributeStateHash(hash);
         }
     }
 

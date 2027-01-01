@@ -7,8 +7,8 @@ import org.fogofwarlabs.sc4j.engine.trigger.TriggerSystem;
 import org.fogofwarlabs.sc4j.scr.core.GameSettings;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkSection;
-import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplaySettings;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerDeparture;
+import org.fogofwarlabs.sc4j.scr.game.player.PlayerScores;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.presentation.MessageLines;
 import org.fogofwarlabs.sc4j.scr.game.replay.ReplayFrameRunner;
@@ -60,6 +60,44 @@ public final class ScrTriggerSystem implements TriggerSystem, TickPhase {
          * @param amount        the action DWORD
          */
         void setExtendedDeaths(int playerOperand, int unitOperand, int modifier, int amount);
+
+        /**
+         * Sets the masked bits of a DWORD selected by already encoded operands: reads the DWORD, applies the modifier to its masked bits and the
+         * masked amount and stores the result with the unmasked bits it read.
+         *
+         * @param playerOperand the encoded address index, not a player selector
+         * @param unitOperand   the unsigned unit WORD
+         * @param modifier      the encoded action modifier
+         * @param amount        the action DWORD
+         * @param mask          the mask
+         */
+        default void setMaskedExtendedDeaths(int playerOperand, int unitOperand, int modifier, int amount, int mask) {
+            int previous = this.readExtendedDeaths(playerOperand, unitOperand);
+
+            this.setExtendedDeaths(playerOperand, unitOperand, TriggerModifiers.SET_TO, PlayerScores.modifyMasked(previous, modifier, amount, mask));
+        }
+
+        /**
+         * Reads a DWORD that the trigger system uses itself, not as a Deaths condition: the read does not count as the last trigger read.
+         *
+         * @param playerOperand the encoded address index, not a player selector
+         * @param unitOperand   the unsigned unit WORD
+         * @return all bits of the selected DWORD
+         */
+        default int readTriggerState(int playerOperand, int unitOperand) {
+            return this.readExtendedDeaths(playerOperand, unitOperand);
+        }
+
+        /**
+         * Stores a DWORD that the trigger system uses itself, not as a Set Deaths action: the write does not count as the last trigger write.
+         *
+         * @param playerOperand the encoded address index, not a player selector
+         * @param unitOperand   the unsigned unit WORD
+         * @param value         the DWORD
+         */
+        default void writeTriggerState(int playerOperand, int unitOperand, int value) {
+            this.setExtendedDeaths(playerOperand, unitOperand, TriggerModifiers.SET_TO, value);
+        }
     }
 
     /**
@@ -117,10 +155,11 @@ public final class ScrTriggerSystem implements TriggerSystem, TickPhase {
     /**
      * Applies trigger evaluation with the world that trigger results act on.
      * <p>
-     * Both modes share the scheduling and evaluation; a live game ({@code replayMode == 0}) first runs the victory countdown (see
-     * {@link ScrTriggerContext#getOutcomeDisplay()}), and the local player then receives the presentation output of Play WAV, which
-     * is skipped while replaying. The presentation queue {@link ScrTriggerContext#getEvents()} and the due outcome screen are cleared first.
-     * Earlier timer, action and player mutations remain if an owner fails; evaluation does not roll them back.
+     * Both modes share the scheduling and evaluation. The result cheats set the pass result of the local player of the session
+     * ({@link ScrTriggerContext#getSessionPlayer()}), and no result while a replay without a human plays. A live game ({@code replayMode == 0}) first
+     * runs the victory countdown (see {@link ScrTriggerContext#getOutcomeDisplay()}), and the local player then receives the presentation output
+     * of Play WAV, which is skipped while replaying. The presentation queue {@link ScrTriggerContext#getEvents()} and the due outcome screen are
+     * cleared first. Earlier timer, action and player mutations remain if an owner fails; evaluation does not roll them back.
      * <p>
      * A plugin's request of Pause Game or Unpause Game ({@link ScrTriggerContext#requestPauseGame()}) runs after the clocks of the step and before
      * its triggers; a step that the Pause command keeps from running drops it.
@@ -156,7 +195,6 @@ public final class ScrTriggerSystem implements TriggerSystem, TickPhase {
             updateVictoryCountdown(context);
         }
 
-        context.replayObservation = replayMode != 0;
         context.world             = world;
         context.instructionLimit  = instructionLimit;
         context.waitFrameDuration = frameDuration;
@@ -227,8 +265,10 @@ public final class ScrTriggerSystem implements TriggerSystem, TickPhase {
         context.passRunning = true;
 
         try {
-            for (int player = context.getNextActivePlayer(ScrTriggerContext.WALK_START); player < PlayerTable.PLAYABLE_PLAYER_SLOTS;
-                 player = context.getNextActivePlayer(player)) {
+            for (int position = context.getNextWalkPosition(ScrTriggerContext.WALK_START); position < PlayerTable.PLAYABLE_PLAYER_SLOTS;
+                 position = context.getNextWalkPosition(position)) {
+                int player = context.getWalkPlayer(position);
+
                 context.currentPlayer            = player;
                 context.currentPlayerInitialized = true;
 
@@ -263,30 +303,21 @@ public final class ScrTriggerSystem implements TriggerSystem, TickPhase {
             // The cheat flags are read at the time of the pass; the Cheat command stores them, which the world keeps in
             // MapVisibility.
             int flags = world != null && world.getFrame() != null ? world.getFrame().getVisibility().getCheatFlags() : context.resultFlags;
-            int localPlayer = context.localPlayer;
+            int resultPlayer = context.getSessionPlayer();
+            boolean hasResultPlayer = replayMode == 0 || resultPlayer != PlayerTable.PLAYABLE_PLAYER_SLOTS;
 
-            if (localPlayer == PlayerTable.PLAYABLE_PLAYER_SLOTS && ((flags & CHEAT_RESULTS) != 0 || (flags & GameCheats.STAYING_ALIVE) != 0)) {
-                // Replay observation (local player 8) writes the result byte without a bounds check, so it is the
-                // waiting byte of player 0; only the staying-alive branch checks the index, after reading that byte.
-                int value = applyResultCheats(flags, context.waitingPlayers[0] & BYTE_MASK);
-
-                if ((flags & GameCheats.STAYING_ALIVE) != 0 && value >= TriggerPlayerResults.DEFEAT) {
-                    throw Exceptions.newUnsupportedOperationException("Trigger result flags cannot clear a result for an observing local player.");
-                }
-
-                context.waitingPlayers[0] = (byte) value;
-            } else if ((flags & CHEAT_RESULTS) != 0 || (flags & GameCheats.STAYING_ALIVE) != 0) {
-                if (localPlayer < 0 || localPlayer >= PlayerTable.PLAYABLE_PLAYER_SLOTS) {
+            if (hasResultPlayer && ((flags & CHEAT_RESULTS) != 0 || (flags & GameCheats.STAYING_ALIVE) != 0)) {
+                if (resultPlayer < 0 || resultPlayer >= PlayerTable.PLAYABLE_PLAYER_SLOTS) {
                     throw Exceptions.newUnsupportedOperationException("Native trigger result flags address an unrepresented local player.");
                 }
 
-                int value = applyResultCheats(flags, context.getPlayerResult(localPlayer));
+                int value = applyResultCheats(flags, context.getPlayerResult(resultPlayer));
 
                 if ((flags & GameCheats.STAYING_ALIVE) != 0 && value >= TriggerPlayerResults.DEFEAT) {
                     value = TriggerPlayerResults.NONE;
                 }
 
-                context.setPlayerResult(localPlayer, value);
+                context.setPlayerResult(resultPlayer, value);
             }
         }
 
@@ -301,11 +332,11 @@ public final class ScrTriggerSystem implements TriggerSystem, TickPhase {
     }
 
     /**
-     * Applies the result cheats to the local player's result: There Is No Cow Level makes it victory, otherwise Game Over
+     * Applies the result cheats to a player's result: There Is No Cow Level makes it victory, otherwise Game Over
      * Man makes it defeat.
      *
      * @param flags  the cheat flags
-     * @param result the local player's result
+     * @param result the player's result
      * @return the result after the cheats
      */
     private static int applyResultCheats(int flags, int result) {
@@ -343,7 +374,7 @@ public final class ScrTriggerSystem implements TriggerSystem, TickPhase {
             return;
         }
 
-        int localPlayer = context.localPlayer;
+        int localPlayer = context.getLocalPlayer();
 
         if (localPlayer < 0 || localPlayer >= PlayerTable.PLAYABLE_PLAYER_SLOTS) {
             for (int player = 0; player < PlayerTable.PLAYABLE_PLAYER_SLOTS; player++) {
@@ -368,10 +399,10 @@ public final class ScrTriggerSystem implements TriggerSystem, TickPhase {
 
     /**
      * Propagates the pass results: a result of at least victory for an active player defeats the other active players without a result (the local
-     * player also reloads the victory countdown WORD); when every initially active player won, all draw. Results are then committed only to players
-     * without a victory state, with a world through its player departure ({@link PlayerDeparture#commitVictoryState}: the outcome of the game decides
-     * each new victory state and the simulation plugins hear it), and a new defeat removes the player. In a multiplayer session the running triggers
-     * of players with a result other than none or secured are discarded.
+     * player of the session also reloads the victory countdown WORD); when every initially active player won, all draw. Results are then committed
+     * only to players without a victory state, with a world through its player departure ({@link PlayerDeparture#commitVictoryState}: the outcome of
+     * the game decides each new victory state and the simulation plugins are called with it), and a new defeat removes the player. In a
+     * multiplayer session the running triggers of players with a result other than none or secured are discarded.
      *
      * @param context          the trigger context
      * @param world            the world that commits the results and whose players a defeat removes, or {@code null} when unavailable
@@ -381,8 +412,10 @@ public final class ScrTriggerSystem implements TriggerSystem, TickPhase {
     private static void propagateResults(@NotNull ScrTriggerContext context, @Nullable Game world, int instructionLimit) {
         boolean winner = false;
 
-        for (int player = context.getNextActivePlayer(ScrTriggerContext.WALK_START); player < PlayerTable.PLAYABLE_PLAYER_SLOTS;
-             player = context.getNextActivePlayer(player)) {
+        for (int position = context.getNextWalkPosition(ScrTriggerContext.WALK_START); position < PlayerTable.PLAYABLE_PLAYER_SLOTS;
+             position = context.getNextWalkPosition(position)) {
+            int player = context.getWalkPlayer(position);
+
             if (context.getPlayerResult(player) >= TriggerPlayerResults.VICTORY) {
                 winner = true;
 
@@ -391,15 +424,17 @@ public final class ScrTriggerSystem implements TriggerSystem, TickPhase {
         }
 
         if (winner) {
-            for (int player = context.getNextActivePlayer(ScrTriggerContext.WALK_START); player < PlayerTable.PLAYABLE_PLAYER_SLOTS;
-                 player = context.getNextActivePlayer(player)) {
+            for (int position = context.getNextWalkPosition(ScrTriggerContext.WALK_START); position < PlayerTable.PLAYABLE_PLAYER_SLOTS;
+                 position = context.getNextWalkPosition(position)) {
+                int player = context.getWalkPlayer(position);
+
                 if (context.getPlayerResult(player) != TriggerPlayerResults.NONE) {
                     continue;
                 }
 
                 context.setPlayerResult(player, TriggerPlayerResults.DEFEAT);
 
-                if (player == context.localPlayer) {
+                if (player == context.getSessionPlayer()) {
                     context.victoryCountdown = ScrTriggerContext.VICTORY_COUNTDOWN_RELOAD;
                 }
             }
@@ -462,13 +497,7 @@ public final class ScrTriggerSystem implements TriggerSystem, TickPhase {
                     continue;
                 }
 
-                ClassicTriggerMirror mirror = context.extendedDeathsMode != 0 ? ClassicTriggerWalkUtils.getMirror(context) : null;
-
-                if (mirror != null) {
-                    mirror.releaseList(player, (ClassicAddressSpace) ExtendedDeathsUtils.getExtendedDeathsOperations(context));
-                }
-
-                context.clearPlayerRecords(player);
+                context.discardPlayerTriggers(player);
             }
         }
     }
@@ -499,6 +528,8 @@ public final class ScrTriggerSystem implements TriggerSystem, TickPhase {
             if (context.isEvaluationStopped()) {
                 return;
             }
+
+            context.notifyTriggerReached(player, recordIndex, 0);
 
             runRecord(context, records[recordIndex], player, recordIndex, null);
         }
@@ -644,7 +675,7 @@ public final class ScrTriggerSystem implements TriggerSystem, TickPhase {
             return;
         }
 
-        if (settings instanceof ReplaySettings replay && replay.getTeamsEnabled() != 0) {
+        if (world.isTeamGame()) {
             world.getInterfaceLink().getMessageLines().markUnrepresentedWrite("the team elimination message");
 
             return;

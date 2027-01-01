@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.client.world;
 
 import org.fogofwarlabs.sc4j.engine.client.camera.Camera;
+import org.fogofwarlabs.sc4j.engine.client.camera.CameraControl;
 import org.fogofwarlabs.sc4j.engine.client.camera.CameraDriver;
 import org.fogofwarlabs.sc4j.engine.client.camera.CameraScroll;
 import org.fogofwarlabs.sc4j.engine.client.camera.scripted.CameraTargetScroll;
@@ -9,6 +10,7 @@ import org.fogofwarlabs.sc4j.engine.client.camera.scripted.SteppedScrollRate;
 import org.fogofwarlabs.sc4j.engine.client.console.ConsoleCommandRegistry;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.input.Key;
+import org.fogofwarlabs.sc4j.engine.simulation.StatePart;
 import org.fogofwarlabs.sc4j.scr.client.debug.CameraCommands;
 import org.fogofwarlabs.sc4j.scr.game.extension.ScrCameraInput;
 import org.jetbrains.annotations.NotNull;
@@ -113,6 +115,8 @@ public final class ScrCameraDriver implements CameraDriver {
     private final @NotNull CameraScroll scroll;
     private final @NotNull CameraTargetScroll centerView;
 
+    private final @NotNull StarScroll starScroll;
+
     /**
      * Creates a {@link ScrCameraDriver} instance with no scroll running.
      *
@@ -131,6 +135,8 @@ public final class ScrCameraDriver implements CameraDriver {
         this.rate       = new SteppedScrollRate(steps);
         this.scroll     = new CameraScroll(EDGE_WIDTH, this.rate);
         this.centerView = new CameraTargetScroll(CENTER_VIEW_ALIGNMENT, CENTER_VIEW_SPEED, steps);
+
+        this.starScroll = new StarScroll(viewport.getInterfaceWidth(), GameViewport.INTERFACE_HEIGHT);
     }
 
     /**
@@ -155,6 +161,13 @@ public final class ScrCameraDriver implements CameraDriver {
     @Override
     public int getScrollEdgeY() {
         return this.scroll.getEdgeY();
+    }
+
+    /**
+     * @return the scroll offsets of the star background, which follow the scroll steps and jumps of the camera
+     */
+    public @NotNull StarScroll getStarScroll() {
+        return this.starScroll;
     }
 
     /**
@@ -187,6 +200,21 @@ public final class ScrCameraDriver implements CameraDriver {
      */
     @Override
     public void updateTick(float pointerX, float pointerY, boolean dragging) {
+        this.followJumps();
+        this.scrollTick(pointerX, pointerY);
+
+        GameScreenCamera view = GameScreenCamera.ofPlayView(this.host.getClientCamera(), this.viewport);
+
+        this.starScroll.step((int) view.getX(), (int) view.getY());
+    }
+
+    /**
+     * Moves the camera by the scroll of one interface tick: the Center View scroll while one runs, else the edge and key scroll.
+     *
+     * @param pointerX the logical column of the pointer, negative without pointer
+     * @param pointerY the logical row of the pointer
+     */
+    private void scrollTick(float pointerX, float pointerY) {
         if (this.centerView.isActive()) {
             this.scroll.clearEdge();
 
@@ -241,14 +269,27 @@ public final class ScrCameraDriver implements CameraDriver {
     }
 
     /**
-     * Registers the camera's slash commands in a registry.
+     * Registers the camera's slash commands in a registry. A command moves the camera only while the game does not block the camera hotkeys.
      *
      * @param registry the registry of the client's commands
      */
     @Override
     public void registerCommands(@NotNull ConsoleCommandRegistry registry) {
-        new org.fogofwarlabs.sc4j.engine.client.camera.CameraCommands(this.getCamera(), this.scroll).register(registry);
+        Camera camera = this.getCamera();
+        CameraControl jumpCamera = new LockableCameraControl(camera, () -> this.host.isCameraInputBlocked(ScrCameraInput.HOTKEYS));
+
+        new org.fogofwarlabs.sc4j.engine.client.camera.CameraCommands(camera, jumpCamera, this.scroll).register(registry);
         CameraCommands.register(registry, this.commandTarget);
+    }
+
+    /**
+     * Scrolls the star background for what moved the camera besides the scroll steps: a jump, the start of a game, a drag or a zoom.
+     */
+    public void followJumps() {
+        GameScreenCamera view = GameScreenCamera.ofPlayView(this.host.getClientCamera(), this.viewport);
+
+        this.starScroll.setViewSize(this.viewport.getInterfaceWidth(), GameViewport.INTERFACE_HEIGHT);
+        this.starScroll.jump((int) view.getX(), (int) view.getY());
     }
 
     /**
@@ -277,5 +318,25 @@ public final class ScrCameraDriver implements CameraDriver {
     public void reset() {
         this.centerView.reset();
         this.scroll.reset();
+    }
+
+    /**
+     * Saves the current values, between two ticks.
+     * <p>
+     * Saves the edge and key scroll, the Center View scroll with its arrival callback and the scroll of the star background.
+     *
+     * @return the saved values
+     */
+    @Override
+    public StatePart.@NotNull SavedValues saveValues() {
+        StatePart.SavedValues edge = this.scroll.saveValues();
+        StatePart.SavedValues target = this.centerView.saveValues();
+        StatePart.SavedValues stars = this.starScroll.saveValues();
+
+        return () -> {
+            edge.restore();
+            target.restore();
+            stars.restore();
+        };
     }
 }

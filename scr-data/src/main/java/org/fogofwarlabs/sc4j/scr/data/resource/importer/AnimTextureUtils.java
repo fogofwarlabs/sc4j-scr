@@ -9,7 +9,6 @@ import org.fogofwarlabs.sc4j.engine.resource.texel.TexelFormat;
 import org.fogofwarlabs.sc4j.scr.data.format.image.AnimFile;
 import org.fogofwarlabs.sc4j.scr.data.format.image.DdsFile;
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
 import java.util.ArrayList;
@@ -90,21 +89,6 @@ public final class AnimTextureUtils {
         return createSheet(file, (texture, level) -> ByteContent.ofResource(files, path, texture.getLevelOffset(level), texture.getLevelSize(level)));
     }
 
-    /**
-     * Returns the engine block compression of a DDS format.
-     *
-     * @param format the DDS format
-     * @return the block-compressed texel format, or {@code null} for an uncompressed format
-     */
-    public static @Nullable TexelFormat toTexelFormat(DdsFile.@NotNull Format format) {
-        return switch (format) {
-            case DXT1 -> TexelFormat.BC1;
-            case DXT3 -> TexelFormat.BC2;
-            case DXT5 -> TexelFormat.BC3;
-            case RGB32, RGB24 -> null;
-        };
-    }
-
     private static @NotNull SpriteSheet createSheet(@NotNull AnimFile file, @NotNull LevelContents contents) throws IOException {
         if (file.getEntryCount() != 1 || file.getEntry(0).isReference() || file.getScale() < 1 || UNIT_SCALE % file.getScale() != 0) {
             throw Exceptions.newIOException("Not a single-entry HD anim of scale 1, 2 or 4: {0} entries, scale {1}",
@@ -137,9 +121,9 @@ public final class AnimTextureUtils {
         layers.values().removeIf(layer -> !hasSameAspectRatio(layer.getStorage(), atlas));
 
         try {
-            SpriteLayout.Builder layout = SpriteLayout.builder(entry.getWidth(), entry.getHeight(), atlasWidth, atlasHeight)
-                                                      .setUnitsPerPixel(UNIT_SCALE)
-                                                      .setAnchor(entry.getWidth() / HALF_DIVISOR, entry.getHeight() / HALF_DIVISOR);
+            SpriteLayout.Builder layout = new SpriteLayout.Builder(entry.getWidth(), entry.getHeight(), atlasWidth, atlasHeight)
+                    .setUnitsPerPixel(UNIT_SCALE)
+                    .setAnchor(entry.getWidth() / HALF_DIVISOR, entry.getHeight() / HALF_DIVISOR);
 
             for (int frame = 0; frame < entry.getFrameCount(); frame++) {
                 int atlasX = Math.min(entry.getFrameX(frame), atlasWidth);
@@ -163,7 +147,7 @@ public final class AnimTextureUtils {
     }
 
     private static @NotNull BlockStorage createStorage(@NotNull DdsFile texture, @NotNull String layerName, @NotNull LevelContents contents) throws IOException {
-        TexelFormat format = toTexelFormat(texture.getFormat());
+        TexelFormat format = texture.getFormat().findTexelFormat();
 
         if (format == null) {
             throw Exceptions.newIOException("The HD anim layer {0} is not block-compressed: {1}", layerName, texture.getFormat());

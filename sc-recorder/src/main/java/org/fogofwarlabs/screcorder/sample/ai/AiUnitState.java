@@ -1,7 +1,7 @@
 package org.fogofwarlabs.screcorder.sample.ai;
 
 /**
- * Stores immutable unit AI state with logical target slots and process-specific AI record addresses.
+ * Stores immutable unit AI state with logical target slots and AI record addresses as offsets from the module base.
  */
 public final class AiUnitState {
     private final int id;

@@ -11,6 +11,7 @@ import org.fogofwarlabs.sc4j.scr.game.order.UnitSelection;
 import org.fogofwarlabs.sc4j.scr.game.sprite.Sprite;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
+import org.fogofwarlabs.sc4j.scr.game.unit.UnitEnergy;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitQueries;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitStatusFlags;
 import org.jetbrains.annotations.NotNull;
@@ -160,7 +161,7 @@ public final class UnitTechnology {
             throw Exceptions.newIllegalStateException("A unit without cloaking technology cannot start cloaking: {0}", unit.getUnitId());
         }
 
-        int cost = this.game.requireGameData().getTechTypes().getEnergyCost(technology) << FIXED_POINT_SHIFT;
+        int cost = UnitEnergy.getTechnologyCost(this.game.requireGameData(), technology);
 
         if (!this.game.getUnitEnergy().hasEnergy(unit, cost)) {
             return;

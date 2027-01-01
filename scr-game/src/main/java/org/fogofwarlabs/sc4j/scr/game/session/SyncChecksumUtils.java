@@ -143,7 +143,7 @@ public final class SyncChecksumUtils {
      */
     public static int calculateTileRowHash(@NotNull GameMap map, int row) {
         int width = map.getWidth();
-        int base = Math.floorMod(row, map.getHeight()) * width;
+        int base = findTileRow(map, row) * width;
 
         int hash = 0;
 
@@ -152,6 +152,17 @@ public final class SyncChecksumUtils {
         }
 
         return hash;
+    }
+
+    /**
+     * Finds the tile row a record hashes.
+     *
+     * @param map the map
+     * @param row the row, taken modulo the map height
+     * @return the row inside the map, or {@code 0} for a map without rows
+     */
+    static int findTileRow(@NotNull GameMap map, int row) {
+        return map.getHeight() == 0 ? 0 : Math.floorMod(row, map.getHeight());
     }
 
     /**

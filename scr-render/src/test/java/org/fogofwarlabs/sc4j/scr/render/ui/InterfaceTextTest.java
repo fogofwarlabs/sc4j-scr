@@ -1,9 +1,18 @@
 package org.fogofwarlabs.sc4j.scr.render.ui;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
+import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
+import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
+import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
+import org.fogofwarlabs.sc4j.scr.data.color.ColorTables;
+import org.fogofwarlabs.sc4j.scr.data.format.casc.CascStorage;
+import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
+import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceProvider;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
+import java.io.IOException;
 import java.util.List;
 import java.util.Map;
 import java.util.function.ToDoubleFunction;
@@ -355,5 +364,19 @@ final class InterfaceTextTest {
         Assertions.assertFalse(InterfaceText.isHotkeyString("Latency"));
         Assertions.assertFalse(InterfaceText.isHotkeyString("l\u0004"));
         Assertions.assertFalse(InterfaceText.isHotkeyString(""));
+    }
+
+    @RequiresInstallation
+    @Test
+    void the_text_colors_of_a_new_game_are_the_game_code_colors_in_every_tileset() throws IOException {
+        try (CascStorage storage = CascStorage.open(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
+            ColorTables colors = new ColorTables();
+
+            for (int tileset = 0; tileset < TerrainTileset.TILESET_COUNT; tileset++) {
+                colors.load(ScrResourceProvider.borrow(storage), tileset);
+
+                Assertions.assertArrayEquals(InterfaceText.GAME_CODE_COLORS, colors.copyTextColors(), "tileset " + tileset);
+            }
+        }
     }
 }

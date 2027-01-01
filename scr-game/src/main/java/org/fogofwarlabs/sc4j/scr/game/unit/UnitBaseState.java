@@ -30,7 +30,7 @@ public final class UnitBaseState {
      */
     public static final @NotNull ColumnKey<IntColumn> PATH_COLLISION_FLAGS_COLUMN = ColumnKey.ofInt("pathCollisionFlags", 0, ColumnReset.KEEP);
     /**
-     * The unit pool columns of the base state, in the order the SC:R unit hash mixes them ({@link Unit#computeStateHash(long)}).
+     * The unit pool columns of the base state, in registration order.
      */
     public static final @NotNull List<@NotNull ColumnKey<?>> COLUMNS = List.of(
             UNIT_TYPE_COLUMN, OWNER_COLUMN, STATUS_COLUMN, PATH_COLLISION_FLAGS_COLUMN

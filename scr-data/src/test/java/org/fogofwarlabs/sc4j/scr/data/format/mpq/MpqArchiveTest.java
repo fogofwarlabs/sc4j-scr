@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.data.format.mpq;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.data.test.DataTestResources;
 import org.jetbrains.annotations.NotNull;
@@ -90,7 +91,7 @@ final class MpqArchiveTest {
 
         Assertions.assertNotNull(mapFile, "No map file found.");
 
-        MpqArchive archive = MpqArchive.open(mapFile);
+        MpqArchive archive = MpqArchive.open(LocalFile.of(mapFile));
         byte[] scenarioChk = archive.readFile(SCENARIO_CHK_NAME);
 
         Assertions.assertTrue(isValidChk(scenarioChk), "The scenario.chk is not valid: " + mapFile);
@@ -107,7 +108,7 @@ final class MpqArchiveTest {
 
         Files.copy(mapFiles.getFirst(), mapFile, StandardCopyOption.COPY_ATTRIBUTES);
 
-        MpqArchive archive = MpqArchive.open(mapFile);
+        MpqArchive archive = MpqArchive.open(LocalFile.of(mapFile));
         byte[] scenarioChk = archive.readFile(SCENARIO_CHK_NAME);
 
         Files.move(mapFile, movedFile);
@@ -132,7 +133,7 @@ final class MpqArchiveTest {
 
         Assertions.assertNotNull(mapFile, "No map file found.");
 
-        MpqArchive archive = MpqArchive.open(mapFile);
+        MpqArchive archive = MpqArchive.open(LocalFile.of(mapFile));
         byte[] backslashContent = archive.readFile(SCENARIO_CHK_NAME);
         byte[] slashContent = archive.readFile("STAREDIT/SCENARIO.CHK");
 
@@ -152,7 +153,7 @@ final class MpqArchiveTest {
 
         for (Path mapFile : mapFiles) {
             try {
-                MpqArchive archive = MpqArchive.open(mapFile);
+                MpqArchive archive = MpqArchive.open(LocalFile.of(mapFile));
                 byte[] scenarioChk = archive.readFile(SCENARIO_CHK_NAME);
 
                 if (isValidChk(scenarioChk)) {

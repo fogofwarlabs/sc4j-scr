@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.path;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.jetbrains.annotations.NotNull;
@@ -88,10 +89,6 @@ public final class PathPool {
      * The mask of one WORD of a packed position.
      */
     private static final int WORD_MASK = 0xFFFF;
-    /**
-     * The multiplier of the diagnostic state hash.
-     */
-    private static final int HASH_MULTIPLIER = 31;
 
     private final int @NotNull [] sourcePositionOrFreeLink;
     private final int @NotNull [] waypointPositionOrId;
@@ -720,35 +717,32 @@ public final class PathPool {
     }
 
     /**
-     * Adds the free head, the header fields of every record and the route cells to a diagnostic hash.
+     * Mixes the free head, the header fields of every record and the route cells into the state hash.
      *
-     * @param hash the previous hash
-     * @return the updated hash
+     * @param hash the hash being computed
      */
-    public int computeStateHash(int hash) {
-        hash = HASH_MULTIPLIER * hash + this.firstFreeIndex;
+    public void contributeStateHash(@NotNull StateHash hash) {
+        hash.mix(this.firstFreeIndex);
 
         for (int recordIndex = 0; recordIndex < RECORD_COUNT; recordIndex++) {
-            hash = HASH_MULTIPLIER * hash + this.sourcePositionOrFreeLink[recordIndex];
-            hash = HASH_MULTIPLIER * hash + this.waypointPositionOrId[recordIndex];
-            hash = HASH_MULTIPLIER * hash + this.destinations[recordIndex];
-            hash = HASH_MULTIPLIER * hash + this.creationFrames[recordIndex];
-            hash = HASH_MULTIPLIER * hash + this.savedSpeeds[recordIndex];
-            hash = HASH_MULTIPLIER * hash + this.lastCollisionHandles[recordIndex];
-            hash = HASH_MULTIPLIER * hash + this.slideDirections[recordIndex];
-            hash = HASH_MULTIPLIER * hash + this.flags[recordIndex];
-            hash = HASH_MULTIPLIER * hash + this.timers[recordIndex];
-            hash = HASH_MULTIPLIER * hash + this.fullRegionCounts[recordIndex];
-            hash = HASH_MULTIPLIER * hash + this.regionCounts[recordIndex];
-            hash = HASH_MULTIPLIER * hash + this.regionIndices[recordIndex];
-            hash = HASH_MULTIPLIER * hash + this.waypointCounts[recordIndex];
-            hash = HASH_MULTIPLIER * hash + this.waypointIndices[recordIndex];
+            hash.mix(this.sourcePositionOrFreeLink[recordIndex]);
+            hash.mix(this.waypointPositionOrId[recordIndex]);
+            hash.mix(this.destinations[recordIndex]);
+            hash.mix(this.creationFrames[recordIndex]);
+            hash.mix(this.savedSpeeds[recordIndex]);
+            hash.mix(this.lastCollisionHandles[recordIndex]);
+            hash.mix(this.slideDirections[recordIndex]);
+            hash.mix(this.flags[recordIndex]);
+            hash.mix(this.timers[recordIndex]);
+            hash.mix(this.fullRegionCounts[recordIndex]);
+            hash.mix(this.regionCounts[recordIndex]);
+            hash.mix(this.regionIndices[recordIndex]);
+            hash.mix(this.waypointCounts[recordIndex]);
+            hash.mix(this.waypointIndices[recordIndex]);
         }
 
         for (short cell : this.routeCells) {
-            hash = HASH_MULTIPLIER * hash + cell;
+            hash.mix(cell);
         }
-
-        return hash;
     }
 }

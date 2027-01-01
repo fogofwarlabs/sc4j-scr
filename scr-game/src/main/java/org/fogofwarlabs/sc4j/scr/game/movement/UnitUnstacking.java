@@ -1,6 +1,5 @@
 package org.fogofwarlabs.sc4j.scr.game.movement;
 
-import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
 import org.fogofwarlabs.sc4j.scr.game.path.PathObstacleCollector;
 import org.fogofwarlabs.sc4j.scr.game.path.PathPool;
@@ -281,8 +280,8 @@ public final class UnitUnstacking {
         int unitType = unit.getUnitId();
 
         return horizontal >= unitTypes.getDimensionLeft(unitType) && vertical >= unitTypes.getDimensionUp(unitType) &&
-               horizontal + unitTypes.getDimensionRight(unitType) < game.getMap().getWidth() * TerrainTileset.TILE_SIZE &&
-               vertical + unitTypes.getDimensionDown(unitType) < game.getMap().getHeight() * TerrainTileset.TILE_SIZE;
+               horizontal + unitTypes.getDimensionRight(unitType) < game.getMap().getPixelWidth() &&
+               vertical + unitTypes.getDimensionDown(unitType) < game.getMap().getPixelHeight();
     }
 
 
@@ -410,10 +409,10 @@ public final class UnitUnstacking {
         int unitType = unit.getUnitId();
 
         destinationX = Math.max(unitTypes.getDimensionLeft(unitType),
-                                Math.min(game.getMap().getWidth() * TerrainTileset.TILE_SIZE - 1 - unitTypes.getDimensionRight(unitType),
+                                Math.min(game.getMap().getPixelWidth() - 1 - unitTypes.getDimensionRight(unitType),
                                          destinationX));
         destinationY = Math.max(unitTypes.getDimensionUp(unitType),
-                                Math.min(game.getMap().getHeight() * TerrainTileset.TILE_SIZE - (UnitPositioning.MAP_BOTTOM_MARGIN + 1) -
+                                Math.min(game.getMap().getPixelHeight() - (UnitPositioning.MAP_BOTTOM_MARGIN + 1) -
                                          unitTypes.getDimensionDown(unitType),
                                          destinationY));
 

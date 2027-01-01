@@ -8,19 +8,21 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Locale;
+import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 /**
- * Shows the composition of the window's input method ({@link TextInputMethod}), which the client hands on as input events to the widget hooks
- * of a dialog's text input edit control ({@link EditControl#handleCompositionChanged}) or to the chat prompt ({@link #handleComposition}), in
- * the focused edit the way the game does: each composition update takes back the previous composition with caret movement and deletion keys
- * and types the new text through the input sink; a composition with clauses then moves the caret back to its cursor, one without clauses
- * leaves the caret after its text. A refused character rolls the update back and cancels the composition. It also names the input language of
- * the edit control's language mark. Without a bound input method text input stays off and the input language is {@code 0}.
+ * Shows the composition of the window's input method ({@link TextInputMethod}) in the edit text that takes it, the way the game does: each
+ * composition update takes back the previous composition with caret movement and deletion keys and types the new text through the client's
+ * input route; a composition with clauses then moves the caret back to its cursor, one without clauses leaves the caret after its text. A
+ * refused character rolls the update back and cancels the composition. It also names the input language of the edit control's language mark.
  * <p>
- * The edit controls and the chat prompt report whether one of them takes text ({@link #setTextInput}); the engine client turns the window's
- * input method on while a dialog's text input control or the chat prompt (through the open dialogs or the scene) takes text, and off otherwise.
+ * The composition belongs to one edit text: the text of a dialog's text input control ({@link EditControl}) or the chat line. The engine client
+ * routes a composition to the layer or scene that takes text and turns the window's input method on while there is one. A composition that
+ * reaches another edit text starts there, and {@link #endComposition(EditText)} ends it when its edit text loses the text input; the composed
+ * characters stay as typed text.
  */
-public final class InputMethod implements CompositionState {
+public final class InputMethod {
     private static final int INPUT_JAPANESE = 1;
     private static final int INPUT_KOREAN = 2;
     private static final int INPUT_CHINESE_TRADITIONAL = 3;
@@ -33,91 +35,6 @@ public final class InputMethod implements CompositionState {
      * The country of traditional Chinese input ({@code zh-TW}).
      */
     private static final @NotNull String TRADITIONAL_CHINESE_COUNTRY = "TW";
-
-    private static @Nullable InputMethod current;
-
-    /**
-     * Receives the input events the composition sends, in the window input's terms.
-     */
-    public interface Sink {
-        /**
-         * Sends a keyboard event.
-         *
-         * @param event the key press or release
-         */
-        void onKeyEvent(@NotNull InputEvent event);
-
-        /**
-         * Sends a typed code point.
-         *
-         * @param codePoint the typed code point
-         */
-        void onCharacterTyped(int codePoint);
-    }
-
-    /**
-     * Binds the input method of the client window; a window without platform input method binds one that never takes text input. The client
-     * keeps the input method's composition listener and hands the compositions on ({@link #handleComposition}).
-     *
-     * @param method the window's input method
-     * @param sink   where the composition's input events go (the window's key and character paths)
-     * @return the bound input method
-     */
-    public static @NotNull InputMethod install(@NotNull TextInputMethod method, @NotNull Sink sink) {
-        InputMethod binding = new InputMethod(method, sink);
-
-        current = binding;
-
-        return binding;
-    }
-
-    /**
-     * Sets whether an edit control or the chat prompt takes text ({@link #isTakingText}); the composition goes only to text input while it
-     * does. Turning text input off resets the composition state.
-     *
-     * @param enabled whether an edit control or the chat prompt takes text
-     */
-    public static void setTextInput(boolean enabled) {
-        InputMethod binding = current;
-
-        if (binding == null) {
-            return;
-        }
-
-        binding.takingText = enabled;
-
-        if (!enabled) {
-            binding.resetComposition();
-        }
-    }
-
-    /**
-     * @return {@code true} if an edit control or the chat prompt takes text, as the last {@link #setTextInput} call set it for the bound input method, {@code false} otherwise and without a bound input method
-     */
-    public static boolean isTakingText() {
-        InputMethod binding = current;
-
-        return binding != null && binding.takingText;
-    }
-
-    /**
-     * Returns the input-language code of the window's keyboard layout while text input is on and the input method converts to the native
-     * characters: {@code 1} Japanese, {@code 2} Korean, {@code 3} / {@code 4} Chinese, {@code 5} English, {@code 6} Polish, {@code 7} Russian.
-     * The code is {@code 0} while text input is off, without native conversion and for another language.
-     *
-     * @return the input-language code
-     */
-    public static int getInputLanguage() {
-        InputMethod binding = current;
-
-        if (binding == null || !binding.method.isEnabled()) {
-            return 0;
-        }
-
-        Locale locale = binding.method.getCompositionLocale();
-
-        return locale == null ? 0 : getInputLanguage(locale);
-    }
 
     /**
      * Returns the input-language code of a keyboard layout's locale, with {@code 0} for an unsupported language.
@@ -138,118 +55,18 @@ public final class InputMethod implements CompositionState {
     }
 
     /**
-     * Records a refused character while a composition update is typing through the input sink.
+     * Supplies the window's input method, or {@code null} while there is no window.
      */
-    public static void rejectInsertion() {
-        InputMethod binding = current;
-
-        if (binding != null && binding.inserting) {
-            binding.rejected = true;
-        }
-    }
+    private final @NotNull Supplier<@Nullable TextInputMethod> method;
+    /**
+     * Receives the key presses, key releases and typed characters of a composition update.
+     */
+    private final @NotNull Consumer<@NotNull InputEvent> sink;
 
     /**
-     * @return the target clause of the shown composition as {start, end, cursor} characters from its start, or {@code null} without a composition
+     * The edit text the composition is shown in, or {@code null} before the first composition.
      */
-    public static int @Nullable [] getCompositionClause() {
-        InputMethod binding = current;
-
-        if (binding == null || !binding.composing || binding.clauseEnd <= binding.clauseStart) {
-            return null;
-        }
-
-        return new int[]{binding.clauseStart, binding.clauseEnd, binding.clauseCursor};
-    }
-
-    /**
-     * Shows an event of the window's composition in the focused edit control while an edit control takes text: a changed composition replaces
-     * the one shown ({@link #showComposition}), committed text stays as typed text ({@link #commitComposition}) and a cancelled composition is
-     * forgotten ({@link #cancelComposition}).
-     *
-     * @param event a {@link InputEvent.Type#COMPOSITION_CHANGED}, {@link InputEvent.Type#COMPOSITION_COMMITTED} or {@link InputEvent.Type#COMPOSITION_CANCELED} event
-     * @return {@code true} if an edit control took the event, {@code false} without a bound input method, while no edit control takes text and for another event
-     */
-    public static boolean handleComposition(@NotNull InputEvent event) {
-        TextComposition composition = event.getComposition();
-
-        return switch (event.getType()) {
-            case COMPOSITION_CHANGED -> composition != null && showComposition(composition);
-            case COMPOSITION_COMMITTED -> commitComposition(event.getText());
-            case COMPOSITION_CANCELED -> cancelComposition();
-            default -> false;
-        };
-    }
-
-    /**
-     * Shows a changed composition in the focused edit control in place of the one shown, while an edit control takes text.
-     *
-     * @param composition the composition; an empty text ends it
-     * @return {@code true} if an edit control took the composition, {@code false} without a bound input method and while no edit control takes text
-     */
-    public static boolean showComposition(@NotNull TextComposition composition) {
-        InputMethod binding = findTakingText();
-
-        if (binding == null) {
-            return false;
-        }
-
-        binding.change(composition);
-
-        return true;
-    }
-
-    /**
-     * Types composed text that is final into the focused edit control in place of the composition shown, while an edit control takes text.
-     *
-     * @param text the final text, possibly empty
-     * @return {@code true} if an edit control took the text, {@code false} without a bound input method and while no edit control takes text
-     */
-    public static boolean commitComposition(@NotNull String text) {
-        InputMethod binding = findTakingText();
-
-        if (binding == null) {
-            return false;
-        }
-
-        binding.commit(text);
-
-        return true;
-    }
-
-    /**
-     * Forgets the composition shown in the focused edit control, while an edit control takes text.
-     *
-     * @return {@code true} if an edit control took the cancel, {@code false} without a bound input method and while no edit control takes text
-     */
-    public static boolean cancelComposition() {
-        InputMethod binding = findTakingText();
-
-        if (binding == null) {
-            return false;
-        }
-
-        binding.resetComposition();
-
-        return true;
-    }
-
-    /**
-     * @return the bound input method while an edit control takes text, else {@code null}
-     */
-    private static @Nullable InputMethod findTakingText() {
-        InputMethod binding = current;
-
-        return binding != null && binding.takingText ? binding : null;
-    }
-
-
-    private final @NotNull TextInputMethod method;
-    private final @NotNull Sink sink;
-
-    /**
-     * Whether an edit control takes text ({@link #setTextInput}).
-     */
-    private boolean takingText;
+    private @Nullable EditText target;
 
     /**
      * The shown composition length to delete during the next update.
@@ -286,14 +103,15 @@ public final class InputMethod implements CompositionState {
     /**
      * Creates an {@link InputMethod} instance without composition.
      *
-     * @param method the window's input method
-     * @param sink   where the composition's input events go
+     * @param method supplies the window's input method, or {@code null} while there is no window
+     * @param sink   receives the key presses, key releases and typed characters of a composition update, which it routes as the window's own to the
+     *               edit text that takes text
      */
-    private InputMethod(@NotNull TextInputMethod method, @NotNull Sink sink) {
+    public InputMethod(@NotNull Supplier<@Nullable TextInputMethod> method, @NotNull Consumer<@NotNull InputEvent> sink) {
         this.method = method;
         this.sink   = sink;
 
-        this.takingText = false;
+        this.target = null;
 
         this.compositionLength = 0;
         this.composing         = false;
@@ -308,47 +126,124 @@ public final class InputMethod implements CompositionState {
     }
 
     /**
-     * Tells whether a composition is shown in the focused text input. The window's input method then takes the caret keys that move within the
+     * Returns the input-language code of the window's keyboard layout while text input is on and the input method converts to the native
+     * characters: {@code 1} Japanese, {@code 2} Korean, {@code 3} / {@code 4} Chinese, {@code 5} English, {@code 6} Polish, {@code 7} Russian.
+     * The code is {@code 0} without a window, while text input is off, without native conversion and for another language.
+     *
+     * @return the input-language code
+     */
+    public int getInputLanguage() {
+        TextInputMethod current = this.method.get();
+
+        if (current == null || !current.isEnabled()) {
+            return 0;
+        }
+
+        Locale locale = current.findCompositionLocale();
+
+        return locale == null ? 0 : getInputLanguage(locale);
+    }
+
+    /**
+     * Returns whether a composition is shown in an edit text. The window's input method then takes the caret keys that move within the
      * composition.
      * <p>
-     * The focused text input is an edit control or the chat prompt. The key presses that a composition update sends through the input sink come
-     * while no composition is shown.
+     * The key presses that a composition update sends come while no composition is shown.
      *
-     * @return {@code true} if a composition is shown, {@code false} otherwise
+     * @param edit the edit text
+     * @return {@code true} if a composition is shown in the edit text, {@code false} otherwise
      */
-    @Override
-    public boolean isComposing() {
-        return this.takingText && this.composing;
+    public boolean isComposing(@NotNull EditText edit) {
+        return this.composing && this.target == edit;
+    }
+
+    /**
+     * @param edit the edit text
+     * @return the target clause of the composition shown in the edit text as {start, end, cursor} characters from the composition's start, or {@code null} without a composition or clause
+     */
+    public int @Nullable [] getCompositionClause(@NotNull EditText edit) {
+        if (!this.isComposing(edit) || this.clauseEnd <= this.clauseStart) {
+            return null;
+        }
+
+        return new int[]{this.clauseStart, this.clauseEnd, this.clauseCursor};
     }
 
 
     /**
-     * Types composed text that is final: the edit control takes it as typed text.
-     *
-     * @param text the result text, possibly empty
+     * Records that the edit text refused a character of a composition update; a refusal outside an update changes nothing.
      */
-    private void commit(@NotNull String text) {
-        try {
-            this.update(text, null);
-        } catch (RuntimeException exception) {
-            this.resetComposition();
+    public void rejectInsertion() {
+        if (this.inserting) {
+            this.rejected = true;
         }
     }
 
     /**
-     * Shows a changed composition in place of the previous one.
+     * Shows an event of the window's composition in the edit text that takes text: a changed composition replaces the one shown
+     * ({@link #showComposition}), committed text stays as typed text ({@link #commitComposition}) and a cancelled composition ends
+     * ({@link #endComposition(EditText)}).
      *
+     * @param edit  the edit text
+     * @param event the event
+     * @return {@code true} if the event is a composition event, {@code false} otherwise
+     */
+    public boolean handleComposition(@NotNull EditText edit, @NotNull InputEvent event) {
+        TextComposition composition = event.findComposition();
+
+        switch (event.getType()) {
+            case COMPOSITION_CHANGED -> {
+                if (composition == null) {
+                    return false;
+                }
+
+                this.showComposition(edit, composition);
+            }
+            case COMPOSITION_COMMITTED -> this.commitComposition(edit, event.getText());
+            case COMPOSITION_CANCELLED -> this.endComposition(edit);
+            default -> {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * Shows a changed composition in the edit text that takes text, in place of the one shown.
+     *
+     * @param edit        the edit text
      * @param composition the composition; an empty text ends it
      */
-    private void change(@NotNull TextComposition composition) {
-        try {
-            this.update(composition.getText(), composition);
-        } catch (RuntimeException exception) {
-            this.resetComposition();
+    public void showComposition(@NotNull EditText edit, @NotNull TextComposition composition) {
+        this.replaceComposition(edit, composition.getText(), composition);
+    }
+
+    /**
+     * Types composed text that is final into the edit text that takes text, in place of the composition shown.
+     *
+     * @param edit the edit text
+     * @param text the final text, possibly empty
+     */
+    public void commitComposition(@NotNull EditText edit, @NotNull String text) {
+        this.replaceComposition(edit, text, null);
+    }
+
+    /**
+     * Ends the composition shown in an edit text, whose characters stay as typed text; a composition of another edit text continues.
+     *
+     * @param edit the edit text
+     */
+    public void endComposition(@NotNull EditText edit) {
+        if (this.target == edit) {
+            this.endComposition();
         }
     }
 
-    private void resetComposition() {
+    /**
+     * Ends the composition shown in any edit text, whose characters stay as typed text.
+     */
+    public void endComposition() {
         this.composing         = false;
         this.compositionLength = 0;
         this.caretMovedLeft    = 0;
@@ -358,7 +253,28 @@ public final class InputMethod implements CompositionState {
     }
 
     /**
-     * Removes the previous composition and types the new text through the input sink. A rejected insertion rolls back typed characters and cancels
+     * Shows a text in an edit text in place of the composition shown there. A composition of another edit text ends first.
+     *
+     * @param edit        the edit text
+     * @param text        the result or the composition text
+     * @param composition the composition, or {@code null} for a result
+     */
+    private void replaceComposition(@NotNull EditText edit, @NotNull String text, @Nullable TextComposition composition) {
+        if (this.target != edit) {
+            this.endComposition();
+
+            this.target = edit;
+        }
+
+        try {
+            this.update(text, composition);
+        } catch (RuntimeException exception) {
+            this.endComposition();
+        }
+    }
+
+    /**
+     * Removes the previous composition and types the new text through the sink. A rejected insertion rolls back typed characters and cancels
      * the composition; an active composition with clauses keeps its target clause and moves the caret to its cursor.
      *
      * @param text        the result or the composition text
@@ -389,7 +305,7 @@ public final class InputMethod implements CompositionState {
         int typed = 0;
 
         for (int index = 0; index < text.length(); index = text.offsetByCodePoints(index, 1)) {
-            this.sink.onCharacterTyped(text.codePointAt(index));
+            this.sink.accept(InputEvent.createCharacterTyped(text.codePointAt(index)));
 
             if (this.rejected) {
                 break;
@@ -412,7 +328,11 @@ public final class InputMethod implements CompositionState {
                 this.pressKey(Key.BACKSPACE);
             }
 
-            this.method.cancelComposition();
+            TextInputMethod current = this.method.get();
+
+            if (current != null) {
+                current.cancelComposition();
+            }
 
             return;
         }
@@ -437,7 +357,7 @@ public final class InputMethod implements CompositionState {
     }
 
     private void pressKey(@NotNull Key key) {
-        this.sink.onKeyEvent(InputEvent.createKey(InputEvent.Type.KEY_PRESSED, key, 0));
-        this.sink.onKeyEvent(InputEvent.createKey(InputEvent.Type.KEY_RELEASED, key, 0));
+        this.sink.accept(InputEvent.createKey(InputEvent.Type.KEY_PRESSED, key, 0));
+        this.sink.accept(InputEvent.createKey(InputEvent.Type.KEY_RELEASED, key, 0));
     }
 }

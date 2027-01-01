@@ -1,25 +1,24 @@
 package org.fogofwarlabs.sc4j.scr.client.glue.lobby;
 
-import org.fogofwarlabs.sc4j.engine.map.storage.RecentMaps;
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
+import org.fogofwarlabs.sc4j.base.file.RecentItems;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.nio.file.Files;
-import java.nio.file.InvalidPathException;
-import java.nio.file.Path;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 
 /**
- * Holds the map files a client hosted last, newest first, for the map drop-down of the create game page: a {@link RecentMaps} list that names
+ * Holds the map files a client hosted last, newest first, for the map drop-down of the create game page: a {@link RecentItems} list that names
  * each map by its path relative to the map folder, the names of its folders and its file joined by {@code /}.
  * <p>
  * The listed files are the names that resolve to a map file below the map folder, each file once. A name with a root (an absolute path), a
  * name that leads out of the map folder and a name whose file is gone or is no map are not listed.
  */
 final class RecentMapFiles {
-    private static final @NotNull String NAME_SEPARATOR = "/";
-    private static final @NotNull String PARENT_FOLDER = "..";
-
     /**
      * Reads the list from its file.
      *
@@ -27,14 +26,14 @@ final class RecentMapFiles {
      * @param mapDirectory the map folder, the root of the map browser
      * @return the read list, kept in the file
      */
-    static @NotNull RecentMapFiles read(@NotNull Path file, @NotNull Path mapDirectory) {
-        return new RecentMapFiles(RecentMaps.read(file), mapDirectory);
+    static @NotNull RecentMapFiles read(@NotNull LocalFile file, @NotNull LocalFolder mapDirectory) {
+        return new RecentMapFiles(RecentItems.read(file), mapDirectory);
     }
 
-    private final @NotNull RecentMaps maps;
-    private final @NotNull Path mapDirectory;
+    private final @NotNull RecentItems maps;
+    private final @NotNull LocalFolder mapDirectory;
 
-    private RecentMapFiles(@NotNull RecentMaps maps, @NotNull Path mapDirectory) {
+    private RecentMapFiles(@NotNull RecentItems maps, @NotNull LocalFolder mapDirectory) {
         this.maps         = maps;
         this.mapDirectory = mapDirectory;
     }
@@ -44,11 +43,11 @@ final class RecentMapFiles {
      *
      * @return the files in a new list
      */
-    @NotNull List<@NotNull Path> getFiles() {
-        List<Path> files = new ArrayList<>();
+    @NotNull List<@NotNull LocalFile> getFiles() {
+        List<LocalFile> files = new ArrayList<>();
 
-        for (String name : this.maps.getMaps()) {
-            Path file = this.resolve(name);
+        for (String name : this.maps.getItems()) {
+            LocalFile file = this.resolve(name);
 
             if (file != null && !files.contains(file)) {
                 files.add(file);
@@ -65,16 +64,16 @@ final class RecentMapFiles {
      * @param files the map files, as the map browser lists them
      * @return the names in the order of the files, in a new list
      */
-    @NotNull List<@NotNull String> getLabels(@NotNull List<@NotNull Path> files) {
+    @NotNull List<@NotNull String> getLabels(@NotNull List<@NotNull LocalFile> files) {
         Map<String, Integer> counts = new HashMap<>();
         List<String> labels = new ArrayList<>();
 
-        for (Path file : files) {
-            counts.merge(String.valueOf(file.getFileName()), 1, Integer::sum);
+        for (LocalFile file : files) {
+            counts.merge(file.getName(), 1, Integer::sum);
         }
 
-        for (Path file : files) {
-            String fileName = String.valueOf(file.getFileName());
+        for (LocalFile file : files) {
+            String fileName = file.getName();
             String name = counts.get(fileName) > 1 ? this.findName(file) : null;
 
             labels.add(name == null ? fileName : name);
@@ -89,7 +88,7 @@ final class RecentMapFiles {
      *
      * @param file the hosted map file, as the map browser lists it
      */
-    void add(@NotNull Path file) {
+    void add(@NotNull LocalFile file) {
         String name = this.findName(file);
 
         if (name != null) {
@@ -101,39 +100,17 @@ final class RecentMapFiles {
      * @param file a map file, as the map browser lists it
      * @return the file's name relative to the map folder, or {@code null} if the file is not below the map folder
      */
-    private @Nullable String findName(@NotNull Path file) {
-        if (!file.startsWith(this.mapDirectory) || file.equals(this.mapDirectory)) {
-            return null;
-        }
-
-        StringJoiner name = new StringJoiner(NAME_SEPARATOR);
-
-        for (Path part : this.mapDirectory.relativize(file)) {
-            name.add(part.toString());
-        }
-
-        return name.toString();
+    private @Nullable String findName(@NotNull LocalFile file) {
+        return this.mapDirectory.findRelativePath(file);
     }
 
     /**
      * @param name a map's name relative to the map folder
      * @return the map file the name names below the map folder, or {@code null} if it names none
      */
-    private @Nullable Path resolve(@NotNull String name) {
-        Path relative;
+    private @Nullable LocalFile resolve(@NotNull String name) {
+        LocalFile file = this.mapDirectory.findFile(name);
 
-        try {
-            relative = Path.of(name).normalize();
-        } catch (InvalidPathException exception) {
-            return null;
-        }
-
-        if (relative.getRoot() != null || relative.startsWith(PARENT_FOLDER)) {
-            return null;
-        }
-
-        Path file = this.mapDirectory.resolve(relative);
-
-        return FileBrowserScreen.isMapFile(file) && Files.isRegularFile(file) ? file : null;
+        return file != null && FileBrowserScreen.isMapFile(file) ? file : null;
     }
 }

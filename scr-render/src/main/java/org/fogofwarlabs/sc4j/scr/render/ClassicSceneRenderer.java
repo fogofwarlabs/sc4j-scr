@@ -2,6 +2,8 @@ package org.fogofwarlabs.sc4j.scr.render;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.client.render.Texture;
+import org.fogofwarlabs.sc4j.scr.data.color.ColorTables;
+import org.fogofwarlabs.sc4j.scr.data.color.SharedColor;
 import org.fogofwarlabs.sc4j.scr.data.format.image.AnimFile;
 import org.fogofwarlabs.sc4j.scr.data.resource.ScrImageSheet;
 import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceProvider;
@@ -10,13 +12,14 @@ import org.jetbrains.annotations.Nullable;
 
 import java.io.Closeable;
 import java.io.IOException;
+import java.util.Arrays;
 import java.util.function.IntFunction;
 import java.util.function.IntUnaryOperator;
 
 /**
  * Draws the scene in the SD graphics with the palette and GRP renderer of {@link WorldRenderer}, by the draw function of each image.
  * <p>
- * Selection circles recolor GRP indices {@code 0..7} with the {@code game/tselect.pcx} group of the relation; health bars use the
+ * Selection circles recolor GRP indices {@code 0..7} with the first color of their circle group ({@link ColorTables}); health bars use the
  * {@code game/thpbar.pcx} colors; the fog of war darkens the world as described by {@link OverlayPass}.
  */
 public final class ClassicSceneRenderer implements SceneRenderer, AutoCloseable {
@@ -60,29 +63,28 @@ public final class ClassicSceneRenderer implements SceneRenderer, AutoCloseable 
     private static final int BYTE_MASK = 0xFF;
 
     /**
-     * The positions of the frame, the relation and the flip in {@link #createTextureKey}.
+     * The positions of the frame, the hallucination and the flip in {@link #createTextureKey}.
      */
     private static final int KEY_FRAME_SHIFT = 16;
-    private static final int KEY_RELATION_SHIFT = 32;
-    private static final int KEY_FLIP_SHIFT = 34;
+    private static final int KEY_HALLUCINATION_SHIFT = 32;
+    private static final int KEY_FLIP_SHIFT = 33;
 
-    private static long createTextureKey(int imageIndex, int frameIndex, int relation, boolean flipped) {
-        return (long) imageIndex | (long) frameIndex << KEY_FRAME_SHIFT | (long) relation << KEY_RELATION_SHIFT |
+    private static long createTextureKey(int imageIndex, int frameIndex, boolean hallucinated, boolean flipped) {
+        return (long) imageIndex | (long) frameIndex << KEY_FRAME_SHIFT | (hallucinated ? 1L << KEY_HALLUCINATION_SHIFT : 0) |
                (flipped ? 1L << KEY_FLIP_SHIFT : 0);
     }
 
 
     private final @NotNull WorldRenderer renderer;
     private final @NotNull ScrResourceProvider resources;
-    private final int tileset;
 
     private final @NotNull OverlayPass overlay;
     private @Nullable OverlayAssets overlayAssets;
 
     /**
-     * The textures of draw function {@code 13} by image, frame, relation and flip ({@link #createTextureKey}).
+     * The white shapes of the frames of draw function {@code 13} by image, frame and flip ({@link #createTextureKey}).
      */
-    private final @NotNull FrameTextureCache relationTextures;
+    private final @NotNull FrameTextureCache shapeTextures;
     /**
      * Baked-remap frame textures by image, frame, hallucination and flip ({@link #createTextureKey}).
      */
@@ -101,27 +103,19 @@ public final class ClassicSceneRenderer implements SceneRenderer, AutoCloseable 
      *
      * @param renderer  the world renderer that owns the map assets and the world frame
      * @param resources the resource provider of the installation
-     * @param tileset   the map tileset index
      */
-    public ClassicSceneRenderer(@NotNull WorldRenderer renderer, @NotNull ScrResourceProvider resources, int tileset) {
+    public ClassicSceneRenderer(@NotNull WorldRenderer renderer, @NotNull ScrResourceProvider resources) {
         this.renderer  = renderer;
         this.resources = resources;
-        this.tileset   = tileset;
 
         this.overlay       = new OverlayPass(renderer);
         this.overlayAssets = null;
 
-        this.relationTextures = new FrameTextureCache();
-        this.bakedTextures    = new FrameTextureCache();
+        this.shapeTextures = new FrameTextureCache();
+        this.bakedTextures = new FrameTextureCache();
 
         this.barLayout = new HealthBarLayout();
-        this.barSink   = (left, top, width, height, colorIndex) ->
-                this.overlay.fillRectangle(this.barLeft + left,
-                                           this.barTop + top,
-                                           width,
-                                           height,
-                                           this.requireOverlayAssets().getBarColor(colorIndex),
-                                           this.requireOverlayAssets().getBarPaletteIndex(colorIndex));
+        this.barSink   = this::fillBarRectangle;
 
         this.barLeft = 0;
         this.barTop  = 0;
@@ -152,6 +146,17 @@ public final class ClassicSceneRenderer implements SceneRenderer, AutoCloseable 
         this.renderer.setPlayerColorRows(rows);
     }
 
+    private void fillBarRectangle(int left, int top, int width, int height, int colorIndex) {
+        int paletteIndex = this.requireOverlayAssets().getBarPaletteIndex(colorIndex);
+
+        this.overlay.fillRectangle(this.barLeft + left,
+                                   this.barTop + top,
+                                   width,
+                                   height,
+                                   this.renderer.getColorTables().getPaletteColor(paletteIndex) >>> Byte.SIZE,
+                                   paletteIndex);
+    }
+
     private @NotNull OverlayAssets requireOverlayAssets() {
         if (this.overlayAssets == null) {
             throw Exceptions.newIllegalStateException("Overlay assets are loaded by the first overlay draw.");
@@ -162,7 +167,7 @@ public final class ClassicSceneRenderer implements SceneRenderer, AutoCloseable 
 
     private @NotNull OverlayAssets loadOverlayAssets() throws IOException {
         if (this.overlayAssets == null) {
-            this.overlayAssets = OverlayAssets.load(this.resources, this.tileset);
+            this.overlayAssets = OverlayAssets.load(this.resources);
         }
 
         return this.overlayAssets;
@@ -358,7 +363,7 @@ public final class ClassicSceneRenderer implements SceneRenderer, AutoCloseable 
             return;
         }
 
-        long key = createTextureKey(imageIndex, frameIndex, hallucinated ? 1 : 0, flipped);
+        long key = createTextureKey(imageIndex, frameIndex, hallucinated, flipped);
         Texture texture = this.bakedTextures.getTexture(key);
 
         if (texture == null) {
@@ -402,7 +407,7 @@ public final class ClassicSceneRenderer implements SceneRenderer, AutoCloseable 
         float top = worldY - canvas.getHeight() / RenderAssets.HALF_DIVISOR + entry.getFrameYOffset(frameIndex);
 
         this.overlay.begin(false);
-        this.overlay.drawTexture(texture, left, top, frameWidth, frameHeight, OverlayPass.NO_PALETTE_INDEX);
+        this.overlay.drawTexture(texture, left, top, frameWidth, frameHeight, OverlayPass.WHITE, OverlayPass.NO_PALETTE_INDEX);
     }
 
     /**
@@ -431,7 +436,7 @@ public final class ClassicSceneRenderer implements SceneRenderer, AutoCloseable 
     }
 
     /**
-     * Draws the frame rectangle of draw function {@code 15} as a one-pixel outline in {@link #UPDATE_RECTANGLE_COLOR}. The frame image itself is not
+     * Draws the frame rectangle of draw function {@code 15} as a one-pixel outline in {@link SharedColor#GREEN}. The frame image itself is not
      * drawn.
      *
      * @param imageIndex the image ID
@@ -454,12 +459,13 @@ public final class ClassicSceneRenderer implements SceneRenderer, AutoCloseable 
         float top = rectangle[RECTANGLE_TOP];
         float width = rectangle[RECTANGLE_WIDTH];
         float height = rectangle[RECTANGLE_HEIGHT];
+        int color = this.renderer.getColorTables().getSharedColor(SharedColor.GREEN) >>> Byte.SIZE;
 
         this.overlay.begin(false);
-        this.overlay.fillRectangle(left, top, width, 1, UPDATE_RECTANGLE_COLOR, OverlayPass.NO_PALETTE_INDEX);
-        this.overlay.fillRectangle(left, top + height - 1, width, 1, UPDATE_RECTANGLE_COLOR, OverlayPass.NO_PALETTE_INDEX);
-        this.overlay.fillRectangle(left, top + 1, 1, height - OUTLINE_ROWS, UPDATE_RECTANGLE_COLOR, OverlayPass.NO_PALETTE_INDEX);
-        this.overlay.fillRectangle(left + width - 1, top + 1, 1, height - OUTLINE_ROWS, UPDATE_RECTANGLE_COLOR, OverlayPass.NO_PALETTE_INDEX);
+        this.overlay.fillRectangle(left, top, width, 1, color, OverlayPass.NO_PALETTE_INDEX);
+        this.overlay.fillRectangle(left, top + height - 1, width, 1, color, OverlayPass.NO_PALETTE_INDEX);
+        this.overlay.fillRectangle(left, top + 1, 1, height - OUTLINE_ROWS, color, OverlayPass.NO_PALETTE_INDEX);
+        this.overlay.fillRectangle(left + width - 1, top + 1, 1, height - OUTLINE_ROWS, color, OverlayPass.NO_PALETTE_INDEX);
     }
 
     /**
@@ -467,54 +473,48 @@ public final class ClassicSceneRenderer implements SceneRenderer, AutoCloseable 
      * selected sprite.
      *
      * @param circleImage the circle image: {@code 561 + sprites.dat selection circle} (dashed circles follow at {@code 571})
-     * @param relation    {@link #RELATION_OWN}, {@link #RELATION_NEUTRAL} or {@link #RELATION_ENEMY}
+     * @param circleGroup the circle group ({@link ColorTables#getCircleColor})
      * @param worldX      the sprite x coordinate
      * @param worldY      the sprite y coordinate plus the {@code sprites.dat} selection-circle vertical offset
      * @throws IOException if the image is not a selection circle image or cannot be loaded
      */
     @Override
-    public void drawSelectionCircle(int circleImage, int relation, int worldX, int worldY) throws IOException {
+    public void drawSelectionCircle(int circleImage, int circleGroup, int worldX, int worldY) throws IOException {
         int circle = circleImage - OverlayAssets.FIRST_CIRCLE_IMAGE;
 
         if (circle < 0 || circle >= OverlayAssets.CIRCLE_IMAGE_COUNT) {
             throw Exceptions.newIOException("Invalid selection circle {0}", circleImage);
         }
 
-        this.drawRelationImage(circleImage, 0, relation, worldX, worldY, false);
+        this.drawCircleGroupImage(circleImage, 0, circleGroup, worldX, worldY, false);
     }
 
     /**
-     * Draws an image with draw function {@code 13}: the frame's shape in one solid color, the relation color of the player in the image's modifier
-     * data. Selection circles are such images, and EUD maps can give any image this draw function.
+     * Draws an image with draw function {@code 13}: the frame's shape in one solid color, the color of the circle group in the image's modifier data.
+     * Selection circles are such images, and EUD maps can give any image this draw function.
      *
-     * @param imageIndex the image ID
-     * @param frameIndex the image frame
-     * @param relation   {@link #RELATION_OWN}, {@link #RELATION_NEUTRAL} or {@link #RELATION_ENEMY}
-     * @param worldX     the canvas center world coordinate
-     * @param worldY     the canvas center world coordinate
-     * @param flipped    whether the image is horizontally flipped
-     * @throws IOException if the image cannot be loaded or the relation is invalid
+     * @param imageIndex  the image ID
+     * @param frameIndex  the image frame
+     * @param circleGroup the circle group of the image's modifier data ({@link ColorTables#getCircleColor})
+     * @param worldX      the canvas center world coordinate
+     * @param worldY      the canvas center world coordinate
+     * @param flipped     whether the image is horizontally flipped
+     * @throws IOException if the image cannot be loaded
      */
     @Override
-    public void drawRelationImage(int imageIndex, int frameIndex, int relation, int worldX, int worldY, boolean flipped) throws IOException {
-        if (relation < RELATION_OWN || relation > RELATION_ENEMY) {
-            throw Exceptions.newIOException("Invalid relation {0}", relation);
-        }
-
+    public void drawCircleGroupImage(int imageIndex, int frameIndex, int circleGroup, int worldX, int worldY, boolean flipped) throws IOException {
         ClassicFrame frame = this.renderer.decodeImageFrame(imageIndex, frameIndex);
 
         if (frame == null) {
             return;
         }
 
-        OverlayAssets overlayAssets = this.loadOverlayAssets();
         int width = frame.getWidth();
         int height = frame.getHeight();
-        long key = createTextureKey(imageIndex, frameIndex, relation, flipped);
-        Texture texture = this.relationTextures.getTexture(key);
+        long key = createTextureKey(imageIndex, frameIndex, false, flipped);
+        Texture texture = this.shapeTextures.getTexture(key);
 
         if (texture == null) {
-            int color = overlayAssets.getRelationColor(relation);
             byte[] coverage = frame.getCoverage();
             byte[] pixels = new byte[width * height * OverlayPass.RGBA_BYTES];
 
@@ -526,23 +526,22 @@ public final class ClassicSceneRenderer implements SceneRenderer, AutoCloseable 
 
                     int target = (pixelRow * width + (flipped ? width - 1 - pixelColumn : pixelColumn)) * OverlayPass.RGBA_BYTES;
 
-                    pixels[target]                          = (byte) (color >>> OverlayPass.RGB_RED_SHIFT);
-                    pixels[target + OverlayPass.RGBA_GREEN] = (byte) (color >>> OverlayPass.RGB_GREEN_SHIFT);
-                    pixels[target + OverlayPass.RGBA_BLUE]  = (byte) color;
-                    pixels[target + OverlayPass.RGBA_ALPHA] = OverlayPass.OPAQUE_ALPHA;
+                    Arrays.fill(pixels, target, target + OverlayPass.RGBA_BYTES, OverlayPass.OPAQUE_ALPHA);
                 }
             }
 
             texture = OverlayPass.uploadRgba(this.renderer.getDevice(), pixels, width, height);
-            this.relationTextures.putTexture(key, texture);
+            this.shapeTextures.putTexture(key, texture);
         }
 
-        // Records the image's palette index like any SD image; remaps, shadows and cloak refraction drawn over it later read it.
         float left = worldX - (flipped ? width - width / RenderAssets.HALF_DIVISOR : width / RenderAssets.HALF_DIVISOR);
         float top = worldY - height / RenderAssets.HALF_DIVISOR;
+        ColorTables colors = this.renderer.getColorTables();
 
+        // Records the image's palette index like any SD image; remaps, shadows and cloak refraction drawn over it later read it.
         this.overlay.begin(false);
-        this.overlay.drawTexture(texture, left, top, width, height, overlayAssets.getRelationPaletteIndex(relation));
+        this.overlay.drawTexture(texture, left, top, width, height, colors.getCircleColor(circleGroup) >>> Byte.SIZE,
+                                 colors.getCirclePaletteIndex(circleGroup));
     }
 
     /**
@@ -675,7 +674,7 @@ public final class ClassicSceneRenderer implements SceneRenderer, AutoCloseable 
         this.closed = true;
 
         this.bakedTextures.closeTextures();
-        this.relationTextures.closeTextures();
+        this.shapeTextures.closeTextures();
 
         this.overlay.close();
     }

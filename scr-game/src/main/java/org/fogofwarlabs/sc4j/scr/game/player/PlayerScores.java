@@ -107,6 +107,20 @@ public final class PlayerScores {
         };
     }
 
+    /**
+     * Applies a trigger numeric modifier to the masked bits of a value: the modifier takes the masked value and the masked amount, and the other
+     * bits keep their values ({@link #modify}).
+     *
+     * @param value    the current value
+     * @param modifier the trigger modifier
+     * @param amount   the trigger amount
+     * @param mask     the mask
+     * @return the modified value
+     */
+    public static int modifyMasked(int value, int modifier, int amount, int mask) {
+        return value & ~mask | modify(value & mask, modifier, amount & mask) & mask;
+    }
+
 
     private final @NotNull PlayerUnitCounts deaths;
     private final @NotNull PlayerUnitCounts kills;

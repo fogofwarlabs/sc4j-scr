@@ -1,5 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.client.world;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.economy.EconomySystem;
 import org.fogofwarlabs.sc4j.engine.map.grid.GridTopology;
@@ -31,7 +33,6 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.IntUnaryOperator;
@@ -67,10 +68,10 @@ final class ScrGameViewTest {
      * @throws IOException if the game cannot be started
      */
     private static @NotNull ClientSession startMelee() throws IOException {
-        Path map = ExternalInput.INSTALLATION.resolveFile(ExternalInput.MAPS_FOLDER, MAP);
+        LocalFile map = LocalFile.of(ExternalInput.INSTALLATION.resolveFile(ExternalInput.MAPS_FOLDER, MAP));
         MeleeGameSetup setup = MeleeGameSetup.load(map, "tester", "terran", "zerg", START_SLOT, GameSpeed.FASTEST);
-        ClientSession session = ClientSession.startMelee(TestWorkUtils.getScope(), ExternalInput.INSTALLATION.getPath(), map, setup,
-                                                         ClientSessionScenario.GAME_SEED, null);
+        ClientSession session = ClientSession.startMelee(TestWorkUtils.getScope(), LocalFolder.of(ExternalInput.INSTALLATION.getPath()),
+                                                         map, setup, ClientSessionScenario.GAME_SEED, null);
 
         session.getCamera().setViewportSize(RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT);
         session.startReplay();
@@ -149,7 +150,7 @@ final class ScrGameViewTest {
             Player owner = game.getEngineGame().getPlayer(PLAYER);
 
             Assertions.assertTrue(view.shows(game));
-            Assertions.assertNull(view.getLocalPlayer(), "a replay viewer plays no player");
+            Assertions.assertNull(view.findLocalPlayer(), "a replay viewer plays no player");
             Assertions.assertEquals(game.getCurrentFrame(), view.getGameTime());
             Assertions.assertEquals(game.getEngineGame().getPlayerCount(), view.getPlayers().size());
             Assertions.assertEquals(game.getTerrain().getWidth(), view.getTerrain().getTileGrid().getColumnCount());
@@ -158,7 +159,7 @@ final class ScrGameViewTest {
             ScrGameView.ScrUnitView workerView = view.getUnitView(worker);
 
             Assertions.assertSame(workerView, view.getUnitView(worker), "one view per unit");
-            Assertions.assertSame(owner, workerView.getOwner());
+            Assertions.assertSame(owner, workerView.findOwner());
             Assertions.assertEquals((short) sprite.getX(), workerView.getX());
             Assertions.assertEquals((short) sprite.getY(), workerView.getY());
             Assertions.assertTrue(workerView.isPlaced());
@@ -200,9 +201,9 @@ final class ScrGameViewTest {
 
     @Test
     void create_tile_reader_should_read_the_tiles_of_a_replay_that_is_not_started() throws IOException {
-        Path replay = GameTestResources.getPath(GameTestResources.REPLAY_TVT_BAEKDUDAEGAN);
+        LocalFile replay = LocalFile.of(GameTestResources.getPath(GameTestResources.REPLAY_TVT_BAEKDUDAEGAN));
 
-        try (ClientSession session = ClientSession.load(TestWorkUtils.getScope(), ExternalInput.INSTALLATION.getPath(), replay)) {
+        try (ClientSession session = ClientSession.load(TestWorkUtils.getScope(), LocalFolder.of(ExternalInput.INSTALLATION.getPath()), replay)) {
             Game game = session.getGame();
 
             Assertions.assertNull(game.getEngineGame().findTerrain(), "the game of a replay that is not started has no map model");
@@ -225,8 +226,8 @@ final class ScrGameViewTest {
             int right = (commandCenter.getPositionX() + width / CENTER_DIVISOR) / TerrainTileset.TILE_SIZE;
             int top = (commandCenter.getPositionY() - height / CENTER_DIVISOR) / TerrainTileset.TILE_SIZE;
 
-            Assertions.assertSame(game.getEngineGame().getPlayer(player), view.getLocalPlayer());
-            Assertions.assertSame(view.getLocalPlayer(), view.findViewedPlayer(), "a game shows the sight of its local player");
+            Assertions.assertSame(game.getEngineGame().getPlayer(player), view.findLocalPlayer());
+            Assertions.assertSame(view.findLocalPlayer(), view.findViewedPlayer(), "a game shows the sight of its local player");
             Assertions.assertInstanceOf(ScrPlacementRules.class, view.findPlacementRules());
             Assertions.assertEquals(PlacementResult.VALID, checkAgainstPreview(game, view, player, right, top), "the site beside the Command Center");
             Assertions.assertEquals(PlacementResult.BLOCKED, checkAgainstPreview(game, view, player, left, top), "the site on the Command Center");
@@ -235,9 +236,9 @@ final class ScrGameViewTest {
 
     @Test
     void find_placement_rules_should_give_the_tile_grid_when_the_game_has_no_map_model() throws IOException {
-        Path replay = GameTestResources.getPath(GameTestResources.REPLAY_TVT_BAEKDUDAEGAN);
+        LocalFile replay = LocalFile.of(GameTestResources.getPath(GameTestResources.REPLAY_TVT_BAEKDUDAEGAN));
 
-        try (ClientSession session = ClientSession.load(TestWorkUtils.getScope(), ExternalInput.INSTALLATION.getPath(), replay)) {
+        try (ClientSession session = ClientSession.load(TestWorkUtils.getScope(), LocalFolder.of(ExternalInput.INSTALLATION.getPath()), replay)) {
             Game game = session.getGame();
             GridTopology grid = session.getView().findPlacementRules().findSiteGrid();
 

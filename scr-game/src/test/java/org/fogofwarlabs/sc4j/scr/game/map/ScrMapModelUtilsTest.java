@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.map;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.engine.content.type.ResourceKind;
 import org.fogofwarlabs.sc4j.engine.map.MapModel;
 import org.fogofwarlabs.sc4j.engine.map.PreplacedUnit;
@@ -83,7 +84,7 @@ final class ScrMapModelUtilsTest {
 
     @Test
     void create_should_name_the_neutral_slot_and_the_resource_amounts_of_the_records() throws IOException {
-        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData data = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             MapModel model = RunningGameScenario.start(data).getGame().getEngineGame().getMap();
             Iterator<PreplacedUnit> preplaced = model.getPreplacedUnits().iterator();
             int mineralFields = 0;
@@ -103,13 +104,13 @@ final class ScrMapModelUtilsTest {
                 int amount = (int) record.getResourceAmount() & WORD_MASK;
 
                 if (kind == null || (record.getValidElementsFlags() & ChkUnit.ELEMENT_RESOURCE_AMOUNT) == 0) {
-                    Assertions.assertNull(unit.getResourceKind());
+                    Assertions.assertNull(unit.findResourceKind());
                     Assertions.assertEquals(0, unit.getResourceAmount());
 
                     continue;
                 }
 
-                Assertions.assertSame(kind, unit.getResourceKind());
+                Assertions.assertSame(kind, unit.findResourceKind());
                 Assertions.assertEquals(amount, unit.getResourceAmount());
 
                 if (kind == ScrResources.MINERALS) {
@@ -136,15 +137,15 @@ final class ScrMapModelUtilsTest {
         putRecord(buffer, ScrUnitIds.RESOURCE_MINERAL_FIELD, 0, 0);
         putRecord(buffer, ScrUnitIds.RESOURCE_VESPENE_GEYSER, ChkUnit.ELEMENT_RESOURCE_AMOUNT, GEYSER_AMOUNT);
 
-        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath(), TestWorkUtils.getCompute())) {
+        try (GameData data = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             ScrTerrainGrid terrain = RunningGameScenario.start(data).getGame().getTerrain();
             List<PreplacedUnit> units = ScrMapModelUtils.create(ChkFile.parse(buffer.array()), terrain).getPreplacedUnits();
 
             Assertions.assertEquals(RECORD_COUNT, units.size());
-            Assertions.assertSame(ScrResources.MINERALS, units.get(0).getResourceKind(), "an emptied mineral field");
+            Assertions.assertSame(ScrResources.MINERALS, units.get(0).findResourceKind(), "an emptied mineral field");
             Assertions.assertEquals(0, units.get(0).getResourceAmount());
-            Assertions.assertNull(units.get(1).getResourceKind(), "a mineral field without a valid amount");
-            Assertions.assertSame(ScrResources.GAS, units.get(2).getResourceKind());
+            Assertions.assertNull(units.get(1).findResourceKind(), "a mineral field without a valid amount");
+            Assertions.assertSame(ScrResources.GAS, units.get(2).findResourceKind());
             Assertions.assertEquals(GEYSER_AMOUNT, units.get(2).getResourceAmount());
         }
     }

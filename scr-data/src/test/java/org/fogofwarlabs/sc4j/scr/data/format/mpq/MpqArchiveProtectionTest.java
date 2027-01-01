@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.data.format.mpq;
 
 import org.fogofwarlabs.sc4j.base.binary.LittleEndianUtils;
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
 import org.fogofwarlabs.sc4j.scr.data.format.mpq.MpqArchive.MpqEntry;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
@@ -707,13 +708,13 @@ final class MpqArchiveProtectionTest {
 
             byte[] expected = MpqArchive.open(archive, "opened").readFile(SCENARIO_NAME);
 
-            Assertions.assertArrayEquals(expected, MpqArchive.readArchivedFile(file, SCENARIO_NAME));
+            Assertions.assertArrayEquals(expected, MpqArchive.readArchivedFile(LocalFile.of(file), SCENARIO_NAME));
         }
 
         Path rejected = Files.write(folder.resolve("rejected.scx"), createAttributesArchive(CRC32_AND_FILE_TIME_FLAGS, 44));
 
-        Assertions.assertThrows(IOException.class, () -> MpqArchive.readArchivedFile(rejected, SCENARIO_NAME));
-        Assertions.assertThrows(IOException.class, () -> MpqArchive.readArchivedFile(folder.resolve("archive0.scx"), "missing.txt"));
+        Assertions.assertThrows(IOException.class, () -> MpqArchive.readArchivedFile(LocalFile.of(rejected), SCENARIO_NAME));
+        Assertions.assertThrows(IOException.class, () -> MpqArchive.readArchivedFile(LocalFile.of(folder.resolve("archive0.scx")), "missing.txt"));
     }
 
     @Test
@@ -728,6 +729,6 @@ final class MpqArchiveProtectionTest {
         }
 
         Assertions.assertEquals(LARGE_ARCHIVE_SIZE, Files.size(file));
-        Assertions.assertArrayEquals(SCENARIO, MpqArchive.readArchivedFile(file, SCENARIO_NAME));
+        Assertions.assertArrayEquals(SCENARIO, MpqArchive.readArchivedFile(LocalFile.of(file), SCENARIO_NAME));
     }
 }

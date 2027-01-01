@@ -233,4 +233,25 @@ final class SpriteImagePoolTest {
         Assertions.assertEquals(STORED_PROGRAM_COUNTER, highest.getProgramCounter());
         Assertions.assertEquals(last, pool.getNextFreeIndex(pool.getFirstFreeIndex()), "A recycled image follows the free head.");
     }
+
+    @Test
+    void expand_free_list_should_reset_the_added_images_and_list_them_again() {
+        SpriteImagePool pool = new SpriteImagePool(CLASSIC_IMAGE_CAPACITY);
+        int first = pool.expandFreeList(2);
+        int capacity = pool.getCapacity();
+        SpriteImage used = pool.allocate();
+
+        Assertions.assertNotNull(used);
+
+        used.setProgramCounter(STORED_PROGRAM_COUNTER);
+
+        Assertions.assertEquals(first, pool.expandFreeList(1));
+
+        Assertions.assertEquals(capacity, pool.getCapacity());
+        Assertions.assertFalse(pool.isAllocated(first));
+        Assertions.assertEquals(0, used.getProgramCounter());
+        Assertions.assertEquals(first, pool.getFirstFreeIndex());
+        Assertions.assertEquals(first + 1, pool.getNextFreeIndex(first));
+        Assertions.assertEquals(-1, pool.getNextFreeIndex(first + 1));
+    }
 }

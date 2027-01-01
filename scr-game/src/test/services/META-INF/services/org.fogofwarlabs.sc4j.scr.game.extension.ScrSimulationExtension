@@ -1,1 +1,3 @@
 org.fogofwarlabs.sc4j.scr.game.test.RecordingSimulationPluginSource
+org.fogofwarlabs.sc4j.scr.game.test.ProvidedMemorySource
+org.fogofwarlabs.sc4j.scr.game.test.UnitColumnExtension

@@ -57,7 +57,7 @@ public final class ClassicViewRegion implements ClassicRegion {
     }
 
     /**
-     * Tells whether the address space accepts writes without calling the region or changing its state. The answer stays the same for the
+     * Returns whether the address space accepts writes without calling the region or changing its state. The answer stays the same for the
      * life of the region; the address space reads it when the region is added.
      * <p>
      * The four screen positions and the two drawn tile WORDs ignore writes; the mouse position is written.

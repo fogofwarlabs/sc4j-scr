@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.path;
 
 import org.fogofwarlabs.sc4j.scr.game.test.GameTestResources;
+import org.fogofwarlabs.sc4j.scr.game.test.StateHashTestUtils;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
@@ -105,10 +106,6 @@ final class PathPoolTest {
      * The waypoint that fills a record before a copy.
      */
     private static final int PRESET_WAYPOINT = 0x76543210;
-    /**
-     * The seed of the state hash that the rejected calls must keep.
-     */
-    private static final int STATE_HASH_SEED = 17;
 
     /**
      * The source position of the shared route cell test.
@@ -303,7 +300,7 @@ final class PathPoolTest {
     void path_pool_rejects_invalid_indices_and_counts_before_mutation() {
         PathPool pool = new PathPool();
         PathRequest request = new PathRequest();
-        int hash = pool.computeStateHash(STATE_HASH_SEED);
+        long hash = StateHashTestUtils.compute(pool::contributeStateHash);
 
         for (int index : new int[]{-1, LAST_RECORD_INDEX + 1, Integer.MAX_VALUE, 1 << 25}) {
             Assertions.assertThrows(IndexOutOfBoundsException.class, () -> pool.release(index));
@@ -317,7 +314,7 @@ final class PathPoolTest {
         Assertions.assertThrows(IndexOutOfBoundsException.class, () -> pool.copyRegionsFrom(request, 1, WAYPOINT_CAPACITY, 1));
         Assertions.assertThrows(NullPointerException.class, () -> pool.copyWaypointsFrom(null, 1, 0));
 
-        Assertions.assertEquals(hash, pool.computeStateHash(STATE_HASH_SEED));
+        Assertions.assertEquals(hash, StateHashTestUtils.compute(pool::contributeStateHash));
 
         pool.setWaypoint(1, WAYPOINT_CAPACITY - 1, 1);
 

@@ -61,10 +61,10 @@ public final class SpritePoolSection implements SaveSection {
         return images.getImage(poolIndex);
     }
 
-    private static byte @NotNull [] createRowArray(@NotNull SpritePool sprites, int height, boolean first) {
+    private static byte @NotNull [] createRowArray(@NotNull SpritePool sprites, boolean first) {
         ByteBuffer rows = ByteBuffer.allocate(ROW_COUNT * Integer.BYTES).order(ByteOrder.LITTLE_ENDIAN);
 
-        for (int row = 0; row < height; row++) {
+        for (int row = 0; row < ROW_COUNT; row++) {
             rows.putInt(row * Integer.BYTES, (first ? sprites.getFirstRowIndex(row) : sprites.getLastRowIndex(row)) + 1);
         }
 
@@ -88,13 +88,11 @@ public final class SpritePoolSection implements SaveSection {
      *
      * @param context the saved game
      * @param output  the file output
-     * @throws UncheckedIOException if the map has more rows than the row arrays hold
      */
     @Override
     public void write(@NotNull SaveGameContext context, @NotNull SaveFileWriter output) {
         Game game = context.getGame();
         SpritePool sprites = SaveGameUtils.require(game.getSpriteSystem().getSpritePool(), "sprite pool");
-        int height = game.getMap().getHeight();
         int capacity = SaveGameUtils.getNativeCapacity(game, GameSetup.SPRITE_LIMIT, sprites.getCapacity());
         int count = 0;
 
@@ -133,12 +131,8 @@ public final class SpritePoolSection implements SaveSection {
             output.writeSection(entries.array());
         }
 
-        if (height > ROW_COUNT) {
-            throw SaveFileReader.createFailure("A map of {0} rows cannot be saved.", height);
-        }
-
-        output.writeBytes(createRowArray(sprites, height, true));
-        output.writeBytes(createRowArray(sprites, height, false));
+        output.writeBytes(createRowArray(sprites, true));
+        output.writeBytes(createRowArray(sprites, false));
     }
 
     /**
@@ -146,14 +140,13 @@ public final class SpritePoolSection implements SaveSection {
      *
      * @param context the restored game
      * @param input   the file input
-     * @throws UncheckedIOException if a saved slot does not fit the sprite pool or the map has more rows than the row arrays hold
+     * @throws UncheckedIOException if a saved slot does not fit the sprite pool
      */
     @Override
     public void read(@NotNull SaveGameContext context, @NotNull SaveFileReader input) {
         Game game = context.getGame();
         SpritePool sprites = SaveGameUtils.require(game.getSpriteSystem().getSpritePool(), "sprite pool");
         SpriteImagePool images = SaveGameUtils.require(game.getSpriteSystem().getImagePool(), "image pool");
-        GameMap map = game.getMap();
         int count = input.readWord();
 
         sprites.clear();
@@ -181,14 +174,10 @@ public final class SpritePoolSection implements SaveSection {
 
         sprites.rebuildFreeList();
 
-        if (map.getHeight() > ROW_COUNT) {
-            throw SaveFileReader.createFailure("A map of {0} rows cannot be loaded.", map.getHeight());
-        }
-
         ByteBuffer firstRows = ByteBuffer.wrap(input.readBytes(ROW_COUNT * Integer.BYTES)).order(ByteOrder.LITTLE_ENDIAN);
         ByteBuffer lastRows = ByteBuffer.wrap(input.readBytes(ROW_COUNT * Integer.BYTES)).order(ByteOrder.LITTLE_ENDIAN);
 
-        for (int row = 0; row < map.getHeight(); row++) {
+        for (int row = 0; row < ROW_COUNT; row++) {
             sprites.restoreRow(row, firstRows.getInt(row * Integer.BYTES) - 1, lastRows.getInt(row * Integer.BYTES) - 1);
         }
     }

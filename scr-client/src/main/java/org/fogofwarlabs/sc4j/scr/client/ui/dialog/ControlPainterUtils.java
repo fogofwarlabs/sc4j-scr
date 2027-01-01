@@ -249,6 +249,7 @@ public final class ControlPainterUtils {
      * @param painter     the painter
      * @param fontSlot    the control's font slot
      * @param edit        the edit text
+     * @param inputMethod the client's input method, whose language and composition the control shows
      * @param mode        the scroll mode of the loaded resource set
      * @param left        the text left
      * @param top         the text top
@@ -261,6 +262,7 @@ public final class ControlPainterUtils {
     public static void drawEditText(@NotNull DialogPainter painter,
                                     int fontSlot,
                                     @NotNull EditText edit,
+                                    @NotNull InputMethod inputMethod,
                                     @NotNull EditText.ScrollMode mode,
                                     float left, float top,
                                     float right, float height,
@@ -269,7 +271,7 @@ public final class ControlPainterUtils {
                                     @NotNull EditTextStyle style) {
         // The text, the mark and the composition share one line box of the font's family and so one baseline.
         int slot = InterfaceFonts.toInputLineBox(fontSlot);
-        String mark = getInputLanguageMark(InputMethod.getInputLanguage());
+        String mark = getInputLanguageMark(inputMethod.getInputLanguage());
         float markWidth = painter.measure(slot, mark);
         float markLeft = right - INPUT_LANGUAGE_MARK_GAP - markWidth;
 
@@ -301,7 +303,7 @@ public final class ControlPainterUtils {
                           top);
         }
 
-        int[] clause = InputMethod.getCompositionClause();
+        int[] clause = inputMethod.getCompositionClause(edit);
 
         if (clause != null) {
             // The composition starts at the caret less the IME cursor.
@@ -485,7 +487,7 @@ public final class ControlPainterUtils {
      * @param focused whether the field has the keyboard focus
      */
     public static void drawFieldBorder(@NotNull DialogPainter painter, float left, float top, float width, float height, boolean focused) {
-        drawRing(painter, left - 1, top - 1, width + RING_GROWTH, height + RING_GROWTH, focused ? FOCUS : BORDER_OUTER);
+        drawRing(painter, left - 1, top - 1, width + RING_GROWTH, height + RING_GROWTH, focused ? FOCUS : painter.getListBorderColor());
         drawRing(painter, left, top, width, height, BORDER_INNER);
     }
 

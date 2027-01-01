@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.client.glue.popup;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -57,8 +58,8 @@ final class GlueSavePopupTest {
         Files.setLastModifiedTime(upperCase, FileTime.fromMillis(NEWER_MODIFIED_MILLISECONDS));
         Files.setLastModifiedTime(lowerCase, FileTime.fromMillis(NEWER_MODIFIED_MILLISECONDS));
 
-        Assertions.assertEquals(List.of("zerg rush", "Alpha", "beta"), GlueSavePopup.listNames(directory, EXTENSION));
-        Assertions.assertTrue(GlueSavePopup.listNames(directory.resolve("missing"), EXTENSION).isEmpty());
+        Assertions.assertEquals(List.of("zerg rush", "Alpha", "beta"), GlueSavePopup.listNames(LocalFolder.of(directory), EXTENSION));
+        Assertions.assertTrue(GlueSavePopup.listNames(LocalFolder.of(directory.resolve("missing")), EXTENSION).isEmpty());
     }
 
     @Test

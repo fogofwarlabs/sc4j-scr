@@ -94,7 +94,7 @@ public class ScrControl extends Widget {
         this.buttonFrame = NO_BUTTON_STYLE;
 
         this.setId(definition.getId());
-        this.setName(definition.getName());
+        this.setName(definition.findName());
         this.setBounds(definition.getX(), definition.getY(), definition.getWidth(), definition.getHeight());
         this.setVisible(ScrDialogControlUtils.hasFlag(definition, VISIBLE_FLAG));
         this.setEnabled(true);
@@ -475,7 +475,7 @@ public class ScrControl extends Widget {
      * @throws IOException if a sheet frame or image the control draws cannot be read
      */
     public void drawAt(@NotNull DialogPainter painter, float x, float y) throws IOException {
-        if (this.getLayer() instanceof ScrDialog dialog) {
+        if (this.findLayer() instanceof ScrDialog dialog) {
             dialog.drawControl(this, x, y);
         }
     }

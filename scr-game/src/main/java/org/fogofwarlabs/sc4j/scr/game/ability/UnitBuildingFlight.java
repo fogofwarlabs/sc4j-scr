@@ -239,6 +239,7 @@ public final class UnitBuildingFlight {
         }
 
         building.setPrimaryOrder(ScrOrderIds.LIFTING_OFF);
+        this.game.getInterfaceLink().requestDisplayRefresh();
     }
 
     /**
@@ -425,6 +426,7 @@ public final class UnitBuildingFlight {
         this.game.getUnitPositioning().move(building, positionX, positionY);
         spatial.insert(building, units);
         spatial.notifyCollision(building, units);
+        this.game.getInterfaceLink().deselectFromGroup(building);
 
         SpriteImage shadow = sprite.getImages().getLast();
 
@@ -446,6 +448,7 @@ public final class UnitBuildingFlight {
         }
 
         building.setLanding(false);
+        this.game.getInterfaceLink().requestDisplayRefresh();
 
         int type = building.getUnitId();
         int left = sprite.getX() - units.getDimensionLeft(type);

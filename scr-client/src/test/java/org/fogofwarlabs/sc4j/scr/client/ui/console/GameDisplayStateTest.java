@@ -9,11 +9,6 @@ import org.junit.jupiter.api.Test;
  */
 final class GameDisplayStateTest {
     /**
-     * The preceding diagnostic hash of the compared state hashes.
-     */
-    private static final int PRECEDING_HASH = 1234;
-
-    /**
      * A QWORD control value whose every byte differs.
      */
     private static final long QWORD_PATTERN = 0x123456789ABCDEF0L;
@@ -30,9 +25,11 @@ final class GameDisplayStateTest {
      */
     private static final long UNSIGNED_BYTE_MAXIMUM = 255;
     /**
-     * A visibility counter written into the supplied array after the initialization.
+     * The display refresh controls kept of controls with every bit set and a pattern: each cut to its width.
      */
-    private static final int CHANGED_COUNTER = 100;
+    private static final long @NotNull [] KEPT_CONTROLS = {
+            0, UNSIGNED_DWORD_MAXIMUM, UNSIGNED_BYTE_MAXIMUM, UNSIGNED_BYTE_MAXIMUM, ALL_BITS, QWORD_PATTERN
+    };
 
     /**
      * A display refresh control count one below the six controls.
@@ -68,10 +65,7 @@ final class GameDisplayStateTest {
         Assertions.assertNull(state.getPanelSelectionState());
         Assertions.assertFalse(state.isPanelSelectionInitialized());
 
-        int initial = state.computeStateHash(PRECEDING_HASH);
-
         Assertions.assertThrows(UnsupportedOperationException.class, state::refreshDisplayState);
-        Assertions.assertEquals(initial, state.computeStateHash(PRECEDING_HASH));
         Assertions.assertNull(state.getDisplayRefreshState());
         Assertions.assertNull(state.getPanelSelectionState());
         Assertions.assertFalse(state.isPanelSelectionInitialized());
@@ -97,13 +91,7 @@ final class GameDisplayStateTest {
         state.initializeDisplayRefresh(refresh);
         state.initializeReplayDisplay(controls, visibilityCounters);
 
-        int initialized = state.computeStateHash(PRECEDING_HASH);
-
         refresh[PANEL_DIRTY_CONTROL] = 0;
-        controls[0]                  = 0;
-        visibilityCounters[0]        = CHANGED_COUNTER;
-
-        Assertions.assertEquals(initialized, state.computeStateHash(PRECEDING_HASH), "the state keeps copies of the supplied arrays");
 
         long[] snapshot = state.getDisplayRefreshState();
 
@@ -111,12 +99,11 @@ final class GameDisplayStateTest {
 
         snapshot[PANEL_DIRTY_CONTROL] = 0;
 
-        Assertions.assertArrayEquals(new long[]{0, UNSIGNED_DWORD_MAXIMUM, UNSIGNED_BYTE_MAXIMUM, UNSIGNED_BYTE_MAXIMUM, ALL_BITS, QWORD_PATTERN},
-                                     state.getDisplayRefreshState());
+        Assertions.assertArrayEquals(KEPT_CONTROLS, state.getDisplayRefreshState());
         Assertions.assertThrows(IllegalArgumentException.class, () -> state.initializeDisplayRefresh(new long[SHORT_REFRESH_CONTROL_COUNT]));
         Assertions.assertThrows(IllegalArgumentException.class,
                                 () -> state.initializeReplayDisplay(new int[REPLAY_CONTROL_COUNT], new int[SHORT_VISIBILITY_COUNTER_COUNT]));
-        Assertions.assertEquals(initialized, state.computeStateHash(PRECEDING_HASH), "rejected initializations change nothing");
+        Assertions.assertArrayEquals(KEPT_CONTROLS, state.getDisplayRefreshState(), "rejected initializations change nothing");
 
         state.refreshDisplayState();
 

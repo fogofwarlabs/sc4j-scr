@@ -86,7 +86,7 @@ final class DialogSpaceUtilsTest {
     );
 
     /**
-     * Presses the control under the presses the layer stack hands a dialog, notes its id and cancels the press.
+     * Presses the control under the presses the layer stack routes to a dialog, notes its id and cancels the press.
      */
     private static final class PressingProcedure implements ScrDialog.InputProcedure {
         private int pressed;

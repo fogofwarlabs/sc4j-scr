@@ -23,14 +23,6 @@ public final class Tooltip {
      */
     public static final int LINE_GAP_BYTE = 0;
     /**
-     * The target RGB of the fill colour byte.
-     */
-    public static final int FILL_TARGET = 0x000000;
-    /**
-     * The target RGB of the border colour byte.
-     */
-    public static final int BORDER_TARGET = 0x004BE3;
-    /**
      * The horizontal pen offset of the common tooltip text.
      */
     public static final int PEN_START_X = 2;
@@ -97,6 +89,7 @@ public final class Tooltip {
     private @Nullable InterfaceFont font;
     private int fillColor;
     private int borderColor;
+    private int @NotNull [] codeColors;
     private boolean rounded;
 
     /**
@@ -113,19 +106,22 @@ public final class Tooltip {
         this.font        = null;
         this.fillColor   = DEFAULT_FILL;
         this.borderColor = DEFAULT_BORDER;
+        this.codeColors  = InterfaceText.GAME_CODE_COLORS;
         this.rounded     = false;
     }
 
     /**
      * Sets the box style of the current asset set.
      *
-     * @param fillColor   the packed fill colour (palette entry nearest to {@link #FILL_TARGET})
-     * @param borderColor the packed border colour (palette entry nearest to {@link #BORDER_TARGET})
+     * @param fillColor   the packed fill colour
+     * @param borderColor the packed border colour
+     * @param codeColors  the packed colours of text colour codes {@code 0..31}
      * @param rounded     whether the HD rounded box is drawn instead of the SD rectangle
      */
-    public void setStyle(int fillColor, int borderColor, boolean rounded) {
+    public void setStyle(int fillColor, int borderColor, int @NotNull [] codeColors, boolean rounded) {
         this.fillColor   = fillColor;
         this.borderColor = borderColor;
+        this.codeColors  = codeColors;
         this.rounded     = rounded;
     }
 
@@ -304,6 +300,7 @@ public final class Tooltip {
                                     left + PEN_START_X, top,
                                     left + CLIP_RIGHT,
                                     InterfaceText.LEFT | InterfaceText.TOP,
-                                    TEXT_COLOR_CODE);
+                                    TEXT_COLOR_CODE,
+                                    this.codeColors);
     }
 }

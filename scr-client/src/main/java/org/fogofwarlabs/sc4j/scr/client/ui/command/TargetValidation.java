@@ -11,10 +11,7 @@ import org.fogofwarlabs.sc4j.scr.game.order.UnitOrderEligibility;
 import org.fogofwarlabs.sc4j.scr.game.order.UnitSelection;
 import org.fogofwarlabs.sc4j.scr.game.presentation.CommandErrorEvents;
 import org.fogofwarlabs.sc4j.scr.game.state.GameCheats;
-import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
-import org.fogofwarlabs.sc4j.scr.game.unit.UnitQueries;
-import org.fogofwarlabs.sc4j.scr.game.unit.UnitRacesUtils;
-import org.fogofwarlabs.sc4j.scr.game.unit.UnitStatusFlags;
+import org.fogofwarlabs.sc4j.scr.game.unit.*;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -253,7 +250,7 @@ public final class TargetValidation {
      * @return the outcome
      * @throws NullPointerException if the world was built without game data
      */
-    public static @NotNull Outcome testRightClick(@NotNull ScrGameView view, @NotNull InterfaceSelection selection, @Nullable Unit target) {
+    public static @NotNull Outcome testRightClick(@NotNull ScrGameView view, @NotNull SelectedUnits selection, @Nullable Unit target) {
         int error = CommandErrorEvents.NO_ERROR_TEXT;
         int race = 0;
 
@@ -320,7 +317,7 @@ public final class TargetValidation {
      * @throws NullPointerException if the world was built without game data
      */
     public static @NotNull Click testTargetClick(@NotNull ScrGameView view,
-                                                 @NotNull InterfaceSelection selection,
+                                                 @NotNull SelectedUnits selection,
                                                  int order,
                                                  @Nullable Unit target, int fogType,
                                                  int positionX, int positionY) {
@@ -328,7 +325,7 @@ public final class TargetValidation {
         boolean weaponTargeting = orders.getUseWeaponTargeting(order) != 0;
         int weapon = orders.getWeapon(order);
         int technology = orders.getTechnology(order);
-        int energy = technology < ScrTechIds.NONE ? UnitQueries.toStoredPoints(view.requireGameData().getTechTypes().getEnergyCost(technology)) : 0;
+        int energy = UnitEnergy.getTechnologyCost(view.requireGameData(), technology);
         boolean unlimited = (view.getCheatFlags() & UNLIMITED_ENERGY_CHEAT) != 0;
         int[] error = {CommandErrorEvents.NO_ERROR_TEXT};
         boolean accepted = false;

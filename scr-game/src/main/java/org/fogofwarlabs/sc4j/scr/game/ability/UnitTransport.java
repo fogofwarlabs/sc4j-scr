@@ -663,6 +663,7 @@ public final class UnitTransport implements TransportCargo {
                                                           IscriptExecutor.ANIMATION_WALKING_TO_IDLE,
                                                           0,
                                                           instructionLimit);
+        this.game.getInterfaceLink().requestDisplayRefresh();
 
         if (UnitQueries.isGroundedBuilding(transport)) {
             target.setStatus(target.getStatus() & ~UnitStatusFlags.CAN_MOVE | UnitStatusFlags.IN_BUNKER);
@@ -728,6 +729,7 @@ public final class UnitTransport implements TransportCargo {
         this.game.getIscriptExecutor().runToIdle(unit, instructionLimit);
         this.unloadWithoutPlacement(unit, false);
         this.game.getOrders().returnToIdle(unit, instructionLimit);
+        this.game.getInterfaceLink().requestDisplayRefresh();
 
         if (!UnitQueries.isGroundedBuilding(container)) {
             if (this.game.getBaseType(unit) == ScrUnitIds.PROTOSS_REAVER) {

@@ -60,12 +60,12 @@ public final class ScrTerrainGrid {
     }
 
     /**
-     * @return the grid of the tiles over the world plane, the same instance on every call while the map size stays
+     * @return the grid of the tiles over the world plane, at least one tile wide and high, the same instance on every call while the map size stays
      */
     public @NotNull SquareGridTopology getTileGrid() {
         SquareGridTopology grid = this.tileGrid;
-        int width = this.getWidth();
-        int height = this.getHeight();
+        int width = Math.max(1, this.getWidth());
+        int height = Math.max(1, this.getHeight());
 
         if (grid == null || grid.getColumnCount() != width || grid.getRowCount() != height) {
             grid          = new SquareGridTopology(TerrainTileset.TILE_SIZE, width, height);
@@ -80,11 +80,11 @@ public final class ScrTerrainGrid {
      */
     public @NotNull SquareGridTopology getWalkGrid() {
         SquareGridTopology grid = this.walkGrid;
-        int width = this.getWidth() * TerrainTileset.MINI_TILES_PER_ROW;
-        int height = this.getHeight() * TerrainTileset.MINI_TILES_PER_ROW;
+        SquareGridTopology tiles = this.getTileGrid();
 
-        if (grid == null || grid.getColumnCount() != width || grid.getRowCount() != height) {
-            grid          = this.getTileGrid().subdivide(TerrainTileset.MINI_TILES_PER_ROW);
+        if (grid == null || grid.getColumnCount() != tiles.getColumnCount() * TerrainTileset.MINI_TILES_PER_ROW ||
+            grid.getRowCount() != tiles.getRowCount() * TerrainTileset.MINI_TILES_PER_ROW) {
+            grid          = tiles.subdivide(TerrainTileset.MINI_TILES_PER_ROW);
             this.walkGrid = grid;
         }
 
@@ -144,21 +144,21 @@ public final class ScrTerrainGrid {
      * Checks whether ground units can stand on a walk cell.
      * <p>
      * The stored tile flags decide creep tiles and tiles that are not partially walkable; only a partially walkable tile reads the graphics cache
-     * WORD and then the tileset.
+     * WORD and then the tileset. A walk cell whose tile index lies outside the fixed tile flag array is not walkable.
      *
      * @param walkX the horizontal walk cell
      * @param walkY the vertical walk cell
      * @return {@code true} if the walk cell is walkable, {@code false} otherwise
-     * @throws UnsupportedOperationException if tile flags are absent, the tile index is outside storage or the creep field is missing
-     * @throws IllegalStateException         if the tileset's miniature flags cannot be loaded
+     * @throws UnsupportedOperationException if the creep field is missing
+     * @throws IllegalStateException         if expanded terrain flags are unavailable or the tileset's miniature flags cannot be loaded
      * @throws NullPointerException          if the world was built without game data
      */
     public boolean isWalkable(int walkX, int walkY) {
         GameMap map = this.game.getMap();
         int tileIndex = walkY / TerrainTileset.MINI_TILES_PER_ROW * map.getWidth() + walkX / TerrainTileset.MINI_TILES_PER_ROW;
 
-        if (!map.hasTileFlags() || tileIndex < 0 || tileIndex >= GameMap.MAXIMUM_TILE_COUNT) {
-            throw Exceptions.newUnsupportedOperationException("Native terrain-point predicate references unrepresented tile memory.");
+        if (tileIndex < 0 || tileIndex >= GameMap.MAXIMUM_TILE_COUNT) {
+            return false;
         }
 
         int flags = map.getStoredTileFlags(tileIndex);

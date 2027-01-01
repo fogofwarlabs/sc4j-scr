@@ -2,7 +2,6 @@ package org.fogofwarlabs.sc4j.scr.game.movement;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.action.GroupOrder;
-import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
 import org.fogofwarlabs.sc4j.scr.game.sprite.Sprite;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
@@ -159,8 +158,8 @@ public final class UnitGroupMovement {
 
         TerrainRegionLookupUtils.adjustDestinationToRegion(regions, game.getMap().getWidth(), game.getMap().getHeight(), targetRegion, destination);
         TerrainRegionLookupUtils.adjustDestination(regions,
-                                                   game.getMap().getWidth() * TerrainTileset.TILE_SIZE,
-                                                   game.getMap().getHeight() * TerrainTileset.TILE_SIZE,
+                                                   game.getMap().getPixelWidth(),
+                                                   game.getMap().getPixelHeight(),
                                                    left, top, right, bottom,
                                                    destination);
     }
@@ -186,8 +185,8 @@ public final class UnitGroupMovement {
 
         adjustUnitDestination(game, unitType, sourceX, sourceY, destination);
 
-        int destinationX = Math.clamp(destination[UnitPositioning.X_INDEX], 0, game.getMap().getWidth() * TerrainTileset.TILE_SIZE - 1);
-        int destinationY = Math.clamp(destination[UnitPositioning.Y_INDEX], 0, game.getMap().getHeight() * TerrainTileset.TILE_SIZE - 1);
+        int destinationX = Math.clamp(destination[UnitPositioning.X_INDEX], 0, game.getMap().getPixelWidth() - 1);
+        int destinationY = Math.clamp(destination[UnitPositioning.Y_INDEX], 0, game.getMap().getPixelHeight() - 1);
 
         return calculateTerrainPosition(game, unitType, true, targetX, targetY, destinationX, destinationY);
     }
@@ -208,11 +207,11 @@ public final class UnitGroupMovement {
 
         positionX = UnitPositioning.clampCoordinate(positionX,
                                                     unitTypes.getDimensionLeft(unitType), unitTypes.getDimensionRight(unitType),
-                                                    game.getMap().getWidth() * TerrainTileset.TILE_SIZE,
+                                                    game.getMap().getPixelWidth(),
                                                     0);
         positionY = UnitPositioning.clampCoordinate(positionY,
                                                     unitTypes.getDimensionUp(unitType), unitTypes.getDimensionDown(unitType),
-                                                    game.getMap().getHeight() * TerrainTileset.TILE_SIZE,
+                                                    game.getMap().getPixelHeight(),
                                                     UnitPositioning.MAP_BOTTOM_MARGIN);
 
         if (!collisionEnabled) {
@@ -386,8 +385,8 @@ public final class UnitGroupMovement {
                 int top = targetY - width / FORMATION_CENTER_DIVISOR;
 
                 if (left < 0 || top < 0 ||
-                    left + width >= game.getMap().getWidth() * TerrainTileset.TILE_SIZE ||
-                    top + width >= game.getMap().getHeight() * TerrainTileset.TILE_SIZE ||
+                    left + width >= game.getMap().getPixelWidth() ||
+                    top + width >= game.getMap().getPixelHeight() ||
                     !game.getUnitPositioning().isTerrainPointWalkable(targetX, targetY) ||
                     !terrain.isRectanglePlacementClear(targetX, targetY, width, width)) {
                     adjustDestination(game,
@@ -398,8 +397,8 @@ public final class UnitGroupMovement {
                 }
             }
 
-            this.targetX = Math.clamp(destination[UnitPositioning.X_INDEX], 0, game.getMap().getWidth() * TerrainTileset.TILE_SIZE - 1);
-            this.targetY = Math.clamp(destination[UnitPositioning.Y_INDEX], 0, game.getMap().getHeight() * TerrainTileset.TILE_SIZE - 1);
+            this.targetX = Math.clamp(destination[UnitPositioning.X_INDEX], 0, game.getMap().getPixelWidth() - 1);
+            this.targetY = Math.clamp(destination[UnitPositioning.Y_INDEX], 0, game.getMap().getPixelHeight() - 1);
         }
 
         if (count >= MINIMUM_FORMATION_COUNT) {
